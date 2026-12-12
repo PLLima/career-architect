@@ -309,7 +309,7 @@ export function StudioHeader({
             {isOffline ? (
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-500">
                 <p className="font-semibold">FastAPI backend unreachable</p>
-                <p className="mt-1 select-text text-[11px] opacity-90">
+                <p className="mt-1 cursor-text select-text text-[11px] opacity-90">
                   {healthError ?? 'Unable to connect to http://127.0.0.1:8000/api/health.'}
                 </p>
               </div>
@@ -340,7 +340,7 @@ export function StudioHeader({
                           {comp.status}
                         </span>
                       </div>
-                      <p className="mt-0.5 select-text text-[11px] leading-snug text-text-muted">
+                      <p className="mt-0.5 cursor-text select-text text-[11px] leading-snug text-text-muted">
                         {comp.detail}
                       </p>
                     </div>

@@ -335,7 +335,7 @@ export function JobConfigSidebar({
                 ))}
               </select>
               {selectedBaseline && (
-                <p className="text-[11px] leading-relaxed text-text-muted">
+                <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">
                   {selectedBaseline.hint}
                 </p>
               )}
@@ -618,7 +618,7 @@ export function JobConfigSidebar({
             {missingFields.length > 0 && (
               <p
                 data-testid="missing-fields-hint"
-                className="text-[11px] leading-snug text-text-muted"
+                className="cursor-text select-text text-[11px] leading-snug text-text-muted"
               >
                 Fill required fields: {missingFields.join(', ')}.
               </p>

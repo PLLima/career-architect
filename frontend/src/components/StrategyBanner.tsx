@@ -36,6 +36,8 @@ interface StrategyBannerProps {
   activeLabel?: string;
   processItems?: ProcessItemSummary[];
   isRunning?: boolean;
+  activeKey?: string;
+  onSelectProcessItem?: (key: string) => void;
 }
 
 const STRATEGY_LABELS: Record<StrategyType, string> = {
@@ -81,12 +83,18 @@ function formatStandardShort(
     : 'Continental';
 }
 
+function isCompletedStatus(status: ProcessItemStatus): boolean {
+  return status === 'ready' || status === 'error';
+}
+
 export function StrategyBanner({
   resolution,
   documentType = 'resume',
   activeLabel,
   processItems = [],
   isRunning = false,
+  activeKey,
+  onSelectProcessItem,
 }: StrategyBannerProps) {
   const showProcessSummary = processItems.length > 1;
   if (!resolution && !showProcessSummary) {
@@ -115,7 +123,7 @@ export function StrategyBanner({
           data-testid="batch-process-summary"
           className="flex flex-wrap items-center gap-1.5"
         >
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <span className="cursor-default select-none text-[11px] font-semibold uppercase tracking-wide text-text-muted">
             {isRunning
               ? `Process (${completedCount}/${processItems.length} done):`
               : `Batch (${completedCount}/${processItems.length}):`}
@@ -125,6 +133,9 @@ export function StrategyBanner({
               item.resolution,
               item.documentType,
             );
+            const isActive = item.key === activeKey;
+            const completed = isCompletedStatus(item.status);
+            const isSelectable = Boolean(onSelectProcessItem) && completed;
             const pillClass =
               item.status === 'ready'
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -133,10 +144,40 @@ export function StrategyBanner({
                   : item.status === 'error'
                     ? 'border-red-500/30 bg-red-500/10 text-red-500'
                     : 'border-border-subtle bg-surface-panel text-text-muted';
+            const cursorClass = isSelectable
+              ? isActive
+                ? 'cursor-default ring-1 ring-accent'
+                : 'cursor-pointer hover:brightness-110'
+              : completed
+                ? 'cursor-default'
+                : 'cursor-not-allowed disabled:cursor-not-allowed';
+            const pillTitle = completed
+              ? isActive
+                ? `Viewing ${item.label}`
+                : isRunning
+                  ? `Inspect ${item.label} (read-only while batch runs)`
+                  : `Inspect ${item.label}`
+              : 'Still processing...';
+            const pillAriaLabel = completed
+              ? isActive
+                ? `Viewing ${item.label}`
+                : `Inspect ${item.label}`
+              : `${item.label} (${item.status})`;
             return (
-              <span
+              <button
                 key={item.key}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${pillClass}`}
+                type="button"
+                data-testid={`process-pill-${item.key}`}
+                aria-label={pillAriaLabel}
+                title={pillTitle}
+                aria-pressed={isActive}
+                disabled={!isSelectable}
+                onClick={() => {
+                  if (isSelectable && !isActive) {
+                    onSelectProcessItem?.(item.key);
+                  }
+                }}
+                className={`inline-flex select-none items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${pillClass} ${cursorClass}`}
               >
                 {item.status === 'ready' && (
                   <CheckCircle2 className="h-3 w-3 shrink-0" />
@@ -159,7 +200,7 @@ export function StrategyBanner({
                     ({item.pageCount}p{item.pageOverflow ? '!' : ''})
                   </span>
                 )}
-              </span>
+              </button>
             );
           })}
         </div>
@@ -169,22 +210,22 @@ export function StrategyBanner({
         <>
           <div className="flex flex-wrap items-center gap-2">
             {showProcessSummary && activeLabel && (
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              <span className="cursor-default select-none text-[11px] font-semibold uppercase tracking-wide text-text-muted">
                 Viewing {activeLabel}:
               </span>
             )}
-            <span className="inline-flex select-none items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+            <span className="inline-flex cursor-default select-none items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
               <Compass className="h-3 w-3" />
               {isCoverLetter
                 ? 'Cover Letter'
                 : STRATEGY_LABELS[resolution.strategy]}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-semibold text-text-primary">
+            <span className="inline-flex cursor-default select-none items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-semibold text-text-primary">
               <Languages className="h-3 w-3 text-text-muted" />
               {resolution.resolved_language.toUpperCase()}
             </span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+              className={`inline-flex cursor-default select-none items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                 isAnglo
                   ? 'border-sky-500/30 bg-sky-500/10 text-sky-500 dark:text-sky-400'
                   : 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
@@ -200,19 +241,27 @@ export function StrategyBanner({
                   : 'Continental (Photo + Interests)'}
             </span>
             {employerBadge && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
+              <span className="inline-flex cursor-default select-none items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
                 <Building2 className="h-3 w-3 text-text-muted" />
                 {employerBadge}
               </span>
             )}
-            <span className="text-[11px] text-text-secondary">
+            <span
+              data-testid="strategy-rationale"
+              className="cursor-text select-text text-[11px] text-text-secondary"
+            >
               {resolution.rationale}
             </span>
           </div>
 
           {resolution.company_summary && (
             <div className="flex flex-wrap items-baseline gap-2 text-[11px] leading-relaxed text-text-muted">
-              <span className="line-clamp-2">{resolution.company_summary}</span>
+              <span
+                data-testid="strategy-company-summary"
+                className="line-clamp-2 cursor-text select-text"
+              >
+                {resolution.company_summary}
+              </span>
               {resolution.sources.map((src) => (
                 <a
                   key={src}
@@ -231,7 +280,10 @@ export function StrategyBanner({
           {resolution.engineering_focus && (
             <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-text-muted">
               <Cpu className="mt-0.5 h-3 w-3 shrink-0 text-accent" />
-              <span className="line-clamp-2">
+              <span
+                data-testid="strategy-engineering-focus"
+                className="line-clamp-2 cursor-text select-text"
+              >
                 {resolution.engineering_focus}
               </span>
             </div>
@@ -240,7 +292,12 @@ export function StrategyBanner({
           {resolution.corpus_precedent && (
             <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
               <Database className="h-3 w-3 shrink-0 text-accent" />
-              <span>{resolution.corpus_precedent}</span>
+              <span
+                data-testid="strategy-corpus-precedent"
+                className="cursor-text select-text"
+              >
+                {resolution.corpus_precedent}
+              </span>
             </div>
           )}
         </>

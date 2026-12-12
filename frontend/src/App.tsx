@@ -187,6 +187,8 @@ export function App({ api = studioApi }: AppProps) {
   const activeSlotRef = useRef<WorkspaceSlotKey>(activeSlot);
   const workflowModeRef = useRef(form.workflowMode);
   const activeBatchRef = useRef<WorkspaceSlotKey[]>(activeBatchSlots);
+  const userPinnedSlotRef = useRef(false);
+  const runningSlotRef = useRef<WorkspaceSlotKey | null>(null);
 
   useEffect(() => {
     activeSlotRef.current = activeSlot;
@@ -342,11 +344,13 @@ export function App({ api = studioApi }: AppProps) {
     const mode: DocumentMode = overrideMode ?? deriveDocumentMode(form);
     const primaryType: DocumentType =
       mode === 'cover_letter' ? 'cover_letter' : 'resume';
+    // Send the tier explicitly so job-posting boilerplate (e.g. "career fair")
+    // never flips a standard application into a networking handout.
     const requestedStrategy: RequestedStrategyType =
       overrideStrategy ??
       (form.includeResume && form.networkingHandout
         ? 'networking_resume'
-        : 'auto');
+        : 'targeted_resume');
 
     return {
       document_type: primaryType,
@@ -365,14 +369,31 @@ export function App({ api = studioApi }: AppProps) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    userPinnedSlotRef.current = false;
+    runningSlotRef.current = null;
     setIsBusy(true);
     setErrorBanner(null);
     return controller;
   };
 
+  const focusSlot = (slot: WorkspaceSlotKey) => {
+    runningSlotRef.current = slot;
+    if (!userPinnedSlotRef.current) {
+      setActiveSlot(slot);
+    }
+  };
+
+  const focusTab = (tab: WorkspaceTab) => {
+    if (!userPinnedSlotRef.current) {
+      setActiveTab(tab);
+    }
+  };
+
   const handleCancel = () => {
     abortRef.current?.abort();
     abortRef.current = null;
+    userPinnedSlotRef.current = false;
+    runningSlotRef.current = null;
     setIsBusy(false);
     setIsImportingImages(false);
     setDocs((prev) => {
@@ -528,7 +549,7 @@ export function App({ api = studioApi }: AppProps) {
           evt.data.document_type,
           evt.data.language,
         );
-        setActiveSlot(targetSlot);
+        focusSlot(targetSlot);
         updateDoc(targetSlot, (prev) => ({
           ...prev,
           status:
@@ -557,7 +578,7 @@ export function App({ api = studioApi }: AppProps) {
       if (evt.data.strategy_resolution) {
         setStrategyResolution(evt.data.strategy_resolution);
       }
-      setActiveSlot(targetSlot);
+      focusSlot(targetSlot);
       updateDoc(targetSlot, (prev) => ({
         ...prev,
         status: 'running',
@@ -571,28 +592,28 @@ export function App({ api = studioApi }: AppProps) {
         evt.data.document_type,
         evt.data.language,
       );
-      setActiveSlot(targetSlot);
+      focusSlot(targetSlot);
       updateDoc(targetSlot, (prev) => ({
         ...prev,
         status: 'running',
         latexCode: evt.data.latex_code,
       }));
-      setActiveTab('latex');
+      focusTab('latex');
     } else if (evt.event === 'compiled') {
       const targetSlot = resolveEventSlot(
         evt.data.document_type,
         evt.data.language,
       );
-      setActiveSlot(targetSlot);
+      focusSlot(targetSlot);
       applyCompileOutcome(targetSlot, evt.data);
       updateDoc(targetSlot, (prev) => ({
         ...prev,
         status: evt.data.success ? 'ready' : 'error',
       }));
-      setActiveTab('latex');
+      focusTab('latex');
     } else if (evt.event === 'done') {
       const firstSlot = activeBatchRef.current[0];
-      if (firstSlot) {
+      if (firstSlot && !userPinnedSlotRef.current) {
         setActiveSlot(firstSlot);
       }
       const langCount = evt.data.languages?.length ?? 1;
@@ -666,6 +687,8 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
+      userPinnedSlotRef.current = false;
+      runningSlotRef.current = null;
       setIsBusy(false);
     }
   };
@@ -704,7 +727,7 @@ export function App({ api = studioApi }: AppProps) {
       if (form.workflowMode === 'baseline') {
         for (const lang of form.baselineLanguages) {
           const slot = baselineSlotKey(lang);
-          setActiveSlot(slot);
+          focusSlot(slot);
           updateDoc(slot, (prev) => ({ ...prev, status: 'running' }));
           setStatusMessage(
             `Drafting Stage 1 blueprint (${lang.toUpperCase()})...`,
@@ -726,7 +749,9 @@ export function App({ api = studioApi }: AppProps) {
             saveResult: null,
           }));
         }
-        setActiveSlot(targetSlots[0]);
+        if (!userPinnedSlotRef.current) {
+          setActiveSlot(targetSlots[0]);
+        }
         setStatusMessage(
           form.baselineLanguages.length > 1
             ? 'All selected baseline blueprints are ready.'
@@ -737,7 +762,7 @@ export function App({ api = studioApi }: AppProps) {
 
       const mode = deriveDocumentMode(form);
       if (mode === 'both') {
-        setActiveSlot('resume');
+        focusSlot('resume');
         updateDoc('resume', (prev) => ({ ...prev, status: 'running' }));
         setStatusMessage('Drafting Stage 1 blueprint for Resume...');
         const resumeRes = await api.generateBlueprint(
@@ -757,7 +782,7 @@ export function App({ api = studioApi }: AppProps) {
           saveResult: null,
         }));
 
-        setActiveSlot('cover_letter');
+        focusSlot('cover_letter');
         updateDoc('cover_letter', (prev) => ({ ...prev, status: 'running' }));
         setStatusMessage(
           'Drafting aligned Stage 1 blueprint for Cover Letter...',
@@ -779,7 +804,9 @@ export function App({ api = studioApi }: AppProps) {
           blueprint: clRes.blueprint,
           saveResult: null,
         }));
-        setActiveSlot('resume');
+        if (!userPinnedSlotRef.current) {
+          setActiveSlot('resume');
+        }
         setStatusMessage(
           'Resume and Cover Letter blueprints ready. Review or switch tabs, then generate LaTeX.',
         );
@@ -820,6 +847,8 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
+      userPinnedSlotRef.current = false;
+      runningSlotRef.current = null;
       setIsBusy(false);
     }
   };
@@ -864,7 +893,7 @@ export function App({ api = studioApi }: AppProps) {
             saveResult: null,
           }));
           if (switchToLatex) {
-            setActiveTab('latex');
+            focusTab('latex');
           }
         } else if (evt.event === 'compiled') {
           compiledOk = evt.data.success;
@@ -874,7 +903,7 @@ export function App({ api = studioApi }: AppProps) {
             status: evt.data.success ? 'ready' : 'error',
           }));
           if (switchToLatex) {
-            setActiveTab('latex');
+            focusTab('latex');
           }
         } else if (evt.event === 'done') {
           compiledOk = evt.data.success;
@@ -954,7 +983,7 @@ export function App({ api = studioApi }: AppProps) {
         if (controller.signal.aborted) {
           return;
         }
-        setActiveSlot(slot);
+        focusSlot(slot);
         const { compiledOk, hadError } = await streamStage2ForSlot(
           slot,
           controller.signal,
@@ -968,8 +997,10 @@ export function App({ api = studioApi }: AppProps) {
         }
       }
       if (!anyError) {
-        setActiveSlot(validSlots[0]);
-        setActiveTab('latex');
+        if (!userPinnedSlotRef.current) {
+          setActiveSlot(validSlots[0]);
+          setActiveTab('latex');
+        }
         const labels = validSlots.map(getSlotDisplayLabel).join(', ');
         setStatusMessage(
           allCompiledOk
@@ -986,12 +1017,14 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
+      userPinnedSlotRef.current = false;
+      runningSlotRef.current = null;
       setIsBusy(false);
     }
   };
 
   const handleCompile = async () => {
-    if (!currentDoc.latexCode.trim()) {
+    if (isBusy || !currentDoc.latexCode.trim()) {
       return;
     }
     const targetSlot = activeSlot;
@@ -1230,6 +1263,34 @@ export function App({ api = studioApi }: AppProps) {
       : currentDoc.strategyResolution ?? strategyResolution;
 
   const hasBlueprintOutput = currentDoc.blueprint.trim().length > 0;
+  const hasLatexOutput = currentDoc.latexCode.trim().length > 0;
+  const isInspectingCompletedDuringRun = isBusy && isSlotCompleted(activeSlot);
+  const activeRunningSlot: WorkspaceSlotKey | null =
+    relevantBatchKeys.find((key) => docs[key].status === 'running') ??
+    runningSlotRef.current;
+
+  const handleSelectProcessItem = (rawKey: string) => {
+    const slotKey = rawKey as WorkspaceSlotKey;
+    if (!docs[slotKey] || !isSlotCompleted(slotKey)) {
+      return;
+    }
+    if (isBusy) {
+      userPinnedSlotRef.current = true;
+    }
+    setActiveSlot(slotKey);
+    setActiveTab(docs[slotKey].latexCode.trim().length > 0 ? 'latex' : 'blueprint');
+  };
+
+  const handleFollowLive = () => {
+    userPinnedSlotRef.current = false;
+    const liveSlot = activeRunningSlot;
+    if (liveSlot && docs[liveSlot]) {
+      setActiveSlot(liveSlot);
+      setActiveTab(
+        docs[liveSlot].latexCode.trim().length > 0 ? 'latex' : 'blueprint',
+      );
+    }
+  };
 
   const batchProcessItems: ProcessItemSummary[] = relevantBatchKeys.map(
     (key) => ({
@@ -1328,13 +1389,97 @@ export function App({ api = studioApi }: AppProps) {
                 data-testid="workspace-processing-bar"
                 className="flex w-full flex-wrap items-center justify-between gap-2"
               >
-                <span
-                  role="status"
-                  className="inline-flex cursor-progress items-center gap-2 text-xs font-medium text-text-primary"
-                >
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                  {statusMessage ?? 'Processing document pipeline...'}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    role="status"
+                    className="inline-flex cursor-progress items-center gap-2 text-xs font-medium text-text-primary"
+                  >
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                    {statusMessage ?? 'Processing document pipeline...'}
+                  </span>
+
+                  {isInspectingCompletedDuringRun && (
+                    <>
+                      <span
+                        data-testid="readonly-inspection-badge"
+                        className="inline-flex cursor-default select-none items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
+                      >
+                        Read-only ({getSlotDisplayLabel(activeSlot)})
+                      </span>
+
+                      {hasLatexOutput && (
+                        <div className="flex items-center gap-1 rounded-lg bg-surface-elevated p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('blueprint')}
+                            className={`inline-flex select-none items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                              activeTab === 'blueprint'
+                                ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
+                                : 'cursor-pointer text-text-muted hover:text-text-primary'
+                            }`}
+                          >
+                            <FileText className="h-3 w-3" />
+                            1. Reasoner Blueprint
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('latex')}
+                            className={`inline-flex select-none items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                              activeTab === 'latex'
+                                ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
+                                : 'cursor-pointer text-text-muted hover:text-text-primary'
+                            }`}
+                          >
+                            <Code2 className="h-3 w-3" />
+                            2. LaTeX &amp; Preview
+                          </button>
+                        </div>
+                      )}
+
+                      {activeTab === 'latex' && hasLatexOutput && (
+                        <div
+                          role="group"
+                          aria-label="Workspace layout mode"
+                          className="flex items-center gap-0.5 rounded-lg bg-surface-elevated p-0.5"
+                        >
+                          {(
+                            [
+                              { id: 'editor', icon: Code2, label: 'Editor only' },
+                              { id: 'split', icon: Columns2, label: 'Split view' },
+                              { id: 'preview', icon: Eye, label: 'Preview only' },
+                            ] as const
+                          ).map(({ id, icon: Icon, label }) => (
+                            <button
+                              key={id}
+                              type="button"
+                              aria-label={label}
+                              title={label}
+                              onClick={() => setSplitMode(id)}
+                              className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
+                                splitMode === id
+                                  ? 'cursor-default bg-surface-panel text-text-primary shadow-xs'
+                                  : 'cursor-pointer text-text-muted hover:text-text-primary'
+                              }`}
+                            >
+                              <Icon className="h-3.5 w-3.5" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {activeRunningSlot && activeRunningSlot !== activeSlot && (
+                        <button
+                          type="button"
+                          onClick={handleFollowLive}
+                          className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:border-accent/50 hover:text-text-primary"
+                        >
+                          Follow live ({getSlotDisplayLabel(activeRunningSlot)})
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={handleCancel}
@@ -1370,10 +1515,10 @@ export function App({ api = studioApi }: AppProps) {
                             role="tab"
                             aria-selected={activeSlot === slotKey}
                             onClick={() => setActiveSlot(slotKey)}
-                            className={`inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                            className={`inline-flex select-none items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                               activeSlot === slotKey
-                                ? 'bg-accent text-white shadow-sm'
-                                : 'text-text-secondary hover:text-text-primary'
+                                ? 'cursor-default bg-accent text-white shadow-sm'
+                                : 'cursor-pointer text-text-secondary hover:text-text-primary'
                             }`}
                           >
                             {getSlotDisplayLabel(slotKey)}
@@ -1400,10 +1545,10 @@ export function App({ api = studioApi }: AppProps) {
                     <button
                       type="button"
                       onClick={() => setActiveTab('blueprint')}
-                      className={`inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                         activeTab === 'blueprint'
-                          ? 'bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-                          : 'text-text-muted hover:text-text-primary'
+                          ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
+                          : 'cursor-pointer text-text-muted hover:text-text-primary'
                       }`}
                     >
                       <FileText className="h-3.5 w-3.5" />
@@ -1412,10 +1557,10 @@ export function App({ api = studioApi }: AppProps) {
                     <button
                       type="button"
                       onClick={() => setActiveTab('latex')}
-                      className={`inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                         activeTab === 'latex'
-                          ? 'bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-                          : 'text-text-muted hover:text-text-primary'
+                          ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
+                          : 'cursor-pointer text-text-muted hover:text-text-primary'
                       }`}
                     >
                       <Code2 className="h-3.5 w-3.5" />
@@ -1516,6 +1661,8 @@ export function App({ api = studioApi }: AppProps) {
               activeLabel={getSlotDisplayLabel(activeSlot)}
               processItems={batchProcessItems}
               isRunning={isBusy}
+              activeKey={activeSlot}
+              onSelectProcessItem={handleSelectProcessItem}
             />
           )}
 
@@ -1525,7 +1672,7 @@ export function App({ api = studioApi }: AppProps) {
               className="flex items-center gap-2 border-b border-red-500/30 bg-red-500/10 px-4 py-2 text-xs text-red-400"
             >
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{errorBanner}</span>
+              <span className="cursor-text select-text">{errorBanner}</span>
             </div>
           )}
 
@@ -1535,7 +1682,7 @@ export function App({ api = studioApi }: AppProps) {
               className="flex flex-wrap items-center gap-3 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500 dark:text-emerald-400"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>
+              <span className="cursor-text select-text">
                 {getSlotDisplayLabel(activeSlot)} saved to MongoDB (
                 {currentDoc.saveResult.record_id})
               </span>
@@ -1658,6 +1805,22 @@ export function App({ api = studioApi }: AppProps) {
                 </p>
               </div>
             )
+          ) : isBusy && !hasLatexOutput ? (
+            <div
+              data-testid="latex-processing-state"
+              className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+            >
+              <Loader2 className="h-7 w-7 animate-spin text-accent" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-text-primary">
+                  {statusMessage ?? `Generating ${getSlotDisplayLabel(activeSlot)}...`}
+                </p>
+                <p className="text-xs text-text-muted">
+                  LaTeX source, PDF preview, and compiler diagnostics will appear here once
+                  Stage 2 finishes.
+                </p>
+              </div>
+            </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <div
@@ -1675,7 +1838,7 @@ export function App({ api = studioApi }: AppProps) {
                         {activeSlotLanguage.toUpperCase()} • CodeMirror 6)
                       </span>
                       <span className="text-[11px] text-text-muted">
-                        Ctrl+Enter to recompile
+                        {isBusy ? 'Read-only during active run' : 'Ctrl+Enter to recompile'}
                       </span>
                     </div>
                     <div className="min-h-0 flex-1">

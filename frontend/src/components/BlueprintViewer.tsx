@@ -113,7 +113,7 @@ function renderInlineTokens(tokens: InlineToken[], keyPrefix: string) {
       return (
         <span
           key={key}
-          className={`mx-1 inline-flex select-none items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide ${
+          className={`mx-1 inline-flex cursor-default select-none items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide ${
             isTarget
               ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
               : 'border-border-subtle bg-surface-elevated text-text-secondary'

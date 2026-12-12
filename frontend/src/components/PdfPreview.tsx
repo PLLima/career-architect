@@ -46,6 +46,9 @@ export function PdfPreview({
   useEffect(() => {
     const container = pagesContainerRef.current;
     if (!pdfUrl || !container) {
+      if (container) {
+        container.innerHTML = '';
+      }
       setRenderedPages(0);
       setRenderError(null);
       setLoading(false);
@@ -287,13 +290,17 @@ export function PdfPreview({
         {renderError && (
           <div
             role="alert"
-            className="mx-auto max-w-md rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400"
+            className="mx-auto max-w-md cursor-text select-text rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400"
           >
             {renderError}
           </div>
         )}
 
-        <div ref={pagesContainerRef} className="space-y-4" />
+        <div
+          ref={pagesContainerRef}
+          data-testid="pdf-pages-container"
+          className={pdfUrl ? 'space-y-4' : 'hidden'}
+        />
       </div>
     </div>
   );

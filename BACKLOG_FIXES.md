@@ -8,19 +8,17 @@ This document tracks visual, UX, prompt, LaTeX, and cost-optimization issues ide
 
 - **Batch AI Repair Button (`Fix All with AI` / `Fix Both with AI`):**
   - Extend [DiagnosticsDrawer.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/components/DiagnosticsDrawer.tsx) and [App.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/App.tsx) so users can trigger `CoderAgent.fix_latex()` across all errored or 1-page-overflowing documents in a multi-document batch (`EN`/`FR`/`PT-BR` or `Resume`/`Cover Letter`) in one click, rather than repairing one document at a time.
-- **Clear Stale Canvas in `PdfPreview` (Screenshot 1):**
-  - *Observed Bug:* `"No compiled PDF yet"` placeholder renders above a previously rendered PDF `<canvas>` when `pdfUrl` resets to `null`.
-  - *Root Cause ([PdfPreview.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/components/PdfPreview.tsx)):* The `useEffect` early-return branch (`if (!pdfUrl || !container)`) resets state flags without clearing `pagesContainerRef.current.innerHTML`. Always clear `container.innerHTML = ''` when `!pdfUrl`.
-- **Hide Empty Code/PDF/Diagnostics Boxes While Pipeline Runs (Screenshot 12):**
-  - *Observed Behavior:* Running a full pipeline while on `2. LaTeX & Preview` displays empty `CodeMirror 6`, `PDF Preview`, and `Compiler & AI Repair (0 errors)` boxes before any Stage 2 LaTeX or compile output exists for the active slot.
-  - *Fix:* Mirror Stage 1's `blueprint-processing-state` pattern on Tab 2 so empty editor/preview/diagnostics boxes stay hidden while in-flight without output, showing a single focused progressing status view until LaTeX streams in.
-- **Safe Read-Only Inspection of Finished Documents During Multi-Slot Runs:**
-  - While other documents in a multi-selection batch (`Baseline CVs` across `EN`/`FR`/`PT-BR`, or `Resume` + `Cover Letter`) are still generating, allow switching tabs/pills to safely inspect already-completed documents (`Blueprint` viewer, read-only LaTeX source, `PDF Preview` zoom and clickable links).
-  - Keep all pipeline-interrupting or state-mutating actions (`Edit Raw`, editing LaTeX, `Recompile`, `Fix with AI`, `Save`, `Save All/Both`, sidebar form edits, `Clear`, `Cloud`/`Local` switch) strictly locked and disabled until the batch finishes or is aborted.
-- **Application-Wide Mouse Cursor Audit (Screenshots 2 & 3):**
-  - *Copyable Prose (`cursor-text`):* Plain copyable banner prose in [StrategyBanner.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/components/StrategyBanner.tsx) (e.g., strategy rationale, `company_summary`, `engineering_focus`, `corpus_precedent`) currently displays the default arrow cursor (`cursor-default`) instead of `cursor-text`.
-  - *Blocked vs. Interactive Batch Status Pills (`cursor-not-allowed` / `cursor-pointer`):* Unclickable batch status pills (`EN • Continental (5p)`) show an ambiguous arrow cursor while non-interactive; apply `cursor-not-allowed` when locked or `cursor-pointer` (active `cursor-default`) once read-only in-flight inspection is enabled.
-  - *Full Audit Scope:* Audit every button, tab, badge, pill, field label, tooltip trigger, editor pane, preview overlay, and disabled state across Linux, macOS, and Windows.
+- **Clear Stale Canvas in `PdfPreview` (Screenshot 1) — [FIXED in `PdfPreview.tsx`]:**
+  - *Observed Bug:* `"No compiled PDF yet"` placeholder rendered above a previously rendered PDF `<canvas>` when `pdfUrl` reset to `null`.
+  - *Fix ([PdfPreview.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/components/PdfPreview.tsx)):* Cleared `container.innerHTML = ''` inside the `!pdfUrl` early return and hid `pdf-pages-container` whenever `!pdfUrl`.
+- **Hide Empty Code/PDF/Diagnostics Boxes While Pipeline Runs (Screenshot 12) — [FIXED in `App.tsx`]:**
+  - *Observed Behavior:* Running a full pipeline while on `2. LaTeX & Preview` displayed empty `CodeMirror 6`, `PDF Preview`, and `Compiler & AI Repair (0 errors)` boxes before any Stage 2 LaTeX or compile output existed for the active slot.
+  - *Fix:* Mirrored Stage 1's `blueprint-processing-state` pattern on Tab 2 (`latex-processing-state`) so empty editor/preview/diagnostics boxes stay hidden while in-flight without LaTeX output, showing a single focused progressing status view until Stage 2 emits code.
+- **Safe Read-Only Inspection of Finished Documents During Multi-Slot Runs — [FIXED in `App.tsx`, `StrategyBanner.tsx`, `LatexEditor.tsx`]:**
+  - Completed batch pills (`ready` / `error`) in `StrategyBanner` are now clickable during multi-slot runs to safely inspect finished documents (`Blueprint` viewer, selectable read-only LaTeX source with `Mod-Enter` blocked, `PDF Preview` zoom and clickable links, plus a `Follow live` toggle) without background stream events yanking focus away.
+  - All pipeline-interrupting or state-mutating actions (`Edit Raw`, editing LaTeX, `Recompile`, `Fix with AI`, `Save`, `Save All/Both`, sidebar form edits, `Clear`, `Cloud`/`Local` switch) remain strictly locked/disabled until the batch finishes or is aborted.
+- **Application-Wide Mouse Cursor Audit (Screenshots 2 & 3) — [FIXED across `StrategyBanner`, `PdfPreview`, `LatexEditor`, `BlueprintViewer`, `StudioHeader`, `JobConfigSidebar`, `DiagnosticsDrawer`, `App`]:**
+  - Applied `cursor-text select-text` to copyable banner prose (`rationale`, `company_summary`, `engineering_focus`, `corpus_precedent`), diagnostic error/detail text, and sidebar helper hints, `cursor-default select-none` to static metadata pills/badges, `cursor-pointer` / active `cursor-default` to completed batch pills, and `cursor-not-allowed` to unfinished/locked batch pills across Linux, macOS, and Windows.
 
 ---
 
@@ -35,7 +33,7 @@ This document tracks visual, UX, prompt, LaTeX, and cost-optimization issues ide
 
 ## 3. Strategy Routing & Targeted vs. Networking Separation
 
-- **Targeted ATS Summary Leaking Networking Headline (Screenshot 11) — [BACKEND + PROMPTS FIXED; frontend routing follows in the UI step]:**
+- **Targeted ATS Summary Leaking Networking Headline (Screenshot 11) — [FIXED end-to-end in `App.tsx`, `company_research.py`, `gemini_research.py`, and prompts]:**
   - *Observed Bug:* Targeted ATS application runs occasionally prepend `SEEKING 2027 OFF-CYCLE INTERNSHIP: ... -- 5--6 MONTHS -- START: JUL/AUG 2027` at the top of `Professional Summary`, which belongs exclusively to `networking_resume`.
   - *Root Cause ([App.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/App.tsx) & [company_research.py](file:///home/pllima0909/Documents/Git/ai-resume-agent/src/utils/company_research.py)):* When `Networking Handout (In-Person)` is toggled `OFF`, `buildGenerateRequest()` still sends `strategy: 'auto'` rather than `'targeted_resume'`, allowing `_resolve_tier("auto", role, jd)` to flip standard job applications into `networking_resume` whenever keywords like `"career fair"` appear inside boilerplate text.
   - *Fix:* Send explicit `'targeted_resume'` when `Networking Handout` is `OFF` (reserving `'networking_resume'` strictly for explicit user selection while still auto-resolving cultural standard and language), and strictly forbid `SEEKING ...` headlines in `targeted_resume`, `generalist_online_resume`, and `master_cv`.

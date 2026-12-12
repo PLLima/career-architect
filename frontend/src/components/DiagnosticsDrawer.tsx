@@ -104,7 +104,7 @@ export function DiagnosticsDrawer({
               ) : (
                 <ul className="space-y-1">
                   {hasOverflow && compileResult?.page_count !== null && (
-                    <li className="rounded-md bg-red-500/10 px-2.5 py-1.5 text-xs text-red-400">
+                    <li className="cursor-text select-text rounded-md bg-red-500/10 px-2.5 py-1.5 text-xs text-red-400">
                       Page overflow: compiled {compileResult?.page_count} pages for a strict
                       1-page strategy.
                     </li>
@@ -127,7 +127,7 @@ export function DiagnosticsDrawer({
                         className={`flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-red-400 transition-colors ${
                           diag.line !== null
                             ? 'cursor-pointer hover:bg-red-500/10'
-                            : 'cursor-default disabled:cursor-default'
+                            : 'cursor-text select-text disabled:cursor-text'
                         }`}
                       >
                         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

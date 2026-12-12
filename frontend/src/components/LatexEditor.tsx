@@ -129,7 +129,10 @@ export function LatexEditor({
         keymap.of([
           {
             key: 'Mod-Enter',
-            run: () => {
+            run: (targetView) => {
+              if (targetView.state.readOnly) {
+                return false;
+              }
               onCompileRef.current?.();
               return true;
             },
@@ -220,10 +223,9 @@ export function LatexEditor({
     <div
       ref={containerRef}
       data-testid="latex-codemirror"
+      data-readonly={readOnly ? 'true' : 'false'}
       aria-label="LaTeX CodeMirror editor"
-      className={`h-full w-full overflow-hidden rounded-b-xl bg-surface-panel ${
-        readOnly ? '[&_.cm-content]:cursor-default' : ''
-      }`}
+      className="h-full w-full overflow-hidden rounded-b-xl bg-surface-panel"
     />
   );
 }

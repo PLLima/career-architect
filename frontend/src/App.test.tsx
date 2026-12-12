@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -201,7 +201,7 @@ describe('App Studio Workspace', () => {
       expect.objectContaining({
         document_mode: 'resume',
         language: 'auto',
-        strategy: 'auto',
+        strategy: 'targeted_resume',
         company: 'Stripe',
         country: 'France',
       }),
@@ -1070,5 +1070,184 @@ describe('App Studio Workspace', () => {
     expect(
       screen.getByText(/Compiled Resume, Cover Letter PDFs from blueprints\./i),
     ).toBeInTheDocument();
+  });
+
+  it('hides empty Tab 2 boxes while running, enables safe read-only in-flight inspection, and applies banner cursors', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    stubPdfFetch();
+
+    let emitEvent!: (evt: StreamEvent) => void;
+    let resolveStream!: () => void;
+    vi.spyOn(api, 'streamPipeline').mockImplementation(
+      (_payload, onEvent) =>
+        new Promise<void>((resolve) => {
+          emitEvent = onEvent;
+          resolveStream = resolve;
+          onEvent({
+            event: 'status',
+            data: {
+              stage: 'reasoner',
+              document_type: 'resume',
+              language: 'en',
+              message: 'Running Reasoner for Resume (EN)...',
+            },
+          });
+        }),
+    );
+
+    render(<App api={api} />);
+
+    // Switch to Tab 2 BEFORE starting a multi-language run (Screenshot 12 regression)
+    await user.click(screen.getByRole('button', { name: /2\. LaTeX & Preview/i }));
+    await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
+    await user.click(
+      screen.getByRole('button', {
+        name: /Generate Generalist Resumes \(EN, FR, PT-BR\)/i,
+      }),
+    );
+
+    // While running without LaTeX output, Tab 2 shows focused processing state and hides empty boxes
+    expect(screen.getByTestId('latex-processing-state')).toBeInTheDocument();
+    expect(screen.queryByTestId('latex-codemirror')).not.toBeInTheDocument();
+    expect(screen.queryByText(/No compiled PDF yet/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Compiler & AI Repair/i)).not.toBeInTheDocument();
+
+    // Unfinished batch pills are disabled with cursor-not-allowed
+    const enPill = screen.getByTestId('process-pill-baseline:en');
+    const frPill = screen.getByTestId('process-pill-baseline:fr');
+    const ptPill = screen.getByTestId('process-pill-baseline:pt-br');
+    expect(enPill).toBeDisabled();
+    expect(enPill).toHaveClass('cursor-not-allowed');
+    expect(frPill).toBeDisabled();
+    expect(frPill).toHaveClass('cursor-not-allowed');
+    expect(ptPill).toBeDisabled();
+    expect(ptPill).toHaveClass('cursor-not-allowed');
+
+    // EN completes while FR begins running
+    act(() => {
+      emitEvent({
+        event: 'blueprint',
+        data: {
+          professional_id: 'prof-1',
+          blueprint: '### EN Blueprint\n- **Python** systems',
+          resolved_role: 'generalist-software-engineer',
+          job_description_used: '',
+          language: 'en',
+          strategy: 'generalist_online_resume',
+          document_type: 'resume',
+          strategy_resolution: {
+            strategy: 'generalist_online_resume',
+            cultural_standard: 'anglo_saxon',
+            resolved_language: 'en',
+            company_type: 'unknown',
+            origin_country: '',
+            rationale: 'Generalist Online Resume defaults to Anglo-Saxon Standard for English.',
+            company_summary: '',
+            engineering_focus: '',
+            sources: [],
+            corpus_precedent: '',
+          },
+        },
+      });
+      emitEvent({
+        event: 'compiled',
+        data: {
+          document_type: 'resume',
+          language: 'en',
+          artifact_id: 'art-en-ready',
+          success: true,
+          pdf_path: 'output/resumes/en/gen.pdf',
+          tex_path: 'output/resumes/en/gen.tex',
+          sanitized_latex: '\\documentclass{article}\\begin{document}EN CV\\end{document}',
+          log_output: 'OK',
+          diagnostics: [],
+          page_count: 1,
+          page_overflow: false,
+        },
+      });
+      emitEvent({
+        event: 'status',
+        data: {
+          stage: 'reasoner',
+          document_type: 'resume',
+          language: 'fr',
+          message: 'Running Reasoner for Resume (FR)...',
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('process-pill-baseline:en')).toBeEnabled();
+    });
+    expect(screen.getByTestId('process-pill-baseline:en')).toHaveClass('cursor-pointer');
+    expect(screen.getByTestId('process-pill-baseline:fr')).toBeDisabled();
+    expect(screen.getByTestId('process-pill-baseline:fr')).toHaveClass('cursor-not-allowed');
+
+    // Clicking finished EN during active FR run opens safe read-only inspection
+    await user.click(screen.getByTestId('process-pill-baseline:en'));
+    expect(screen.getByTestId('readonly-inspection-badge')).toHaveTextContent(
+      /Read-only \(EN\)/i,
+    );
+    expect(screen.getByTestId('strategy-rationale')).toHaveClass(
+      'cursor-text',
+      'select-text',
+    );
+    expect(screen.getByTestId('latex-codemirror')).toHaveAttribute(
+      'data-readonly',
+      'true',
+    );
+    // Mutating controls remain locked/absent during active batch
+    expect(screen.queryByRole('button', { name: /Save & Publish/i })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/AI repair instructions/i)).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /Fix with AI & Recompile/i }),
+    ).toBeDisabled();
+
+    // Subsequent FR stream updates must NOT yank inspection away from EN
+    act(() => {
+      emitEvent({
+        event: 'blueprint',
+        data: {
+          professional_id: 'prof-1',
+          blueprint: '### FR Blueprint\n- Systèmes embarqués',
+          resolved_role: 'generalist-software-engineer',
+          job_description_used: '',
+          language: 'fr',
+          strategy: 'generalist_online_resume',
+          document_type: 'resume',
+        },
+      });
+    });
+    expect(screen.getByTestId('readonly-inspection-badge')).toHaveTextContent(
+      /Read-only \(EN\)/i,
+    );
+
+    // User can safely inspect EN's Stage 1 Blueprint in read-only mode (no Edit Raw button)
+    await user.click(screen.getByRole('button', { name: /1\. Reasoner Blueprint/i }));
+    expect(screen.getByTestId('blueprint-markdown-preview')).toHaveTextContent(
+      /EN Blueprint/i,
+    );
+    expect(screen.queryByRole('button', { name: /Edit Raw/i })).not.toBeInTheDocument();
+
+    // Clicking Follow live (FR) returns to the active running FR slot
+    await user.click(screen.getByRole('button', { name: /Follow live \(FR\)/i }));
+    expect(screen.queryByTestId('readonly-inspection-badge')).not.toBeInTheDocument();
+    expect(screen.getByTestId('blueprint-markdown-preview')).toHaveTextContent(
+      /FR Blueprint/i,
+    );
+
+    act(() => {
+      emitEvent({
+        event: 'done',
+        data: { success: true, languages: ['en', 'fr', 'pt-br'] },
+      });
+      resolveStream();
+    });
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('workspace-processing-bar'),
+      ).not.toBeInTheDocument();
+    });
   });
 });

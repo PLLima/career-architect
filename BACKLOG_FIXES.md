@@ -6,8 +6,8 @@ This document tracks visual, UX, prompt, LaTeX, and cost-optimization issues ide
 
 ## 1. Interactive UX, Preview & In-Flight Workspace Behavior
 
-- **Batch AI Repair Button (`Fix All with AI` / `Fix Both with AI`):**
-  - Extend [DiagnosticsDrawer.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/components/DiagnosticsDrawer.tsx) and [App.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/App.tsx) so users can trigger `CoderAgent.fix_latex()` across all errored or 1-page-overflowing documents in a multi-document batch (`EN`/`FR`/`PT-BR` or `Resume`/`Cover Letter`) in one click, rather than repairing one document at a time.
+- **Batch AI Repair Button (`Fix All with AI` / `Fix Both with AI`) — [FIXED in `DiagnosticsDrawer.tsx` + `App.tsx`]:**
+  - Extended [DiagnosticsDrawer.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/components/DiagnosticsDrawer.tsx) and [App.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/App.tsx) so users can trigger `CoderAgent.fix_latex()` sequentially across all errored or 1-page-overflowing documents in a multi-document batch (`Fix All with AI (N)` / `Fix Both with AI` from both the Diagnostics drawer and Tab 2 toolbar) in one click, skipping already-clean documents.
 - **Clear Stale Canvas in `PdfPreview` (Screenshot 1) — [FIXED in `PdfPreview.tsx`]:**
   - *Observed Bug:* `"No compiled PDF yet"` placeholder rendered above a previously rendered PDF `<canvas>` when `pdfUrl` reset to `null`.
   - *Fix ([PdfPreview.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/components/PdfPreview.tsx)):* Cleared `container.innerHTML = ''` inside the `!pdfUrl` early return and hid `pdf-pages-container` whenever `!pdfUrl`.

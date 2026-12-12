@@ -11,6 +11,7 @@ import {
   Save,
   SlidersHorizontal,
   Square,
+  Wrench,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StudioApiClient, studioApi } from './api/client';
@@ -1064,6 +1065,53 @@ export function App({ api = studioApi }: AppProps) {
     }
   };
 
+  const repairSingleSlot = async (
+    targetSlot: WorkspaceSlotKey,
+    signal: AbortSignal,
+    overrideFeedback?: string,
+  ): Promise<CompileResponse | null> => {
+    const slotDoc = docs[targetSlot];
+    const feedback =
+      overrideFeedback?.trim() ||
+      slotDoc.fixFeedback.trim() ||
+      (slotDoc.compileResult
+        ? buildDefaultFixFeedback(slotDoc.compileResult)
+        : '');
+    if (!slotDoc.latexCode.trim() || !feedback) {
+      return null;
+    }
+
+    updateDoc(targetSlot, (prev) => ({ ...prev, status: 'running' }));
+    const slotResolution = slotDoc.strategyResolution ?? strategyResolution;
+    const res = await api.fixLatex(
+      {
+        latex_code: slotDoc.latexCode,
+        error_feedback: feedback,
+        document_type: getSlotDocumentType(targetSlot),
+        language: getSlotLanguage(targetSlot, resolvedAppLanguage),
+        strategy: slotResolution?.strategy ?? effectiveStrategy,
+        role: effectiveRole,
+        company: effectiveCompany,
+        country: effectiveCountry,
+        cultural_standard: slotResolution?.cultural_standard ?? null,
+        page_count: slotDoc.compileResult?.page_count ?? null,
+        compile_pdf: true,
+        provider,
+      },
+      signal,
+    );
+    updateDoc(targetSlot, (prev) => ({
+      ...prev,
+      latexCode: res.latex_code,
+      status: res.compile_result?.success ? 'ready' : 'error',
+    }));
+    applyCompileOutcome(targetSlot, res.compile_result);
+    if (res.compile_result?.success && !res.compile_result.page_overflow) {
+      updateDoc(targetSlot, (prev) => ({ ...prev, fixFeedback: '' }));
+    }
+    return res.compile_result;
+  };
+
   const handleFixWithAi = async () => {
     if (!currentDoc.latexCode.trim() || !currentDoc.fixFeedback.trim()) {
       return;
@@ -1074,36 +1122,15 @@ export function App({ api = studioApi }: AppProps) {
       `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with Coder...`,
     );
     try {
-      const slotResolution = currentDoc.strategyResolution ?? strategyResolution;
-      const res = await api.fixLatex(
-        {
-          latex_code: currentDoc.latexCode,
-          error_feedback: currentDoc.fixFeedback,
-          document_type: getSlotDocumentType(targetSlot),
-          language: getSlotLanguage(targetSlot, resolvedAppLanguage),
-          strategy: slotResolution?.strategy ?? effectiveStrategy,
-          role: effectiveRole,
-          company: effectiveCompany,
-          country: effectiveCountry,
-          cultural_standard: slotResolution?.cultural_standard ?? null,
-          page_count: currentDoc.compileResult?.page_count ?? null,
-          compile_pdf: true,
-          provider,
-        },
-        controller.signal,
-      );
-      updateDoc(targetSlot, (prev) => ({ ...prev, latexCode: res.latex_code }));
-      applyCompileOutcome(targetSlot, res.compile_result);
-      if (res.compile_result?.success && !res.compile_result.page_overflow) {
-        updateDoc(targetSlot, (prev) => ({ ...prev, fixFeedback: '' }));
-      }
+      const compileResult = await repairSingleSlot(targetSlot, controller.signal);
       setStatusMessage(
-        res.compile_result?.success
+        compileResult?.success
           ? `${getSlotDisplayLabel(targetSlot)} repaired and recompiled.`
           : 'Repair finished, but compilation still reported errors.',
       );
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
+        updateDoc(targetSlot, (prev) => ({ ...prev, status: 'error' }));
         setStatusMessage('AI repair failed.');
         setErrorBanner(
           err instanceof Error ? err.message : 'AI repair failed.',
@@ -1111,6 +1138,80 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
+      userPinnedSlotRef.current = false;
+      runningSlotRef.current = null;
+      setIsBusy(false);
+    }
+  };
+
+  const handleFixBatchWithAi = async (targetSlots: WorkspaceSlotKey[]) => {
+    const repairableSlots = targetSlots.filter((key) => {
+      const slot = docs[key];
+      const feedback =
+        slot.fixFeedback.trim() ||
+        (slot.compileResult ? buildDefaultFixFeedback(slot.compileResult) : '');
+      return slot.latexCode.trim().length > 0 && feedback.length > 0;
+    });
+    if (repairableSlots.length === 0) {
+      return;
+    }
+
+    const controller = startOperation();
+    if (relevantBatchKeys.length === 0) {
+      setActiveBatchSlots(repairableSlots);
+      activeBatchRef.current = repairableSlots;
+    }
+    setDocs((prev) => {
+      const next = { ...prev };
+      for (const slot of repairableSlots) {
+        next[slot] = { ...next[slot], status: 'queued' };
+      }
+      return next;
+    });
+
+    try {
+      let remainingIssues = 0;
+      let firstIssueSlot: WorkspaceSlotKey | null = null;
+      for (let idx = 0; idx < repairableSlots.length; idx += 1) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        const slot = repairableSlots[idx];
+        focusSlot(slot);
+        setStatusMessage(
+          `Repairing ${getSlotDisplayLabel(slot)} LaTeX with Coder (${idx + 1}/${repairableSlots.length})...`,
+        );
+        const compileResult = await repairSingleSlot(slot, controller.signal);
+        const stillBroken =
+          !compileResult ||
+          !compileResult.success ||
+          Boolean(compileResult.page_overflow);
+        if (stillBroken) {
+          remainingIssues += 1;
+          firstIssueSlot ??= slot;
+        }
+      }
+
+      if (!userPinnedSlotRef.current) {
+        setActiveSlot(firstIssueSlot ?? repairableSlots[0]);
+      }
+      const labels = repairableSlots.map(getSlotDisplayLabel).join(', ');
+      setStatusMessage(
+        remainingIssues === 0
+          ? `Repaired and recompiled ${labels}.`
+          : `Batch repair finished; ${remainingIssues} document${remainingIssues === 1 ? '' : 's'} still need attention.`,
+      );
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        markActiveBatchFailed('Batch AI repair failed.');
+        setErrorBanner(
+          err instanceof Error ? err.message : 'Batch AI repair failed.',
+        );
+        void loadHealth();
+      }
+    } finally {
+      userPinnedSlotRef.current = false;
+      runningSlotRef.current = null;
       setIsBusy(false);
     }
   };
@@ -1237,6 +1338,25 @@ export function App({ api = studioApi }: AppProps) {
       : completedAppSlots.filter((key) =>
           Boolean(docs[key].compileResult?.artifact_id),
         );
+
+  const needsFixBatchSlots: WorkspaceSlotKey[] = (
+    form.workflowMode === 'baseline'
+      ? ALL_BASELINE_LANGUAGES.map(baselineSlotKey)
+      : (['resume', 'cover_letter'] as const)
+  ).filter((key) => {
+    const slot = docs[key];
+    const comp = slot.compileResult;
+    return (
+      slot.latexCode.trim().length > 0 &&
+      Boolean(comp) &&
+      (!comp?.success || Boolean(comp.page_overflow))
+    );
+  });
+
+  const batchFixLabel =
+    form.workflowMode === 'baseline'
+      ? `Fix All with AI (${needsFixBatchSlots.length})`
+      : 'Fix Both with AI';
 
   const readyBlueprintSlots: WorkspaceSlotKey[] =
     form.workflowMode === 'baseline'
@@ -1625,6 +1745,20 @@ export function App({ api = studioApi }: AppProps) {
                         Recompile
                       </button>
 
+                      {needsFixBatchSlots.length > 1 && (
+                        <button
+                          type="button"
+                          data-testid="batch-fix-ai-toolbar-button"
+                          onClick={() =>
+                            void handleFixBatchWithAi(needsFixBatchSlots)
+                          }
+                          className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 transition-colors enabled:hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-45 dark:text-amber-400"
+                        >
+                          <Wrench className="h-3.5 w-3.5" />
+                          {batchFixLabel}
+                        </button>
+                      )}
+
                       {readyBatchSlots.length > 1 && (
                         <button
                           type="button"
@@ -1887,6 +2021,11 @@ export function App({ api = studioApi }: AppProps) {
                   }))
                 }
                 onRunFix={() => void handleFixWithAi()}
+                batchFixCount={needsFixBatchSlots.length}
+                batchFixLabel={batchFixLabel}
+                onRunBatchFix={() =>
+                  void handleFixBatchWithAi(needsFixBatchSlots)
+                }
                 onJumpToLine={(line) =>
                   updateDoc(activeSlot, (prev) => ({
                     ...prev,

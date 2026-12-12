@@ -13,6 +13,9 @@ interface DiagnosticsDrawerProps {
   fixFeedback: string;
   onChangeFixFeedback: (value: string) => void;
   onRunFix: () => void;
+  batchFixCount?: number;
+  batchFixLabel?: string;
+  onRunBatchFix?: () => void;
   onJumpToLine: (line: number) => void;
   isBusy: boolean;
   hasLatex: boolean;
@@ -23,6 +26,9 @@ export function DiagnosticsDrawer({
   fixFeedback,
   onChangeFixFeedback,
   onRunFix,
+  batchFixCount = 0,
+  batchFixLabel,
+  onRunBatchFix,
   onJumpToLine,
   isBusy,
   hasLatex,
@@ -161,7 +167,19 @@ export function DiagnosticsDrawer({
               placeholder="Describe LaTeX fixes, spacing trims, or content edits for the Coder to apply..."
               className="flex-1 cursor-text resize-none rounded-lg border border-border-subtle bg-surface-elevated p-2.5 font-sans text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
-            <div className="flex items-center justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {batchFixCount > 1 && onRunBatchFix && (
+                <button
+                  type="button"
+                  data-testid="batch-fix-ai-drawer-button"
+                  disabled={isBusy}
+                  onClick={onRunBatchFix}
+                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition-colors enabled:hover:bg-accent/20 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Wrench className="h-3.5 w-3.5" />
+                  {batchFixLabel ?? `Fix All with AI (${batchFixCount})`}
+                </button>
+              )}
               <button
                 type="button"
                 disabled={isBusy || !hasLatex || !fixFeedback.trim()}

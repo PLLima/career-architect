@@ -1250,4 +1250,148 @@ describe('App Studio Workspace', () => {
       ).not.toBeInTheDocument();
     });
   });
+
+  it('repairs all errored and overflowing documents in a multi-document batch with Fix All with AI', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    stubPdfFetch();
+
+    vi.spyOn(api, 'streamPipeline').mockImplementation(
+      async (_payload, onEvent) => {
+        onEvent({
+          event: 'compiled',
+          data: {
+            document_type: 'resume',
+            language: 'en',
+            artifact_id: null,
+            success: false,
+            pdf_path: '',
+            tex_path: 'output/resumes/en/gen.tex',
+            sanitized_latex: '\\documentclass{article}\\begin{document}\\badcmd\\end{document}',
+            log_output: '! Undefined control sequence.',
+            diagnostics: [
+              { line: 1, message: 'Undefined control sequence.', severity: 'error' },
+            ],
+            page_count: null,
+            page_overflow: false,
+          },
+        });
+        onEvent({
+          event: 'compiled',
+          data: {
+            document_type: 'resume',
+            language: 'fr',
+            artifact_id: 'art-fr-overflow',
+            success: true,
+            pdf_path: 'output/resumes/fr/gen.pdf',
+            tex_path: 'output/resumes/fr/gen.tex',
+            sanitized_latex:
+              '\\documentclass{article}\\begin{document}FR1\\newpage FR2\\end{document}',
+            log_output: 'Compiled 2 pages',
+            diagnostics: [],
+            page_count: 2,
+            page_overflow: true,
+          },
+        });
+        onEvent({
+          event: 'compiled',
+          data: {
+            document_type: 'resume',
+            language: 'pt-br',
+            artifact_id: 'art-pt-ok',
+            success: true,
+            pdf_path: 'output/resumes/pt-br/gen.pdf',
+            tex_path: 'output/resumes/pt-br/gen.tex',
+            sanitized_latex: '\\documentclass{article}\\begin{document}PT\\end{document}',
+            log_output: 'OK',
+            diagnostics: [],
+            page_count: 1,
+            page_overflow: false,
+          },
+        });
+        onEvent({
+          event: 'done',
+          data: { success: false, languages: ['en', 'fr', 'pt-br'] },
+        });
+      },
+    );
+
+    const fixSpy = vi
+      .spyOn(api, 'fixLatex')
+      .mockResolvedValueOnce({
+        latex_code: '\\documentclass{article}\\begin{document}Fixed EN\\end{document}',
+        compile_result: {
+          artifact_id: 'art-en-fixed',
+          success: true,
+          pdf_path: 'output/resumes/en/fixed.pdf',
+          tex_path: 'output/resumes/en/fixed.tex',
+          sanitized_latex:
+            '\\documentclass{article}\\begin{document}Fixed EN\\end{document}',
+          log_output: 'OK',
+          diagnostics: [],
+          page_count: 1,
+          page_overflow: false,
+        },
+      })
+      .mockResolvedValueOnce({
+        latex_code: '\\documentclass{article}\\begin{document}Fixed FR\\end{document}',
+        compile_result: {
+          artifact_id: 'art-fr-fixed',
+          success: true,
+          pdf_path: 'output/resumes/fr/fixed.pdf',
+          tex_path: 'output/resumes/fr/fixed.tex',
+          sanitized_latex:
+            '\\documentclass{article}\\begin{document}Fixed FR\\end{document}',
+          log_output: 'OK',
+          diagnostics: [],
+          page_count: 1,
+          page_overflow: false,
+        },
+      });
+
+    render(<App api={api} />);
+    await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
+    await user.click(
+      screen.getByRole('button', {
+        name: /Generate Generalist Resumes \(EN, FR, PT-BR\)/i,
+      }),
+    );
+
+    const batchFixDrawerBtn = await screen.findByTestId('batch-fix-ai-drawer-button');
+    expect(batchFixDrawerBtn).toHaveTextContent(/Fix All with AI \(2\)/i);
+    expect(screen.getByTestId('batch-fix-ai-toolbar-button')).toHaveTextContent(
+      /Fix All with AI \(2\)/i,
+    );
+
+    await user.click(batchFixDrawerBtn);
+
+    await waitFor(() => {
+      expect(fixSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(fixSpy).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        language: 'en',
+        error_feedback: expect.stringContaining('Undefined control sequence'),
+      }),
+      expect.any(AbortSignal),
+    );
+    expect(fixSpy).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        language: 'fr',
+        page_count: 2,
+        error_feedback: expect.stringContaining('2 pages'),
+      }),
+      expect.any(AbortSignal),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('batch-fix-ai-drawer-button'),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(/Repaired and recompiled EN, FR\./i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save All \(3\)/i })).toBeEnabled();
+  });
 });

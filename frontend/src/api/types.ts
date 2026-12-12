@@ -202,6 +202,30 @@ export interface ExtractJdImageResponse {
   content_type?: string;
 }
 
+export interface ClarificationQuestion {
+  id: string;
+  label: string;
+  question: string;
+  placeholder: string;
+  suggested_default: string;
+  multiline: boolean;
+}
+
+export interface ClarificationCheckRequest {
+  document_type?: DocumentType;
+  document_mode?: DocumentMode;
+  strategy: RequestedStrategyType;
+  role?: string | null;
+  company: string;
+  country: string;
+  job_description: string;
+  professional_id?: string | null;
+}
+
+export interface ClarificationCheckResponse {
+  questions: ClarificationQuestion[];
+}
+
 export interface PipelineStatusEvent {
   stage: 'strategy' | 'reasoner' | 'coder' | 'compiler' | string;
   message: string;

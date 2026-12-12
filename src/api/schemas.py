@@ -246,3 +246,33 @@ class ExtractJdImageResponse(BaseModel):
     company: str = ""
     country: str = ""
     content_type: str = "job_posting"
+
+
+class ClarificationQuestionSchema(BaseModel):
+    """Single optional pre-generation clarification prompt for the candidate."""
+
+    id: str
+    label: str
+    question: str
+    placeholder: str = ""
+    suggested_default: str = ""
+    multiline: bool = False
+
+
+class ClarificationCheckRequest(BaseModel):
+    """Input payload for checking pre-generation application context gaps."""
+
+    document_type: DocumentType = "resume"
+    document_mode: DocumentMode | None = None
+    strategy: RequestedStrategyType = "targeted_resume"
+    role: str | None = None
+    company: str = ""
+    country: str = ""
+    job_description: str = ""
+    professional_id: str | None = None
+
+
+class ClarificationCheckResponse(BaseModel):
+    """List of optional clarification questions detected ahead of Stage 1."""
+
+    questions: list[ClarificationQuestionSchema] = Field(default_factory=list)

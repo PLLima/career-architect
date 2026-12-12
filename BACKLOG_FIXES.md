@@ -22,12 +22,11 @@ This document tracks visual, UX, prompt, LaTeX, and cost-optimization issues ide
 
 ---
 
-## 2. Pre-Generation Interactive Clarification (`ROADMAP.md` Phase 1 Backlog)
+## 2. Pre-Generation Interactive Clarification (`ROADMAP.md` Phase 1 Backlog) — [IMPLEMENTED]
 
-- Prompt the candidate with concise, skippable follow-up questions before or during Stage 1 when required or high-impact details cannot be determined from the job description, company research, or MongoDB `professionals` collection alone:
-  - Preferred start date and contract/internship duration (when applicable or unspecified in the posting).
-  - Subjective fit and motivation prompts (especially for Cover Letters and Networking Handouts when the database contains no direct link to the employer's domain), preferred emphasis across competing tracks, and optional compensation/relocation details.
-  - Inject candidate answers straight into the active generation context without altering permanent `professionals` records (persisting per-application Q&A later in Phase 3's `applications` collection).
+- Implemented zero-token deterministic gap detection ([clarification_detector.py](file:///home/pllima0909/Documents/Git/ai-resume-agent/src/utils/clarification_detector.py) + `POST /api/pipeline/clarify`) and a skippable [ClarificationDialog.tsx](file:///home/pllima0909/Documents/Git/ai-resume-agent/frontend/src/components/ClarificationDialog.tsx) modal ahead of Stage 1 in `Job Application` mode (bypassed completely for Baseline CVs):
+  - Detects missing preferred start date (with editable suggestion inferred from `education.timeline.courseworkEndDate`), missing internship/contract duration, subjective role/company motivation (for Cover Letters and sparse Networking Handouts without prior employer history), and foreign-country visa/relocation mentions.
+  - Injects non-empty answers as a scoped `[Candidate Clarifications]` block into the outgoing run context without mutating the sidebar JD or permanent MongoDB `professionals` records, and supports one-click **Skip & Generate**.
 
 ---
 

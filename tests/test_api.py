@@ -799,6 +799,63 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.assertIn("OMITTED", public_header)
         self.assertIn("10 décembre 2026", public_header)
 
+    def test_clarify_endpoint_detects_missing_internship_and_motivation_details(
+        self,
+    ) -> None:
+        """Verify POST /api/pipeline/clarify returns targeted gaps and skips baselines."""
+        self.mock_db.get_professional_data.return_value = {
+            "_id": "prof-1",
+            "education": [
+                {
+                    "metadata": {"ongoing": True},
+                    "timeline": {"courseworkEndDate": "2027-06", "endDate": "2028-06"},
+                }
+            ],
+            "experiences": [],
+        }
+
+        resp = self.client.post(
+            "/api/pipeline/clarify",
+            json={
+                "document_type": "resume",
+                "document_mode": "both",
+                "strategy": "targeted_resume",
+                "role": "Quantitative Developer Intern",
+                "company": "Squarepoint",
+                "country": "United Kingdom",
+                "job_description": (
+                    "Build low-latency C++ research tooling. Visa sponsorship available."
+                ),
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        question_ids = [item["id"] for item in body["questions"]]
+        self.assertEqual(
+            question_ids,
+            [
+                "preferred_start_date",
+                "preferred_duration",
+                "role_motivation",
+                "relocation_or_authorization",
+            ],
+        )
+        self.assertEqual(body["questions"][0]["suggested_default"], "Jul/Aug 2027")
+
+        # Baseline CVs return zero clarification questions
+        baseline_resp = self.client.post(
+            "/api/pipeline/clarify",
+            json={
+                "document_type": "resume",
+                "strategy": "generalist_online_resume",
+                "company": "none",
+                "country": "France",
+                "job_description": "",
+            },
+        )
+        self.assertEqual(baseline_resp.status_code, 200)
+        self.assertEqual(baseline_resp.json()["questions"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

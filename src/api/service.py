@@ -115,11 +115,7 @@ class DocumentStudioService:
         gemini_research_client: GeminiCompanyResearcher | None = None,
         jd_image_extractor: JobDescriptionImageExtractor | None = None,
     ):
-        resolved_company_research = (
-            company_research_client
-            if company_research_client is not None
-            else CompanyResearchClient()
-        )
+        resolved_company_research = company_research_client or CompanyResearchClient()
         resolved_gemini_research = (
             gemini_research_client
             if gemini_research_client is not None
@@ -130,33 +126,31 @@ class DocumentStudioService:
             )
         )
         self._integrations = _StudioIntegrations(
-            cloudinary=(
-                cloudinary_client
-                if cloudinary_client is not None
-                else CloudinaryClient()
-            ),
-            github_deploy=(
-                github_deploy_client
-                if github_deploy_client is not None
-                else GitHubDeployClient()
-            ),
+            cloudinary=cloudinary_client or CloudinaryClient(),
+            github_deploy=github_deploy_client or GitHubDeployClient(),
             company_research=resolved_company_research,
             gemini_research=resolved_gemini_research,
-            jd_image_extractor=(
-                jd_image_extractor
-                if jd_image_extractor is not None
-                else JobDescriptionImageExtractor()
-            ),
+            jd_image_extractor=jd_image_extractor or JobDescriptionImageExtractor(),
         )
-        self._db_factory = db_factory if db_factory is not None else self._default_db
+        self._db_factory = db_factory or self._default_db
         self._reasoner_factory = reasoner_factory
         self._coder_factory = coder_factory
-        self._compiler = (
-            compiler
-            if compiler is not None
-            else PDFCompiler(asset_hydrator=self._hydrate_latex_assets)
+        self._compiler = compiler or PDFCompiler(
+            asset_hydrator=self._hydrate_latex_assets
         )
         self._artifacts: dict[str, str] = {}
+
+    def get_professional_snapshot(
+        self, professional_id: str | None = None
+    ) -> dict[str, Any] | None:
+        """Best-effort read-only MongoDB fetch for lightweight pre-generation checks."""
+        try:
+            return self._db_factory().get_professional_data(
+                professional_id=professional_id
+            )
+        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            logger.debug("Skipping DB professional snapshot lookup: %s", exc)
+            return None
 
     def _hydrate_latex_assets(
         self, filenames: Sequence[str], target_dir: str

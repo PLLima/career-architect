@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StudioApiClient, studioApi } from './api/client';
 import type {
+  ClarificationQuestion,
   CompileResponse,
   DocumentMode,
   DocumentType,
@@ -30,6 +31,7 @@ import type {
   StreamEvent,
 } from './api/types';
 import { BlueprintViewer } from './components/BlueprintViewer';
+import { ClarificationDialog } from './components/ClarificationDialog';
 import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
 import {
@@ -44,6 +46,7 @@ import {
 } from './components/StrategyBanner';
 import { StudioHeader } from './components/StudioHeader';
 import { useSystemTheme } from './hooks/useSystemTheme';
+import { mergeClarificationsIntoJd } from './utils/clarification';
 import { fileToDataUrl } from './utils/fileEncoding';
 import {
   ALL_BASELINE_LANGUAGES,
@@ -173,6 +176,10 @@ export function App({ api = studioApi }: AppProps) {
   const [resolvedRole, setResolvedRole] = useState<string>('role');
   const [strategyResolution, setStrategyResolution] =
     useState<StrategyResolution | null>(null);
+  const [pendingClarification, setPendingClarification] = useState<{
+    mode: 'full' | 'blueprint';
+    questions: ClarificationQuestion[];
+  } | null>(null);
   const [activeBatchSlots, setActiveBatchSlots] = useState<WorkspaceSlotKey[]>(
     [],
   );
@@ -323,6 +330,7 @@ export function App({ api = studioApi }: AppProps) {
     overrideMode?: DocumentMode,
     overrideStrategy?: RequestedStrategyType,
     overrideBaselineLang?: LanguageCode,
+    clarificationBlock = '',
   ): GenerateRequest => {
     if (form.workflowMode === 'baseline') {
       const targetLangs = overrideBaselineLang
@@ -361,7 +369,10 @@ export function App({ api = studioApi }: AppProps) {
       role: form.role.trim() || null,
       company: form.company.trim() || 'unknown-company',
       country: form.country.trim() || 'unknown-country',
-      job_description: form.jobDescription,
+      job_description: mergeClarificationsIntoJd(
+        form.jobDescription,
+        clarificationBlock,
+      ),
       provider,
     };
   };
@@ -645,12 +656,17 @@ export function App({ api = studioApi }: AppProps) {
     }
   };
 
-  const handleRunFullPipeline = async () => {
+  const executeFullPipeline = async (clarificationBlock = '') => {
     if (getMissingRequiredFields(form).length > 0) {
       return;
     }
     const controller = startOperation();
-    const request = buildGenerateRequest();
+    const request = buildGenerateRequest(
+      undefined,
+      undefined,
+      undefined,
+      clarificationBlock,
+    );
     const targetSlots: WorkspaceSlotKey[] =
       form.workflowMode === 'baseline'
         ? form.baselineLanguages.map(baselineSlotKey)
@@ -694,7 +710,7 @@ export function App({ api = studioApi }: AppProps) {
     }
   };
 
-  const handleDraftBlueprint = async () => {
+  const executeDraftBlueprint = async (clarificationBlock = '') => {
     if (getMissingRequiredFields(form).length > 0) {
       return;
     }
@@ -767,7 +783,7 @@ export function App({ api = studioApi }: AppProps) {
         updateDoc('resume', (prev) => ({ ...prev, status: 'running' }));
         setStatusMessage('Drafting Stage 1 blueprint for Resume...');
         const resumeRes = await api.generateBlueprint(
-          buildGenerateRequest('resume'),
+          buildGenerateRequest('resume', undefined, undefined, clarificationBlock),
           controller.signal,
         );
         setProfessionalId(resumeRes.professional_id);
@@ -788,10 +804,15 @@ export function App({ api = studioApi }: AppProps) {
         setStatusMessage(
           'Drafting aligned Stage 1 blueprint for Cover Letter...',
         );
-        const clReq = buildGenerateRequest('cover_letter', resumeRes.strategy);
+        const clReq = buildGenerateRequest(
+          'cover_letter',
+          resumeRes.strategy,
+          undefined,
+          clarificationBlock,
+        );
         clReq.language = resumeRes.language;
         clReq.job_description = [
-          form.jobDescription.trim(),
+          mergeClarificationsIntoJd(form.jobDescription, clarificationBlock).trim(),
           `Reference Resume Blueprint (do NOT copy its resume structure — use strictly to keep project names, dates, and metrics consistent in your Cover Letter narrative):\n${resumeRes.blueprint}`,
         ]
           .filter(Boolean)
@@ -820,7 +841,7 @@ export function App({ api = studioApi }: AppProps) {
           `Running Stage 1 (Reasoner) for ${getSlotDisplayLabel(targetSlot)}...`,
         );
         const res = await api.generateBlueprint(
-          buildGenerateRequest(targetSlot),
+          buildGenerateRequest(targetSlot, undefined, undefined, clarificationBlock),
           controller.signal,
         );
         setProfessionalId(res.professional_id);
@@ -853,6 +874,37 @@ export function App({ api = studioApi }: AppProps) {
       setIsBusy(false);
     }
   };
+
+  const runWithClarificationCheck = async (runMode: 'full' | 'blueprint') => {
+    if (getMissingRequiredFields(form).length > 0) {
+      return;
+    }
+    if (form.workflowMode === 'application') {
+      const previewReq = buildGenerateRequest();
+      const check = await api.checkClarifications({
+        document_type: previewReq.document_type,
+        document_mode: previewReq.document_mode,
+        strategy: previewReq.strategy,
+        role: previewReq.role,
+        company: previewReq.company,
+        country: previewReq.country,
+        job_description: previewReq.job_description,
+        professional_id: professionalId,
+      });
+      if (check.questions.length > 0) {
+        setPendingClarification({ mode: runMode, questions: check.questions });
+        return;
+      }
+    }
+    if (runMode === 'full') {
+      await executeFullPipeline();
+    } else {
+      await executeDraftBlueprint();
+    }
+  };
+
+  const handleRunFullPipeline = () => runWithClarificationCheck('full');
+  const handleDraftBlueprint = () => runWithClarificationCheck('blueprint');
 
   const currentDoc = docs[activeSlot];
 
@@ -2042,6 +2094,34 @@ export function App({ api = studioApi }: AppProps) {
           )}
         </main>
       </div>
+
+      {pendingClarification && (
+        <ClarificationDialog
+          questions={pendingClarification.questions}
+          actionLabel={
+            pendingClarification.mode === 'full' ? 'Generate' : 'Draft Blueprint'
+          }
+          onConfirm={(clarificationBlock) => {
+            const nextMode = pendingClarification.mode;
+            setPendingClarification(null);
+            if (nextMode === 'full') {
+              void executeFullPipeline(clarificationBlock);
+            } else {
+              void executeDraftBlueprint(clarificationBlock);
+            }
+          }}
+          onSkip={() => {
+            const nextMode = pendingClarification.mode;
+            setPendingClarification(null);
+            if (nextMode === 'full') {
+              void executeFullPipeline();
+            } else {
+              void executeDraftBlueprint();
+            }
+          }}
+          onCancel={() => setPendingClarification(null)}
+        />
+      )}
     </div>
   );
 }

@@ -11,6 +11,9 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from src.api.schemas import (
     BlueprintResponse,
+    ClarificationCheckRequest,
+    ClarificationCheckResponse,
+    ClarificationQuestionSchema,
     CompileLatexRequest,
     CompileResponse,
     ExtractJdImageRequest,
@@ -30,6 +33,7 @@ from src.api.service import (
     DocumentStudioService,
     ProfessionalNotFoundError,
 )
+from src.utils.clarification_detector import detect_clarification_questions
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +93,35 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
     @api.post("/api/strategy/resolve", response_model=StrategyResolutionSchema)
     def resolve_strategy(req: ResolveStrategyRequest) -> StrategyResolutionSchema:
         return studio.resolve_strategy(req)
+
+    @api.post("/api/pipeline/clarify", response_model=ClarificationCheckResponse)
+    def check_clarifications(
+        req: ClarificationCheckRequest,
+    ) -> ClarificationCheckResponse:
+        prof_doc = studio.get_professional_snapshot(req.professional_id)
+        questions = detect_clarification_questions(
+            role=req.role,
+            company=req.company,
+            country=req.country,
+            job_description=req.job_description,
+            document_type=req.document_type,
+            document_mode=req.document_mode,
+            strategy=req.strategy,
+            professional_data=prof_doc,
+        )
+        return ClarificationCheckResponse(
+            questions=[
+                ClarificationQuestionSchema(
+                    id=q.id,
+                    label=q.label,
+                    question=q.question,
+                    placeholder=q.placeholder,
+                    suggested_default=q.suggested_default,
+                    multiline=q.multiline,
+                )
+                for q in questions
+            ]
+        )
 
     @api.post("/api/jd/extract-image", response_model=ExtractJdImageResponse)
     def extract_jd_image(req: ExtractJdImageRequest) -> ExtractJdImageResponse:

@@ -1,5 +1,7 @@
 import type {
   BlueprintResponse,
+  ClarificationCheckRequest,
+  ClarificationCheckResponse,
   CompileLatexRequest,
   CompileResponse,
   ExtractJdImageRequest,
@@ -231,6 +233,29 @@ export class StudioApiClient {
       signal,
     });
     return parseJsonResponse<StrategyResolution>(response);
+  }
+
+  public async checkClarifications(
+    payload: ClarificationCheckRequest,
+    signal?: AbortSignal,
+  ): Promise<ClarificationCheckResponse> {
+    try {
+      const response = await this.performFetch('/api/pipeline/clarify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal,
+      });
+      if (response.status === 404) {
+        return { questions: [] };
+      }
+      return await parseJsonResponse<ClarificationCheckResponse>(response);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw err;
+      }
+      return { questions: [] };
+    }
   }
 
   public async extractJdFromImages(

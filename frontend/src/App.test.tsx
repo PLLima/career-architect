@@ -50,6 +50,7 @@ function createMockApi(overrides?: Partial<HealthResponse>): StudioApiClient {
     ...overrides,
   };
   vi.spyOn(api, 'fetchHealth').mockResolvedValue(health);
+  vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
   return api;
 }
 
@@ -1393,5 +1394,100 @@ describe('App Studio Workspace', () => {
     });
     expect(screen.getByText(/Repaired and recompiled EN, FR\./i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save All \(3\)/i })).toBeEnabled();
+  });
+
+  it('prompts skippable pre-generation clarifications and injects answers into active run without mutating sidebar JD', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    stubPdfFetch();
+
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({
+      questions: [
+        {
+          id: 'preferred_start_date',
+          label: 'Preferred Start Date / Availability',
+          question: 'When are you available to start this role?',
+          placeholder: 'e.g. Jul/Aug 2027',
+          suggested_default: 'Jul/Aug 2027',
+          multiline: false,
+        },
+        {
+          id: 'role_motivation',
+          label: 'Personal Motivation & Focus',
+          question: 'What draws you to Datadog for this role?',
+          placeholder: 'e.g. Distributed tracing systems',
+          suggested_default: '',
+          multiline: true,
+        },
+      ],
+    });
+
+    const streamSpy = vi
+      .spyOn(api, 'streamPipeline')
+      .mockResolvedValue(undefined);
+
+    render(<App api={api} />);
+
+    await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
+    await user.type(screen.getByLabelText(/Job Title/i), 'Software Engineering Intern');
+    await user.type(screen.getByLabelText(/Company/i), 'Datadog');
+    await user.type(screen.getByLabelText(/Country/i), 'France');
+    const jdInput = screen.getByLabelText(/Job Description & Context/i);
+    await user.type(jdInput, 'Distributed tracing engineering internship in Paris.');
+
+    await user.click(
+      screen.getByRole('button', { name: /Generate Resume \+ Cover Letter/i }),
+    );
+
+    // Clarification dialog opens with pre-filled suggested default and empty motivation input
+    const dialog = await screen.findByTestId('clarification-dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(streamSpy).not.toHaveBeenCalled();
+
+    const startInput = screen.getByLabelText(
+      /Preferred Start Date \/ Availability/i,
+    ) as HTMLInputElement;
+    expect(startInput.value).toBe('Jul/Aug 2027');
+
+    const motivationInput = screen.getByLabelText(/Personal Motivation & Focus/i);
+    await user.type(
+      motivationInput,
+      'Building low-overhead C++ telemetry collectors at scale.',
+    );
+
+    await user.click(screen.getByRole('button', { name: /Apply & Generate/i }));
+
+    await waitFor(() => {
+      expect(streamSpy).toHaveBeenCalledTimes(1);
+    });
+    const sentPayload = streamSpy.mock.calls[0][0];
+    expect(sentPayload.job_description).toContain(
+      'Distributed tracing engineering internship in Paris.',
+    );
+    expect(sentPayload.job_description).toContain('[Candidate Clarifications]');
+    expect(sentPayload.job_description).toContain(
+      '- Preferred Start Date / Availability: Jul/Aug 2027',
+    );
+    expect(sentPayload.job_description).toContain(
+      '- Personal Motivation & Focus: Building low-overhead C++ telemetry collectors at scale.',
+    );
+    // Sidebar JD remains untouched (clarifications stay scoped to that single run)
+    expect(jdInput).toHaveValue(
+      'Distributed tracing engineering internship in Paris.',
+    );
+
+    // Trigger again and verify Skip & Generate runs cleanly without injecting clarifications
+    await user.click(
+      screen.getByRole('button', { name: /Generate Resume \+ Cover Letter/i }),
+    );
+    await screen.findByTestId('clarification-dialog');
+    await user.click(screen.getByRole('button', { name: /Skip & Generate/i }));
+
+    await waitFor(() => {
+      expect(streamSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(streamSpy.mock.calls[1][0].job_description).toBe(
+      'Distributed tracing engineering internship in Paris.',
+    );
   });
 });

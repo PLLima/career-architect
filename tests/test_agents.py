@@ -30,10 +30,14 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
     """Test cases for OllamaAgent, GeminiAgent, ReasonerAgent, CoderAgent, and CLI."""
 
     def test_strip_thinking_blocks_removes_multiline_tags(self) -> None:
-        """Verify inline <think>...</think> blocks are stripped cleanly."""
+        """Verify complete and truncated <think> blocks are stripped cleanly."""
         raw = "<think>\nStep 1: check rules\nStep 2: verify\n</think>\nFinal Blueprint"
         self.assertEqual(strip_thinking_blocks(raw), "Final Blueprint")
         self.assertEqual(strip_thinking_blocks("Plain output"), "Plain output")
+        self.assertEqual(
+            strip_thinking_blocks("<think>\nTruncated chain that hit num_ctx"),
+            "",
+        )
 
     @patch("src.agents.base.ollama.Client")
     def test_ollama_agent_forwards_think_keep_alive_and_resource_bounds(
@@ -65,6 +69,50 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
             },
             think=True,
         )
+
+    @patch("src.agents.base.ollama.Client")
+    def test_ollama_agent_retries_without_thinking_when_output_empty_and_raises_if_still_empty(
+        self, mock_client_cls: MagicMock
+    ) -> None:
+        """
+        Verify empty Ollama `think=True` responses automatically retry with `think=False`,
+        and persistent empty responses raise a descriptive RuntimeError.
+        """
+        mock_client = MagicMock()
+        mock_client.generate.side_effect = [
+            {"response": ""},
+            {"response": "## Recovered Blueprint"},
+        ]
+        mock_client_cls.return_value = mock_client
+
+        agent = OllamaAgent()
+        with self.assertLogs("src.agents.base", level="WARNING"):
+            recovered = agent.generate(
+                prompt="Large prompt",
+                model_name="qwen3.5:4b",
+                think=True,
+                keep_alive="5m",
+            )
+        self.assertEqual(recovered, "## Recovered Blueprint")
+        self.assertEqual(mock_client.generate.call_count, 2)
+        self.assertIs(mock_client.generate.call_args_list[0].kwargs["think"], True)
+        self.assertIs(mock_client.generate.call_args_list[1].kwargs["think"], False)
+
+        # Persistent empty response raises RuntimeError instead of passing "" to Stage 2
+        mock_client.generate.side_effect = [
+            {"response": "<think>still thinking..."},
+            {"response": "   "},
+        ]
+        with (
+            self.assertLogs("src.agents.base", level="WARNING"),
+            self.assertRaises(RuntimeError),
+        ):
+            agent.generate(
+                prompt="Too large",
+                model_name="qwen3.5:4b",
+                think=True,
+                keep_alive=0,
+            )
 
     def test_gemini_agent_rejects_missing_api_key(self) -> None:
         """Verify GeminiAgent raises a descriptive ValueError when key is empty."""

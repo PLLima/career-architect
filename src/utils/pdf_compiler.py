@@ -366,6 +366,8 @@ def get_pdf_page_count(pdf_path: str) -> int | None:
             ["pdfinfo", pdf_path],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         if info.returncode == 0:
@@ -653,6 +655,8 @@ class PDFCompiler:
                 ],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 env=compile_env,
                 check=False,
             )

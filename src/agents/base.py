@@ -3,6 +3,7 @@ Base Agent Module supporting hybrid Cloud (Gemini) and Local (Ollama) LLM provid
 """
 
 import base64
+import logging
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
@@ -14,12 +15,16 @@ from google.genai import types as genai_types
 
 from src.config import Config
 
+logger = logging.getLogger(__name__)
+
 _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)
+_UNCLOSED_THINK_RE = re.compile(r"<think>.*$", re.IGNORECASE | re.DOTALL)
 
 
 def strip_thinking_blocks(text: str) -> str:
-    """Remove any inline `<think>...</think>` reasoning blocks from model output."""
-    return _THINK_BLOCK_RE.sub("", text).strip()
+    """Remove complete or truncated `<think>` reasoning blocks from model output."""
+    cleaned = _THINK_BLOCK_RE.sub("", text)
+    return _UNCLOSED_THINK_RE.sub("", cleaned).strip()
 
 
 def _detect_image_mime_type(raw_bytes: bytes) -> str:
@@ -116,7 +121,31 @@ class OllamaAgent(BaseAgent):
                 kwargs["images"] = list(images)
 
             response = self.client.generate(**kwargs)
-            return strip_thinking_blocks(str(response["response"]))
+            cleaned = strip_thinking_blocks(str(response["response"] or ""))
+            if not cleaned and think is True:
+                logger.warning(
+                    "Ollama model '%s' returned empty output with thinking ON "
+                    "(likely exhausted num_ctx=%d); retrying once with thinking OFF.",
+                    model_name,
+                    Config.OLLAMA_NUM_CTX,
+                )
+                print(
+                    f"⚠️ {model_name} produced empty output with thinking ON; "
+                    "retrying with thinking OFF..."
+                )
+                retry_kwargs = {**kwargs, "think": False}
+                retry_response = self.client.generate(**retry_kwargs)
+                cleaned = strip_thinking_blocks(
+                    str(retry_response["response"] or "")
+                )
+
+            if not cleaned:
+                raise RuntimeError(
+                    f"Ollama model '{model_name}' returned empty output. "
+                    f"Shorten the prompt or increase OLLAMA_NUM_CTX "
+                    f"(currently {Config.OLLAMA_NUM_CTX})."
+                )
+            return cleaned
         except Exception as exc:
             print(f"❌ OllamaAgent Error: {exc}")
             raise

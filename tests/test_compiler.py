@@ -491,6 +491,44 @@ class TestPDFMetadataSanitization(unittest.TestCase):
         self.assertIn("compiled to 2 pages", feedback)
         self.assertIn("1 page", feedback)
 
+    def test_compile_detailed_decodes_non_utf8_pdflatex_stdout_without_crashing(self):
+        """
+        Verify invalid UTF-8 bytes (such as 0x88) emitted by pdflatex are decoded with
+        replacement instead of raising UnicodeDecodeError before diagnostics/auto-repair.
+        """
+        # Malformed LaTeX without \documentclass plus raw 0x88 byte in TeX output
+        broken_tex = (
+            "\\begin{verbatim}\n"
+            "bad^^88byte\n"
+            "\\end{verbatim}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            compiler = PDFCompiler(output_dir=tmp_dir)
+            result = compiler.compile_detailed(
+                broken_tex,
+                document_type="resume",
+                language="en",
+                strategy="targeted_resume",
+            )
+            self.assertFalse(result.success)
+            self.assertTrue(bool(result.log_output))
+            self.assertTrue(bool(result.diagnostics))
+
+            # Also verify encoding/errors flags are explicitly passed to subprocess.run
+            mock_proc = MagicMock(returncode=1, stdout="! Error\n", stderr="")
+            with patch(
+                "src.utils.pdf_compiler.subprocess.run", return_value=mock_proc
+            ) as mock_run:
+                compiler.compile_detailed(
+                    broken_tex,
+                    document_type="resume",
+                    language="en",
+                    strategy="targeted_resume",
+                )
+            run_kwargs = mock_run.call_args.kwargs
+            self.assertEqual(run_kwargs.get("encoding"), "utf-8")
+            self.assertEqual(run_kwargs.get("errors"), "replace")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2030,4 +2030,121 @@ describe('App Studio Workspace', () => {
       screen.getByText(/Career Document Studio • Local Mode/i),
     ).toBeInTheDocument();
   });
+
+  it('exports single PDF and full multi-language batch to a chosen local folder via Tauri', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    stubPdfFetch();
+    vi.spyOn(api, 'streamPipeline').mockImplementation(async (_req, onEvent) => {
+      for (const lang of ['en', 'fr', 'pt-br'] as const) {
+        onEvent({
+          event: 'blueprint',
+          data: {
+            professional_id: 'prof-1',
+            blueprint: `Blueprint ${lang}`,
+            resolved_role: 'generalist-online-resume',
+            job_description_used: '',
+            language: lang,
+            strategy: 'generalist_online_resume',
+            document_type: 'resume',
+            strategy_resolution: null,
+          },
+        });
+        onEvent({
+          event: 'compiled',
+          data: {
+            artifact_id: `art-${lang}`,
+            success: true,
+            pdf_path: `output/resumes/${lang}/2026-12-13_generalist-online-resume_none_none_${lang}_resume.pdf`,
+            tex_path: `output/resumes/${lang}/doc.tex`,
+            sanitized_latex: '\\documentclass{article}\\begin{document}OK\\end{document}',
+            log_output: '',
+            diagnostics: [],
+            page_count: 1,
+            page_overflow: false,
+            document_type: 'resume',
+            language: lang,
+          },
+        });
+      }
+      onEvent({
+        event: 'done',
+        data: { success: true, languages: ['en', 'fr', 'pt-br'] },
+      });
+    });
+
+    const exportSpy = vi
+      .spyOn(api, 'exportArtifactsToFolder')
+      .mockResolvedValueOnce({
+        destination_dir: '/home/user/Resumes',
+        saved_files: ['2026-12-13_generalist-online-resume_none_none_en_resume.pdf'],
+        count: 1,
+      })
+      .mockResolvedValueOnce({
+        destination_dir: '/home/user/Resumes',
+        saved_files: [
+          '2026-12-13_generalist-online-resume_none_none_en_resume.pdf',
+          '2026-12-13_generalist-online-resume_none_none_fr_resume.pdf',
+          '2026-12-13_generalist-online-resume_none_none_pt-br_resume.pdf',
+        ],
+        count: 3,
+      });
+
+    const invokeMock = vi.fn().mockImplementation(async (cmd: string) => {
+      if (cmd === 'pick_local_folder') {
+        return '/home/user/Resumes';
+      }
+      return undefined;
+    });
+    (
+      window as Window & {
+        __TAURI_INTERNALS__?: { invoke: typeof invokeMock };
+      }
+    ).__TAURI_INTERNALS__ = { invoke: invokeMock };
+
+    render(<App api={api} />);
+    await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Generate Generalist Resumes/i }),
+    );
+
+    const saveSingleBtn = await screen.findByRole('button', {
+      name: /^Export PDF$/i,
+    });
+    const saveBatchBtn = screen.getByRole('button', {
+      name: /^Export All PDFs \(3\)$/i,
+    });
+
+    await user.click(saveSingleBtn);
+    await waitFor(() => {
+      expect(exportSpy).toHaveBeenCalledWith({
+        artifact_ids: ['art-en'],
+        destination_dir: '/home/user/Resumes',
+      });
+    });
+    const singleBanner = await screen.findByTestId('local-export-banner');
+    expect(singleBanner).toHaveTextContent(
+      /Saved 2026-12-13_generalist-online-resume_none_none_en_resume\.pdf locally to \/home\/user\/Resumes/i,
+    );
+
+    await user.click(saveBatchBtn);
+    await waitFor(() => {
+      expect(exportSpy).toHaveBeenLastCalledWith({
+        artifact_ids: ['art-en', 'art-fr', 'art-pt-br'],
+        destination_dir: '/home/user/Resumes',
+      });
+    });
+    const batchBanner = await screen.findByTestId('local-export-banner');
+    expect(batchBanner).toHaveTextContent(
+      /Saved 3 PDFs locally to \/home\/user\/Resumes/i,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Open Folder/i }));
+    expect(invokeMock).toHaveBeenCalledWith('open_local_folder', {
+      path: '/home/user/Resumes',
+    });
+
+    delete (window as Window & { __TAURI_INTERNALS__?: unknown })
+      .__TAURI_INTERNALS__;
+  });
 });

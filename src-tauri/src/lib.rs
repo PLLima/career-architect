@@ -1,6 +1,7 @@
 pub mod backend;
 
 use backend::BackendProcess;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use tauri::{Manager, RunEvent};
 
@@ -23,6 +24,40 @@ pub fn validate_external_url(raw: &str) -> Result<String, String> {
         return Err("Unsupported URL scheme".to_string());
     }
     Ok(trimmed.to_string())
+}
+
+/// Sanitize a native OS dialog title so quotes/backslashes/control chars cannot break shell-free
+/// dialog arguments or AppleScript/PowerShell string literals.
+pub fn sanitize_dialog_title(raw: Option<&str>) -> String {
+    let cleaned: String = raw
+        .unwrap_or("")
+        .chars()
+        .filter(|ch| !ch.is_control() && !matches!(ch, '"' | '\'' | '`' | '\\' | '$'))
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        "Select folder to save PDFs".to_string()
+    } else {
+        trimmed.chars().take(120).collect()
+    }
+}
+
+/// Validate that a user-selected local folder exists and is a directory on disk.
+pub fn validate_local_folder_path(raw: &str) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Folder path is empty".to_string());
+    }
+    if trimmed.chars().any(char::is_control) {
+        return Err("Folder path contains invalid control characters".to_string());
+    }
+    let candidate = Path::new(trimmed);
+    if !candidate.is_dir() {
+        return Err("Target path is not an existing directory".to_string());
+    }
+    candidate
+        .canonicalize()
+        .map_err(|err| format!("Failed to resolve directory path: {err}"))
 }
 
 #[tauri::command]
@@ -58,11 +93,134 @@ fn open_external_url(url: String) -> Result<(), String> {
         .map_err(|err| format!("Failed to launch system URL handler: {err}"))
 }
 
+#[cfg(target_os = "linux")]
+fn pick_folder_native(title: &str) -> Result<Option<String>, String> {
+    match Command::new("zenity")
+        .args(["--file-selection", "--directory", "--title", title])
+        .stdin(Stdio::null())
+        .output()
+    {
+        Ok(out) => {
+            if out.status.success() {
+                let selected = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                return Ok((!selected.is_empty()).then_some(selected));
+            }
+            return Ok(None);
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(format!("Failed to open zenity folder dialog: {err}")),
+    }
+
+    match Command::new("kdialog")
+        .args(["--getexistingdirectory", ".", "--title", title])
+        .stdin(Stdio::null())
+        .output()
+    {
+        Ok(out) => {
+            if out.status.success() {
+                let selected = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                return Ok((!selected.is_empty()).then_some(selected));
+            }
+            Ok(None)
+        }
+        Err(err) => Err(format!(
+            "No native Linux folder picker (zenity or kdialog) available: {err}"
+        )),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn pick_folder_native(title: &str) -> Result<Option<String>, String> {
+    let script = format!("POSIX path of (choose folder with prompt \"{title}\")");
+    let out = Command::new("osascript")
+        .args(["-e", &script])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|err| format!("Failed to open macOS folder dialog: {err}"))?;
+    if !out.status.success() {
+        return Ok(None);
+    }
+    let selected = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Ok((!selected.is_empty()).then_some(selected))
+}
+
+#[cfg(target_os = "windows")]
+fn pick_folder_native(title: &str) -> Result<Option<String>, String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let ps_script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         $dlg = New-Object System.Windows.Forms.FolderBrowserDialog; \
+         $dlg.Description = '{title}'; \
+         $dlg.UseDescriptionForTitle = $true; \
+         if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ \
+             [Console]::Out.Write($dlg.SelectedPath) \
+         }}"
+    );
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-STA", "-Command", &ps_script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|err| format!("Failed to open Windows folder dialog: {err}"))?;
+    if !out.status.success() {
+        return Ok(None);
+    }
+    let selected = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Ok((!selected.is_empty()).then_some(selected))
+}
+
+#[tauri::command]
+async fn pick_local_folder(title: Option<String>) -> Result<Option<String>, String> {
+    let safe_title = sanitize_dialog_title(title.as_deref());
+    tauri::async_runtime::spawn_blocking(move || pick_folder_native(&safe_title))
+        .await
+        .map_err(|err| format!("Folder dialog worker failed: {err}"))?
+}
+
+#[tauri::command]
+fn open_local_folder(path: String) -> Result<(), String> {
+    let safe_dir = validate_local_folder_path(&path)?;
+
+    #[cfg(target_os = "linux")]
+    let mut cmd = {
+        let mut c = Command::new("xdg-open");
+        c.arg(&safe_dir);
+        c
+    };
+
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = Command::new("open");
+        c.arg(&safe_dir);
+        c
+    };
+
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = Command::new("explorer");
+        c.arg(&safe_dir);
+        c
+    };
+
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| format!("Failed to open local folder: {err}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(BackendProcess::new())
-        .invoke_handler(tauri::generate_handler![open_external_url])
+        .invoke_handler(tauri::generate_handler![
+            open_external_url,
+            pick_local_folder,
+            open_local_folder
+        ])
         .setup(|app| {
             let backend = app.state::<BackendProcess>();
             if let Err(err) = backend.start_if_needed() {
@@ -83,7 +241,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_external_url;
+    use super::{sanitize_dialog_title, validate_external_url, validate_local_folder_path};
 
     #[test]
     fn allows_safe_external_schemes_and_rejects_unsafe_inputs() {
@@ -103,5 +261,20 @@ mod tests {
         assert!(validate_external_url("file:///etc/passwd").is_err());
         assert!(validate_external_url("https://example.com\nrm -rf").is_err());
         assert!(validate_external_url("   ").is_err());
+    }
+
+    #[test]
+    fn sanitizes_dialog_titles_and_validates_existing_directories() {
+        assert_eq!(
+            sanitize_dialog_title(Some("Choose \"folder\" for $PDFs\n")),
+            "Choose folder for PDFs"
+        );
+        assert_eq!(sanitize_dialog_title(None), "Select folder to save PDFs");
+
+        let temp_dir = std::env::temp_dir();
+        assert!(validate_local_folder_path(&temp_dir.to_string_lossy()).is_ok());
+        assert!(validate_local_folder_path("").is_err());
+        assert!(validate_local_folder_path("/path/does/not/exist/ai_resume").is_err());
+        assert!(validate_local_folder_path("/tmp\nrm -rf").is_err());
     }
 }

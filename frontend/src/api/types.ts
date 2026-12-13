@@ -245,6 +245,17 @@ export interface ClarificationCheckResponse {
   questions: ClarificationQuestion[];
 }
 
+export interface ExportLocalPdfRequest {
+  artifact_ids: string[];
+  destination_dir: string;
+}
+
+export interface ExportLocalPdfResponse {
+  destination_dir: string;
+  saved_files: string[];
+  count: number;
+}
+
 export interface PipelineStatusEvent {
   stage: 'strategy' | 'reasoner' | 'coder' | 'compiler' | string;
   message: string;

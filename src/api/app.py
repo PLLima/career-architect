@@ -3,12 +3,14 @@ FastAPI application factory exposing the Document Studio REST and SSE endpoints.
 """
 
 import logging
+import os
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
+from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.schemas import (
     BlueprintResponse,
     ClarificationCheckRequest,
@@ -16,6 +18,8 @@ from src.api.schemas import (
     ClarificationQuestionSchema,
     CompileLatexRequest,
     CompileResponse,
+    ExportLocalPdfRequest,
+    ExportLocalPdfResponse,
     ExtractFileRequest,
     ExtractFileResponse,
     ExtractJdImageRequest,
@@ -77,12 +81,46 @@ def _register_media_and_save_routes(
         )
 
     @api.get("/api/artifacts/{artifact_id}/pdf")
-    def get_artifact_pdf(artifact_id: str) -> FileResponse:
+    def get_artifact_pdf(
+        artifact_id: str, download: bool = False
+    ) -> FileResponse:
         try:
             pdf_path = studio.get_artifact_pdf_path(artifact_id)
         except ArtifactNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if download:
+            return FileResponse(
+                path=pdf_path,
+                media_type="application/pdf",
+                filename=os.path.basename(pdf_path),
+            )
         return FileResponse(path=pdf_path, media_type="application/pdf")
+
+    @api.post("/api/artifacts/export-local", response_model=ExportLocalPdfResponse)
+    def export_artifacts_local(
+        req: ExportLocalPdfRequest,
+    ) -> ExportLocalPdfResponse:
+        try:
+            pdf_paths = [
+                studio.get_artifact_pdf_path(aid) for aid in req.artifact_ids
+            ]
+        except ArtifactNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        try:
+            dest_dir, saved_files = export_pdf_paths_to_directory(
+                pdf_paths, req.destination_dir
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(
+                status_code=500, detail=f"Failed to save PDFs locally: {exc}"
+            ) from exc
+        return ExportLocalPdfResponse(
+            destination_dir=dest_dir,
+            saved_files=saved_files,
+            count=len(saved_files),
+        )
 
     @api.get("/api/artifacts/{artifact_id}/pages/{page_number}.png")
     def get_artifact_page_png(

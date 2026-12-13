@@ -299,3 +299,18 @@ class ClarificationCheckResponse(BaseModel):
     """List of optional clarification questions detected ahead of Stage 1."""
 
     questions: list[ClarificationQuestionSchema] = Field(default_factory=list)
+
+
+class ExportLocalPdfRequest(BaseModel):
+    """Request payload for copying one or more compiled PDF artifacts into a local folder."""
+
+    artifact_ids: list[str] = Field(..., min_length=1, max_length=20)
+    destination_dir: str = Field(..., min_length=1, max_length=1024)
+
+
+class ExportLocalPdfResponse(BaseModel):
+    """Result summary after exporting compiled PDF artifacts to a local folder."""
+
+    destination_dir: str
+    saved_files: list[str] = Field(default_factory=list)
+    count: int

@@ -7,6 +7,7 @@ import type {
 } from '../api/types';
 import type { EditorFocusRequest } from '../components/LatexEditor';
 import type { ProcessItemStatus } from '../components/StrategyBanner';
+import type { LocalExportResult } from './localExport';
 import type { StudioFormState } from './formValidation';
 
 export type WorkspaceTab = 'blueprint' | 'latex';
@@ -57,6 +58,7 @@ export interface CategoryWorkspace {
   statusMessage: string | null;
   errorBanner: string | null;
   batchSaveSummary: BatchSaveSummary | null;
+  localExportSummary: LocalExportResult | null;
 }
 
 export function createEmptyDocSlot(): DocumentSlotState {
@@ -98,6 +100,7 @@ export function createCategoryWorkspace(
     statusMessage: null,
     errorBanner: null,
     batchSaveSummary: null,
+    localExportSummary: null,
   };
 }
 

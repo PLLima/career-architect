@@ -3,14 +3,18 @@ import {
   CheckCircle2,
   Code2,
   Columns2,
+  Download,
   Eye,
   FileText,
+  FolderDown,
+  FolderOpen,
   Hammer,
   Loader2,
   Save,
   SlidersHorizontal,
   Square,
   Wrench,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StudioApiClient, studioApi } from './api/client';
@@ -72,6 +76,12 @@ import {
   isNetworkingMode,
 } from './utils/formValidation';
 import { buildDefaultFixFeedback } from './utils/latexDiagnostics';
+import {
+  type LocalExportResult,
+  exportArtifactsLocally,
+  extractPdfFilename,
+  openLocalFolderViaTauri,
+} from './utils/localExport';
 import { openViaTauriIfAvailable } from './utils/pdfLinks';
 
 interface AppProps {
@@ -137,6 +147,7 @@ export function App({ api = studioApi }: AppProps) {
     statusMessage,
     errorBanner,
     batchSaveSummary,
+    localExportSummary,
   } = activeWs;
 
   const abortRef = useRef<AbortController | null>(null);
@@ -265,6 +276,16 @@ export function App({ api = studioApi }: AppProps) {
       updateWorkspace(targetCategory(), (prev) => ({
         ...prev,
         batchSaveSummary: summary,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setLocalExportSummary = useCallback(
+    (summary: LocalExportResult | null) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        localExportSummary: summary,
       }));
     },
     [targetCategory, updateWorkspace],
@@ -488,6 +509,7 @@ export function App({ api = studioApi }: AppProps) {
     setIsBusy(true);
     setErrorBanner(null);
     setBatchSaveSummary(null);
+    setLocalExportSummary(null);
     return controller;
   };
 
@@ -1579,6 +1601,60 @@ export function App({ api = studioApi }: AppProps) {
     }
   };
 
+  const handleSaveLocalPdfs = async (slotKeys: WorkspaceSlotKey[]) => {
+    const items = slotKeys
+      .map((slotKey) => {
+        const comp = docs[slotKey]?.compileResult;
+        if (!comp?.artifact_id) {
+          return null;
+        }
+        const label = getSlotDisplayLabel(slotKey);
+        return {
+          artifactId: comp.artifact_id,
+          filename: extractPdfFilename(comp.pdf_path, label),
+          label,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    if (items.length === 0) {
+      return;
+    }
+
+    setErrorBanner(null);
+    setLocalExportSummary(null);
+    setStatusMessage(
+      items.length > 1
+        ? `Choose a local folder for ${items.length} PDFs...`
+        : `Choose a local folder for ${items[0].label} PDF...`,
+    );
+    try {
+      const result = await exportArtifactsLocally({
+        items,
+        api,
+        title:
+          items.length > 1
+            ? `Select folder to save ${items.length} PDFs`
+            : `Select folder to save ${items[0].label} PDF`,
+      });
+      if (!result) {
+        setStatusMessage('Local PDF export cancelled.');
+        return;
+      }
+      setLocalExportSummary(result);
+      setStatusMessage(
+        result.count > 1
+          ? `Saved ${result.count} PDFs to ${result.destinationDir}.`
+          : `Saved ${result.savedFiles[0] ?? 'PDF'} to ${result.destinationDir}.`,
+      );
+    } catch (err) {
+      setStatusMessage('Local PDF export failed.');
+      setErrorBanner(
+        err instanceof Error ? err.message : 'Unable to save PDF locally.',
+      );
+    }
+  };
+
   const pdfPreviewUrl = currentDoc.compileResult?.artifact_id
     ? api.getArtifactPdfUrl(currentDoc.compileResult.artifact_id)
     : null;
@@ -2054,6 +2130,31 @@ export function App({ api = studioApi }: AppProps) {
                         </button>
                       )}
 
+                      <button
+                        type="button"
+                        disabled={!currentDoc.compileResult?.artifact_id}
+                        title="Export the active PDF to a local folder"
+                        onClick={() => void handleSaveLocalPdfs([activeSlot])}
+                        className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Export PDF
+                      </button>
+
+                      {readyBatchSlots.length > 1 && (
+                        <button
+                          type="button"
+                          title="Export all compiled PDFs in this batch to one local folder"
+                          onClick={() => void handleSaveLocalPdfs(readyBatchSlots)}
+                          className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <FolderDown className="h-3.5 w-3.5" />
+                          {form.workflowMode === 'baseline'
+                            ? `Export All PDFs (${readyBatchSlots.length})`
+                            : 'Export Both PDFs'}
+                        </button>
+                      )}
+
                       {readyBatchSlots.length > 1 && (
                         <button
                           type="button"
@@ -2189,6 +2290,45 @@ export function App({ api = studioApi }: AppProps) {
                 )}
               </div>
             )
+          )}
+
+          {localExportSummary && (
+            <div
+              role="status"
+              data-testid="local-export-banner"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-sky-700 dark:text-sky-300"
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <FolderDown className="h-4 w-4 shrink-0" />
+                <span className="cursor-text select-text font-medium">
+                  {localExportSummary.count > 1
+                    ? `Saved ${localExportSummary.count} PDFs locally to ${localExportSummary.destinationDir}`
+                    : `Saved ${localExportSummary.savedFiles[0] ?? 'PDF'} locally to ${localExportSummary.destinationDir}`}
+                </span>
+                {localExportSummary.mode === 'tauri_folder' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openLocalFolderViaTauri(
+                        localExportSummary.destinationDir,
+                      )
+                    }
+                    className="inline-flex cursor-pointer select-none items-center gap-1 rounded border border-sky-500/35 bg-surface-panel px-2 py-0.5 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent/50"
+                  >
+                    <FolderOpen className="h-3 w-3" />
+                    Open Folder
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss local export banner"
+                onClick={() => setLocalExportSummary(null)}
+                className="inline-flex h-5 w-5 shrink-0 cursor-pointer select-none items-center justify-center rounded opacity-70 transition-opacity hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
 
           {activeTab === 'blueprint' ? (

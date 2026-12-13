@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import queue
 import shutil
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from src.agents.coder import CoderAgent
@@ -820,6 +822,50 @@ def cleanup_superseded_baseline_in_cloudinary(
             language,
             exc,
         )
+
+
+def export_pdf_paths_to_directory(
+    pdf_paths: Sequence[str],
+    destination_dir: str,
+) -> tuple[str, list[str]]:
+    """
+    Copy verified compiled PDF files into a user-selected local directory using
+    their canonical basenames while preventing path traversal and batch collisions.
+    """
+    cleaned_dir = (destination_dir or "").strip()
+    if not cleaned_dir or any(ch in cleaned_dir for ch in ("\0", "\r", "\n")):
+        raise ValueError("Destination folder path is invalid.")
+
+    dest_path = Path(cleaned_dir).expanduser().resolve()
+    if not dest_path.exists() or not dest_path.is_dir():
+        raise ValueError(
+            f"Destination folder does not exist or is not a directory: {dest_path}"
+        )
+    if not os.access(dest_path, os.W_OK):
+        raise ValueError(f"Destination folder is not writable: {dest_path}")
+
+    saved_names: list[str] = []
+    used_names: set[str] = set()
+    for raw_pdf in pdf_paths:
+        src_path = Path(raw_pdf)
+        base_name = os.path.basename(src_path.name) or "document.pdf"
+        stem, ext = os.path.splitext(base_name)
+        ext = ext or ".pdf"
+        candidate_name = f"{stem}{ext}"
+        suffix = 2
+        while candidate_name in used_names:
+            candidate_name = f"{stem}-{suffix}{ext}"
+            suffix += 1
+        used_names.add(candidate_name)
+
+        target_path = (dest_path / candidate_name).resolve()
+        if target_path.parent != dest_path:
+            raise ValueError(f"Refusing unsafe export filename: {candidate_name}")
+
+        shutil.copy2(src_path, target_path)
+        saved_names.append(candidate_name)
+
+    return (str(dest_path), saved_names)
 
 
 def build_health_response(

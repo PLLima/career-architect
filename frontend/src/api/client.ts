@@ -4,6 +4,8 @@ import type {
   ClarificationCheckResponse,
   CompileLatexRequest,
   CompileResponse,
+  ExportLocalPdfRequest,
+  ExportLocalPdfResponse,
   ExtractFileRequest,
   ExtractFileResponse,
   ExtractJdImageRequest,
@@ -208,8 +210,22 @@ export class StudioApiClient {
     }
   }
 
-  public getArtifactPdfUrl(artifactId: string): string {
-    return `${this.baseUrl}/api/artifacts/${encodeURIComponent(artifactId)}/pdf`;
+  public getArtifactPdfUrl(artifactId: string, download = false): string {
+    const suffix = download ? '?download=true' : '';
+    return `${this.baseUrl}/api/artifacts/${encodeURIComponent(artifactId)}/pdf${suffix}`;
+  }
+
+  public async exportArtifactsToFolder(
+    payload: ExportLocalPdfRequest,
+    signal?: AbortSignal,
+  ): Promise<ExportLocalPdfResponse> {
+    const response = await this.performFetch('/api/artifacts/export-local', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<ExportLocalPdfResponse>(response);
   }
 
   public async fetchHealth(

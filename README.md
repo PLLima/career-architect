@@ -1,155 +1,236 @@
-# AI Resume & Cover Letter Architect
+# Career Architect
 
-**AI Resume & Cover Letter Architect** is a privacy-first, automated career document generator. Instead of manually editing CVs, this system treats a professional's career history as a centralized NoSQL database (MongoDB).
+[![CI](https://github.com/PLLima/career-architect/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PLLima/career-architect/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/PLLima/career-architect?label=release)](https://github.com/PLLima/career-architect/releases)
+[![Tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FPLLima%2Fcareer-architect%2Fbadges%2Ftests.json)](https://github.com/PLLima/career-architect/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FPLLima%2Fcareer-architect%2Fbadges%2Fcoverage.json)](https://github.com/PLLima/career-architect/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-By running a sequential dual-LLM pipeline locally via Ollama, professional data remains within your local environment.
+Cross-platform, privacy-first **Career Document Studio** and modular career-operations platform built with **Tauri 2**, **React 19**, **FastAPI**, **MongoDB**, and **LaTeX**.
 
-## 🧠 Architecture
+Instead of editing static documents by hand, **Career Architect** treats your professional history as a structured multilingual MongoDB database (`en`, `fr`, `pt-br`) and orchestrates a two-stage hybrid LLM pipeline (**Cloud Gemini with reversible local PII masking** or **Local Ollama**) to produce ATS-compliant PDF resumes and cover letters, export them locally, publish them to Cloudinary, and trigger static portfolio rebuilds on [pllima.com](https://pllima.com).
 
-The system runs a hybrid two-stage pipeline supporting **Cloud Gemini (`gemini-4-hydrogen`)** as the fast default (paired with reversible local PII masking) and **Local Ollama (`qwen3.5:4b`, `OLLAMA_NUM_CTX=4096`, `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_NUM_THREADS=4`)** as a freeze-safe offline fallback:
+---
 
-1. **The Reasoner (`think=True` → `ThinkingLevel.HIGH` on Gemini / `think=True` on Ollama):**
-   Analyzes the target Job Description and employer web brief against your target-language-pruned MongoDB career database strictly in the target language. For resumes, it outputs a structured tagged Markdown blueprint (`[TARGET MATCH]` / `[SECONDARY ENTRY]`) enforcing strategy cardinality limits (including latest/highest education level only on 1-page resumes). For cover letters, it uses a dedicated narrative strategy prompt (`<reasoner_cover_letter_prompt>`) producing a recipient block, employer hooks, and a paragraph-by-paragraph story/proof-point plan (never mimicking resume sections or tags), attaching inline `[Why?](#why "...")` hover-tooltip rationales to every choice.
+## Contents
 
-2. **The Coder (`think=False` → `ThinkingLevel.LOW` on Gemini / `think=False` on Ollama):**
-   Consumes the Reasoner's tagged blueprint and dynamic strategy rules to generate compilable LaTeX code strictly in the target language with standardized black candidate-name header styling, PDF metadata hygiene directives, and configurable profile photo assets (`{profile_photo_filename}`).
+- [Architecture at a Glance](#architecture-at-a-glance)
+- [5-Tier Document Ecosystem](#5-tier-document-ecosystem)
+- [Features & Engineering Details](#features--engineering-details)
+- [Tech Stack](#tech-stack)
+- [Quick Start](#quick-start)
+- [Automated Testing & CI Monitoring](#automated-testing--ci-monitoring)
+- [Project Map](#project-map)
+- [Versioning & Releases](#versioning--releases)
+- [Roadmap & Backlog](#roadmap--backlog)
 
-## 📑 5-Tier Document Ecosystem
+---
 
-The architecture supports five distinct document strategies:
+## Architecture at a Glance
 
-1. **Master CV (`master_cv`):** Comprehensive reference containing all career data without omissions. Unconstrained by page limits; uses anti-chronological sorting (including `achievements` by `dateIssued` descending), page-break controls (`\needspace`), `ProfilePhoto.jpg`, and singleton-per-language retention in MongoDB (`en`, `fr`, `pt-br`).
-2. **Targeted Resume (`targeted_resume`):** Strict 1-page ATS-optimized resume tailored to a job posting. Adheres to geographical standard budgets (Continental 1-flagship entry vs. Anglo-Saxon metric density), defaults to `ProfilePhoto_light.jpg`, and persists append-only in MongoDB.
-3. **Networking Resume (`networking_resume`):** Strict 1-page condensed resume designed for in-person events and career fairs. Employs modular en-dash summaries, single-bullet STAR descriptions (`briefDescription`), excludes achievements to preserve vertical space, and persists append-only in MongoDB.
-4. **Generalist Online Resume (`generalist_online_resume`):** Privacy-hardened, strict 1-page baseline for public portfolio downloads. Selects exactly 3 experiences, 3 projects (rendered with `briefDescription`), and up to 3 non-redundant achievements (excluding awards already stated in Education's `resumeDescription`, such as the BRAFITEC scholarship); omits `contact.phone` at both the data-sanitization and prompt layers; restricts contact channels to public aliases (`contact@pllima.com`, website, LinkedIn, GitHub); generalizes locations to metropolitan/country granularity; defaults to EXIF-stripped `ProfilePhoto_light.jpg`; and enforces singleton-per-language retention in MongoDB (`en`, `fr`, `pt-br`).
-5. **Cover Letter (`cover_letter`):** Tailored 1-page cover letter matching job requirements and company profile; never includes a profile photo, uses digital signature integration (`Signature.pdf`), and persists append-only in MongoDB.
+```mermaid
+flowchart LR
+    UI["Tauri 2 + React 19 Studio<br/>CodeMirror 6 • Poppler/pdf.js"] <-->|"REST + SSE<br/>(127.0.0.1:8000)"| API["FastAPI Sidecar<br/>src/api/"]
+    DB["MongoDB (portfolio)<br/>professionals • resumes • coverLetters"] --> API
+    Web["Web Research + Corpus<br/>Gemini Search / DDG • Past Docs"] --> API
+    API --> San["Sanitizer + Reversible PII Shield<br/>NFKD Sort • Locale Prune • Token Mask"]
+    San --> S1["Stage 1: Reasoner (Think ON)<br/>Tagged Blueprint + ? Why Tooltips"]
+    S1 --> S2["Stage 2: Coder (Think OFF)<br/>LaTeX Source + Auto-Repair Loop"]
+    S2 --> PDF["pdflatex + Poppler<br/>Metadata Hygiene • Page-Cap Guard"]
+    PDF --> Local["Local Folder Export<br/>Single / Batch PDFs"]
+    PDF --> CDN["Cloudinary Raw PDFs + MongoDB<br/>Singleton Cleanup • pllima.com Deploy"]
+```
 
-## ✨ Features
+1. **Stage 1 — Reasoner (`think=True`):** Analyzes the job description (or networking event context) and employer brief against your target-language-pruned MongoDB record. Emits a structured Markdown blueprint with `[TARGET MATCH]` / `[SECONDARY ENTRY]` tags (for resumes) or a paragraph-by-paragraph narrative thesis (for cover letters) plus inline `[Why?](#why "...")` hover-tooltip rationales.
+2. **Stage 2 — Coder (`think=False`):** Converts the approved blueprint, dynamic strategy rules, and verified candidate header metadata into compilable LaTeX enforcing the canonical crimson visual identity (`RGB 165, 39, 51`), black candidate full name (`\textbf{...}`), vector fonts (`lmodern`), and PDF metadata sanitization.
+3. **Compile, Auto-Repair & Publish:** Runs local `pdflatex` + `pdfinfo` + Poppler `pdftoppm`, automatically repairs compilation errors or page overflows (up to 2 bounded passes), previews interactive pages with aligned hyperlinks, exports single or batch PDFs to a chosen local folder, or publishes to Cloudinary + MongoDB with automatic `pllima.com` redeployment.
 
-- **Privacy-First & Defense-in-Depth Sanitization:** Local execution via Ollama or cloud execution with reversible PII masking (`src/utils/pii_shield.py`, replacing `contact.phone`, `contact.email`, and optional `contact.address` with pure alphanumeric LaTeX-safe tokens before transmission and restoring locally prior to `pdflatex`/MongoDB persistence). Before LLM invocation, `src/utils/data_sanitizer.py` prunes non-target language translations from `LocalizedString`/`LocalizedArray` fields, normalizes MongoDB single-asterisk `*bold*` markers (including `i18n_strings.about`) to standard Markdown `**bold**` (`normalize_emphasis_markers`), compacts strategy-scoped JSON payloads (`compact_professional_data_for_llm`, stripping website-only `focusAreas`, `i18n_strings.tagline`, `education[*].timeline.startDate`, and `achievements[*].metadata.displayTitle`, resolving opaque skill ObjectIds in `techStackRefs`, preserving verified entry URLs across all resume tiers, sorting achievements anti-chronologically, and pre-formatting multi-date `achievements.dateIssued` as year-only `'YYYY & YYYY'`), strips `contact["phone"]` and generalizes granular French communes for `generalist_online_resume`, while `format_verified_header_block` injects verified candidate contact metadata (`mailto:` email, `https://` links, and localized Cover Letter date) directly into Stage 2 so the Coder never hallucinates contact URLs.
-- **Explicit Target-Language Propagation & Thinking Controls:** Both Reasoner and Coder prompts explicitly inject the formatted target language (`en`, `fr`, `pt-br`), serialize professional data as valid UTF-8 JSON, control Ollama `think` mode per stage (`REASONER_THINK=true`, `CODER_THINK=false`), keep shared weights warm across stages (`OLLAMA_KEEP_ALIVE`), defensively strip both complete and truncated `<think>` blocks, automatically retry once with `think=False` if local `think=True` exhausts `OLLAMA_NUM_CTX`, and raise a descriptive error rather than passing an empty blueprint to Stage 2.
-- **Target-Language Alphabetical Sorting & Database Skill Consistency:** `src/utils/skill_sorter.py`, `src/utils/data_sanitizer.py`, and strategy directives enforce strict case-insensitive, accent-aware (NFKD) alphabetical sorting in the target language (`en`, `fr`, `pt-br`) across all skill categories, `experiences`/`projects`/`volunteering` `techStackRefs`, and Spoken Languages; separate `Soft Skills` into their own bucket on `master_cv` (even when stored under `subCategory: "Core Competencies"` in MongoDB); omit all soft skills across all 1-page resume strategies (`targeted_resume`, `networking_resume`, `generalist_online_resume`) and cover letters; forbid inventing non-database skills; and provide `audit_professional_skills()` to detect unreferenced or dangling skill IDs.
-- **MongoDB Baseline Singleton Retention & Idempotent Saves:** `src/db/client.py` and `src/utils/cloudinary_client.py` normalize valid 24-hex `professionalId` strings to `ObjectId`, guarantee strictly 1 `master_cv` and 1 `generalist_online_resume` per `(professionalId, targetLanguage)` by superseding prior records across both `ObjectId`/string IDs, versioned `templateUsed` prefixes (`master_cv*`, `generalist_online_resume*`), and legacy `targetRole` aliases, sweep superseded `raw` and legacy `image` baseline PDFs in Cloudinary `portfolio/resumes/{lang}`, enforce canonical baseline filenames (`{master-cv|generalist-online-resume}_none_none_{lang}_resume.pdf`), and update duplicate `(professionalId, finalOutput.pdfUrl)` saves in place across `resumes` and `coverLetters`.
-- **Standardized Crimson Visual Identity & Gold-Standard Formatting:** Across all resume and cover-letter strategies, `src/prompts/coder_prompts.py`, `src/prompts/strategy_rules.py`, and `agent-system-prompts.md` enforce the candidate's canonical crimson visual identity (`\definecolor{primary}{RGB}{165, 39, 51}`, `secondary = RGB(211, 69, 83)`, `darkgray = RGB(85, 85, 85)`), clean 2-line centered headers with mandatory `\href{mailto:...}` and `https://` links (no FontAwesome icons on Anglo-Saxon resumes or Cover Letters), fixed-argument `\resumeExperience` macros, canonical 1-page section ordering (`Professional Summary` → `Education` → `Technical & Language Skills` → `Technical Projects` with right-aligned GitHub note → `Experience` → `Achievements`), `Professional Summary` titling on every tier (including `master_cv`) with a `\hspace*{1.2em}` first-line tab (flush-left `SEEKING ...` headline reserved strictly for `networking_resume`), no `focusAreas` blocks, `\quad \textbar \quad` contact separators on every header language, black clickable topic hyperlinks (`\href{...}{\textcolor{black}{\textbf{...}}}`) across all tiers and languages, unbreakable `\mbox{}` right-aligned dates, Education without start dates, year-only `YYYY \& YYYY` multi-date achievements, French `\frenchbsetup{StandardItemLabels=true}` with explicit `label=\textbullet` nested lists, abbreviated month dates (`Expected: Jun 2027`, `Oct 2024 -- Jan 2025`), unabridged bullet text with standard Markdown `**bold**` → `\textbf{}` emphasis, 5-paragraph Cover Letters with 1-line bold recipient team + `Signature.pdf`, TikZ circular clipped photos on Continental/Master CVs, and standard black (`\textbf{...}`) candidate full names.
-- **Deterministic PDF Metadata Stripping, Vector Fonts, Poppler Raster Preview, Experience-Aware Page Caps & Automatic Self-Repair:** `src/utils/pdf_compiler.py` (`strip_latex_metadata`, `ensure_vector_fonts`, `render_pdf_page_png`, `estimate_full_time_years_of_experience`, `resolve_max_pages`, `build_auto_repair_feedback`, `compile_detailed`) idempotently injects `\pdfinfoomitdate=1`, `\pdfsuppressptexinfo=-1`, `\ifdefined\pdftrailerid\pdftrailerid{}\fi`, and `\AtBeginDocument{\ifdefined\hypersetup\hypersetup{pdfcreator={},pdfproducer={}}\fi}` before `\begin{document}`, automatically loads `\usepackage{lmodern}` alongside `\usepackage[T1]{fontenc}` when no vector font package is present (preventing Type 3 PK bitmap fallbacks), decodes `pdflatex`/`pdfinfo` subprocess logs safely with `UTF-8` `errors="replace"` (preventing `UnicodeDecodeError` crashes from aborting diagnostics/auto-repair), renders crisp single-page preview PNGs via Poppler `pdftoppm` (`GET /api/artifacts/{artifact_id}/pages/{page_number}.png`), parses `pdflatex` error line diagnostics, computes experience-aware page ceilings (`1` page for early-career/intern candidates, Cover Letters, and Networking Handouts; `2` pages for `>= 8` non-overlapping full-time YoE or explicit `metadata.resumeMaxPages`; unbounded for `master_cv`), and automatically runs bounded `CoderAgent.fix_latex()` self-repair loops (`MAX_AUTO_REPAIR_ATTEMPTS=2`) with live `stage="repair"` SSE status updates whenever compile errors or page overflows occur during Stage 2 generation.
-- **Cloudinary Raw PDF Publishing, Profile Asset Sync & Local Cache Optimization:** `src/utils/cloudinary_client.py` uploads compiled PDFs using `resource_type="raw"` with both `asset_folder` (Dynamic Folder Mode) and `public_id` under `portfolio/{resumes|cover-letters}/{lang}/`, strips version numbers from delivery URLs, deletes and CDN-invalidates (`invalidate=true`) superseded baseline singletons, and automatically syncs `portfolio/images/profile` assets (`profile-photo-default` → `ProfilePhoto.jpg`, `profile-photo-default-light` → `ProfilePhoto_light.jpg`, `signature` → `Signature.pdf`) into the local gitignored cache (`assets/latex/`) exposed to `pdflatex` via `TEXINPUTS`, automatically downscaling oversized or progressive local photo caches to crisp baseline RGB JPEGs (600 px for `ProfilePhoto_light.jpg`, 1000 px for `ProfilePhoto.jpg`, EXIF-stripped) without modifying Cloudinary originals.
-- **Automatic Portfolio Redeploy (`pllima.com`):** `src/utils/github_deploy.py` triggers `PLL-Portfolio`'s GitHub Actions `deploy.yml` (`workflow_dispatch`) whenever a Cloudinary-hosted `generalist_online_resume` is saved so `pllima.com` fetches the newest resume URLs directly from MongoDB with zero `.env` commits.
-- **Provider-Aware Company Web Research, Language & Strategy Classification:** When using Cloud Gemini (`GEMINI_USE_GOOGLE_SEARCH=true`), `src/utils/gemini_research.py` runs native Google Search Grounding on `gemini-4-hydrogen` to synthesize fresh employer profiles, engineering stacks, verified citations, language inference, and CV standards — with automatic fallback to `src/utils/company_research.py` (Wikipedia / DuckDuckGo Instant Answer / DuckDuckGo Lite dual-query research, used directly in local Ollama mode) covering 9 employer archetypes (`startup`, `scaleup`, `midsize`, `multinational`, `quant_ib`, `consulting`, `research_lab`, `public_institution`, `local_corporate`) and per-archetype evaluation rubrics.
-- **Post-Web Historical Corpus Calibration & Exemplars:** After fresh web research completes, `src/utils/document_corpus.py` inspects previously approved MongoDB `resumes` and `coverLetters` (`DatabaseClient.get_historical_documents`) using resume-only cultural-standard voting (so photo-less cover letters never skew CV standards) to calibrate weak web hits or strong same-company historical resume consensus (`>= 2` docs, `>= 75%` agreement outside strict Anglo-Saxon markets) and inject a compact, token-budgeted style exemplar in the resolved language.
-- **FastAPI REST & SSE Backend:** `src/api/` exposes typed endpoints for concurrent live component health diagnostics (`/api/health?probe=true` probing MongoDB, Gemini API, `Local Ollama` `/api/tags` for both configured local stage models, `pdflatex`, Tesseract OCR, Cloudinary `/ping`, and GitHub Actions workflow access with transient connection retry), repository-anchored `.env` loading (`override=True` so stale IDE terminal exports never shadow `.env`), auto-strategy resolution (`/api/strategy/resolve`), deterministic pre-generation context gap detection (`/api/pipeline/clarify`), hybrid screenshot/image JD transcription (`/api/jd/extract-image` routing Cloud Gemini to native `gemini-4-hydrogen` vision and Local Ollama to lightweight CPU-only Tesseract OCR so no local vision projector ever loads into RAM), server-side `.pdf`/`.txt`/`.md` text extraction (`/api/jd/extract-file` via Poppler `pdftotext`), SSRF-hardened event/company URL fetching and web open-role discovery (`src/utils/networking_context.py`) for Networking Handouts, Stage 1 blueprint editing, Stage 2 LaTeX generation and SSE streaming (`/api/pipeline/latex/stream`), simultaneous `resume` + `cover_letter` (`document_mode="both"`) and multi-language baseline (`languages=["en", "fr", "pt-br"]`) real-time SSE streaming (`/api/pipeline/stream`) with periodic `: keepalive` heartbeats, CORS-safe JSON error diagnostics, ASCII-slugified output filenames (`slugify_filename_segment`), local recompilation, AI error/overflow repair, opaque artifact PDF streaming (`GET /api/artifacts/{id}/pdf`, optional `?download=true`), single and batch local folder PDF export (`POST /api/artifacts/export-local`), and MongoDB/Cloudinary persistence.
-- **Native Desktop Studio (Tauri 2 + React 19):** Cross-platform desktop app (`src-tauri/` + `frontend/`) with a vectorized brand icon (`StudioBrandIcon` / `favicon.svg`), an implementation-agnostic header **Execution Mode** switcher (`Cloud` vs. `Local`), quiet-when-healthy diagnostics (component status and Recheck button appear only when a live probe detects an issue, opening an interactive **System Diagnostics** breakdown), consistent disabled/blocked visual language across all controls, four isolated in-memory category workspaces (`targeted`, `networking`, `generalist`, `master`) preserved until app exit without leaking banners or documents across switches, minimalist empty and in-flight processing states hiding empty tabs and empty CodeMirror/PDF/Diagnostics panels until output exists for the active category, safe read-only inspection of already-completed documents during multi-slot runs, app-wide selectable text and semantic cross-OS mouse cursors (`cursor-text select-text` on all non-interactive headers, statuses, prose, badges, and diagnostics; `cursor-not-allowed` on unfinished/disabled controls; `cursor-pointer` on interactive controls), unrestricted OS window tiling, responsive compact-window `Configure` / `Workspace` pane switching, automatic OS light/dark theme syncing, dev-mode FastAPI `--reload`, streamlined **Job Application** workflow (multi-select `Resume` / `Cover Letter` toggles for targeted applications; resume-only event-driven `Networking Handout` mode hiding Cover Letter with 5 clean fields: optional Event / Occasion, bottom-aligned mandatory Company and Event Location / Country, optional Target Role Focus inferred from web/links, and a single optional `Context, Links & Notes` box accepting descriptions, embedded career/event URLs, `.pdf`/`.txt`/`.md`, and screenshots; automatic language and 9-archetype employer strategy inference; skippable pre-generation candidate clarification modal with deterministic + prompt-level typo normalization), minimal **Baseline CVs** workflow (`Generalist Online Resume` and `Master Reference CV` with multi-select `EN` / `FR` / `PT-BR` defaulting to all three languages at once and deduplicated **Save Both** / single-deploy **Save All** batch publishing with explicit multi-document banners), integrated Stage 1 Markdown blueprint renderer (`Formatted` / `Edit Raw`) supporting nested bold/italic clickable links, wrapped inline-code URLs, hoverable `? Why` rationale tooltips, and batch Stage 2 conversion, structured `ErrorAlertBanner` cards classifying Cloud API spend-cap/quota/auth and local model errors with one-click `Switch to Local Mode` and collapsible raw technical details, CodeMirror 6 LaTeX editor with inline diagnostics, single-slot and batch AI repair, single and batch local folder PDF export (`Export PDF`, `Export Both PDFs`, `Export All PDFs (N)`) via native OS folder dialogs (`pick_local_folder` / `open_local_folder` in Tauri 2 with browser fallbacks), and embedded hybrid Poppler PNG + `pdf.js` preview overlaid with `viewport.transform`-aligned clickable hyperlinks (with every external link app-wide routed natively via Tauri's `open_external_url` command across Linux/macOS/Windows).
-- **Config-Driven Strategy:** AI models are decoupled from agent logic via the `BaseAgent` interface, allowing provider transitions (e.g., Ollama, Gemini) via `.env`. The prompt engine dynamically applies linguistic, typographical, and structural rules per document type and strategy.
-- **Configurable Photo Assets:** Strategy-aware profile image selection between high-resolution `ProfilePhoto.jpg` (archival/print) and compressed, EXIF-stripped `ProfilePhoto_light.jpg` (ATS portals and public web downloads).
-- **Geographical Standard Adaptation:** Dynamic switching between Anglo-Saxon Standard (no photograph, no personal details, no interests, metric focus) and Continental Standard (circular photo, FontAwesome icons, mandatory interests section, compact spacing).
-- **Database-Driven & Multilingual (i18n):** Career records are stored as localized MongoDB documents (English, French, Portuguese) read via environment-configured credentials (`src/config.py`).
+---
 
-## 🛠️ Installation & Usage
+## 5-Tier Document Ecosystem
+
+| Tier | Strategy Key | Page Limit | Profile Photo | MongoDB Retention | Primary Use Case |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **Master CV** | `master_cv` | Unbounded | `ProfilePhoto.jpg` | Singleton / language (`en`, `fr`, `pt-br`) | Complete archival record; anti-chronological; `\needspace` pagination |
+| **Targeted Resume** | `targeted_resume` | 1 page (`2` at ≥ 8 YoE) | `ProfilePhoto_light.jpg` (Continental) / None (Anglo-Saxon) | Append-only (`resumes`) | Online ATS job applications tailored to a posting |
+| **Networking Handout** | `networking_resume` | Strict 1 page | `ProfilePhoto.jpg` (Continental) / None (Anglo-Saxon) | Append-only (`resumes`) | In-person career fairs & forums; resume-only; open-role web discovery |
+| **Generalist Online** | `generalist_online_resume` | Strict 1 page | `ProfilePhoto_light.jpg` (Continental) / None (Anglo-Saxon) | Singleton / language (`en`, `fr`, `pt-br`) | Privacy-hardened public CV (phone stripped); auto-deploys `pllima.com` |
+| **Cover Letter** | `cover_letter` | Strict 1 page | Never (`Signature.pdf` only) | Append-only (`coverLetters`) | Narrative 5-paragraph letter grounded in company hooks & verified metrics |
+
+---
+
+## Features & Engineering Details
+
+### Hybrid Cloud / Local Pipeline & Privacy Shield
+- **Cloud Default (`gemini-4-hydrogen`) + Local Fallback (`qwen3.5:4b`):** Switch live between **Cloud** and **Local** execution modes in the Studio header.
+- **Reversible PII Shield (`src/utils/pii_shield.py`):** Masks `contact.phone` (formatted and `tel:` forms), `contact.email`, and optional `contact.address` into pure alphanumeric LaTeX-safe tokens before every Cloud API call, then restores real values locally prior to `pdflatex` compilation and MongoDB persistence.
+- **Defense-in-Depth Pre-LLM Sanitization (`src/utils/data_sanitizer.py` & `src/utils/skill_sorter.py`):** Prunes non-target locales, normalizes MongoDB `*bold*` markers to standard Markdown `**bold**`, applies target-language accent-aware (NFKD) alphabetical sorting to skills, `techStackRefs`, and spoken languages, separates `Soft Skills` on `master_cv` while omitting them on 1-page resumes/cover letters, strips `contact.phone` and French communes on `generalist_online_resume`, and injects verified contact metadata directly into Stage 2.
+
+### Provider-Aware Research, Corpus Calibration & Pre-Generation Clarifications
+- **Employer Profiling (`src/utils/gemini_research.py` & `src/utils/company_research.py`):** Classifies 9 employer archetypes (`startup`, `scaleup`, `midsize`, `multinational`, `quant_ib`, `consulting`, `research_lab`, `public_institution`, `local_corporate`), infers target language (`en` / `fr` / `pt-br`) and cultural standard (Anglo-Saxon vs. Continental), and discovers open roles for Networking Handouts via Gemini Google Search Grounding (Cloud) or Wikipedia/DuckDuckGo (Local).
+- **Post-Web Historical Corpus Calibration (`src/utils/document_corpus.py`):** Cross-checks MongoDB resume history (excluding photo-less cover letters from CV standard votes) and injects a token-budgeted style exemplar in the resolved language.
+- **Zero-Token Pre-Generation Clarifications (`src/utils/clarification_detector.py`):** Detects missing start dates, flexible contract durations, subjective motivations, or relocation/work-authorization gaps on job postings, skipping fixed-date/permanent postings and Baseline CVs, while silently normalizing typos (e.g., `"5-6 monghts"` → `"5-6 months"`).
+
+### Gold-Standard Visual Identity, Deterministic Hygiene & Self-Repair
+- **Uniform Formatting Rules:** Enforces the crimson palette (`primary = RGB(165, 39, 51)`), black candidate name (`\textbf{...}`), `Professional Summary` titling with `\hspace*{1.2em}` first-line tab (flush-left `SEEKING ...` isolated to `networking_resume`), `\quad \textbar \quad` header separators, clickable black topic hyperlinks across all tiers/languages, unbreakable `\mbox{}` dates, year-only `YYYY \& YYYY` multi-date achievements, French `\frenchbsetup{StandardItemLabels=true}` round bullets, and TikZ circular clipped photos on Continental/Master CVs.
+- **PDF Hygiene & Bounded Self-Repair (`src/utils/pdf_compiler.py`):** Injects deterministic PDF metadata-stripping primitives before `\begin{document}`, auto-enforces `\usepackage{lmodern}` with T1 `fontenc`, decodes `pdflatex`/`pdfinfo` logs with UTF-8 replacement, renders crisp single-page preview PNGs via Poppler `pdftoppm`, enforces experience-aware page ceilings, and automatically repairs compile errors or overflows (up to 2 passes) during Stage 2.
+
+### Native Desktop Studio (Tauri 2 + React 19)
+- **4 Isolated Category Workspaces:** Separate in-memory workspaces for **Targeted ATS**, **Networking Handout**, **Generalist Online**, and **Master Reference CV** preserved until app exit with zero cross-category leakage and no empty editor/preview boxes prior to generation.
+- **Streamlined Workflows:**
+  - **Job Application:** Multi-select `Resume` / `Cover Letter` toggles for targeted applications; resume-only **Networking Handout (In-Person)** mode hiding Cover Letter with 5 aligned fields (`Event / Occasion`, mandatory `Company *`, mandatory `Event Location / Country *`, optional `Target Role Focus`, and one unified optional `Context, Links & Notes` box supporting embedded career/event URLs, `.pdf`/`.txt`/`.md`, drag-and-drop, and clipboard screenshots).
+  - **Baseline CVs:** Minimal selector for `Generalist Online Resume` or `Master Reference CV` across multi-select `EN` / `FR` / `PT-BR` (all 3 selected by default).
+- **Rich Inspection & Error Recovery:** Interactive Stage 1 Markdown renderer (`Formatted` / `Edit Raw`) with nested bold links and `? Why` hover tooltips, CodeMirror 6 LaTeX editor with inline diagnostics, hybrid Poppler PNG + `pdf.js` preview with `viewport.transform`-aligned clickable links routed natively via Tauri, structured `ErrorAlertBanner` cards with one-click `Switch to Local Mode` on Cloud spend-cap/429 limits, and quiet-when-healthy live diagnostics (`StudioHeader.tsx`).
+- **Local Export & Cloud Publishing:** Save single PDFs (`Export PDF`) or full batches (`Export Both PDFs` / `Export All PDFs (N)`) to any local folder via native OS dialogs (`zenity`/`kdialog` on Linux, `osascript` on macOS, PowerShell on Windows) with an **Open Folder** shortcut, or publish to Cloudinary (`resource_type="raw"`, versionless URLs) + MongoDB with idempotent deduplication, baseline singleton sweeps, and automatic `pllima.com` GitHub Actions deployment.
+
+> [!IMPORTANT]
+> Local `qwen3.5:4b` @ `num_ctx=4096` prevents OS RAM freezes on 14 GiB CPU hosts, but currently exhibits truncation and LaTeX hallucinations on full documents. Use **Cloud Mode** for production documents in `v1.0.0`; local 6B–8B model remediation is tracked in [BACKLOG_FIXES.md](BACKLOG_FIXES.md).
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Desktop Shell** | Tauri 2 (Rust), native OS WebViews (WebKitGTK / WKWebView / WebView2), managed FastAPI sidecar |
+| **Frontend UI** | React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide Icons, CodeMirror 6, `pdfjs-dist` v6 |
+| **Backend API** | Python 3.10+, FastAPI, Uvicorn, Pydantic v2, Server-Sent Events (SSE), `httpx` |
+| **AI & OCR** | Google GenAI SDK (`gemini-4-hydrogen` + Google Search Grounding), Ollama (`qwen3.5:4b`), Tesseract OCR |
+| **Document Engine** | TeX Live (`pdflatex`), Poppler (`pdfinfo`, `pdftoppm`, `pdftotext`), Pillow |
+| **Data, Media & Deploy** | MongoDB (PyMongo), Cloudinary Signed HTTP API, GitHub Actions `workflow_dispatch` |
+| **Testing & Quality** | Python `unittest` + `coverage`, Vitest + V8 Coverage, `cargo test` + `clippy`, `ruff`, `flake8`, `pylint`, `mypy`, `pyright`, ESLint |
+
+---
+
+## Quick Start
 
 ### Prerequisites
-- Either a **Google Gemini API key** (`GEMINI_API_KEY`, recommended default with `gemini-4-hydrogen`) OR [Ollama](https://ollama.com/) installed locally with `qwen3.5:4b` (`ollama pull qwen3.5:4b`).
-- Python 3.10+
-- Node.js 20+ (for the Studio frontend).
-- Rust toolchain (`rustup` / `cargo`) + OS WebView libraries (`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` on Linux) for the native Tauri 2 desktop app.
-- MongoDB instance running (local or cloud).
-- `pdflatex` installed (e.g., TeX Live or MacTeX).
-- Optional (for offline screenshot OCR when using Local Ollama): `tesseract-ocr` (`sudo apt install -y tesseract-ocr tesseract-ocr-fra tesseract-ocr-por` on Ubuntu/Debian).
+- **Python 3.10+**, **Node.js 20+**, **Rust (`rustup`/`cargo`)**, and **TeX Live (`pdflatex`) + Poppler (`poppler-utils`)**
+- **Linux Tauri system libraries:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`
+- **LLM credentials:** Google Gemini API key (`GEMINI_API_KEY`, recommended default) and/or local [Ollama](https://ollama.com/) (`ollama pull qwen3.5:4b`)
+- **Optional offline OCR (Local mode):** `tesseract-ocr` (`tesseract-ocr-fra`, `tesseract-ocr-por`)
+- **MongoDB** instance + optional **Cloudinary** and **GitHub PAT** credentials in `.env`
 
-### Setup
+### 1. Install Dependencies
+
 ```bash
-# Clone the repository and setup virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
-
-# Install project dependencies
-pip install -r requirements.txt
-
-# Set up your environment variables in .env:
-# - MongoDB: MONGODB_URI, DB_NAME=portfolio
-# - Hybrid LLM Providers:
-#   LLM_PROVIDER=gemini (or ollama)
-#   GEMINI_API_KEY=<your_google_ai_studio_key>
-#   GEMINI_REASONER_MODEL=gemini-4-hydrogen, GEMINI_CODER_MODEL=gemini-4-hydrogen,
-#   GEMINI_RESEARCH_MODEL=gemini-4-hydrogen, GEMINI_USE_GOOGLE_SEARCH=true
-#   REASONER_MODEL=qwen3.5:4b, CODER_MODEL=qwen3.5:4b,
-#   REASONER_THINK=true, CODER_THINK=false,
-#   OLLAMA_KEEP_ALIVE=0, OLLAMA_NUM_CTX=4096, OLLAMA_NUM_THREADS=4
-# - Cloudinary (optional, enables raw PDF publishing & baseline cleanup):
-#   CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>
-#   (or split: CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET)
-# - GitHub Portfolio Redeploy (optional, triggers workflow_dispatch on public CV save):
-#   GITHUB_DEPLOY_TOKEN, GITHUB_PORTFOLIO_REPO, GITHUB_PORTFOLIO_WORKFLOW=deploy.yml
+pip install -r requirements.txt -r requirements-dev.txt
+npm install --prefix frontend
 ```
 
-### Run the CLI
-Generate resumes or cover letters with optional target parameters, full job description text/files, strategies, and profile photo assets:
+### 2. Configure `.env`
+
+| Variable Group | Keys | Required |
+| :--- | :--- | :---: |
+| **Database** | `MONGODB_URI`, `DB_NAME=portfolio` | Yes |
+| **Cloud AI (Default)** | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_REASONER_MODEL=gemini-4-hydrogen`, `GEMINI_CODER_MODEL=gemini-4-hydrogen`, `GEMINI_RESEARCH_MODEL=gemini-4-hydrogen`, `GEMINI_USE_GOOGLE_SEARCH=true` | Cloud mode |
+| **Local AI (Offline)** | `REASONER_MODEL=qwen3.5:4b`, `CODER_MODEL=qwen3.5:4b`, `REASONER_THINK=true`, `CODER_THINK=false`, `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_NUM_CTX=4096`, `OLLAMA_NUM_THREADS=4` | Local mode |
+| **Cloudinary CDN** | `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) | Optional |
+| **Portfolio Redeploy** | `GITHUB_DEPLOY_TOKEN`, `GITHUB_PORTFOLIO_REPO`, `GITHUB_PORTFOLIO_WORKFLOW=deploy.yml` | Optional |
+
+### 3. Run the Application
+
 ```bash
-python src/main.py [document_type] [language] --role [role] --company [company] --country [country] --strategy [strategy] --profile-photo [asset] --jd-file [path/to/jd.txt]
-
-# Examples:
-# Targeted ATS Resume with a real job description file (Default strategy)
-python src/main.py resume en --role software-engineer --company amazon --country germany --strategy targeted_resume --jd-file job_posting.txt
-
-# Networking In-Person Resume
-python src/main.py resume en --strategy networking_resume
-
-# Master Reference CV
-python src/main.py resume en --strategy master_cv --profile-photo ProfilePhoto.jpg
-
-# Privacy-Hardened Generalist Online Resume (Public Web Download)
-python src/main.py resume en --strategy generalist_online_resume --profile-photo ProfilePhoto_light.jpg
-
-# Tailored Cover Letter
-python src/main.py cover_letter fr --role data-scientist --company google --country france
-```
-
-### Run as a Native Desktop App (Tauri 2 — Linux / macOS / Windows)
-The Tauri 2 shell (`src-tauri/`) automatically starts your local Python FastAPI server (`127.0.0.1:8000`) on launch and terminates it cleanly on exit (or reuses it if already running):
-```bash
-# Development desktop window (launches Vite + FastAPI automatically)
+# Desktop Studio (launches Tauri 2 + Vite + managed FastAPI sidecar with hot-reload)
 npm --prefix frontend run tauri:dev
 
-# Build native installers (.AppImage/.deb on Linux, .dmg on macOS, .msi/.exe on Windows)
+# Production Desktop Installers (.deb, .rpm, .AppImage / .dmg / .msi)
 npm --prefix frontend run tauri:build
 ```
 
-### Run the Visual Studio in a Browser (FastAPI + Vite Dev)
-Open two terminals:
-```bash
-# Terminal 1 — Local FastAPI backend (Swagger docs at http://127.0.0.1:8000/docs)
-uvicorn src.api.app:app --host 127.0.0.1 --port 8000 --reload
+<details>
+<summary><strong>CLI & Standalone Web Dev Commands</strong></summary>
 
-# Terminal 2 — React + TypeScript + CodeMirror 6 + pdf.js frontend (http://127.0.0.1:5173)
-npm --prefix frontend install
+```bash
+# Standalone FastAPI server (Swagger UI at http://127.0.0.1:8000/docs)
+.venv/bin/uvicorn src.api.app:app --host 127.0.0.1 --port 8000 --reload
+
+# Standalone React UI (http://127.0.0.1:5173)
 npm --prefix frontend run dev
+
+# CLI pipeline examples
+.venv/bin/python -m src.main resume en --role software-engineer --company stripe --country france --strategy targeted_resume --jd-file posting.txt
+.venv/bin/python -m src.main resume fr --strategy generalist_online_resume --profile-photo ProfilePhoto_light.jpg
+.venv/bin/python -m src.main cover_letter en --role quant-analyst --company jpmorganchase --country france --jd-file posting.txt
 ```
 
-The generated LaTeX source and compiled PDF are saved in a Cloudinary-compatible, language-aware folder structure inside `output/` (e.g., `output/resumes/en/2026-09-04_14-30-00_software-engineer_amazon_germany_en_resume.pdf`).
+</details>
 
-### Running Tests
-```bash
-# Backend tests (zero warnings enforced)
-python -W error -m unittest discover -s tests -v
+### Developer Verification Commands
 
-# Frontend tests, typecheck, lint (0 warnings), and production build
-npm --prefix frontend run test
-npm --prefix frontend run typecheck
-npm --prefix frontend run lint
-npm --prefix frontend run build
+| Stack | Command |
+| :--- | :--- |
+| **Python (Tests + Coverage)** | `.venv/bin/python -W error -m coverage run --source=src,scripts -m scripts.run_python_tests` |
+| **Python (Linters & Types)** | `.venv/bin/ruff check src tests scripts && .venv/bin/flake8 src tests scripts && .venv/bin/pylint src tests scripts && .venv/bin/mypy src tests scripts && .venv/bin/pyright src tests scripts` |
+| **Frontend (Full Check)** | `npm --prefix frontend run check` (`lint` + `typecheck` + `test:coverage` + `build` + `verify:bundle`) |
+| **Rust / Tauri** | `cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
 
-# Tauri 2 Rust tests and strict Clippy
-cargo test --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-```
+---
 
-## 🗺️ Roadmap
+## Automated Testing & CI Monitoring
 
-See [ROADMAP.md](ROADMAP.md) for the 4-phase product vision and desktop platform architecture (Phase 1 Document Studio, Phase 2 Career CMS & Multimodal Intake, Phase 3 Job Discovery / Assisted Applications / Multi-Machine Sync, and Phase 4 Multi-User Platform Support), and [BACKLOG_FIXES.md](BACKLOG_FIXES.md) for the completed screenshot-verified QA resolution ledger and Phase 2 Cloud API cost telemetry.
+The badges at the top of this README mirror the automated monitoring architecture used in `PLL-Portfolio`:
 
-## 🐛 Troubleshooting
+- **CI (`.github/workflows/ci.yml`):** Runs on pushes to `main`, pull requests targeting `main`, and manual `workflow_dispatch`. Executes the complete **Python** (`unittest` with `-W error`, `coverage`, `ruff`, `flake8`, `pylint`, `mypy`, `pyright`), **Frontend** (`eslint --max-warnings=0`, `tsc --noEmit`, Vitest + V8 coverage, `vite build`, and `verify-bundle.mjs` circular chunk guard), and **Rust/Tauri** (`cargo test`, `cargo clippy -D warnings`) suites.
+- **Persistent `Tests` & `Coverage` Badges (orphan `badges` branch):** `scripts/generate_badges.py` combines pass counts across all 3 stacks and weighted line coverage across Python + Frontend into Shields.io endpoint JSON (`tests.json`, `coverage.json`). On `main` pushes and manual runs, a scoped `publish-badges` job force-pushes a single-commit orphan `badges` branch only when metrics change—keeping exact metrics live indefinitely without adding commits to `main`.
+- **Job Summary & 90-Day Artifacts:** Every CI run writes a formatted **CI Quality & Test Report** (via `scripts/ci_summary.py`) straight to the GitHub Actions Job Summary with per-stack tables and collapsible per-file coverage breakdowns, and uploads HTML + JSON reports as a `ci-test-reports` artifact (90-day retention).
 
-### VS Code Pyrefly / Pylance Missing Imports
-If VS Code displays import errors for `ollama`, `pymongo`, or `dotenv`, verify that the editor uses the virtual environment interpreter:
-1. Ensure `.venv` exists in the repository root.
-2. Open the Command Palette (`Ctrl+Shift+P`).
-3. Select **Python: Select Interpreter** and point to `./.venv/bin/python`.
-4. Reload the window (**Developer: Reload Window**).
+### Test Suite Coverage
+
+| Stack | Suites & Scope |
+| :--- | :--- |
+| **Python (`tests/`, 19 modules)** | `test_api`, `test_api_repair`, `test_local_export`, `test_agents`, `test_prompts` (prompt-doc sync & formatting rules), `test_sanitizer`, `test_compiler`, `test_pii_shield`, `test_db_client`, `test_cloudinary`, `test_github_deploy`, `test_health_probes`, `test_company_research`, `test_gemini_research`, `test_document_corpus`, `test_clarification`, `test_jd_image_extractor`, `test_networking_context`, `test_ci_scripts` |
+| **Frontend (`frontend/src/`, 11 files)** | `App.test.tsx` (end-to-end Studio workflows, category isolation, error recovery, local export, batch publish), `PdfPreview.test.tsx`, `client.test.ts`, `editor.test.ts`, `useSystemTheme.test.ts`, `blueprintMarkdown.test.ts`, `clarification.test.ts`, `errorDisplay.test.ts`, `formValidation.test.ts`, `localExport.test.ts`, `pdfLinks.test.ts` |
+| **Rust (`src-tauri/src/`)** | `backend.rs` (sidecar `.venv` discovery, port probe, Unix process-group tree termination) and `lib.rs` (external URL scheme validation, native dialog title sanitization, local folder validation) |
+
+---
+
+## Project Map
+
+| Path | Responsibility |
+| :--- | :--- |
+| `src/api/` | FastAPI app factory (`app.py`), orchestration service (`service.py`), Pydantic contracts (`schemas.py`), pure SSE/repair/export helpers (`pipeline_helpers.py`) |
+| `src/agents/` | Multi-provider LLM base (`base.py` — `GeminiAgent`, `OllamaAgent`, `AgentFactory`), Stage 1 `ReasonerAgent`, Stage 2 `CoderAgent` |
+| `src/prompts/` | System prompt templates (`reasoner_prompts.py`, `coder_prompts.py`), 5-tier strategy directives (`strategy_rules.py`), doc sync (`sync_prompt_doc.py`) |
+| `src/utils/` | Sanitizer & skill sorter, PII shield, `pdflatex`/Poppler compiler, Gemini & DDG company research, historical corpus advisor, clarification detector, image OCR, networking context extractor, Cloudinary & GitHub deploy clients, health probes |
+| `src/db/` | PyMongo client (`client.py`) enforcing baseline singleton replacement, `ObjectId` normalization, and idempotent saves |
+| `frontend/src/` | React 19 Studio UI (`App.tsx`, `StudioHeader`, `JobConfigSidebar`, `StrategyBanner`, `BlueprintViewer`, `LatexEditor`, `PdfPreview`, `DiagnosticsDrawer`, `ErrorAlertBanner`, `ClarificationDialog`) + pure utilities (`utils/`) |
+| `frontend/scripts/` | Tauri CLI launcher (`run-tauri.mjs`) and post-build static chunk cycle guard (`verify-bundle.mjs`) |
+| `src-tauri/src/` | Native Tauri 2 bootstrap (`lib.rs` — external URL opener, cross-platform native folder picker/opener) and Python sidecar manager (`backend.rs`) |
+| `scripts/` | CI test runner (`run_python_tests.py`), Rust log parser (`parse_rust_tests.py`), Shields.io badge generator (`generate_badges.py`), Markdown Job Summary formatter (`ci_summary.py`) |
+| `.github/workflows/` | Automated multi-stack CI & badge publishing (`ci.yml`) and tag-driven desktop releases (`release.yml`) |
+
+<details>
+<summary><strong>Deep Dive: Local Architecture & Shared Ecosystem Docs</strong></summary>
+
+Shared ecosystem schemas and prompt definitions live alongside the repo (local symlinks to your canonical documentation store, gitignored for privacy):
+- `def-database-structure.md` — MongoDB schemas for `professionals`, `resumes`, and `coverLetters`.
+- `def-cloudinary-structure.md` — Dynamic Folder Mode layout (`portfolio/{resumes|cover-letters}/{lang}/` and `portfolio/images/profile`).
+- `agent-system-prompts.md` — Single source of truth mirrored verbatim by `src/prompts/` (guarded by `tests/test_prompts.py`).
+- `ai_context.md` — Detailed AI architecture context synchronized with every code modification.
+
+</details>
+
+---
+
+## Versioning & Releases
+
+**Career Architect** uses Semantic Versioning (`vMAJOR.MINOR.PATCH`), surfaced directly in the Studio header (`v1.0.0`) so issues can always be tied to an exact build.
+
+- **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag (`git tag -a v1.0.0 -m "Release v1.0.0" && git push origin v1.0.0`) triggers native builds on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`) and attaches installers directly to a draft GitHub Release.
+- **Local Release Builds:** Running `npm --prefix frontend run tauri:build` outputs ready-to-install platform packages under `src-tauri/target/release/bundle/`.
+
+---
+
+## Roadmap & Backlog
+
+| Phase | Milestone | Status | Summary |
+| :---: | :--- | :---: | :--- |
+| **1** | Visual Document Studio & Full Asset Pipeline (`v1.0.0`) | ✅ Shipped | Cross-platform Tauri 2 Studio, hybrid Cloud/Local pipeline, LaTeX/PDF preview & auto-repair, local folder export, Cloudinary + MongoDB persistence, `pllima.com` auto-deploy |
+| **2** | Career Knowledge Base CMS & Profile Sync | 🗓️ Planned | Structured multilingual DB CRUD UI, multimodal chat intake, cost-efficient Master CV regeneration, GitHub sync, policy-safe LinkedIn export |
+| **3** | Job Discovery, Application Copilot & Tracker | 🗓️ Planned | Official ATS job discovery, visible human-in-the-loop Playwright form assistant, CRM application tracker, multi-machine auth & cloud sync |
+| **4** | Multi-User Career Platform | 🗓️ Planned | Multi-tenant MongoDB/Cloudinary isolation, self-service resume import onboarding, user-configurable LaTeX template profiles |
+
+See [ROADMAP.md](ROADMAP.md) for the full 4-phase architecture and [BACKLOG_FIXES.md](BACKLOG_FIXES.md) for open post-`v1.0.0` backlog items and the permanent QA regression ledger.

@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install TeX Live, Poppler & Linux WebKitGTK libraries
         run: |
@@ -29,6 +29,7 @@ jobs:
             texlive-latex-base \
             texlive-latex-extra \
             texlive-fonts-recommended \
+            lmodern \
             poppler-utils \
             libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev \
@@ -36,7 +37,7 @@ jobs:
             patchelf
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -50,7 +51,7 @@ jobs:
           pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: npm
@@ -115,7 +116,7 @@ jobs:
 
       - name: Upload CI test & coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-test-reports
           path: |
@@ -125,7 +126,7 @@ jobs:
 
       - name: Upload badge endpoint JSON
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: badges-payload
           path: test-results/badges/
@@ -143,7 +144,7 @@ jobs:
       contents: write
     steps:
       - name: Download badge payloads
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: badges-payload
           path: new-badges

@@ -8,30 +8,33 @@ const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(scriptsDir, '..');
 const repoRoot = path.resolve(frontendDir, '..');
 
-const isWindows = process.platform === 'win32';
-const tauriBin = path.join(
+const tauriCliEntry = path.join(
   frontendDir,
   'node_modules',
-  '.bin',
-  isWindows ? 'tauri.cmd' : 'tauri',
+  '@tauri-apps',
+  'cli',
+  'tauri.js',
 );
 
 const env = { ...process.env };
 const cargoBin = path.join(os.homedir(), '.cargo', 'bin');
 if (fs.existsSync(cargoBin)) {
-  const currentPath = env.PATH ?? '';
+  const pathKey =
+    Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? 'PATH';
+  const currentPath = env[pathKey] ?? '';
   const pathEntries = currentPath.split(path.delimiter);
   if (!pathEntries.includes(cargoBin)) {
-    env.PATH = currentPath ? `${cargoBin}${path.delimiter}${currentPath}` : cargoBin;
+    env[pathKey] = currentPath
+      ? `${cargoBin}${path.delimiter}${currentPath}`
+      : cargoBin;
   }
 }
 
 const args = process.argv.slice(2);
-const child = spawn(tauriBin, args, {
+const child = spawn(process.execPath, [tauriCliEntry, ...args], {
   cwd: repoRoot,
   env,
   stdio: 'inherit',
-  shell: isWindows,
 });
 
 child.on('exit', (code, signal) => {
@@ -43,6 +46,6 @@ child.on('exit', (code, signal) => {
 });
 
 child.on('error', (err) => {
-  console.error(`Failed to launch Tauri CLI (${tauriBin}):`, err.message);
+  console.error(`Failed to launch Tauri CLI (${tauriCliEntry}):`, err.message);
   process.exit(1);
 });

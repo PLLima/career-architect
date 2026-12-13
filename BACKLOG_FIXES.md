@@ -55,6 +55,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Error Alert UX** | Raw `ClientError: 429 RESOURCE_EXHAUSTED` dict dump with no recovery controls | `99c111f` | `errorDisplay.test.ts`, `App.test.tsx` |
 | **Local PDF Export** | Missing single & batch save-to-local-folder workflow | `6057d8e` | `test_local_export.py`, `lib.rs`, `localExport.test.ts`, `App.test.tsx` |
 | **CI & Release Hygiene** | Multi-stack CI badges, V8/Python coverage, circular chunk guard, `v1.0.0` badge | `cf14c05`, `4dea549` | `test_ci_scripts.py`, `App.test.tsx` |
+| **CI & Multi-OS Release** | Missing `lmodern` in CI `pdflatex`, Tauri `beforeBuildCommand` CWD, matrix draft race, Node 20 action warnings | `v1.0.0` | `ci.yml`, `release.yml`, `tauri.conf.json`, `run-tauri.mjs` |
 
 ---
 
@@ -92,5 +93,6 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Blueprint Markdown Nested Links & Wrapping (`3f43e90`):** Recursively parsed inline tokens inside `[label](url)` links with inherited accent color, added `break-all` on inline `<code>` and `min-w-0` / `break-words` on cards, centered `? Why` tooltips, and replaced raw subtitle backticks with styled badges.
 - **Structured `ErrorAlertBanner` (`99c111f`):** Added `errorDisplay.ts` + `ErrorAlertBanner.tsx` classifying 429 spend-cap, rate-limit, auth, and Ollama errors with `Switch to Local Mode` / `Switch to Cloud Mode`, Billing/Usage links, collapsible raw payload with Copy, and Dismiss.
 - **Single & Batch Local PDF Folder Export (`6057d8e`):** Added `POST /api/artifacts/export-local`, `?download=true` attachment filenames, cross-platform Tauri `pick_local_folder` / `open_local_folder` commands, `localExport.ts` (Tauri + `showDirectoryPicker` + `<a download>` fallbacks), `Export PDF` / `Export Both PDFs` / `Export All PDFs (N)` toolbar buttons, and category-isolated confirmation banner with `Open Folder`.
+- **CI `lmodern` & Multi-OS Tauri Release Fix:** Added Debian `lmodern` (`lmodern.sty`, skipped by `--no-install-recommends`) to `.github/workflows/ci.yml` so T1 `fontenc` tests compile in CI; set explicit `"cwd": "../frontend"` on `beforeDevCommand`/`beforeBuildCommand` in `src-tauri/tauri.conf.json`; updated `frontend/scripts/run-tauri.mjs` to execute `@tauri-apps/cli/tauri.js` via `process.execPath` with case-insensitive Windows `Path` preservation; updated `.github/workflows/release.yml` with a pre-matrix `create-release` job (`releaseId`), `projectPath: .`, `tauriScript: node frontend/scripts/run-tauri.mjs`, Ubuntu 24.04 AppImage flags (`NO_STRIP=true`, `APPIMAGE_EXTRACT_AND_RUN=1`, `libfuse2t64`, `xdg-utils`), and Node 24 GitHub Actions versions (`checkout@v6`, `setup-node@v6`, `setup-python@v6`, `upload-artifact@v7`, `download-artifact@v8`).
 
 </details>

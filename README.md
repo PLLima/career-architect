@@ -105,8 +105,8 @@ flowchart LR
 ## Quick Start
 
 ### Prerequisites
-- **Python 3.10+**, **Node.js 20+**, **Rust (`rustup`/`cargo`)**, and **TeX Live (`pdflatex`) + Poppler (`poppler-utils`)**
-- **Linux Tauri system libraries:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`
+- **Python 3.10+**, **Node.js 20+**, **Rust (`rustup`/`cargo`)**, and **TeX Live (`pdflatex`, `lmodern`) + Poppler (`poppler-utils`)**
+- **Linux Tauri system libraries:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, `libfuse2t64`, `xdg-utils`
 - **LLM credentials:** Google Gemini API key (`GEMINI_API_KEY`, recommended default) and/or local [Ollama](https://ollama.com/) (`ollama pull qwen3.5:4b`)
 - **Optional offline OCR (Local mode):** `tesseract-ocr` (`tesseract-ocr-fra`, `tesseract-ocr-por`)
 - **MongoDB** instance + optional **Cloudinary** and **GitHub PAT** credentials in `.env`

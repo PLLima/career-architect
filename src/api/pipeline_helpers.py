@@ -12,7 +12,7 @@ import shutil
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -776,7 +776,7 @@ def build_document_record(
     return {
         "professionalId": professional_id,
         "metadata": {
-            "generatedAt": datetime.now(timezone.utc).isoformat(),
+            "generatedAt": datetime.now(UTC).isoformat(),
             "targetLanguage": req.language,
             "targetRole": target_role,
             "targetCompany": target_company,

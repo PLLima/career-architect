@@ -85,7 +85,7 @@ jobs:
           flake8 src tests scripts
           pylint src tests scripts
           mypy src tests scripts
-          pyright src tests scripts
+          pyright --pythonpath "$(which python)" src tests scripts
 
       - name: Run Frontend lint, typecheck, tests & V8 coverage
         id: fe_tests

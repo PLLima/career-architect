@@ -169,7 +169,7 @@ def estimate_full_time_years_of_experience(
     today = (
         reference_date
         if reference_date is not None
-        else datetime.datetime.now(datetime.timezone.utc).date()
+        else datetime.datetime.now(datetime.UTC).date()
     )
     today_idx = today.year * 12 + (today.month - 1)
 
@@ -625,7 +625,7 @@ class PDFCompiler:
         project_dir = os.path.join(self.output_dir, folder_type, safe_lang)
         os.makedirs(project_dir, exist_ok=True)
 
-        timestamp = datetime.datetime.now(datetime.timezone.utc).strftime(
+        timestamp = datetime.datetime.now(datetime.UTC).strftime(
             "%Y-%m-%d_%H-%M-%S"
         )
         filename_base = (

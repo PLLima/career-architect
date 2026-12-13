@@ -94,7 +94,7 @@ flowchart LR
 | :--- | :--- |
 | **Desktop Shell** | Tauri 2 (Rust), native OS WebViews (WebKitGTK / WKWebView / WebView2), managed FastAPI sidecar |
 | **Frontend UI** | React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide Icons, CodeMirror 6, `pdfjs-dist` v6 |
-| **Backend API** | Python 3.10+, FastAPI, Uvicorn, Pydantic v2, Server-Sent Events (SSE), `httpx` |
+| **Backend API** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, Server-Sent Events (SSE), `httpx` |
 | **AI & OCR** | Google GenAI SDK (`gemini-4-hydrogen` + Google Search Grounding), Ollama (`qwen3.5:4b`), Tesseract OCR |
 | **Document Engine** | TeX Live (`pdflatex`), Poppler (`pdfinfo`, `pdftoppm`, `pdftotext`), Pillow |
 | **Data, Media & Deploy** | MongoDB (PyMongo), Cloudinary Signed HTTP API, GitHub Actions `workflow_dispatch` |
@@ -105,7 +105,7 @@ flowchart LR
 ## Quick Start
 
 ### Prerequisites
-- **Python 3.10+**, **Node.js 20+**, **Rust (`rustup`/`cargo`)**, and **TeX Live (`pdflatex`, `lmodern`) + Poppler (`poppler-utils`)**
+- **Python 3.11+**, **Node.js 20+**, **Rust (`rustup`/`cargo`)**, and **TeX Live (`pdflatex`, `lmodern`) + Poppler (`poppler-utils`)**
 - **Linux Tauri system libraries:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, `libfuse2t64`, `xdg-utils`
 - **LLM credentials:** Google Gemini API key (`GEMINI_API_KEY`, recommended default) and/or local [Ollama](https://ollama.com/) (`ollama pull qwen3.5:4b`)
 - **Optional offline OCR (Local mode):** `tesseract-ocr` (`tesseract-ocr-fra`, `tesseract-ocr-por`)

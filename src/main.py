@@ -269,7 +269,7 @@ def main() -> None:
         metadata = {
             "professionalId": professional_data.get("_id"),
             "metadata": {
-                "generatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "generatedAt": datetime.datetime.now(datetime.UTC).isoformat(),
                 "targetLanguage": language,
                 "targetRole": role,
                 "targetCompany": company,

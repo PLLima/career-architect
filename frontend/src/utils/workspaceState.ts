@@ -1,0 +1,207 @@
+import type {
+  CompileResponse,
+  DocumentType,
+  LanguageCode,
+  SaveDocumentResponse,
+  StrategyResolution,
+} from '../api/types';
+import type { EditorFocusRequest } from '../components/LatexEditor';
+import type { ProcessItemStatus } from '../components/StrategyBanner';
+import type { StudioFormState } from './formValidation';
+
+export type WorkspaceTab = 'blueprint' | 'latex';
+export type SplitMode = 'split' | 'editor' | 'preview';
+export type CompactPane = 'config' | 'workspace';
+export type WorkspaceCategory =
+  | 'targeted'
+  | 'networking'
+  | 'generalist'
+  | 'master';
+export type WorkspaceSlotKey =
+  | 'resume'
+  | 'cover_letter'
+  | 'baseline:en'
+  | 'baseline:fr'
+  | 'baseline:pt-br';
+
+export interface DocumentSlotState {
+  status: ProcessItemStatus;
+  strategyResolution: StrategyResolution | null;
+  blueprint: string;
+  latexCode: string;
+  compileResult: CompileResponse | null;
+  saveResult: SaveDocumentResponse | null;
+  savedArtifactId: string | null;
+  fixFeedback: string;
+  focusRequest: EditorFocusRequest | null;
+}
+
+export interface BatchSaveSummary {
+  items: Array<{
+    slotKey: WorkspaceSlotKey;
+    label: string;
+    recordId: string;
+    pdfUrl: string;
+    uploadedToCloudinary: boolean;
+  }>;
+  deployTriggered: boolean;
+}
+
+export interface CategoryWorkspace {
+  docs: Record<WorkspaceSlotKey, DocumentSlotState>;
+  activeSlot: WorkspaceSlotKey;
+  activeTab: WorkspaceTab;
+  activeBatchSlots: WorkspaceSlotKey[];
+  strategyResolution: StrategyResolution | null;
+  resolvedRole: string;
+  statusMessage: string | null;
+  errorBanner: string | null;
+  batchSaveSummary: BatchSaveSummary | null;
+}
+
+export function createEmptyDocSlot(): DocumentSlotState {
+  return {
+    status: 'idle',
+    strategyResolution: null,
+    blueprint: '',
+    latexCode: '',
+    compileResult: null,
+    saveResult: null,
+    savedArtifactId: null,
+    fixFeedback: '',
+    focusRequest: null,
+  };
+}
+
+export function createCategoryWorkspace(
+  category: WorkspaceCategory,
+): CategoryWorkspace {
+  const isBaseline = category === 'generalist' || category === 'master';
+  return {
+    docs: {
+      resume: createEmptyDocSlot(),
+      cover_letter: createEmptyDocSlot(),
+      'baseline:en': createEmptyDocSlot(),
+      'baseline:fr': createEmptyDocSlot(),
+      'baseline:pt-br': createEmptyDocSlot(),
+    },
+    activeSlot: isBaseline ? 'baseline:en' : 'resume',
+    activeTab: 'blueprint',
+    activeBatchSlots: [],
+    strategyResolution: null,
+    resolvedRole:
+      category === 'master'
+        ? 'master-cv'
+        : category === 'generalist'
+          ? 'generalist-online-resume'
+          : 'role',
+    statusMessage: null,
+    errorBanner: null,
+    batchSaveSummary: null,
+  };
+}
+
+export function createInitialWorkspaces(): Record<
+  WorkspaceCategory,
+  CategoryWorkspace
+> {
+  return {
+    targeted: createCategoryWorkspace('targeted'),
+    networking: createCategoryWorkspace('networking'),
+    generalist: createCategoryWorkspace('generalist'),
+    master: createCategoryWorkspace('master'),
+  };
+}
+
+export function getWorkspaceCategory(form: StudioFormState): WorkspaceCategory {
+  if (form.workflowMode === 'baseline') {
+    return form.baselineStrategy === 'master_cv' ? 'master' : 'generalist';
+  }
+  return form.includeResume && form.networkingHandout
+    ? 'networking'
+    : 'targeted';
+}
+
+export function baselineSlotKey(lang: LanguageCode): WorkspaceSlotKey {
+  return `baseline:${lang}`;
+}
+
+export function isBaselineSlot(slot: WorkspaceSlotKey): boolean {
+  return slot.startsWith('baseline:');
+}
+
+export function getSlotDocumentType(slot: WorkspaceSlotKey): DocumentType {
+  return slot === 'cover_letter' ? 'cover_letter' : 'resume';
+}
+
+export function getSlotLanguage(
+  slot: WorkspaceSlotKey,
+  fallback: LanguageCode,
+): LanguageCode {
+  if (slot === 'baseline:en') {
+    return 'en';
+  }
+  if (slot === 'baseline:fr') {
+    return 'fr';
+  }
+  if (slot === 'baseline:pt-br') {
+    return 'pt-br';
+  }
+  return fallback;
+}
+
+export function getSlotDisplayLabel(slot: WorkspaceSlotKey): string {
+  switch (slot) {
+    case 'resume':
+      return 'Resume';
+    case 'cover_letter':
+      return 'Cover Letter';
+    case 'baseline:en':
+      return 'EN';
+    case 'baseline:fr':
+      return 'FR';
+    case 'baseline:pt-br':
+      return 'PT-BR';
+  }
+}
+
+export function workspaceHasOutput(ws: CategoryWorkspace): boolean {
+  return Object.values(ws.docs).some(
+    (slot) =>
+      slot.blueprint.trim().length > 0 ||
+      slot.latexCode.trim().length > 0 ||
+      slot.status !== 'idle',
+  );
+}
+
+export function getCategoryEmptyCopy(category: WorkspaceCategory): {
+  title: string;
+  description: string;
+} {
+  switch (category) {
+    case 'targeted':
+      return {
+        title: 'Ready to draft a tailored application',
+        description:
+          'Fill in the job title, company, country, and job description on the left to draft Stage 1 blueprints or run the full pipeline.',
+      };
+    case 'networking':
+      return {
+        title: 'Ready to build a Networking Handout',
+        description:
+          'Enter the event or company details on the left to generate a concise 1-page in-person networking resume.',
+      };
+    case 'generalist':
+      return {
+        title: 'No Generalist Online Resumes generated yet',
+        description:
+          'Select your target languages on the left and click Generate Generalist Resumes to build privacy-safe public resumes for pllima.com.',
+      };
+    case 'master':
+      return {
+        title: 'No Master Reference CVs generated yet',
+        description:
+          'Select your target languages on the left and click Generate Master CVs to compile your complete multi-page archival reference CVs.',
+      };
+  }
+}

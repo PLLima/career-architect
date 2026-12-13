@@ -626,16 +626,11 @@ describe('App Studio Workspace', () => {
     expect(resumeBtn).toHaveClass('cursor-pointer');
     expect(coverLetterBtn).toHaveClass('cursor-pointer');
 
-    // Workspace tab switches to LaTeX & Preview where zoom buttons carry zoom-in / zoom-out cursors
-    await user.click(screen.getByRole('button', { name: /2\. LaTeX & Preview/i }));
-    expect(screen.getByRole('button', { name: /Zoom in PDF/i })).toHaveClass(
-      'cursor-zoom-in',
-      'disabled:cursor-not-allowed',
-    );
-    expect(screen.getByRole('button', { name: /Zoom out PDF/i })).toHaveClass(
-      'cursor-zoom-out',
-      'disabled:cursor-not-allowed',
-    );
+    // Empty workspace hides tabs and CodeMirror/PDF boxes until output exists
+    expect(
+      screen.queryByRole('button', { name: /2\. LaTeX & Preview/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/No compiled PDF yet/i)).not.toBeInTheDocument();
 
     // Field titles are copyable text and clicking them does not focus the input below
     const countryTitle = screen.getByText(/^Country$/i);
@@ -651,6 +646,43 @@ describe('App Studio Workspace', () => {
     expect(workspacePaneTab).toHaveAttribute('aria-selected', 'false');
     await user.click(workspacePaneTab);
     expect(workspacePaneTab).toHaveAttribute('aria-selected', 'true');
+
+    // Generate a resume so PDF preview zoom buttons appear and carry zoom cursors
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+    vi.spyOn(api, 'streamPipeline').mockImplementation(async (_req, onEvent) => {
+      onEvent({
+        event: 'compiled',
+        data: {
+          artifact_id: 'art-zoom-1',
+          success: true,
+          pdf_path: 'output/z.pdf',
+          tex_path: 'output/z.tex',
+          sanitized_latex: '\\documentclass{article}\\begin{document}Z\\end{document}',
+          log_output: '',
+          diagnostics: [],
+          page_count: 1,
+          page_overflow: false,
+          document_type: 'resume',
+          language: 'en',
+        },
+      });
+      onEvent({ event: 'done', data: { success: true, document_types: ['resume'] } });
+    });
+    await user.click(configPaneTab);
+    await user.type(screen.getByLabelText(/Job Title/i), 'SWE');
+    await user.type(screen.getByLabelText(/Company/i), 'Acme');
+    await user.type(screen.getByLabelText(/Country/i), 'France');
+    await user.type(screen.getByLabelText(/Job Description & Context/i), 'Build apps.');
+    await user.click(screen.getByRole('button', { name: /^Generate Resume \+ Cover Letter$/i }));
+
+    expect(await screen.findByRole('button', { name: /Zoom in PDF/i })).toHaveClass(
+      'cursor-zoom-in',
+      'disabled:cursor-not-allowed',
+    );
+    expect(screen.getByRole('button', { name: /Zoom out PDF/i })).toHaveClass(
+      'cursor-zoom-out',
+      'disabled:cursor-not-allowed',
+    );
   });
 
   it('switches between Cloud and Local execution modes and disables Cloud when unconfigured', async () => {
@@ -1099,17 +1131,19 @@ describe('App Studio Workspace', () => {
 
     render(<App api={api} />);
 
-    // Switch to Tab 2 BEFORE starting a multi-language run (Screenshot 12 regression)
-    await user.click(screen.getByRole('button', { name: /2\. LaTeX & Preview/i }));
+    // Fresh category hides Tab 2 and empty boxes before any run starts
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
+    expect(
+      screen.queryByRole('button', { name: /2\. LaTeX & Preview/i }),
+    ).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('button', {
         name: /Generate Generalist Resumes \(EN, FR, PT-BR\)/i,
       }),
     );
 
-    // While running without LaTeX output, Tab 2 shows focused processing state and hides empty boxes
-    expect(screen.getByTestId('latex-processing-state')).toBeInTheDocument();
+    // While running without output, workspace shows focused processing state and hides empty boxes
+    expect(screen.getByTestId('blueprint-processing-state')).toBeInTheDocument();
     expect(screen.queryByTestId('latex-codemirror')).not.toBeInTheDocument();
     expect(screen.queryByText(/No compiled PDF yet/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Compiler & AI Repair/i)).not.toBeInTheDocument();
@@ -1623,5 +1657,204 @@ describe('App Studio Workspace', () => {
     } finally {
       win.__TAURI_INTERNALS__ = prevTauri;
     }
+  });
+
+  it('isolates workspaces per category (Targeted, Networking, Generalist, Master) without leaking banners or empty panels', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+
+    vi.spyOn(api, 'streamPipeline').mockImplementation(async (req, onEvent) => {
+      if (req.strategy === 'generalist_online_resume') {
+        for (const lang of ['en', 'fr', 'pt-br'] as const) {
+          onEvent({
+            event: 'blueprint',
+            data: {
+              professional_id: 'prof-1',
+              blueprint: `Generalist BP ${lang}`,
+              resolved_role: 'generalist-online-resume',
+              job_description_used: 'Generalist',
+              language: lang,
+              strategy: 'generalist_online_resume',
+              document_type: 'resume',
+              strategy_resolution: {
+                strategy: 'generalist_online_resume',
+                cultural_standard: lang === 'en' ? 'anglo_saxon' : 'continental',
+                resolved_language: lang,
+                company_type: 'unknown',
+                origin_country: '',
+                rationale: `Generalist rationale for ${lang}`,
+                company_summary: '',
+                engineering_focus: '',
+                sources: [],
+                corpus_precedent: '',
+              },
+            },
+          });
+          onEvent({
+            event: 'compiled',
+            data: {
+              artifact_id: `art-gen-${lang}`,
+              success: true,
+              pdf_path: `output/gen-${lang}.pdf`,
+              tex_path: `output/gen-${lang}.tex`,
+              sanitized_latex: `\\documentclass{article}\\begin{document}Gen ${lang}\\end{document}`,
+              log_output: '',
+              diagnostics: [],
+              page_count: 1,
+              page_overflow: false,
+              document_type: 'resume',
+              language: lang,
+            },
+          });
+        }
+        onEvent({
+          event: 'done',
+          data: {
+            success: true,
+            document_types: ['resume'],
+            languages: ['en', 'fr', 'pt-br'],
+          },
+        });
+        return;
+      }
+
+      onEvent({
+        event: 'strategy',
+        data: {
+          strategy: 'targeted_resume',
+          cultural_standard: 'anglo_saxon',
+          resolved_language: 'en',
+          company_type: 'quant_ib',
+          origin_country: 'US',
+          rationale: 'JPMorganChase Tier-1 bank strategy.',
+          company_summary: 'Global financial firm.',
+          engineering_focus: '',
+          sources: [],
+          corpus_precedent: '',
+        },
+      });
+      onEvent({
+        event: 'compiled',
+        data: {
+          artifact_id: 'art-jpm-1',
+          success: true,
+          pdf_path: 'output/jpm.pdf',
+          tex_path: 'output/jpm.tex',
+          sanitized_latex: '\\documentclass{article}\\begin{document}JPM\\end{document}',
+          log_output: '',
+          diagnostics: [],
+          page_count: 1,
+          page_overflow: false,
+          document_type: 'resume',
+          language: 'en',
+        },
+      });
+      onEvent({ event: 'done', data: { success: true, document_types: ['resume'] } });
+    });
+
+    render(<App api={api} />);
+
+    // 1. Generate Targeted ATS resume
+    await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
+    await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
+    await user.type(screen.getByLabelText(/Country/i), 'France');
+    await user.type(screen.getByLabelText(/Job Description & Context/i), 'Quant risk.');
+    await user.click(screen.getByRole('button', { name: /^Generate Resume$/i }));
+    await screen.findByText(/JPMorganChase Tier-1 bank strategy\./i);
+
+    // 2. Toggle Networking Handout ON -> shows clean Networking empty state (no JPMorgan leak)
+    await user.click(
+      screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
+    );
+    expect(
+      screen.getByText(/Ready to build a Networking Handout/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/JPMorganChase Tier-1 bank strategy\./i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /2\. LaTeX & Preview/i }),
+    ).not.toBeInTheDocument();
+
+    // Toggle Networking Handout OFF -> Targeted ATS resume is still intact in memory
+    await user.click(
+      screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
+    );
+    expect(
+      screen.getByText(/JPMorganChase Tier-1 bank strategy\./i),
+    ).toBeInTheDocument();
+
+    // 3. Switch to Baseline CVs -> no Targeted strategy leaked and no empty CodeMirror box
+    await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
+    expect(
+      screen.getByText(/No Generalist Online Resumes generated yet/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/JPMorganChase Tier-1 bank strategy\./i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/No compiled PDF yet/i)).not.toBeInTheDocument();
+
+    // Generate 3 Generalist Online Resumes
+    await user.click(
+      screen.getByRole('button', { name: /Generate Generalist Resumes/i }),
+    );
+    await screen.findByRole('button', { name: /Save All \(3\)/i });
+
+    // 4. Switch Baseline selector to Master Reference CV -> clean Master empty state
+    await user.selectOptions(
+      screen.getByLabelText(/Baseline Document/i),
+      'master_cv',
+    );
+    expect(
+      screen.getByText(/No Master Reference CVs generated yet/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Save All \(3\)/i }),
+    ).not.toBeInTheDocument();
+
+    // 5. Switch back to Generalist Online Resume -> all 3 generated resumes preserved!
+    await user.selectOptions(
+      screen.getByLabelText(/Baseline Document/i),
+      'generalist_online_resume',
+    );
+    expect(
+      screen.getByRole('button', { name: /Save All \(3\)/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^EN/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^FR/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^PT-BR/i })).toBeInTheDocument();
+  });
+
+  it('keeps Fix with AI actionable when a stream fails after emitting LaTeX', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+    vi.spyOn(api, 'streamPipeline').mockImplementation(async (_req, onEvent) => {
+      onEvent({
+        event: 'latex',
+        data: {
+          document_type: 'resume',
+          language: 'en',
+          latex_code: '\\begin{verbatim}broken\\end{verbatim}',
+        },
+      });
+      onEvent({
+        event: 'error',
+        data: { message: 'UnicodeDecodeError: invalid byte' },
+      });
+    });
+
+    render(<App api={api} />);
+    await user.type(screen.getByLabelText(/Job Title/i), 'Quant');
+    await user.type(screen.getByLabelText(/Company/i), 'JPM');
+    await user.type(screen.getByLabelText(/Country/i), 'France');
+    await user.type(screen.getByLabelText(/Job Description & Context/i), 'Quant role.');
+    await user.click(screen.getByRole('button', { name: /^Generate Resume$/i }));
+
+    const fixBtn = await screen.findByRole('button', {
+      name: /Fix with AI & Recompile/i,
+    });
+    expect(fixBtn).toBeEnabled();
   });
 });

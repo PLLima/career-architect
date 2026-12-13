@@ -35,12 +35,28 @@ import { ClarificationDialog } from './components/ClarificationDialog';
 import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
 import {
-  type EditorFocusRequest,
-  LatexEditor,
-} from './components/LatexEditor';
+  type BatchSaveSummary,
+  type CategoryWorkspace,
+  type CompactPane,
+  type DocumentSlotState,
+  type SplitMode,
+  type WorkspaceCategory,
+  type WorkspaceSlotKey,
+  type WorkspaceTab,
+  baselineSlotKey,
+  createEmptyDocSlot,
+  createInitialWorkspaces,
+  getCategoryEmptyCopy,
+  getSlotDisplayLabel,
+  getSlotDocumentType,
+  getSlotLanguage,
+  getWorkspaceCategory,
+  isBaselineSlot,
+  workspaceHasOutput,
+} from './utils/workspaceState';
+import { LatexEditor } from './components/LatexEditor';
 import { PdfPreview } from './components/PdfPreview';
 import {
-  type ProcessItemStatus,
   type ProcessItemSummary,
   StrategyBanner,
 } from './components/StrategyBanner';
@@ -55,39 +71,6 @@ import {
 } from './utils/formValidation';
 import { buildDefaultFixFeedback } from './utils/latexDiagnostics';
 import { openViaTauriIfAvailable } from './utils/pdfLinks';
-
-type WorkspaceTab = 'blueprint' | 'latex';
-type SplitMode = 'split' | 'editor' | 'preview';
-type CompactPane = 'config' | 'workspace';
-type WorkspaceSlotKey =
-  | 'resume'
-  | 'cover_letter'
-  | 'baseline:en'
-  | 'baseline:fr'
-  | 'baseline:pt-br';
-
-interface DocumentSlotState {
-  status: ProcessItemStatus;
-  strategyResolution: StrategyResolution | null;
-  blueprint: string;
-  latexCode: string;
-  compileResult: CompileResponse | null;
-  saveResult: SaveDocumentResponse | null;
-  savedArtifactId: string | null;
-  fixFeedback: string;
-  focusRequest: EditorFocusRequest | null;
-}
-
-interface BatchSaveSummary {
-  items: Array<{
-    slotKey: WorkspaceSlotKey;
-    label: string;
-    recordId: string;
-    pdfUrl: string;
-    uploadedToCloudinary: boolean;
-  }>;
-  deployTriggered: boolean;
-}
 
 interface AppProps {
   api?: StudioApiClient;
@@ -105,58 +88,6 @@ const INITIAL_FORM: StudioFormState = {
   country: '',
   jobDescription: '',
 };
-
-function createEmptyDocSlot(): DocumentSlotState {
-  return {
-    status: 'idle',
-    strategyResolution: null,
-    blueprint: '',
-    latexCode: '',
-    compileResult: null,
-    saveResult: null,
-    savedArtifactId: null,
-    fixFeedback: '',
-    focusRequest: null,
-  };
-}
-
-function baselineSlotKey(lang: LanguageCode): WorkspaceSlotKey {
-  return `baseline:${lang}`;
-}
-
-function isBaselineSlot(slot: WorkspaceSlotKey): boolean {
-  return slot.startsWith('baseline:');
-}
-
-function getSlotDocumentType(slot: WorkspaceSlotKey): DocumentType {
-  return slot === 'cover_letter' ? 'cover_letter' : 'resume';
-}
-
-function getSlotLanguage(
-  slot: WorkspaceSlotKey,
-  resolvedAppLanguage: LanguageCode,
-): LanguageCode {
-  if (slot === 'baseline:en') {
-    return 'en';
-  }
-  if (slot === 'baseline:fr') {
-    return 'fr';
-  }
-  if (slot === 'baseline:pt-br') {
-    return 'pt-br';
-  }
-  return resolvedAppLanguage;
-}
-
-function getSlotDisplayLabel(slot: WorkspaceSlotKey): string {
-  if (slot === 'resume') {
-    return 'Resume';
-  }
-  if (slot === 'cover_letter') {
-    return 'Cover Letter';
-  }
-  return slot.replace('baseline:', '').toUpperCase();
-}
 
 function deriveDocumentMode(form: StudioFormState): DocumentMode {
   if (form.workflowMode === 'baseline') {
@@ -177,42 +108,47 @@ export function App({ api = studioApi }: AppProps) {
   const userPickedProviderRef = useRef(false);
 
   const [form, setForm] = useState<StudioFormState>(INITIAL_FORM);
-  const [activeSlot, setActiveSlot] = useState<WorkspaceSlotKey>('resume');
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('blueprint');
+  const activeCategory = getWorkspaceCategory(form);
+  const [workspaces, setWorkspaces] = useState<
+    Record<WorkspaceCategory, CategoryWorkspace>
+  >(createInitialWorkspaces);
   const [splitMode, setSplitMode] = useState<SplitMode>('split');
   const [compactPane, setCompactPane] = useState<CompactPane>('config');
   const [isBusy, setIsBusy] = useState(false);
   const [isImportingImages, setIsImportingImages] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [batchSaveSummary, setBatchSaveSummary] =
-    useState<BatchSaveSummary | null>(null);
 
   const [professionalId, setProfessionalId] = useState<string | null>(null);
-  const [resolvedRole, setResolvedRole] = useState<string>('role');
-  const [strategyResolution, setStrategyResolution] =
-    useState<StrategyResolution | null>(null);
   const [pendingClarification, setPendingClarification] = useState<{
     mode: 'full' | 'blueprint';
     questions: ClarificationQuestion[];
   } | null>(null);
-  const [activeBatchSlots, setActiveBatchSlots] = useState<WorkspaceSlotKey[]>(
-    [],
-  );
-  const [docs, setDocs] = useState<Record<WorkspaceSlotKey, DocumentSlotState>>({
-    resume: createEmptyDocSlot(),
-    cover_letter: createEmptyDocSlot(),
-    'baseline:en': createEmptyDocSlot(),
-    'baseline:fr': createEmptyDocSlot(),
-    'baseline:pt-br': createEmptyDocSlot(),
-  });
+
+  const activeWs = workspaces[activeCategory];
+  const {
+    docs,
+    activeSlot,
+    activeTab,
+    activeBatchSlots,
+    strategyResolution,
+    resolvedRole,
+    statusMessage,
+    errorBanner,
+    batchSaveSummary,
+  } = activeWs;
 
   const abortRef = useRef<AbortController | null>(null);
+  const activeCategoryRef = useRef<WorkspaceCategory>(activeCategory);
+  const runningCategoryRef = useRef<WorkspaceCategory>(activeCategory);
   const activeSlotRef = useRef<WorkspaceSlotKey>(activeSlot);
   const workflowModeRef = useRef(form.workflowMode);
   const activeBatchRef = useRef<WorkspaceSlotKey[]>(activeBatchSlots);
   const userPinnedSlotRef = useRef(false);
   const runningSlotRef = useRef<WorkspaceSlotKey | null>(null);
+  const isBusyRef = useRef(false);
+
+  useEffect(() => {
+    activeCategoryRef.current = activeCategory;
+  }, [activeCategory]);
 
   useEffect(() => {
     activeSlotRef.current = activeSlot;
@@ -225,6 +161,125 @@ export function App({ api = studioApi }: AppProps) {
   useEffect(() => {
     activeBatchRef.current = activeBatchSlots;
   }, [activeBatchSlots]);
+
+  useEffect(() => {
+    isBusyRef.current = isBusy;
+  }, [isBusy]);
+
+  const targetCategory = useCallback(
+    () =>
+      isBusyRef.current
+        ? runningCategoryRef.current
+        : activeCategoryRef.current,
+    [],
+  );
+
+  const updateWorkspace = useCallback(
+    (
+      category: WorkspaceCategory,
+      updater: (prev: CategoryWorkspace) => CategoryWorkspace,
+    ) => {
+      setWorkspaces((prev) => ({
+        ...prev,
+        [category]: updater(prev[category]),
+      }));
+    },
+    [],
+  );
+
+  const setActiveSlot = useCallback(
+    (slot: WorkspaceSlotKey) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        activeSlot: slot,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setActiveTab = useCallback(
+    (tab: WorkspaceTab) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        activeTab: tab,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setActiveBatchSlots = useCallback(
+    (slots: WorkspaceSlotKey[]) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        activeBatchSlots: slots,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setStrategyResolution = useCallback(
+    (resolution: StrategyResolution | null) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        strategyResolution: resolution,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setResolvedRole = useCallback(
+    (role: string) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        resolvedRole: role,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setStatusMessage = useCallback(
+    (message: string | null) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        statusMessage: message,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setErrorBanner = useCallback(
+    (message: string | null) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        errorBanner: message,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setBatchSaveSummary = useCallback(
+    (summary: BatchSaveSummary | null) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        batchSaveSummary: summary,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const setDocs = useCallback(
+    (
+      updater: (
+        prev: Record<WorkspaceSlotKey, DocumentSlotState>,
+      ) => Record<WorkspaceSlotKey, DocumentSlotState>,
+    ) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        docs: updater(prev.docs),
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
 
   const loadHealth = useCallback(async () => {
     setCheckingHealth(true);
@@ -270,29 +325,44 @@ export function App({ api = studioApi }: AppProps) {
         [slotKey]: updater(prev[slotKey]),
       }));
     },
-    [],
+    [setDocs],
   );
 
   const handleFormChange = (patch: Partial<StudioFormState>) => {
     const next: StudioFormState = { ...form, ...patch };
+    const nextCategory = getWorkspaceCategory(next);
     setForm(next);
+    activeCategoryRef.current = nextCategory;
+    workflowModeRef.current = next.workflowMode;
+
+    // Preserve each category's workspace intact when switching categories;
+    // only normalize activeSlot within the active category if needed.
+    if (nextCategory !== activeCategory) {
+      return;
+    }
 
     if (next.workflowMode === 'baseline') {
       const activeLang = isBaselineSlot(activeSlot)
         ? getSlotLanguage(activeSlot, 'en')
         : null;
       if (!activeLang || !next.baselineLanguages.includes(activeLang)) {
-        setActiveSlot(baselineSlotKey(next.baselineLanguages[0] ?? 'en'));
+        updateWorkspace(nextCategory, (prev) => ({
+          ...prev,
+          activeSlot: baselineSlotKey(next.baselineLanguages[0] ?? 'en'),
+        }));
       }
       return;
     }
 
     if (next.includeResume && !next.includeCoverLetter) {
-      setActiveSlot('resume');
+      updateWorkspace(nextCategory, (prev) => ({ ...prev, activeSlot: 'resume' }));
     } else if (!next.includeResume && next.includeCoverLetter) {
-      setActiveSlot('cover_letter');
+      updateWorkspace(nextCategory, (prev) => ({
+        ...prev,
+        activeSlot: 'cover_letter',
+      }));
     } else if (isBaselineSlot(activeSlot)) {
-      setActiveSlot('resume');
+      updateWorkspace(nextCategory, (prev) => ({ ...prev, activeSlot: 'resume' }));
     }
   };
 
@@ -316,7 +386,7 @@ export function App({ api = studioApi }: AppProps) {
 
   const effectiveCountry =
     form.workflowMode === 'baseline'
-      ? 'france'
+      ? 'none'
       : form.country.trim() || 'unknown-country';
 
   const effectiveRole =
@@ -402,6 +472,8 @@ export function App({ api = studioApi }: AppProps) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    runningCategoryRef.current = activeCategoryRef.current;
+    isBusyRef.current = true;
     userPinnedSlotRef.current = false;
     runningSlotRef.current = null;
     setIsBusy(true);
@@ -428,8 +500,6 @@ export function App({ api = studioApi }: AppProps) {
     abortRef.current = null;
     userPinnedSlotRef.current = false;
     runningSlotRef.current = null;
-    setIsBusy(false);
-    setIsImportingImages(false);
     setDocs((prev) => {
       const next = { ...prev };
       for (const key of Object.keys(next) as WorkspaceSlotKey[]) {
@@ -440,15 +510,31 @@ export function App({ api = studioApi }: AppProps) {
       return next;
     });
     setStatusMessage('Operation aborted.');
+    isBusyRef.current = false;
+    setIsBusy(false);
+    setIsImportingImages(false);
   };
 
-  const markActiveBatchFailed = (fallbackStatus: string) => {
+  const markActiveBatchFailed = (
+    fallbackStatus: string,
+    errorDetail?: string,
+  ) => {
     setDocs((prev) => {
       const next = { ...prev };
       let markedRunning = false;
+      const attachRepairHint = (slot: DocumentSlotState): DocumentSlotState => ({
+        ...slot,
+        status: 'error',
+        fixFeedback:
+          !slot.fixFeedback.trim() &&
+          slot.latexCode.trim().length > 0 &&
+          errorDetail
+            ? `Fix compilation error: ${errorDetail}`
+            : slot.fixFeedback,
+      });
       for (const key of Object.keys(next) as WorkspaceSlotKey[]) {
         if (next[key].status === 'running') {
-          next[key] = { ...next[key], status: 'error' };
+          next[key] = attachRepairHint(next[key]);
           markedRunning = true;
         } else if (next[key].status === 'queued') {
           next[key] = { ...next[key], status: 'idle' };
@@ -457,7 +543,7 @@ export function App({ api = studioApi }: AppProps) {
       if (!markedRunning) {
         const current = activeSlotRef.current;
         if (next[current] && next[current].status === 'idle') {
-          next[current] = { ...next[current], status: 'error' };
+          next[current] = attachRepairHint(next[current]);
         }
       }
       return next;
@@ -672,7 +758,7 @@ export function App({ api = studioApi }: AppProps) {
         );
       }
     } else if (evt.event === 'error') {
-      markActiveBatchFailed('Pipeline failed.');
+      markActiveBatchFailed('Pipeline failed.', evt.data.message);
       setErrorBanner(evt.data.message);
       void loadHealth();
     }
@@ -728,6 +814,7 @@ export function App({ api = studioApi }: AppProps) {
     } finally {
       userPinnedSlotRef.current = false;
       runningSlotRef.current = null;
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -893,6 +980,7 @@ export function App({ api = studioApi }: AppProps) {
     } finally {
       userPinnedSlotRef.current = false;
       runningSlotRef.current = null;
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -1026,6 +1114,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -1094,6 +1183,7 @@ export function App({ api = studioApi }: AppProps) {
     } finally {
       userPinnedSlotRef.current = false;
       runningSlotRef.current = null;
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -1135,6 +1225,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -1214,6 +1305,7 @@ export function App({ api = studioApi }: AppProps) {
     } finally {
       userPinnedSlotRef.current = false;
       runningSlotRef.current = null;
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -1286,6 +1378,7 @@ export function App({ api = studioApi }: AppProps) {
     } finally {
       userPinnedSlotRef.current = false;
       runningSlotRef.current = null;
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -1344,6 +1437,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -1422,6 +1516,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
+      isBusyRef.current = false;
       setIsBusy(false);
     }
   };
@@ -1511,6 +1606,13 @@ export function App({ api = studioApi }: AppProps) {
 
   const hasBlueprintOutput = currentDoc.blueprint.trim().length > 0;
   const hasLatexOutput = currentDoc.latexCode.trim().length > 0;
+  const hasAnyCategoryOutput = workspaceHasOutput(activeWs);
+  const anySlotHasLatex = Object.values(docs).some(
+    (slot) => slot.latexCode.trim().length > 0,
+  );
+  const categoryEmptyCopy = getCategoryEmptyCopy(activeCategory);
+  const showWorkspaceToolbar =
+    isBusy || hasAnyCategoryOutput || Boolean(statusMessage) || isImportingImages;
   const isInspectingCompletedDuringRun = isBusy && isSlotCompleted(activeSlot);
   const activeRunningSlot: WorkspaceSlotKey | null =
     relevantBatchKeys.find((key) => docs[key].status === 'running') ??
@@ -1630,8 +1732,9 @@ export function App({ api = studioApi }: AppProps) {
             compactPane === 'workspace' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 py-2 sm:px-4">
-            {isBusy ? (
+          {showWorkspaceToolbar && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 py-2 sm:px-4">
+              {isBusy ? (
               <div
                 data-testid="workspace-processing-bar"
                 className="flex w-full flex-wrap items-center justify-between gap-2"
@@ -1788,32 +1891,36 @@ export function App({ api = studioApi }: AppProps) {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('blueprint')}
-                      className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                        activeTab === 'blueprint'
-                          ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-                          : 'cursor-pointer text-text-muted hover:text-text-primary'
-                      }`}
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      1. Reasoner Blueprint
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('latex')}
-                      className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                        activeTab === 'latex'
-                          ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-                          : 'cursor-pointer text-text-muted hover:text-text-primary'
-                      }`}
-                    >
-                      <Code2 className="h-3.5 w-3.5" />
-                      2. LaTeX &amp; Preview
-                    </button>
-                  </div>
+                  {hasAnyCategoryOutput && (
+                    <div className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('blueprint')}
+                        className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                          activeTab === 'blueprint'
+                            ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
+                            : 'cursor-pointer text-text-muted hover:text-text-primary'
+                        }`}
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        1. Reasoner Blueprint
+                      </button>
+                      {(hasLatexOutput || anySlotHasLatex) && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('latex')}
+                          className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                            activeTab === 'latex'
+                              ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
+                              : 'cursor-pointer text-text-muted hover:text-text-primary'
+                          }`}
+                        >
+                          <Code2 className="h-3.5 w-3.5" />
+                          2. LaTeX &amp; Preview
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1821,7 +1928,9 @@ export function App({ api = studioApi }: AppProps) {
                     <span
                       role="status"
                       className={`inline-flex items-center gap-1.5 text-xs text-text-secondary ${
-                        isImportingImages ? 'cursor-progress' : 'cursor-default'
+                        isImportingImages
+                          ? 'cursor-progress'
+                          : 'cursor-text select-text'
                       }`}
                     >
                       {isImportingImages && (
@@ -1831,7 +1940,7 @@ export function App({ api = studioApi }: AppProps) {
                     </span>
                   )}
 
-                  {activeTab === 'latex' && (
+                  {activeTab === 'latex' && hasLatexOutput && (
                     <>
                       <div
                         role="group"
@@ -1913,10 +2022,12 @@ export function App({ api = studioApi }: AppProps) {
                 </div>
               </>
             )}
-          </div>
+            </div>
+          )}
 
-          {(activeSlotResolution || batchProcessItems.length > 1) && (
-            <StrategyBanner
+          {(isBusy || hasAnyCategoryOutput) &&
+            (activeSlotResolution || batchProcessItems.length > 1) && (
+              <StrategyBanner
               resolution={activeSlotResolution}
               documentType={activeDocType}
               activeLabel={getSlotDisplayLabel(activeSlot)}
@@ -2112,12 +2223,11 @@ export function App({ api = studioApi }: AppProps) {
                 className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center text-text-muted"
               >
                 <FileText className="h-9 w-9 opacity-35" />
-                <p className="text-sm font-medium text-text-secondary">
-                  Ready to draft a document
+                <p className="cursor-text select-text text-sm font-medium text-text-secondary">
+                  {categoryEmptyCopy.title}
                 </p>
-                <p className="max-w-sm text-xs leading-relaxed">
-                  Configure a job application or baseline CV on the left to run Stage 1
-                  or the full pipeline.
+                <p className="max-w-sm cursor-text select-text text-xs leading-relaxed">
+                  {categoryEmptyCopy.description}
                 </p>
               </div>
             )
@@ -2128,14 +2238,28 @@ export function App({ api = studioApi }: AppProps) {
             >
               <Loader2 className="h-7 w-7 animate-spin text-accent" />
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-text-primary">
+                <p className="cursor-text select-text text-sm font-semibold text-text-primary">
                   {statusMessage ?? `Generating ${getSlotDisplayLabel(activeSlot)}...`}
                 </p>
-                <p className="text-xs text-text-muted">
+                <p className="cursor-text select-text text-xs text-text-muted">
                   LaTeX source, PDF preview, and compiler diagnostics will appear here once
                   Stage 2 finishes.
                 </p>
               </div>
+            </div>
+          ) : !hasLatexOutput ? (
+            <div
+              data-testid="latex-empty-state"
+              className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center text-text-muted"
+            >
+              <Code2 className="h-9 w-9 opacity-35" />
+              <p className="cursor-text select-text text-sm font-medium text-text-secondary">
+                No LaTeX generated for {getSlotDisplayLabel(activeSlot)} yet
+              </p>
+              <p className="max-w-sm cursor-text select-text text-xs leading-relaxed">
+                Generate LaTeX from the Stage 1 blueprint or run the full pipeline to
+                inspect the source code and compiled PDF preview.
+              </p>
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

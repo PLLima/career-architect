@@ -138,6 +138,137 @@ class TestClarificationDetector(unittest.TestCase):
         )
         self.assertEqual(questions, [])
 
+    def test_fixed_date_ranges_and_numeric_start_dates_suppress_timing_prompts(
+        self,
+    ) -> None:
+        """
+        Verify explicit start-to-end date ranges and numeric start dates across
+        EN and FR suppress both preferred_start_date and preferred_duration.
+        """
+        cases = (
+            (
+                "Software Engineering Intern",
+                "Join our team from July 2027 to December 2027 in Paris.",
+            ),
+            (
+                "Stage Ingénieur IA (H/F)",
+                "Stage de fin d'études de juillet à décembre 2027 à Paris.",
+            ),
+            (
+                "Stage Data Engineer",
+                "Stage de 6 mois. Date de début : 01/09/2027.",
+            ),
+            (
+                "Estágio em Engenharia de Software",
+                "Início: setembro de 2027, duração de 6 meses em São Paulo.",
+            ),
+        )
+        for role, jd in cases:
+            with self.subTest(role=role):
+                questions = detect_clarification_questions(
+                    role=role,
+                    company="Datadog",
+                    country="France",
+                    job_description=jd,
+                    document_type="resume",
+                    document_mode="resume",
+                    strategy="targeted_resume",
+                    professional_data=self.sample_profile,
+                )
+                self.assertEqual(questions, [])
+
+    def test_permanent_indeterminate_contracts_never_prompt_for_duration(
+        self,
+    ) -> None:
+        """
+        Verify CDI, permanent, full-time, and CLT roles omit preferred_duration
+        even when the JD mentions 'early-stage', 'at this stage', 'mentor interns',
+        or '3 to 5 years of experience'.
+        """
+        cases = (
+            (
+                "Software Engineer",
+                (
+                    "Permanent full-time role at an early-stage startup where you will "
+                    "mentor interns and build C++ systems (3 to 5 years of experience)."
+                ),
+                "resume",
+            ),
+            (
+                "Ingénieur Logiciel (CDI)",
+                (
+                    "Contrat à durée indéterminée à temps plein. À ce stage de croissance, "
+                    "vous encadrerez des stagiaires."
+                ),
+                "both",
+            ),
+            (
+                "Engenheiro de Software Pleno",
+                "Vaga efetiva CLT por tempo indeterminado com início em outubro de 2027.",
+                "resume",
+            ),
+        )
+        for role, jd, mode in cases:
+            with self.subTest(role=role):
+                questions = detect_clarification_questions(
+                    role=role,
+                    company="Mistral",
+                    country="France",
+                    job_description=jd,
+                    document_type="resume",
+                    document_mode=mode,
+                    strategy="targeted_resume",
+                    professional_data=self.sample_profile,
+                )
+                ids = [q.id for q in questions]
+                self.assertNotIn("preferred_duration", ids)
+
+    def test_flexible_start_and_flexible_or_range_duration_prompt_both(
+        self,
+    ) -> None:
+        """
+        Verify total freedom (flexible start + flexible/range duration) asks BOTH
+        preferred_start_date AND preferred_duration across EN, FR, and PT-BR.
+        """
+        cases = (
+            (
+                "Software Engineering Intern",
+                (
+                    "Off-cycle internship with flexible start date (starting anytime in 2027) "
+                    "and flexible duration (4 to 6 months)."
+                ),
+            ),
+            (
+                "Stage Ingénieur Systèmes",
+                "Date de début flexible (à convenir) pour une durée de 4 à 6 mois.",
+            ),
+            (
+                "Estágio em Engenharia",
+                "Início flexível (a combinar) e duração flexível.",
+            ),
+            (
+                "Software Engineer",
+                (
+                    "Full-time internship with flexible dates and minimum 4 months duration. "
+                    "2+ years of Python experience preferred."
+                ),
+            ),
+        )
+        for role, jd in cases:
+            with self.subTest(role=role):
+                questions = detect_clarification_questions(
+                    role=role,
+                    company="Stripe",
+                    country="France",
+                    job_description=jd,
+                    document_type="resume",
+                    document_mode="resume",
+                    strategy="targeted_resume",
+                    professional_data=self.sample_profile,
+                )
+                ids = [q.id for q in questions]
+                self.assertEqual(ids, ["preferred_start_date", "preferred_duration"])
+
 
 if __name__ == "__main__":
     unittest.main()

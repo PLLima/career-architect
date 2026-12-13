@@ -9,6 +9,8 @@ export interface PdfLinkOverlay {
 export interface PdfViewportLike {
   width: number;
   height: number;
+  scale?: number;
+  transform?: readonly number[];
   convertToViewportRectangle?: (rect: number[]) => number[];
 }
 
@@ -47,9 +49,26 @@ function toViewportBox(
       return [projected[0], projected[1], projected[2], projected[3]];
     }
   }
-  // Fallback PDF bottom-left -> CSS top-left transform for lightweight mocks
   const [x1, y1, x2, y2] = rect;
-  return [x1, viewport.height - y1, x2, viewport.height - y2];
+  if (Array.isArray(viewport.transform) && viewport.transform.length === 6) {
+    const [a, b, c, d, e, f] = viewport.transform;
+    return [
+      a * x1 + c * y1 + e,
+      b * x1 + d * y1 + f,
+      a * x2 + c * y2 + e,
+      b * x2 + d * y2 + f,
+    ];
+  }
+  const scale =
+    typeof viewport.scale === 'number' && Number.isFinite(viewport.scale)
+      ? viewport.scale
+      : 1;
+  return [
+    x1 * scale,
+    viewport.height - y1 * scale,
+    x2 * scale,
+    viewport.height - y2 * scale,
+  ];
 }
 
 export function extractSafePdfLinks(

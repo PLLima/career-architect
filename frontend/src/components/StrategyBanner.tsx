@@ -17,6 +17,7 @@ import type {
   StrategyResolution,
   StrategyType,
 } from '../api/types';
+import { openViaTauriIfAvailable } from '../utils/pdfLinks';
 
 export type ProcessItemStatus = 'idle' | 'queued' | 'running' | 'ready' | 'error';
 
@@ -268,6 +269,11 @@ export function StrategyBanner({
                   href={src}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={(event) => {
+                    if (openViaTauriIfAvailable(src)) {
+                      event.preventDefault();
+                    }
+                  }}
                   className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium text-accent hover:underline"
                 >
                   {formatSourceHost(src)}

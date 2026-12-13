@@ -1490,4 +1490,138 @@ describe('App Studio Workspace', () => {
       'Distributed tracing engineering internship in Paris.',
     );
   });
+
+  it('deduplicates Save & Publish followed by Save Both and routes Cloudinary PDF links via Tauri', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+    vi.spyOn(api, 'streamPipeline').mockImplementation(async (_req, onEvent) => {
+      onEvent({
+        event: 'blueprint',
+        data: {
+          professional_id: 'prof-1',
+          blueprint: 'Resume BP',
+          resolved_role: 'quant-analyst',
+          job_description_used: 'Quant',
+          language: 'en',
+          strategy: 'targeted_resume',
+          document_type: 'resume',
+          strategy_resolution: null,
+        },
+      });
+      onEvent({
+        event: 'compiled',
+        data: {
+          artifact_id: 'art-resume-1',
+          success: true,
+          pdf_path: 'output/r.pdf',
+          tex_path: 'output/r.tex',
+          sanitized_latex: '\\documentclass{article}\\begin{document}R\\end{document}',
+          log_output: '',
+          diagnostics: [],
+          page_count: 1,
+          page_overflow: false,
+          document_type: 'resume',
+          language: 'en',
+        },
+      });
+      onEvent({
+        event: 'blueprint',
+        data: {
+          professional_id: 'prof-1',
+          blueprint: 'Cover Letter BP',
+          resolved_role: 'quant-analyst',
+          job_description_used: 'Quant',
+          language: 'en',
+          strategy: 'targeted_resume',
+          document_type: 'cover_letter',
+          strategy_resolution: null,
+        },
+      });
+      onEvent({
+        event: 'compiled',
+        data: {
+          artifact_id: 'art-cl-1',
+          success: true,
+          pdf_path: 'output/cl.pdf',
+          tex_path: 'output/cl.tex',
+          sanitized_latex: '\\documentclass{article}\\begin{document}CL\\end{document}',
+          log_output: '',
+          diagnostics: [],
+          page_count: 1,
+          page_overflow: false,
+          document_type: 'cover_letter',
+          language: 'en',
+        },
+      });
+      onEvent({
+        event: 'done',
+        data: { success: true, document_types: ['resume', 'cover_letter'] },
+      });
+    });
+
+    const saveSpy = vi.spyOn(api, 'saveDocument').mockImplementation(async (req) => ({
+      record_id: req.document_type === 'resume' ? 'rec-resume-1' : 'rec-cl-1',
+      pdf_url:
+        req.document_type === 'resume'
+          ? 'https://res.cloudinary.com/demo/raw/upload/portfolio/resumes/en/r.pdf'
+          : 'https://res.cloudinary.com/demo/raw/upload/portfolio/cover-letters/en/cl.pdf',
+      uploaded_to_cloudinary: true,
+      portfolio_deploy_triggered: false,
+    }));
+
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    const win = window as unknown as {
+      __TAURI_INTERNALS__?: { invoke?: typeof invoke };
+    };
+    const prevTauri = win.__TAURI_INTERNALS__;
+    win.__TAURI_INTERNALS__ = { invoke };
+
+    try {
+      render(<App api={api} />);
+
+      await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
+      await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
+      await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
+      await user.type(screen.getByLabelText(/Country/i), 'France');
+      await user.type(
+        screen.getByLabelText(/Job Description & Context/i),
+        'Quantitative research off-cycle analyst in Paris.',
+      );
+      await user.click(
+        screen.getByRole('button', { name: /Generate Resume \+ Cover Letter/i }),
+      );
+
+      await screen.findByRole('button', { name: /Save Both/i });
+
+      // First save only the active Resume via Save & Publish
+      await user.click(screen.getByRole('button', { name: /Save & Publish/i }));
+      const openSingle = await screen.findByRole('link', {
+        name: /Open Cloudinary PDF/i,
+      });
+      await user.click(openSingle);
+      expect(invoke).toHaveBeenCalledWith('open_external_url', {
+        url: 'https://res.cloudinary.com/demo/raw/upload/portfolio/resumes/en/r.pdf',
+      });
+
+      // Then click Save Both: Resume must NOT be re-saved, only Cover Letter is saved
+      await user.click(screen.getByRole('button', { name: /Save Both/i }));
+      const batchBanner = await screen.findByTestId('batch-save-banner');
+      expect(batchBanner).toHaveTextContent(
+        /Saved Resume & Cover Letter to MongoDB & Cloudinary/i,
+      );
+      expect(saveSpy).toHaveBeenCalledTimes(2);
+      expect(saveSpy.mock.calls[0][0].document_type).toBe('resume');
+      expect(saveSpy.mock.calls[1][0].document_type).toBe('cover_letter');
+
+      await user.click(
+        screen.getByRole('link', { name: /Open Cover Letter PDF/i }),
+      );
+      expect(invoke).toHaveBeenCalledWith('open_external_url', {
+        url: 'https://res.cloudinary.com/demo/raw/upload/portfolio/cover-letters/en/cl.pdf',
+      });
+    } finally {
+      win.__TAURI_INTERNALS__ = prevTauri;
+    }
+  });
 });

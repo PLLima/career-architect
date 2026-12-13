@@ -54,6 +54,7 @@ import {
   getMissingRequiredFields,
 } from './utils/formValidation';
 import { buildDefaultFixFeedback } from './utils/latexDiagnostics';
+import { openViaTauriIfAvailable } from './utils/pdfLinks';
 
 type WorkspaceTab = 'blueprint' | 'latex';
 type SplitMode = 'split' | 'editor' | 'preview';
@@ -72,8 +73,20 @@ interface DocumentSlotState {
   latexCode: string;
   compileResult: CompileResponse | null;
   saveResult: SaveDocumentResponse | null;
+  savedArtifactId: string | null;
   fixFeedback: string;
   focusRequest: EditorFocusRequest | null;
+}
+
+interface BatchSaveSummary {
+  items: Array<{
+    slotKey: WorkspaceSlotKey;
+    label: string;
+    recordId: string;
+    pdfUrl: string;
+    uploadedToCloudinary: boolean;
+  }>;
+  deployTriggered: boolean;
 }
 
 interface AppProps {
@@ -101,6 +114,7 @@ function createEmptyDocSlot(): DocumentSlotState {
     latexCode: '',
     compileResult: null,
     saveResult: null,
+    savedArtifactId: null,
     fixFeedback: '',
     focusRequest: null,
   };
@@ -171,6 +185,8 @@ export function App({ api = studioApi }: AppProps) {
   const [isImportingImages, setIsImportingImages] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [batchSaveSummary, setBatchSaveSummary] =
+    useState<BatchSaveSummary | null>(null);
 
   const [professionalId, setProfessionalId] = useState<string | null>(null);
   const [resolvedRole, setResolvedRole] = useState<string>('role');
@@ -314,11 +330,16 @@ export function App({ api = studioApi }: AppProps) {
         if (!result) {
           return { ...prev, compileResult: null };
         }
+        const artifactChanged =
+          prev.savedArtifactId !== null &&
+          result.artifact_id !== prev.savedArtifactId;
         const suggestedFix = buildDefaultFixFeedback(result);
         return {
           ...prev,
           compileResult: result,
           latexCode: result.sanitized_latex,
+          saveResult: artifactChanged ? null : prev.saveResult,
+          savedArtifactId: artifactChanged ? null : prev.savedArtifactId,
           fixFeedback: suggestedFix || prev.fixFeedback,
         };
       });
@@ -385,6 +406,7 @@ export function App({ api = studioApi }: AppProps) {
     runningSlotRef.current = null;
     setIsBusy(true);
     setErrorBanner(null);
+    setBatchSaveSummary(null);
     return controller;
   };
 
@@ -1274,7 +1296,8 @@ export function App({ api = studioApi }: AppProps) {
     triggerPortfolioDeploy = true,
   ): Promise<SaveDocumentResponse | null> => {
     const slot = docs[targetSlot];
-    if (!slot.compileResult?.artifact_id || !slot.latexCode.trim()) {
+    const artifactId = slot.compileResult?.artifact_id;
+    if (!artifactId || !slot.latexCode.trim()) {
       return null;
     }
     const res = await api.saveDocument(
@@ -1288,13 +1311,17 @@ export function App({ api = studioApi }: AppProps) {
         country: effectiveCountry,
         blueprint: slot.blueprint,
         latex_code: slot.latexCode,
-        artifact_id: slot.compileResult.artifact_id,
+        artifact_id: artifactId,
         upload_to_cloudinary: true,
         trigger_portfolio_deploy: triggerPortfolioDeploy,
       },
       signal,
     );
-    updateDoc(targetSlot, (prev) => ({ ...prev, saveResult: res }));
+    updateDoc(targetSlot, (prev) => ({
+      ...prev,
+      saveResult: res,
+      savedArtifactId: artifactId,
+    }));
     return res;
   };
 
@@ -1328,17 +1355,65 @@ export function App({ api = studioApi }: AppProps) {
     if (readySlots.length === 0) {
       return;
     }
+    const pendingSlots = readySlots.filter((key) => {
+      const slot = docs[key];
+      return !(
+        slot.saveResult &&
+        slot.savedArtifactId !== null &&
+        slot.savedArtifactId === slot.compileResult?.artifact_id
+      );
+    });
     const controller = startOperation();
+    const labelList = readySlots.map(getSlotDisplayLabel);
     setStatusMessage(
-      `Publishing ${readySlots.map(getSlotDisplayLabel).join(', ')} to Cloudinary and MongoDB...`,
+      `Publishing ${labelList.join(', ')} to Cloudinary and MongoDB...`,
     );
     try {
-      for (let idx = 0; idx < readySlots.length; idx += 1) {
-        const isLast = idx === readySlots.length - 1;
-        await persistSingleSlot(readySlots[idx], controller.signal, isLast);
+      const savedMap = new Map<WorkspaceSlotKey, SaveDocumentResponse>();
+      for (const slotKey of readySlots) {
+        const existing = docs[slotKey].saveResult;
+        if (
+          existing &&
+          docs[slotKey].savedArtifactId === docs[slotKey].compileResult?.artifact_id
+        ) {
+          savedMap.set(slotKey, existing);
+        }
       }
+      for (let idx = 0; idx < pendingSlots.length; idx += 1) {
+        const slotKey = pendingSlots[idx];
+        const isLast = idx === pendingSlots.length - 1;
+        const res = await persistSingleSlot(slotKey, controller.signal, isLast);
+        if (res) {
+          savedMap.set(slotKey, res);
+        }
+      }
+      const summaryItems = readySlots
+        .map((slotKey) => {
+          const res = savedMap.get(slotKey);
+          if (!res) {
+            return null;
+          }
+          return {
+            slotKey,
+            label: getSlotDisplayLabel(slotKey),
+            recordId: res.record_id,
+            pdfUrl: res.pdf_url,
+            uploadedToCloudinary: res.uploaded_to_cloudinary,
+          };
+        })
+        .filter((item): item is BatchSaveSummary['items'][number] => item !== null);
+      const deployTriggered = Array.from(savedMap.values()).some(
+        (res) => res.portfolio_deploy_triggered,
+      );
+      if (summaryItems.length > 1) {
+        setBatchSaveSummary({ items: summaryItems, deployTriggered });
+      }
+      const formattedLabels =
+        labelList.length === 2
+          ? `${labelList[0]} & ${labelList[1]}`
+          : labelList.join(', ');
       setStatusMessage(
-        `Saved ${readySlots.map(getSlotDisplayLabel).join(', ')}.`,
+        `Saved ${formattedLabels} to MongoDB and Cloudinary.`,
       );
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
@@ -1862,32 +1937,87 @@ export function App({ api = studioApi }: AppProps) {
             </div>
           )}
 
-          {currentDoc.saveResult && (
+          {batchSaveSummary ? (
             <div
               role="status"
-              className="flex flex-wrap items-center gap-3 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500 dark:text-emerald-400"
+              data-testid="batch-save-banner"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500 dark:text-emerald-400"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span className="cursor-text select-text">
-                {getSlotDisplayLabel(activeSlot)} saved to MongoDB (
-                {currentDoc.saveResult.record_id})
+              <span className="cursor-text select-text font-medium">
+                Saved{' '}
+                {batchSaveSummary.items.length === 2
+                  ? `${batchSaveSummary.items[0].label} & ${batchSaveSummary.items[1].label}`
+                  : batchSaveSummary.items.map((item) => item.label).join(', ')}{' '}
+                to MongoDB &amp; Cloudinary
               </span>
-              {currentDoc.saveResult.uploaded_to_cloudinary && (
-                <a
-                  href={currentDoc.saveResult.pdf_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="cursor-pointer underline hover:opacity-80"
-                >
-                  Open Cloudinary PDF
-                </a>
+              {batchSaveSummary.items.map((item) =>
+                item.uploadedToCloudinary ? (
+                  <a
+                    key={item.slotKey}
+                    href={item.pdfUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(event) => {
+                      if (openViaTauriIfAvailable(item.pdfUrl)) {
+                        event.preventDefault();
+                      }
+                    }}
+                    className="cursor-pointer underline hover:opacity-80"
+                  >
+                    Open {item.label} PDF
+                  </a>
+                ) : (
+                  <span
+                    key={item.slotKey}
+                    className="cursor-text select-text opacity-85"
+                  >
+                    {item.label} ({item.recordId})
+                  </span>
+                ),
               )}
-              {currentDoc.saveResult.portfolio_deploy_triggered && (
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold">
+              {batchSaveSummary.deployTriggered && (
+                <span className="cursor-text select-text rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold">
                   pllima.com deploy triggered
                 </span>
               )}
             </div>
+          ) : (
+            currentDoc.saveResult && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-3 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500 dark:text-emerald-400"
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span className="cursor-text select-text">
+                  {getSlotDisplayLabel(activeSlot)} saved to MongoDB (
+                  {currentDoc.saveResult.record_id})
+                </span>
+                {currentDoc.saveResult.uploaded_to_cloudinary && (
+                  <a
+                    href={currentDoc.saveResult.pdf_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(event) => {
+                      if (
+                        currentDoc.saveResult &&
+                        openViaTauriIfAvailable(currentDoc.saveResult.pdf_url)
+                      ) {
+                        event.preventDefault();
+                      }
+                    }}
+                    className="cursor-pointer underline hover:opacity-80"
+                  >
+                    Open Cloudinary PDF
+                  </a>
+                )}
+                {currentDoc.saveResult.portfolio_deploy_triggered && (
+                  <span className="cursor-text select-text rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold">
+                    pllima.com deploy triggered
+                  </span>
+                )}
+              </div>
+            )
           )}
 
           {activeTab === 'blueprint' ? (

@@ -11,6 +11,7 @@ import {
   type InlineToken,
   parseBlueprintMarkdown,
 } from '../utils/blueprintMarkdown';
+import { openViaTauriIfAvailable } from '../utils/pdfLinks';
 
 interface BlueprintViewerProps {
   value: string;
@@ -139,6 +140,11 @@ function renderInlineTokens(tokens: InlineToken[], keyPrefix: string) {
         target="_blank"
         rel="noreferrer"
         title={token.title}
+        onClick={(event) => {
+          if (openViaTauriIfAvailable(token.href)) {
+            event.preventDefault();
+          }
+        }}
         className="cursor-pointer font-medium text-accent underline decoration-accent/40 hover:decoration-accent"
       >
         {token.label}

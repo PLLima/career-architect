@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { extractSafePdfLinks, isSafePdfLinkUrl } from './pdfLinks';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  extractSafePdfLinks,
+  isSafePdfLinkUrl,
+  openViaTauriIfAvailable,
+} from './pdfLinks';
 
 describe('pdfLinks', () => {
   it('allows https, http, mailto, and tel URLs while rejecting unsafe schemes', () => {
@@ -69,5 +73,54 @@ describe('pdfLinks', () => {
         height: 14,
       },
     ]);
+  });
+
+  it('projects pdfjs-dist v6 link rects accurately using viewport.transform when convertToViewportRectangle is absent', () => {
+    // Matches real pdfjs-dist v6 US Letter viewport at scale = 1.15
+    const viewport = {
+      width: 703.8,
+      height: 910.8,
+      scale: 1.15,
+      transform: [1.15, 0, 0, -1.15, 0, 910.8],
+    };
+
+    const links = extractSafePdfLinks(
+      [
+        {
+          subtype: 'Link',
+          url: 'https://www.linkedin.com/in/pedro-lubaszewski',
+          rect: [150, 725, 310, 738],
+        },
+      ],
+      viewport,
+    );
+
+    expect(links).toHaveLength(1);
+    expect(links[0].href).toBe('https://www.linkedin.com/in/pedro-lubaszewski');
+    expect(links[0].left).toBeCloseTo(172.5, 4);
+    expect(links[0].top).toBeCloseTo(62.1, 4);
+    expect(links[0].width).toBeCloseTo(184.0, 4);
+    expect(links[0].height).toBeCloseTo(14.95, 4);
+  });
+
+  it('routes safe external links through Tauri open_external_url command when available', () => {
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    const win = window as unknown as {
+      __TAURI_INTERNALS__?: { invoke?: typeof invoke };
+    };
+    const previous = win.__TAURI_INTERNALS__;
+    win.__TAURI_INTERNALS__ = { invoke };
+
+    try {
+      expect(openViaTauriIfAvailable('https://res.cloudinary.com/demo/raw/upload/a.pdf')).toBe(
+        true,
+      );
+      expect(invoke).toHaveBeenCalledWith('open_external_url', {
+        url: 'https://res.cloudinary.com/demo/raw/upload/a.pdf',
+      });
+      expect(openViaTauriIfAvailable('javascript:alert(1)')).toBe(false);
+    } finally {
+      win.__TAURI_INTERNALS__ = previous;
+    }
   });
 });

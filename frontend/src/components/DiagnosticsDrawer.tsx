@@ -59,7 +59,7 @@ export function DiagnosticsDrawer({
           </button>
 
           <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+            className={`cursor-text select-text rounded-full px-2 py-0.5 text-[11px] font-medium ${
               errorCount > 0 || hasOverflow
                 ? 'bg-red-500/15 text-red-400'
                 : 'bg-surface-elevated text-text-muted'
@@ -72,7 +72,7 @@ export function DiagnosticsDrawer({
           {autoRepairAttempts > 0 && errorCount === 0 && !hasOverflow && (
             <span
               data-testid="auto-repaired-badge"
-              className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+              className="cursor-text select-text rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
             >
               Auto-repaired ({autoRepairAttempts}{' '}
               {autoRepairAttempts === 1 ? 'pass' : 'passes'})
@@ -115,7 +115,7 @@ export function DiagnosticsDrawer({
           <div className="max-h-36 overflow-auto rounded-lg border border-border-subtle bg-surface-base p-2">
             {drawerTab === 'diagnostics' ? (
               errorCount === 0 && !hasOverflow ? (
-                <p className="p-1 text-xs text-text-muted">
+                <p className="cursor-text select-text p-1 text-xs text-text-muted">
                   No compilation diagnostics. Compile errors and page overflows are
                   repaired automatically during generation; use the box on the right
                   for custom edits or spacing tweaks.

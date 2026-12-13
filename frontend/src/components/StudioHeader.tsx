@@ -183,14 +183,14 @@ export function StudioHeader({
     : activeIssues;
 
   return (
-    <header className="relative flex h-14 shrink-0 cursor-default select-none items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 sm:px-4">
+    <header className="relative flex h-14 shrink-0 cursor-default items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
         <StudioBrandIcon />
         <div className="min-w-0">
-          <h1 className="truncate text-sm font-semibold tracking-tight text-text-primary">
+          <h1 className="cursor-text select-text truncate text-sm font-semibold tracking-tight text-text-primary">
             Resume &amp; Cover Letter Architect
           </h1>
-          <p className="hidden truncate text-[11px] text-text-muted sm:block">
+          <p className="hidden cursor-text select-text truncate text-[11px] text-text-muted sm:block">
             {provider === 'gemini'
               ? 'Career Document Studio • Cloud Mode'
               : 'Career Document Studio • Local Mode'}
@@ -289,10 +289,10 @@ export function StudioHeader({
           >
             <div className="mb-2 flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
               <div>
-                <h2 className="text-xs font-semibold text-text-primary">
+                <h2 className="cursor-text select-text text-xs font-semibold text-text-primary">
                   System Diagnostics
                 </h2>
-                <p className="text-[11px] text-text-muted">
+                <p className="cursor-text select-text text-[11px] text-text-muted">
                   Live probe results for active backend dependencies
                 </p>
               </div>
@@ -308,7 +308,9 @@ export function StudioHeader({
 
             {isOffline ? (
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-500">
-                <p className="font-semibold">FastAPI backend unreachable</p>
+                <p className="cursor-text select-text font-semibold">
+                  FastAPI backend unreachable
+                </p>
                 <p className="mt-1 cursor-text select-text text-[11px] opacity-90">
                   {healthError ?? 'Unable to connect to http://127.0.0.1:8000/api/health.'}
                 </p>
@@ -323,11 +325,11 @@ export function StudioHeader({
                     <ComponentStatusIcon status={comp.status} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-text-primary">
+                        <span className="cursor-text select-text font-medium text-text-primary">
                           {comp.name}
                         </span>
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                          className={`cursor-text select-text rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                             comp.status === 'ok'
                               ? 'bg-emerald-500/15 text-emerald-500'
                               : comp.status === 'degraded'

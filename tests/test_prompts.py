@@ -597,6 +597,36 @@ class TestPromptGenerators(unittest.TestCase):
         self.assertIn("year-only `YYYY & YYYY`", reasoner)
         self.assertIn("NEVER emit `focusAreas` blocks", reasoner)
 
+    def test_prompts_normalize_misspelled_candidate_clarifications(self):
+        """Verify Reasoner and Coder prompts instruct silent typo normalization."""
+        resume_reasoner = get_reasoner_prompt(
+            job_description="Role\n\n[Candidate Clarifications]\n- Duration: 5-6 monghts",
+            professional_data={"name": "Pedro"},
+            strategy="targeted_resume",
+            document_type="resume",
+            target_language="en",
+        )
+        self.assertIn("Candidate Clarification Normalization", resume_reasoner)
+        self.assertIn("silently correct any typos", resume_reasoner)
+
+        cl_reasoner = get_reasoner_prompt(
+            job_description="Role",
+            professional_data={"name": "Pedro"},
+            strategy="targeted_resume",
+            document_type="cover_letter",
+            target_language="fr",
+        )
+        self.assertIn("Candidate Clarification Normalization", cl_reasoner)
+        self.assertIn("NEVER copy typos verbatim", cl_reasoner)
+
+        coder = get_coder_prompt(
+            filtered_content="Blueprint",
+            document_type="resume",
+            strategy="targeted_resume",
+            target_language="en",
+        )
+        self.assertIn("silently normalize it", coder)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1742,7 +1742,7 @@ export function App({ api = studioApi }: AppProps) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     role="status"
-                    className="inline-flex cursor-progress items-center gap-2 text-xs font-medium text-text-primary"
+                    className="inline-flex cursor-text select-text items-center gap-2 text-xs font-medium text-text-primary"
                   >
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
                     {statusMessage ?? 'Processing document pipeline...'}
@@ -1752,7 +1752,7 @@ export function App({ api = studioApi }: AppProps) {
                     <>
                       <span
                         data-testid="readonly-inspection-badge"
-                        className="inline-flex cursor-default select-none items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
+                        className="inline-flex cursor-text select-text items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
                       >
                         Read-only ({getSlotDisplayLabel(activeSlot)})
                       </span>
@@ -2136,12 +2136,12 @@ export function App({ api = studioApi }: AppProps) {
               <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <h2 className="text-sm font-semibold text-text-primary">
+                    <h2 className="cursor-text select-text text-sm font-semibold text-text-primary">
                       {activeDocType === 'cover_letter'
                         ? 'Stage 1 Cover Letter Blueprint'
                         : `Stage 1 Tagged Blueprint (${getSlotDisplayLabel(activeSlot)})`}
                     </h2>
-                    <p className="text-xs text-text-muted">
+                    <p className="cursor-text select-text text-xs text-text-muted">
                       {activeDocType === 'cover_letter'
                         ? 'Review or refine the planned narrative angle, employer hooks, and verified proof points before generating LaTeX.'
                         : 'Inspect or adjust `[TARGET MATCH]` and `[SECONDARY ENTRY]` selections before generating LaTeX.'}
@@ -2209,10 +2209,10 @@ export function App({ api = studioApi }: AppProps) {
               >
                 <Loader2 className="h-7 w-7 animate-spin text-accent" />
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-text-primary">
+                  <p className="cursor-text select-text text-sm font-semibold text-text-primary">
                     {statusMessage ?? `Preparing ${getSlotDisplayLabel(activeSlot)}...`}
                   </p>
-                  <p className="text-xs text-text-muted">
+                  <p className="cursor-text select-text text-xs text-text-muted">
                     The Stage 1 blueprint will appear here once the Reasoner completes.
                   </p>
                 </div>
@@ -2273,11 +2273,11 @@ export function App({ api = studioApi }: AppProps) {
                 {splitMode !== 'preview' && (
                   <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
                     <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2">
-                      <span className="text-xs font-semibold text-text-primary">
+                      <span className="cursor-text select-text text-xs font-semibold text-text-primary">
                         {getSlotDisplayLabel(activeSlot)} LaTeX Source (
                         {activeSlotLanguage.toUpperCase()} • CodeMirror 6)
                       </span>
-                      <span className="text-[11px] text-text-muted">
+                      <span className="cursor-text select-text text-[11px] text-text-muted">
                         {isBusy ? 'Read-only during active run' : 'Ctrl+Enter to recompile'}
                       </span>
                     </div>

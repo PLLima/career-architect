@@ -124,7 +124,7 @@ export function StrategyBanner({
           data-testid="batch-process-summary"
           className="flex flex-wrap items-center gap-1.5"
         >
-          <span className="cursor-default select-none text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <span className="cursor-text select-text text-[11px] font-semibold uppercase tracking-wide text-text-muted">
             {isRunning
               ? `Process (${completedCount}/${processItems.length} done):`
               : `Batch (${completedCount}/${processItems.length}):`}
@@ -147,11 +147,11 @@ export function StrategyBanner({
                     : 'border-border-subtle bg-surface-panel text-text-muted';
             const cursorClass = isSelectable
               ? isActive
-                ? 'cursor-default ring-1 ring-accent'
-                : 'cursor-pointer hover:brightness-110'
+                ? 'cursor-text select-text ring-1 ring-accent'
+                : 'cursor-pointer select-none hover:brightness-110'
               : completed
-                ? 'cursor-default'
-                : 'cursor-not-allowed disabled:cursor-not-allowed';
+                ? 'cursor-text select-text'
+                : 'cursor-not-allowed select-none disabled:cursor-not-allowed';
             const pillTitle = completed
               ? isActive
                 ? `Viewing ${item.label}`
@@ -178,7 +178,7 @@ export function StrategyBanner({
                     onSelectProcessItem?.(item.key);
                   }
                 }}
-                className={`inline-flex select-none items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${pillClass} ${cursorClass}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${pillClass} ${cursorClass}`}
               >
                 {item.status === 'ready' && (
                   <CheckCircle2 className="h-3 w-3 shrink-0" />
@@ -211,22 +211,22 @@ export function StrategyBanner({
         <>
           <div className="flex flex-wrap items-center gap-2">
             {showProcessSummary && activeLabel && (
-              <span className="cursor-default select-none text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              <span className="cursor-text select-text text-[11px] font-semibold uppercase tracking-wide text-text-muted">
                 Viewing {activeLabel}:
               </span>
             )}
-            <span className="inline-flex cursor-default select-none items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+            <span className="inline-flex cursor-text select-text items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
               <Compass className="h-3 w-3" />
               {isCoverLetter
                 ? 'Cover Letter'
                 : STRATEGY_LABELS[resolution.strategy]}
             </span>
-            <span className="inline-flex cursor-default select-none items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-semibold text-text-primary">
+            <span className="inline-flex cursor-text select-text items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-semibold text-text-primary">
               <Languages className="h-3 w-3 text-text-muted" />
               {resolution.resolved_language.toUpperCase()}
             </span>
             <span
-              className={`inline-flex cursor-default select-none items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+              className={`inline-flex cursor-text select-text items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                 isAnglo
                   ? 'border-sky-500/30 bg-sky-500/10 text-sky-500 dark:text-sky-400'
                   : 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
@@ -242,7 +242,7 @@ export function StrategyBanner({
                   : 'Continental (Photo + Interests)'}
             </span>
             {employerBadge && (
-              <span className="inline-flex cursor-default select-none items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
+              <span className="inline-flex cursor-text select-text items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
                 <Building2 className="h-3 w-3 text-text-muted" />
                 {employerBadge}
               </span>

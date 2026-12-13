@@ -587,7 +587,9 @@ export function JobConfigSidebar({
                 }`}
               />
               <div className="flex items-center justify-between text-[11px] text-text-muted">
-                <span>{form.jobDescription.trim().length} chars</span>
+                <span className="cursor-text select-text">
+                  {form.jobDescription.trim().length} chars
+                </span>
                 {form.jobDescription.length > 0 && !isBusy && (
                   <button
                     type="button"

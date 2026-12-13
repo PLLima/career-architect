@@ -248,11 +248,13 @@ export function PdfPreview({
     <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-3 py-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-text-primary">PDF Preview</span>
+          <span className="cursor-text select-text text-xs font-semibold text-text-primary">
+            PDF Preview
+          </span>
           {effectivePages !== null && (
             <span
               data-testid="page-count-badge"
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              className={`inline-flex cursor-text select-text items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                 pageOverflow
                   ? 'bg-red-500/15 text-red-400 ring-1 ring-red-500/30'
                   : resolvedMaxPages !== null
@@ -269,7 +271,7 @@ export function PdfPreview({
             </span>
           )}
           {compileSuccess === false && (
-            <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-400">
+            <span className="cursor-text select-text rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-400">
               Compile errors
             </span>
           )}
@@ -338,10 +340,10 @@ export function PdfPreview({
         {!pdfUrl && (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-text-muted">
             <FileText className="h-10 w-10 opacity-40" />
-            <p className="text-xs font-medium text-text-secondary">
+            <p className="cursor-text select-text text-xs font-medium text-text-secondary">
               No compiled PDF yet
             </p>
-            <p className="max-w-xs text-[11px]">
+            <p className="max-w-xs cursor-text select-text text-[11px]">
               Generate a document or click Recompile (Ctrl+Enter) to preview the rendered
               PDF here.
             </p>
@@ -351,7 +353,7 @@ export function PdfPreview({
         {loading && (
           <div className="mb-3 flex items-center justify-center gap-2 text-xs text-text-secondary">
             <Loader2 className="h-4 w-4 animate-spin text-accent" />
-            <span>Rendering PDF preview...</span>
+            <span className="cursor-text select-text">Rendering PDF preview...</span>
           </div>
         )}
 

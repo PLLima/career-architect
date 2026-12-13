@@ -1857,4 +1857,44 @@ describe('App Studio Workspace', () => {
     });
     expect(fixBtn).toBeEnabled();
   });
+
+  it('keeps header title, subtitle, and processing/empty status prose selectable with cursor-text', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+    vi.spyOn(api, 'streamPipeline').mockImplementation(
+      (_req, onEvent) =>
+        new Promise(() => {
+          onEvent({
+            event: 'status',
+            data: {
+              stage: 'reasoner',
+              document_type: 'resume',
+              language: 'en',
+              message: 'Running Reasoner for Resume (EN)...',
+            },
+          });
+        }),
+    );
+
+    render(<App api={api} />);
+
+    const heading = screen.getByRole('heading', {
+      name: /Resume & Cover Letter Architect/i,
+    });
+    expect(heading).toHaveClass('cursor-text', 'select-text');
+
+    const subtitle = await screen.findByText(/Career Document Studio • Cloud Mode/i);
+    expect(subtitle).toHaveClass('cursor-text', 'select-text');
+
+    await user.type(screen.getByLabelText(/Job Title/i), 'SWE');
+    await user.type(screen.getByLabelText(/Company/i), 'Stripe');
+    await user.type(screen.getByLabelText(/Country/i), 'France');
+    await user.type(screen.getByLabelText(/Job Description & Context/i), 'Systems.');
+    await user.click(screen.getByRole('button', { name: /^Generate Resume$/i }));
+
+    const processingCard = await screen.findByTestId('blueprint-processing-state');
+    const processingMsg = processingCard.querySelector('p');
+    expect(processingMsg).toHaveClass('cursor-text', 'select-text');
+  });
 });

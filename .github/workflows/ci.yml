@@ -1,0 +1,182 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  quality:
+    name: Quality, Tests & Coverage
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install TeX Live, Poppler & Linux WebKitGTK libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-latex-base \
+            texlive-latex-extra \
+            texlive-fonts-recommended \
+            poppler-utils \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Run Python tests & coverage
+        id: py_tests
+        run: |
+          mkdir -p test-results
+          python -W error -m coverage run --source=src,scripts \
+            -m scripts.run_python_tests --output test-results/python-tests.json
+          python -m coverage json -o test-results/python-coverage.json
+          python -m coverage html -d test-results/python-htmlcov
+
+      - name: Run Python linters & type checkers
+        run: |
+          ruff check src tests scripts
+          flake8 src tests scripts
+          pylint src tests scripts
+          mypy src tests scripts
+          pyright src tests scripts
+
+      - name: Run Frontend lint, typecheck, tests & V8 coverage
+        id: fe_tests
+        run: |
+          npm --prefix frontend run lint
+          npm --prefix frontend run typecheck
+          npm --prefix frontend run test:coverage -- \
+            --reporter=default \
+            --reporter=json \
+            --outputFile=../test-results/frontend-results.json
+          npm --prefix frontend run build
+
+      - name: Run Rust tests & Clippy
+        id: rust_tests
+        run: |
+          set -o pipefail
+          cargo test --manifest-path src-tauri/Cargo.toml | tee test-results/rust-test.log
+          python -m scripts.parse_rust_tests \
+            --input test-results/rust-test.log \
+            --output test-results/rust-tests.json
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Generate Shields.io badges & Job Summary
+        if: always()
+        run: |
+          python -m scripts.generate_badges
+          python -m scripts.ci_summary >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload CI test & coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-test-reports
+          path: |
+            test-results/
+            frontend/coverage/
+          retention-days: 90
+
+      - name: Upload badge endpoint JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: badges-payload
+          path: test-results/badges/
+          retention-days: 1
+
+  publish-badges:
+    name: Publish Badges Branch
+    needs: quality
+    if: >-
+      always() &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download badge payloads
+        uses: actions/download-artifact@v4
+        with:
+          name: badges-payload
+          path: new-badges
+
+      - name: Update single-commit orphan badges branch when metrics change
+        run: |
+          test -f new-badges/tests.json
+          test -f new-badges/coverage.json
+
+          mkdir -p badges-repo
+          cd badges-repo
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+
+          CHANGED=true
+          if git fetch --depth=1 origin badges 2>/dev/null; then
+            git checkout -B existing origin/badges
+            if cmp -s tests.json ../new-badges/tests.json && cmp -s coverage.json ../new-badges/coverage.json; then
+              CHANGED=false
+            fi
+          fi
+
+          if [ "$CHANGED" = "false" ]; then
+            echo "Badge metrics unchanged; skipping push to badges branch."
+            exit 0
+          fi
+
+          git checkout --orphan badges
+          git rm -rf . 2>/dev/null || true
+          cp ../new-badges/tests.json ./tests.json
+          cp ../new-badges/coverage.json ./coverage.json
+          git add tests.json coverage.json
+          git commit -m "chore(ci): update test and coverage badges"
+          git push --force origin badges

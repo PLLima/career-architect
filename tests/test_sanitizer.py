@@ -13,6 +13,8 @@ from src.utils.data_sanitizer import (
     sanitize_professional_data,
 )
 from src.utils.skill_sorter import (
+    audit_professional_skills,
+    is_soft_skill_category,
     sort_skills,
     sort_spoken_languages,
 )
@@ -276,14 +278,23 @@ class TestDataSanitizer(unittest.TestCase):
         comp = compact_professional_data_for_llm(san, "networking_resume")
 
         self.assertNotIn("_id", comp)
-        self.assertEqual(comp["skills"], {"Languages": ["C++"], "Soft Skills": ["Teamwork"]})
+        self.assertEqual(comp["skills"], {"Languages": ["C++"]})
         self.assertEqual(len(comp["education"]), 1)
         self.assertEqual(comp["education"][0]["institution"], "CentraleSupélec")
         self.assertEqual(comp["education"][0]["resumeDescription"], "Awarded **BRAFITEC**.")
         self.assertNotIn("detailedDescription", comp["education"][0])
-        self.assertEqual(comp["projects"][0]["techStackRefs"], ["C++", "Teamwork"])
+        self.assertEqual(comp["projects"][0]["techStackRefs"], ["C++"])
         self.assertNotIn("detailedDescription", comp["projects"][0])
         self.assertNotIn("achievements", comp)
+
+        comp_master = compact_professional_data_for_llm(
+            sanitize_professional_data(rich, "master_cv", target_language="en"),
+            "master_cv",
+        )
+        self.assertEqual(
+            comp_master["skills"], {"Languages": ["C++"], "Soft Skills": ["Teamwork"]}
+        )
+        self.assertEqual(comp_master["projects"][0]["techStackRefs"], ["C++", "Teamwork"])
 
         comp_targeted = compact_professional_data_for_llm(
             sanitize_professional_data(rich, "targeted_resume", target_language="en"),
@@ -770,6 +781,99 @@ class TestSkillAndLanguageSorting(unittest.TestCase):
         self.assertEqual(
             [item["language"]["en"] for item in sanitized_en["languages"]],
             ["English", "French", "Portuguese"],
+        )
+
+    def test_master_cv_separates_soft_skills_and_audits_volunteering_refs(
+        self,
+    ) -> None:
+        """
+        Verify soft skills tagged with subCategory='Core Competencies' route to
+        'Soft Skills' on master_cv, omit on 1-page tiers (including 'Soft Skill'
+        variants), sort volunteering techStackRefs, and report audit findings.
+        """
+        self.assertTrue(is_soft_skill_category("soft_skill"))
+        self.assertTrue(is_soft_skill_category("Soft Skill"))
+        self.assertFalse(is_soft_skill_category("hard_skill"))
+
+        payload = {
+            "skills": [
+                {
+                    "_id": "s-ml",
+                    "category": "hard_skill",
+                    "subCategory": "Core Competencies",
+                    "name": {"en": "Machine Learning"},
+                },
+                {
+                    "_id": "s-sql",
+                    "category": "hard_skill",
+                    "subCategory": "Languages",
+                    "name": {"en": "SQL"},
+                },
+                {
+                    "_id": "s-comm",
+                    "category": "soft_skill",
+                    "subCategory": "Core Competencies",
+                    "name": {"en": "Communication"},
+                },
+                {
+                    "_id": "s-lead",
+                    "category": "Soft Skill",
+                    "subCategory": "Core Competencies",
+                    "name": {"en": "Team Leadership"},
+                },
+            ],
+            "experiences": [
+                {"title": {"en": "Engineer"}, "techStackRefs": ["s-ml", "s-comm"]}
+            ],
+            "projects": [
+                {"name": {"en": "Bad Ref Project"}, "techStackRefs": ["missing-id"]}
+            ],
+            "volunteering": [
+                {
+                    "organization": {"en": "Club"},
+                    "techStackRefs": ["s-lead", "s-comm", "s-ml"],
+                }
+            ],
+        }
+
+        san_master = sanitize_professional_data(
+            payload, "master_cv", target_language="en"
+        )
+        # Volunteering techStackRefs sorted: Hard first, then Soft alphabetically.
+        self.assertEqual(
+            san_master["volunteering"][0]["techStackRefs"],
+            ["s-ml", "s-comm", "s-lead"],
+        )
+        comp_master = compact_professional_data_for_llm(san_master, "master_cv")
+        self.assertEqual(
+            list(comp_master["skills"].keys()),
+            ["Languages", "Core Competencies", "Soft Skills"],
+        )
+        self.assertEqual(comp_master["skills"]["Core Competencies"], ["Machine Learning"])
+        self.assertEqual(
+            comp_master["skills"]["Soft Skills"], ["Communication", "Team Leadership"]
+        )
+
+        # Networking and Generalist omit BOTH 'soft_skill' and 'Soft Skill'.
+        for strat in ("networking_resume", "generalist_online_resume", "targeted_resume"):
+            comp_one_page = compact_professional_data_for_llm(
+                sanitize_professional_data(payload, strat, target_language="en"),
+                strat,
+            )
+            self.assertNotIn("Soft Skills", comp_one_page["skills"])
+            self.assertEqual(
+                comp_one_page["skills"]["Core Competencies"], ["Machine Learning"]
+            )
+
+        audit = audit_professional_skills(payload, target_language="en")
+        self.assertEqual(audit.total_skills, 4)
+        self.assertEqual(audit.hard_skill_count, 2)
+        self.assertEqual(audit.soft_skill_count, 2)
+        self.assertEqual(audit.referenced_skill_count, 3)
+        self.assertEqual(audit.unreferenced_skills, ("SQL",))
+        self.assertEqual(
+            audit.dangling_tech_stack_refs,
+            (("projects:Bad Ref Project", "missing-id"),),
         )
 
 

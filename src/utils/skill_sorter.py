@@ -5,6 +5,7 @@ Target-language alphabetical sorting helpers for skills, techStackRefs, and spok
 import copy
 import unicodedata
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 _LIGATURE_MAP: dict[str, str] = {
@@ -82,8 +83,13 @@ def localized_sort_key(text: str) -> tuple[str, str, str]:
     return (base_folded, normalized.casefold(), cleaned)
 
 
-def _is_soft_skill_category(category: Any) -> bool:
+def is_soft_skill_category(category: Any) -> bool:
+    """Return True for any soft-skill category tag (`soft_skill`, `Soft Skill`, etc.)."""
     return isinstance(category, str) and "soft" in category.lower()
+
+
+def _is_soft_skill_category(category: Any) -> bool:
+    return is_soft_skill_category(category)
 
 
 def _skill_group_key(skill: dict[str, Any]) -> tuple[str, str]:
@@ -195,7 +201,7 @@ def sort_professional_skills_and_languages(
             raw_languages, target_language
         )
 
-    for section in ("experiences", "projects"):
+    for section in ("experiences", "projects", "volunteering"):
         entries = sorted_data.get(section)
         if not isinstance(entries, list):
             continue
@@ -206,3 +212,89 @@ def sort_professional_skills_and_languages(
                 )
 
     return sorted_data
+
+
+@dataclass(frozen=True)
+class SkillAuditReport:
+    """Read-only consistency audit of MongoDB skills vs `techStackRefs` references."""
+
+    total_skills: int
+    hard_skill_count: int
+    soft_skill_count: int
+    referenced_skill_count: int
+    unreferenced_skills: tuple[str, ...]
+    dangling_tech_stack_refs: tuple[tuple[str, str], ...]
+
+
+def audit_professional_skills(
+    professional_data: dict[str, Any],
+    target_language: str = "en",
+) -> SkillAuditReport:
+    """
+    Audit `professionals.skills` against `techStackRefs` across `experiences`,
+    `projects`, and `volunteering`, identifying unreferenced DB skills (0 refs)
+    and any dangling `techStackRefs` ObjectIds missing from `skills`.
+    """
+    raw_skills = professional_data.get("skills")
+    skills_by_id: dict[str, dict[str, Any]] = {}
+    hard_count = 0
+    soft_count = 0
+
+    if isinstance(raw_skills, list):
+        for entry in raw_skills:
+            if not isinstance(entry, dict):
+                continue
+            if is_soft_skill_category(entry.get("category")):
+                soft_count += 1
+            else:
+                hard_count += 1
+            if "_id" in entry:
+                skills_by_id[str(entry["_id"])] = entry
+
+    referenced_ids: set[str] = set()
+    dangling: list[tuple[str, str]] = []
+    for section in ("experiences", "projects", "volunteering"):
+        entries = professional_data.get(section)
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            refs = entry.get("techStackRefs")
+            if not isinstance(refs, list):
+                continue
+            raw_label = next(
+                (
+                    entry.get(field)
+                    for field in ("title", "name", "company", "organization")
+                    if entry.get(field)
+                ),
+                None,
+            )
+            localized = get_localized_text(raw_label, target_language)
+            label = localized if localized else str(entry.get("_id") or "unknown")
+            for ref in refs:
+                ref_id = str(ref)
+                if ref_id in skills_by_id:
+                    referenced_ids.add(ref_id)
+                else:
+                    dangling.append((f"{section}:{label}", ref_id))
+
+    unreferenced = tuple(
+        sorted(
+            (
+                get_localized_text(skill.get("name"), target_language)
+                for sid, skill in skills_by_id.items()
+                if sid not in referenced_ids
+            ),
+            key=localized_sort_key,
+        )
+    )
+    return SkillAuditReport(
+        total_skills=hard_count + soft_count,
+        hard_skill_count=hard_count,
+        soft_skill_count=soft_count,
+        referenced_skill_count=len(referenced_ids),
+        unreferenced_skills=unreferenced,
+        dangling_tech_stack_refs=tuple(dangling),
+    )

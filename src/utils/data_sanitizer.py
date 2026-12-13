@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 from src.utils.skill_sorter import (
+    is_soft_skill_category,
     normalize_language_code,
     sort_professional_skills_and_languages,
 )
@@ -275,12 +276,13 @@ def _compact_skills(
     for entry in skills:
         if not isinstance(entry, dict):
             continue
-        category = str(entry.get("category") or "").strip().lower()
-        if omit_soft_skills and category == "soft_skill":
+        is_soft = is_soft_skill_category(entry.get("category"))
+        if omit_soft_skills and is_soft:
             continue
-        sub = str(entry.get("subCategory") or "").strip()
-        if not sub:
-            sub = "Soft Skills" if category == "soft_skill" else "Core Competencies"
+        if is_soft:
+            sub = "Soft Skills"
+        else:
+            sub = str(entry.get("subCategory") or "").strip() or "Core Competencies"
         name = _extract_first_str(entry.get("name"))
         if not name:
             continue
@@ -457,7 +459,7 @@ def _resolve_single_ref_list(
         ref_key = str(ref)
         if ref_key in skill_lookup:
             cat, name = skill_lookup[ref_key]
-            if cat == "soft_skill":
+            if is_soft_skill_category(cat):
                 if not omit_soft_skills and name not in soft:
                     soft.append(name)
             elif name not in hard:
@@ -520,9 +522,7 @@ def compact_professional_data_for_llm(
     is_cover_letter = document_type == "cover_letter"
     is_master = not is_cover_letter and strategy == "master_cv"
     is_one_page_resume = not is_cover_letter and not is_master
-    omit_soft = (
-        strategy in {"targeted_resume", "generalist_online_resume"} or is_cover_letter
-    )
+    omit_soft = is_one_page_resume or is_cover_letter
 
     skill_lookup = _build_skill_id_lookup(working.get("skills"))
     for section in ("projects", "experiences", "volunteering"):

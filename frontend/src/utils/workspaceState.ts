@@ -117,9 +117,7 @@ export function getWorkspaceCategory(form: StudioFormState): WorkspaceCategory {
   if (form.workflowMode === 'baseline') {
     return form.baselineStrategy === 'master_cv' ? 'master' : 'generalist';
   }
-  return form.includeResume && form.networkingHandout
-    ? 'networking'
-    : 'targeted';
+  return form.networkingHandout ? 'networking' : 'targeted';
 }
 
 export function baselineSlotKey(lang: LanguageCode): WorkspaceSlotKey {

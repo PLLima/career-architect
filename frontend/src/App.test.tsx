@@ -235,7 +235,7 @@ describe('App Studio Workspace', () => {
     });
   });
 
-  it('allows Networking Handout without optional notes, requires JD when Cover Letter is also selected, and saves both', async () => {
+  it('hides Cover Letter in Networking Handout mode, keeps context optional, and restores Targeted Resume + Cover Letter when toggled off', async () => {
     const user = userEvent.setup();
     const api = createMockApi();
     stubPdfFetch();
@@ -247,7 +247,7 @@ describe('App Studio Workspace', () => {
           {
             event: 'strategy',
             data: {
-              strategy: 'networking_resume',
+              strategy: 'targeted_resume',
               cultural_standard: 'continental',
               resolved_language: 'fr',
               company_type: 'multinational',
@@ -267,7 +267,7 @@ describe('App Studio Workspace', () => {
               resolved_role: 'Embedded Engineer',
               job_description_used: 'Thales JD',
               language: 'fr',
-              strategy: 'networking_resume',
+              strategy: 'targeted_resume',
               document_type: 'resume',
             },
           },
@@ -295,7 +295,7 @@ describe('App Studio Workspace', () => {
               resolved_role: 'Embedded Engineer',
               job_description_used: 'Thales JD',
               language: 'fr',
-              strategy: 'networking_resume',
+              strategy: 'targeted_resume',
               document_type: 'cover_letter',
             },
           },
@@ -345,9 +345,15 @@ describe('App Studio Workspace', () => {
 
     render(<App api={api} />);
 
+    // Even if Cover Letter is selected first, toggling Networking Handout ON clears & hides it
+    await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     await user.click(
       screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
     );
+    expect(
+      screen.queryByRole('button', { name: /^Cover Letter$/i }),
+    ).not.toBeInTheDocument();
+
     await user.type(
       screen.getByLabelText(/Target Role Focus/i),
       'Embedded Engineer',
@@ -355,15 +361,18 @@ describe('App Studio Workspace', () => {
     await user.type(screen.getByLabelText(/^Company/i), 'Thales');
     await user.type(screen.getByLabelText(/Event Location \/ Country/i), 'France');
 
-    // Networking-only handout is enabled with optional focus notes left empty
+    // Networking handout is resume-only and enabled with optional context left empty
     expect(
       screen.getByRole('button', { name: /^Generate Networking Handout$/i }),
     ).toBeEnabled();
 
-    // Adding Cover Letter requires Job Description & Context
+    // Toggling Networking Handout OFF restores Targeted Resume & Cover Letter buttons
+    await user.click(
+      screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
+    );
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     const bothBtn = screen.getByRole('button', {
-      name: /Generate Networking Handout \+ Cover Letter/i,
+      name: /Generate Resume \+ Cover Letter/i,
     });
     expect(bothBtn).toBeDisabled();
 
@@ -378,7 +387,7 @@ describe('App Studio Workspace', () => {
       expect.objectContaining({
         document_mode: 'both',
         language: 'auto',
-        strategy: 'networking_resume',
+        strategy: 'targeted_resume',
         company: 'Thales',
       }),
       expect.any(Function),
@@ -1901,7 +1910,7 @@ describe('App Studio Workspace', () => {
     expect(processingMsg).toHaveClass('cursor-text', 'select-text');
   });
 
-  it('supports Networking Handout with event name, URLs, PDF upload, and blank optional role', async () => {
+  it('supports Networking Handout with 5 aligned fields, unified optional context/links box, PDF upload, and blank optional role', async () => {
     const user = userEvent.setup();
     const api = createMockApi();
     vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
@@ -1921,6 +1930,14 @@ describe('App Studio Workspace', () => {
     await user.click(
       screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
     );
+    // Company & Event Location / Country grid bottom-aligns inputs even if labels wrap
+    expect(screen.getByTestId('application-fields-grid')).toHaveClass('items-end');
+    // Strictly one unified optional context/links box (no separate Event/Company URLs textarea)
+    expect(screen.queryByLabelText(/Event \/ Company URLs/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Cover Letter$/i }),
+    ).not.toBeInTheDocument();
+
     await user.type(
       screen.getByLabelText(/Event \/ Occasion/i),
       'Forum CentraleSupélec 2026',
@@ -1930,18 +1947,20 @@ describe('App Studio Workspace', () => {
       screen.getByLabelText(/Event Location \/ Country/i),
       'France',
     );
-    await user.type(
-      screen.getByLabelText(/Event \/ Company URLs/i),
-      'https://squarepoint-capital.com/careers',
-    );
 
-    // Role is optional in Networking Handout mode — Generate is enabled with blank role!
+    // Role and Context/Links are optional — Generate is enabled with just Company + Country
     const genBtn = screen.getByRole('button', {
       name: /^Generate Networking Handout$/i,
     });
     expect(genBtn).toBeEnabled();
 
-    // Upload a PDF brochure via the file picker
+    const contextBox = screen.getByLabelText(/Context, Links & Notes/i);
+    await user.type(
+      contextBox,
+      'Careers page: https://squarepoint-capital.com/careers',
+    );
+
+    // Upload a PDF brochure into the same unified optional context box
     const fileInput = screen.getByLabelText(
       /Import job description file, PDF, or screenshot/i,
     ) as HTMLInputElement;
@@ -1953,8 +1972,8 @@ describe('App Studio Workspace', () => {
     await waitFor(() => {
       expect(extractFileSpy).toHaveBeenCalledTimes(1);
     });
-    expect(screen.getByLabelText(/Focus \/ Event Notes/i)).toHaveValue(
-      '[PDF: forum_brochure.pdf]\nSquarepoint Capital booth B12 — recruiting Quant & SWE interns.',
+    expect(contextBox).toHaveValue(
+      'Careers page: https://squarepoint-capital.com/careers\n\n[PDF: forum_brochure.pdf]\nSquarepoint Capital booth B12 — recruiting Quant & SWE interns.',
     );
 
     await user.click(genBtn);
@@ -1963,6 +1982,8 @@ describe('App Studio Workspace', () => {
     });
     expect(streamSpy.mock.calls[0][0]).toEqual(
       expect.objectContaining({
+        document_mode: 'resume',
+        document_type: 'resume',
         strategy: 'networking_resume',
         role: null,
         company: 'Squarepoint Capital',

@@ -20,28 +20,40 @@ export interface StudioFormState {
   company: string;
   country: string;
   eventName: string;
-  eventUrls: string;
   jobDescription: string;
 }
 
 export function isNetworkingMode(form: StudioFormState): boolean {
-  return (
-    form.workflowMode === 'application' &&
-    form.includeResume &&
-    form.networkingHandout
-  );
+  return form.workflowMode === 'application' && form.networkingHandout;
 }
 
 export function isContextOptional(form: StudioFormState): boolean {
-  return isNetworkingMode(form) && !form.includeCoverLetter;
+  return isNetworkingMode(form);
 }
 
-export function parseEventUrls(raw: string): string[] {
+const EMBEDDED_URL_RE = /(?:https?:\/\/|www\.)[^\s<>'"()]+/gi;
+const TRAILING_URL_PUNCT_RE = /[.,;:!?)>\]}"']+$/;
+
+/**
+ * Extract explicit `http://`, `https://`, and `www.` URLs pasted anywhere inside
+ * the unified networking context/notes box without matching tech tokens or
+ * filenames such as `Node.js` or `brochure.pdf`.
+ */
+export function extractUrlsFromText(raw: string): string[] {
+  if (!raw.trim()) {
+    return [];
+  }
   const unique: string[] = [];
-  for (const part of raw.split(/[\r\n,]+/)) {
-    const trimmed = part.trim();
-    if (trimmed && !unique.includes(trimmed)) {
-      unique.push(trimmed);
+  for (const match of raw.matchAll(EMBEDDED_URL_RE)) {
+    const stripped = match[0].replace(TRAILING_URL_PUNCT_RE, '');
+    if (!stripped) {
+      continue;
+    }
+    const normalized = /^https?:\/\//i.test(stripped)
+      ? stripped
+      : `https://${stripped}`;
+    if (!unique.includes(normalized)) {
+      unique.push(normalized);
       if (unique.length >= 5) {
         break;
       }
@@ -53,9 +65,9 @@ export function parseEventUrls(raw: string): string[] {
 /**
  * Return the list of required fields missing before generation or Stage 1
  * blueprint drafting can start. Baseline CVs require at least one language;
- * Networking Handouts require Company + Event Location/Country (Job Title,
- * Event Name, URLs, and brochure/notes are optional because open roles are
- * inferred from the web or supplied links/files).
+ * Networking Handouts are resume-only and strictly require Company +
+ * Event Location / Country (Event/Occasion, Target Role Focus, and the
+ * unified Context/Links/Notes box are all optional).
  */
 export function getMissingRequiredFields(form: StudioFormState): string[] {
   if (form.workflowMode === 'baseline') {

@@ -78,14 +78,16 @@ function getGenerateButtonLabel(form: StudioFormState): string {
           : 'Generalist Resume';
     return langs ? `Generate ${base} (${langs})` : `Generate ${base}`;
   }
-  const resumeLabel = form.networkingHandout ? 'Networking Handout' : 'Resume';
+  if (form.networkingHandout) {
+    return 'Generate Networking Handout';
+  }
   if (form.includeResume && form.includeCoverLetter) {
-    return `Generate ${resumeLabel} + Cover Letter`;
+    return 'Generate Resume + Cover Letter';
   }
   if (form.includeCoverLetter) {
     return 'Generate Cover Letter';
   }
-  return `Generate ${resumeLabel}`;
+  return 'Generate Resume';
 }
 
 export function JobConfigSidebar({
@@ -398,87 +400,104 @@ export function JobConfigSidebar({
               <span className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 Output Documents
               </span>
-              <div
-                role="group"
-                aria-label="Output documents"
-                className="grid grid-cols-2 gap-2"
-              >
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  aria-pressed={form.includeResume}
-                  title={
-                    resumeLocked
-                      ? 'At least one output document must remain selected'
-                      : undefined
-                  }
-                  onClick={() => handleToggleOutput('resume')}
-                  className={`inline-flex select-none items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
-                    resumeLocked ? 'cursor-default' : 'cursor-pointer'
-                  } ${
-                    form.includeResume
-                      ? 'border-accent bg-accent text-white shadow-sm'
-                      : 'border-border-subtle bg-surface-elevated text-text-secondary enabled:hover:border-accent/50 enabled:hover:text-text-primary'
-                  }`}
+              {!networking && (
+                <div
+                  role="group"
+                  aria-label="Output documents"
+                  className="grid grid-cols-2 gap-2"
                 >
-                  {form.includeResume && <Check className="h-3.5 w-3.5" />}
-                  Resume
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  aria-pressed={form.includeCoverLetter}
-                  title={
-                    coverLetterLocked
-                      ? 'At least one output document must remain selected'
-                      : undefined
-                  }
-                  onClick={() => handleToggleOutput('cover_letter')}
-                  className={`inline-flex select-none items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
-                    coverLetterLocked ? 'cursor-default' : 'cursor-pointer'
-                  } ${
-                    form.includeCoverLetter
-                      ? 'border-accent bg-accent text-white shadow-sm'
-                      : 'border-border-subtle bg-surface-elevated text-text-secondary enabled:hover:border-accent/50 enabled:hover:text-text-primary'
-                  }`}
-                >
-                  {form.includeCoverLetter && <Check className="h-3.5 w-3.5" />}
-                  Cover Letter
-                </button>
-              </div>
-
-              {form.includeResume && (
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  aria-pressed={form.networkingHandout}
-                  onClick={() =>
-                    onChange({ networkingHandout: !form.networkingHandout })
-                  }
-                  className={`flex w-full cursor-pointer select-none items-center justify-between rounded-lg border px-3 py-1.5 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
-                    form.networkingHandout
-                      ? 'border-accent/50 bg-accent/10 text-accent'
-                      : 'border-border-subtle bg-surface-elevated text-text-secondary enabled:hover:text-text-primary'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users className="h-3.5 w-3.5" />
-                    Networking Handout (In-Person)
-                  </span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                      form.networkingHandout
-                        ? 'bg-accent text-white'
-                        : 'bg-surface-panel text-text-muted'
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    aria-pressed={form.includeResume}
+                    title={
+                      resumeLocked
+                        ? 'At least one output document must remain selected'
+                        : undefined
+                    }
+                    onClick={() => handleToggleOutput('resume')}
+                    className={`inline-flex select-none items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
+                      resumeLocked ? 'cursor-default' : 'cursor-pointer'
+                    } ${
+                      form.includeResume
+                        ? 'border-accent bg-accent text-white shadow-sm'
+                        : 'border-border-subtle bg-surface-elevated text-text-secondary enabled:hover:border-accent/50 enabled:hover:text-text-primary'
                     }`}
                   >
-                    {form.networkingHandout ? 'On' : 'Off'}
-                  </span>
-                </button>
+                    {form.includeResume && <Check className="h-3.5 w-3.5" />}
+                    Resume
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    aria-pressed={form.includeCoverLetter}
+                    title={
+                      coverLetterLocked
+                        ? 'At least one output document must remain selected'
+                        : undefined
+                    }
+                    onClick={() => handleToggleOutput('cover_letter')}
+                    className={`inline-flex select-none items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
+                      coverLetterLocked ? 'cursor-default' : 'cursor-pointer'
+                    } ${
+                      form.includeCoverLetter
+                        ? 'border-accent bg-accent text-white shadow-sm'
+                        : 'border-border-subtle bg-surface-elevated text-text-secondary enabled:hover:border-accent/50 enabled:hover:text-text-primary'
+                    }`}
+                  >
+                    {form.includeCoverLetter && <Check className="h-3.5 w-3.5" />}
+                    Cover Letter
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={isBusy}
+                aria-pressed={form.networkingHandout}
+                onClick={() =>
+                  onChange(
+                    form.networkingHandout
+                      ? { networkingHandout: false, includeResume: true }
+                      : {
+                          networkingHandout: true,
+                          includeResume: true,
+                          includeCoverLetter: false,
+                        },
+                  )
+                }
+                className={`flex w-full cursor-pointer select-none items-center justify-between rounded-lg border px-3 py-1.5 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
+                  form.networkingHandout
+                    ? 'border-accent/50 bg-accent/10 text-accent'
+                    : 'border-border-subtle bg-surface-elevated text-text-secondary enabled:hover:text-text-primary'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" />
+                  Networking Handout (In-Person)
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                    form.networkingHandout
+                      ? 'bg-accent text-white'
+                      : 'bg-surface-panel text-text-muted'
+                  }`}
+                >
+                  {form.networkingHandout ? 'On' : 'Off'}
+                </span>
+              </button>
+              {networking && (
+                <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">
+                  1-page in-person resume only • turn off for Targeted Resume /
+                  Cover Letter
+                </p>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div
+              data-testid="application-fields-grid"
+              className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2"
+            >
               {networking && (
                 <div className="space-y-1 sm:col-span-2">
                   <span
@@ -522,7 +541,7 @@ export function JobConfigSidebar({
                 </div>
               )}
 
-              <div className="space-y-1">
+              <div className="flex flex-col justify-end space-y-1">
                 <span
                   id="company-input-label"
                   className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
@@ -542,7 +561,7 @@ export function JobConfigSidebar({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="flex flex-col justify-end space-y-1">
                 <span
                   id="country-input-label"
                   className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
@@ -564,45 +583,24 @@ export function JobConfigSidebar({
               </div>
 
               {networking && (
-                <>
-                  <div className="space-y-1 sm:col-span-2">
-                    <span
-                      id="role-input-label"
-                      className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
-                    >
-                      Target Role Focus (Optional)
-                    </span>
-                    <input
-                      id="role-input"
-                      aria-labelledby="role-input-label"
-                      type="text"
-                      disabled={isBusy}
-                      value={form.role}
-                      onChange={(e) => onChange({ role: e.target.value })}
-                      placeholder="Leave blank to infer open roles from web & URLs"
-                      className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                    />
-                  </div>
-
-                  <div className="space-y-1 sm:col-span-2">
-                    <span
-                      id="event-urls-input-label"
-                      className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
-                    >
-                      Event / Company URLs (Optional)
-                    </span>
-                    <textarea
-                      id="event-urls-input"
-                      aria-labelledby="event-urls-input-label"
-                      rows={2}
-                      disabled={isBusy}
-                      value={form.eventUrls}
-                      onChange={(e) => onChange({ eventUrls: e.target.value })}
-                      placeholder="Paste event booth, career page, or company URLs (one per line)..."
-                      className="w-full cursor-text resize-y rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 font-sans text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                    />
-                  </div>
-                </>
+                <div className="space-y-1 sm:col-span-2">
+                  <span
+                    id="role-input-label"
+                    className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+                  >
+                    Target Role Focus (Optional)
+                  </span>
+                  <input
+                    id="role-input"
+                    aria-labelledby="role-input-label"
+                    type="text"
+                    disabled={isBusy}
+                    value={form.role}
+                    onChange={(e) => onChange({ role: e.target.value })}
+                    placeholder="Leave blank to infer open roles from web & links"
+                    className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
               )}
             </div>
 
@@ -613,7 +611,7 @@ export function JobConfigSidebar({
                   className="cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
                 >
                   {contextOptional ? (
-                    'Focus / Event Notes (Optional)'
+                    'Context, Links & Notes (Optional)'
                   ) : (
                     <>
                       Job Description &amp; Context{' '}
@@ -656,7 +654,11 @@ export function JobConfigSidebar({
                 value={form.jobDescription}
                 onChange={(e) => onChange({ jobDescription: e.target.value })}
                 onPaste={handleJdPaste}
-                placeholder="Paste text, Ctrl+V a screenshot or image file, drag & drop files here, or use Import..."
+                placeholder={
+                  networking
+                    ? 'Optional: paste career page or event URLs, company notes, Ctrl+V screenshots, or import PDF/text files...'
+                    : 'Paste text, Ctrl+V a screenshot or image file, drag & drop files here, or use Import...'
+                }
                 className={`min-h-[140px] w-full resize-y rounded-lg border border-border-subtle bg-surface-elevated p-2.5 font-sans text-xs leading-relaxed text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:opacity-50 ${
                   isImportingImages
                     ? 'cursor-progress'
@@ -720,7 +722,7 @@ export function JobConfigSidebar({
               <Layers className="h-3.5 w-3.5 text-text-secondary" />
               {(isBaseline
                 ? form.baselineLanguages.length > 1
-                : form.includeResume && form.includeCoverLetter)
+                : !networking && form.includeResume && form.includeCoverLetter)
                 ? 'Stage 1 Only: Draft Blueprints'
                 : 'Stage 1 Only: Draft Blueprint'}
               <Play className="ml-auto h-3 w-3 text-text-muted" />

@@ -67,9 +67,9 @@ import { fileToDataUrl } from './utils/fileEncoding';
 import {
   ALL_BASELINE_LANGUAGES,
   type StudioFormState,
+  extractUrlsFromText,
   getMissingRequiredFields,
   isNetworkingMode,
-  parseEventUrls,
 } from './utils/formValidation';
 import { buildDefaultFixFeedback } from './utils/latexDiagnostics';
 import { openViaTauriIfAvailable } from './utils/pdfLinks';
@@ -89,12 +89,11 @@ const INITIAL_FORM: StudioFormState = {
   company: '',
   country: '',
   eventName: '',
-  eventUrls: '',
   jobDescription: '',
 };
 
 function deriveDocumentMode(form: StudioFormState): DocumentMode {
-  if (form.workflowMode === 'baseline') {
+  if (form.workflowMode === 'baseline' || form.networkingHandout) {
     return 'resume';
   }
   if (form.includeResume && form.includeCoverLetter) {
@@ -445,6 +444,7 @@ export function App({ api = studioApi }: AppProps) {
       };
     }
 
+    const networking = isNetworkingMode(form);
     const mode: DocumentMode = overrideMode ?? deriveDocumentMode(form);
     const primaryType: DocumentType =
       mode === 'cover_letter' ? 'cover_letter' : 'resume';
@@ -452,12 +452,11 @@ export function App({ api = studioApi }: AppProps) {
     // never flips a standard application into a networking handout.
     const requestedStrategy: RequestedStrategyType =
       overrideStrategy ??
-      (form.includeResume && form.networkingHandout
-        ? 'networking_resume'
-        : 'targeted_resume');
+      (networking ? 'networking_resume' : 'targeted_resume');
 
-    const networking = isNetworkingMode(form);
-    const parsedEventUrls = networking ? parseEventUrls(form.eventUrls) : [];
+    const parsedEventUrls = networking
+      ? extractUrlsFromText(form.jobDescription)
+      : [];
     const cleanedEventName = networking ? form.eventName.trim() : '';
 
     return {

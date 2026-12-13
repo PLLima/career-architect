@@ -14,10 +14,12 @@ from PIL import Image
 from src.utils.pdf_compiler import (
     LatexDiagnostic,
     PDFCompiler,
+    ensure_vector_fonts,
     find_referenced_latex_assets,
     get_pdf_page_count,
     is_single_page_strategy,
     parse_pdflatex_diagnostics,
+    render_pdf_page_png,
     slugify_filename_segment,
     strip_latex_metadata,
 )
@@ -333,6 +335,61 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             self.assertTrue(result.success, msg=result.log_output)
             self.assertEqual(result.diagnostics, ())
             self.assertEqual(result.page_count, 1)
+
+    def test_ensure_vector_fonts_injects_lmodern_idempotently(self) -> None:
+        """Verify T1 fontenc preambles automatically load lmodern unless another font is set."""
+        tex_t1 = (
+            "\\documentclass{article}\n"
+            "\\usepackage[utf8]{inputenc}\n"
+            "\\usepackage[T1]{fontenc}\n"
+            "\\begin{document}\n"
+            "Accent: é\n"
+            "\\end{document}\n"
+        )
+        updated = ensure_vector_fonts(tex_t1)
+        self.assertIn(r"\usepackage{lmodern}", updated)
+        self.assertEqual(ensure_vector_fonts(updated), updated)
+
+        # Does not duplicate or override when a vector font is already loaded.
+        tex_helvet = (
+            "\\documentclass{article}\n"
+            "\\usepackage[T1]{fontenc}\n"
+            "\\usepackage{helvet}\n"
+            "\\begin{document}\n"
+            "Body\n"
+            "\\end{document}\n"
+        )
+        self.assertEqual(ensure_vector_fonts(tex_helvet), tex_helvet)
+
+    def test_render_pdf_page_png_renders_real_pdf_and_validates_bounds(self) -> None:
+        """Verify Poppler PNG rasterization produces a valid PNG and rejects bad pages."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            compiler = PDFCompiler(output_dir=tmp_dir)
+            result = compiler.compile_detailed(
+                (
+                    "\\documentclass{article}\n"
+                    "\\usepackage[T1]{fontenc}\n"
+                    "\\begin{document}\n"
+                    "Vector test: é ç ã\n"
+                    "\\end{document}\n"
+                ),
+                document_type="resume",
+                language="fr",
+                role="engineer",
+                company="acme",
+                country="france",
+                strategy="targeted_resume",
+            )
+            self.assertTrue(result.success, msg=result.log_output)
+            self.assertIn(r"\usepackage{lmodern}", result.sanitized_latex)
+
+            png_bytes = render_pdf_page_png(result.pdf_path, 1, dpi=96)
+            self.assertTrue(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
+
+            with self.assertRaises(ValueError):
+                render_pdf_page_png(result.pdf_path, 0)
+            with self.assertRaises(IndexError):
+                render_pdf_page_png(result.pdf_path, 2)
 
 
 if __name__ == "__main__":

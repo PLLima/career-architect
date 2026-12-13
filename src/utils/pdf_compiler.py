@@ -17,6 +17,7 @@ from typing import Any
 
 from src.agents.base import strip_thinking_blocks
 from src.config import Config
+from src.utils.cloudinary_client import optimize_cached_profile_photo_file
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,16 @@ _FILE_LINE_ERROR_RE = re.compile(r"^[^:\s][^:]*:(\d+):\s*(.+)$")
 _PDFINFO_PAGES_RE = re.compile(r"^Pages:\s*(\d+)\s*$", re.MULTILINE)
 _PDF_PAGE_OBJ_RE = re.compile(rb"/Type\s*/Page(?!s)\b")
 _NON_SLUG_CHARS_RE = re.compile(r"[^a-z0-9]+")
+_T1_FONTENC_RE = re.compile(
+    r"(^[^\n%]*\\usepackage\s*\[[^\]]*\bT1\b[^\]]*\]\s*\{fontenc\}[^\n]*)",
+    re.MULTILINE,
+)
+_VECTOR_FONT_PKG_RE = re.compile(
+    r"\\usepackage(?:\s*\[[^\]]*\])?\s*\{[^}]*\b("
+    r"lmodern|tgtermes|tgheros|helvet|mathptmx|newtxtext|libertine|"
+    r"palatino|charter|times|fourier|kpfonts|ebgaramond|roboto|lato|opensans"
+    r")\b[^}]*\}"
+)
 
 
 def slugify_filename_segment(
@@ -217,6 +228,88 @@ def strip_latex_metadata(latex_code: str) -> str:
     return f"{injection}\n{latex_code}"
 
 
+def ensure_vector_fonts(latex_code: str) -> str:
+    """
+    Idempotently inject `\\usepackage{lmodern}` right after `\\usepackage[T1]{fontenc}`
+    when no vector font package is loaded in the preamble. Prevents pdflatex from
+    falling back to Type 3 PK bitmap fonts when `cm-super` is absent.
+    """
+    begin_doc_marker = r"\begin{document}"
+    marker_idx = latex_code.find(begin_doc_marker)
+    if marker_idx != -1:
+        preamble = latex_code[:marker_idx]
+        body = latex_code[marker_idx:]
+    else:
+        preamble = latex_code
+        body = ""
+
+    if _VECTOR_FONT_PKG_RE.search(preamble):
+        return latex_code
+    match = _T1_FONTENC_RE.search(preamble)
+    if match is None:
+        return latex_code
+
+    updated_preamble = (
+        f"{preamble[:match.end()]}\n\\usepackage{{lmodern}}{preamble[match.end():]}"
+    )
+    return f"{updated_preamble}{body}"
+
+
+def render_pdf_page_png(
+    pdf_path: str, page_number: int, *, dpi: int = 150
+) -> bytes:
+    """
+    Render a single 1-indexed PDF page to PNG bytes via Poppler `pdftoppm`.
+
+    Raises:
+    - FileNotFoundError: when `pdf_path` does not exist.
+    - ValueError: when `page_number < 1`.
+    - IndexError: when `page_number` exceeds the PDF's page count.
+    - RuntimeError: when `pdftoppm` is missing or exits with an error.
+    """
+    if page_number < 1:
+        raise ValueError("page_number must be >= 1.")
+    if not pdf_path or not os.path.exists(pdf_path):
+        raise FileNotFoundError(f"PDF file not found: {pdf_path}")
+
+    page_count = get_pdf_page_count(pdf_path)
+    if page_count is not None and page_number > page_count:
+        raise IndexError(
+            f"Requested page {page_number}, but PDF has {page_count} page(s)."
+        )
+
+    clamped_dpi = max(72, min(300, int(dpi)))
+    try:
+        proc = subprocess.run(
+            [
+                "pdftoppm",
+                "-png",
+                "-r",
+                str(clamped_dpi),
+                "-f",
+                str(page_number),
+                "-l",
+                str(page_number),
+                "-singlefile",
+                pdf_path,
+            ],
+            capture_output=True,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            "pdftoppm is not installed on this system."
+        ) from exc
+
+    if proc.returncode != 0 or not proc.stdout.startswith(b"\x89PNG\r\n\x1a\n"):
+        stderr_text = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(
+            f"pdftoppm failed to render page {page_number}: "
+            f"{stderr_text or f'exit code {proc.returncode}'}"
+        )
+    return proc.stdout
+
+
 def find_referenced_latex_assets(latex_code: str) -> tuple[str, ...]:
     """Return any managed profile/signature asset filenames referenced in LaTeX source."""
     return tuple(
@@ -247,7 +340,14 @@ class PDFCompiler:
 
     def _ensure_referenced_assets(self, latex_code: str, project_dir: str) -> None:
         referenced = find_referenced_latex_assets(latex_code)
-        if not referenced or self._asset_hydrator is None:
+        if not referenced:
+            return
+        for name in referenced:
+            if self.assets_dir:
+                cached_path = os.path.join(self.assets_dir, name)
+                if os.path.exists(cached_path):
+                    optimize_cached_profile_photo_file(cached_path, name)
+        if self._asset_hydrator is None:
             return
         missing = [
             name
@@ -308,7 +408,9 @@ class PDFCompiler:
         Save sanitized LaTeX to `.tex`, run `pdflatex`, parse diagnostics, and
         verify PDF page count against the active strategy ceiling.
         """
-        clean_code = self.strip_latex_metadata(self.clean_latex_code(latex_code))
+        clean_code = ensure_vector_fonts(
+            self.strip_latex_metadata(self.clean_latex_code(latex_code))
+        )
 
         folder_type = "resumes" if document_type == "resume" else "cover-letters"
         file_doc_type = "resume" if document_type == "resume" else "cover-letter"

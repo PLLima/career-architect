@@ -3,6 +3,7 @@ Cloudinary raw-document upload and cleanup client following def-cloudinary-struc
 """
 
 import hashlib
+import io
 import logging
 import os
 import re
@@ -13,6 +14,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 import httpx
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from src.config import Config
 
@@ -52,6 +54,97 @@ MANAGED_LATEX_ASSETS: dict[str, CloudinaryLatexAssetSpec] = {
         resource_type="image",
     ),
 }
+
+
+_PROFILE_PHOTO_OPTIMIZATION_TARGETS: dict[str, tuple[int, int, int]] = {
+    # (max_edge_px, jpeg_quality, reencode_size_threshold_bytes)
+    # 600 px at 2.1 cm = 725 PPI; 1000 px at 2.4 cm = 1,058 PPI.
+    "ProfilePhoto_light.jpg": (600, 88, 200_000),
+    "ProfilePhoto.jpg": (1000, 92, 500_000),
+}
+
+
+def optimize_cached_profile_photo(raw_bytes: bytes, filename: str) -> bytes:
+    """
+    Downscale oversized or progressive local cached profile photos to a crisp,
+    baseline RGB JPEG with EXIF stripped. Prevents multi-megapixel embedded
+    images (e.g. 3812x3812) from inflating PDFs or exhausting WebKitGTK's
+    Canvas2D command buffer in preview viewers. Cloudinary originals are untouched.
+    """
+    target = _PROFILE_PHOTO_OPTIMIZATION_TARGETS.get(filename)
+    if target is None or not raw_bytes:
+        return raw_bytes
+
+    max_edge_px, quality, size_threshold = target
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as opened:
+            is_progressive = bool(opened.info.get("progressive") or opened.info.get("progression"))
+            img = ImageOps.exif_transpose(opened)
+            width, height = img.size
+            needs_resize = max(width, height) > max_edge_px
+            needs_reencode = any(
+                (
+                    needs_resize,
+                    is_progressive,
+                    len(raw_bytes) > size_threshold,
+                    img.mode != "RGB",
+                )
+            )
+            if not needs_reencode:
+                return raw_bytes
+
+            rgb_img = img.convert("RGB")
+            if needs_resize:
+                rgb_img.thumbnail((max_edge_px, max_edge_px), Image.Resampling.LANCZOS)
+
+            output = io.BytesIO()
+            rgb_img.save(
+                output,
+                format="JPEG",
+                quality=quality,
+                optimize=True,
+                progressive=False,
+            )
+            return output.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError):
+        return raw_bytes
+
+
+def optimize_cached_profile_photo_file(file_path: str, filename: str) -> bool:
+    """
+    Atomically optimize an already-cached local profile photo file in place when
+    it exceeds the local resolution/size target. Returns True if rewritten.
+    """
+    if filename not in _PROFILE_PHOTO_OPTIMIZATION_TARGETS or not os.path.exists(
+        file_path
+    ):
+        return False
+    try:
+        with open(file_path, "rb") as handle:
+            original = handle.read()
+    except OSError:
+        return False
+
+    optimized = optimize_cached_profile_photo(original, filename)
+    if optimized == original:
+        return False
+
+    tmp_path = f"{file_path}.opt.tmp"
+    try:
+        with open(tmp_path, "wb") as handle:
+            handle.write(optimized)
+        os.replace(tmp_path, file_path)
+        logger.info(
+            "Optimized local cached asset '%s' (%d -> %d bytes).",
+            filename,
+            len(original),
+            len(optimized),
+        )
+        return True
+    except OSError:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        return False
 
 
 def _has_valid_asset_magic_bytes(data: bytes, asset_format: str) -> bool:
@@ -453,6 +546,7 @@ class CloudinaryClient:
                 continue
             dest_path = os.path.join(target_dir, spec.local_filename)
             if not force and os.path.exists(dest_path) and os.path.getsize(dest_path) > 0:
+                optimize_cached_profile_photo_file(dest_path, spec.local_filename)
                 synced[spec.local_filename] = os.path.abspath(dest_path)
             else:
                 missing_specs.append(spec)
@@ -477,8 +571,11 @@ class CloudinaryClient:
                         f"Downloaded bytes for '{spec.local_filename}' did not match "
                         f"expected {spec.asset_format.upper()} signature."
                     )
+                cached_bytes = optimize_cached_profile_photo(
+                    raw_bytes, spec.local_filename
+                )
                 with open(tmp_path, "wb") as handle:
-                    handle.write(raw_bytes)
+                    handle.write(cached_bytes)
                 os.replace(tmp_path, dest_path)
                 synced[spec.local_filename] = os.path.abspath(dest_path)
             except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught

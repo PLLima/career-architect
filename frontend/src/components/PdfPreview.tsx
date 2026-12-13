@@ -9,6 +9,7 @@ import {
 import * as pdfjsLib from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
 import {
+  buildPopplerPageUrl,
   extractSafePdfLinks,
   openViaTauriIfAvailable,
 } from '../utils/pdfLinks';
@@ -57,6 +58,16 @@ export function PdfPreview({
 
     let cancelled = false;
     const abortController = new AbortController();
+    const createdObjectUrls: string[] = [];
+
+    function revokeObjectUrls() {
+      if (typeof URL.revokeObjectURL === 'function') {
+        for (const url of createdObjectUrls) {
+          URL.revokeObjectURL(url);
+        }
+      }
+      createdObjectUrls.length = 0;
+    }
 
     async function renderPdf() {
       if (!pdfUrl || !container) {
@@ -83,13 +94,16 @@ export function PdfPreview({
 
           container.innerHTML = '';
           const dpr = window.devicePixelRatio || 1;
+          const renderScale = zoom * 1.15;
+          const renderDpi = Math.min(300, Math.max(96, Math.round(72 * renderScale * dpr)));
+          let popplerAvailable = typeof URL.createObjectURL === 'function';
 
           for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
             const page = await pdfDoc.getPage(pageNum);
             if (cancelled) {
               return;
             }
-            const viewport = page.getViewport({ scale: zoom * 1.15 });
+            const viewport = page.getViewport({ scale: renderScale });
             const pageWidth = Math.floor(viewport.width);
             const pageHeight = Math.floor(viewport.height);
 
@@ -100,20 +114,67 @@ export function PdfPreview({
             pageWrapper.style.width = `${pageWidth}px`;
             pageWrapper.style.height = `${pageHeight}px`;
 
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-              continue;
-            }
-            canvas.width = Math.floor(viewport.width * dpr);
-            canvas.height = Math.floor(viewport.height * dpr);
-            canvas.style.width = `${pageWidth}px`;
-            canvas.style.height = `${pageHeight}px`;
-            canvas.className = 'block rounded-md';
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            let renderedViaPoppler = false;
+            if (popplerAvailable) {
+              const pagePngUrl = buildPopplerPageUrl(pdfUrl, pageNum, renderDpi);
+              if (pagePngUrl) {
+                try {
+                  const pngResponse = await fetch(pagePngUrl, {
+                    signal: abortController.signal,
+                  });
+                  const contentType = (
+                    pngResponse.headers.get('content-type') || ''
+                  ).toLowerCase();
+                  if (pngResponse.ok && contentType.startsWith('image/png')) {
+                    const pngBlob = await pngResponse.blob();
+                    if (cancelled) {
+                      return;
+                    }
+                    const objectUrl = URL.createObjectURL(pngBlob);
+                    createdObjectUrls.push(objectUrl);
 
-            await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-            pageWrapper.appendChild(canvas);
+                    const img = document.createElement('img');
+                    img.dataset.testid = 'pdf-page-image';
+                    img.src = objectUrl;
+                    img.alt = `PDF page ${pageNum}`;
+                    img.draggable = false;
+                    img.className = 'block h-full w-full select-none rounded-md';
+                    pageWrapper.appendChild(img);
+                    renderedViaPoppler = true;
+                  } else {
+                    popplerAvailable = false;
+                  }
+                } catch (pngErr) {
+                  if ((pngErr as Error).name === 'AbortError') {
+                    throw pngErr;
+                  }
+                  popplerAvailable = false;
+                }
+              } else {
+                popplerAvailable = false;
+              }
+            }
+
+            if (!renderedViaPoppler) {
+              const canvas = document.createElement('canvas');
+              const ctx = canvas.getContext('2d');
+              if (!ctx) {
+                continue;
+              }
+              canvas.width = Math.floor(viewport.width * dpr);
+              canvas.height = Math.floor(viewport.height * dpr);
+              canvas.style.width = `${pageWidth}px`;
+              canvas.style.height = `${pageHeight}px`;
+              canvas.className = 'block rounded-md';
+
+              await page.render({
+                canvasContext: ctx,
+                viewport,
+                canvas,
+                transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+              }).promise;
+              pageWrapper.appendChild(canvas);
+            }
 
             if (typeof page.getAnnotations === 'function') {
               const annotations = await page.getAnnotations({ intent: 'display' });
@@ -173,6 +234,7 @@ export function PdfPreview({
     return () => {
       cancelled = true;
       abortController.abort();
+      revokeObjectUrls();
     };
   }, [pdfUrl, zoom]);
 

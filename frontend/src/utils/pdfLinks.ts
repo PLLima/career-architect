@@ -117,3 +117,29 @@ export function openViaTauriIfAvailable(url: string): boolean {
   }
   return false;
 }
+
+/**
+ * Derive the companion backend Poppler PNG page URL for a `/api/artifacts/{id}/pdf`
+ * preview URL so WebKitGTK can render crisp server-rasterized pages without hitting
+ * Canvas2D memory/command-buffer limits on photo-bearing CVs.
+ */
+export function buildPopplerPageUrl(
+  pdfUrl: string,
+  pageNumber: number,
+  dpi: number,
+): string | null {
+  try {
+    const parsed = new URL(pdfUrl, window.location.origin);
+    if (!parsed.pathname.endsWith('/pdf')) {
+      return null;
+    }
+    parsed.pathname = `${parsed.pathname.slice(0, -4)}/pages/${pageNumber}.png`;
+    parsed.searchParams.set(
+      'dpi',
+      String(Math.min(300, Math.max(72, Math.round(dpi)))),
+    );
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}

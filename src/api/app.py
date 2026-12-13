@@ -7,7 +7,7 @@ import logging
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from src.api.schemas import (
     BlueprintResponse,
@@ -34,6 +34,7 @@ from src.api.service import (
     ProfessionalNotFoundError,
 )
 from src.utils.clarification_detector import detect_clarification_questions
+from src.utils.pdf_compiler import render_pdf_page_png
 
 logger = logging.getLogger(__name__)
 
@@ -186,6 +187,28 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
         except ArtifactNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         return FileResponse(path=pdf_path, media_type="application/pdf")
+
+    @api.get("/api/artifacts/{artifact_id}/pages/{page_number}.png")
+    def get_artifact_page_png(
+        artifact_id: str, page_number: int, dpi: int = 150
+    ) -> Response:
+        try:
+            pdf_path = studio.get_artifact_pdf_path(artifact_id)
+        except ArtifactNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        try:
+            png_bytes = render_pdf_page_png(pdf_path, page_number, dpi=dpi)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except (IndexError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=501, detail=str(exc)) from exc
+        return Response(
+            content=png_bytes,
+            media_type="image/png",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @api.post("/api/documents/save", response_model=SaveDocumentResponse)
     def save_document(req: SaveDocumentRequest) -> SaveDocumentResponse:

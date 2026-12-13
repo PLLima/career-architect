@@ -11,7 +11,7 @@ import unittest
 from collections.abc import Iterator
 from datetime import date
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -855,6 +855,50 @@ class TestDocumentStudioAPI(unittest.TestCase):
         )
         self.assertEqual(baseline_resp.status_code, 200)
         self.assertEqual(baseline_resp.json()["questions"], [])
+
+    def test_artifact_page_png_endpoint_renders_and_handles_errors(self) -> None:
+        """Verify GET /api/artifacts/{id}/pages/{n}.png streams PNG and maps error codes."""
+        compile_resp = self.client.post(
+            "/api/latex/compile",
+            json={
+                "latex_code": (
+                    "\\documentclass{article}\n"
+                    "\\usepackage[T1]{fontenc}\n"
+                    "\\begin{document}\n"
+                    "Preview raster test.\n"
+                    "\\end{document}\n"
+                ),
+                "document_type": "resume",
+                "language": "fr",
+                "role": "Engineer",
+                "company": "Acme",
+                "country": "France",
+                "strategy": "targeted_resume",
+            },
+        )
+        self.assertEqual(compile_resp.status_code, 200)
+        artifact_id = compile_resp.json()["artifact_id"]
+
+        page_resp = self.client.get(f"/api/artifacts/{artifact_id}/pages/1.png?dpi=96")
+        self.assertEqual(page_resp.status_code, 200)
+        self.assertEqual(page_resp.headers["content-type"], "image/png")
+        self.assertTrue(page_resp.content.startswith(b"\x89PNG\r\n\x1a\n"))
+
+        bad_page = self.client.get(f"/api/artifacts/{artifact_id}/pages/0.png")
+        self.assertEqual(bad_page.status_code, 400)
+
+        oob_page = self.client.get(f"/api/artifacts/{artifact_id}/pages/9.png")
+        self.assertEqual(oob_page.status_code, 404)
+
+        missing_art = self.client.get("/api/artifacts/does-not-exist/pages/1.png")
+        self.assertEqual(missing_art.status_code, 404)
+
+        with patch(
+            "src.api.app.render_pdf_page_png",
+            side_effect=RuntimeError("pdftoppm is not installed"),
+        ):
+            missing_bin = self.client.get(f"/api/artifacts/{artifact_id}/pages/1.png")
+        self.assertEqual(missing_bin.status_code, 501)
 
 
 if __name__ == "__main__":

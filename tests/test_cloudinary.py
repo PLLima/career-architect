@@ -2,12 +2,14 @@
 Unit tests for Cloudinary raw PDF uploads, versionless URL normalization, and cleanup.
 """
 
+import io
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import httpx
+from PIL import Image
 
 from src.utils.cloudinary_client import (
     CloudinaryClient,
@@ -16,6 +18,8 @@ from src.utils.cloudinary_client import (
     build_cloudinary_public_id,
     extract_asset_info_from_url,
     extract_public_id_from_url,
+    optimize_cached_profile_photo,
+    optimize_cached_profile_photo_file,
     parse_cloudinary_url,
     sign_cloudinary_params,
     strip_cloudinary_version,
@@ -278,6 +282,64 @@ class TestCloudinaryClient(unittest.TestCase):
             )
             self.assertEqual(set(cached.keys()), {"ProfilePhoto_light.jpg", "Signature.pdf"})
             self.assertEqual(calls, [])
+
+    def test_optimize_cached_profile_photo_downscales_oversized_progressive_jpeg(
+        self,
+    ) -> None:
+        """Verify oversized/progressive cached photos are downscaled to baseline RGB JPEG."""
+        buf = io.BytesIO()
+        Image.new("RGB", (2400, 2400), color=(165, 39, 51)).save(
+            buf, format="JPEG", quality=95, progressive=True
+        )
+        raw_bytes = buf.getvalue()
+
+        optimized_light = optimize_cached_profile_photo(
+            raw_bytes, "ProfilePhoto_light.jpg"
+        )
+        with Image.open(io.BytesIO(optimized_light)) as img:
+            self.assertLessEqual(max(img.size), 600)
+            self.assertEqual(img.mode, "RGB")
+            self.assertFalse(bool(img.info.get("progressive")))
+
+        optimized_archival = optimize_cached_profile_photo(
+            raw_bytes, "ProfilePhoto.jpg"
+        )
+        with Image.open(io.BytesIO(optimized_archival)) as img:
+            self.assertLessEqual(max(img.size), 1000)
+            self.assertFalse(bool(img.info.get("progressive")))
+
+        fake_pdf = b"%PDF-1.7 fake"
+        self.assertEqual(
+            optimize_cached_profile_photo(fake_pdf, "Signature.pdf"), fake_pdf
+        )
+        fake_jpg = b"\xff\xd8\xff\xe0not-a-real-jpeg"
+        self.assertEqual(
+            optimize_cached_profile_photo(fake_jpg, "ProfilePhoto_light.jpg"),
+            fake_jpg,
+        )
+
+    def test_optimize_cached_profile_photo_file_updates_existing_cache_in_place(
+        self,
+    ) -> None:
+        """Verify existing oversized local cache files are rewritten cleanly in place."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            photo_path = Path(tmp_dir) / "ProfilePhoto_light.jpg"
+            Image.new("RGB", (1800, 1800), color=(20, 40, 80)).save(
+                photo_path, format="JPEG", quality=95, progressive=True
+            )
+            self.assertTrue(
+                optimize_cached_profile_photo_file(
+                    str(photo_path), "ProfilePhoto_light.jpg"
+                )
+            )
+            with Image.open(photo_path) as img:
+                self.assertLessEqual(max(img.size), 600)
+                self.assertFalse(bool(img.info.get("progressive")))
+            self.assertFalse(
+                optimize_cached_profile_photo_file(
+                    str(photo_path), "ProfilePhoto_light.jpg"
+                )
+            )
 
 
 if __name__ == "__main__":

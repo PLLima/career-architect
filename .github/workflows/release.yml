@@ -10,6 +10,11 @@ on:
         description: "Release tag (defaults to v<version> from src-tauri/tauri.conf.json)"
         required: false
         type: string
+      draft:
+        description: "Keep the release as a draft instead of auto-publishing"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -46,6 +51,11 @@ jobs:
           EXISTING_ID=$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases" \
             | jq -r --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)][0].id // empty')
 
+          PRERELEASE="false"
+          if [[ "$TAG" == *-* ]]; then
+            PRERELEASE="true"
+          fi
+
           if [ -n "$EXISTING_ID" ]; then
             RELEASE_ID="$EXISTING_ID"
             echo "Reusing existing release ${RELEASE_ID} for tag ${TAG}."
@@ -58,7 +68,7 @@ jobs:
               -f name="Career Architect ${TAG}" \
               -f body="${BODY}" \
               -F draft=true \
-              -F prerelease=false \
+              -F prerelease="${PRERELEASE}" \
               --jq '.id')
             echo "Created draft release ${RELEASE_ID} for tag ${TAG}."
           fi
@@ -127,3 +137,26 @@ jobs:
           includeUpdaterJson: false
           retryAttempts: 3
           args: ${{ matrix.args }}
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [create-release, publish-tauri]
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.draft }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish release after all platform bundles succeed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          MAKE_LATEST="true"
+          if [[ "$TAG" == *-* ]]; then
+            MAKE_LATEST="false"
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
+            --method PATCH \
+            -F draft=false \
+            -f make_latest="${MAKE_LATEST}" \
+            --jq '.html_url'

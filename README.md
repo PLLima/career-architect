@@ -219,7 +219,7 @@ Shared ecosystem schemas and prompt definitions live alongside the repo (local s
 
 **Career Architect** uses Semantic Versioning (`vMAJOR.MINOR.PATCH`), surfaced directly in the Studio header (`v1.0.0`) so issues can always be tied to an exact build.
 
-- **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag (`git tag -a v1.0.0 -m "Release v1.0.0" && git push origin v1.0.0`) triggers native builds on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`) and attaches installers directly to a draft GitHub Release.
+- **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag (`git tag -a v1.0.0 -m "Release v1.0.0" && git push origin v1.0.0`) prepares a single draft GitHub Release, builds native installers on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`), and automatically publishes the release once all 3 platform builds succeed (leaving it in draft if any OS build fails).
 - **Local Release Builds:** Running `npm --prefix frontend run tauri:build` outputs ready-to-install platform packages under `src-tauri/target/release/bundle/`.
 
 ---

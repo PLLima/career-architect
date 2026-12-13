@@ -48,6 +48,31 @@ _FILE_LINE_ERROR_RE = re.compile(r"^[^:\s][^:]*:(\d+):\s*(.+)$")
 _PDFINFO_PAGES_RE = re.compile(r"^Pages:\s*(\d+)\s*$", re.MULTILINE)
 _PDF_PAGE_OBJ_RE = re.compile(rb"/Type\s*/Page(?!s)\b")
 _NON_SLUG_CHARS_RE = re.compile(r"[^a-z0-9]+")
+_YEAR_MONTH_RE = re.compile(r"^(\d{4})(?:-(\d{1,2}))?")
+_NON_FULL_TIME_ROLE_RE = re.compile(
+    r"\b("
+    r"intern|internship|stagiaire|stage|estagi[áa]ri[oa]|est[áa]gio|"
+    r"trainee|tutor|monitor|teaching assistant|undergraduate researcher|"
+    r"bolsista|inicia[çc][ãa]o cient[íi]fica|volunteer|volunt[áa]ri[oa]|"
+    r"b[ée]n[ée]vole|student|junior enterprise|jr\.?"
+    r")\b",
+    re.IGNORECASE,
+)
+_NON_FULL_TIME_EMPLOYMENT_TYPES: frozenset[str] = frozenset(
+    {
+        "internship",
+        "intern",
+        "part_time",
+        "part-time",
+        "volunteer",
+        "student",
+        "trainee",
+        "apprenticeship",
+        "alternance",
+    }
+)
+SENIOR_RESUME_YOE_THRESHOLD: float = 8.0
+_UNSET_MAX_PAGES: int = -1
 _T1_FONTENC_RE = re.compile(
     r"(^[^\n%]*\\usepackage\s*\[[^\]]*\bT1\b[^\]]*\]\s*\{fontenc\}[^\n]*)",
     re.MULTILINE,
@@ -99,13 +124,182 @@ class CompileResult:
     diagnostics: tuple[LatexDiagnostic, ...]
     page_count: int | None
     page_overflow: bool
+    max_pages: int | None = None
 
 
-def is_single_page_strategy(strategy: str, document_type: str = "resume") -> bool:
-    """Return True if the active strategy enforces a strict 1-page ceiling."""
+def _extract_experience_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, dict):
+        return " ".join(
+            str(v).strip() for v in value.values() if isinstance(v, str) and v.strip()
+        )
+    return ""
+
+
+def _parse_year_month(raw: Any) -> int | None:
+    """Convert `YYYY-MM`, `YYYY-MM-DD`, or `YYYY` to a monotonic month index."""
+    if not isinstance(raw, str):
+        return None
+    match = _YEAR_MONTH_RE.match(raw.strip())
+    if match is None:
+        return None
+    year = int(match.group(1))
+    month = int(match.group(2)) if match.group(2) else 1
+    month = max(1, min(12, month))
+    return year * 12 + (month - 1)
+
+
+def estimate_full_time_years_of_experience(
+    professional_data: dict[str, Any] | None,
+    *,
+    reference_date: datetime.date | None = None,
+) -> float:
+    """
+    Estimate non-overlapping full-time industry years of experience from MongoDB
+    `experiences`, excluding internships, tutoring, traineeships, junior
+    enterprises, undergraduate research, and volunteering.
+    """
+    if not isinstance(professional_data, dict):
+        return 0.0
+    experiences = professional_data.get("experiences")
+    if not isinstance(experiences, list) or not experiences:
+        return 0.0
+
+    today = (
+        reference_date
+        if reference_date is not None
+        else datetime.datetime.now(datetime.timezone.utc).date()
+    )
+    today_idx = today.year * 12 + (today.month - 1)
+
+    intervals: list[tuple[int, int]] = []
+    for entry in experiences:
+        if not isinstance(entry, dict):
+            continue
+        emp_type = str(entry.get("employmentType") or "").strip().lower()
+        if emp_type in _NON_FULL_TIME_EMPLOYMENT_TYPES:
+            continue
+        title_company_blob = " ".join(
+            part
+            for part in (
+                _extract_experience_text(entry.get("title")),
+                _extract_experience_text(entry.get("role")),
+                _extract_experience_text(entry.get("company")),
+            )
+            if part
+        )
+        if _NON_FULL_TIME_ROLE_RE.search(title_company_blob):
+            continue
+
+        timeline = entry.get("timeline")
+        raw_start = (
+            timeline.get("startDate")
+            if isinstance(timeline, dict)
+            else entry.get("startDate")
+        )
+        raw_end = (
+            timeline.get("endDate")
+            if isinstance(timeline, dict)
+            else entry.get("endDate")
+        )
+        start_idx = _parse_year_month(raw_start)
+        if start_idx is None:
+            continue
+        end_idx = _parse_year_month(raw_end) if raw_end else today_idx
+        if end_idx is None or end_idx < start_idx:
+            continue
+        intervals.append((start_idx, end_idx + 1))
+
+    if not intervals:
+        return 0.0
+
+    intervals.sort()
+    merged_start, merged_end = intervals[0]
+    total_months = 0
+    for start_idx, end_idx in intervals[1:]:
+        if start_idx <= merged_end:
+            merged_end = max(merged_end, end_idx)
+        else:
+            total_months += merged_end - merged_start
+            merged_start, merged_end = start_idx, end_idx
+    total_months += merged_end - merged_start
+    return round(total_months / 12.0, 2)
+
+
+def _positive_int(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if value >= 1 else None
+
+
+def resolve_max_pages(
+    strategy: str,
+    document_type: str = "resume",
+    professional_data: dict[str, Any] | None = None,
+    *,
+    reference_date: datetime.date | None = None,
+) -> int | None:
+    """
+    Resolve the target page ceiling (`1`, `2`, or `None` for unbounded Master CV)
+    accounting for document type, strategy, explicit candidate metadata preference
+    (`metadata.resumeMaxPages`), and estimated full-time industry seniority.
+    """
     if document_type == "cover_letter":
-        return True
-    return strategy != "master_cv"
+        return 1
+    if strategy == "master_cv":
+        return None
+    if strategy in {"networking_resume", "in_person"}:
+        return 1
+
+    if isinstance(professional_data, dict):
+        meta = professional_data.get("metadata")
+        if isinstance(meta, dict):
+            explicit_cap = _positive_int(meta.get("resumeMaxPages"))
+            if explicit_cap is not None:
+                return explicit_cap
+
+    yoe = estimate_full_time_years_of_experience(
+        professional_data, reference_date=reference_date
+    )
+    return 2 if yoe >= SENIOR_RESUME_YOE_THRESHOLD else 1
+
+
+def is_single_page_strategy(
+    strategy: str,
+    document_type: str = "resume",
+    professional_data: dict[str, Any] | None = None,
+) -> bool:
+    """Return True if the active strategy enforces a strict 1-page ceiling."""
+    return resolve_max_pages(strategy, document_type, professional_data) == 1
+
+
+def build_auto_repair_feedback(
+    diagnostics: Sequence[LatexDiagnostic],
+    page_count: int | None,
+    page_overflow: bool,
+    max_pages: int | None,
+) -> str:
+    """Construct concise Coder repair instructions from compile errors and/or overflow."""
+    parts: list[str] = []
+    if diagnostics:
+        lines = [
+            f"Line {diag.line}: {diag.message}" if diag.line is not None else diag.message
+            for diag in diagnostics[:12]
+        ]
+        parts.append("Fix these pdflatex compilation errors:\n" + "\n".join(lines))
+
+    if page_overflow and page_count is not None and max_pages is not None:
+        page_label = "1 page" if max_pages == 1 else f"{max_pages} pages"
+        parts.append(
+            f"Document compiled to {page_count} pages, exceeding the strict "
+            f"{page_label} ceiling for this strategy. Tighten vertical spacing, "
+            "margins (within strategy bounds), or trim secondary bullet wording so "
+            f"the document fits cleanly within {page_label} without dropping verified "
+            "facts, hyperlinks, or mandatory sections."
+        )
+
+    return "\n\n".join(parts)
 
 
 def parse_pdflatex_diagnostics(log_text: str) -> list[LatexDiagnostic]:
@@ -403,11 +597,17 @@ class PDFCompiler:
         company: str = "company",
         country: str = "country",
         strategy: str = "targeted_resume",
+        max_pages: int | None = _UNSET_MAX_PAGES,
     ) -> CompileResult:
         """
         Save sanitized LaTeX to `.tex`, run `pdflatex`, parse diagnostics, and
-        verify PDF page count against the active strategy ceiling.
+        verify PDF page count against the resolved strategy/seniority page ceiling.
         """
+        effective_max_pages = (
+            resolve_max_pages(strategy, document_type)
+            if max_pages is not None and max_pages < 0
+            else max_pages
+        )
         clean_code = ensure_vector_fonts(
             self.strip_latex_metadata(self.clean_latex_code(latex_code))
         )
@@ -470,6 +670,7 @@ class PDFCompiler:
                 diagnostics=(LatexDiagnostic(message=error_msg, severity="error"),),
                 page_count=None,
                 page_overflow=False,
+                max_pages=effective_max_pages,
             )
 
         stdout = result.stdout if isinstance(result.stdout, str) else ""
@@ -478,10 +679,9 @@ class PDFCompiler:
         diagnostics = tuple(parse_pdflatex_diagnostics(combined_log))
         pdf_exists = os.path.exists(pdf_path)
         page_count = get_pdf_page_count(pdf_path) if pdf_exists else None
-        single_page_limit = is_single_page_strategy(strategy, document_type)
-        page_overflow = bool(
-            single_page_limit and page_count is not None and page_count > 1
-        )
+        page_overflow = False
+        if effective_max_pages is not None and page_count is not None:
+            page_overflow = page_count > effective_max_pages
 
         if result.returncode == 0:
             print(f"✅ PDF compiled: {pdf_path}")
@@ -494,6 +694,7 @@ class PDFCompiler:
                 diagnostics=diagnostics,
                 page_count=page_count,
                 page_overflow=page_overflow,
+                max_pages=effective_max_pages,
             )
 
         print(
@@ -510,6 +711,7 @@ class PDFCompiler:
             diagnostics=diagnostics,
             page_count=page_count,
             page_overflow=page_overflow,
+            max_pages=effective_max_pages,
         )
 
     def compile(

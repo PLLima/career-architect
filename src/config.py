@@ -82,6 +82,9 @@ class Config:
     CODER_MODEL = os.getenv("CODER_MODEL", "qwen3.5:4b")
     REASONER_THINK = _parse_bool_env("REASONER_THINK", True)
     CODER_THINK = _parse_bool_env("CODER_THINK", False)
+    MAX_AUTO_REPAIR_ATTEMPTS = max(
+        0, int(os.getenv("MAX_AUTO_REPAIR_ATTEMPTS", "2"))
+    )
 
     # Asset Configurations
     DEFAULT_PROFILE_PHOTO = os.getenv("DEFAULT_PROFILE_PHOTO", None)

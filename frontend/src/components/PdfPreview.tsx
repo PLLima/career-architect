@@ -24,6 +24,7 @@ interface PdfPreviewProps {
   pageCount: number | null;
   pageOverflow: boolean;
   isSinglePageStrategy: boolean;
+  maxPages?: number | null;
   compileSuccess: boolean | null;
 }
 
@@ -36,6 +37,7 @@ export function PdfPreview({
   pageCount,
   pageOverflow,
   isSinglePageStrategy,
+  maxPages,
   compileSuccess,
 }: PdfPreviewProps) {
   const [zoom, setZoom] = useState(1.0);
@@ -239,6 +241,8 @@ export function PdfPreview({
   }, [pdfUrl, zoom]);
 
   const effectivePages = pageCount ?? (renderedPages > 0 ? renderedPages : null);
+  const resolvedMaxPages =
+    maxPages !== undefined ? maxPages : isSinglePageStrategy ? 1 : null;
 
   return (
     <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
@@ -251,14 +255,16 @@ export function PdfPreview({
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                 pageOverflow
                   ? 'bg-red-500/15 text-red-400 ring-1 ring-red-500/30'
-                  : isSinglePageStrategy
+                  : resolvedMaxPages !== null
                     ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400'
                     : 'bg-surface-elevated text-text-secondary'
               }`}
             >
               {pageOverflow && <AlertTriangle className="h-3 w-3" />}
               {effectivePages} {effectivePages === 1 ? 'page' : 'pages'}
-              {isSinglePageStrategy && !pageOverflow ? ' / 1 max' : ''}
+              {resolvedMaxPages !== null && !pageOverflow
+                ? ` / ${resolvedMaxPages} max`
+                : ''}
               {pageOverflow ? ' • Overflow!' : ''}
             </span>
           )}

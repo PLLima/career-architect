@@ -129,6 +129,8 @@ export interface CompileResponse {
   diagnostics: LatexDiagnostic[];
   page_count: number | null;
   page_overflow: boolean;
+  max_pages?: number | null;
+  auto_repair_attempts?: number;
 }
 
 export interface GenerateLatexRequest {

@@ -98,6 +98,8 @@ The **Tauri 2 + React/TypeScript + FastAPI + MongoDB + Cloudinary** architecture
 - **Multi-Machine Authentication & Cloud Sync:**
   - Move Data, Auth, and Scheduled Discovery endpoints from local FastAPI to a hosted FastAPI service while keeping Ollama, `pdflatex`, and Playwright in the local Tauri sidecar.
   - Account login (email/password or OAuth2 + encrypted local session token storage via OS keychain) enabling installation on any Linux, macOS, or Windows machine with automatic access to profile data, saved/applied postings, and Cloudinary-hosted documents.
+- **Directed Candidate Profile & Seniority Questionnaire:**
+  - Structured periodic profile questionnaire capturing unambiguous career-stage metadata (`metadata.resumeMaxPages` override for 1-page early-career vs. 2-page mid/senior resumes alongside automatic full-time YoE estimation at the 8-year threshold, preferred contract types, default work authorization / sponsorship status per region, notice period, and target industries) so page-limit enforcement and pre-generation clarification prompts require minimal manual input.
 
 ---
 
@@ -111,6 +113,7 @@ The **Tauri 2 + React/TypeScript + FastAPI + MongoDB + Cloudinary** architecture
   - Scope post-web historical corpus calibration (`DocumentCorpusAdvisor`) exclusively to the authenticated user's own approved documents—never leaking another user's career data or cover-letter prose across accounts.
 - **Zero-Database Self-Service Onboarding:**
   - Guided onboarding wizard allowing new users to upload existing PDF, DOCX, or LaTeX resumes (or LinkedIn PDF exports) and automatically parse them into a validated, editable `professionals` profile with optional multi-language localization.
+  - Structured onboarding questionnaire explicitly capturing career level (student/early-career vs. mid-level vs. senior/staff/executive), preferred resume page cap (`metadata.resumeMaxPages`: 1 vs. 2 pages, with automatic full-time YoE fallback), target countries/work authorization, and default privacy rules so the Studio never misapplies a 1-page ceiling to senior applicants or asks redundant questions.
   - User-specific profile photo (`ProfilePhoto.jpg` / EXIF-stripped `ProfilePhoto_light.jpg`), optional digital signature upload, custom target languages beyond `en`/`fr`/`pt-br`, and user-configurable default privacy rules (phone omission, location granularity, portfolio webhook/deploy opt-in).
 - **Template & Style Customization Engine:**
   - Decouple candidate-specific prompt assumptions (e.g., university-specific scholarship rules or single-user portfolio URLs) into user-configurable template profiles (`templateProfiles` collection) supporting multiple LaTeX layouts (classic academic, compact ATS, Continental photo, modern engineering).

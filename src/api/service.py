@@ -2,10 +2,8 @@
 Application service orchestrating the Document Studio API endpoints and SSE stream.
 """
 
-import datetime
 import logging
 import os
-import shutil
 import uuid
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
@@ -14,11 +12,17 @@ from typing import Any
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
 from src.api.pipeline_helpers import (
+    AutoRepairSpec,
+    RepairPolicy,
+    RepairTarget,
     StageModels,
     StreamContext,
     StreamProgress,
+    build_document_record,
+    build_health_response,
     build_job_description,
     build_stream_context,
+    compile_with_auto_repair,
     format_sse_event,
     format_verified_header_block,
     load_historical_corpus,
@@ -28,6 +32,7 @@ from src.api.pipeline_helpers import (
     resolve_role,
     resolve_target_documents,
     resolve_target_languages,
+    stream_compile_with_auto_repair,
     stream_with_keepalive,
     to_strategy_schema,
 )
@@ -35,7 +40,6 @@ from src.api.schemas import (
     BlueprintResponse,
     CompileLatexRequest,
     CompileResponse,
-    ComponentHealthSchema,
     DiagnosticSchema,
     DocumentType,
     ExtractJdImageRequest,
@@ -66,12 +70,8 @@ from src.utils.document_corpus import (
 )
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.github_deploy import GitHubDeployClient
-from src.utils.health_probes import run_health_probes
-from src.utils.jd_image_extractor import (
-    JobDescriptionImageExtractor,
-    is_tesseract_available,
-)
-from src.utils.pdf_compiler import CompileResult, PDFCompiler
+from src.utils.jd_image_extractor import JobDescriptionImageExtractor
+from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
 
 logger = logging.getLogger(__name__)
@@ -177,15 +177,15 @@ class DocumentStudioService:
         strategy: str,
         language: str,
         document_type: DocumentType,
-    ) -> tuple[PIIShield, str]:
-        """Load sanitized candidate data once to build Stage 2 PII shield + verified header."""
+    ) -> tuple[PIIShield, str, dict[str, Any] | None]:
+        """Load sanitized candidate data once for Stage 2 PII shield, header, and page cap."""
         try:
             raw_data = self._db_factory().get_professional_data()
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             logger.debug("Skipping DB Stage 2 header lookup: %s", exc)
-            return (PIIShield(), "")
+            return (PIIShield(), "", None)
         if not raw_data:
-            return (PIIShield(), "")
+            return (PIIShield(), "", None)
         sanitized = sanitize_professional_data(
             raw_data, strategy, target_language=language
         )
@@ -193,7 +193,7 @@ class DocumentStudioService:
         header_block = format_verified_header_block(
             sanitized, strategy, language, document_type=document_type
         )
-        return (shield, header_block)
+        return (shield, header_block, raw_data)
 
     def _build_pii_shield(
         self,
@@ -275,43 +275,15 @@ class DocumentStudioService:
             ],
             page_count=result.page_count,
             page_overflow=result.page_overflow,
+            max_pages=result.max_pages,
         )
 
     def get_health(self, *, live_probe: bool = False) -> HealthResponse:
         """Return runtime status and per-component live or static diagnostics."""
-        active_provider = Config.resolve_provider(None)
-        probe_results = run_health_probes(
+        return build_health_response(
             cloudinary_client=self._integrations.cloudinary,
             github_deploy=self._integrations.github_deploy,
             live_probe=live_probe,
-        )
-        return HealthResponse(
-            status="ok",
-            probed=live_probe,
-            active_provider=active_provider,
-            gemini_configured=Config.is_gemini_configured(),
-            gemini_model=Config.GEMINI_REASONER_MODEL,
-            ollama_model=Config.REASONER_MODEL,
-            ollama_num_threads=Config.OLLAMA_NUM_THREADS,
-            tesseract_available=is_tesseract_available(),
-            reasoner_model=Config.get_stage_model(active_provider, "reasoner"),
-            coder_model=Config.get_stage_model(active_provider, "coder"),
-            reasoner_think=Config.REASONER_THINK,
-            coder_think=Config.CODER_THINK,
-            ollama_num_ctx=Config.OLLAMA_NUM_CTX,
-            pdflatex_available=shutil.which("pdflatex") is not None,
-            cloudinary_configured=self._integrations.cloudinary.is_configured(),
-            github_deploy_configured=self._integrations.github_deploy.is_configured(),
-            components=[
-                ComponentHealthSchema(
-                    id=item.component_id,
-                    name=item.name,
-                    status=item.status,
-                    detail=item.detail,
-                    required=item.required,
-                )
-                for item in probe_results
-            ],
         )
 
     def get_artifact_pdf_path(self, artifact_id: str) -> str:
@@ -453,8 +425,19 @@ class DocumentStudioService:
             strategy_resolution=to_strategy_schema(resolution),
         )
 
-    def compile_latex(self, req: CompileLatexRequest) -> CompileResponse:
+    def compile_latex(
+        self,
+        req: CompileLatexRequest,
+        *,
+        professional_data: dict[str, Any] | None = None,
+    ) -> CompileResponse:
         """Compile raw or edited LaTeX code locally and register the PDF artifact."""
+        prof_doc = (
+            professional_data
+            if professional_data is not None
+            else self.get_professional_snapshot()
+        )
+        max_pages = resolve_max_pages(req.strategy, req.document_type, prof_doc)
         result = self._compiler.compile_detailed(
             latex_code=req.latex_code,
             document_type=req.document_type,
@@ -463,13 +446,45 @@ class DocumentStudioService:
             company=req.company,
             country=req.country,
             strategy=req.strategy,
+            max_pages=max_pages,
         )
         return self._to_compile_response(result)
 
-    def _generate_cleaned_stage2_latex(self, req: GenerateLatexRequest) -> str:
-        """Run Stage 2 Coder with verified header metadata and return sanitized LaTeX."""
+    def _clean_latex(self, raw_latex: str) -> str:
+        return self._compiler.strip_latex_metadata(
+            self._compiler.clean_latex_code(raw_latex)
+        )
+
+    def _build_compile_fn(
+        self,
+        *,
+        document_type: DocumentType,
+        language: str,
+        strategy: Any,
+        role: str,
+        company: str,
+        country: str,
+        professional_data: dict[str, Any] | None,
+    ) -> Callable[[str], CompileResponse]:
+        return lambda code: self.compile_latex(
+            CompileLatexRequest(
+                latex_code=code,
+                document_type=document_type,
+                language=language,
+                strategy=strategy,
+                role=role,
+                company=company,
+                country=country,
+            ),
+            professional_data=professional_data,
+        )
+
+    def _prepare_stage2_generation(
+        self, req: GenerateLatexRequest
+    ) -> tuple[str, AutoRepairSpec]:
+        """Run Stage 2 Coder with verified header metadata and return `(latex, repair_spec)`."""
         active_provider = Config.resolve_provider(req.provider)
-        shield, header_block = self._load_stage2_context(
+        shield, header_block, raw_data = self._load_stage2_context(
             active_provider, req.strategy, req.language, req.document_type
         )
         coder = self._create_coder(active_provider)
@@ -487,35 +502,41 @@ class DocumentStudioService:
             target_language=req.language,
             keep_alive=0,
         )
-        restored_latex = shield.restore_text(raw_latex)
-        return self._compiler.strip_latex_metadata(
-            self._compiler.clean_latex_code(restored_latex)
+        cleaned_latex = self._clean_latex(shield.restore_text(raw_latex))
+        compile_fn = self._build_compile_fn(
+            document_type=req.document_type,
+            language=req.language,
+            strategy=req.strategy,
+            role=req.role,
+            company=req.company,
+            country=req.country,
+            professional_data=raw_data,
         )
-
-    def _compile_stage2_request(
-        self, req: GenerateLatexRequest, cleaned_latex: str
-    ) -> CompileResponse:
-        return self.compile_latex(
-            CompileLatexRequest(
-                latex_code=cleaned_latex,
+        repair_spec = AutoRepairSpec(
+            coder=coder,
+            shield=shield,
+            compile_fn=compile_fn,
+            clean_fn=self._clean_latex,
+            target=RepairTarget(
                 document_type=req.document_type,
                 language=req.language,
                 strategy=req.strategy,
-                role=req.role,
-                company=req.company,
-                country=req.country,
-            )
+                profile_photo_filename=resolved_photo,
+            ),
+            policy=RepairPolicy(max_attempts=Config.MAX_AUTO_REPAIR_ATTEMPTS),
         )
+        return (cleaned_latex, repair_spec)
 
     def run_stage2_latex(
         self, req: GenerateLatexRequest
     ) -> LatexGenerationResponse:
-        """Run Stage 2 (Coder) from a blueprint and optionally compile to PDF."""
-        cleaned_latex = self._generate_cleaned_stage2_latex(req)
+        """Run Stage 2 (Coder) from a blueprint with optional auto-repaired compilation."""
+        cleaned_latex, repair_spec = self._prepare_stage2_generation(req)
         compile_response: CompileResponse | None = None
         if req.compile_pdf:
-            compile_response = self._compile_stage2_request(req, cleaned_latex)
-            cleaned_latex = compile_response.sanitized_latex
+            cleaned_latex, compile_response = compile_with_auto_repair(
+                repair_spec, cleaned_latex
+            )
         return LatexGenerationResponse(
             latex_code=cleaned_latex,
             compile_result=compile_response,
@@ -536,7 +557,7 @@ class DocumentStudioService:
                     "message": f"Generating LaTeX for {doc_label} ({lang_tag})...",
                 },
             )
-            cleaned_latex = self._generate_cleaned_stage2_latex(req)
+            cleaned_latex, repair_spec = self._prepare_stage2_generation(req)
             yield format_sse_event(
                 "latex",
                 {
@@ -548,21 +569,12 @@ class DocumentStudioService:
 
             all_succeeded = True
             if req.compile_pdf:
-                yield format_sse_event(
-                    "status",
-                    {
-                        "stage": "compiler",
-                        "document_type": req.document_type,
-                        "language": req.language,
-                        "message": f"Compiling {doc_label} ({lang_tag}) PDF with pdflatex...",
-                    },
+                holder: list[CompileResponse] = []
+                yield from stream_compile_with_auto_repair(
+                    repair_spec, cleaned_latex, result_holder=holder
                 )
-                compile_response = self._compile_stage2_request(req, cleaned_latex)
-                all_succeeded = compile_response.success
-                compiled_payload = compile_response.model_dump()
-                compiled_payload["document_type"] = req.document_type
-                compiled_payload["language"] = req.language
-                yield format_sse_event("compiled", compiled_payload)
+                if holder:
+                    all_succeeded = holder[-1].success
 
             yield format_sse_event(
                 "done",
@@ -744,10 +756,7 @@ class DocumentStudioService:
             target_language=active_language,
             keep_alive=coder_keep_alive,
         )
-        restored_latex = shield.restore_text(raw_latex)
-        cleaned_latex = self._compiler.strip_latex_metadata(
-            self._compiler.clean_latex_code(restored_latex)
-        )
+        cleaned_latex = self._clean_latex(shield.restore_text(raw_latex))
         yield format_sse_event(
             "latex",
             {
@@ -757,31 +766,38 @@ class DocumentStudioService:
             },
         )
 
-        yield format_sse_event(
-            "status",
-            {
-                "stage": "compiler",
-                "document_type": doc_type,
-                "language": active_language,
-                "message": f"Compiling {doc_label} ({lang_tag}) PDF with pdflatex...",
-            },
+        compile_fn = self._build_compile_fn(
+            document_type=doc_type,
+            language=active_language,
+            strategy=active_strategy,
+            role=ctx.resolved_role,
+            company=ctx.req.company,
+            country=ctx.req.country,
+            professional_data=ctx.candidate.sanitized,
         )
-        compile_response = self.compile_latex(
-            CompileLatexRequest(
-                latex_code=cleaned_latex,
+        repair_spec = AutoRepairSpec(
+            coder=models.coder,
+            shield=shield,
+            compile_fn=compile_fn,
+            clean_fn=self._clean_latex,
+            target=RepairTarget(
                 document_type=doc_type,
                 language=active_language,
                 strategy=active_strategy,
-                role=ctx.resolved_role,
-                company=ctx.req.company,
-                country=ctx.req.country,
-            )
+                profile_photo_filename=photo_for_doc,
+            ),
+            policy=RepairPolicy(
+                keep_alive_during_repair=models.warm_keep_alive,
+                keep_alive_final=coder_keep_alive,
+                max_attempts=Config.MAX_AUTO_REPAIR_ATTEMPTS,
+            ),
         )
-        progress.all_succeeded = progress.all_succeeded and compile_response.success
-        compiled_payload = compile_response.model_dump()
-        compiled_payload["document_type"] = doc_type
-        compiled_payload["language"] = active_language
-        yield format_sse_event("compiled", compiled_payload)
+        holder: list[CompileResponse] = []
+        yield from stream_compile_with_auto_repair(
+            repair_spec, cleaned_latex, result_holder=holder
+        )
+        if holder:
+            progress.all_succeeded = progress.all_succeeded and holder[-1].success
 
     def _iter_full_pipeline_events(self, req: GenerateRequest) -> Iterator[str]:
         try:
@@ -939,22 +955,7 @@ class DocumentStudioService:
             if prof_doc is not None:
                 professional_id = prof_doc.get("_id")
 
-        metadata = {
-            "professionalId": professional_id,
-            "metadata": {
-                "generatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                "targetLanguage": req.language,
-                "targetRole": req.role,
-                "targetCompany": req.company,
-                "targetCountry": req.country,
-                "templateUsed": req.strategy,
-            },
-            "finalOutput": {
-                "latexPromptContext": req.blueprint,
-                "rawLatexCode": req.latex_code,
-                "pdfUrl": pdf_url,
-            },
-        }
+        metadata = build_document_record(req, professional_id, pdf_url)
 
         if req.document_type == "resume":
             record_id = db_client.save_resume(metadata)

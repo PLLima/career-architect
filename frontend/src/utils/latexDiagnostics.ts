@@ -52,9 +52,11 @@ export function buildDefaultFixFeedback(
   }
 
   if (compileResult.page_overflow && compileResult.page_count !== null) {
+    const maxPages = compileResult.max_pages ?? 1;
+    const limitNoun = maxPages === 1 ? '1 page' : `${maxPages} pages`;
     parts.push(
-      `Document compiled to ${compileResult.page_count} pages on a strict 1-page strategy. ` +
-        'Tighten vertical spacing or trim bullet phrasing so it fits cleanly on 1 page without losing key facts.',
+      `Document compiled to ${compileResult.page_count} pages on a strict ${maxPages}-page strategy. ` +
+        `Tighten vertical spacing or trim bullet phrasing so it fits cleanly within ${limitNoun} without losing key facts.`,
     );
   }
 

@@ -2054,6 +2054,7 @@ export function App({ api = studioApi }: AppProps) {
                       currentDoc.compileResult?.page_overflow,
                     )}
                     isSinglePageStrategy={isSinglePageStrategy}
+                    maxPages={currentDoc.compileResult?.max_pages}
                     compileSuccess={
                       currentDoc.compileResult
                         ? currentDoc.compileResult.success

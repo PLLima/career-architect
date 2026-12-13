@@ -38,6 +38,8 @@ export function DiagnosticsDrawer({
 
   const errorCount = compileResult?.diagnostics.length ?? 0;
   const hasOverflow = Boolean(compileResult?.page_overflow);
+  const maxPages = compileResult?.max_pages ?? 1;
+  const autoRepairAttempts = compileResult?.auto_repair_attempts ?? 0;
 
   return (
     <section className="min-w-0 shrink-0 border-t border-border-subtle bg-surface-panel">
@@ -64,8 +66,18 @@ export function DiagnosticsDrawer({
             }`}
           >
             {errorCount} error{errorCount === 1 ? '' : 's'}
-            {hasOverflow ? ' • 1-page overflow' : ''}
+            {hasOverflow ? ` • ${maxPages}-page overflow` : ''}
           </span>
+
+          {autoRepairAttempts > 0 && errorCount === 0 && !hasOverflow && (
+            <span
+              data-testid="auto-repaired-badge"
+              className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+            >
+              Auto-repaired ({autoRepairAttempts}{' '}
+              {autoRepairAttempts === 1 ? 'pass' : 'passes'})
+            </span>
+          )}
 
           {expanded && (
             <div className="ml-2 flex items-center gap-1 rounded-md bg-surface-elevated p-0.5 text-[11px]">
@@ -104,15 +116,16 @@ export function DiagnosticsDrawer({
             {drawerTab === 'diagnostics' ? (
               errorCount === 0 && !hasOverflow ? (
                 <p className="p-1 text-xs text-text-muted">
-                  No compilation diagnostics. You can still type custom revision instructions on
-                  the right and click Fix with AI.
+                  No compilation diagnostics. Compile errors and page overflows are
+                  repaired automatically during generation; use the box on the right
+                  for custom edits or spacing tweaks.
                 </p>
               ) : (
                 <ul className="space-y-1">
                   {hasOverflow && compileResult?.page_count !== null && (
                     <li className="cursor-text select-text rounded-md bg-red-500/10 px-2.5 py-1.5 text-xs text-red-400">
-                      Page overflow: compiled {compileResult?.page_count} pages for a strict
-                      1-page strategy.
+                      Page overflow: compiled {compileResult?.page_count} pages for a strict{' '}
+                      {maxPages}-page strategy.
                     </li>
                   )}
                   {compileResult?.diagnostics.map((diag, idx) => (

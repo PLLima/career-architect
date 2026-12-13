@@ -3,6 +3,7 @@ Unit tests for deterministic PDF metadata stripping, LaTeX cleaning, error parsi
 asset hydration, and pdflatex compilation.
 """
 
+import datetime
 import tempfile
 import unittest
 from collections.abc import Sequence
@@ -14,12 +15,15 @@ from PIL import Image
 from src.utils.pdf_compiler import (
     LatexDiagnostic,
     PDFCompiler,
+    build_auto_repair_feedback,
     ensure_vector_fonts,
+    estimate_full_time_years_of_experience,
     find_referenced_latex_assets,
     get_pdf_page_count,
     is_single_page_strategy,
     parse_pdflatex_diagnostics,
     render_pdf_page_png,
+    resolve_max_pages,
     slugify_filename_segment,
     strip_latex_metadata,
 )
@@ -390,6 +394,102 @@ class TestPDFMetadataSanitization(unittest.TestCase):
                 render_pdf_page_png(result.pdf_path, 0)
             with self.assertRaises(IndexError):
                 render_pdf_page_png(result.pdf_path, 2)
+
+    def test_seniority_aware_max_pages_and_auto_repair_feedback(self) -> None:
+        """
+        Verify full-time YoE estimation excludes student/intern roles, unlocks 2-page
+        targeted/generalist caps at >= 8 YoE, respects metadata.resumeMaxPages, and
+        formats concise auto-repair feedback.
+        """
+        ref = datetime.date(2026, 12, 13)
+        early_career = {
+            "experiences": [
+                {
+                    "title": {"en": "Web Developer & HR Assistant"},
+                    "company": {"en": "IDE Jr."},
+                    "timeline": {"startDate": "2024-01", "endDate": None},
+                },
+                {
+                    "title": {"en": "Electronics Maintenance Intern"},
+                    "company": {"en": "Braskem"},
+                    "timeline": {"startDate": "2022-01", "endDate": "2022-12"},
+                },
+                {
+                    "title": {"en": "Algorithms Tutor"},
+                    "company": {"en": "UFRGS"},
+                    "timeline": {"startDate": "2024-10", "endDate": "2025-01"},
+                },
+            ]
+        }
+        self.assertEqual(
+            estimate_full_time_years_of_experience(early_career, reference_date=ref),
+            0.0,
+        )
+        self.assertEqual(
+            resolve_max_pages("targeted_resume", "resume", early_career, reference_date=ref),
+            1,
+        )
+        self.assertIsNone(
+            resolve_max_pages("master_cv", "resume", early_career, reference_date=ref)
+        )
+
+        # Senior engineer with overlapping full-time roles totaling 9+ non-overlapping years.
+        senior_profile = {
+            "experiences": [
+                {
+                    "title": {"en": "Software Engineer"},
+                    "company": {"en": "Acme Corp"},
+                    "timeline": {"startDate": "2017-01", "endDate": "2021-12"},
+                },
+                {
+                    "title": {"en": "Staff Engineer"},
+                    "company": {"en": "Global Systems"},
+                    "timeline": {"startDate": "2021-07", "endDate": "2026-12"},
+                },
+            ]
+        }
+        senior_yoe = estimate_full_time_years_of_experience(
+            senior_profile, reference_date=ref
+        )
+        self.assertGreaterEqual(senior_yoe, 9.5)
+        self.assertEqual(
+            resolve_max_pages("targeted_resume", "resume", senior_profile, reference_date=ref),
+            2,
+        )
+        self.assertEqual(
+            resolve_max_pages(
+                "generalist_online_resume", "resume", senior_profile, reference_date=ref
+            ),
+            2,
+        )
+        # Networking handouts and cover letters remain strictly 1 page regardless of YoE.
+        self.assertEqual(
+            resolve_max_pages("networking_resume", "resume", senior_profile, reference_date=ref),
+            1,
+        )
+        self.assertEqual(
+            resolve_max_pages(
+                "targeted_resume", "cover_letter", senior_profile, reference_date=ref
+            ),
+            1,
+        )
+
+        # Explicit candidate preference overrides heuristic.
+        override_profile = {"metadata": {"resumeMaxPages": 2}, "experiences": []}
+        self.assertEqual(
+            resolve_max_pages("targeted_resume", "resume", override_profile, reference_date=ref),
+            2,
+        )
+
+        feedback = build_auto_repair_feedback(
+            (LatexDiagnostic(message="Undefined control sequence", line=42),),
+            page_count=2,
+            page_overflow=True,
+            max_pages=1,
+        )
+        self.assertIn("Line 42: Undefined control sequence", feedback)
+        self.assertIn("compiled to 2 pages", feedback)
+        self.assertIn("1 page", feedback)
 
 
 if __name__ == "__main__":

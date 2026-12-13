@@ -161,6 +161,8 @@ class CompileResponse(BaseModel):
     diagnostics: list[DiagnosticSchema]
     page_count: int | None = None
     page_overflow: bool = False
+    max_pages: int | None = None
+    auto_repair_attempts: int = 0
 
 
 class GenerateLatexRequest(BaseModel):

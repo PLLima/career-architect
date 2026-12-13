@@ -1,6 +1,24 @@
 # Backlog & QA Fixes Tracker
 
-This document tracks visual, UX, prompt, LaTeX, and cost-optimization issues identified during live testing (December 10, 2026), together with near-term interactive workflow enhancements prioritized before Phase 2.
+This document tracks open backlog defects, observed Cloud API cost benchmarks, and the permanent QA regression ledger for **Career Architect**.
+
+---
+
+## 0. Open Backlog (Deferred — Scheduled for Post-`v1.0.0`)
+
+### Local Ollama Model (`qwen3.5:4b` @ `num_ctx=4096`) Latency, Truncation & LaTeX Hallucinations
+- **Status:** Open (Cloud Mode is unaffected and production-ready for `v1.0.0`; Local Mode remains an offline fallback until remediated).
+- **Observed Behavior (December 13, 2026 live run on Targeted ATS Resume + Cover Letter):**
+  - **Stage 1 Reasoner (~15 min):** `qwen3.5:4b` exhausted `OLLAMA_NUM_CTX=4096` with `think=True`, fell back to `think=False`, and emitted malformed blueprint syntax (e.g., `Why?](#summary-rationale) [Establishes...]` missing the opening `[`, unclosed `[https://www.centralesupelec.fr`).
+  - **Stage 2 Coder — Targeted ATS Resume (~5 min + ~15 min across 2 auto-repair retries, 41 compile errors):** Omitted `\documentclass` and `\begin{document}`, mixed English/French/Portuguese text (`Master en Génie Logiciel`, `Bacharelado em Ciência da Computação`, `2021 -- Présent` in an EN resume), hallucinated unverified entries/dates (`UNICEF Humanitarian Crisis Response`, `2017 -- 2021`, `Python (&gt;99%)`), broke `\begin{tabular}` mid-row, and truncated before `\end{document}`.
+  - **Stage 2 Coder — Cover Letter (2 auto-repair retries, 10 compile errors):** Ignored injected candidate header metadata and emitted placeholders (`Candidate Name`, `+33 1 23 45 67 89`, `candidate@example.com`, `[Company Legal Name]`, `123 Innovation Drive`), used invalid `\usepackage[hypersetup=...]{hyperref}`, and truncated mid-sentence (`I am drawn to \textbf{`) before `\end{document}`.
+- **Root-Cause Diagnosis:**
+  - `OLLAMA_NUM_CTX=4096` is smaller than the combined Stage 1/2 system prompt + candidate JSON + full LaTeX output (~5,000–7,500 tokens), causing Ollama to silently drop the prompt prefix (discarding `\documentclass`, verified header metadata, and language rules) and truncate generation mid-document.
+  - At 4B parameters, instruction-following density for complex multi-constraint LaTeX generation is weak even when prompts fit cleanly.
+- **Candidate Remediation Directions (to audit calmly in `v1.1.0`):**
+  1. Benchmark quantized **6B–8B models in the 4–8 GB RAM tier** (e.g., `qwen2.5-coder:7b` for Stage 2 LaTeX and an 8B/7B instruct model for Stage 1) on the 14 GiB CPU host.
+  2. Raise local context window to `8192–12288` while keeping memory bounded via `OLLAMA_KV_CACHE_TYPE=q8_0` (or `q4_0`) + `OLLAMA_FLASH_ATTENTION=1` + `OLLAMA_KEEP_ALIVE=0`.
+  3. Introduce a compact local-only prompt profile (stripping redundant examples and injecting a fixed deterministic LaTeX preamble skeleton so the local model only fills structured sections instead of emitting the full preamble from scratch).
 
 ---
 

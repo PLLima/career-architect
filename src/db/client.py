@@ -18,13 +18,72 @@ BASELINE_SINGLETON_TIERS: dict[str, str] = {
     "generalist_online_resume": "Generalist Online Resume",
 }
 
+_BASELINE_ROLE_ALIASES: dict[str, tuple[str, ...]] = {
+    "master_cv": ("Master CV", "master-cv", "master-curriculum-vitae"),
+    "generalist_online_resume": (
+        "Generalist Online Resume",
+        "generalist-online-resume",
+        "generalist-software-engineer",
+    ),
+}
+
 _LEGACY_ROLE_TO_TIER: dict[str, str] = {
-    legacy_role: tier for tier, legacy_role in BASELINE_SINGLETON_TIERS.items()
+    alias.lower(): tier
+    for tier, aliases in _BASELINE_ROLE_ALIASES.items()
+    for alias in aliases
 }
 
 _APPEND_ONLY_TEMPLATES: frozenset[str] = frozenset(
     {"targeted_resume", "networking_resume", "online_ats", "in_person", "general"}
 )
+
+
+def normalize_professional_id(professional_id: Any) -> Any:
+    """Normalize valid 24-hex ObjectId strings to `bson.ObjectId` for consistent storage."""
+    if isinstance(professional_id, ObjectId):
+        return professional_id
+    if isinstance(professional_id, str):
+        cleaned = professional_id.strip()
+        if cleaned and ObjectId.is_valid(cleaned):
+            return ObjectId(cleaned)
+    return professional_id
+
+
+def build_professional_id_match(professional_id: Any) -> Any:
+    """
+    Build a MongoDB match expression covering both `ObjectId` and string representations
+    when `professional_id` is a valid 24-hex ObjectId, preserving exact match otherwise.
+    """
+    if isinstance(professional_id, ObjectId):
+        return {"$in": [professional_id, str(professional_id)]}
+    if isinstance(professional_id, str):
+        cleaned = professional_id.strip()
+        if cleaned and ObjectId.is_valid(cleaned):
+            oid = ObjectId(cleaned)
+            return {"$in": [oid, str(oid)]}
+    return professional_id
+
+
+def _resolve_baseline_tier(template_used: Any, target_role: Any) -> str | None:
+    if isinstance(template_used, str):
+        norm_template = template_used.strip().lower()
+        if norm_template in _APPEND_ONLY_TEMPLATES:
+            return None
+        for tier in BASELINE_SINGLETON_TIERS:
+            if norm_template == tier or norm_template.startswith(f"{tier}_"):
+                return tier
+    if isinstance(target_role, str):
+        return _LEGACY_ROLE_TO_TIER.get(target_role.strip().lower())
+    return None
+
+
+def _extract_pdf_url(doc: dict[str, Any]) -> str:
+    final_output = doc.get("finalOutput")
+    if isinstance(final_output, dict):
+        pdf_url = final_output.get("pdfUrl")
+        if isinstance(pdf_url, str):
+            return pdf_url.strip()
+    return ""
 
 
 def build_baseline_singleton_filter(
@@ -34,25 +93,17 @@ def build_baseline_singleton_filter(
     Constructs a MongoDB deletion filter for baseline singleton resume tiers
     (`master_cv` and `generalist_online_resume`) scoped to `(professionalId, targetLanguage)`.
 
-    Matches both modern `metadata.templateUsed` and legacy `metadata.targetRole`
-    values for the active tier. Returns None for append-only application tiers
-    (`targeted_resume`, `networking_resume`, etc.) or incomplete scope metadata.
+    Matches both `ObjectId` and string `professionalId`, versioned `metadata.templateUsed`
+    prefixes (`master_cv*`, `generalist_online_resume*`), and legacy `metadata.targetRole`
+    aliases. Returns None for append-only application tiers or incomplete scope metadata.
     """
     metadata = resume_data.get("metadata")
     if not isinstance(metadata, dict):
         return None
 
-    template_used = metadata.get("templateUsed")
-    target_role = metadata.get("targetRole")
-
-    tier: str | None = None
-    if isinstance(template_used, str) and template_used in BASELINE_SINGLETON_TIERS:
-        tier = template_used
-    elif isinstance(template_used, str) and template_used in _APPEND_ONLY_TEMPLATES:
-        return None
-    elif isinstance(target_role, str) and target_role in _LEGACY_ROLE_TO_TIER:
-        tier = _LEGACY_ROLE_TO_TIER[target_role]
-
+    tier = _resolve_baseline_tier(
+        metadata.get("templateUsed"), metadata.get("targetRole")
+    )
     if tier is None:
         return None
 
@@ -63,11 +114,11 @@ def build_baseline_singleton_filter(
         return None
 
     return {
-        "professionalId": professional_id,
+        "professionalId": build_professional_id_match(professional_id),
         "metadata.targetLanguage": target_language,
         "$or": [
-            {"metadata.templateUsed": tier},
-            {"metadata.targetRole": BASELINE_SINGLETON_TIERS[tier]},
+            {"metadata.templateUsed": {"$regex": f"^{tier}(?:_|$)"}},
+            {"metadata.targetRole": {"$in": list(_BASELINE_ROLE_ALIASES[tier])}},
         ],
     }
 
@@ -107,21 +158,27 @@ class DatabaseClient:
         return self.db.professionals.find_one()
 
     def _cleanup_superseded_baselines(
-        self, singleton_filter: dict[str, Any]
+        self,
+        singleton_filter: dict[str, Any],
+        *,
+        exclude_pdf_url: str = "",
+        exclude_doc_id: Any | None = None,
     ) -> int:
         """
         Logs or cleans up superseded baseline PDF URLs and removes prior baseline
-        documents matching `singleton_filter` before inserting the replacement.
+        documents matching `singleton_filter` before inserting or updating the replacement.
+        Never deletes `exclude_pdf_url` from Cloudinary or `exclude_doc_id` from MongoDB.
         """
+        delete_filter: dict[str, Any] = dict(singleton_filter)
+        if exclude_doc_id is not None:
+            delete_filter["_id"] = {"$ne": exclude_doc_id}
+
         superseded_docs = list(
-            self.db.resumes.find(singleton_filter, {"finalOutput.pdfUrl": 1})
+            self.db.resumes.find(delete_filter, {"finalOutput.pdfUrl": 1})
         )
         for doc in superseded_docs:
-            final_output = doc.get("finalOutput") if isinstance(doc, dict) else None
-            pdf_url = (
-                final_output.get("pdfUrl") if isinstance(final_output, dict) else None
-            )
-            if not isinstance(pdf_url, str) or not pdf_url:
+            pdf_url = _extract_pdf_url(doc) if isinstance(doc, dict) else ""
+            if not pdf_url or (exclude_pdf_url and pdf_url == exclude_pdf_url):
                 continue
 
             if self.cloudinary_cleanup is not None:
@@ -138,34 +195,88 @@ class DatabaseClient:
                     "Superseding prior baseline resume PDF URL: %s", pdf_url
                 )
 
-        delete_result = self.db.resumes.delete_many(singleton_filter)
+        delete_result = self.db.resumes.delete_many(delete_filter)
         return int(getattr(delete_result, "deleted_count", len(superseded_docs)))
+
+    @staticmethod
+    def _find_existing_by_pdf_url(
+        collection: Any,
+        professional_id: Any,
+        pdf_url: str,
+    ) -> dict[str, Any] | None:
+        if not pdf_url:
+            return None
+        query: dict[str, Any] = {"finalOutput.pdfUrl": pdf_url}
+        if professional_id is not None:
+            query["professionalId"] = build_professional_id_match(professional_id)
+        return collection.find_one(query)
 
     def save_resume(self, resume_data: dict[str, Any]) -> str:
         """
         Saves a generated resume record to the database.
 
-        Enforces strict per-language singleton retention for `master_cv` and
-        `generalist_online_resume` (deleting prior records for the same
-        `professionalId`, `targetLanguage`, and baseline tier before insertion).
-        All other resume tiers (`targeted_resume`, `networking_resume`) remain
-        strictly append-only.
-
-        Returns the stringified ObjectId of the inserted document.
+        Normalizes valid 24-hex `professionalId` strings to `ObjectId`, enforces
+        strict per-language singleton retention for `master_cv` and
+        `generalist_online_resume` (superseding prior records across both `ObjectId`
+        and string IDs, legacy `templateUsed` suffixes, and legacy `targetRole` labels),
+        and deduplicates repeat saves of the same `(professionalId, finalOutput.pdfUrl)`
+        in place so re-saving an artifact never creates duplicate MongoDB rows.
         """
-        singleton_filter = build_baseline_singleton_filter(resume_data)
-        if singleton_filter is not None:
-            self._cleanup_superseded_baselines(singleton_filter)
+        payload = dict(resume_data)
+        if "professionalId" in payload:
+            payload["professionalId"] = normalize_professional_id(
+                payload["professionalId"]
+            )
+        pdf_url = _extract_pdf_url(payload)
+        singleton_filter = build_baseline_singleton_filter(payload)
+        existing = self._find_existing_by_pdf_url(
+            self.db.resumes, payload.get("professionalId"), pdf_url
+        )
 
-        result = self.db.resumes.insert_one(resume_data)
+        if singleton_filter is not None:
+            if existing is not None:
+                self._cleanup_superseded_baselines(
+                    singleton_filter,
+                    exclude_pdf_url=pdf_url,
+                    exclude_doc_id=existing["_id"],
+                )
+                self.db.resumes.update_one(
+                    {"_id": existing["_id"]}, {"$set": payload}
+                )
+                return str(existing["_id"])
+            self._cleanup_superseded_baselines(
+                singleton_filter, exclude_pdf_url=pdf_url
+            )
+        elif existing is not None:
+            self.db.resumes.update_one(
+                {"_id": existing["_id"]}, {"$set": payload}
+            )
+            return str(existing["_id"])
+
+        result = self.db.resumes.insert_one(payload)
         return str(result.inserted_id)
 
     def save_cover_letter(self, cover_letter_data: dict[str, Any]) -> str:
         """
-        Saves a generated cover letter record to the database (strictly append-only).
-        Returns the stringified ObjectId of the inserted document.
+        Saves a generated cover letter record to the database (append-only per unique
+        artifact URL; repeat saves of the same `(professionalId, finalOutput.pdfUrl)`
+        update the existing record in place).
         """
-        result = self.db.coverLetters.insert_one(cover_letter_data)
+        payload = dict(cover_letter_data)
+        if "professionalId" in payload:
+            payload["professionalId"] = normalize_professional_id(
+                payload["professionalId"]
+            )
+        pdf_url = _extract_pdf_url(payload)
+        existing = self._find_existing_by_pdf_url(
+            self.db.coverLetters, payload.get("professionalId"), pdf_url
+        )
+        if existing is not None:
+            self.db.coverLetters.update_one(
+                {"_id": existing["_id"]}, {"$set": payload}
+            )
+            return str(existing["_id"])
+        result = self.db.coverLetters.insert_one(payload)
         return str(result.inserted_id)
 
     def get_historical_documents(

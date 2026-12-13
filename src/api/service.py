@@ -18,18 +18,20 @@ from src.api.pipeline_helpers import (
     StageModels,
     StreamContext,
     StreamProgress,
+    build_compile_response,
     build_document_record,
     build_health_response,
     build_job_description,
     build_stream_context,
+    cleanup_superseded_baseline_in_cloudinary,
     compile_with_auto_repair,
     format_sse_event,
     format_verified_header_block,
     load_historical_corpus,
+    normalize_document_scope,
     prepare_llm_candidate_data,
     resolve_photo_for_document,
     resolve_photo_for_standard,
-    resolve_role,
     resolve_target_documents,
     resolve_target_languages,
     stream_compile_with_auto_repair,
@@ -40,7 +42,6 @@ from src.api.schemas import (
     BlueprintResponse,
     CompileLatexRequest,
     CompileResponse,
-    DiagnosticSchema,
     DocumentType,
     ExtractJdImageRequest,
     ExtractJdImageResponse,
@@ -257,26 +258,7 @@ class DocumentStudioService:
         return artifact_id
 
     def _to_compile_response(self, result: CompileResult) -> CompileResponse:
-        artifact_id = self._register_artifact(result.pdf_path)
-        return CompileResponse(
-            artifact_id=artifact_id,
-            success=result.success,
-            pdf_path=result.pdf_path,
-            tex_path=result.tex_path,
-            sanitized_latex=result.sanitized_latex,
-            log_output=result.log_output,
-            diagnostics=[
-                DiagnosticSchema(
-                    message=diag.message,
-                    line=diag.line,
-                    severity=diag.severity,
-                )
-                for diag in result.diagnostics
-            ],
-            page_count=result.page_count,
-            page_overflow=result.page_overflow,
-            max_pages=result.max_pages,
-        )
+        return build_compile_response(result, self._register_artifact(result.pdf_path))
 
     def get_health(self, *, live_probe: bool = False) -> HealthResponse:
         """Return runtime status and per-component live or static diagnostics."""
@@ -374,7 +356,9 @@ class DocumentStudioService:
         resolution = calibrate_resolution_with_corpus(raw_resolution, query, corpus)
         active_strategy = resolution.strategy
         active_language = resolution.resolved_language
-        resolved_role = resolve_role(req.role, active_strategy)
+        resolved_role, safe_company, safe_country = normalize_document_scope(
+            active_strategy, req.role, req.company, req.country
+        )
         target_doc: DocumentType = (
             "cover_letter" if req.document_mode == "cover_letter" else req.document_type
         )
@@ -386,8 +370,8 @@ class DocumentStudioService:
         )
         job_description = build_job_description(
             resolved_role,
-            req.company,
-            req.country,
+            safe_company,
+            safe_country,
             req.job_description,
             strategy_context=(
                 f"{strategy_context}\n\n{exemplar_block}"
@@ -438,13 +422,16 @@ class DocumentStudioService:
             else self.get_professional_snapshot()
         )
         max_pages = resolve_max_pages(req.strategy, req.document_type, prof_doc)
+        safe_role, safe_company, safe_country = normalize_document_scope(
+            req.strategy, req.role, req.company, req.country
+        )
         result = self._compiler.compile_detailed(
             latex_code=req.latex_code,
             document_type=req.document_type,
             language=req.language,
-            role=req.role,
-            company=req.company,
-            country=req.country,
+            role=safe_role,
+            company=safe_company,
+            country=safe_country,
             strategy=req.strategy,
             max_pages=max_pages,
         )
@@ -939,6 +926,7 @@ class DocumentStudioService:
 
         uploaded = False
         pdf_url = pdf_path
+        uploaded_public_id: str | None = None
         if req.upload_to_cloudinary and self._integrations.cloudinary.is_configured():
             upload_result = self._integrations.cloudinary.upload_document(
                 pdf_path,
@@ -946,6 +934,7 @@ class DocumentStudioService:
                 language=req.language,
             )
             pdf_url = upload_result.secure_url
+            uploaded_public_id = upload_result.public_id
             uploaded = True
 
         db_client = self._db_factory()
@@ -959,6 +948,14 @@ class DocumentStudioService:
 
         if req.document_type == "resume":
             record_id = db_client.save_resume(metadata)
+            if uploaded:
+                cleanup_superseded_baseline_in_cloudinary(
+                    self._integrations.cloudinary,
+                    document_type=req.document_type,
+                    language=req.language,
+                    strategy=req.strategy,
+                    keep_public_id=uploaded_public_id,
+                )
         else:
             record_id = db_client.save_cover_letter(metadata)
 

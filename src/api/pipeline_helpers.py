@@ -20,6 +20,7 @@ from src.api.schemas import (
     CompileResponse,
     ComponentHealthSchema,
     CulturalStandardType,
+    DiagnosticSchema,
     DocumentType,
     GenerateRequest,
     HealthResponse,
@@ -43,7 +44,11 @@ from src.utils.document_corpus import HistoricalCorpus
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
 from src.utils.jd_image_extractor import is_tesseract_available
-from src.utils.pdf_compiler import LatexDiagnostic, build_auto_repair_feedback
+from src.utils.pdf_compiler import (
+    CompileResult,
+    LatexDiagnostic,
+    build_auto_repair_feedback,
+)
 from src.utils.pii_shield import PIIShield
 from src.utils.skill_sorter import normalize_language_code
 
@@ -51,9 +56,31 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
     "networking_resume": "general-tech-in-person-networking",
-    "master_cv": "master-curriculum-vitae",
-    "generalist_online_resume": "generalist-software-engineer",
+    "master_cv": "master-cv",
+    "generalist_online_resume": "generalist-online-resume",
 }
+
+_BASELINE_METADATA_ROLE: dict[str, str] = {
+    "master_cv": "Master CV",
+    "generalist_online_resume": "Generalist Online Resume",
+}
+
+
+def normalize_document_scope(
+    strategy: str,
+    role: str | None,
+    company: str,
+    country: str,
+) -> tuple[str, str, str]:
+    """
+    Canonicalize `(role, company, country)` for file naming.
+    Baseline tiers (`master_cv`, `generalist_online_resume`) always use canonical
+    `master-cv` / `generalist-online-resume` slugs with `none` company and country.
+    """
+    if strategy in _BASELINE_METADATA_ROLE:
+        return (_DEFAULT_ROLE_BY_STRATEGY[strategy], "none", "none")
+    return (resolve_role(role, strategy), company, country)
+
 
 _EN_MONTHS: tuple[str, ...] = (
     "January",
@@ -372,6 +399,31 @@ class StreamContext:
     corpus: HistoricalCorpus = field(default_factory=HistoricalCorpus)
 
 
+def build_compile_response(
+    result: CompileResult, artifact_id: str | None
+) -> CompileResponse:
+    """Convert an internal `CompileResult` into the public `CompileResponse` schema."""
+    return CompileResponse(
+        artifact_id=artifact_id,
+        success=result.success,
+        pdf_path=result.pdf_path,
+        tex_path=result.tex_path,
+        sanitized_latex=result.sanitized_latex,
+        log_output=result.log_output,
+        diagnostics=[
+            DiagnosticSchema(
+                message=diag.message,
+                line=diag.line,
+                severity=diag.severity,
+            )
+            for diag in result.diagnostics
+        ],
+        page_count=result.page_count,
+        page_overflow=result.page_overflow,
+        max_pages=result.max_pages,
+    )
+
+
 def build_stream_context(
     req: GenerateRequest,
     resolution: StrategyResolution,
@@ -380,7 +432,9 @@ def build_stream_context(
     provider: LLMProviderName,
 ) -> StreamContext:
     """Build immutable per-run context with language-sanitized data and PII shield."""
-    resolved_role = resolve_role(req.role, resolution.strategy)
+    resolved_role, safe_company, safe_country = normalize_document_scope(
+        resolution.strategy, req.role, req.company, req.country
+    )
     raw_prof_id = professional_data.get("_id")
     sanitized = sanitize_professional_data(
         professional_data,
@@ -404,8 +458,8 @@ def build_stream_context(
         resolved_role=resolved_role,
         base_job_description=build_job_description(
             resolved_role,
-            req.company,
-            req.country,
+            safe_company,
+            safe_country,
             req.job_description,
             strategy_context=format_strategy_context_block(resolution),
         ),
@@ -694,14 +748,20 @@ def build_document_record(
     pdf_url: str,
 ) -> dict[str, Any]:
     """Construct the MongoDB `resumes` / `coverLetters` persistence document payload."""
+    is_baseline = req.strategy in _BASELINE_METADATA_ROLE
+    target_role = (
+        _BASELINE_METADATA_ROLE[req.strategy] if is_baseline else req.role
+    )
+    target_company = "none" if is_baseline else req.company
+    target_country = "none" if is_baseline else req.country
     return {
         "professionalId": professional_id,
         "metadata": {
             "generatedAt": datetime.now(timezone.utc).isoformat(),
             "targetLanguage": req.language,
-            "targetRole": req.role,
-            "targetCompany": req.company,
-            "targetCountry": req.country,
+            "targetRole": target_role,
+            "targetCompany": target_company,
+            "targetCountry": target_country,
             "templateUsed": req.strategy,
         },
         "finalOutput": {
@@ -710,6 +770,39 @@ def build_document_record(
             "pdfUrl": pdf_url,
         },
     }
+
+
+def cleanup_superseded_baseline_in_cloudinary(
+    cloudinary: CloudinaryClient,
+    *,
+    document_type: DocumentType,
+    language: str,
+    strategy: str,
+    keep_public_id: str | None,
+) -> None:
+    """Best-effort Cloudinary folder sweep removing older raw/image baseline PDFs."""
+    if any(
+        (
+            document_type != "resume",
+            strategy not in _BASELINE_METADATA_ROLE,
+            not keep_public_id,
+        )
+    ):
+        return
+    assert keep_public_id is not None
+    try:
+        cloudinary.cleanup_superseded_baseline_assets(
+            language=language,
+            strategy=strategy,
+            keep_public_id=keep_public_id,
+        )
+    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        logger.warning(
+            "Failed to sweep superseded Cloudinary baseline assets for %s (%s): %s",
+            strategy,
+            language,
+            exc,
+        )
 
 
 def build_health_response(

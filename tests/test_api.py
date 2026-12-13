@@ -186,6 +186,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
         mock_gemini_research = MagicMock(spec=GeminiCompanyResearcher)
         mock_gemini_research.resolve_strategy.side_effect = _resolve_mock
         self.extra_mocks: dict[str, MagicMock] = {
+            "cloudinary": mock_cloudinary,
             "extractor": mock_extractor,
             "company_research": mock_research,
             "gemini_research": mock_gemini_research,
@@ -278,7 +279,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.assertEqual(bp_resp.status_code, 200)
         bp_body = bp_resp.json()
         self.assertEqual(bp_body["blueprint"], "[TARGET MATCH] Embedded Linux Project")
-        self.assertEqual(bp_body["resolved_role"], "generalist-software-engineer")
+        self.assertEqual(bp_body["resolved_role"], "generalist-online-resume")
         self.assertIn(
             "Full stack & embedded Linux internship.", bp_body["job_description_used"]
         )
@@ -412,9 +413,16 @@ class TestDocumentStudioAPI(unittest.TestCase):
                 "document_type": "resume",
                 "language": "en",
                 "strategy": "generalist_online_resume",
+                "company": "unknown-company",
+                "country": "France",
             },
         )
-        artifact_id = compile_resp.json()["artifact_id"]
+        compile_body = compile_resp.json()
+        self.assertIn(
+            "_generalist-online-resume_none_none_en_resume.pdf",
+            compile_body["pdf_path"],
+        )
+        artifact_id = compile_body["artifact_id"]
 
         save_resp = self.client.post(
             "/api/documents/save",
@@ -423,7 +431,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
                 "document_type": "resume",
                 "language": "en",
                 "strategy": "generalist_online_resume",
-                "role": "generalist-software-engineer",
+                "role": "generalist-online-resume",
                 "latex_code": _SAMPLE_ONE_PAGE_TEX,
                 "artifact_id": artifact_id,
                 "upload_to_cloudinary": True,
@@ -433,6 +441,11 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.assertEqual(save_resp.status_code, 200)
         self.assertTrue(save_resp.json()["portfolio_deploy_triggered"])
         self.mock_github_deploy.trigger_portfolio_deploy.assert_called_once()
+        self.extra_mocks["cloudinary"].cleanup_superseded_baseline_assets.assert_called_once()
+        saved_payload = self.mock_db.save_resume.call_args.args[0]
+        self.assertEqual(saved_payload["metadata"]["targetRole"], "Generalist Online Resume")
+        self.assertEqual(saved_payload["metadata"]["targetCompany"], "none")
+        self.assertEqual(saved_payload["metadata"]["targetCountry"], "none")
 
         # Transient GitHub API failure must not fail the save response
         self.mock_github_deploy.trigger_portfolio_deploy.side_effect = RuntimeError(
@@ -446,7 +459,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
                     "document_type": "resume",
                     "language": "en",
                     "strategy": "generalist_online_resume",
-                    "role": "generalist-software-engineer",
+                    "role": "generalist-online-resume",
                     "latex_code": _SAMPLE_ONE_PAGE_TEX,
                     "artifact_id": artifact_id,
                     "upload_to_cloudinary": True,

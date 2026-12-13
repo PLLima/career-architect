@@ -3,11 +3,18 @@ Unit tests for MongoDB persistence and baseline singleton retention rules.
 """
 
 import copy
+import re
 import unittest
 from types import SimpleNamespace
 from typing import Any
 
-from src.db.client import DatabaseClient, build_baseline_singleton_filter
+from bson.objectid import ObjectId
+
+from src.db.client import (
+    DatabaseClient,
+    build_baseline_singleton_filter,
+    normalize_professional_id,
+)
 
 
 def _get_dotted_value(document: dict[str, Any], path: str) -> Any:
@@ -19,10 +26,31 @@ def _get_dotted_value(document: dict[str, Any], path: str) -> Any:
     return current
 
 
+def _matches_operator(actual: Any, spec: dict[str, Any]) -> bool:
+    for op, target in spec.items():
+        if op == "$in":
+            if actual not in target:
+                return False
+        elif op == "$ne":
+            if actual == target:
+                return False
+        elif op == "$regex":
+            if not isinstance(actual, str) or re.search(target, actual) is None:
+                return False
+        else:
+            return False
+    return True
+
+
 def _matches_filter(document: dict[str, Any], query: dict[str, Any]) -> bool:
     for key, expected in query.items():
         if key == "$or":
             if not any(_matches_filter(document, branch) for branch in expected):
+                return False
+        elif isinstance(expected, dict) and any(
+            k.startswith("$") for k in expected
+        ):
+            if not _matches_operator(_get_dotted_value(document, key), expected):
                 return False
         else:
             if _get_dotted_value(document, key) != expected:
@@ -76,6 +104,21 @@ class _InMemoryCollection:
             if query is None or _matches_filter(doc, query):
                 return copy.deepcopy(doc)
         return None
+
+    def update_one(
+        self, query: dict[str, Any], update: dict[str, Any]
+    ) -> SimpleNamespace:
+        """Updates the first matching document in place (supports `$set`)."""
+        for idx, doc in enumerate(self.docs):
+            if _matches_filter(doc, query):
+                updated = copy.deepcopy(doc)
+                set_fields = update.get("$set")
+                if isinstance(set_fields, dict):
+                    for key, val in set_fields.items():
+                        updated[key] = copy.deepcopy(val)
+                self.docs[idx] = updated
+                return SimpleNamespace(matched_count=1, modified_count=1)
+        return SimpleNamespace(matched_count=0, modified_count=0)
 
     def delete_many(self, query: dict[str, Any]) -> SimpleNamespace:
         """Deletes all documents matching query and returns the deleted_count."""
@@ -144,8 +187,16 @@ class TestBaselineSingletonRetention(unittest.TestCase):
                 "professionalId": "prof-42",
                 "metadata.targetLanguage": "fr",
                 "$or": [
-                    {"metadata.templateUsed": "master_cv"},
-                    {"metadata.targetRole": "Master CV"},
+                    {"metadata.templateUsed": {"$regex": "^master_cv(?:_|$)"}},
+                    {
+                        "metadata.targetRole": {
+                            "$in": [
+                                "Master CV",
+                                "master-cv",
+                                "master-curriculum-vitae",
+                            ]
+                        }
+                    },
                 ],
             },
         )
@@ -155,7 +206,7 @@ class TestBaselineSingletonRetention(unittest.TestCase):
                 professional_id="prof-42",
                 target_language="pt-br",
                 template_used="generalist_online_resume",
-                target_role="generalist-software-engineer",
+                target_role="generalist-online-resume",
             )
         )
         self.assertEqual(
@@ -164,8 +215,20 @@ class TestBaselineSingletonRetention(unittest.TestCase):
                 "professionalId": "prof-42",
                 "metadata.targetLanguage": "pt-br",
                 "$or": [
-                    {"metadata.templateUsed": "generalist_online_resume"},
-                    {"metadata.targetRole": "Generalist Online Resume"},
+                    {
+                        "metadata.templateUsed": {
+                            "$regex": "^generalist_online_resume(?:_|$)"
+                        }
+                    },
+                    {
+                        "metadata.targetRole": {
+                            "$in": [
+                                "Generalist Online Resume",
+                                "generalist-online-resume",
+                                "generalist-software-engineer",
+                            ]
+                        }
+                    },
                 ],
             },
         )
@@ -502,6 +565,140 @@ class TestBaselineSingletonRetention(unittest.TestCase):
         self.assertEqual(len(docs), 2)
         self.assertEqual(docs[0]["metadata"]["targetCompany"], "NewerCorp")
         self.assertIn("rawLatexCode", docs[0]["finalOutput"])
+
+    def test_baseline_replaces_objectid_and_versioned_legacy_templates(self) -> None:
+        """
+        Verify saving a baseline with a string 24-hex professionalId normalizes it to
+        ObjectId and supersedes legacy ObjectId + `_2026` templateUsed documents.
+        """
+        prof_hex = "6a997dee4142bcbd49a90bc4"
+        prof_oid = ObjectId(prof_hex)
+        self.assertEqual(normalize_professional_id(prof_hex), prof_oid)
+
+        self.fake_db.resumes.insert_one(
+            {
+                "professionalId": prof_oid,
+                "metadata": {
+                    "targetLanguage": "en",
+                    "targetRole": "Generalist Online Resume",
+                    "templateUsed": "generalist_online_resume_2026",
+                },
+                "finalOutput": {"pdfUrl": "https://cdn.example/legacy-gen-en.pdf"},
+            }
+        )
+        self.fake_db.resumes.insert_one(
+            {
+                "professionalId": prof_oid,
+                "metadata": {
+                    "targetLanguage": "en",
+                    "targetRole": "Master CV",
+                    "templateUsed": "master_cv_2026",
+                },
+                "finalOutput": {"pdfUrl": "https://cdn.example/legacy-master-en.pdf"},
+            }
+        )
+
+        cleaned_urls: list[str] = []
+        client = DatabaseClient(
+            db=self.fake_db, cloudinary_cleanup=cleaned_urls.append
+        )
+        client.save_resume(
+            _make_resume(
+                professional_id=prof_hex,
+                target_language="en",
+                template_used="generalist_online_resume",
+                target_role="Generalist Online Resume",
+                pdf_url="https://cdn.example/new-gen-en.pdf",
+            )
+        )
+
+        self.assertEqual(cleaned_urls, ["https://cdn.example/legacy-gen-en.pdf"])
+        self.assertEqual(len(self.fake_db.resumes.docs), 2)
+        gen_docs = [
+            doc
+            for doc in self.fake_db.resumes.docs
+            if doc["metadata"]["templateUsed"] == "generalist_online_resume"
+        ]
+        self.assertEqual(len(gen_docs), 1)
+        self.assertEqual(gen_docs[0]["professionalId"], prof_oid)
+
+    def test_resaving_same_pdf_url_updates_in_place_without_duplicates(self) -> None:
+        """
+        Verify saving the same `(professionalId, pdfUrl)` twice updates the existing
+        MongoDB record in place for resumes, cover letters, and baselines (without
+        deleting the active Cloudinary PDF).
+        """
+        prof_hex = "6a997dee4142bcbd49a90bc4"
+        cleaned_urls: list[str] = []
+        client = DatabaseClient(
+            db=self.fake_db, cloudinary_cleanup=cleaned_urls.append
+        )
+
+        # Targeted resume saved via Save & Publish, then re-saved via Save Both
+        first_id = client.save_resume(
+            _make_resume(
+                professional_id=prof_hex,
+                target_language="en",
+                template_used="targeted_resume",
+                target_role="quant-analyst",
+                pdf_url="https://cdn.example/jpm-resume.pdf",
+            )
+        )
+        second_id = client.save_resume(
+            _make_resume(
+                professional_id=prof_hex,
+                target_language="en",
+                template_used="targeted_resume",
+                target_role="quant-analyst",
+                pdf_url="https://cdn.example/jpm-resume.pdf",
+            )
+        )
+        self.assertEqual(first_id, second_id)
+        self.assertEqual(len(self.fake_db.resumes.docs), 1)
+
+        # Cover letter deduplication
+        cl_id_1 = client.save_cover_letter(
+            _make_resume(
+                professional_id=prof_hex,
+                target_language="en",
+                template_used="targeted_resume",
+                target_role="quant-analyst",
+                pdf_url="https://cdn.example/jpm-cl.pdf",
+            )
+        )
+        cl_id_2 = client.save_cover_letter(
+            _make_resume(
+                professional_id=prof_hex,
+                target_language="en",
+                template_used="targeted_resume",
+                target_role="quant-analyst",
+                pdf_url="https://cdn.example/jpm-cl.pdf",
+            )
+        )
+        self.assertEqual(cl_id_1, cl_id_2)
+        self.assertEqual(len(self.fake_db.coverLetters.docs), 1)
+
+        # Re-saving baseline with the SAME URL must never delete the active URL
+        base_id_1 = client.save_resume(
+            _make_resume(
+                professional_id=prof_hex,
+                target_language="en",
+                template_used="generalist_online_resume",
+                target_role="Generalist Online Resume",
+                pdf_url="https://cdn.example/gen-en.pdf",
+            )
+        )
+        base_id_2 = client.save_resume(
+            _make_resume(
+                professional_id=prof_hex,
+                target_language="en",
+                template_used="generalist_online_resume",
+                target_role="Generalist Online Resume",
+                pdf_url="https://cdn.example/gen-en.pdf",
+            )
+        )
+        self.assertEqual(base_id_1, base_id_2)
+        self.assertEqual(cleaned_urls, [])
 
 
 if __name__ == "__main__":

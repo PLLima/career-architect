@@ -341,6 +341,104 @@ class TestCloudinaryClient(unittest.TestCase):
                 )
             )
 
+    def test_cleanup_superseded_baseline_assets_removes_raw_and_legacy_image_only_for_tier(
+        self,
+    ) -> None:
+        """
+        Verify folder cleanup deletes older raw and legacy image-type baselines for the
+        active tier while keeping the newly uploaded asset, other tier, and targeted resumes.
+        """
+        destroyed: list[tuple[str, str]] = []
+        new_gen_id = (
+            "portfolio/resumes/en/"
+            "2026-12-13_generalist-online-resume_none_none_en_resume.pdf"
+        )
+        old_gen_raw_id = (
+            "portfolio/resumes/en/"
+            "2026-12-13_17-11-14_generalist-software-engineer_none_france_en_resume.pdf"
+        )
+        old_gen_img_id = "2026-12-07_19-49-03_generalist-online-resume_none_none_en_resume"
+        master_img_id = "2026-12-07_19-49-00_master-cv_none_none_en_resume"
+        targeted_id = (
+            "portfolio/resumes/en/"
+            "2026-12-13_quant-analyst_jpmorganchase_france_en_resume.pdf"
+        )
+
+        def _handler(request: httpx.Request) -> httpx.Response:
+            url = str(request.url)
+            if "/resources/by_asset_folder" in url:
+                return httpx.Response(
+                    200,
+                    json={
+                        "resources": [
+                            {
+                                "public_id": new_gen_id,
+                                "display_name": "new-generalist-en",
+                                "resource_type": "raw",
+                            },
+                            {
+                                "public_id": old_gen_raw_id,
+                                "display_name": "old-generalist-software-engineer",
+                                "resource_type": "raw",
+                            },
+                            {
+                                "public_id": old_gen_img_id,
+                                "display_name": old_gen_img_id,
+                                "resource_type": "image",
+                            },
+                            {
+                                "public_id": master_img_id,
+                                "display_name": master_img_id,
+                                "resource_type": "image",
+                            },
+                            {
+                                "public_id": targeted_id,
+                                "display_name": "quant-analyst-jpm",
+                                "resource_type": "raw",
+                            },
+                        ]
+                    },
+                )
+            if url.endswith(("/raw/destroy", "/image/destroy")):
+                res_type = "image" if "/image/destroy" in url else "raw"
+                body_text = request.content.decode("utf-8", errors="replace")
+                pub_id = ""
+                for part in body_text.split("&"):
+                    if part.startswith("public_id="):
+                        pub_id = httpx.URL(f"http://x?{part}").params["public_id"]
+                destroyed.append((res_type, pub_id))
+                return httpx.Response(200, json={"result": "ok"})
+            return httpx.Response(404)
+
+        creds = CloudinaryCredentials("demo", "key123", "secret456")
+        with httpx.Client(transport=httpx.MockTransport(_handler)) as mock_http:
+            client = CloudinaryClient(credentials=creds, http_client=mock_http)
+            deleted = client.cleanup_superseded_baseline_assets(
+                language="en",
+                strategy="generalist_online_resume",
+                keep_public_id=new_gen_id,
+            )
+
+        self.assertEqual(
+            destroyed,
+            [
+                ("raw", old_gen_raw_id),
+                ("image", old_gen_img_id),
+            ],
+        )
+        self.assertEqual(len(deleted), 2)
+        # Non-baseline strategies must be no-ops
+        with httpx.Client(transport=httpx.MockTransport(_handler)) as mock_http:
+            client = CloudinaryClient(credentials=creds, http_client=mock_http)
+            self.assertEqual(
+                client.cleanup_superseded_baseline_assets(
+                    language="en",
+                    strategy="targeted_resume",
+                    keep_public_id="portfolio/resumes/en/any.pdf",
+                ),
+                [],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

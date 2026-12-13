@@ -28,8 +28,8 @@ from src.utils.pii_shield import PIIShield
 
 _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
     "networking_resume": "general-tech-in-person-networking",
-    "master_cv": "master-curriculum-vitae",
-    "generalist_online_resume": "generalist-software-engineer",
+    "master_cv": "master-cv",
+    "generalist_online_resume": "generalist-online-resume",
 }
 
 

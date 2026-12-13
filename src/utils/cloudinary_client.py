@@ -23,6 +23,14 @@ logger = logging.getLogger(__name__)
 _VERSION_SEGMENT_RE = re.compile(r"(/(?:raw|image)/upload)/v\d+/")
 _ASSET_AFTER_UPLOAD_RE = re.compile(r"/(raw|image)/upload/(?:v\d+/)?(.+)$")
 
+_BASELINE_ASSET_TOKENS: dict[str, tuple[str, ...]] = {
+    "master_cv": ("_master-cv_", "_master-curriculum-vitae_"),
+    "generalist_online_resume": (
+        "_generalist-online-resume_",
+        "_generalist-software-engineer_",
+    ),
+}
+
 
 @dataclass(frozen=True)
 class CloudinaryLatexAssetSpec:
@@ -435,17 +443,8 @@ class CloudinaryClient:
             bytes_uploaded=int(raw_bytes) if isinstance(raw_bytes, int) else None,
         )
 
-    def delete_document_by_url(self, asset_url: str) -> bool:
-        """
-        Delete a superseded PDF asset from Cloudinary given its delivery URL
-        (supports both `/raw/upload/` and legacy `/image/upload/` URLs).
-        Returns True if deleted, or False if the URL is not a Cloudinary asset.
-        """
-        asset_info = extract_asset_info_from_url(asset_url)
-        if asset_info is None:
-            return False
-
-        resource_type, public_id = asset_info
+    def _destroy_asset(self, *, resource_type: str, public_id: str) -> bool:
+        """Execute a signed Cloudinary destroy call with CDN cache invalidation."""
         creds = self._require_credentials()
         timestamp = str(int(time.time()))
         signed_params = {
@@ -454,7 +453,6 @@ class CloudinaryClient:
             "timestamp": timestamp,
         }
         signature = sign_cloudinary_params(signed_params, creds.api_secret)
-
         endpoint = (
             f"https://api.cloudinary.com/v1_1/{creds.cloud_name}"
             f"/{resource_type}/destroy"
@@ -466,6 +464,78 @@ class CloudinaryClient:
         }
         payload = self._post(endpoint, data=form_data)
         return payload.get("result") == "ok"
+
+    def delete_document_by_url(self, asset_url: str) -> bool:
+        """
+        Delete a superseded PDF asset from Cloudinary given its delivery URL
+        (supports both `/raw/upload/` and legacy `/image/upload/` URLs).
+        Returns True if deleted, or False if the URL is not a Cloudinary asset.
+        """
+        asset_info = extract_asset_info_from_url(asset_url)
+        if asset_info is None:
+            return False
+
+        resource_type, public_id = asset_info
+        return self._destroy_asset(resource_type=resource_type, public_id=public_id)
+
+    def cleanup_superseded_baseline_assets(
+        self,
+        *,
+        language: str,
+        strategy: str,
+        keep_public_id: str,
+    ) -> list[str]:
+        """
+        Scan the Cloudinary Dynamic Folder `portfolio/resumes/{language}` and destroy
+        superseded baseline PDFs (both `raw` and legacy `image` uploads) matching the
+        active tier (`master_cv` or `generalist_online_resume`), while preserving
+        `keep_public_id`, the other baseline tier, and all targeted/networking resumes.
+        """
+        tokens = _BASELINE_ASSET_TOKENS.get(strategy)
+        if tokens is None or not self.is_configured():
+            return []
+
+        creds = self._require_credentials()
+        folder = build_cloudinary_asset_folder(
+            document_type="resume",
+            language=language,
+            root_folder=self.root_folder,
+        )
+        endpoint = (
+            f"https://api.cloudinary.com/v1_1/{creds.cloud_name}"
+            "/resources/by_asset_folder"
+        )
+        response = self._get(
+            endpoint,
+            params={"asset_folder": folder, "max_results": 100},
+            auth=(creds.api_key, creds.api_secret),
+        )
+        if response.status_code != 200:
+            return []
+
+        payload = response.json()
+        resources = payload.get("resources") if isinstance(payload, dict) else None
+        if not isinstance(resources, list):
+            return []
+
+        deleted: list[str] = []
+        keep_norm = keep_public_id.strip()
+        for item in resources:
+            if not isinstance(item, dict):
+                continue
+            res_public_id = str(item.get("public_id") or "").strip()
+            if not res_public_id or res_public_id == keep_norm:
+                continue
+            res_display = str(item.get("display_name") or "").strip().lower()
+            haystack = f"{res_public_id.lower()} {res_display}"
+            if not any(token in haystack for token in tokens):
+                continue
+            res_type = str(item.get("resource_type") or "raw").strip().lower()
+            if res_type not in {"raw", "image"}:
+                res_type = "raw"
+            if self._destroy_asset(resource_type=res_type, public_id=res_public_id):
+                deleted.append(res_public_id)
+        return deleted
 
     def _get(
         self,

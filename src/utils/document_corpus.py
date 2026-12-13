@@ -45,12 +45,20 @@ _ANGLO_MARKET_COUNTRIES: frozenset[str] = frozenset(
 _BASELINE_TEMPLATES: frozenset[str] = frozenset(
     {
         "master_cv",
+        "master_cv_2026",
         "generalist_online_resume",
         "generalist_online_resume_2026",
     }
 )
 _BASELINE_ROLES: frozenset[str] = frozenset(
-    {"master cv", "generalist online resume", "master-curriculum-vitae"}
+    {
+        "master cv",
+        "master-cv",
+        "master-curriculum-vitae",
+        "generalist online resume",
+        "generalist-online-resume",
+        "generalist-software-engineer",
+    }
 )
 _PLACEHOLDER_VALUES: frozenset[str] = frozenset(
     {"", "none", "unknown", "unknown-company", "unknown-country", "portfolio"}

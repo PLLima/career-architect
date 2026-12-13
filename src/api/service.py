@@ -291,6 +291,7 @@ class DocumentStudioService:
             job_description=req.job_description,
             event_name=req.event_name,
             event_urls=req.event_urls,
+            strategy=req.strategy,
         )
         resolution = self._resolve_company_strategy(
             provider=active_provider,
@@ -334,6 +335,7 @@ class DocumentStudioService:
             job_description=req.job_description,
             event_name=req.event_name,
             event_urls=req.event_urls,
+            strategy=req.strategy,
         )
         raw_resolution = self._resolve_company_strategy(
             provider=active_provider,
@@ -793,6 +795,7 @@ class DocumentStudioService:
                 job_description=req.job_description,
                 event_name=req.event_name,
                 event_urls=req.event_urls,
+                strategy=req.strategy,
             )
             if enriched_jd != req.job_description:
                 req = req.model_copy(update={"job_description": enriched_jd})

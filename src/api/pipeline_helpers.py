@@ -310,12 +310,14 @@ def enrich_networking_context(
     job_description: str,
     event_name: str = "",
     event_urls: list[str] | None = None,
+    strategy: str = "auto",
 ) -> str:
     """Enrich job description with optional Networking Handout event/URL context."""
     return assemble_networking_job_description(
         base_jd=job_description,
         event_name=event_name,
         event_urls=event_urls or (),
+        extract_embedded_urls=strategy == "networking_resume",
     )
 
 

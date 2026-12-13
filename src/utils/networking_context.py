@@ -34,6 +34,8 @@ _USER_AGENT = (
 )
 _WHITESPACE_RE = re.compile(r"[ \t]+")
 _BLANK_LINES_RE = re.compile(r"\n{3,}")
+_EMBEDDED_URL_RE = re.compile(r"(?:https?://|www\.)[^\s<>'\"()]+", re.IGNORECASE)
+_TRAILING_URL_PUNCT = ".,;:!?)>]}\"'"
 
 
 class _ReadableTextExtractor(HTMLParser):
@@ -187,6 +189,24 @@ def _is_public_ip(raw_ip: str) -> bool:
     )
 
 
+def _validate_url_syntax(url: str) -> tuple[str | None, str]:
+    """Validate URL characters, scheme, credentials, and return normalized hostname."""
+    cleaned = (url or "").strip()
+    if not cleaned or any(ch in cleaned for ch in ("\r", "\n", "\0")):
+        return (None, "URL is empty or contains invalid characters.")
+
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"}:
+        return (None, "Only http:// and https:// URLs are allowed.")
+    if parsed.username or parsed.password:
+        return (None, "URLs containing embedded credentials are not allowed.")
+
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host == "localhost" or host.endswith(_BLOCKED_HOST_SUFFIXES):
+        return (None, "Local or internal hostnames are not allowed.")
+    return (host, "")
+
+
 def is_safe_public_url(
     url: str,
     *,
@@ -196,21 +216,10 @@ def is_safe_public_url(
     Validate that a user-supplied URL uses HTTP(S) and resolves strictly to public
     routable IP addresses (preventing SSRF against localhost or LAN services).
     """
-    cleaned = (url or "").strip()
-    if not cleaned or any(ch in cleaned for ch in ("\r", "\n", "\0")):
-        return (False, "URL is empty or contains invalid characters.")
+    host, syntax_error = _validate_url_syntax(url)
+    if host is None:
+        return (False, syntax_error)
 
-    parsed = urlparse(cleaned)
-    if parsed.scheme not in {"http", "https"}:
-        return (False, "Only http:// and https:// URLs are allowed.")
-    if parsed.username or parsed.password:
-        return (False, "URLs containing embedded credentials are not allowed.")
-
-    host = (parsed.hostname or "").strip().lower()
-    if not host or host == "localhost" or host.endswith(_BLOCKED_HOST_SUFFIXES):
-        return (False, "Local or internal hostnames are not allowed.")
-
-    # Direct IP literal check before DNS
     try:
         ipaddress.ip_address(host)
         return (
@@ -232,6 +241,21 @@ def is_safe_public_url(
     if not all(_is_public_ip(ip) for ip in resolved):
         return (False, f"Hostname '{host}' resolved to a non-public IP address.")
     return (True, "")
+
+
+def extract_urls_from_text(text: str) -> list[str]:
+    """
+    Extract explicit `http://`, `https://`, and `www.` URLs embedded inside
+    freeform networking notes or context text without matching tech tokens or
+    filenames (e.g. `Node.js`, `brochure.pdf`).
+    """
+    if not text:
+        return []
+    raw_matches = [
+        match.group(0).rstrip(_TRAILING_URL_PUNCT)
+        for match in _EMBEDDED_URL_RE.finditer(text)
+    ]
+    return normalize_event_urls(raw_matches)
 
 
 def normalize_event_urls(urls: Sequence[str]) -> list[str]:
@@ -326,15 +350,20 @@ def assemble_networking_job_description(
     base_jd: str,
     event_name: str = "",
     event_urls: Sequence[str] = (),
+    extract_embedded_urls: bool = False,
     http_client: httpx.Client | None = None,
     resolve_ips: Callable[[str], list[str]] | None = None,
 ) -> str:
     """
-    Combine optional event name, safely fetched public event/company URL excerpts,
+    Combine optional event name, safely fetched public event/company URL excerpts
+    (from explicit `event_urls` and, when enabled, URLs pasted inside `base_jd`),
     and user notes into a structured context string for research and Stage 1.
     """
     cleaned_event = (event_name or "").strip()
-    cleaned_urls = normalize_event_urls(event_urls)
+    combined_urls: list[str] = list(event_urls)
+    if extract_embedded_urls and base_jd:
+        combined_urls.extend(extract_urls_from_text(base_jd))
+    cleaned_urls = normalize_event_urls(combined_urls)
     cleaned_jd = (base_jd or "").strip()
 
     if not cleaned_event and not cleaned_urls:

@@ -16,6 +16,7 @@ from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.networking_context import (
     assemble_networking_job_description,
     extract_text_from_uploaded_file,
+    extract_urls_from_text,
     fetch_event_urls_context,
     html_to_readable_text,
     is_safe_public_url,
@@ -122,6 +123,31 @@ class TestNetworkingContext(unittest.TestCase):
             self.assertIn("Forum CentraleSupélec 2026", assembled)
             self.assertIn("Quant Researcher Intern", assembled)
             self.assertIn("Focus on low-latency C++.", assembled)
+
+            # Embedded URL extraction from unified context box (no separate event_urls)
+            assembled_embedded = assemble_networking_job_description(
+                base_jd=(
+                    "Meet booth B12 (https://forum.example.com/squarepoint). "
+                    "Stack uses Node.js and brochure.pdf."
+                ),
+                extract_embedded_urls=True,
+                http_client=mock_http,
+                resolve_ips=lambda _host: ["93.184.216.34"],
+            )
+            self.assertIn("[Networking Event Context]", assembled_embedded)
+            self.assertIn("Quant Researcher Intern", assembled_embedded)
+            self.assertNotIn("Node.js,", assembled_embedded)
+
+        self.assertEqual(
+            extract_urls_from_text(
+                "See https://careers.example.com/jobs, www.forum-cs.fr/booth. "
+                "Ignore Node.js and brochure.pdf."
+            ),
+            [
+                "https://careers.example.com/jobs",
+                "https://www.forum-cs.fr/booth",
+            ],
+        )
 
         self.assertEqual(
             html_to_readable_text("<p>Hello</p><script>x</script><p>World</p>"),

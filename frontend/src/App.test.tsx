@@ -163,6 +163,7 @@ describe('App Studio Workspace', () => {
       ).toBeInTheDocument();
     });
     expect(screen.getByTestId('studio-brand-icon')).toBeInTheDocument();
+    expect(screen.getByTestId('app-version-badge')).toHaveTextContent(/^v1\.0\.0$/);
     // Empty Reasoner blueprint card stays hidden until actual output exists
     expect(screen.getByTestId('blueprint-empty-state')).toBeInTheDocument();
     expect(

@@ -187,9 +187,17 @@ export function StudioHeader({
       <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
         <StudioBrandIcon />
         <div className="min-w-0">
-          <h1 className="cursor-text select-text truncate text-sm font-semibold tracking-tight text-text-primary">
-            Resume &amp; Cover Letter Architect
-          </h1>
+          <div className="flex items-center gap-1.5">
+            <h1 className="cursor-text select-text truncate text-sm font-semibold tracking-tight text-text-primary">
+              Resume &amp; Cover Letter Architect
+            </h1>
+            <span
+              data-testid="app-version-badge"
+              className="hidden cursor-text select-text rounded-full border border-border-subtle bg-surface-elevated px-1.5 py-0.2 font-mono text-[10px] font-medium text-text-muted sm:inline-flex"
+            >
+              v{__APP_VERSION__}
+            </span>
+          </div>
           <p className="hidden cursor-text select-text truncate text-[11px] text-text-muted sm:block">
             {provider === 'gemini'
               ? 'Career Document Studio • Cloud Mode'

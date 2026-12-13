@@ -157,8 +157,8 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
     studio = service if service is not None else DocumentStudioService()
 
     api = FastAPI(
-        title="AI Resume & Cover Letter Architect API",
-        version="0.1.0",
+        title="Career Architect API",
+        version="1.0.0",
         description=(
             "Local FastAPI backend providing two-stage LLM generation, LaTeX "
             "compilation diagnostics, PDF preview streaming, and MongoDB/Cloudinary persistence."

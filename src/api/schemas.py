@@ -63,6 +63,8 @@ class ResolveStrategyRequest(BaseModel):
     country: str = "unknown-country"
     language: str = Field(default="auto", min_length=2, max_length=16)
     job_description: str = ""
+    event_name: str = ""
+    event_urls: list[str] = Field(default_factory=list, max_length=5)
     strategy: RequestedStrategyType = "auto"
     provider: LLMProviderType | None = None
 
@@ -120,6 +122,8 @@ class GenerateRequest(BaseModel):
     country: str = "unknown-country"
     profile_photo: ProfilePhotoType | None = None
     job_description: str = ""
+    event_name: str = ""
+    event_urls: list[str] = Field(default_factory=list, max_length=5)
     professional_id: str | None = None
     provider: LLMProviderType | None = None
 
@@ -250,6 +254,21 @@ class ExtractJdImageResponse(BaseModel):
     content_type: str = "job_posting"
 
 
+class ExtractFileRequest(BaseModel):
+    """Base64-encoded `.pdf`, `.txt`, or `.md` file for server-side text extraction."""
+
+    filename: str = Field(..., min_length=1, max_length=255)
+    content_base64: str = Field(..., min_length=1)
+
+
+class ExtractFileResponse(BaseModel):
+    """Extracted plain UTF-8 text returned from an uploaded PDF or text document."""
+
+    filename: str
+    text: str
+    char_count: int
+
+
 class ClarificationQuestionSchema(BaseModel):
     """Single optional pre-generation clarification prompt for the candidate."""
 
@@ -271,6 +290,8 @@ class ClarificationCheckRequest(BaseModel):
     company: str = ""
     country: str = ""
     job_description: str = ""
+    event_name: str = ""
+    event_urls: list[str] = Field(default_factory=list, max_length=5)
     professional_id: str | None = None
 
 

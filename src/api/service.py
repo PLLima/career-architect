@@ -25,6 +25,7 @@ from src.api.pipeline_helpers import (
     build_stream_context,
     cleanup_superseded_baseline_in_cloudinary,
     compile_with_auto_repair,
+    enrich_networking_context,
     format_sse_event,
     format_verified_header_block,
     load_historical_corpus,
@@ -180,11 +181,7 @@ class DocumentStudioService:
         document_type: DocumentType,
     ) -> tuple[PIIShield, str, dict[str, Any] | None]:
         """Load sanitized candidate data once for Stage 2 PII shield, header, and page cap."""
-        try:
-            raw_data = self._db_factory().get_professional_data()
-        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-            logger.debug("Skipping DB Stage 2 header lookup: %s", exc)
-            return (PIIShield(), "", None)
+        raw_data = self.get_professional_snapshot()
         if not raw_data:
             return (PIIShield(), "", None)
         sanitized = sanitize_professional_data(
@@ -203,13 +200,11 @@ class DocumentStudioService:
     ) -> PIIShield:
         if provider != "gemini":
             return PIIShield()
-        data = professional_data
-        if data is None:
-            try:
-                data = self._db_factory().get_professional_data()
-            except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-                logger.debug("Skipping DB PII shield lookup: %s", exc)
-                data = None
+        data = (
+            professional_data
+            if professional_data is not None
+            else self.get_professional_snapshot()
+        )
         return PIIShield.from_professional_data(data)
 
     def _resolve_company_strategy(
@@ -223,17 +218,12 @@ class DocumentStudioService:
         requested_strategy: str,
         language: str,
     ) -> StrategyResolution:
-        gemini_research = self._integrations.gemini_research
-        if provider == "gemini" and gemini_research is not None:
-            return gemini_research.resolve_strategy(
-                company=company,
-                role=role,
-                country=country,
-                job_description=job_description,
-                requested_strategy=requested_strategy,
-                language=language,
-            )
-        return self._integrations.company_research.resolve_strategy(
+        client = (
+            self._integrations.gemini_research
+            if provider == "gemini" and self._integrations.gemini_research is not None
+            else self._integrations.company_research
+        )
+        return client.resolve_strategy(
             company=company,
             role=role,
             country=country,
@@ -297,12 +287,17 @@ class DocumentStudioService:
     ) -> StrategyResolutionSchema:
         """Resolve strategy tier, language, and standard via web research + corpus calibration."""
         active_provider = Config.resolve_provider(req.provider)
+        enriched_jd = enrich_networking_context(
+            job_description=req.job_description,
+            event_name=req.event_name,
+            event_urls=req.event_urls,
+        )
         resolution = self._resolve_company_strategy(
             provider=active_provider,
             company=req.company,
             role=req.role,
             country=req.country,
-            job_description=req.job_description,
+            job_description=enriched_jd,
             requested_strategy=req.strategy,
             language=req.language,
         )
@@ -313,7 +308,7 @@ class DocumentStudioService:
                 company=req.company,
                 role=req.role,
                 country=req.country,
-                job_description=req.job_description,
+                job_description=enriched_jd,
                 requested_language=req.language,
             ),
             corpus,
@@ -335,12 +330,17 @@ class DocumentStudioService:
                 "No professional data found in MongoDB."
             )
 
+        enriched_jd = enrich_networking_context(
+            job_description=req.job_description,
+            event_name=req.event_name,
+            event_urls=req.event_urls,
+        )
         raw_resolution = self._resolve_company_strategy(
             provider=active_provider,
             company=req.company,
             role=req.role or "",
             country=req.country,
-            job_description=req.job_description,
+            job_description=enriched_jd,
             requested_strategy=req.strategy,
             language=req.language,
         )
@@ -350,7 +350,7 @@ class DocumentStudioService:
             company=req.company,
             role=req.role or "",
             country=req.country,
-            job_description=req.job_description,
+            job_description=enriched_jd,
             requested_language=req.language,
         )
         resolution = calibrate_resolution_with_corpus(raw_resolution, query, corpus)
@@ -372,7 +372,7 @@ class DocumentStudioService:
             resolved_role,
             safe_company,
             safe_country,
-            req.job_description,
+            enriched_jd,
             strategy_context=(
                 f"{strategy_context}\n\n{exemplar_block}"
                 if exemplar_block
@@ -789,6 +789,13 @@ class DocumentStudioService:
     def _iter_full_pipeline_events(self, req: GenerateRequest) -> Iterator[str]:
         try:
             active_provider = Config.resolve_provider(req.provider)
+            enriched_jd = enrich_networking_context(
+                job_description=req.job_description,
+                event_name=req.event_name,
+                event_urls=req.event_urls,
+            )
+            if enriched_jd != req.job_description:
+                req = req.model_copy(update={"job_description": enriched_jd})
             yield format_sse_event(
                 "status",
                 {

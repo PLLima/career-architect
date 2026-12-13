@@ -44,6 +44,7 @@ from src.utils.document_corpus import HistoricalCorpus
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
 from src.utils.jd_image_extractor import is_tesseract_available
+from src.utils.networking_context import assemble_networking_job_description
 from src.utils.pdf_compiler import (
     CompileResult,
     LatexDiagnostic,
@@ -302,6 +303,20 @@ def resolve_role(role: str | None, strategy: str) -> str:
     if role and role.strip():
         return role.strip()
     return _DEFAULT_ROLE_BY_STRATEGY.get(strategy, "software-engineer-embedded-linux")
+
+
+def enrich_networking_context(
+    *,
+    job_description: str,
+    event_name: str = "",
+    event_urls: list[str] | None = None,
+) -> str:
+    """Enrich job description with optional Networking Handout event/URL context."""
+    return assemble_networking_job_description(
+        base_jd=job_description,
+        event_name=event_name,
+        event_urls=event_urls or (),
+    )
 
 
 def build_job_description(

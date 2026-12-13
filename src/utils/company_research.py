@@ -772,14 +772,39 @@ class CompanyResearchClient:
         return self._query_duckduckgo_lite(" ".join(query_parts))
 
     def fetch_engineering_focus(
-        self, company: str, role: str = ""
+        self,
+        company: str,
+        role: str = "",
+        *,
+        is_networking: bool = False,
+        country: str = "",
     ) -> tuple[str, list[str]]:
-        """Query DuckDuckGo Lite for concrete employer products, engineering stack, and news."""
+        """Query DuckDuckGo Lite for concrete employer products, stack, or open networking roles."""
         cleaned = company.strip()
         if cleaned.lower() in _PLACEHOLDER_COMPANIES:
             return ("", [])
-        role_hint = role.strip() or "engineering"
-        query_text = f"{cleaned} {role_hint} products technology"
+        cleaned_role = role.strip()
+        if is_networking and cleaned_role.lower() in {
+            "",
+            "general-tech-in-person-networking",
+        }:
+            loc = (
+                country.strip()
+                if country.strip().lower() not in {"", "unknown-country", "none"}
+                else ""
+            )
+            query_text = " ".join(
+                part
+                for part in (
+                    cleaned,
+                    loc,
+                    "internships graduate software engineering careers",
+                )
+                if part
+            )
+        else:
+            role_hint = cleaned_role or "engineering"
+            query_text = f"{cleaned} {role_hint} products technology"
         return self._query_duckduckgo_lite(query_text, max_chars=450)
 
     def resolve_strategy(
@@ -829,7 +854,12 @@ class CompanyResearchClient:
             )
 
         company_summary, profile_sources = self.fetch_company_context(company, country)
-        engineering_focus, eng_sources = self.fetch_engineering_focus(company, role)
+        engineering_focus, eng_sources = self.fetch_engineering_focus(
+            company,
+            role,
+            is_networking=resolved_strategy == "networking_resume",
+            country=country,
+        )
         if engineering_focus and engineering_focus == company_summary:
             engineering_focus = ""
 

@@ -348,9 +348,12 @@ describe('App Studio Workspace', () => {
     await user.click(
       screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
     );
-    await user.type(screen.getByLabelText(/Job Title/i), 'Embedded Engineer');
-    await user.type(screen.getByLabelText(/Company/i), 'Thales');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    await user.type(
+      screen.getByLabelText(/Target Role Focus/i),
+      'Embedded Engineer',
+    );
+    await user.type(screen.getByLabelText(/^Company/i), 'Thales');
+    await user.type(screen.getByLabelText(/Event Location \/ Country/i), 'France');
 
     // Networking-only handout is enabled with optional focus notes left empty
     expect(
@@ -1896,5 +1899,77 @@ describe('App Studio Workspace', () => {
     const processingCard = await screen.findByTestId('blueprint-processing-state');
     const processingMsg = processingCard.querySelector('p');
     expect(processingMsg).toHaveClass('cursor-text', 'select-text');
+  });
+
+  it('supports Networking Handout with event name, URLs, PDF upload, and blank optional role', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+    const extractFileSpy = vi
+      .spyOn(api, 'extractTextFromFile')
+      .mockResolvedValue({
+        filename: 'forum_brochure.pdf',
+        text: 'Squarepoint Capital booth B12 — recruiting Quant & SWE interns.',
+        char_count: 64,
+      });
+    const streamSpy = vi
+      .spyOn(api, 'streamPipeline')
+      .mockResolvedValue(undefined);
+
+    render(<App api={api} />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
+    );
+    await user.type(
+      screen.getByLabelText(/Event \/ Occasion/i),
+      'Forum CentraleSupélec 2026',
+    );
+    await user.type(screen.getByLabelText(/^Company/i), 'Squarepoint Capital');
+    await user.type(
+      screen.getByLabelText(/Event Location \/ Country/i),
+      'France',
+    );
+    await user.type(
+      screen.getByLabelText(/Event \/ Company URLs/i),
+      'https://squarepoint-capital.com/careers',
+    );
+
+    // Role is optional in Networking Handout mode — Generate is enabled with blank role!
+    const genBtn = screen.getByRole('button', {
+      name: /^Generate Networking Handout$/i,
+    });
+    expect(genBtn).toBeEnabled();
+
+    // Upload a PDF brochure via the file picker
+    const fileInput = screen.getByLabelText(
+      /Import job description file, PDF, or screenshot/i,
+    ) as HTMLInputElement;
+    const pdfFile = new File(['%PDF-1.4 brochure'], 'forum_brochure.pdf', {
+      type: 'application/pdf',
+    });
+    await user.upload(fileInput, pdfFile);
+
+    await waitFor(() => {
+      expect(extractFileSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByLabelText(/Focus \/ Event Notes/i)).toHaveValue(
+      '[PDF: forum_brochure.pdf]\nSquarepoint Capital booth B12 — recruiting Quant & SWE interns.',
+    );
+
+    await user.click(genBtn);
+    await waitFor(() => {
+      expect(streamSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(streamSpy.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        strategy: 'networking_resume',
+        role: null,
+        company: 'Squarepoint Capital',
+        country: 'France',
+        event_name: 'Forum CentraleSupélec 2026',
+        event_urls: ['https://squarepoint-capital.com/careers'],
+      }),
+    );
   });
 });

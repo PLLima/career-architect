@@ -4,6 +4,8 @@ import type {
   ClarificationCheckResponse,
   CompileLatexRequest,
   CompileResponse,
+  ExtractFileRequest,
+  ExtractFileResponse,
   ExtractJdImageRequest,
   ExtractJdImageResponse,
   FixLatexRequest,
@@ -269,6 +271,19 @@ export class StudioApiClient {
       signal,
     });
     return parseJsonResponse<ExtractJdImageResponse>(response);
+  }
+
+  public async extractTextFromFile(
+    payload: ExtractFileRequest,
+    signal?: AbortSignal,
+  ): Promise<ExtractFileResponse> {
+    const response = await this.performFetch('/api/jd/extract-file', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<ExtractFileResponse>(response);
   }
 
   public async generateBlueprint(

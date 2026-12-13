@@ -913,6 +913,38 @@ class TestDocumentStudioAPI(unittest.TestCase):
             missing_bin = self.client.get(f"/api/artifacts/{artifact_id}/pages/1.png")
         self.assertEqual(missing_bin.status_code, 501)
 
+    def test_extract_file_endpoint_and_networking_event_context_injection(self) -> None:
+        """Verify POST /api/jd/extract-file and event_name enrichment on blueprint runs."""
+        md_b64 = "SGVsbG8gRm9ydW0gQ2VudHJhbGVTdXBlbGVj"  # "Hello Forum CentraleSupelec"
+        ok_resp = self.client.post(
+            "/api/jd/extract-file",
+            json={"filename": "forum_notes.md", "content_base64": md_b64},
+        )
+        self.assertEqual(ok_resp.status_code, 200)
+        self.assertEqual(ok_resp.json()["text"], "Hello Forum CentraleSupelec")
+        self.assertEqual(ok_resp.json()["char_count"], len("Hello Forum CentraleSupelec"))
+
+        bad_resp = self.client.post(
+            "/api/jd/extract-file",
+            json={"filename": "payload.exe", "content_base64": md_b64},
+        )
+        self.assertEqual(bad_resp.status_code, 400)
+
+        bp_resp = self.client.post(
+            "/api/pipeline/blueprint",
+            json={
+                "document_type": "resume",
+                "language": "auto",
+                "strategy": "networking_resume",
+                "company": "Squarepoint Capital",
+                "country": "France",
+                "event_name": "Forum CentraleSupélec 2026",
+                "job_description": "",
+            },
+        )
+        self.assertEqual(bp_resp.status_code, 200)
+        self.assertIn("Forum CentraleSupélec 2026", bp_resp.json()["job_description_used"])
+
 
 if __name__ == "__main__":
     unittest.main()

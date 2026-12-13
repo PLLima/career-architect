@@ -16,6 +16,8 @@ from src.api.schemas import (
     ClarificationQuestionSchema,
     CompileLatexRequest,
     CompileResponse,
+    ExtractFileRequest,
+    ExtractFileResponse,
     ExtractJdImageRequest,
     ExtractJdImageResponse,
     FixLatexRequest,
@@ -34,6 +36,7 @@ from src.api.service import (
     ProfessionalNotFoundError,
 )
 from src.utils.clarification_detector import detect_clarification_questions
+from src.utils.networking_context import extract_text_from_uploaded_file
 from src.utils.pdf_compiler import render_pdf_page_png
 
 logger = logging.getLogger(__name__)
@@ -47,6 +50,68 @@ LOCAL_ALLOWED_ORIGINS: list[str] = [
     "http://tauri.localhost",
     "https://tauri.localhost",
 ]
+
+
+def _register_media_and_save_routes(
+    api: FastAPI, studio: DocumentStudioService
+) -> None:
+    """Register JD extraction, PDF artifact streaming, and persistence routes."""
+
+    @api.post("/api/jd/extract-image", response_model=ExtractJdImageResponse)
+    def extract_jd_image(req: ExtractJdImageRequest) -> ExtractJdImageResponse:
+        try:
+            return studio.extract_jd_from_images(req)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @api.post("/api/jd/extract-file", response_model=ExtractFileResponse)
+    def extract_jd_file(req: ExtractFileRequest) -> ExtractFileResponse:
+        try:
+            text = extract_text_from_uploaded_file(req.filename, req.content_base64)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return ExtractFileResponse(
+            filename=req.filename,
+            text=text,
+            char_count=len(text),
+        )
+
+    @api.get("/api/artifacts/{artifact_id}/pdf")
+    def get_artifact_pdf(artifact_id: str) -> FileResponse:
+        try:
+            pdf_path = studio.get_artifact_pdf_path(artifact_id)
+        except ArtifactNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return FileResponse(path=pdf_path, media_type="application/pdf")
+
+    @api.get("/api/artifacts/{artifact_id}/pages/{page_number}.png")
+    def get_artifact_page_png(
+        artifact_id: str, page_number: int, dpi: int = 150
+    ) -> Response:
+        try:
+            pdf_path = studio.get_artifact_pdf_path(artifact_id)
+        except ArtifactNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        try:
+            png_bytes = render_pdf_page_png(pdf_path, page_number, dpi=dpi)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except (IndexError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=501, detail=str(exc)) from exc
+        return Response(
+            content=png_bytes,
+            media_type="image/png",
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @api.post("/api/documents/save", response_model=SaveDocumentResponse)
+    def save_document(req: SaveDocumentRequest) -> SaveDocumentResponse:
+        try:
+            return studio.save_document(req)
+        except ArtifactNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 def create_app(service: DocumentStudioService | None = None) -> FastAPI:
@@ -124,13 +189,6 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
             ]
         )
 
-    @api.post("/api/jd/extract-image", response_model=ExtractJdImageResponse)
-    def extract_jd_image(req: ExtractJdImageRequest) -> ExtractJdImageResponse:
-        try:
-            return studio.extract_jd_from_images(req)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-
     @api.post("/api/pipeline/blueprint", response_model=BlueprintResponse)
     def generate_blueprint(req: GenerateRequest) -> BlueprintResponse:
         try:
@@ -180,42 +238,7 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @api.get("/api/artifacts/{artifact_id}/pdf")
-    def get_artifact_pdf(artifact_id: str) -> FileResponse:
-        try:
-            pdf_path = studio.get_artifact_pdf_path(artifact_id)
-        except ArtifactNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        return FileResponse(path=pdf_path, media_type="application/pdf")
-
-    @api.get("/api/artifacts/{artifact_id}/pages/{page_number}.png")
-    def get_artifact_page_png(
-        artifact_id: str, page_number: int, dpi: int = 150
-    ) -> Response:
-        try:
-            pdf_path = studio.get_artifact_pdf_path(artifact_id)
-        except ArtifactNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        try:
-            png_bytes = render_pdf_page_png(pdf_path, page_number, dpi=dpi)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except (IndexError, FileNotFoundError) as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except RuntimeError as exc:
-            raise HTTPException(status_code=501, detail=str(exc)) from exc
-        return Response(
-            content=png_bytes,
-            media_type="image/png",
-            headers={"Cache-Control": "no-store"},
-        )
-
-    @api.post("/api/documents/save", response_model=SaveDocumentResponse)
-    def save_document(req: SaveDocumentRequest) -> SaveDocumentResponse:
-        try:
-            return studio.save_document(req)
-        except ArtifactNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+    _register_media_and_save_routes(api, studio)
 
     return api
 

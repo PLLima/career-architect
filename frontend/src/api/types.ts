@@ -78,6 +78,8 @@ export interface ResolveStrategyRequest {
   role: string;
   country: string;
   job_description?: string;
+  event_name?: string;
+  event_urls?: string[];
   strategy?: RequestedStrategyType;
   language?: RequestedLanguageCode;
   provider?: LLMProvider;
@@ -94,6 +96,8 @@ export interface GenerateRequest {
   country: string;
   profile_photo?: ProfilePhotoType | null;
   job_description: string;
+  event_name?: string;
+  event_urls?: string[];
   professional_id?: string | null;
   provider?: LLMProvider;
 }
@@ -204,6 +208,17 @@ export interface ExtractJdImageResponse {
   content_type?: string;
 }
 
+export interface ExtractFileRequest {
+  filename: string;
+  content_base64: string;
+}
+
+export interface ExtractFileResponse {
+  filename: string;
+  text: string;
+  char_count: number;
+}
+
 export interface ClarificationQuestion {
   id: string;
   label: string;
@@ -221,6 +236,8 @@ export interface ClarificationCheckRequest {
   company: string;
   country: string;
   job_description: string;
+  event_name?: string;
+  event_urls?: string[];
   professional_id?: string | null;
 }
 

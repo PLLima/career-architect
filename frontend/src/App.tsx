@@ -68,6 +68,8 @@ import {
   ALL_BASELINE_LANGUAGES,
   type StudioFormState,
   getMissingRequiredFields,
+  isNetworkingMode,
+  parseEventUrls,
 } from './utils/formValidation';
 import { buildDefaultFixFeedback } from './utils/latexDiagnostics';
 import { openViaTauriIfAvailable } from './utils/pdfLinks';
@@ -86,6 +88,8 @@ const INITIAL_FORM: StudioFormState = {
   role: '',
   company: '',
   country: '',
+  eventName: '',
+  eventUrls: '',
   jobDescription: '',
 };
 
@@ -452,6 +456,10 @@ export function App({ api = studioApi }: AppProps) {
         ? 'networking_resume'
         : 'targeted_resume');
 
+    const networking = isNetworkingMode(form);
+    const parsedEventUrls = networking ? parseEventUrls(form.eventUrls) : [];
+    const cleanedEventName = networking ? form.eventName.trim() : '';
+
     return {
       document_type: primaryType,
       document_mode: mode,
@@ -464,6 +472,8 @@ export function App({ api = studioApi }: AppProps) {
         form.jobDescription,
         clarificationBlock,
       ),
+      ...(cleanedEventName ? { event_name: cleanedEventName } : {}),
+      ...(parsedEventUrls.length > 0 ? { event_urls: parsedEventUrls } : {}),
       provider,
     };
   };
@@ -605,6 +615,53 @@ export function App({ api = studioApi }: AppProps) {
         err instanceof Error
           ? err.message
           : 'Unable to extract text from image.',
+      );
+      void loadHealth();
+    } finally {
+      setIsImportingImages(false);
+    }
+  };
+
+  const handleImportPdfFiles = async (files: File[]) => {
+    if (files.length === 0) {
+      return;
+    }
+    const capped = files.slice(0, 5);
+    setIsImportingImages(true);
+    setErrorBanner(null);
+    setStatusMessage(
+      `Extracting text from ${capped.length} PDF file${capped.length === 1 ? '' : 's'}...`,
+    );
+    try {
+      const blocks: string[] = [];
+      for (const file of capped) {
+        const dataUrl = await fileToDataUrl(file);
+        const extracted = await api.extractTextFromFile({
+          filename: file.name,
+          content_base64: dataUrl,
+        });
+        if (extracted.text.trim()) {
+          blocks.push(`[PDF: ${file.name}]\n${extracted.text.trim()}`);
+        }
+      }
+      if (blocks.length > 0) {
+        const merged = blocks.join('\n\n');
+        setForm((prev) => ({
+          ...prev,
+          jobDescription: prev.jobDescription.trim()
+            ? `${prev.jobDescription.trim()}\n\n${merged}`
+            : merged,
+        }));
+        setStatusMessage(
+          `Imported text from ${blocks.length} PDF file${blocks.length === 1 ? '' : 's'}.`,
+        );
+      }
+    } catch (err) {
+      setStatusMessage('PDF extraction failed.');
+      setErrorBanner(
+        err instanceof Error
+          ? err.message
+          : 'Unable to extract text from PDF file.',
       );
       void loadHealth();
     } finally {
@@ -999,6 +1056,8 @@ export function App({ api = studioApi }: AppProps) {
         company: previewReq.company,
         country: previewReq.country,
         job_description: previewReq.job_description,
+        event_name: previewReq.event_name,
+        event_urls: previewReq.event_urls,
         professional_id: professionalId,
       });
       if (check.questions.length > 0) {
@@ -1719,6 +1778,7 @@ export function App({ api = studioApi }: AppProps) {
           className={compactPane === 'config' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}
           onChange={handleFormChange}
           onImportImages={(files) => void handleImportImages(files)}
+          onImportPdfFiles={(files) => void handleImportPdfFiles(files)}
           onImportLocalImagePaths={(paths) =>
             void handleImportLocalImagePaths(paths)
           }

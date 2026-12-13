@@ -67,8 +67,9 @@ def _build_research_prompt(
     country: str,
     job_description: str,
     explicit_language: ResolvedLanguage | None,
+    is_networking: bool = False,
 ) -> str:
-    jd_excerpt = job_description.strip()[:800]
+    jd_excerpt = job_description.strip()[:1200]
     language_clause = (
         f"The target language is fixed to '{explicit_language}'."
         if explicit_language is not None
@@ -77,14 +78,32 @@ def _build_research_prompt(
             "the job posting language, employer working language, and country."
         )
     )
+    cleaned_role = role.strip()
+    needs_role_discovery = all(
+        (
+            is_networking,
+            cleaned_role.lower() in {"", "general-tech-in-person-networking"},
+        )
+    )
+    networking_clause = (
+        "\nNetworking Handout Role Discovery: No single fixed posting was supplied; "
+        "use Google Search to identify the most relevant open internships, graduate "
+        "programs, or software/ML/quantitative engineering roles currently offered by "
+        "this company in the target country (and any referenced event/URLs), and "
+        "summarize those inferred target roles plus core tech stack inside "
+        "'engineering_focus'.\n"
+        if needs_role_discovery
+        else ""
+    )
     return (
         "Use Google Search to research this employer for a technical job application "
         "and return ONLY a valid JSON object (no markdown commentary outside JSON).\n\n"
         f"Company: {company.strip()}\n"
-        f"Role: {role.strip() or 'Software Engineer'}\n"
+        f"Role: {cleaned_role or 'Open Engineering / Internship Roles (infer from web)'}\n"
         f"Target Country: {country.strip() or 'Unspecified'}\n"
         f"Language Constraint: {language_clause}\n"
-        f"Job Description Excerpt:\n{jd_excerpt or '(none provided)'}\n\n"
+        f"{networking_clause}"
+        f"Job Description / Event Context Excerpt:\n{jd_excerpt or '(none provided)'}\n\n"
         "JSON schema (all keys required):\n"
         "{\n"
         '  "company_type": "startup" | "scaleup" | "midsize" | "multinational" | '
@@ -208,6 +227,7 @@ class GeminiCompanyResearcher:
             country=country,
             job_description=job_description,
             explicit_language=explicit_lang,
+            is_networking=resolved_strategy == "networking_resume",
         )
 
         try:

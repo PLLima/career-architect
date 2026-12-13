@@ -16,6 +16,7 @@ import type { LanguageCode } from '../api/types';
 import {
   extractLocalImagePathsFromText,
   isImageFile,
+  isPdfFile,
 } from '../utils/fileEncoding';
 import {
   ALL_BASELINE_LANGUAGES,
@@ -23,6 +24,7 @@ import {
   type StudioFormState,
   getMissingRequiredFields,
   isContextOptional,
+  isNetworkingMode,
 } from '../utils/formValidation';
 
 interface JobConfigSidebarProps {
@@ -32,6 +34,7 @@ interface JobConfigSidebarProps {
   className?: string;
   onChange: (patch: Partial<StudioFormState>) => void;
   onImportImages: (files: File[]) => void;
+  onImportPdfFiles?: (files: File[]) => void;
   onImportLocalImagePaths: (paths: string[]) => void;
   onRunFullPipeline: () => void;
   onDraftBlueprint: () => void;
@@ -92,6 +95,7 @@ export function JobConfigSidebar({
   className = '',
   onChange,
   onImportImages,
+  onImportPdfFiles,
   onImportLocalImagePaths,
   onRunFullPipeline,
   onDraftBlueprint,
@@ -104,6 +108,7 @@ export function JobConfigSidebar({
     (s) => s.value === form.baselineStrategy,
   );
   const isBaseline = form.workflowMode === 'baseline';
+  const networking = isNetworkingMode(form);
   const contextOptional = isContextOptional(form);
   const missingFields = getMissingRequiredFields(form);
   const canGenerate = missingFields.length === 0 && !isImportingImages;
@@ -146,7 +151,10 @@ export function JobConfigSidebar({
       return;
     }
     const imageFiles = files.filter(isImageFile);
-    const textFiles = files.filter((file) => !isImageFile(file));
+    const pdfFiles = files.filter(isPdfFile);
+    const textFiles = files.filter(
+      (file) => !isImageFile(file) && !isPdfFile(file),
+    );
 
     if (textFiles.length > 0) {
       const contents = await Promise.all(textFiles.map((file) => file.text()));
@@ -158,6 +166,9 @@ export function JobConfigSidebar({
             : mergedText,
         });
       }
+    }
+    if (pdfFiles.length > 0) {
+      onImportPdfFiles?.(pdfFiles);
     }
     if (imageFiles.length > 0) {
       onImportImages(imageFiles);
@@ -267,7 +278,7 @@ export function JobConfigSidebar({
             Drop files or screenshots here
           </p>
           <p className="text-[11px] text-text-muted">
-            Job postings, company pages, recruiter notes (.png, .jpg, .webp, .txt, .md)
+            Job postings, event brochures, company pages (.pdf, .png, .jpg, .webp, .txt, .md)
           </p>
         </div>
       )}
@@ -468,25 +479,48 @@ export function JobConfigSidebar({
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="space-y-1 sm:col-span-2">
-                <span
-                  id="role-input-label"
-                  className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
-                >
-                  Job Title <span className="text-accent">*</span>
-                </span>
-                <input
-                  id="role-input"
-                  aria-labelledby="role-input-label"
-                  type="text"
-                  required
-                  disabled={isBusy}
-                  value={form.role}
-                  onChange={(e) => onChange({ role: e.target.value })}
-                  placeholder="e.g. Embedded Linux Engineer"
-                  className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                />
-              </div>
+              {networking && (
+                <div className="space-y-1 sm:col-span-2">
+                  <span
+                    id="event-name-input-label"
+                    className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+                  >
+                    Event / Occasion (Optional)
+                  </span>
+                  <input
+                    id="event-name-input"
+                    aria-labelledby="event-name-input-label"
+                    type="text"
+                    disabled={isBusy}
+                    value={form.eventName}
+                    onChange={(e) => onChange({ eventName: e.target.value })}
+                    placeholder="e.g. Forum CentraleSupélec 2026"
+                    className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+              )}
+
+              {!networking && (
+                <div className="space-y-1 sm:col-span-2">
+                  <span
+                    id="role-input-label"
+                    className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+                  >
+                    Job Title <span className="text-accent">*</span>
+                  </span>
+                  <input
+                    id="role-input"
+                    aria-labelledby="role-input-label"
+                    type="text"
+                    required
+                    disabled={isBusy}
+                    value={form.role}
+                    onChange={(e) => onChange({ role: e.target.value })}
+                    placeholder="e.g. Embedded Linux Engineer"
+                    className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+              )}
 
               <div className="space-y-1">
                 <span
@@ -513,7 +547,8 @@ export function JobConfigSidebar({
                   id="country-input-label"
                   className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
                 >
-                  Country <span className="text-accent">*</span>
+                  {networking ? 'Event Location / Country' : 'Country'}{' '}
+                  <span className="text-accent">*</span>
                 </span>
                 <input
                   id="country-input"
@@ -527,6 +562,48 @@ export function JobConfigSidebar({
                   className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </div>
+
+              {networking && (
+                <>
+                  <div className="space-y-1 sm:col-span-2">
+                    <span
+                      id="role-input-label"
+                      className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+                    >
+                      Target Role Focus (Optional)
+                    </span>
+                    <input
+                      id="role-input"
+                      aria-labelledby="role-input-label"
+                      type="text"
+                      disabled={isBusy}
+                      value={form.role}
+                      onChange={(e) => onChange({ role: e.target.value })}
+                      placeholder="Leave blank to infer open roles from web & URLs"
+                      className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-2">
+                    <span
+                      id="event-urls-input-label"
+                      className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+                    >
+                      Event / Company URLs (Optional)
+                    </span>
+                    <textarea
+                      id="event-urls-input"
+                      aria-labelledby="event-urls-input-label"
+                      rows={2}
+                      disabled={isBusy}
+                      value={form.eventUrls}
+                      onChange={(e) => onChange({ eventUrls: e.target.value })}
+                      placeholder="Paste event booth, career page, or company URLs (one per line)..."
+                      className="w-full cursor-text resize-y rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 font-sans text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -565,10 +642,10 @@ export function JobConfigSidebar({
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept=".txt,.md,text/plain,text/markdown,image/png,image/jpeg,image/webp"
+                  accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown,image/png,image/jpeg,image/webp"
                   onChange={handleJdFileUpload}
                   className="hidden"
-                  aria-label="Import job description file or screenshot"
+                  aria-label="Import job description file, PDF, or screenshot"
                 />
               </div>
               <textarea

@@ -1993,4 +1993,41 @@ describe('App Studio Workspace', () => {
       }),
     );
   });
+
+  it('renders a structured spending-cap alert banner with Switch to Local Mode and expandable raw technical details', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+    vi.spyOn(api, 'streamPipeline').mockImplementation(async (_req, onEvent) => {
+      onEvent({
+        event: 'error',
+        data: {
+          message:
+            "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Your project is temporarily rate-limited to prevent exceeding its monthly spending cap. Please raise your project spend cap or wait before retrying.', 'status': 'RESOURCE_EXHAUSTED'}}",
+        },
+      });
+    });
+
+    render(<App api={api} />);
+    await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Generate Generalist Resumes/i }),
+    );
+
+    const alert = await screen.findByTestId('error-alert-banner');
+    expect(alert).toHaveTextContent(/Cloud API Spending Cap Reached/i);
+    expect(alert).toHaveTextContent(/monthly spending cap/i);
+    expect(alert).not.toHaveTextContent(/RESOURCE_EXHAUSTED/i);
+
+    await user.click(screen.getByRole('button', { name: /Technical details/i }));
+    expect(alert).toHaveTextContent(/RESOURCE_EXHAUSTED/i);
+
+    await user.click(
+      screen.getByRole('button', { name: /Switch to Local Mode/i }),
+    );
+    expect(screen.queryByTestId('error-alert-banner')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Career Document Studio • Local Mode/i),
+    ).toBeInTheDocument();
+  });
 });

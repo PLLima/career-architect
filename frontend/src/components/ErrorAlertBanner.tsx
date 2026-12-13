@@ -1,0 +1,206 @@
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Cloud,
+  Copy,
+  ExternalLink,
+  Laptop,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { LLMProvider } from '../api/types';
+import { parseStudioError } from '../utils/errorDisplay';
+import { openViaTauriIfAvailable } from '../utils/pdfLinks';
+
+interface ErrorAlertBannerProps {
+  message: string;
+  provider: LLMProvider;
+  geminiConfigured: boolean;
+  providerDisabled?: boolean;
+  onSwitchProvider: (next: LLMProvider) => void;
+  onDismiss: () => void;
+}
+
+export function ErrorAlertBanner({
+  message,
+  provider,
+  geminiConfigured,
+  providerDisabled = false,
+  onSwitchProvider,
+  onDismiss,
+}: ErrorAlertBannerProps) {
+  const [showDetails, setShowDetails] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const parsed = useMemo(() => parseStudioError(message), [message]);
+  const isWarning = parsed.tone === 'warning';
+
+  const canSwitchToLocal = parsed.suggestLocalFallback && provider === 'gemini';
+  const canSwitchToCloud =
+    parsed.suggestCloudFallback && provider === 'ollama' && geminiConfigured;
+
+  const handleCopyDetails = async () => {
+    try {
+      await navigator.clipboard.writeText(parsed.rawDetails ?? message);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
+  };
+
+  return (
+    <div
+      role="alert"
+      data-testid="error-alert-banner"
+      className={`border-b px-4 py-3 text-xs ${
+        isWarning
+          ? 'border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+          : 'border-red-500/35 bg-red-500/10 text-red-900 dark:text-red-200'
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
+            isWarning
+              ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+              : 'bg-red-500/20 text-red-600 dark:text-red-400'
+          }`}
+        >
+          <AlertTriangle className="h-3.5 w-3.5" />
+        </span>
+
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="cursor-text select-text text-xs font-semibold tracking-tight">
+              {parsed.title}
+            </h3>
+            <button
+              type="button"
+              aria-label="Dismiss error alert"
+              onClick={onDismiss}
+              className="inline-flex h-5 w-5 shrink-0 cursor-pointer select-none items-center justify-center rounded opacity-70 transition-opacity hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <p className="cursor-text select-text break-words leading-relaxed opacity-95">
+            {parsed.summary}
+          </p>
+
+          {parsed.hint && (
+            <p className="cursor-text select-text text-[11px] leading-relaxed opacity-80">
+              {parsed.hint}
+            </p>
+          )}
+
+          {(canSwitchToLocal ||
+            canSwitchToCloud ||
+            parsed.billingUrl ||
+            parsed.rawDetails) && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {canSwitchToLocal && (
+                <button
+                  type="button"
+                  disabled={providerDisabled}
+                  onClick={() => {
+                    onSwitchProvider('ollama');
+                    onDismiss();
+                  }}
+                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-amber-600/35 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Laptop className="h-3 w-3 text-accent" />
+                  Switch to Local Mode
+                </button>
+              )}
+
+              {canSwitchToCloud && (
+                <button
+                  type="button"
+                  disabled={providerDisabled}
+                  onClick={() => {
+                    onSwitchProvider('gemini');
+                    onDismiss();
+                  }}
+                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-border-subtle bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Cloud className="h-3 w-3 text-accent" />
+                  Switch to Cloud Mode
+                </button>
+              )}
+
+              {parsed.billingUrl && parsed.billingLabel && (
+                <a
+                  href={parsed.billingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => {
+                    if (
+                      parsed.billingUrl &&
+                      openViaTauriIfAvailable(parsed.billingUrl)
+                    ) {
+                      event.preventDefault();
+                    }
+                  }}
+                  className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-current/25 px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  {parsed.billingLabel}
+                </a>
+              )}
+
+              {parsed.rawDetails && (
+                <button
+                  type="button"
+                  aria-expanded={showDetails}
+                  onClick={() => setShowDetails((prev) => !prev)}
+                  className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium opacity-80 transition-opacity hover:opacity-100"
+                >
+                  {showDetails ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                  Technical details
+                </button>
+              )}
+            </div>
+          )}
+
+          {showDetails && parsed.rawDetails && (
+            <div className="mt-1.5 rounded-lg border border-current/20 bg-surface-panel/80 p-2.5 text-[11px] text-text-secondary">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="cursor-text select-text font-semibold uppercase tracking-wide text-[10px] text-text-muted">
+                  Raw Error Payload
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyDetails()}
+                  className="inline-flex cursor-pointer select-none items-center gap-1 rounded border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-primary transition-colors hover:border-accent/50"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-500" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
+              <pre className="max-h-32 cursor-text select-text overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-text-primary">
+                {parsed.rawDetails}
+              </pre>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

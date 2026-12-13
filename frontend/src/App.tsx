@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Code2,
@@ -33,6 +32,7 @@ import type {
 import { BlueprintViewer } from './components/BlueprintViewer';
 import { ClarificationDialog } from './components/ClarificationDialog';
 import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
+import { ErrorAlertBanner } from './components/ErrorAlertBanner';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
 import {
   type BatchSaveSummary,
@@ -2098,13 +2098,14 @@ export function App({ api = studioApi }: AppProps) {
           )}
 
           {errorBanner && (
-            <div
-              role="alert"
-              className="flex items-center gap-2 border-b border-red-500/30 bg-red-500/10 px-4 py-2 text-xs text-red-400"
-            >
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span className="cursor-text select-text">{errorBanner}</span>
-            </div>
+            <ErrorAlertBanner
+              message={errorBanner}
+              provider={provider}
+              geminiConfigured={health?.gemini_configured !== false}
+              providerDisabled={isBusy || isImportingImages}
+              onSwitchProvider={handleProviderChange}
+              onDismiss={() => setErrorBanner(null)}
+            />
           )}
 
           {batchSaveSummary ? (

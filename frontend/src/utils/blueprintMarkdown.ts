@@ -15,7 +15,13 @@ export type InlineToken =
   | { type: 'italic'; children: InlineToken[] }
   | { type: 'tag'; variant: 'target' | 'secondary'; value: string }
   | { type: 'tooltip'; label: string; rationale: string }
-  | { type: 'link'; label: string; href: string; title?: string };
+  | {
+      type: 'link';
+      label: string;
+      children: InlineToken[];
+      href: string;
+      title?: string;
+    };
 
 export interface BlueprintListItem {
   marker: string;
@@ -136,9 +142,11 @@ export function parseInlineTokens(input: string): InlineToken[] {
 
     const webLinkMatch = WEB_LINK_RE.exec(rest);
     if (webLinkMatch) {
+      const rawLabel = webLinkMatch[1].trim();
       tokens.push({
         type: 'link',
-        label: webLinkMatch[1].trim(),
+        label: stripInlineMarkdown(rawLabel),
+        children: parseInlineTokens(rawLabel),
         href: webLinkMatch[2],
         title: webLinkMatch[3] ? unescapeQuotes(webLinkMatch[3]) : undefined,
       });

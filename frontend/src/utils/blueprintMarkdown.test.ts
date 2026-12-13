@@ -56,10 +56,34 @@ describe('blueprintMarkdown parser', () => {
       {
         type: 'link',
         label: 'Stripe',
+        children: [{ type: 'text', value: 'Stripe' }],
         href: 'https://stripe.com',
         title: 'Payments infrastructure',
       },
     ]);
+  });
+
+  it('parses nested bold and italic formatting inside Markdown link labels without leaking asterisks', () => {
+    const tokens = parseInlineTokens(
+      '[TARGET MATCH] [**Predictive Maintenance: Aircraft Corrosion Risk Modeling**](https://www.linkedin.com/in/example) | `Jun 2026`',
+    );
+    expect(tokens).toContainEqual({
+      type: 'link',
+      label: 'Predictive Maintenance: Aircraft Corrosion Risk Modeling',
+      children: [
+        {
+          type: 'bold',
+          children: [
+            {
+              type: 'text',
+              value: 'Predictive Maintenance: Aircraft Corrosion Risk Modeling',
+            },
+          ],
+        },
+      ],
+      href: 'https://www.linkedin.com/in/example',
+      title: undefined,
+    });
   });
 
   it('does not leak trailing ** when [TARGET MATCH] shares a bold span with the entry title', () => {

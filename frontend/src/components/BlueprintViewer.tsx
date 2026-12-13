@@ -56,7 +56,7 @@ function RationaleTooltip({
           id={tooltipId}
           role="tooltip"
           data-testid="blueprint-rationale-tooltip"
-          className="absolute bottom-full left-0 z-30 mb-1.5 w-72 max-w-[min(22rem,75vw)] cursor-text select-text rounded-lg border border-border-subtle bg-surface-panel p-2.5 text-left text-[11px] font-normal leading-relaxed text-text-primary shadow-xl"
+          className="absolute bottom-full right-0 z-30 mb-1.5 w-72 max-w-[min(22rem,75vw)] cursor-text select-text rounded-lg border border-border-subtle bg-surface-panel p-2.5 text-left text-[11px] font-normal leading-relaxed text-text-primary shadow-xl sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
         >
           <span className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-sky-600 dark:text-sky-400">
             <Sparkles className="h-3 w-3 shrink-0" />
@@ -89,7 +89,7 @@ function renderInlineTokens(tokens: InlineToken[], keyPrefix: string) {
       return (
         <code
           key={key}
-          className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-text-primary ring-1 ring-border-subtle/70"
+          className="break-all rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-text-primary ring-1 ring-border-subtle/70"
         >
           {token.value}
         </code>
@@ -145,9 +145,9 @@ function renderInlineTokens(tokens: InlineToken[], keyPrefix: string) {
             event.preventDefault();
           }
         }}
-        className="cursor-pointer font-medium text-accent underline decoration-accent/40 hover:decoration-accent"
+        className="cursor-pointer break-words font-medium text-accent underline decoration-accent/40 hover:decoration-accent [&_code]:text-current [&_em]:text-current [&_strong]:text-current"
       >
-        {token.label}
+        {renderInlineTokens(token.children, key)}
       </a>
     );
   });
@@ -159,15 +159,15 @@ function renderListItem(item: BlueprintListItem, key: string, depth: number) {
       key={key}
       className={
         depth === 0
-          ? 'rounded-lg border border-border-subtle/70 bg-surface-elevated/40 px-3 py-2'
-          : 'pl-1 text-text-secondary'
+          ? 'min-w-0 rounded-lg border border-border-subtle/70 bg-surface-elevated/40 px-3 py-2'
+          : 'min-w-0 pl-1 text-text-secondary'
       }
     >
-      <div className="flex items-start gap-2">
+      <div className="flex min-w-0 items-start gap-2">
         <span className="mt-0.5 shrink-0 font-mono text-[11px] font-semibold text-accent">
           {item.marker}
         </span>
-        <div className="min-w-0 flex-1 leading-relaxed">
+        <div className="min-w-0 flex-1 break-words leading-relaxed">
           <span>{renderInlineTokens(item.tokens, `${key}-tok`)}</span>
           {item.liftedRationales.map((rationale, rIdx) => (
             <RationaleTooltip
@@ -179,7 +179,7 @@ function renderListItem(item: BlueprintListItem, key: string, depth: number) {
         </div>
       </div>
       {item.children.length > 0 && (
-        <ul className="mt-1.5 ml-4 space-y-1 border-l border-border-subtle/80 pl-3 text-xs">
+        <ul className="mt-1.5 ml-4 min-w-0 space-y-1 border-l border-border-subtle/80 pl-3 text-xs">
           {item.children.map((child, cIdx) =>
             renderListItem(child, `${key}-c-${cIdx}`, depth + 1),
           )}
@@ -252,7 +252,7 @@ function renderBlock(block: BlueprintBlock, index: number) {
     );
   }
   return (
-    <p key={key} className="text-xs leading-relaxed text-text-secondary">
+    <p key={key} className="break-words text-xs leading-relaxed text-text-secondary">
       {renderInlineTokens(block.tokens, key)}
     </p>
   );
@@ -271,7 +271,7 @@ export function BlueprintViewer({
   return (
     <div className="flex min-h-[220px] flex-1 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-elevated/40 px-3 py-1.5">
-        <span className="text-[11px] font-medium text-text-muted">
+        <span className="cursor-text select-text text-[11px] font-medium text-text-muted">
           {showRaw
             ? 'Raw Markdown Blueprint (editable)'
             : 'Rendered Markdown Blueprint • Hover ? Why badges to inspect model decisions'}

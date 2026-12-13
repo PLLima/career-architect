@@ -2201,9 +2201,21 @@ export function App({ api = studioApi }: AppProps) {
                         : `Stage 1 Tagged Blueprint (${getSlotDisplayLabel(activeSlot)})`}
                     </h2>
                     <p className="cursor-text select-text text-xs text-text-muted">
-                      {activeDocType === 'cover_letter'
-                        ? 'Review or refine the planned narrative angle, employer hooks, and verified proof points before generating LaTeX.'
-                        : 'Inspect or adjust `[TARGET MATCH]` and `[SECONDARY ENTRY]` selections before generating LaTeX.'}
+                      {activeDocType === 'cover_letter' ? (
+                        'Review or refine the planned narrative angle, employer hooks, and verified proof points before generating LaTeX.'
+                      ) : (
+                        <>
+                          Inspect or adjust{' '}
+                          <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.2 text-[10px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
+                            TARGET MATCH
+                          </span>{' '}
+                          and{' '}
+                          <span className="inline-flex items-center rounded-full border border-border-subtle bg-surface-elevated px-1.5 py-0.2 text-[10px] font-bold tracking-wide text-text-secondary">
+                            SECONDARY ENTRY
+                          </span>{' '}
+                          selections before generating LaTeX.
+                        </>
+                      )}
                     </p>
                   </div>
                   {!isBusy && (

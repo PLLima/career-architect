@@ -61,8 +61,10 @@ flowchart LR
 
 ## Features & Engineering Details
 
-### Hybrid Cloud / Local Pipeline & Privacy Shield
-- **Cloud Default (`gemini-4-hydrogen`) + Local Fallback (`qwen3.5:4b`):** Switch live between **Cloud** and **Local** execution modes in the Studio header.
+### Hybrid Cloud / Local Pipeline, Opt-in Free Tier Retry & Privacy Shield
+- **Cloud Default (`gemini-4-hydrogen`) + Local Fallback (`qwen3.5:4b` / `qwen2.5-coder:7b`):** Switch live between **Cloud** and **Local** execution modes in the Studio header (kept strictly 2-mode: `Cloud | Local`).
+- **Opt-in Gemini Free Tier Retry (`GEMINI_FREE_API_KEY`):** When Paid Cloud hits a spending cap, exhausted credits, or quota/429 limit, `ErrorAlertBanner` proposes a one-click **`Retry with Gemini Free Tier`** (replaying the exact failed request with a separate unbilled AI Studio key and a Free Tier privacy disclosure) before escalating to **`Retry in Local Mode`** / **`Switch to Local Mode`** if the Free Tier retry also fails.
+- **Compact Prompt Profile, Deterministic LaTeX Scaffold & Cloud Cost Optimization (`src/prompts/local_prompts.py` & `src/utils/latex_scaffold.py`):** Enabled by default for both Local Ollama and Cloud Gemini (`COMPACT_CLOUD_PROMPTS=true`, `USE_LATEX_SCAFFOLD=true`). Cuts Stage 1 & Stage 2 prompt template overhead by 77–87% (auto-repair by 95.7%), isolates target-language directives (`en`, `fr`, `pt-br`), generates the gold-standard LaTeX preamble and verified candidate header deterministically in Python (offloading ~380–590 expensive Stage 2 output tokens per document), and scales Cloud Stage 1 thinking depth by strategy (`low` for `master_cv`, `medium` for `generalist_online_resume`, `high` for targeted applications). In Local Mode, runs with `OLLAMA_NUM_CTX=8192`, `OLLAMA_NUM_THREADS=6`, and `OLLAMA_REASONER_THINK=false`, and auto-recovers when non-thinking local models (such as `qwen2.5-coder:7b`) reject the `think` flag.
 - **Reversible PII Shield (`src/utils/pii_shield.py`):** Masks `contact.phone` (formatted and `tel:` forms), `contact.email`, and optional `contact.address` into pure alphanumeric LaTeX-safe tokens before every Cloud API call, then restores real values locally prior to `pdflatex` compilation and MongoDB persistence.
 - **Defense-in-Depth Pre-LLM Sanitization (`src/utils/data_sanitizer.py` & `src/utils/skill_sorter.py`):** Prunes non-target locales, normalizes MongoDB `*bold*` markers to standard Markdown `**bold**`, applies target-language accent-aware (NFKD) alphabetical sorting to skills, `techStackRefs`, and spoken languages, separates `Soft Skills` on `master_cv` while omitting them on 1-page resumes/cover letters, strips `contact.phone` and French communes on `generalist_online_resume`, and injects verified contact metadata directly into Stage 2.
 
@@ -80,11 +82,12 @@ flowchart LR
 - **Streamlined Workflows:**
   - **Job Application:** Multi-select `Resume` / `Cover Letter` toggles for targeted applications; resume-only **Networking Handout (In-Person)** mode hiding Cover Letter with 5 aligned fields (`Event / Occasion`, mandatory `Company *`, mandatory `Event Location / Country *`, optional `Target Role Focus`, and one unified optional `Context, Links & Notes` box supporting embedded career/event URLs, `.pdf`/`.txt`/`.md`, drag-and-drop, and clipboard screenshots).
   - **Baseline CVs:** Minimal selector for `Generalist Online Resume` or `Master Reference CV` across multi-select `EN` / `FR` / `PT-BR` (all 3 selected by default).
-- **Rich Inspection & Error Recovery:** Interactive Stage 1 Markdown renderer (`Formatted` / `Edit Raw`) with nested bold links and `? Why` hover tooltips, CodeMirror 6 LaTeX editor with inline diagnostics, hybrid Poppler PNG + `pdf.js` preview with `viewport.transform`-aligned clickable links routed natively via Tauri, structured `ErrorAlertBanner` cards with one-click `Switch to Local Mode` on Cloud spend-cap/429 limits, and quiet-when-healthy live diagnostics (`StudioHeader.tsx`).
+- **Rich Inspection & Error Recovery:** Interactive Stage 1 Markdown renderer (`Formatted` / `Edit Raw`) with nested bold links and `? Why` hover tooltips, CodeMirror 6 LaTeX editor with inline diagnostics, hybrid Poppler PNG + `pdf.js` preview with `viewport.transform`-aligned clickable links routed natively via Tauri, structured `ErrorAlertBanner` cards proposing **`Retry with Gemini Free Tier`** on Paid Cloud spend-cap/429 failures (with privacy notice) and escalating to **`Retry in Local Mode`** / **`Switch to Local Mode`** if the Free Tier retry fails, and quiet-when-healthy live diagnostics (`StudioHeader.tsx`).
 - **Local Export & Cloud Publishing:** Save single PDFs (`Export PDF`) or full batches (`Export Both PDFs` / `Export All PDFs (N)`) to any local folder via native OS dialogs (`zenity`/`kdialog` on Linux, `osascript` on macOS, PowerShell on Windows) with an **Open Folder** shortcut, or publish to Cloudinary (`resource_type="raw"`, versionless URLs) + MongoDB with idempotent deduplication, baseline singleton sweeps, and automatic `pllima.com` GitHub Actions deployment.
 
-> [!IMPORTANT]
-> Local `qwen3.5:4b` @ `num_ctx=4096` prevents OS RAM freezes on 14 GiB CPU hosts, but currently exhibits truncation and LaTeX hallucinations on full documents. Use **Cloud Mode** for production documents in `v1.0.0`; local 6B–8B model remediation is tracked in [BACKLOG_FIXES.md](BACKLOG_FIXES.md).
+> [!NOTE]
+> **Security & Release Isolation:** GitHub Releases bundle only the static React UI + Rust Tauri shell built on clean GitHub Actions runners with zero embedded credentials. Access to Gemini, MongoDB, Cloudinary, and GitHub Deploy always requires your own local `.env` alongside a local FastAPI backend.
+> **Free Tier Privacy Notice:** Unlike Paid Tier 1, Google's Gemini API Free Tier Terms of Service allow Google to use prompts and outputs to improve Google models. `GEMINI_FREE_API_KEY` must come from a separate unbilled Google AI Studio project and is only used when you explicitly click **`Retry with Gemini Free Tier`**.
 
 ---
 
@@ -95,7 +98,7 @@ flowchart LR
 | **Desktop Shell** | Tauri 2 (Rust), native OS WebViews (WebKitGTK / WKWebView / WebView2), managed FastAPI sidecar |
 | **Frontend UI** | React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide Icons, CodeMirror 6, `pdfjs-dist` v6 |
 | **Backend API** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, Server-Sent Events (SSE), `httpx` |
-| **AI & OCR** | Google GenAI SDK (`gemini-4-hydrogen` + Google Search Grounding), Ollama (`qwen3.5:4b`), Tesseract OCR |
+| **AI & OCR** | Google GenAI SDK (`gemini-4-hydrogen` Paid + opt-in `gemini-3.5-flash-lite` Free Tier fallback + Google Search Grounding), Ollama (`qwen3.5:4b` / `qwen2.5-coder:7b`), Tesseract OCR |
 | **Document Engine** | TeX Live (`pdflatex`), Poppler (`pdfinfo`, `pdftoppm`, `pdftotext`), Pillow |
 | **Data, Media & Deploy** | MongoDB (PyMongo), Cloudinary Signed HTTP API, GitHub Actions `workflow_dispatch` |
 | **Testing & Quality** | Python `unittest` + `coverage`, Vitest + V8 Coverage, `cargo test` + `clippy`, `ruff`, `flake8`, `pylint`, `mypy`, `pyright`, ESLint |
@@ -107,7 +110,7 @@ flowchart LR
 ### Prerequisites
 - **Python 3.11+**, **Node.js 20+**, **Rust (`rustup`/`cargo`)**, and **TeX Live (`pdflatex`, `lmodern`) + Poppler (`poppler-utils`)**
 - **Linux Tauri system libraries:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, `libfuse2t64`, `xdg-utils`
-- **LLM credentials:** Google Gemini API key (`GEMINI_API_KEY`, recommended default) and/or local [Ollama](https://ollama.com/) (`ollama pull qwen3.5:4b`)
+- **LLM credentials:** Google Gemini API key (`GEMINI_API_KEY`, recommended Paid default), optional unbilled Free Tier fallback key (`GEMINI_FREE_API_KEY`), and/or local [Ollama](https://ollama.com/) (`ollama pull qwen3.5:4b` and recommended Stage 2 coder `ollama pull qwen2.5-coder:7b`)
 - **Optional offline OCR (Local mode):** `tesseract-ocr` (`tesseract-ocr-fra`, `tesseract-ocr-por`)
 - **MongoDB** instance + optional **Cloudinary** and **GitHub PAT** credentials in `.env`
 
@@ -125,8 +128,9 @@ npm install --prefix frontend
 | Variable Group | Keys | Required |
 | :--- | :--- | :---: |
 | **Database** | `MONGODB_URI`, `DB_NAME=portfolio` | Yes |
-| **Cloud AI (Default)** | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_REASONER_MODEL=gemini-4-hydrogen`, `GEMINI_CODER_MODEL=gemini-4-hydrogen`, `GEMINI_RESEARCH_MODEL=gemini-4-hydrogen`, `GEMINI_USE_GOOGLE_SEARCH=true` | Cloud mode |
-| **Local AI (Offline)** | `REASONER_MODEL=qwen3.5:4b`, `CODER_MODEL=qwen3.5:4b`, `REASONER_THINK=true`, `CODER_THINK=false`, `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_NUM_CTX=4096`, `OLLAMA_NUM_THREADS=4` | Local mode |
+| **Cloud AI (Default)** | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_REASONER_MODEL=gemini-4-hydrogen`, `GEMINI_CODER_MODEL=gemini-4-hydrogen`, `GEMINI_RESEARCH_MODEL=gemini-4-hydrogen`, `GEMINI_USE_GOOGLE_SEARCH=true`, `USE_LATEX_SCAFFOLD=true`, `COMPACT_CLOUD_PROMPTS=true`, `GEMINI_REASONER_THINKING_LEVEL=high` | Cloud mode |
+| **Gemini Free Fallback** | `GEMINI_FREE_API_KEY` *(separate unbilled AI Studio project)*, `GEMINI_FREE_REASONER_MODEL=gemini-3.5-flash-lite`, `GEMINI_FREE_CODER_MODEL=gemini-3.5-flash-lite`, `GEMINI_FREE_RESEARCH_MODEL=gemini-3.5-flash-lite` | Optional |
+| **Local AI (Offline)** | `REASONER_MODEL=qwen3.5:4b`, `CODER_MODEL=qwen2.5-coder:7b` *(or `qwen3.5:4b`)*, `REASONER_THINK=true`, `OLLAMA_REASONER_THINK=false`, `CODER_THINK=false`, `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_NUM_CTX=8192`, `OLLAMA_NUM_THREADS=6` | Local mode |
 | **Cloudinary CDN** | `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) | Optional |
 | **Portfolio Redeploy** | `GITHUB_DEPLOY_TOKEN`, `GITHUB_PORTFOLIO_REPO`, `GITHUB_PORTFOLIO_WORKFLOW=deploy.yml` | Optional |
 
@@ -173,16 +177,16 @@ npm --prefix frontend run dev
 
 The badges at the top of this README mirror the automated monitoring architecture used in `PLL-Portfolio`:
 
-- **CI (`.github/workflows/ci.yml`):** Runs on pushes to `main`, pull requests targeting `main`, and manual `workflow_dispatch`. Executes the complete **Python** (`unittest` with `-W error`, `coverage`, `ruff`, `flake8`, `pylint`, `mypy`, `pyright`), **Frontend** (`eslint --max-warnings=0`, `tsc --noEmit`, Vitest + V8 coverage, `vite build`, and `verify-bundle.mjs` circular chunk guard), and **Rust/Tauri** (`cargo test`, `cargo clippy -D warnings`) suites.
-- **Persistent `Tests` & `Coverage` Badges (orphan `badges` branch):** `scripts/generate_badges.py` combines pass counts across all 3 stacks and weighted line coverage across Python + Frontend into Shields.io endpoint JSON (`tests.json`, `coverage.json`). On `main` pushes and manual runs, a scoped `publish-badges` job force-pushes a single-commit orphan `badges` branch only when metrics change—keeping exact metrics live indefinitely without adding commits to `main`.
+- **CI (`.github/workflows/ci.yml`):** Runs on pushes to `main`, pull requests targeting `main`, and manual `workflow_dispatch`. Executes the complete **Python** (`unittest` with `-W error`, `coverage --fail-under=95`, `ruff`, `flake8`, `pylint`, `mypy`, `pyright`), **Frontend** (`eslint --max-warnings=0`, `tsc --noEmit`, Vitest + V8 coverage with `thresholds.lines: 95`, `vite build`, and `verify-bundle.mjs` circular chunk guard), and **Rust/Tauri** (`cargo test`, `cargo clippy -D warnings`) suites.
+- **≥ 95% Coverage Benchmark & Persistent Badges (orphan `badges` branch):** `scripts/generate_badges.py --min-coverage 95` enforces a mandatory **≥ 95% combined line coverage floor** (alongside per-stack 95% floors in `pyproject.toml` and `frontend/vite.config.ts`) and publishes Shields.io endpoint JSON (`tests.json`, `coverage.json`). On `main` pushes and manual runs, a scoped `publish-badges` job force-pushes a single-commit orphan `badges` branch only when metrics change—keeping exact metrics live indefinitely without adding commits to `main`.
 - **Job Summary & 90-Day Artifacts:** Every CI run writes a formatted **CI Quality & Test Report** (via `scripts/ci_summary.py`) straight to the GitHub Actions Job Summary with per-stack tables and collapsible per-file coverage breakdowns, and uploads HTML + JSON reports as a `ci-test-reports` artifact (90-day retention).
 
 ### Test Suite Coverage
 
 | Stack | Suites & Scope |
 | :--- | :--- |
-| **Python (`tests/`, 19 modules)** | `test_api`, `test_api_repair`, `test_local_export`, `test_agents`, `test_prompts` (prompt-doc sync & formatting rules), `test_sanitizer`, `test_compiler`, `test_pii_shield`, `test_db_client`, `test_cloudinary`, `test_github_deploy`, `test_health_probes`, `test_company_research`, `test_gemini_research`, `test_document_corpus`, `test_clarification`, `test_jd_image_extractor`, `test_networking_context`, `test_ci_scripts` |
-| **Frontend (`frontend/src/`, 11 files)** | `App.test.tsx` (end-to-end Studio workflows, category isolation, error recovery, local export, batch publish), `PdfPreview.test.tsx`, `client.test.ts`, `editor.test.ts`, `useSystemTheme.test.ts`, `blueprintMarkdown.test.ts`, `clarification.test.ts`, `errorDisplay.test.ts`, `formValidation.test.ts`, `localExport.test.ts`, `pdfLinks.test.ts` |
+| **Python (`tests/`, 20 modules)** | `test_api`, `test_api_repair`, `test_local_export`, `test_local_scaffold_and_prompts`, `test_agents`, `test_prompts` (prompt-doc sync & formatting rules), `test_sanitizer`, `test_compiler`, `test_pii_shield`, `test_db_client`, `test_cloudinary`, `test_github_deploy`, `test_health_probes`, `test_company_research`, `test_gemini_research`, `test_document_corpus`, `test_clarification`, `test_jd_image_extractor`, `test_networking_context`, `test_ci_scripts` |
+| **Frontend (`frontend/src/`, 13 files)** | `App.test.tsx` (end-to-end Studio workflows, category isolation, error recovery, Free Tier retry, local export, batch publish), `StudioComponents.test.tsx`, `PdfPreview.test.tsx`, `client.test.ts`, `editor.test.ts`, `useSystemTheme.test.ts`, `blueprintMarkdown.test.ts`, `clarification.test.ts`, `errorDisplay.test.ts`, `fileEncoding.test.ts`, `formValidation.test.ts`, `localExport.test.ts`, `pdfLinks.test.ts` |
 | **Rust (`src-tauri/src/`)** | `backend.rs` (sidecar `.venv` discovery, port probe, Unix process-group tree termination) and `lib.rs` (external URL scheme validation, native dialog title sanitization, local folder validation) |
 
 ---
@@ -193,10 +197,10 @@ The badges at the top of this README mirror the automated monitoring architectur
 | :--- | :--- |
 | `src/api/` | FastAPI app factory (`app.py`), orchestration service (`service.py`), Pydantic contracts (`schemas.py`), pure SSE/repair/export helpers (`pipeline_helpers.py`) |
 | `src/agents/` | Multi-provider LLM base (`base.py` — `GeminiAgent`, `OllamaAgent`, `AgentFactory`), Stage 1 `ReasonerAgent`, Stage 2 `CoderAgent` |
-| `src/prompts/` | System prompt templates (`reasoner_prompts.py`, `coder_prompts.py`), 5-tier strategy directives (`strategy_rules.py`), doc sync (`sync_prompt_doc.py`) |
-| `src/utils/` | Sanitizer & skill sorter, PII shield, `pdflatex`/Poppler compiler, Gemini & DDG company research, historical corpus advisor, clarification detector, image OCR, networking context extractor, Cloudinary & GitHub deploy clients, health probes |
+| `src/prompts/` | Full canonical prompt templates (`reasoner_prompts.py`, `coder_prompts.py`), 5-tier strategy directives (`strategy_rules.py`), and compact target-language-isolated prompts (`local_prompts.py`, default for Local & cost-optimized Cloud) |
+| `src/utils/` | Sanitizer & skill sorter, PII shield, deterministic LaTeX scaffold (`latex_scaffold.py`), `pdflatex`/Poppler compiler, Gemini & DDG company research, historical corpus advisor, clarification detector, image OCR, networking context extractor, Cloudinary & GitHub deploy clients, health probes |
 | `src/db/` | PyMongo client (`client.py`) enforcing baseline singleton replacement, `ObjectId` normalization, and idempotent saves |
-| `frontend/src/` | React 19 Studio UI (`App.tsx`, `StudioHeader`, `JobConfigSidebar`, `StrategyBanner`, `BlueprintViewer`, `LatexEditor`, `PdfPreview`, `DiagnosticsDrawer`, `ErrorAlertBanner`, `ClarificationDialog`) + pure utilities (`utils/`) |
+| `frontend/src/` | React 19 Studio UI (`App.tsx`, `StudioHeader`, `JobConfigSidebar`, `WorkspaceToolbar`, `WorkspaceBanners`, `WorkspaceContent`, `StrategyBanner`, `BlueprintViewer`, `LatexEditor`, `PdfPreview`, `DiagnosticsDrawer`, `ErrorAlertBanner`, `ClarificationDialog`), reusable hooks (`hooks/useStudioHealth.ts`, `hooks/useSystemTheme.ts`), and pure utilities (`utils/studioRequests.ts`, `utils/workspaceState.ts`, etc.) |
 | `frontend/scripts/` | Tauri CLI launcher (`run-tauri.mjs`) and post-build static chunk cycle guard (`verify-bundle.mjs`) |
 | `src-tauri/src/` | Native Tauri 2 bootstrap (`lib.rs` — external URL opener, cross-platform native folder picker/opener) and Python sidecar manager (`backend.rs`) |
 | `scripts/` | CI test runner (`run_python_tests.py`), Rust log parser (`parse_rust_tests.py`), Shields.io badge generator (`generate_badges.py`), Markdown Job Summary formatter (`ci_summary.py`) |
@@ -229,8 +233,8 @@ Shared ecosystem schemas and prompt definitions live alongside the repo (local s
 | Phase | Milestone | Status | Summary |
 | :---: | :--- | :---: | :--- |
 | **1** | Visual Document Studio & Full Asset Pipeline (`v1.0.0`) | ✅ Shipped | Cross-platform Tauri 2 Studio, hybrid Cloud/Local pipeline, LaTeX/PDF preview & auto-repair, local folder export, Cloudinary + MongoDB persistence, `pllima.com` auto-deploy |
-| **2** | Career Knowledge Base CMS & Profile Sync | 🗓️ Planned | Structured multilingual DB CRUD UI, multimodal chat intake, cost-efficient Master CV regeneration, GitHub sync, policy-safe LinkedIn export |
-| **3** | Job Discovery, Application Copilot & Tracker | 🗓️ Planned | Official ATS job discovery, visible human-in-the-loop Playwright form assistant, CRM application tracker, multi-machine auth & cloud sync |
-| **4** | Multi-User Career Platform | 🗓️ Planned | Multi-tenant MongoDB/Cloudinary isolation, self-service resume import onboarding, user-configurable LaTeX template profiles |
+| **2** | App Shell, Career Knowledge Base CMS & Profile Sync | 🗓️ Planned | Main Menu (`Document Studio` + `Career Database & Portfolio Manager`), full multilingual DB CRUD UI, multimodal chat intake, cost-efficient Master CV regeneration, GitHub sync, policy-safe LinkedIn export |
+| **3** | Daily Matched-Role Digest, Progressive Onboarding & Tracker | 🗓️ Planned | Official ATS Daily Digest, IDE-style per-module first-run onboarding wizards (visual layout/style/voice, LinkedIn export, job search criteria), visible Playwright form assistant, CRM tracker, multi-machine auth & sync |
+| **4** | Multi-User Career Platform | 🗓️ Planned | Multi-tenant MongoDB/Cloudinary isolation, per-user persisted onboarding & preference settings (`userSettings`), self-service resume import, 4–6 deterministic LaTeX layout presets (`templateProfiles`) |
 
 See [ROADMAP.md](ROADMAP.md) for the full 4-phase architecture and [BACKLOG_FIXES.md](BACKLOG_FIXES.md) for open post-`v1.0.0` backlog items and the permanent QA regression ledger.

@@ -20,9 +20,9 @@ This document defines the 4-phase product vision for **Career Architect** and es
 | Phase | Target Release | Status | Core Capability |
 | :---: | :---: | :---: | :--- |
 | **Phase 1** | `v1.0.0` | ✅ Shipped | Cross-platform Tauri 2 Document Studio, hybrid Cloud/Local dual-stage LLM pipeline, LaTeX/PDF preview & auto-repair, local export, Cloudinary + MongoDB persistence, `pllima.com` auto-deploy |
-| **Phase 2** | `v1.x` / `v2.0` | 🗓️ Next | Structured multilingual Career Knowledge Base CRUD UI, multimodal chat intake, low-cost Master CV regeneration, GitHub sync, policy-safe LinkedIn export |
-| **Phase 3** | `v3.0` | 🗓️ Planned | Periodic ATS job discovery, visible human-in-the-loop Playwright form assistant, CRM Application Tracker, multi-machine auth & cloud sync |
-| **Phase 4** | `v4.0` | 🗓️ Planned | Multi-tenant user isolation, zero-DB resume onboarding wizard, customizable LaTeX template profiles, BYOK/hosted compute |
+| **Phase 2** | `v1.x` / `v2.0` | 🗓️ Next | App Shell & Main Menu (`Document Studio` + `Career Database & Portfolio Manager`), full multilingual CRUD UI, multimodal chat intake, low-cost Master CV regeneration, GitHub sync, policy-safe LinkedIn export |
+| **Phase 3** | `v3.0` | 🗓️ Planned | Daily Digest of profile-matched roles (official ATS job discovery), IDE-style just-in-time module onboarding wizards, visible human-in-the-loop Playwright form assistant, CRM Application Tracker, multi-machine auth & cloud sync |
+| **Phase 4** | `v4.0` | 🗓️ Planned | Multi-tenant user isolation, per-user persisted onboarding & preference profiles (`userSettings`), zero-DB resume onboarding, 4–6 deterministic LaTeX layout presets (`templateProfiles`), BYOK/hosted compute |
 
 ---
 
@@ -35,7 +35,7 @@ This document defines the 4-phase product vision for **Career Architect** and es
 | **Backend Core** | Python 3.10+ + FastAPI + Uvicorn (REST + SSE) | Wraps `src/` domain modules behind typed OpenAPI contracts |
 | **Data & Media** | MongoDB Atlas + Cloudinary (`raw` PDFs + images) | Single source of truth for career records, document history, and hosted assets |
 
-### Four Non-Negotiable Architectural Boundaries
+### Five Non-Negotiable Architectural Boundaries
 
 1. **Strict UI-to-API Separation:** The frontend never accesses MongoDB, Cloudinary, Ollama, or `pdflatex` directly. All traffic flows through typed FastAPI contracts so Phase 3 can split local compute (Ollama, `pdflatex`, Playwright) from cloud sync/auth/scheduling with zero UI rewrites.
 2. **Memory-Aware Local Execution:** On 14–16 GiB CPU-only hosts, Tauri's low memory footprint prevents UI overhead from starving local LLMs. Heavy local processes (Ollama inference vs. Playwright browser sessions) remain mutually exclusive (`OLLAMA_KEEP_ALIVE=0`).
@@ -44,6 +44,7 @@ This document defines the 4-phase product vision for **Career Architect** and es
    - **LinkedIn:** No public write API exists for profile sections; unofficial write bots risk permanent bans. Support LinkedIn strictly via policy-safe, character-limit-validated localized export blocks with one-click copy.
    - **Application Automation:** Prefer official ATS APIs (Greenhouse, Lever, Ashby) and visible, human-in-the-loop Playwright sessions where the user handles logins, MFA, CAPTCHAs, ambiguous answers, and final submission. Never bypass CAPTCHAs or anti-bot gates.
    - **Multi-Machine Auth:** Never embed raw MongoDB credentials in a distributed desktop binary. Phase 1 uses local `.env` for single-user operation; Phase 3 introduces a hosted auth/sync tier issuing short-lived OS-keychain tokens scoped by `userId`.
+5. **Mandatory ≥ 95% Automated Test Coverage Floor:** Every pull request and release enforces a **≥ 95% line/statement coverage benchmark** across Python (`coverage --fail-under=95`), Frontend (`vitest` V8 `thresholds.lines: 95`), and Combined CI (`scripts/generate_badges.py --min-coverage 95`), alongside zero linter/typechecker warnings (`ruff`, `flake8`, `pylint 10.00/10`, `mypy`, `pyright`, `eslint --max-warnings=0`, `tsc --noEmit`, `cargo clippy -D warnings`).
 
 ---
 
@@ -68,34 +69,48 @@ This document defines the 4-phase product vision for **Career Architect** and es
 
 ---
 
-### Phase 2 — Career Knowledge Base CMS, Multimodal Intake & Profile Sync (`v1.x` / `v2.0`)
+### Phase 2 — App Shell, Career Knowledge Base CMS, Multimodal Intake & Profile Sync (`v1.x` / `v2.0`)
 
-- **Structured Career Database Manager (CRUD UI):** Side-by-side `en` / `fr` / `pt-br` editing for all `professionals` sub-collections validated against `def-database-structure.md`, plus a visual Cloudinary media manager (automatic EXIF stripping, `ProfilePhoto_light.jpg` compression, signature PDFs).
+- **Application Shell & Main Menu Navigation:** Introduce a clean top-level navigation architecture (collapsible persistent left rail + quick-launch Home hub) so users switch with zero friction while preserving in-memory Studio workspaces:
+  - **Document Studio:** Existing Phase 1 Resume, CV & Cover Letter generation workspace.
+  - **Career Database & Portfolio Manager:** Inspect all registered MongoDB records for the active user (`experiences`, `projects`, `education`, `skills`, `certifications`, `achievements`, `languages`, contact metadata) with full CRUD (add, edit, delete) and localized side-by-side `en` / `fr` / `pt-br` editing validated against `def-database-structure.md`.
+  - **Settings & Preferences Slot:** Persistent settings anchor ready to house module customization preferences and provider configuration across Phases 2–4.
+- **Visual Media Manager:** Manage Cloudinary assets directly from Career Database & Portfolio Manager (automatic EXIF stripping, `ProfilePhoto_light.jpg` compression, `Signature.pdf` upload).
 - **Cost-Efficient Baseline Regeneration:**
-  - *Observed Cloud Gemini (`gemini-4-hydrogen`) baseline costs:* `master_cv` × 3 languages ≈ **€1.00** (~€0.33/doc); `generalist_online_resume` × 3 ≈ **€0.36** (~€0.12/doc); targeted Resume + Cover Letter pair ≈ **€0.20** (~€0.10/doc).
-  - Introduce a deterministic Python-to-LaTeX / low-thinking Master CV builder (with optional Gemini context caching) triggered on DB edits, targeting **~90%+ cost reduction** on multi-language Master CV rebuilds.
+  - *Observed Cloud Gemini (`gemini-4-hydrogen`) baseline costs (pre-Phase 1.5 optimization):* `master_cv` × 3 languages ≈ **€1.00** (~€0.33/doc); `generalist_online_resume` × 3 ≈ **€0.36** (~€0.12/doc); targeted Resume + Cover Letter pair ≈ **€0.20** (~€0.10/doc). Compact single-language Cloud prompts (`-77%` to `-87%` template overhead), deterministic LaTeX scaffolding (`~380–590` output tokens offloaded), and strategy-aware `ThinkingLevel` (`low` on `master_cv`) already slash this significantly.
+  - Introduce a fully deterministic Python-to-LaTeX Master CV builder triggered on DB edits, targeting **~90%+ total cost reduction** on multi-language Master CV rebuilds.
 - **Multimodal Chat-Based Career Intake:** Open-text chat panel accepting raw notes, READMEs, certificates, or screenshots to draft localized (`en`, `fr`, `pt-br`) `briefDescription`, `detailedDescription`, and `techStackRefs` for user review and one-click MongoDB + Cloudinary commit.
 - **External Profile Synchronization:**
   - **GitHub (Official REST/GraphQL API):** Import repositories/READMEs into draft `projects` and sync repository metadata or profile READMEs.
-  - **LinkedIn Export Assistant (Policy-Safe):** Generate localized, character-limit-checked LinkedIn blocks (Headline, About, Experience, Projects, Skills) with diff highlights and one-click copy.
+  - **LinkedIn Export Assistant (Policy-Safe):** Whenever portfolio or career entries are added/modified, generate localized, character-limit-checked LinkedIn profile blocks and announcement post drafts (Headline, About, Experience, Projects, Skills) with diff highlights and one-click copy.
 
 ---
 
-### Phase 3 — Job Discovery, Assisted Applications, Tracker & Multi-Machine Sync (`v3.0`)
+### Phase 3 — Daily Matched-Role Digest, Assisted Applications, Tracker & Progressive Onboarding (`v3.0`)
 
-- **Periodic Job Discovery Engine:** Configurable search profiles (roles, stack, seniority, remote/location, languages, exclusions) backed by official ATS/public job APIs (Greenhouse, Lever, Ashby, RSS feeds) + manual URL ingestion, relevance scoring, and one-click document generation.
-- **Live Application Copilot:** Interactive Q&A side panel grounded in your MongoDB record and fresh company research to draft open-ended screening answers during applications.
+- **Daily Digest of Profile-Matched Roles (Job Discovery Engine):** Scheduled discovery backed by official ATS/public job APIs (Greenhouse, Lever, Ashby, RSS feeds) + manual URL ingestion, scored against the user's MongoDB profile and search preferences, delivered as an in-app **Daily Digest** view with one-click handoff into Document Studio.
+- **IDE-Style Just-in-Time Progressive Onboarding Wizards (Per-Module, First-Run Only):**
+  - Inspired by modern developer IDEs (VS Code, JetBrains, Cursor): never block startup with a single monolithic questionnaire. Instead, each module presents a short, visual, skippable customization flow **once per user upon first entering that module from the Main Menu**, with every choice editable anytime in **Settings** (plus a "Re-run setup wizard" action):
+    1. **Document Studio Setup Wizard** *(first entry to Document Studio)*:
+       - *Step 1 — Visual Identity & Layout Gallery:* Render **4–6 concrete layout previews** backed by deterministic, pre-tested Python `latex_scaffold.py` presets (e.g., Executive Crimson Classic, Minimalist Clean ATS, Academic Structured, Modern Compact Engineering, Continental Photo Header, Sidebar Accent) plus accent palette and font pairing selection.
+       - *Step 2 — Text Formatting & Micro-Typography Samples:* Interactive side-by-side concrete snippets comparing bullet density, metric emphasis, date alignment/format, and section divider styles.
+       - *Step 3 — Writing Voice & Framing Examples (Resume / CV / Cover Letter):* Concrete paired writing examples (e.g., Quantitative Engineering Impact vs. Architectural/Leadership Narrative vs. Research Precision; concise vs. formal European cover-letter openings) compiled into compact prompt directives rather than raw prose.
+    2. **Portfolio & LinkedIn Export Setup Wizard** *(first entry to Career Database & Portfolio Manager)*:
+       - Configures default tone, narrative structure, length, hashtag/emoji policy, and target languages for LinkedIn export blocks and announcement drafts generated after adding or modifying portfolio/career entries.
+    3. **Daily Job Digest Setup Wizard** *(first entry to Daily Digest)*:
+       - Captures target roles & seniority bands, preferred countries/cities & remote/hybrid/onsite policy, contract types (`CDI`, internship, `alternance`, research, freelance), industry inclusions/exclusions, compensation floor, work authorization/language constraints, and digest cadence.
+- **Live Application Copilot:** Interactive Q&A side panel grounded in the user's MongoDB record and fresh company research to draft open-ended screening answers during applications.
 - **Human-in-the-Loop Application Assistant (Visible Playwright):** Pre-fills deterministic form fields and attaches PDFs in a visible Chromium session (only after unloading Ollama weights), pausing for logins, MFA, CAPTCHAs, ambiguous questions, and explicit final submission confirmation.
 - **Application Tracker (CRM View):** Tracks statuses (`saved`, `drafting`, `applied`, `interviewing`, `offer`, `rejected`, `withdrawn`), dates, contacts, answered questions, and exact links to submitted resume/cover-letter snapshots.
-- **Multi-Machine Auth & Directed Profile Questionnaire:** Hosted FastAPI auth/sync tier with OS-keychain sessions, plus a structured periodic questionnaire capturing `metadata.resumeMaxPages`, work authorization per region, contract preferences, and notice period.
+- **Multi-Machine Auth & Cloud Sync:** Hosted FastAPI auth/sync tier with OS-keychain sessions synchronizing user records and preferences across devices.
 
 ---
 
 ### Phase 4 — Multi-User Career Platform (`v4.0`)
 
-- **Strict Multi-Tenant Isolation:** Server-enforced `ownerUserId` scoping across all MongoDB collections, per-user Cloudinary namespaces (`users/<userId>/...`), and user-scoped historical corpus calibration.
+- **Strict Multi-Tenant Isolation & Per-User Settings Persistence:** Server-enforced `ownerUserId` scoping across all MongoDB collections (`professionals`, `resumes`, `coverLetters`, `jobPostings`, `applications`, `userSettings`), per-user Cloudinary namespaces (`users/<userId>/...`), and user-scoped historical corpus calibration. Every module's onboarding completion state (`onboardingCompleted.<module>`) and customization choices (`studioPreferences`, `portfolioExportPreferences`, `jobDigestPreferences`) are saved per user and travel automatically across devices.
 - **Zero-Database Self-Service Onboarding:** Upload existing PDF/DOCX/LaTeX resumes or LinkedIn exports to bootstrap a validated multilingual `professionals` profile with guided seniority and privacy preferences.
-- **Template & Compute Flexibility:** User-configurable `templateProfiles` (classic academic, compact ATS, Continental photo, modern engineering), local-first vs. BYOK/metered cloud compute with sandboxed `-no-shell-escape` LaTeX workers, and GDPR/LGPD self-service data export and cascading account deletion.
+- **Template & Compute Flexibility:** Full deterministic `templateProfiles` engine powering the 4–6 visual layout presets selected in the Document Studio wizard, local-first vs. BYOK/metered cloud compute with sandboxed `-no-shell-escape` LaTeX workers, and GDPR/LGPD self-service data export and cascading account deletion.
 
 ---
 
@@ -119,7 +134,8 @@ All new collections will be specified in `def-database-structure.md` prior to im
 | `jobPostings` | 3 | `source`, `externalId`, `url`, `company`, `title`, `location`, `description`, `matchScore`, `fetchedAt`, `status` |
 | `applications` | 3 | `professionalId`, `jobPostingId`, `resumeId`, `coverLetterId`, `status`, `appliedAt`, `companyResearchSummary`, `answeredQuestions[]`, `notes` |
 | `users` / `sessions` | 3–4 | Account identity, encrypted OAuth/credentials, roles, revocable multi-device tokens |
-| `templateProfiles` / `userSettings` | 4 | Custom LaTeX presets, target languages, privacy defaults, encrypted BYOK references, optional deploy webhooks |
+| `userSettings` | 3–4 | `ownerUserId`, `professionalId`, `onboardingState` (`documentStudio`, `careerDatabase`, `jobDigest`), `studioPreferences` (`templateProfileId`, palette, typography, writingStyle), `portfolioExportPreferences` (LinkedIn tone/format), `jobDigestPreferences` (roles, locations, remote, contracts, exclusions, cadence), encrypted BYOK references, optional deploy webhooks |
+| `templateProfiles` | 3–4 | Deterministic LaTeX scaffold presets (4–6 layout templates, color palettes, typography tokens, spacing rules) rendered by `latex_scaffold.py` |
 
 ---
 
@@ -128,7 +144,7 @@ All new collections will be specified in `def-database-structure.md` prior to im
 ### Hardware Constraint Solved in Phase 1 (Option C Implemented)
 Running `qwen3.5:9b` (~6.4–7.5 GiB weights + `8192`-token KV cache + 456M CLIP projector) on a 14 GiB usable RAM CPU-only laptop (Ryzen 7 5700U, 2 GiB swap) caused a ~20-minute OS memory/swap thrash freeze.
 
-**Implemented Architecture (`v1.0.0`):**
-1. **Cloud Default (`GeminiAgent` + `PIIShield`):** Zero local LLM RAM overhead, Paid Tier 1 privacy guarantees, native Google Search Grounding, and reversible local masking of phone/email/address.
-2. **Freeze-Proof Local Fallback (`qwen3.5:4b` + Tesseract OCR):** Enforces `OLLAMA_NUM_CTX=4096`, `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_NUM_THREADS=4`, and CPU-only Tesseract OCR (~50 MB RAM, never loading an Ollama CLIP projector).
-3. **Post-`v1.0.0` Local Quality Remediation (Open Backlog — `v1.1.0`):** Live QA confirmed `qwen3.5:4b` at `num_ctx=4096` prevents OS freezes but truncates prompts/LaTeX mid-document (~15–35 min per doc with compile errors and placeholder hallucinations). Planned `v1.1.0` audit: benchmark 6B–8B quantized (`4–8 GB` RAM) models (e.g., `qwen2.5-coder:7b`) at `num_ctx=8192–12288` with KV cache quantization (`OLLAMA_KV_CACHE_TYPE=q8_0`/`q4_0`), Flash Attention, and deterministic local LaTeX preamble scaffolding. See [BACKLOG_FIXES.md](BACKLOG_FIXES.md) for full reproduction logs.
+**Implemented Architecture (`v1.0.0` + Local/Fallback Hardening):**
+1. **Cloud Default (`GeminiAgent` Paid Tier + `PIIShield`):** Zero local LLM RAM overhead, Paid Tier 1 privacy guarantees, native Google Search Grounding, and reversible local masking of phone/email/address.
+2. **Opt-in Gemini Free Tier Retry (`GEMINI_FREE_API_KEY`):** Kept out of the `Cloud | Local` header toggle; proposed inside `ErrorAlertBanner` when Paid Cloud hits spend-cap/credit/quota limits (with explicit Free Tier training-terms privacy disclosure and model-aware `thinking_budget` / `thinking_level` handling). If the Free Tier retry also fails, the banner escalates directly to Local Mode.
+3. **Hardened Offline Local Mode (`qwen3.5:4b` / `qwen2.5-coder:7b` + Deterministic LaTeX Scaffold + Tesseract OCR):** Replaces verbose multi-language Cloud templates with compact single-language local prompts (~85–90% smaller), renders the canonical preamble and verified contact header deterministically in Python (`latex_scaffold.py`), runs at `OLLAMA_NUM_CTX=8192` / `OLLAMA_NUM_THREADS=6` / `OLLAMA_REASONER_THINK=false` / `OLLAMA_KEEP_ALIVE=0` (with recommended Ollama `OLLAMA_FLASH_ATTENTION=1` & `OLLAMA_KV_CACHE_TYPE=q8_0`), and auto-strips unsupported `think` parameters for non-thinking models like `qwen2.5-coder:7b`. See [BACKLOG_FIXES.md](BACKLOG_FIXES.md) for benchmark results and regression guards.

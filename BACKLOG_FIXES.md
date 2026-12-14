@@ -6,29 +6,28 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ## 1. Open Backlog (Post-`v1.0.0`)
 
-### Local Ollama Model (`qwen3.5:4b` @ `num_ctx=4096`) Latency, Truncation & LaTeX Hallucinations
-- **Status:** Open (`v1.1.0` candidate). Cloud Mode is unaffected and production-ready in `v1.0.0`; Local Mode remains an offline fallback.
-- **Observed Failures (December 13, 2026 live Targeted ATS Resume + Cover Letter run):**
-  - **Stage 1 Reasoner (~15 min):** Exhausted `OLLAMA_NUM_CTX=4096` with `think=True`, auto-retried with `think=False`, and emitted malformed blueprint tokens (`Why?](#summary-rationale) [Establishes...]` missing opening `[`, unclosed `[https://www.centralesupelec.fr`).
-  - **Stage 2 Coder — Targeted ATS Resume (~5 min + ~15 min across 2 retries, 41 compile errors):** Omitted `\documentclass` and `\begin{document}`, mixed English/French/Portuguese (`Master en Génie Logiciel`, `Bacharelado em Ciência da Computação`, `2021 -- Présent` in an EN resume), hallucinated unverified entries/dates (`UNICEF Humanitarian Crisis Response`, `2017 -- 2021`, `Python (&gt;99%)`), broke `\begin{tabular}` mid-row, and truncated before `\end{document}`.
-  - **Stage 2 Coder — Cover Letter (2 retries, 10 compile errors):** Ignored injected header metadata and emitted placeholders (`Candidate Name`, `+33 1 23 45 67 89`, `candidate@example.com`, `[Company Legal Name]`, `123 Innovation Drive`), emitted invalid `\usepackage[hypersetup=...]{hyperref}`, and truncated mid-sentence (`I am drawn to \textbf{`) before `\end{document}`.
-- **Root Cause:**
-  1. `OLLAMA_NUM_CTX=4096` is smaller than the combined Stage 1/2 prompt + candidate JSON + full LaTeX output (~5,000–7,500 tokens), silently dropping prompt prefixes (`\documentclass`, header metadata, language rules) and truncating generation.
-  2. At 4B parameters, instruction-following capacity for dense multi-constraint LaTeX generation is insufficient.
-- **Planned Investigation (`v1.1.0`):**
-  1. Benchmark quantized **6B–8B models in the 4–8 GB RAM tier** (e.g., `qwen2.5-coder:7b` for Stage 2 + 7B/8B instruct for Stage 1) on the 14 GiB CPU host.
-  2. Raise local `num_ctx` to `8192–12288` with KV cache quantization (`OLLAMA_KV_CACHE_TYPE=q8_0`/`q4_0`), `OLLAMA_FLASH_ATTENTION=1`, and `OLLAMA_KEEP_ALIVE=0`.
-  3. Add a compact local-only prompt profile paired with a fixed deterministic LaTeX preamble skeleton so local models only populate structured body sections.
+### Optional Local Host Upgrade: Pull `qwen2.5-coder:7b` & Enable Ollama `q8_0` KV Cache
+- **Status:** Partially Shipped (`v1.0.1` code remediation shipped; host model download & systemd drop-in deferred due to ~78 KB/s throttled network during live pull).
+- **Code Remediation Shipped (December 14, 2026):**
+  - **Compact Single-Language Local Prompt Profile (`src/prompts/local_prompts.py`):** Cuts Stage 1 & Stage 2 prompt template overhead by **84–90%** (`targeted_resume`: 18,221 → 1,782 chars Stage 1; 22,439 → 3,026 chars Stage 2) and isolates target-language directives (`en`, `fr`, `pt-br`) to eliminate EN/FR/PT-BR mixing.
+  - **Deterministic Gold-Standard LaTeX Scaffold (`src/utils/latex_scaffold.py`):** Generates the canonical crimson preamble, `lmodern` vector fonts, PDF metadata hygiene, optional `fontawesome5`/`babel` guards, TikZ circular photo / Anglo-Saxon / cover-letter verified candidate headers, and deterministic post-assembly repair (stripping code fences, duplicate preambles/headers, `[TARGET MATCH]`/`[Why?]` tags, leftover `**bold**` / `**Section**` markdown, unescaped `&`, and unclosed `itemize` blocks before section/entry boundaries).
+  - **Ollama Runtime & Non-Thinking Model Hardening (`src/config.py`, `src/agents/base.py`):** Raised safe defaults to `OLLAMA_NUM_CTX=8192`, `OLLAMA_NUM_THREADS=6`, `OLLAMA_REASONER_THINK=false`, and `CODER_MODEL=qwen2.5-coder:7b` (active `.env` currently pinned to installed `qwen3.5:4b` until the 4.7 GB download finishes). Added automatic recovery + caching in `OllamaAgent` when non-thinking models reject Ollama's `think` parameter with HTTP 400.
+  - **Live `qwen3.5:4b` Before-vs-After Benchmark (December 14, 2026, 14 GiB CPU host):**
+    - Stage 1 Reasoner dropped from **~15 min (empty `think=True` overflow + malformed links)** to **2m 31s (151.3s)** with clean grounded Markdown, valid `[Why?]` tooltips, and zero cross-language leakage.
+    - Full Stage 1 + Stage 2 pipeline dropped from **~35 min (41 compile errors, dropped `\documentclass`, `Candidate Name` / `123 Innovation Drive` hallucinations, truncated output)** to **6m 40s (400.3s)** with exact 1-page output, verified candidate header, and zero placeholder hallucinations; remaining small-model slips (`**bold**`, `**Section**`, bare `&`, unclosed `itemize`) are now deterministically repaired during assembly.
+- **Remaining Host-Side Steps (when on fast network):**
+  1. Run `ollama pull qwen2.5-coder:7b` (4.7 GB; resumes partial download) and uncomment `CODER_MODEL="qwen2.5-coder:7b"` in `.env` for dedicated 7B Stage 2 LaTeX generation.
+  2. Add `/etc/systemd/system/ollama.service.d/override.conf` setting `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` (`sudo systemctl daemon-reload && sudo systemctl restart ollama`) so 8K–12K local KV caches stay under ~0.8 GiB RAM.
 
 ---
 
 ## 2. Observed Cloud Gemini Cost Telemetry (`gemini-4-hydrogen`)
 
-| Workload | Observed Cost | Per-Document Avg | Optimization Target |
-| :--- | :---: | :---: | :--- |
-| Master CV × 3 languages (`en`, `fr`, `pt-br`) | ~€1.00 | ~€0.33 / doc | Phase 2 deterministic/cached Master CV builder (~90%+ reduction) |
-| Generalist Online Resume × 3 languages (`en`, `fr`, `pt-br`) | ~€0.36 | ~€0.12 / doc | Tighten baseline compaction + context reuse |
-| Job Application (`targeted_resume` / `networking_resume`) + `cover_letter` | ~€0.20 | ~€0.10 / doc | Keep payload compaction lean ahead of high-volume Phase 3 runs |
+| Workload | Observed Baseline Cost | Optimization Applied / Target |
+| :--- | :---: | :--- |
+| Master CV × 3 languages (`en`, `fr`, `pt-br`) | ~€1.00 (~€0.33 / doc) | `COMPACT_CLOUD_PROMPTS=true` (-84.7% S1 / -82.6% S2 template), `USE_LATEX_SCAFFOLD=true` (~590 output tokens offloaded), `ThinkingLevel.LOW` on Stage 1; Phase 2 deterministic builder targets ~90%+ reduction |
+| Generalist Online Resume × 3 languages (`en`, `fr`, `pt-br`) | ~€0.36 (~€0.12 / doc) | Compact prompts (-85.7% S1 / -82.8% S2 template), deterministic scaffold, `ThinkingLevel.MEDIUM` on Stage 1 |
+| Job Application (`targeted_resume` / `networking_resume`) + `cover_letter` | ~€0.20 (~€0.10 / doc) | Compact prompts (-76.6% to -86.5% input templates, -95.7% auto-repair), deterministic scaffold (~380–590 output tokens offloaded) |
 
 ---
 
@@ -56,6 +55,9 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Local PDF Export** | Missing single & batch save-to-local-folder workflow | `6057d8e` | `test_local_export.py`, `lib.rs`, `localExport.test.ts`, `App.test.tsx` |
 | **CI & Release Hygiene** | Multi-stack CI badges, V8/Python coverage, circular chunk guard, `v1.0.0` badge | `cf14c05`, `4dea549` | `test_ci_scripts.py`, `App.test.tsx` |
 | **CI & Multi-OS Release** | Missing `lmodern` in CI `pdflatex`, Tauri `beforeBuildCommand` CWD, matrix draft race, Node 20 action warnings | `v1.0.0` | `ci.yml`, `release.yml`, `tauri.conf.json`, `run-tauri.mjs` |
+| **Local Qwen & Scaffold** | `num_ctx=4096` silent prompt truncation, EN/FR/PT-BR mixing, dropped preamble/header hallucinations, non-thinking model HTTP 400 | *Current* | `test_local_scaffold_and_prompts.py`, `test_agents.py`, `test_api.py` |
+| **Gemini Free Retry UX** | Opt-in Paid → Gemini Free Tier (`GEMINI_FREE_API_KEY`, live-verified `gemini-3.5-flash-lite`) → Local Mode retry escalation + model-aware `thinking_level`/`thinking_budget` + test-fixture PII scrub | *Current* | `test_agents.py`, `test_health_probes.py`, `errorDisplay.test.ts`, `App.test.tsx`, `lib.rs` |
+| **Cloud Cost & Coverage** | Applied compact single-language prompts + deterministic LaTeX scaffold + strategy-aware `ThinkingLevel` to Cloud Gemini (`USE_LATEX_SCAFFOLD`, `COMPACT_CLOUD_PROMPTS`); fixed `client.ts` consumed `Response` body bug on plain-text HTTP errors; enforced mandatory ≥ 95% coverage floor across Python, Frontend & CI (272 tests, ~97.5% combined); refactored `src/main.py` and decomposed `App.tsx` (2,806 → 1,196 lines) | *Current* | `test_agents.py`, `test_ci_scripts.py`, `test_local_scaffold_and_prompts.py`, `client.test.ts`, `StudioComponents.test.tsx`, `App.test.tsx` |
 
 ---
 

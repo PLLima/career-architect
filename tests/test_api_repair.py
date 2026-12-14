@@ -383,6 +383,113 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             mock_ext.extract_from_inputs.call_args.kwargs["gemini_tier"], "free"
         )
 
+    def test_free_tier_omits_tex_exemplar_and_propagates_upstream_429(self) -> None:
+        """
+        Verify Gemini Free Tier suppresses raw .tex exemplars in Stage 1 Reasoner
+        and upstream 429/503 API errors return their real status code with CORS.
+        """
+        self.mock_db.get_historical_documents.return_value = [
+            {
+                "metadata": {
+                    "targetLanguage": "en",
+                    "templateUsed": "targeted_resume",
+                    "targetRole": "Quant Analyst",
+                    "targetCompany": "JPMorganChase",
+                },
+                "finalOutput": {
+                    "rawLatexCode": (
+                        "\\documentclass{article}\n"
+                        "\\begin{document}\n"
+                        "\\section{Professional Summary}\n"
+                        "Quantitative engineering student with calibrated risk modeling, "
+                        "time-series forecasting, and C++ backtesting experience.\n"
+                        "\\end{document}\n"
+                    )
+                },
+            }
+        ]
+        # Free Tier must NOT receive raw LaTeX exemplar in Stage 1
+        resp_free = self.client.post(
+            "/api/pipeline/blueprint",
+            json={
+                "role": "Quant Analyst",
+                "company": "JPMorganChase",
+                "country": "France",
+                "job_description": "Quantitative Risk Analyst Python C++",
+                "provider": "gemini",
+                "gemini_tier": "free",
+            },
+        )
+        self.assertEqual(resp_free.status_code, 200)
+        free_jd = self.mock_reasoner.analyze_and_filter.call_args.kwargs[
+            "job_description"
+        ]
+        self.assertNotIn("Historical Approved", free_jd)
+        self.assertNotIn(r"\documentclass", free_jd)
+
+        # Paid Tier still receives exemplar context
+        resp_paid = self.client.post(
+            "/api/pipeline/blueprint",
+            json={
+                "role": "Quant Analyst",
+                "company": "JPMorganChase",
+                "country": "France",
+                "job_description": "Quantitative Risk Analyst Python C++",
+                "provider": "gemini",
+                "gemini_tier": "paid",
+            },
+        )
+        self.assertEqual(resp_paid.status_code, 200)
+        paid_jd = self.mock_reasoner.analyze_and_filter.call_args.kwargs[
+            "job_description"
+        ]
+        self.assertIn("Historical Approved", paid_jd)
+
+        # Upstream 429 ClientError maps cleanly to HTTP 429 with CORS headers
+        class _FakeUpstream429(Exception):
+            code = 429
+
+        self.mock_coder.fix_latex.side_effect = _FakeUpstream429(
+            "429 RESOURCE_EXHAUSTED monthly spending cap exceeded"
+        )
+        resp_429 = self.client.post(
+            "/api/latex/fix",
+            headers={"Origin": "http://localhost:5173"},
+            json={
+                "latex_code": _ONE_PAGE_TEX,
+                "error_feedback": "err",
+                "provider": "gemini",
+            },
+        )
+        self.assertEqual(resp_429.status_code, 429)
+        self.assertEqual(
+            resp_429.headers.get("access-control-allow-origin"),
+            "http://localhost:5173",
+        )
+        self.assertIn("429 RESOURCE_EXHAUSTED", resp_429.json()["detail"])
+
+        # Fix with AI also deterministically escapes bare C# in repaired body
+        self.mock_coder.fix_latex.side_effect = None
+        self.mock_coder.fix_latex.return_value = (
+            "\\documentclass{article}\n"
+            "\\begin{document}\n"
+            "Skills: Unity/C#, Risk & Research\n"
+            "\\end{document}\n"
+        )
+        resp_fix_ok = self.client.post(
+            "/api/latex/fix",
+            json={
+                "latex_code": _ONE_PAGE_TEX,
+                "error_feedback": "Fix C# error",
+                "provider": "gemini",
+                "gemini_tier": "free",
+            },
+        )
+        self.assertEqual(resp_fix_ok.status_code, 200)
+        payload = resp_fix_ok.json()
+        self.assertTrue(payload["compile_result"]["success"])
+        self.assertIn(r"Unity/C\#, Risk \& Research", payload["latex_code"])
+
 
 if __name__ == "__main__":
     unittest.main()

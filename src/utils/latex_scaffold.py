@@ -771,3 +771,52 @@ def assemble_local_latex_document(
     if not cleaned:
         return f"{scaffold.prefix}\n{scaffold.suffix}\n"
     return f"{scaffold.prefix}\n\n{cleaned}\n\n{scaffold.suffix}\n"
+
+
+_ALIGNED_ENV_BEGIN_RE = re.compile(
+    r"\\begin\{(?:tabular[*x]?|array|align\*?|matrix|pmatrix|bmatrix|cases)\}"
+)
+_ALIGNED_ENV_END_RE = re.compile(
+    r"\\end\{(?:tabular[*x]?|array|align\*?|matrix|pmatrix|bmatrix|cases)\}"
+)
+
+
+def sanitize_repaired_latex_body(latex_code: str) -> str:
+    """
+    Escape unescaped `#` (and `&` outside tabular/align environments) strictly
+    inside the document body after `\\begin{document}`, leaving preamble macro
+    definitions (`#1`..`#4`) and `%` comment lines untouched.
+    """
+    begin_match = _BEGIN_DOC_RE.search(latex_code)
+    if begin_match is None:
+        return latex_code
+
+    prefix = latex_code[: begin_match.end()]
+    body = latex_code[begin_match.end():]
+    in_aligned = False
+    fixed_lines: list[str] = []
+    for line in body.splitlines():
+        starts_aligned = bool(_ALIGNED_ENV_BEGIN_RE.search(line))
+        ends_aligned = bool(_ALIGNED_ENV_END_RE.search(line))
+        line_in_aligned = in_aligned or starts_aligned
+
+        stripped = line.lstrip()
+        if stripped.startswith("%"):
+            updated = line
+        else:
+            updated = line
+            if not line_in_aligned:
+                updated = _UNESCAPED_AMP_RE.sub(r"\\&", updated)
+            if not stripped.startswith((r"\newcommand", r"\renewcommand", r"\def")):
+                updated = _UNESCAPED_HASH_RE.sub(r"\\#", updated)
+
+        fixed_lines.append(updated)
+        if starts_aligned and not ends_aligned:
+            in_aligned = True
+        elif ends_aligned:
+            in_aligned = False
+
+    rejoined = "\n".join(fixed_lines)
+    if body.endswith("\n") and not rejoined.endswith("\n"):
+        rejoined += "\n"
+    return f"{prefix}{rejoined}"

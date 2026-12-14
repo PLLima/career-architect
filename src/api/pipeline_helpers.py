@@ -432,9 +432,15 @@ def build_exemplar_for_provider(
     language: ResolvedLanguage,
     query: CorpusQuery,
     corpus: HistoricalCorpus,
+    *,
+    gemini_tier: str | None = "paid",
 ) -> str:
-    """Return a historical exemplar block for Cloud runs, or empty for bounded local runs."""
-    if active_provider == "ollama":
+    """
+    Return a historical exemplar block for Paid Cloud runs, or empty for
+    bounded local Ollama and Free Tier (`gemini-3.5-flash-lite`) runs so
+    smaller models never imitate raw `.tex` syntax inside Stage 1 blueprints.
+    """
+    if active_provider == "ollama" or gemini_tier == "free":
         return ""
     return build_exemplar_block(doc_type, language, query, corpus, max_chars=1000)
 

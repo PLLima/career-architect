@@ -341,6 +341,19 @@ def _compact_education(
     return compacted
 
 
+def _normalize_single_month_timeline(entry: dict[str, Any]) -> None:
+    """Collapse `startDate == endDate` so single-month entries never render `Jun -- Jun`."""
+    timeline = entry.get("timeline")
+    if not isinstance(timeline, dict):
+        return
+    start = str(timeline.get("startDate") or "").strip()
+    end = str(timeline.get("endDate") or "").strip()
+    if start and end and start == end:
+        cleaned = dict(timeline)
+        cleaned.pop("startDate", None)
+        entry["timeline"] = cleaned
+
+
 def _compact_entries(
     entries: Any,
     *,
@@ -355,6 +368,7 @@ def _compact_entries(
             result.append(item)
             continue
         entry = dict(item)
+        _normalize_single_month_timeline(entry)
         if drop_detailed:
             entry.pop("detailedDescription", None)
         elif drop_brief_when_detailed and entry.get("detailedDescription"):
@@ -723,7 +737,14 @@ def compact_professional_data_for_llm(
         if strategy == "networking_resume":
             compacted.pop("achievements", None)
     elif is_one_page_resume:
+        for section in ("projects", "experiences"):
+            if section in compacted:
+                compacted[section] = _compact_entries(compacted[section])
         compacted.pop("volunteering", None)
+    elif is_cover_letter:
+        for section in ("projects", "experiences"):
+            if section in compacted:
+                compacted[section] = _compact_entries(compacted[section])
 
     if is_one_page_resume and cultural_standard == "anglo_saxon":
         compacted.pop("interests", None)

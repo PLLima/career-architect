@@ -22,6 +22,7 @@ from src.utils.latex_scaffold import (
     extract_localized_str,
     format_localized_full_date,
     normalize_https_url,
+    sanitize_repaired_latex_body,
 )
 from src.utils.pdf_compiler import PDFCompiler
 
@@ -560,6 +561,92 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
         self.assertIn("courseworkEndDate", en_prompt)
         self.assertIn("reverse-chronologically", en_prompt)
         self.assertIn("NEVER merge all technical skills into one line", en_prompt)
+        self.assertIn("OUTPUT FORMAT (MANDATORY)", en_prompt)
+        self.assertIn("NEVER output LaTeX commands", en_prompt)
+
+        cl_reasoner = get_local_reasoner_prompt(
+            jd,
+            comp_cl,
+            strategy="targeted_resume",
+            document_type="cover_letter",
+            target_language="en",
+        )
+        self.assertIn("OUTPUT FORMAT (MANDATORY)", cl_reasoner)
+        self.assertIn("NEVER output LaTeX commands", cl_reasoner)
+
+        cl_coder = get_local_coder_prompt(
+            "Blueprint body",
+            strategy="targeted_resume",
+            document_type="cover_letter",
+            target_language="en",
+        )
+        self.assertIn("spaced ` -- ` en-dashes for parenthetical clauses", cl_coder)
+
+    def test_single_month_timeline_collapse_and_repaired_body_sanitizer(self) -> None:
+        """Verify startDate==endDate collapse across strategies and post-repair escaping."""
+        raw_profile = {
+            "name": "Ada Lovelace",
+            "projects": [
+                {
+                    "name": "Hackathon Project",
+                    "timeline": {"startDate": "2026-12", "endDate": "2026-12"},
+                    "briefDescription": "Built in 48 hours.",
+                },
+                {
+                    "name": "Multi-Month Project",
+                    "timeline": {"startDate": "2026-01", "endDate": "2026-06"},
+                    "briefDescription": "Semester engineering project.",
+                },
+            ],
+            "experiences": [
+                {
+                    "company": "Lab",
+                    "title": "Workshop Lead",
+                    "timeline": {"startDate": "2025-11", "endDate": "2025-11"},
+                    "briefDescription": "Led C++ lab.",
+                }
+            ],
+        }
+
+        for strat, doc_type in (
+            ("master_cv", "resume"),
+            ("targeted_resume", "resume"),
+            ("targeted_resume", "cover_letter"),
+        ):
+            compacted = compact_professional_data_for_llm(raw_profile, strat, doc_type)
+            hack_timeline = compacted["projects"][0]["timeline"]
+            self.assertNotIn("startDate", hack_timeline)
+            self.assertEqual(hack_timeline["endDate"], "2026-12")
+            multi_timeline = compacted["projects"][1]["timeline"]
+            self.assertEqual(multi_timeline["startDate"], "2026-01")
+            self.assertEqual(multi_timeline["endDate"], "2026-06")
+            exp_timeline = compacted["experiences"][0]["timeline"]
+            self.assertNotIn("startDate", exp_timeline)
+            self.assertEqual(exp_timeline["endDate"], "2025-11")
+
+        # Fragment without \begin{document} is left untouched
+        self.assertEqual(sanitize_repaired_latex_body("C# & R"), "C# & R")
+
+        # Full LaTeX preserves preamble #1..#4, comments, and tabular/align &
+        repaired_doc = (
+            "\\documentclass{article}\n"
+            "\\newcommand{\\pair}[2]{\\textbf{#1} -- #2}\n"
+            "\\begin{document}\n"
+            "% Keep comment C# & raw\n"
+            "\\textbf{Languages:} Unity/C#, Research & Risk\n"
+            "\\begin{tabular}{ll} A & B \\end{tabular}\n"
+            "\\begin{tabular}{ll}\n"
+            "C & D \\\\\n"
+            "\\end{tabular}\n"
+            "\\end{document}\n"
+        )
+        sanitized = sanitize_repaired_latex_body(repaired_doc)
+        self.assertIn(r"\newcommand{\pair}[2]{\textbf{#1} -- #2}", sanitized)
+        self.assertIn("% Keep comment C# & raw", sanitized)
+        self.assertIn(r"\textbf{Languages:} Unity/C\#, Research \& Risk", sanitized)
+        self.assertIn(r"\begin{tabular}{ll} A & B \end{tabular}", sanitized)
+        self.assertIn("C & D \\\\", sanitized)
+        self.assertTrue(sanitized.endswith("\n"))
 
 
 if __name__ == "__main__":

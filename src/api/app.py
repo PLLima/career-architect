@@ -4,6 +4,7 @@ FastAPI application factory exposing the Document Studio REST and SSE endpoints.
 
 import logging
 import os
+from collections.abc import Callable
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -56,6 +57,27 @@ LOCAL_ALLOWED_ORIGINS: list[str] = [
 ]
 
 
+_UPSTREAM_HTTP_STATUS_CODES = frozenset({429, 502, 503, 504})
+
+
+def _call_with_upstream_error_mapping[T](
+    route_label: str, fn: Callable[[], T]
+) -> T:
+    """Translate upstream 429/502/503/504 API errors into clean HTTPException responses."""
+    try:
+        return fn()
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        raw_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        if isinstance(raw_code, int) and raw_code in _UPSTREAM_HTTP_STATUS_CODES:
+            logger.warning(
+                "Upstream provider error (%s) on %s: %s", raw_code, route_label, exc
+            )
+            raise HTTPException(
+                status_code=raw_code, detail=f"{type(exc).__name__}: {exc}"
+            ) from exc
+        raise
+
+
 def _register_media_and_save_routes(
     api: FastAPI, studio: DocumentStudioService
 ) -> None:
@@ -64,7 +86,10 @@ def _register_media_and_save_routes(
     @api.post("/api/jd/extract-image", response_model=ExtractJdImageResponse)
     def extract_jd_image(req: ExtractJdImageRequest) -> ExtractJdImageResponse:
         try:
-            return studio.extract_jd_from_images(req)
+            return _call_with_upstream_error_mapping(
+                "POST /api/jd/extract-image",
+                lambda: studio.extract_jd_from_images(req),
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -177,7 +202,9 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
     async def unhandled_exception_handler(
         request: Request, exc: Exception
     ) -> JSONResponse:
-        logger.exception("Unhandled API error on %s %s", request.method, request.url.path)
+        logger.exception(
+            "Unhandled API error on %s %s", request.method, request.url.path
+        )
         headers: dict[str, str] = {}
         origin = request.headers.get("origin")
         if origin and origin in LOCAL_ALLOWED_ORIGINS:
@@ -196,7 +223,9 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
 
     @api.post("/api/strategy/resolve", response_model=StrategyResolutionSchema)
     def resolve_strategy(req: ResolveStrategyRequest) -> StrategyResolutionSchema:
-        return studio.resolve_strategy(req)
+        return _call_with_upstream_error_mapping(
+            "POST /api/strategy/resolve", lambda: studio.resolve_strategy(req)
+        )
 
     @api.post("/api/pipeline/clarify", response_model=ClarificationCheckResponse)
     def check_clarifications(
@@ -230,7 +259,10 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
     @api.post("/api/pipeline/blueprint", response_model=BlueprintResponse)
     def generate_blueprint(req: GenerateRequest) -> BlueprintResponse:
         try:
-            return studio.run_stage1_blueprint(req)
+            return _call_with_upstream_error_mapping(
+                "POST /api/pipeline/blueprint",
+                lambda: studio.run_stage1_blueprint(req),
+            )
         except ProfessionalNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -239,7 +271,10 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
     @api.post("/api/pipeline/latex", response_model=LatexGenerationResponse)
     def generate_latex(req: GenerateLatexRequest) -> LatexGenerationResponse:
         try:
-            return studio.run_stage2_latex(req)
+            return _call_with_upstream_error_mapping(
+                "POST /api/pipeline/latex",
+                lambda: studio.run_stage2_latex(req),
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -272,7 +307,9 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
     @api.post("/api/latex/fix", response_model=LatexGenerationResponse)
     def fix_latex(req: FixLatexRequest) -> LatexGenerationResponse:
         try:
-            return studio.fix_latex(req)
+            return _call_with_upstream_error_mapping(
+                "POST /api/latex/fix", lambda: studio.fix_latex(req)
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

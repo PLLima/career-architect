@@ -74,6 +74,7 @@ from src.utils.document_corpus import (
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.jd_image_extractor import JobDescriptionImageExtractor
+from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
 
@@ -392,7 +393,12 @@ class DocumentStudioService:
             resolution, document_type=target_doc
         )
         exemplar_block = build_exemplar_for_provider(
-            active_provider, target_doc, active_language, query, corpus
+            active_provider,
+            target_doc,
+            active_language,
+            query,
+            corpus,
+            gemini_tier=req.gemini_tier,
         )
         job_description = build_job_description(
             resolved_role,
@@ -468,8 +474,9 @@ class DocumentStudioService:
         return self._to_compile_response(result)
 
     def _clean_latex(self, raw_latex: str) -> str:
+        cleaned = self._compiler.clean_latex_code(raw_latex)
         return self._compiler.strip_latex_metadata(
-            self._compiler.clean_latex_code(raw_latex)
+            sanitize_repaired_latex_body(cleaned)
         )
 
     def _build_compile_fn(
@@ -635,9 +642,7 @@ class DocumentStudioService:
             keep_alive=0,
         )
         restored_latex = shield.restore_text(repaired_raw)
-        cleaned_latex = self._compiler.strip_latex_metadata(
-            self._compiler.clean_latex_code(restored_latex)
-        )
+        cleaned_latex = self._clean_latex(restored_latex)
 
         compile_response: CompileResponse | None = None
         if req.compile_pdf:
@@ -699,6 +704,7 @@ class DocumentStudioService:
                 requested_language=ctx.req.language,
             ),
             ctx.corpus,
+            gemini_tier=ctx.req.gemini_tier,
         )
         doc_strategy_sections = [strategy_context]
         if exemplar_block:

@@ -59,16 +59,16 @@ function formatValidationDetail(detail: unknown): string | null {
 async function parseJsonResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
-    try {
-      const errBody = (await response.json()) as { detail?: unknown };
-      const formatted = formatValidationDetail(errBody.detail);
-      if (formatted) {
-        detail = formatted;
-      }
-    } catch {
-      const text = await response.text().catch(() => '');
-      if (text) {
-        detail = text;
+    const rawText = await response.text().catch(() => '');
+    if (rawText.trim()) {
+      try {
+        const errBody = JSON.parse(rawText) as { detail?: unknown };
+        const formatted = formatValidationDetail(errBody.detail);
+        if (formatted) {
+          detail = formatted;
+        }
+      } catch {
+        detail = rawText;
       }
     }
     const maybeStaleBackend =

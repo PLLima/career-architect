@@ -65,7 +65,7 @@ function getActiveHealthIssues(
     if (comp.status === 'ok') {
       return false;
     }
-    if (comp.id === 'gemini') {
+    if (comp.id === 'gemini' || comp.id === 'gemini_free') {
       return provider === 'gemini';
     }
     if (comp.id === 'ollama' || comp.id === 'tesseract') {
@@ -170,7 +170,12 @@ export function StudioHeader({
     health !== null && !geminiConfigured
       ? 'Configure Cloud API credentials in .env to enable Cloud mode'
       : `Cloud AI mode (${health?.gemini_model ?? 'default cloud model'}) with local PII Shield and web grounding`;
-  const localTitle = `Offline Local mode (${health?.ollama_model ?? 'local model'}, ${health?.ollama_num_ctx ?? 4096} ctx)`;
+  const localModelSummary =
+    health?.ollama_coder_model &&
+    health.ollama_coder_model !== health?.ollama_model
+      ? `${health?.ollama_model ?? 'local reasoner'} / ${health.ollama_coder_model}`
+      : health?.ollama_model ?? 'local model';
+  const localTitle = `Offline Local mode (${localModelSummary}, ${health?.ollama_num_ctx ?? 8192} ctx)`;
 
   const issueLabel = isOffline
     ? 'Backend offline'

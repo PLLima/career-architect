@@ -254,8 +254,8 @@ mod tests {
             Ok("mailto:contact@pllima.com".to_string())
         );
         assert_eq!(
-            validate_external_url("tel:+330672434611"),
-            Ok("tel:+330672434611".to_string())
+            validate_external_url("tel:+33102030405"),
+            Ok("tel:+33102030405".to_string())
         );
         assert!(validate_external_url("javascript:alert(1)").is_err());
         assert!(validate_external_url("file:///etc/passwd").is_err());

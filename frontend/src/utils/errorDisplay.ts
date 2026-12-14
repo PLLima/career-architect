@@ -4,6 +4,8 @@
  * hints and collapsible raw technical details.
  */
 
+import type { GeminiTier } from '../api/types';
+
 export type StudioErrorCategory =
   | 'spend_cap'
   | 'rate_limit'
@@ -11,14 +13,22 @@ export type StudioErrorCategory =
   | 'local_model'
   | 'generic';
 
+export interface ParseStudioErrorOptions {
+  failedGeminiTier?: GeminiTier | null;
+  geminiFreeConfigured?: boolean;
+  canRetryFreeTier?: boolean;
+}
+
 export interface ParsedStudioError {
   category: StudioErrorCategory;
   tone: 'warning' | 'error';
   title: string;
   summary: string;
   hint: string | null;
+  privacyNote: string | null;
   billingUrl: string | null;
   billingLabel: string | null;
+  suggestFreeTierRetry: boolean;
   suggestLocalFallback: boolean;
   suggestCloudFallback: boolean;
   rawDetails: string | null;
@@ -72,10 +82,21 @@ export function extractInnerErrorMessage(raw: string): string | null {
   return null;
 }
 
-export function parseStudioError(raw: string): ParsedStudioError {
+const FREE_TIER_PRIVACY_NOTE =
+  "Privacy notice: Google's Gemini API Free Tier may use prompts and outputs to improve Google models. PII Shield still masks phone, email, and street address locally.";
+
+export function parseStudioError(
+  raw: string,
+  options: ParseStudioErrorOptions = {},
+): ParsedStudioError {
   const cleaned = raw.trim();
   const lower = cleaned.toLowerCase();
   const inner = extractInnerErrorMessage(cleaned);
+  const failedFreeTier = options.failedGeminiTier === 'free';
+  const freeRetryEligible =
+    !failedFreeTier &&
+    options.geminiFreeConfigured === true &&
+    options.canRetryFreeTier === true;
   const hasRawPayload =
     inner !== null ||
     cleaned.includes("{'error'") ||
@@ -86,13 +107,35 @@ export function parseStudioError(raw: string): ParsedStudioError {
     lower.includes('spending cap') ||
     lower.includes('spend cap') ||
     lower.includes('monthly budget') ||
-    lower.includes('billing account');
+    lower.includes('billing account') ||
+    lower.includes('insufficient credits') ||
+    lower.includes('out of credits') ||
+    lower.includes('credit balance');
   const isQuotaOrRateLimit =
     lower.includes('429') ||
     lower.includes('resource_exhausted') ||
     lower.includes('rate-limited') ||
     lower.includes('rate limit') ||
     lower.includes('quota');
+
+  if (failedFreeTier && (isSpendCap || isQuotaOrRateLimit)) {
+    return {
+      category: 'rate_limit',
+      tone: 'warning',
+      title: 'Gemini Free Tier Limit Reached',
+      summary:
+        inner ??
+        'The Gemini Free Tier fallback also hit its rate or daily quota limit.',
+      hint: 'Switch to Local Mode to continue offline with your local Ollama models, or wait for the Free Tier quota to reset.',
+      privacyNote: null,
+      billingUrl: 'https://aistudio.google.com/rate-limit',
+      billingLabel: 'Free Tier Quotas',
+      suggestFreeTierRetry: false,
+      suggestLocalFallback: true,
+      suggestCloudFallback: false,
+      rawDetails: cleaned,
+    };
+  }
 
   if (isSpendCap) {
     return {
@@ -102,10 +145,14 @@ export function parseStudioError(raw: string): ParsedStudioError {
       summary:
         inner ??
         'Your Google Cloud project is temporarily paused to stay within its monthly spending cap.',
-      hint: 'Raise your spend cap in Google Cloud Billing, wait before retrying, or switch to Local Mode to continue offline.',
+      hint: freeRetryEligible
+        ? 'Retry this request with your configured Gemini Free Tier key first, raise your Google Cloud spend cap, or switch to Local Mode.'
+        : 'Configure GEMINI_FREE_API_KEY in .env for an opt-in Free Tier retry, raise your spend cap in Google Cloud Billing, or switch to Local Mode.',
+      privacyNote: freeRetryEligible ? FREE_TIER_PRIVACY_NOTE : null,
       billingUrl: 'https://console.cloud.google.com/billing',
       billingLabel: 'Manage Spend Cap',
-      suggestLocalFallback: true,
+      suggestFreeTierRetry: freeRetryEligible,
+      suggestLocalFallback: !freeRetryEligible,
       suggestCloudFallback: false,
       rawDetails: cleaned,
     };
@@ -119,10 +166,14 @@ export function parseStudioError(raw: string): ParsedStudioError {
       summary:
         inner ??
         'The Cloud AI provider temporarily rate-limited this request due to quota limits.',
-      hint: 'Wait a moment before retrying, check your Gemini API quota, or switch to Local Mode.',
+      hint: freeRetryEligible
+        ? 'Retry this request with your Gemini Free Tier key first, wait a moment, or check your API usage.'
+        : 'Wait a moment before retrying, set GEMINI_FREE_API_KEY in .env for a Free Tier retry, or switch to Local Mode.',
+      privacyNote: freeRetryEligible ? FREE_TIER_PRIVACY_NOTE : null,
       billingUrl: 'https://aistudio.google.com/spend',
       billingLabel: 'Check API Usage',
-      suggestLocalFallback: true,
+      suggestFreeTierRetry: freeRetryEligible,
+      suggestLocalFallback: !freeRetryEligible,
       suggestCloudFallback: false,
       rawDetails: cleaned,
     };
@@ -139,16 +190,41 @@ export function parseStudioError(raw: string): ParsedStudioError {
     return {
       category: 'auth',
       tone: 'error',
-      title: 'Cloud API Authentication Failed',
+      title: failedFreeTier
+        ? 'Gemini Free Tier Authentication Failed'
+        : 'Cloud API Authentication Failed',
       summary:
         inner ??
-        'The configured Cloud API key was rejected or lacks permission for this model.',
-      hint: 'Verify GEMINI_API_KEY in .env or switch to Local Mode.',
+        (failedFreeTier
+          ? 'The configured GEMINI_FREE_API_KEY was rejected or lacks permission for the free-tier model.'
+          : 'The configured Cloud API key was rejected or lacks permission for this model.'),
+      hint: failedFreeTier
+        ? 'Verify GEMINI_FREE_API_KEY in .env or switch to Local Mode to continue offline.'
+        : 'Verify GEMINI_API_KEY in .env or switch to Local Mode.',
+      privacyNote: null,
       billingUrl: 'https://aistudio.google.com/apikey',
       billingLabel: 'API Keys',
+      suggestFreeTierRetry: false,
       suggestLocalFallback: true,
       suggestCloudFallback: false,
       rawDetails: cleaned,
+    };
+  }
+
+  if (failedFreeTier) {
+    return {
+      category: 'generic',
+      tone: 'error',
+      title: 'Gemini Free Tier Retry Failed',
+      summary: inner ?? cleaned.replace(EXCEPTION_PREFIX_RE, ''),
+      hint: 'The Free Tier fallback did not succeed. Switch to Local Mode to run offline with your local Ollama models.',
+      privacyNote: null,
+      billingUrl: null,
+      billingLabel: null,
+      suggestFreeTierRetry: false,
+      suggestLocalFallback: true,
+      suggestCloudFallback: false,
+      rawDetails: hasRawPayload ? cleaned : null,
     };
   }
 
@@ -156,7 +232,8 @@ export function parseStudioError(raw: string): ParsedStudioError {
     lower.includes('ollama') ||
     lower.includes('11434') ||
     lower.includes('ollama_num_ctx') ||
-    lower.includes('qwen3.5');
+    lower.includes('qwen3.5') ||
+    lower.includes('qwen2.5');
 
   if (isLocalModelError) {
     return {
@@ -165,8 +242,10 @@ export function parseStudioError(raw: string): ParsedStudioError {
       title: 'Local Model Error',
       summary: inner ?? cleaned.replace(EXCEPTION_PREFIX_RE, ''),
       hint: 'Confirm Ollama is running locally, shorten the input, or switch to Cloud Mode.',
+      privacyNote: null,
       billingUrl: null,
       billingLabel: null,
+      suggestFreeTierRetry: false,
       suggestLocalFallback: false,
       suggestCloudFallback: true,
       rawDetails: hasRawPayload ? cleaned : null,
@@ -179,8 +258,10 @@ export function parseStudioError(raw: string): ParsedStudioError {
     title: 'Operation Failed',
     summary: inner ?? cleaned,
     hint: null,
+    privacyNote: null,
     billingUrl: null,
     billingLabel: null,
+    suggestFreeTierRetry: false,
     suggestLocalFallback: false,
     suggestCloudFallback: false,
     rawDetails: hasRawPayload && inner !== null ? cleaned : null,

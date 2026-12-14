@@ -1,6 +1,7 @@
 import type {
   CompileResponse,
   DocumentType,
+  GeminiTier,
   LanguageCode,
   SaveDocumentResponse,
   StrategyResolution,
@@ -57,6 +58,8 @@ export interface CategoryWorkspace {
   resolvedRole: string;
   statusMessage: string | null;
   errorBanner: string | null;
+  errorGeminiTier: GeminiTier | null;
+  hasRetryAction: boolean;
   batchSaveSummary: BatchSaveSummary | null;
   localExportSummary: LocalExportResult | null;
 }
@@ -99,6 +102,8 @@ export function createCategoryWorkspace(
           : 'role',
     statusMessage: null,
     errorBanner: null,
+    errorGeminiTier: null,
+    hasRetryAction: false,
     batchSaveSummary: null,
     localExportSummary: null,
   };

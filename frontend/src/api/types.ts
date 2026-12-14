@@ -1,6 +1,7 @@
 export type DocumentType = 'resume' | 'cover_letter';
 export type DocumentMode = 'resume' | 'cover_letter' | 'both';
 export type LLMProvider = 'gemini' | 'ollama';
+export type GeminiTier = 'paid' | 'free';
 export type ComponentHealthStatus = 'ok' | 'degraded' | 'error' | 'unconfigured';
 
 export interface ComponentHealth {
@@ -45,8 +46,11 @@ export interface HealthResponse {
   probed?: boolean;
   active_provider?: LLMProvider;
   gemini_configured?: boolean;
+  gemini_free_configured?: boolean;
   gemini_model?: string;
+  gemini_free_model?: string;
   ollama_model?: string;
+  ollama_coder_model?: string;
   ollama_num_threads?: number;
   tesseract_available?: boolean;
   reasoner_model: string;
@@ -83,6 +87,7 @@ export interface ResolveStrategyRequest {
   strategy?: RequestedStrategyType;
   language?: RequestedLanguageCode;
   provider?: LLMProvider;
+  gemini_tier?: GeminiTier;
 }
 
 export interface GenerateRequest {
@@ -100,6 +105,7 @@ export interface GenerateRequest {
   event_urls?: string[];
   professional_id?: string | null;
   provider?: LLMProvider;
+  gemini_tier?: GeminiTier;
 }
 
 export interface BlueprintResponse {
@@ -149,6 +155,7 @@ export interface GenerateLatexRequest {
   cultural_standard?: CulturalStandard | null;
   compile_pdf: boolean;
   provider?: LLMProvider;
+  gemini_tier?: GeminiTier;
 }
 
 export interface FixLatexRequest {
@@ -165,6 +172,7 @@ export interface FixLatexRequest {
   page_count: number | null;
   compile_pdf: boolean;
   provider?: LLMProvider;
+  gemini_tier?: GeminiTier;
 }
 
 export interface LatexGenerationResponse {
@@ -198,6 +206,7 @@ export interface ExtractJdImageRequest {
   images?: string[];
   local_paths?: string[];
   provider?: LLMProvider;
+  gemini_tier?: GeminiTier;
 }
 
 export interface ExtractJdImageResponse {

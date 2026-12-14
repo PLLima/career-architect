@@ -1,30 +1,13 @@
-import {
-  ArrowRight,
-  CheckCircle2,
-  Code2,
-  Columns2,
-  Download,
-  Eye,
-  FileText,
-  FolderDown,
-  FolderOpen,
-  Hammer,
-  Loader2,
-  Save,
-  SlidersHorizontal,
-  Square,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { FileText, Loader2, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StudioApiClient, studioApi } from './api/client';
 import type {
+  BlueprintResponse,
   ClarificationQuestion,
   CompileResponse,
   DocumentMode,
   DocumentType,
-  GenerateRequest,
-  HealthResponse,
+  GeminiTier,
   LLMProvider,
   LanguageCode,
   RequestedStrategyType,
@@ -33,11 +16,41 @@ import type {
   StrategyType,
   StreamEvent,
 } from './api/types';
-import { BlueprintViewer } from './components/BlueprintViewer';
 import { ClarificationDialog } from './components/ClarificationDialog';
-import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
 import { ErrorAlertBanner } from './components/ErrorAlertBanner';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
+import {
+  type ProcessItemSummary,
+  StrategyBanner,
+} from './components/StrategyBanner';
+import { StudioHeader } from './components/StudioHeader';
+import { WorkspaceBanners } from './components/WorkspaceBanners';
+import { WorkspaceContent } from './components/WorkspaceContent';
+import { WorkspaceToolbar } from './components/WorkspaceToolbar';
+import { useStudioHealth } from './hooks/useStudioHealth';
+import { useSystemTheme } from './hooks/useSystemTheme';
+import { mergeClarificationsIntoJd } from './utils/clarification';
+import { fileToDataUrl } from './utils/fileEncoding';
+import {
+  ALL_BASELINE_LANGUAGES,
+  type StudioFormState,
+  getMissingRequiredFields,
+} from './utils/formValidation';
+import { buildDefaultFixFeedback } from './utils/latexDiagnostics';
+import {
+  type LocalExportResult,
+  exportArtifactsLocally,
+  extractPdfFilename,
+} from './utils/localExport';
+import {
+  type ExecutionOverride,
+  INITIAL_FORM,
+  type RetryExecutor,
+  buildGenerateRequest as buildStudioGenerateRequest,
+  deriveDocumentMode,
+  mergeExtractedContextIntoForm,
+  resolveTargetSlotsForForm,
+} from './utils/studioRequests';
 import {
   type BatchSaveSummary,
   type CategoryWorkspace,
@@ -58,67 +71,21 @@ import {
   isBaselineSlot,
   workspaceHasOutput,
 } from './utils/workspaceState';
-import { LatexEditor } from './components/LatexEditor';
-import { PdfPreview } from './components/PdfPreview';
-import {
-  type ProcessItemSummary,
-  StrategyBanner,
-} from './components/StrategyBanner';
-import { StudioHeader } from './components/StudioHeader';
-import { useSystemTheme } from './hooks/useSystemTheme';
-import { mergeClarificationsIntoJd } from './utils/clarification';
-import { fileToDataUrl } from './utils/fileEncoding';
-import {
-  ALL_BASELINE_LANGUAGES,
-  type StudioFormState,
-  extractUrlsFromText,
-  getMissingRequiredFields,
-  isNetworkingMode,
-} from './utils/formValidation';
-import { buildDefaultFixFeedback } from './utils/latexDiagnostics';
-import {
-  type LocalExportResult,
-  exportArtifactsLocally,
-  extractPdfFilename,
-  openLocalFolderViaTauri,
-} from './utils/localExport';
-import { openViaTauriIfAvailable } from './utils/pdfLinks';
 
 interface AppProps {
   api?: StudioApiClient;
 }
 
-const INITIAL_FORM: StudioFormState = {
-  workflowMode: 'application',
-  includeResume: true,
-  includeCoverLetter: false,
-  networkingHandout: false,
-  baselineStrategy: 'generalist_online_resume',
-  baselineLanguages: [...ALL_BASELINE_LANGUAGES],
-  role: '',
-  company: '',
-  country: '',
-  eventName: '',
-  jobDescription: '',
-};
-
-function deriveDocumentMode(form: StudioFormState): DocumentMode {
-  if (form.workflowMode === 'baseline' || form.networkingHandout) {
-    return 'resume';
-  }
-  if (form.includeResume && form.includeCoverLetter) {
-    return 'both';
-  }
-  return form.includeCoverLetter ? 'cover_letter' : 'resume';
-}
-
 export function App({ api = studioApi }: AppProps) {
   const isDark = useSystemTheme();
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthError, setHealthError] = useState<string | null>(null);
-  const [checkingHealth, setCheckingHealth] = useState(false);
-  const [provider, setProvider] = useState<LLMProvider>('gemini');
-  const userPickedProviderRef = useRef(false);
+  const {
+    health,
+    healthError,
+    checkingHealth,
+    provider,
+    loadHealth,
+    handleProviderChange,
+  } = useStudioHealth(api);
 
   const [form, setForm] = useState<StudioFormState>(INITIAL_FORM);
   const activeCategory = getWorkspaceCategory(form);
@@ -146,6 +113,8 @@ export function App({ api = studioApi }: AppProps) {
     resolvedRole,
     statusMessage,
     errorBanner,
+    errorGeminiTier,
+    hasRetryAction,
     batchSaveSummary,
     localExportSummary,
   } = activeWs;
@@ -159,6 +128,19 @@ export function App({ api = studioApi }: AppProps) {
   const userPinnedSlotRef = useRef(false);
   const runningSlotRef = useRef<WorkspaceSlotKey | null>(null);
   const isBusyRef = useRef(false);
+  const runningExecRef = useRef<{
+    provider: LLMProvider;
+    geminiTier: GeminiTier | null;
+  }>({ provider: 'gemini', geminiTier: 'paid' });
+  const activeRetryRef = useRef<RetryExecutor | null>(null);
+  const failedRetryMapRef = useRef<
+    Record<WorkspaceCategory, RetryExecutor | null>
+  >({
+    targeted: null,
+    networking: null,
+    generalist: null,
+    master: null,
+  });
 
   useEffect(() => {
     activeCategoryRef.current = activeCategory;
@@ -262,10 +244,32 @@ export function App({ api = studioApi }: AppProps) {
   );
 
   const setErrorBanner = useCallback(
-    (message: string | null) => {
-      updateWorkspace(targetCategory(), (prev) => ({
+    (
+      message: string | null,
+      meta?: {
+        geminiTier?: GeminiTier | null;
+        retryAction?: RetryExecutor | null;
+      },
+    ) => {
+      const cat = targetCategory();
+      const resolvedRetry =
+        message === null
+          ? null
+          : meta?.retryAction !== undefined
+            ? meta.retryAction
+            : activeRetryRef.current;
+      const resolvedTier =
+        message === null
+          ? null
+          : meta?.geminiTier !== undefined
+            ? meta.geminiTier
+            : runningExecRef.current.geminiTier;
+      failedRetryMapRef.current[cat] = resolvedRetry;
+      updateWorkspace(cat, (prev) => ({
         ...prev,
         errorBanner: message,
+        errorGeminiTier: resolvedTier,
+        hasRetryAction: Boolean(resolvedRetry),
       }));
     },
     [targetCategory, updateWorkspace],
@@ -304,40 +308,6 @@ export function App({ api = studioApi }: AppProps) {
     },
     [targetCategory, updateWorkspace],
   );
-
-  const loadHealth = useCallback(async () => {
-    setCheckingHealth(true);
-    try {
-      const result = await api.fetchHealth();
-      setHealth(result);
-      setHealthError(null);
-      if (!userPickedProviderRef.current) {
-        const defaultProvider: LLMProvider =
-          result.active_provider === 'gemini' && result.gemini_configured !== false
-            ? 'gemini'
-            : 'ollama';
-        setProvider(defaultProvider);
-      } else if (result.gemini_configured === false) {
-        setProvider('ollama');
-      }
-    } catch (err) {
-      setHealth(null);
-      setHealthError(
-        err instanceof Error ? err.message : 'Unable to reach FastAPI',
-      );
-    } finally {
-      setCheckingHealth(false);
-    }
-  }, [api]);
-
-  const handleProviderChange = useCallback((next: LLMProvider) => {
-    userPickedProviderRef.current = true;
-    setProvider(next);
-  }, []);
-
-  useEffect(() => {
-    void loadHealth();
-  }, [loadHealth]);
 
   const updateDoc = useCallback(
     (
@@ -446,56 +416,28 @@ export function App({ api = studioApi }: AppProps) {
     overrideStrategy?: RequestedStrategyType,
     overrideBaselineLang?: LanguageCode,
     clarificationBlock = '',
-  ): GenerateRequest => {
-    if (form.workflowMode === 'baseline') {
-      const targetLangs = overrideBaselineLang
-        ? [overrideBaselineLang]
-        : form.baselineLanguages;
-      return {
-        document_type: 'resume',
-        document_mode: 'resume',
-        language: targetLangs[0] ?? 'en',
-        languages: targetLangs,
-        strategy: overrideStrategy ?? form.baselineStrategy,
-        role: null,
-        company: 'none',
-        country: 'france',
-        job_description: '',
-        provider,
-      };
-    }
+    execOverride?: ExecutionOverride,
+  ) =>
+    buildStudioGenerateRequest(form, provider, {
+      overrideMode,
+      overrideStrategy,
+      overrideBaselineLang,
+      clarificationBlock,
+      execOverride,
+    });
 
-    const networking = isNetworkingMode(form);
-    const mode: DocumentMode = overrideMode ?? deriveDocumentMode(form);
-    const primaryType: DocumentType =
-      mode === 'cover_letter' ? 'cover_letter' : 'resume';
-    // Send the tier explicitly so job-posting boilerplate (e.g. "career fair")
-    // never flips a standard application into a networking handout.
-    const requestedStrategy: RequestedStrategyType =
-      overrideStrategy ??
-      (networking ? 'networking_resume' : 'targeted_resume');
-
-    const parsedEventUrls = networking
-      ? extractUrlsFromText(form.jobDescription)
-      : [];
-    const cleanedEventName = networking ? form.eventName.trim() : '';
-
-    return {
-      document_type: primaryType,
-      document_mode: mode,
-      language: 'auto',
-      strategy: requestedStrategy,
-      role: form.role.trim() || null,
-      company: form.company.trim() || 'unknown-company',
-      country: form.country.trim() || 'unknown-country',
-      job_description: mergeClarificationsIntoJd(
-        form.jobDescription,
-        clarificationBlock,
-      ),
-      ...(cleanedEventName ? { event_name: cleanedEventName } : {}),
-      ...(parsedEventUrls.length > 0 ? { event_urls: parsedEventUrls } : {}),
-      provider,
-    };
+  const beginExecTracking = (
+    execOverride?: ExecutionOverride,
+    retryAction: RetryExecutor | null = null,
+  ): { activeProvider: LLMProvider; activeTier: GeminiTier | null } => {
+    const activeProvider = execOverride?.provider ?? provider;
+    const activeTier: GeminiTier | null =
+      activeProvider === 'gemini'
+        ? (execOverride?.geminiTier ?? 'paid')
+        : null;
+    runningExecRef.current = { provider: activeProvider, geminiTier: activeTier };
+    activeRetryRef.current = retryAction;
+    return { activeProvider, activeTier };
   };
 
   const startOperation = (): AbortController => {
@@ -506,11 +448,21 @@ export function App({ api = studioApi }: AppProps) {
     isBusyRef.current = true;
     userPinnedSlotRef.current = false;
     runningSlotRef.current = null;
+    activeRetryRef.current = null;
     setIsBusy(true);
     setErrorBanner(null);
     setBatchSaveSummary(null);
     setLocalExportSummary(null);
     return controller;
+  };
+
+  const finishOperation = (resetTracking = true) => {
+    if (resetTracking) {
+      userPinnedSlotRef.current = false;
+      runningSlotRef.current = null;
+    }
+    isBusyRef.current = false;
+    setIsBusy(false);
   };
 
   const focusSlot = (slot: WorkspaceSlotKey) => {
@@ -529,8 +481,6 @@ export function App({ api = studioApi }: AppProps) {
   const handleCancel = () => {
     abortRef.current?.abort();
     abortRef.current = null;
-    userPinnedSlotRef.current = false;
-    runningSlotRef.current = null;
     setDocs((prev) => {
       const next = { ...prev };
       for (const key of Object.keys(next) as WorkspaceSlotKey[]) {
@@ -541,8 +491,7 @@ export function App({ api = studioApi }: AppProps) {
       return next;
     });
     setStatusMessage('Operation aborted.');
-    isBusyRef.current = false;
-    setIsBusy(false);
+    finishOperation(true);
     setIsImportingImages(false);
   };
 
@@ -582,65 +531,75 @@ export function App({ api = studioApi }: AppProps) {
     setStatusMessage(fallbackStatus);
   };
 
-  const applyExtractedImageContext = (extracted: {
-    job_description: string;
-    role: string;
-    company: string;
-    country: string;
-    content_type?: string;
+  const runImageContextImport = async (options: {
+    count: number;
+    execOverride?: ExecutionOverride;
+    retry: RetryExecutor;
+    freeStatus: string;
+    defaultStatus: string;
+    successStatus: string;
+    fallbackError: string;
+    extract: (
+      activeProvider: LLMProvider,
+      freeTierPatch: { gemini_tier?: 'free' },
+    ) => ReturnType<StudioApiClient['extractJdFromImages']>;
   }) => {
-    const contentTagMap: Record<string, string> = {
-      company_info: '[Company Info]',
-      recruiter_message: '[Recruiter Message]',
-      event_notes: '[Event / Fair Notes]',
-    };
-    const tag = extracted.content_type
-      ? contentTagMap[extracted.content_type]
-      : undefined;
-    const block = tag
-      ? `${tag}\n${extracted.job_description}`
-      : extracted.job_description;
-
-    setForm((prev) => ({
-      ...prev,
-      jobDescription: prev.jobDescription.trim()
-        ? `${prev.jobDescription.trim()}\n\n${block}`
-        : block,
-      role: prev.role.trim() ? prev.role : extracted.role,
-      company: prev.company.trim() ? prev.company : extracted.company,
-      country: prev.country.trim() ? prev.country : extracted.country,
-    }));
-  };
-
-  const handleImportImages = async (files: File[]) => {
-    if (files.length === 0) {
-      return;
-    }
-    const capped = files.slice(0, 5);
+    const { activeProvider, activeTier } = beginExecTracking(
+      options.execOverride,
+      options.retry,
+    );
+    const freeTierPatch: { gemini_tier?: 'free' } =
+      activeProvider === 'gemini' && activeTier === 'free'
+        ? { gemini_tier: 'free' }
+        : {};
     setIsImportingImages(true);
     setErrorBanner(null);
     setStatusMessage(
-      `Extracting context from ${capped.length} image${capped.length === 1 ? '' : 's'}...`,
+      activeTier === 'free' ? options.freeStatus : options.defaultStatus,
     );
     try {
-      const encoded = await Promise.all(capped.map(fileToDataUrl));
-      const extracted = await api.extractJdFromImages({
-        images: encoded,
-        provider,
-      });
-      applyExtractedImageContext(extracted);
-      setStatusMessage('Extracted context from image.');
+      const extracted = await options.extract(activeProvider, freeTierPatch);
+      setForm((prev) => mergeExtractedContextIntoForm(prev, extracted));
+      setStatusMessage(options.successStatus);
     } catch (err) {
       setStatusMessage('Image extraction failed.');
       setErrorBanner(
-        err instanceof Error
-          ? err.message
-          : 'Unable to extract text from image.',
+        err instanceof Error ? err.message : options.fallbackError,
       );
       void loadHealth();
     } finally {
       setIsImportingImages(false);
     }
+  };
+
+  const handleImportImages = async (
+    files: File[],
+    execOverride?: ExecutionOverride,
+  ) => {
+    if (files.length === 0) {
+      return;
+    }
+    const capped = files.slice(0, 5);
+    const suffix = capped.length === 1 ? '' : 's';
+    await runImageContextImport({
+      count: capped.length,
+      execOverride,
+      retry: (nextOverride) => {
+        void handleImportImages(capped, nextOverride);
+      },
+      freeStatus: `Retrying image extraction with Gemini Free Tier (${capped.length} image${suffix})...`,
+      defaultStatus: `Extracting context from ${capped.length} image${suffix}...`,
+      successStatus: 'Extracted context from image.',
+      fallbackError: 'Unable to extract text from image.',
+      extract: async (activeProvider, freeTierPatch) => {
+        const encoded = await Promise.all(capped.map(fileToDataUrl));
+        return api.extractJdFromImages({
+          images: encoded,
+          provider: activeProvider,
+          ...freeTierPatch,
+        });
+      },
+    });
   };
 
   const handleImportPdfFiles = async (files: File[]) => {
@@ -690,34 +649,32 @@ export function App({ api = studioApi }: AppProps) {
     }
   };
 
-  const handleImportLocalImagePaths = async (paths: string[]) => {
+  const handleImportLocalImagePaths = async (
+    paths: string[],
+    execOverride?: ExecutionOverride,
+  ) => {
     if (paths.length === 0) {
       return;
     }
     const capped = paths.slice(0, 5);
-    setIsImportingImages(true);
-    setErrorBanner(null);
-    setStatusMessage(
-      `Extracting context from ${capped.length} pasted image${capped.length === 1 ? '' : 's'}...`,
-    );
-    try {
-      const extracted = await api.extractJdFromImages({
-        local_paths: capped,
-        provider,
-      });
-      applyExtractedImageContext(extracted);
-      setStatusMessage('Extracted context from pasted image file.');
-    } catch (err) {
-      setStatusMessage('Image extraction failed.');
-      setErrorBanner(
-        err instanceof Error
-          ? err.message
-          : 'Unable to extract text from pasted image file.',
-      );
-      void loadHealth();
-    } finally {
-      setIsImportingImages(false);
-    }
+    const suffix = capped.length === 1 ? '' : 's';
+    await runImageContextImport({
+      count: capped.length,
+      execOverride,
+      retry: (nextOverride) => {
+        void handleImportLocalImagePaths(capped, nextOverride);
+      },
+      freeStatus: `Retrying pasted image extraction with Gemini Free Tier (${capped.length})...`,
+      defaultStatus: `Extracting context from ${capped.length} pasted image${suffix}...`,
+      successStatus: 'Extracted context from pasted image file.',
+      fallbackError: 'Unable to extract text from pasted image file.',
+      extract: (activeProvider, freeTierPatch) =>
+        api.extractJdFromImages({
+          local_paths: capped,
+          provider: activeProvider,
+          ...freeTierPatch,
+        }),
+    });
   };
 
   const resolveEventSlot = (
@@ -842,43 +799,72 @@ export function App({ api = studioApi }: AppProps) {
     }
   };
 
-  const executeFullPipeline = async (clarificationBlock = '') => {
+  const queueBatchSlots = (targetSlots: WorkspaceSlotKey[]) => {
+    setActiveBatchSlots(targetSlots);
+    activeBatchRef.current = targetSlots;
+    setActiveSlot(targetSlots[0]);
+    setDocs((prev) => {
+      const next = { ...prev };
+      for (const slot of targetSlots) {
+        next[slot] = { ...createEmptyDocSlot(), status: 'queued' };
+      }
+      return next;
+    });
+  };
+
+  const commitBlueprintResult = (
+    slot: WorkspaceSlotKey,
+    res: BlueprintResponse,
+    options?: {
+      updateGlobals?: boolean;
+      fallbackResolution?: StrategyResolution | null;
+    },
+  ) => {
+    if (options?.updateGlobals !== false) {
+      setProfessionalId(res.professional_id);
+      setResolvedRole(res.resolved_role);
+      if (res.strategy_resolution) {
+        setStrategyResolution(res.strategy_resolution);
+      }
+    }
+    updateDoc(slot, (prev) => ({
+      ...prev,
+      status: 'ready',
+      strategyResolution:
+        res.strategy_resolution ?? options?.fallbackResolution ?? null,
+      blueprint: res.blueprint,
+      saveResult: null,
+    }));
+  };
+
+  const executeFullPipeline = async (
+    clarificationBlock = '',
+    execOverride?: ExecutionOverride,
+  ) => {
     if (getMissingRequiredFields(form).length > 0) {
       return;
     }
     const controller = startOperation();
+    const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
+      void executeFullPipeline(clarificationBlock, nextOverride);
+    });
     const request = buildGenerateRequest(
       undefined,
       undefined,
       undefined,
       clarificationBlock,
+      execOverride,
     );
-    const targetSlots: WorkspaceSlotKey[] =
-      form.workflowMode === 'baseline'
-        ? form.baselineLanguages.map(baselineSlotKey)
-        : request.document_mode === 'both'
-          ? ['resume', 'cover_letter']
-          : [request.document_type ?? 'resume'];
-
-    setActiveBatchSlots(targetSlots);
-    activeBatchRef.current = targetSlots;
-    setActiveSlot(targetSlots[0]);
+    const targetSlots = resolveTargetSlotsForForm(form, request.document_mode);
+    queueBatchSlots(targetSlots);
     setCompactPane('workspace');
     setStrategyResolution(null);
-    setDocs((prev) => {
-      const next = { ...prev };
-      for (const slot of targetSlots) {
-        next[slot] = {
-          ...createEmptyDocSlot(),
-          status: 'queued',
-        };
-      }
-      return next;
-    });
     setStatusMessage(
-      form.workflowMode === 'baseline'
-        ? `Starting baseline pipeline (${form.baselineLanguages.map((l) => l.toUpperCase()).join(', ')})...`
-        : 'Researching company profile and starting pipeline...',
+      activeTier === 'free'
+        ? 'Retrying full pipeline with Gemini Free Tier...'
+        : form.workflowMode === 'baseline'
+          ? `Starting baseline pipeline (${form.baselineLanguages.map((l) => l.toUpperCase()).join(', ')})...`
+          : 'Researching company profile and starting pipeline...',
     );
 
     try {
@@ -890,42 +876,27 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      userPinnedSlotRef.current = false;
-      runningSlotRef.current = null;
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(true);
     }
   };
 
-  const executeDraftBlueprint = async (clarificationBlock = '') => {
+  const executeDraftBlueprint = async (
+    clarificationBlock = '',
+    execOverride?: ExecutionOverride,
+  ) => {
     if (getMissingRequiredFields(form).length > 0) {
       return;
     }
     const controller = startOperation();
+    const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
+      void executeDraftBlueprint(clarificationBlock, nextOverride);
+    });
     setActiveTab('blueprint');
     setCompactPane('workspace');
     setStrategyResolution(null);
 
-    const targetSlots: WorkspaceSlotKey[] =
-      form.workflowMode === 'baseline'
-        ? form.baselineLanguages.map(baselineSlotKey)
-        : deriveDocumentMode(form) === 'both'
-          ? ['resume', 'cover_letter']
-          : [deriveDocumentMode(form) === 'cover_letter' ? 'cover_letter' : 'resume'];
-
-    setActiveBatchSlots(targetSlots);
-    activeBatchRef.current = targetSlots;
-    setActiveSlot(targetSlots[0]);
-    setDocs((prev) => {
-      const next = { ...prev };
-      for (const slot of targetSlots) {
-        next[slot] = {
-          ...createEmptyDocSlot(),
-          status: 'queued',
-        };
-      }
-      return next;
-    });
+    const targetSlots = resolveTargetSlotsForForm(form);
+    queueBatchSlots(targetSlots);
 
     try {
       if (form.workflowMode === 'baseline') {
@@ -934,24 +905,21 @@ export function App({ api = studioApi }: AppProps) {
           focusSlot(slot);
           updateDoc(slot, (prev) => ({ ...prev, status: 'running' }));
           setStatusMessage(
-            `Drafting Stage 1 blueprint (${lang.toUpperCase()})...`,
+            activeTier === 'free'
+              ? `Retrying Stage 1 blueprint (${lang.toUpperCase()}) with Gemini Free Tier...`
+              : `Drafting Stage 1 blueprint (${lang.toUpperCase()})...`,
           );
           const res = await api.generateBlueprint(
-            buildGenerateRequest('resume', form.baselineStrategy, lang),
+            buildGenerateRequest(
+              'resume',
+              form.baselineStrategy,
+              lang,
+              '',
+              execOverride,
+            ),
             controller.signal,
           );
-          setProfessionalId(res.professional_id);
-          setResolvedRole(res.resolved_role);
-          if (res.strategy_resolution) {
-            setStrategyResolution(res.strategy_resolution);
-          }
-          updateDoc(slot, (prev) => ({
-            ...prev,
-            status: 'ready',
-            strategyResolution: res.strategy_resolution ?? null,
-            blueprint: res.blueprint,
-            saveResult: null,
-          }));
+          commitBlueprintResult(slot, res);
         }
         if (!userPinnedSlotRef.current) {
           setActiveSlot(targetSlots[0]);
@@ -968,34 +936,36 @@ export function App({ api = studioApi }: AppProps) {
       if (mode === 'both') {
         focusSlot('resume');
         updateDoc('resume', (prev) => ({ ...prev, status: 'running' }));
-        setStatusMessage('Drafting Stage 1 blueprint for Resume...');
+        setStatusMessage(
+          activeTier === 'free'
+            ? 'Retrying Stage 1 blueprint for Resume with Gemini Free Tier...'
+            : 'Drafting Stage 1 blueprint for Resume...',
+        );
         const resumeRes = await api.generateBlueprint(
-          buildGenerateRequest('resume', undefined, undefined, clarificationBlock),
+          buildGenerateRequest(
+            'resume',
+            undefined,
+            undefined,
+            clarificationBlock,
+            execOverride,
+          ),
           controller.signal,
         );
-        setProfessionalId(resumeRes.professional_id);
-        setResolvedRole(resumeRes.resolved_role);
-        if (resumeRes.strategy_resolution) {
-          setStrategyResolution(resumeRes.strategy_resolution);
-        }
-        updateDoc('resume', (prev) => ({
-          ...prev,
-          status: 'ready',
-          strategyResolution: resumeRes.strategy_resolution ?? null,
-          blueprint: resumeRes.blueprint,
-          saveResult: null,
-        }));
+        commitBlueprintResult('resume', resumeRes);
 
         focusSlot('cover_letter');
         updateDoc('cover_letter', (prev) => ({ ...prev, status: 'running' }));
         setStatusMessage(
-          'Drafting aligned Stage 1 blueprint for Cover Letter...',
+          activeTier === 'free'
+            ? 'Retrying aligned Stage 1 blueprint for Cover Letter with Gemini Free Tier...'
+            : 'Drafting aligned Stage 1 blueprint for Cover Letter...',
         );
         const clReq = buildGenerateRequest(
           'cover_letter',
           resumeRes.strategy,
           undefined,
           clarificationBlock,
+          execOverride,
         );
         clReq.language = resumeRes.language;
         clReq.job_description = [
@@ -1005,14 +975,10 @@ export function App({ api = studioApi }: AppProps) {
           .filter(Boolean)
           .join('\n\n');
         const clRes = await api.generateBlueprint(clReq, controller.signal);
-        updateDoc('cover_letter', (prev) => ({
-          ...prev,
-          status: 'ready',
-          strategyResolution:
-            clRes.strategy_resolution ?? resumeRes.strategy_resolution ?? null,
-          blueprint: clRes.blueprint,
-          saveResult: null,
-        }));
+        commitBlueprintResult('cover_letter', clRes, {
+          updateGlobals: false,
+          fallbackResolution: resumeRes.strategy_resolution ?? null,
+        });
         if (!userPinnedSlotRef.current) {
           setActiveSlot('resume');
         }
@@ -1025,24 +991,21 @@ export function App({ api = studioApi }: AppProps) {
         setActiveSlot(targetSlot);
         updateDoc(targetSlot, (prev) => ({ ...prev, status: 'running' }));
         setStatusMessage(
-          `Running Stage 1 (Reasoner) for ${getSlotDisplayLabel(targetSlot)}...`,
+          activeTier === 'free'
+            ? `Retrying Stage 1 (Reasoner) for ${getSlotDisplayLabel(targetSlot)} with Gemini Free Tier...`
+            : `Running Stage 1 (Reasoner) for ${getSlotDisplayLabel(targetSlot)}...`,
         );
         const res = await api.generateBlueprint(
-          buildGenerateRequest(targetSlot, undefined, undefined, clarificationBlock),
+          buildGenerateRequest(
+            targetSlot,
+            undefined,
+            undefined,
+            clarificationBlock,
+            execOverride,
+          ),
           controller.signal,
         );
-        setProfessionalId(res.professional_id);
-        setResolvedRole(res.resolved_role);
-        if (res.strategy_resolution) {
-          setStrategyResolution(res.strategy_resolution);
-        }
-        updateDoc(targetSlot, (prev) => ({
-          ...prev,
-          status: 'ready',
-          strategyResolution: res.strategy_resolution ?? null,
-          blueprint: res.blueprint,
-          saveResult: null,
-        }));
+        commitBlueprintResult(targetSlot, res);
         setStatusMessage(
           'Stage 1 blueprint ready. Review or edit, then run Stage 2.',
         );
@@ -1056,10 +1019,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      userPinnedSlotRef.current = false;
-      runningSlotRef.current = null;
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(true);
     }
   };
 
@@ -1101,17 +1061,27 @@ export function App({ api = studioApi }: AppProps) {
   const streamStage2ForSlot = async (
     targetSlot: WorkspaceSlotKey,
     signal: AbortSignal,
-    options?: { switchToLatexOnOutput?: boolean },
+    options?: {
+      switchToLatexOnOutput?: boolean;
+      execOverride?: ExecutionOverride;
+    },
   ): Promise<{ compiledOk: boolean; hadError: boolean }> => {
     const slotDoc = docs[targetSlot];
     const slotResolution = slotDoc.strategyResolution ?? strategyResolution;
     const slotLabel = getSlotDisplayLabel(targetSlot);
     const switchToLatex = options?.switchToLatexOnOutput ?? true;
+    const activeProvider = options?.execOverride?.provider ?? provider;
+    const isFreeTier =
+      activeProvider === 'gemini' && options?.execOverride?.geminiTier === 'free';
     let hadError = false;
     let compiledOk = true;
 
     updateDoc(targetSlot, (prev) => ({ ...prev, status: 'running' }));
-    setStatusMessage(`Running Stage 2 (Coder) for ${slotLabel}...`);
+    setStatusMessage(
+      isFreeTier
+        ? `Retrying Stage 2 (Coder) for ${slotLabel} with Gemini Free Tier...`
+        : `Running Stage 2 (Coder) for ${slotLabel}...`,
+    );
 
     await api.streamGenerateLatex(
       {
@@ -1124,7 +1094,8 @@ export function App({ api = studioApi }: AppProps) {
         country: effectiveCountry,
         cultural_standard: slotResolution?.cultural_standard ?? null,
         compile_pdf: true,
-        provider,
+        provider: activeProvider,
+        ...(isFreeTier ? { gemini_tier: 'free' as const } : {}),
       },
       (evt) => {
         if (evt.event === 'status') {
@@ -1170,16 +1141,22 @@ export function App({ api = studioApi }: AppProps) {
     return { compiledOk, hadError };
   };
 
-  const handleGenerateLatexFromBlueprint = async () => {
+  const handleGenerateLatexFromBlueprint = async (
+    execOverride?: ExecutionOverride,
+  ) => {
     if (!currentDoc.blueprint.trim()) {
       return;
     }
     const targetSlot = activeSlot;
     const controller = startOperation();
+    beginExecTracking(execOverride, (nextOverride) => {
+      void handleGenerateLatexFromBlueprint(nextOverride);
+    });
     try {
       const { hadError } = await streamStage2ForSlot(
         targetSlot,
         controller.signal,
+        { execOverride },
       );
       if (!hadError) {
         setActiveTab('latex');
@@ -1194,13 +1171,13 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(false);
     }
   };
 
   const handleGenerateAllLatexFromBlueprints = async (
     targetSlots: WorkspaceSlotKey[],
+    execOverride?: ExecutionOverride,
   ) => {
     const validSlots = targetSlots.filter(
       (key) => docs[key].blueprint.trim().length > 0,
@@ -1209,6 +1186,9 @@ export function App({ api = studioApi }: AppProps) {
       return;
     }
     const controller = startOperation();
+    beginExecTracking(execOverride, (nextOverride) => {
+      void handleGenerateAllLatexFromBlueprints(validSlots, nextOverride);
+    });
     setActiveBatchSlots(validSlots);
     activeBatchRef.current = validSlots;
     setActiveSlot(validSlots[0]);
@@ -1231,7 +1211,7 @@ export function App({ api = studioApi }: AppProps) {
         const { compiledOk, hadError } = await streamStage2ForSlot(
           slot,
           controller.signal,
-          { switchToLatexOnOutput: false },
+          { switchToLatexOnOutput: false, execOverride },
         );
         allCompiledOk = allCompiledOk && compiledOk;
         if (hadError) {
@@ -1261,10 +1241,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      userPinnedSlotRef.current = false;
-      runningSlotRef.current = null;
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(true);
     }
   };
 
@@ -1305,8 +1282,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(false);
     }
   };
 
@@ -1314,6 +1290,7 @@ export function App({ api = studioApi }: AppProps) {
     targetSlot: WorkspaceSlotKey,
     signal: AbortSignal,
     overrideFeedback?: string,
+    execOverride?: ExecutionOverride,
   ): Promise<CompileResponse | null> => {
     const slotDoc = docs[targetSlot];
     const feedback =
@@ -1326,6 +1303,9 @@ export function App({ api = studioApi }: AppProps) {
       return null;
     }
 
+    const activeProvider = execOverride?.provider ?? provider;
+    const isFreeTier =
+      activeProvider === 'gemini' && execOverride?.geminiTier === 'free';
     updateDoc(targetSlot, (prev) => ({ ...prev, status: 'running' }));
     const slotResolution = slotDoc.strategyResolution ?? strategyResolution;
     const res = await api.fixLatex(
@@ -1341,7 +1321,8 @@ export function App({ api = studioApi }: AppProps) {
         cultural_standard: slotResolution?.cultural_standard ?? null,
         page_count: slotDoc.compileResult?.page_count ?? null,
         compile_pdf: true,
-        provider,
+        provider: activeProvider,
+        ...(isFreeTier ? { gemini_tier: 'free' as const } : {}),
       },
       signal,
     );
@@ -1357,17 +1338,27 @@ export function App({ api = studioApi }: AppProps) {
     return res.compile_result;
   };
 
-  const handleFixWithAi = async () => {
+  const handleFixWithAi = async (execOverride?: ExecutionOverride) => {
     if (!currentDoc.latexCode.trim() || !currentDoc.fixFeedback.trim()) {
       return;
     }
     const targetSlot = activeSlot;
     const controller = startOperation();
+    const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
+      void handleFixWithAi(nextOverride);
+    });
     setStatusMessage(
-      `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with Coder...`,
+      activeTier === 'free'
+        ? `Retrying AI repair for ${getSlotDisplayLabel(targetSlot)} with Gemini Free Tier...`
+        : `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with Coder...`,
     );
     try {
-      const compileResult = await repairSingleSlot(targetSlot, controller.signal);
+      const compileResult = await repairSingleSlot(
+        targetSlot,
+        controller.signal,
+        undefined,
+        execOverride,
+      );
       setStatusMessage(
         compileResult?.success
           ? `${getSlotDisplayLabel(targetSlot)} repaired and recompiled.`
@@ -1383,14 +1374,14 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      userPinnedSlotRef.current = false;
-      runningSlotRef.current = null;
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(true);
     }
   };
 
-  const handleFixBatchWithAi = async (targetSlots: WorkspaceSlotKey[]) => {
+  const handleFixBatchWithAi = async (
+    targetSlots: WorkspaceSlotKey[],
+    execOverride?: ExecutionOverride,
+  ) => {
     const repairableSlots = targetSlots.filter((key) => {
       const slot = docs[key];
       const feedback =
@@ -1403,6 +1394,9 @@ export function App({ api = studioApi }: AppProps) {
     }
 
     const controller = startOperation();
+    const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
+      void handleFixBatchWithAi(repairableSlots, nextOverride);
+    });
     if (relevantBatchKeys.length === 0) {
       setActiveBatchSlots(repairableSlots);
       activeBatchRef.current = repairableSlots;
@@ -1425,9 +1419,16 @@ export function App({ api = studioApi }: AppProps) {
         const slot = repairableSlots[idx];
         focusSlot(slot);
         setStatusMessage(
-          `Repairing ${getSlotDisplayLabel(slot)} LaTeX with Coder (${idx + 1}/${repairableSlots.length})...`,
+          activeTier === 'free'
+            ? `Retrying AI repair for ${getSlotDisplayLabel(slot)} with Gemini Free Tier (${idx + 1}/${repairableSlots.length})...`
+            : `Repairing ${getSlotDisplayLabel(slot)} LaTeX with Coder (${idx + 1}/${repairableSlots.length})...`,
         );
-        const compileResult = await repairSingleSlot(slot, controller.signal);
+        const compileResult = await repairSingleSlot(
+          slot,
+          controller.signal,
+          undefined,
+          execOverride,
+        );
         const stillBroken =
           !compileResult ||
           !compileResult.success ||
@@ -1456,10 +1457,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      userPinnedSlotRef.current = false;
-      runningSlotRef.current = null;
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(true);
     }
   };
 
@@ -1517,8 +1515,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(false);
     }
   };
 
@@ -1596,8 +1593,7 @@ export function App({ api = studioApi }: AppProps) {
         void loadHealth();
       }
     } finally {
-      isBusyRef.current = false;
-      setIsBusy(false);
+      finishOperation(false);
     }
   };
 
@@ -1666,40 +1662,23 @@ export function App({ api = studioApi }: AppProps) {
     return slot.status === 'ready' || slot.status === 'error';
   };
 
-  const completedBaselineSlots: WorkspaceSlotKey[] = ALL_BASELINE_LANGUAGES.map(
-    baselineSlotKey,
-  ).filter(isSlotCompleted);
+  const categorySlots: WorkspaceSlotKey[] =
+    form.workflowMode === 'baseline'
+      ? ALL_BASELINE_LANGUAGES.map(baselineSlotKey)
+      : ['resume', 'cover_letter'];
 
-  const completedAppSlots: WorkspaceSlotKey[] = (
-    ['resume', 'cover_letter'] as const
-  ).filter(isSlotCompleted);
+  const completedCategorySlots = categorySlots.filter(isSlotCompleted);
 
   // Expose interactive workspace tabs ONLY after processing finishes AND ONLY
   // for documents that actually completed (never unfinished or queued slots).
-  const switcherSlots: WorkspaceSlotKey[] = isBusy
-    ? []
-    : form.workflowMode === 'baseline'
-      ? completedBaselineSlots.length > 1
-        ? completedBaselineSlots
-        : []
-      : completedAppSlots.length > 1
-        ? completedAppSlots
-        : [];
+  const switcherSlots: WorkspaceSlotKey[] =
+    !isBusy && completedCategorySlots.length > 1 ? completedCategorySlots : [];
 
-  const readyBatchSlots: WorkspaceSlotKey[] =
-    form.workflowMode === 'baseline'
-      ? completedBaselineSlots.filter((key) =>
-          Boolean(docs[key].compileResult?.artifact_id),
-        )
-      : completedAppSlots.filter((key) =>
-          Boolean(docs[key].compileResult?.artifact_id),
-        );
+  const readyBatchSlots: WorkspaceSlotKey[] = completedCategorySlots.filter(
+    (key) => Boolean(docs[key].compileResult?.artifact_id),
+  );
 
-  const needsFixBatchSlots: WorkspaceSlotKey[] = (
-    form.workflowMode === 'baseline'
-      ? ALL_BASELINE_LANGUAGES.map(baselineSlotKey)
-      : (['resume', 'cover_letter'] as const)
-  ).filter((key) => {
+  const needsFixBatchSlots: WorkspaceSlotKey[] = categorySlots.filter((key) => {
     const slot = docs[key];
     const comp = slot.compileResult;
     return (
@@ -1714,14 +1693,9 @@ export function App({ api = studioApi }: AppProps) {
       ? `Fix All with AI (${needsFixBatchSlots.length})`
       : 'Fix Both with AI';
 
-  const readyBlueprintSlots: WorkspaceSlotKey[] =
-    form.workflowMode === 'baseline'
-      ? ALL_BASELINE_LANGUAGES.map(baselineSlotKey).filter(
-          (key) => docs[key].blueprint.trim().length > 0,
-        )
-      : (['resume', 'cover_letter'] as const).filter(
-          (key) => docs[key].blueprint.trim().length > 0,
-        );
+  const readyBlueprintSlots: WorkspaceSlotKey[] = categorySlots.filter(
+    (key) => docs[key].blueprint.trim().length > 0,
+  );
 
   const relevantBatchKeys: WorkspaceSlotKey[] =
     activeBatchSlots.length > 0 &&
@@ -1868,697 +1842,135 @@ export function App({ api = studioApi }: AppProps) {
           }`}
         >
           {showWorkspaceToolbar && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 py-2 sm:px-4">
-              {isBusy ? (
-              <div
-                data-testid="workspace-processing-bar"
-                className="flex w-full flex-wrap items-center justify-between gap-2"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    role="status"
-                    className="inline-flex cursor-text select-text items-center gap-2 text-xs font-medium text-text-primary"
-                  >
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                    {statusMessage ?? 'Processing document pipeline...'}
-                  </span>
-
-                  {isInspectingCompletedDuringRun && (
-                    <>
-                      <span
-                        data-testid="readonly-inspection-badge"
-                        className="inline-flex cursor-text select-text items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
-                      >
-                        Read-only ({getSlotDisplayLabel(activeSlot)})
-                      </span>
-
-                      {hasLatexOutput && (
-                        <div className="flex items-center gap-1 rounded-lg bg-surface-elevated p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('blueprint')}
-                            className={`inline-flex select-none items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                              activeTab === 'blueprint'
-                                ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-                                : 'cursor-pointer text-text-muted hover:text-text-primary'
-                            }`}
-                          >
-                            <FileText className="h-3 w-3" />
-                            1. Reasoner Blueprint
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('latex')}
-                            className={`inline-flex select-none items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                              activeTab === 'latex'
-                                ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-                                : 'cursor-pointer text-text-muted hover:text-text-primary'
-                            }`}
-                          >
-                            <Code2 className="h-3 w-3" />
-                            2. LaTeX &amp; Preview
-                          </button>
-                        </div>
-                      )}
-
-                      {activeTab === 'latex' && hasLatexOutput && (
-                        <div
-                          role="group"
-                          aria-label="Workspace layout mode"
-                          className="flex items-center gap-0.5 rounded-lg bg-surface-elevated p-0.5"
-                        >
-                          {(
-                            [
-                              { id: 'editor', icon: Code2, label: 'Editor only' },
-                              { id: 'split', icon: Columns2, label: 'Split view' },
-                              { id: 'preview', icon: Eye, label: 'Preview only' },
-                            ] as const
-                          ).map(({ id, icon: Icon, label }) => (
-                            <button
-                              key={id}
-                              type="button"
-                              aria-label={label}
-                              title={label}
-                              onClick={() => setSplitMode(id)}
-                              className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
-                                splitMode === id
-                                  ? 'cursor-default bg-surface-panel text-text-primary shadow-xs'
-                                  : 'cursor-pointer text-text-muted hover:text-text-primary'
-                              }`}
-                            >
-                              <Icon className="h-3.5 w-3.5" />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {activeRunningSlot && activeRunningSlot !== activeSlot && (
-                        <button
-                          type="button"
-                          onClick={handleFollowLive}
-                          className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:border-accent/50 hover:text-text-primary"
-                        >
-                          Follow live ({getSlotDisplayLabel(activeRunningSlot)})
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-500 transition-colors hover:bg-red-500/20"
-                >
-                  <Square className="h-3 w-3 fill-current" />
-                  Abort
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  {switcherSlots.length > 1 && (
-                    <div
-                      role="tablist"
-                      aria-label="Active document workspace"
-                      className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1"
-                    >
-                      {switcherSlots.map((slotKey) => {
-                        const slot = docs[slotKey];
-                        const comp = slot.compileResult;
-                        const badge = comp
-                          ? comp.success
-                            ? comp.page_overflow
-                              ? `${comp.page_count ?? '?'}p!`
-                              : `${comp.page_count ?? '?'}p`
-                            : 'Err'
-                          : null;
-                        return (
-                          <button
-                            key={slotKey}
-                            type="button"
-                            role="tab"
-                            aria-selected={activeSlot === slotKey}
-                            onClick={() => setActiveSlot(slotKey)}
-                            className={`inline-flex select-none items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
-                              activeSlot === slotKey
-                                ? 'cursor-default bg-accent text-white shadow-sm'
-                                : 'cursor-pointer text-text-secondary hover:text-text-primary'
-                            }`}
-                          >
-                            {getSlotDisplayLabel(slotKey)}
-                            {badge && (
-                              <span
-                                className={`rounded px-1.5 py-0.2 text-[10px] font-bold ${
-                                  activeSlot === slotKey
-                                    ? 'bg-white/20 text-white'
-                                    : comp?.success && !comp.page_overflow
-                                      ? 'bg-emerald-500/15 text-emerald-500'
-                                      : 'bg-amber-500/20 text-amber-500'
-                                }`}
-                              >
-                                {badge}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {hasAnyCategoryOutput && (
-                    <div className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('blueprint')}
-                        className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                          activeTab === 'blueprint'
-                            ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-                            : 'cursor-pointer text-text-muted hover:text-text-primary'
-                        }`}
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        1. Reasoner Blueprint
-                      </button>
-                      {(hasLatexOutput || anySlotHasLatex) && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('latex')}
-                          className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                            activeTab === 'latex'
-                              ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-                              : 'cursor-pointer text-text-muted hover:text-text-primary'
-                          }`}
-                        >
-                          <Code2 className="h-3.5 w-3.5" />
-                          2. LaTeX &amp; Preview
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {statusMessage && (
-                    <span
-                      role="status"
-                      className={`inline-flex items-center gap-1.5 text-xs text-text-secondary ${
-                        isImportingImages
-                          ? 'cursor-progress'
-                          : 'cursor-text select-text'
-                      }`}
-                    >
-                      {isImportingImages && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                      )}
-                      {statusMessage}
-                    </span>
-                  )}
-
-                  {activeTab === 'latex' && hasLatexOutput && (
-                    <>
-                      <div
-                        role="group"
-                        aria-label="Workspace layout mode"
-                        className="flex items-center gap-0.5 rounded-lg bg-surface-elevated p-0.5"
-                      >
-                        {(
-                          [
-                            { id: 'editor', icon: Code2, label: 'Editor only' },
-                            { id: 'split', icon: Columns2, label: 'Split view' },
-                            { id: 'preview', icon: Eye, label: 'Preview only' },
-                          ] as const
-                        ).map(({ id, icon: Icon, label }) => (
-                          <button
-                            key={id}
-                            type="button"
-                            aria-label={label}
-                            title={label}
-                            onClick={() => setSplitMode(id)}
-                            className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors ${
-                              splitMode === id
-                                ? 'bg-surface-panel text-text-primary shadow-xs'
-                                : 'text-text-muted hover:text-text-primary'
-                            }`}
-                          >
-                            <Icon className="h-3.5 w-3.5" />
-                          </button>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={!currentDoc.latexCode.trim()}
-                        onClick={() => void handleCompile()}
-                        className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <Hammer className="h-3.5 w-3.5" />
-                        Recompile
-                      </button>
-
-                      {needsFixBatchSlots.length > 1 && (
-                        <button
-                          type="button"
-                          data-testid="batch-fix-ai-toolbar-button"
-                          onClick={() =>
-                            void handleFixBatchWithAi(needsFixBatchSlots)
-                          }
-                          className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 transition-colors enabled:hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-45 dark:text-amber-400"
-                        >
-                          <Wrench className="h-3.5 w-3.5" />
-                          {batchFixLabel}
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={!currentDoc.compileResult?.artifact_id}
-                        title="Export the active PDF to a local folder"
-                        onClick={() => void handleSaveLocalPdfs([activeSlot])}
-                        className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        Export PDF
-                      </button>
-
-                      {readyBatchSlots.length > 1 && (
-                        <button
-                          type="button"
-                          title="Export all compiled PDFs in this batch to one local folder"
-                          onClick={() => void handleSaveLocalPdfs(readyBatchSlots)}
-                          className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          <FolderDown className="h-3.5 w-3.5" />
-                          {form.workflowMode === 'baseline'
-                            ? `Export All PDFs (${readyBatchSlots.length})`
-                            : 'Export Both PDFs'}
-                        </button>
-                      )}
-
-                      {readyBatchSlots.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => void handleSaveBatch(readyBatchSlots)}
-                          className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition-colors enabled:hover:bg-accent/20 disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          <Save className="h-3.5 w-3.5" />
-                          {form.workflowMode === 'baseline'
-                            ? `Save All (${readyBatchSlots.length})`
-                            : 'Save Both'}
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={!currentDoc.compileResult?.artifact_id}
-                        onClick={() => void handleSaveActive()}
-                        className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <Save className="h-3.5 w-3.5" />
-                        Save &amp; Publish
-                      </button>
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-            </div>
+            <WorkspaceToolbar
+              isBusy={isBusy}
+              isImportingImages={isImportingImages}
+              isInspectingCompletedDuringRun={isInspectingCompletedDuringRun}
+              workflowMode={form.workflowMode}
+              activeSlot={activeSlot}
+              activeRunningSlot={activeRunningSlot}
+              activeTab={activeTab}
+              splitMode={splitMode}
+              statusMessage={statusMessage}
+              docs={docs}
+              currentDoc={currentDoc}
+              switcherSlots={switcherSlots}
+              readyBatchSlots={readyBatchSlots}
+              needsFixBatchSlots={needsFixBatchSlots}
+              batchFixLabel={batchFixLabel}
+              hasAnyCategoryOutput={hasAnyCategoryOutput}
+              hasLatexOutput={hasLatexOutput}
+              anySlotHasLatex={anySlotHasLatex}
+              onSelectSlot={setActiveSlot}
+              onSelectTab={setActiveTab}
+              onChangeSplitMode={setSplitMode}
+              onFollowLive={handleFollowLive}
+              onCancel={handleCancel}
+              onCompile={() => void handleCompile()}
+              onFixBatchWithAi={(slots) => void handleFixBatchWithAi(slots)}
+              onExportLocalPdfs={(slots) => void handleSaveLocalPdfs(slots)}
+              onSaveBatch={(slots) => void handleSaveBatch(slots)}
+              onSaveActive={() => void handleSaveActive()}
+            />
           )}
 
           {(isBusy || hasAnyCategoryOutput) &&
             (activeSlotResolution || batchProcessItems.length > 1) && (
               <StrategyBanner
-              resolution={activeSlotResolution}
-              documentType={activeDocType}
-              activeLabel={getSlotDisplayLabel(activeSlot)}
-              processItems={batchProcessItems}
-              isRunning={isBusy}
-              activeKey={activeSlot}
-              onSelectProcessItem={handleSelectProcessItem}
-            />
-          )}
+                resolution={activeSlotResolution}
+                documentType={activeDocType}
+                activeLabel={getSlotDisplayLabel(activeSlot)}
+                processItems={batchProcessItems}
+                isRunning={isBusy}
+                activeKey={activeSlot}
+                onSelectProcessItem={handleSelectProcessItem}
+              />
+            )}
 
           {errorBanner && (
             <ErrorAlertBanner
               message={errorBanner}
               provider={provider}
               geminiConfigured={health?.gemini_configured !== false}
+              geminiFreeConfigured={health?.gemini_free_configured === true}
+              geminiFreeModel={health?.gemini_free_model ?? null}
+              failedGeminiTier={errorGeminiTier}
+              canRetryAction={hasRetryAction}
               providerDisabled={isBusy || isImportingImages}
+              onRetryWithFreeTier={() => {
+                const retry = failedRetryMapRef.current[activeCategory];
+                if (!retry || isBusy || isImportingImages) {
+                  return;
+                }
+                setErrorBanner(null);
+                retry({ provider: 'gemini', geminiTier: 'free' });
+              }}
+              onRetryInLocalMode={() => {
+                const retry = failedRetryMapRef.current[activeCategory];
+                handleProviderChange('ollama');
+                setErrorBanner(null);
+                if (retry && !isBusy && !isImportingImages) {
+                  retry({ provider: 'ollama' });
+                }
+              }}
               onSwitchProvider={handleProviderChange}
               onDismiss={() => setErrorBanner(null)}
             />
           )}
 
-          {batchSaveSummary ? (
-            <div
-              role="status"
-              data-testid="batch-save-banner"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500 dark:text-emerald-400"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span className="cursor-text select-text font-medium">
-                Saved{' '}
-                {batchSaveSummary.items.length === 2
-                  ? `${batchSaveSummary.items[0].label} & ${batchSaveSummary.items[1].label}`
-                  : batchSaveSummary.items.map((item) => item.label).join(', ')}{' '}
-                to MongoDB &amp; Cloudinary
-              </span>
-              {batchSaveSummary.items.map((item) =>
-                item.uploadedToCloudinary ? (
-                  <a
-                    key={item.slotKey}
-                    href={item.pdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(event) => {
-                      if (openViaTauriIfAvailable(item.pdfUrl)) {
-                        event.preventDefault();
-                      }
-                    }}
-                    className="cursor-pointer underline hover:opacity-80"
-                  >
-                    Open {item.label} PDF
-                  </a>
-                ) : (
-                  <span
-                    key={item.slotKey}
-                    className="cursor-text select-text opacity-85"
-                  >
-                    {item.label} ({item.recordId})
-                  </span>
-                ),
-              )}
-              {batchSaveSummary.deployTriggered && (
-                <span className="cursor-text select-text rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold">
-                  pllima.com deploy triggered
-                </span>
-              )}
-            </div>
-          ) : (
-            currentDoc.saveResult && (
-              <div
-                role="status"
-                className="flex flex-wrap items-center gap-3 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500 dark:text-emerald-400"
-              >
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span className="cursor-text select-text">
-                  {getSlotDisplayLabel(activeSlot)} saved to MongoDB (
-                  {currentDoc.saveResult.record_id})
-                </span>
-                {currentDoc.saveResult.uploaded_to_cloudinary && (
-                  <a
-                    href={currentDoc.saveResult.pdf_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(event) => {
-                      if (
-                        currentDoc.saveResult &&
-                        openViaTauriIfAvailable(currentDoc.saveResult.pdf_url)
-                      ) {
-                        event.preventDefault();
-                      }
-                    }}
-                    className="cursor-pointer underline hover:opacity-80"
-                  >
-                    Open Cloudinary PDF
-                  </a>
-                )}
-                {currentDoc.saveResult.portfolio_deploy_triggered && (
-                  <span className="cursor-text select-text rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold">
-                    pllima.com deploy triggered
-                  </span>
-                )}
-              </div>
-            )
-          )}
+          <WorkspaceBanners
+            activeSlot={activeSlot}
+            batchSaveSummary={batchSaveSummary}
+            singleSaveResult={currentDoc.saveResult}
+            localExportSummary={localExportSummary}
+            onDismissLocalExport={() => setLocalExportSummary(null)}
+          />
 
-          {localExportSummary && (
-            <div
-              role="status"
-              data-testid="local-export-banner"
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-sky-700 dark:text-sky-300"
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <FolderDown className="h-4 w-4 shrink-0" />
-                <span className="cursor-text select-text font-medium">
-                  {localExportSummary.count > 1
-                    ? `Saved ${localExportSummary.count} PDFs locally to ${localExportSummary.destinationDir}`
-                    : `Saved ${localExportSummary.savedFiles[0] ?? 'PDF'} locally to ${localExportSummary.destinationDir}`}
-                </span>
-                {localExportSummary.mode === 'tauri_folder' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void openLocalFolderViaTauri(
-                        localExportSummary.destinationDir,
-                      )
-                    }
-                    className="inline-flex cursor-pointer select-none items-center gap-1 rounded border border-sky-500/35 bg-surface-panel px-2 py-0.5 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent/50"
-                  >
-                    <FolderOpen className="h-3 w-3" />
-                    Open Folder
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss local export banner"
-                onClick={() => setLocalExportSummary(null)}
-                className="inline-flex h-5 w-5 shrink-0 cursor-pointer select-none items-center justify-center rounded opacity-70 transition-opacity hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-
-          {activeTab === 'blueprint' ? (
-            hasBlueprintOutput ? (
-              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3 sm:p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="cursor-text select-text text-sm font-semibold text-text-primary">
-                      {activeDocType === 'cover_letter'
-                        ? 'Stage 1 Cover Letter Blueprint'
-                        : `Stage 1 Tagged Blueprint (${getSlotDisplayLabel(activeSlot)})`}
-                    </h2>
-                    <p className="cursor-text select-text text-xs text-text-muted">
-                      {activeDocType === 'cover_letter' ? (
-                        'Review or refine the planned narrative angle, employer hooks, and verified proof points before generating LaTeX.'
-                      ) : (
-                        <>
-                          Inspect or adjust{' '}
-                          <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.2 text-[10px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
-                            TARGET MATCH
-                          </span>{' '}
-                          and{' '}
-                          <span className="inline-flex items-center rounded-full border border-border-subtle bg-surface-elevated px-1.5 py-0.2 text-[10px] font-bold tracking-wide text-text-secondary">
-                            SECONDARY ENTRY
-                          </span>{' '}
-                          selections before generating LaTeX.
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  {!isBusy && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {readyBlueprintSlots.length > 1 ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleGenerateLatexFromBlueprint()
-                            }
-                            className="inline-flex shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
-                          >
-                            Generate LaTeX ({getSlotDisplayLabel(activeSlot)})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleGenerateAllLatexFromBlueprints(
-                                readyBlueprintSlots,
-                              )
-                            }
-                            className="inline-flex shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-                          >
-                            {form.workflowMode === 'baseline'
-                              ? `Generate All LaTeX (${readyBlueprintSlots.length})`
-                              : 'Generate Both LaTeX'}
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleGenerateLatexFromBlueprint()
-                          }
-                          className="inline-flex shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          Generate LaTeX from Blueprint
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <BlueprintViewer
-                  value={currentDoc.blueprint}
-                  readOnly={isBusy}
-                  onChange={(nextValue) =>
-                    updateDoc(activeSlot, (prev) => ({
-                      ...prev,
-                      blueprint: nextValue,
-                    }))
-                  }
-                />
-              </div>
-            ) : isBusy ? (
-              <div
-                data-testid="blueprint-processing-state"
-                className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
-              >
-                <Loader2 className="h-7 w-7 animate-spin text-accent" />
-                <div className="space-y-1">
-                  <p className="cursor-text select-text text-sm font-semibold text-text-primary">
-                    {statusMessage ?? `Preparing ${getSlotDisplayLabel(activeSlot)}...`}
-                  </p>
-                  <p className="cursor-text select-text text-xs text-text-muted">
-                    The Stage 1 blueprint will appear here once the Reasoner completes.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div
-                data-testid="blueprint-empty-state"
-                className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center text-text-muted"
-              >
-                <FileText className="h-9 w-9 opacity-35" />
-                <p className="cursor-text select-text text-sm font-medium text-text-secondary">
-                  {categoryEmptyCopy.title}
-                </p>
-                <p className="max-w-sm cursor-text select-text text-xs leading-relaxed">
-                  {categoryEmptyCopy.description}
-                </p>
-              </div>
-            )
-          ) : isBusy && !hasLatexOutput ? (
-            <div
-              data-testid="latex-processing-state"
-              className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
-            >
-              <Loader2 className="h-7 w-7 animate-spin text-accent" />
-              <div className="space-y-1">
-                <p className="cursor-text select-text text-sm font-semibold text-text-primary">
-                  {statusMessage ?? `Generating ${getSlotDisplayLabel(activeSlot)}...`}
-                </p>
-                <p className="cursor-text select-text text-xs text-text-muted">
-                  LaTeX source, PDF preview, and compiler diagnostics will appear here once
-                  Stage 2 finishes.
-                </p>
-              </div>
-            </div>
-          ) : !hasLatexOutput ? (
-            <div
-              data-testid="latex-empty-state"
-              className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center text-text-muted"
-            >
-              <Code2 className="h-9 w-9 opacity-35" />
-              <p className="cursor-text select-text text-sm font-medium text-text-secondary">
-                No LaTeX generated for {getSlotDisplayLabel(activeSlot)} yet
-              </p>
-              <p className="max-w-sm cursor-text select-text text-xs leading-relaxed">
-                Generate LaTeX from the Stage 1 blueprint or run the full pipeline to
-                inspect the source code and compiled PDF preview.
-              </p>
-            </div>
-          ) : (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <div
-                className={`grid min-h-0 flex-1 gap-3 overflow-hidden p-3 ${
-                  splitMode === 'split'
-                    ? 'grid-cols-1 xl:grid-cols-2'
-                    : 'grid-cols-1'
-                }`}
-              >
-                {splitMode !== 'preview' && (
-                  <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
-                    <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2">
-                      <span className="cursor-text select-text text-xs font-semibold text-text-primary">
-                        {getSlotDisplayLabel(activeSlot)} LaTeX Source (
-                        {activeSlotLanguage.toUpperCase()} • CodeMirror 6)
-                      </span>
-                      <span className="cursor-text select-text text-[11px] text-text-muted">
-                        {isBusy ? 'Read-only during active run' : 'Ctrl+Enter to recompile'}
-                      </span>
-                    </div>
-                    <div className="min-h-0 flex-1">
-                      <LatexEditor
-                        value={currentDoc.latexCode}
-                        onChange={(value) =>
-                          updateDoc(activeSlot, (prev) => ({
-                            ...prev,
-                            latexCode: value,
-                          }))
-                        }
-                        diagnostics={currentDoc.compileResult?.diagnostics ?? []}
-                        isDark={isDark}
-                        readOnly={isBusy}
-                        focusRequest={currentDoc.focusRequest}
-                        onCompileShortcut={() => void handleCompile()}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {splitMode !== 'editor' && (
-                  <PdfPreview
-                    pdfUrl={pdfPreviewUrl}
-                    pageCount={currentDoc.compileResult?.page_count ?? null}
-                    pageOverflow={Boolean(
-                      currentDoc.compileResult?.page_overflow,
-                    )}
-                    isSinglePageStrategy={isSinglePageStrategy}
-                    maxPages={currentDoc.compileResult?.max_pages}
-                    compileSuccess={
-                      currentDoc.compileResult
-                        ? currentDoc.compileResult.success
-                        : null
-                    }
-                  />
-                )}
-              </div>
-
-              <DiagnosticsDrawer
-                compileResult={currentDoc.compileResult}
-                fixFeedback={currentDoc.fixFeedback}
-                onChangeFixFeedback={(value) =>
-                  updateDoc(activeSlot, (prev) => ({
-                    ...prev,
-                    fixFeedback: value,
-                  }))
-                }
-                onRunFix={() => void handleFixWithAi()}
-                batchFixCount={needsFixBatchSlots.length}
-                batchFixLabel={batchFixLabel}
-                onRunBatchFix={() =>
-                  void handleFixBatchWithAi(needsFixBatchSlots)
-                }
-                onJumpToLine={(line) =>
-                  updateDoc(activeSlot, (prev) => ({
-                    ...prev,
-                    focusRequest: {
-                      line,
-                      seq: (prev.focusRequest?.seq ?? 0) + 1,
-                    },
-                  }))
-                }
-                isBusy={isBusy}
-                hasLatex={Boolean(currentDoc.latexCode.trim())}
-              />
-            </div>
-          )}
+          <WorkspaceContent
+            activeTab={activeTab}
+            activeSlot={activeSlot}
+            activeDocType={activeDocType}
+            activeSlotLanguage={activeSlotLanguage}
+            workflowMode={form.workflowMode}
+            splitMode={splitMode}
+            isDark={isDark}
+            isBusy={isBusy}
+            isSinglePageStrategy={isSinglePageStrategy}
+            hasBlueprintOutput={hasBlueprintOutput}
+            hasLatexOutput={hasLatexOutput}
+            statusMessage={statusMessage}
+            categoryEmptyCopy={categoryEmptyCopy}
+            currentDoc={currentDoc}
+            pdfPreviewUrl={pdfPreviewUrl}
+            readyBlueprintSlots={readyBlueprintSlots}
+            needsFixBatchSlots={needsFixBatchSlots}
+            batchFixLabel={batchFixLabel}
+            onChangeBlueprint={(nextValue) =>
+              updateDoc(activeSlot, (prev) => ({ ...prev, blueprint: nextValue }))
+            }
+            onChangeLatex={(value) =>
+              updateDoc(activeSlot, (prev) => ({ ...prev, latexCode: value }))
+            }
+            onChangeFixFeedback={(value) =>
+              updateDoc(activeSlot, (prev) => ({ ...prev, fixFeedback: value }))
+            }
+            onJumpToLine={(line) =>
+              updateDoc(activeSlot, (prev) => ({
+                ...prev,
+                focusRequest: {
+                  line,
+                  seq: (prev.focusRequest?.seq ?? 0) + 1,
+                },
+              }))
+            }
+            onCompileShortcut={() => void handleCompile()}
+            onGenerateLatexSingle={() => void handleGenerateLatexFromBlueprint()}
+            onGenerateLatexAll={(slots) =>
+              void handleGenerateAllLatexFromBlueprints(slots)
+            }
+            onRunFix={() => void handleFixWithAi()}
+            onRunBatchFix={(slots) => void handleFixBatchWithAi(slots)}
+          />
         </main>
       </div>
 

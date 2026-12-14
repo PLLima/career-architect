@@ -7,10 +7,12 @@ import {
   Copy,
   ExternalLink,
   Laptop,
+  RotateCcw,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { LLMProvider } from '../api/types';
+import type { GeminiTier, LLMProvider } from '../api/types';
 import { parseStudioError } from '../utils/errorDisplay';
 import { openViaTauriIfAvailable } from '../utils/pdfLinks';
 
@@ -18,7 +20,13 @@ interface ErrorAlertBannerProps {
   message: string;
   provider: LLMProvider;
   geminiConfigured: boolean;
+  geminiFreeConfigured?: boolean;
+  geminiFreeModel?: string | null;
+  failedGeminiTier?: GeminiTier | null;
+  canRetryAction?: boolean;
   providerDisabled?: boolean;
+  onRetryWithFreeTier?: () => void;
+  onRetryInLocalMode?: () => void;
   onSwitchProvider: (next: LLMProvider) => void;
   onDismiss: () => void;
 }
@@ -27,17 +35,42 @@ export function ErrorAlertBanner({
   message,
   provider,
   geminiConfigured,
+  geminiFreeConfigured = false,
+  geminiFreeModel = null,
+  failedGeminiTier = null,
+  canRetryAction = false,
   providerDisabled = false,
+  onRetryWithFreeTier,
+  onRetryInLocalMode,
   onSwitchProvider,
   onDismiss,
 }: ErrorAlertBannerProps) {
   const [showDetails, setShowDetails] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const parsed = useMemo(() => parseStudioError(message), [message]);
+  const canRetryFreeTier =
+    provider === 'gemini' &&
+    geminiFreeConfigured &&
+    canRetryAction &&
+    typeof onRetryWithFreeTier === 'function';
+
+  const parsed = useMemo(
+    () =>
+      parseStudioError(message, {
+        failedGeminiTier,
+        geminiFreeConfigured,
+        canRetryFreeTier,
+      }),
+    [message, failedGeminiTier, geminiFreeConfigured, canRetryFreeTier],
+  );
   const isWarning = parsed.tone === 'warning';
 
+  const showFreeTierRetry = parsed.suggestFreeTierRetry && canRetryFreeTier;
   const canSwitchToLocal = parsed.suggestLocalFallback && provider === 'gemini';
+  const showLocalRetry =
+    canSwitchToLocal &&
+    canRetryAction &&
+    typeof onRetryInLocalMode === 'function';
   const canSwitchToCloud =
     parsed.suggestCloudFallback && provider === 'ollama' && geminiConfigured;
 
@@ -97,11 +130,54 @@ export function ErrorAlertBanner({
             </p>
           )}
 
-          {(canSwitchToLocal ||
+          {parsed.privacyNote && (
+            <p
+              data-testid="free-tier-privacy-note"
+              className="cursor-text select-text text-[11px] leading-relaxed opacity-75"
+            >
+              {parsed.privacyNote}
+            </p>
+          )}
+
+          {(showFreeTierRetry ||
+            canSwitchToLocal ||
             canSwitchToCloud ||
             parsed.billingUrl ||
             parsed.rawDetails) && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
+              {showFreeTierRetry && onRetryWithFreeTier && (
+                <button
+                  type="button"
+                  disabled={providerDisabled}
+                  onClick={() => {
+                    onRetryWithFreeTier();
+                  }}
+                  title={
+                    geminiFreeModel
+                      ? `Retry this request once using your GEMINI_FREE_API_KEY (${geminiFreeModel})`
+                      : 'Retry this request once using your configured Gemini Free Tier key'
+                  }
+                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-amber-600/40 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Sparkles className="h-3 w-3 text-accent" />
+                  Retry with Gemini Free Tier
+                </button>
+              )}
+
+              {showLocalRetry && onRetryInLocalMode && (
+                <button
+                  type="button"
+                  disabled={providerDisabled}
+                  onClick={() => {
+                    onRetryInLocalMode();
+                  }}
+                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-amber-600/40 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <RotateCcw className="h-3 w-3 text-accent" />
+                  Retry in Local Mode
+                </button>
+              )}
+
               {canSwitchToLocal && (
                 <button
                   type="button"

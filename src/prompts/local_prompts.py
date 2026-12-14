@@ -1,0 +1,416 @@
+"""
+Compact, target-language-isolated prompt builders for both Local (Ollama)
+models (`qwen3.5:4b`, `qwen2.5-coder:7b`) and cost-optimized Cloud Gemini runs
+(`COMPACT_CLOUD_PROMPTS=True`).
+
+Full canonical prompts in `reasoner_prompts.py`, `coder_prompts.py`, and
+`strategy_rules.py` remain intact and selectable via `COMPACT_CLOUD_PROMPTS=false`.
+Compact single-language prompts cut template overhead by ~80-90% and eliminate
+multi-language example mixing, reducing Cloud API input tokens and keeping local
+4B-8B models comfortably inside `OLLAMA_NUM_CTX=8192`.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from src.utils.skill_sorter import format_target_language, normalize_language_code
+
+
+@dataclass(frozen=True)
+class _LocaleProfile:
+    summary_title: str
+    education_title: str
+    skills_title: str
+    master_skills_title: str
+    soft_skills_label: str
+    projects_title: str
+    master_projects_title: str
+    experience_title: str
+    volunteering_title: str
+    achievements_title: str
+    interests_title: str
+    month_abbrs: str
+    edu_expected: str
+    edu_completed: str
+    style_directive: str
+    github_footnote: str
+
+
+_LOCALE_PROFILES: dict[str, _LocaleProfile] = {
+    "en": _LocaleProfile(
+        summary_title="Professional Summary",
+        education_title="Education",
+        skills_title=r"Technical \& Language Skills",
+        master_skills_title=r"Skills \& Languages",
+        soft_skills_label="Soft Skills",
+        projects_title="Technical Projects",
+        master_projects_title="Projects",
+        experience_title="Experience",
+        volunteering_title="Volunteering",
+        achievements_title="Achievements",
+        interests_title="Interests",
+        month_abbrs="Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec",
+        edu_expected="Expected: <Mon> <Year> (e.g., Expected: Jun 2027)",
+        edu_completed="Completed: <Mon> <Year>",
+        style_directive=(
+            "Write strictly in idiomatic English. Use strong action verbs, US "
+            "number formatting (4,000.00), Title Case skills, and zero AI filler "
+            "(never 'seamlessly', 'successfully', 'robust', 'cutting-edge')."
+        ),
+        github_footnote=(
+            r"* Additional projects and full source codes are available on my "
+            r"\href{https://github.com/PLLima/}{GitHub profile}."
+        ),
+    ),
+    "fr": _LocaleProfile(
+        summary_title="Profil professionnel",
+        education_title="Formation",
+        skills_title="Compétences techniques et linguistiques",
+        master_skills_title="Compétences et langues",
+        soft_skills_label="Compétences transversales",
+        projects_title="Projets techniques",
+        master_projects_title="Projets",
+        experience_title="Expérience professionnelle",
+        volunteering_title="Engagement associatif",
+        achievements_title="Distinctions",
+        interests_title="Centres d'intérêt",
+        month_abbrs="Janv., Févr., Mars, Avr., Mai, Juin, Juil., Août, Sept., Oct., Nov., Déc.",
+        edu_expected="Diplôme attendu : <Mois> <Année> (ex. Diplôme attendu : Juin 2027)",
+        edu_completed="Diplôme obtenu : <Mois> <Année>",
+        style_directive=(
+            "Write strictly in native French. Start bullets with strong Action Nouns "
+            "(Conception, Développement, Optimisation — never conjugated verbs), "
+            "enforce elision (d'apprentissage), put a non-breaking space (~: / ~;) "
+            "before ':' and ';', lowercase non-proper skills in lists, and use zero AI filler."
+        ),
+        github_footnote=(
+            r"* Projets complémentaires et codes sources disponibles sur mon "
+            r"\href{https://github.com/PLLima/}{profil GitHub}."
+        ),
+    ),
+    "pt-br": _LocaleProfile(
+        summary_title="Resumo Profissional",
+        education_title="Formação Acadêmica",
+        skills_title="Competências Técnicas e Idiomas",
+        master_skills_title="Competências e Idiomas",
+        soft_skills_label="Competências Comportamentais",
+        projects_title="Projetos Técnicos",
+        master_projects_title="Projetos",
+        experience_title="Experiência Profissional",
+        volunteering_title="Voluntariado",
+        achievements_title="Conquistas",
+        interests_title="Interesses",
+        month_abbrs="Jan, Fev, Mar, Abr, Mai, Jun, Jul, Ago, Set, Out, Nov, Dez",
+        edu_expected="Previsão: <Mês> de <Ano> (ex.: Previsão: Jun de 2027)",
+        edu_completed="Concluído: <Mês> de <Ano>",
+        style_directive=(
+            "Write strictly in native Brazilian Portuguese. Start bullets with "
+            "1st-person past active verbs (Projetei, Desenvolvi, Implementei), "
+            "use Brazilian number formatting (4.000,00), Title Case skills, and zero AI filler."
+        ),
+        github_footnote=(
+            r"* Projetos adicionais e códigos-fonte completos estão disponíveis no meu "
+            r"\href{https://github.com/PLLima/}{perfil no GitHub}."
+        ),
+    ),
+}
+
+
+def _get_locale(target_language: str) -> _LocaleProfile:
+    norm = normalize_language_code(target_language)
+    return _LOCALE_PROFILES.get(norm, _LOCALE_PROFILES["en"])
+
+
+def _compact_strategy_brief(
+    strategy: str,
+    document_type: str,
+    locale: _LocaleProfile,
+    cultural_standard: str | None = None,
+) -> str:
+    if document_type == "cover_letter":
+        return (
+            "- Strict 1-page narrative business letter (5 concise paragraphs).\n"
+            "- NEVER include resume sections, bullet lists, [TARGET MATCH] tags, "
+            "profile photos, or Interests.\n"
+            "- Ground every claim strictly in verified facts/metrics from the candidate JSON."
+        )
+
+    is_continental = cultural_standard == "continental"
+    if strategy == "master_cv":
+        return (
+            f"- Unbounded archival CV. Section order: {locale.summary_title} -> "
+            f"{locale.master_skills_title} -> {locale.education_title} -> "
+            f"{locale.master_projects_title} -> {locale.experience_title} -> "
+            f"{locale.volunteering_title} -> {locale.achievements_title} -> "
+            f"{locale.interests_title}.\n"
+            "- Include ALL entries sorted anti-chronologically (newest endDate/dateIssued first).\n"
+            f"- Separate hard skills from '{locale.soft_skills_label}' right before Spoken Languages.\n"
+            "- Render detailedDescription for projects/experiences/volunteering, and highlights + detailedDescription for education."
+        )
+
+    interests_suffix = f" -> {locale.interests_title}." if is_continental else "."
+    if strategy == "networking_resume":
+        budget = (
+            "7 entries total (4 projects + 3 experiences OR 3 projects + 4 experiences) + Interests"
+            if is_continental
+            else "8 entries total (5 projects + 3 experiences OR 4 projects + 4 experiences), NO Interests"
+        )
+        return (
+            f"- Strict 1-page in-person handout. Section order: {locale.summary_title} -> "
+            f"{locale.education_title} -> {locale.skills_title} -> "
+            f"{locale.experience_title} -> {locale.projects_title}{interests_suffix}\n"
+            "- Begin summary flush-left with uppercase bold headline: SEEKING ... -- <DURATION> -- START: <DATE>, followed by a 2-line pitch.\n"
+            f"- Budget: latest university education only (max 2), {budget}, NO Achievements, NO soft skills.\n"
+            "- Render complete briefDescription (1 bullet per entry)."
+        )
+
+    if strategy == "generalist_online_resume":
+        return (
+            f"- Strict 1-page public online CV (NO phone number anywhere). Section order: "
+            f"{locale.summary_title} -> {locale.education_title} -> {locale.skills_title} -> "
+            f"{locale.projects_title} -> {locale.experience_title} -> "
+            f"{locale.achievements_title}{interests_suffix}\n"
+            "- Budget: latest university education only (max 2), 3 projects + 3 experiences (briefDescription, 1 bullet each), up to 3 non-redundant achievements, NO soft skills."
+        )
+
+    # Default: targeted_resume
+    if is_continental:
+        budget = (
+            "Continental 1-page budget: latest university education only (max 2), "
+            "up to 3 projects + up to 3 experiences (NEVER invent entries if fewer exist), "
+            "at most 2 achievements, and include Interests. "
+            "Tag AT MOST 1 entry as [TARGET MATCH] (detailedDescription, max 3 bullets) and "
+            "the remaining entries as [SECONDARY ENTRY] (briefDescription, 1 bullet each)."
+        )
+    else:
+        budget = (
+            "1-page budget: latest university education only (max 2), "
+            "up to 3 projects + up to 3 experiences (NEVER invent entries if fewer exist), "
+            "2-3 achievements, NO Interests. "
+            "Tag AT MOST 2 entries as [TARGET MATCH] (detailedDescription) and "
+            "the remaining entries as [SECONDARY ENTRY] (briefDescription, 1 bullet each)."
+        )
+    return (
+        f"- Strict 1-page ATS resume. Section order: {locale.summary_title} -> "
+        f"{locale.education_title} -> {locale.skills_title} -> {locale.projects_title} -> "
+        f"{locale.experience_title} -> {locale.achievements_title}{interests_suffix}\n"
+        f"- {budget}\n"
+        "- Select ONLY verified role-relevant hard skills from the database (NO soft skills, NO invented skills).\n"
+        "- NEVER prepend a 'SEEKING ...' line or render focusAreas."
+    )
+
+
+_CLOUD_LINGUISTIC_RIGOR = (
+    "- Linguistic & Stylistic Mastery: Ensure native-level fluency with zero morphological, "
+    "lexical, or syntactic errors (no calques, false friends, passive voice, comma splices, "
+    "or hollow filler like 'seamlessly'/'successfully'/'robust'/'cutting-edge'). Enforce "
+    "Action -> Result coherence, grammatical parallelism, trailing periods on bullets, "
+    "native LaTeX quotes (``...'' and `...'), and alphabetical skill/spoken-language sorting "
+    "in the target language.\n"
+)
+
+
+def get_local_reasoner_prompt(
+    job_description: str,
+    professional_data: dict[str, Any],
+    strategy: str = "targeted_resume",
+    document_type: str = "resume",
+    target_language: str = "en",
+    *,
+    cloud_quality: bool = False,
+) -> str:
+    """
+    Return a compact, single-language Stage 1 Reasoner prompt.
+
+    Used by Local Ollama (to stay comfortably inside 8K context) and by Cloud
+    Gemini when `COMPACT_CLOUD_PROMPTS=True` (cutting Stage 1 input tokens by
+    ~80% while preserving full linguistic and content rules).
+    """
+    target_language_label = format_target_language(target_language)
+    locale = _get_locale(target_language)
+    serialized_data = json.dumps(
+        professional_data, ensure_ascii=False, separators=(",", ":"), default=str
+    )
+    jd_lower = job_description.lower()
+    inferred_standard = (
+        "continental"
+        if "cultural standard: continental" in jd_lower or strategy == "master_cv"
+        else "anglo_saxon"
+    )
+    rules_brief = _compact_strategy_brief(
+        strategy, document_type, locale, inferred_standard
+    )
+    rigor_block = _CLOUD_LINGUISTIC_RIGOR if cloud_quality else ""
+
+    if document_type == "cover_letter":
+        return (
+            "You are a Career Strategist drafting a structured Cover Letter Blueprint.\n"
+            f"Target Language: {target_language_label}\n"
+            f"Language Rule: {locale.style_directive} NEVER mix languages.\n\n"
+            "Constraints:\n"
+            f"{rules_brief}\n"
+            f"{rigor_block}"
+            "- Output clean Markdown with:\n"
+            "  1. **Letter Framing & Recipient Block**: Target role, team/company/city, localized salutation, availability.\n"
+            "  2. **Employer Hooks**: 2-3 specific hooks from the job description + `[Why?](#why \"1 concise sentence\")`.\n"
+            "  3. **Paragraph Plan (Paragraphs 1 to 5)**: Core angle, 2-3 verified projects/experiences with exact metrics from the JSON, bold anchor phrases (`**phrase**`), and `[Why?](#why \"1 concise sentence\")` after each heading.\n"
+            "- Silently fix typos in `[Candidate Clarifications]` (e.g. '5-6 monghts' -> '5-6 months').\n"
+            "- NEVER invent employers, dates, metrics, or skills absent from the JSON.\n\n"
+            f"Job Description & Context:\n{job_description}\n\n"
+            f"Candidate JSON:\n{serialized_data}"
+        )
+
+    return (
+        "You are an HR Specialist drafting a structured Resume Blueprint.\n"
+        f"Target Language: {target_language_label}\n"
+        f"Language Rule: {locale.style_directive} NEVER mix languages.\n\n"
+        "Strategy Rules:\n"
+        f"{rules_brief}\n"
+        f"{rigor_block}"
+        "- STRICT GROUNDING: Use ONLY facts, dates, URLs, skills, and metrics present in the Candidate JSON. NEVER invent employers, awards, dates, or percentages.\n"
+        "- Preserve complete wording, `**bold**` spans, and verified URLs (`institutionUrl`, `companyUrl`, `url`, `link`) verbatim.\n"
+        f"- Dates: Use abbreviated months ({locale.month_abbrs}) with `--` ranges; Education uses ONLY `{locale.edu_expected}` or `{locale.edu_completed}` (NEVER startDate); multi-date achievements use year-only `YYYY & YYYY`.\n"
+        "- Tag every selected project/experience with `[TARGET MATCH]` or `[SECONDARY ENTRY]`.\n"
+        "- After each entry title, add a valid hover rationale: `[Why?](#why \"1 concise sentence\")`.\n"
+        "- Silently fix any typos in `[Candidate Clarifications]`.\n\n"
+        f"Job Description & Context:\n{job_description}\n\n"
+        f"Candidate JSON:\n{serialized_data}"
+    )
+
+
+def get_local_coder_prompt(
+    filtered_content: str,
+    document_type: str = "resume",
+    strategy: str = "targeted_resume",
+    target_language: str = "en",
+    cultural_standard: str | None = None,
+    *,
+    use_scaffold: bool = True,
+    cloud_quality: bool = False,
+) -> str:
+    """
+    Return a compact, single-language Stage 2 Coder prompt paired with the
+    deterministic LaTeX scaffold (`use_scaffold=True`) for both Local Ollama
+    and cost-optimized Cloud Gemini runs.
+    """
+    target_language_label = format_target_language(target_language)
+    locale = _get_locale(target_language)
+    rules_brief = _compact_strategy_brief(
+        strategy, document_type, locale, cultural_standard
+    )
+    rigor_block = _CLOUD_LINGUISTIC_RIGOR if cloud_quality else ""
+
+    wrapper_instruction = (
+        "SCAFFOLD ACTIVE: The LaTeX preamble (`\\documentclass`, packages, colors, "
+        "`\\resumeExperience`, PDF metadata hygiene), `\\begin{document}`, verified "
+        "Candidate Header, and `\\end{document}` are ALREADY prepended/appended "
+        "automatically. Output ONLY the LaTeX body content. NEVER emit `\\documentclass`, "
+        "`\\usepackage`, `\\begin{document}`, `\\end{document}`, or a duplicate candidate header."
+        if use_scaffold
+        else (
+            "Output a COMPLETE, compilable LaTeX document including `\\documentclass`, "
+            "preamble, `\\begin{document}`, and `\\end{document}`."
+        )
+    )
+
+    if document_type == "cover_letter":
+        return (
+            "You are an expert LaTeX programmer generating a 1-page Cover Letter body.\n"
+            f"Target Language: {target_language_label}\n"
+            f"Language Rule: {locale.style_directive} NEVER mix languages.\n"
+            f"{wrapper_instruction}\n\n"
+            "Body Layout Rules (in exact order):\n"
+            f"{rigor_block}"
+            "1. Recipient block: ONLY line 1 (team/hiring manager) in `\\textbf{...}`, followed by company and city in regular weight (`\\\\`), then `\\vspace{3mm}`.\n"
+            "2. Formal localized salutation.\n"
+            "3. Exactly 5 well-paced narrative paragraphs using `\\textbf{...}` on key anchors and `--` en-dashes (never `---`). Use ONLY real facts/metrics from the blueprint.\n"
+            "4. Formal closing salutation, then `\\vspace{1mm}\\includegraphics[height=1.4cm]{Signature.pdf}\\\\` and the candidate's real full name from Verified Candidate Header Metadata (NEVER write placeholders like 'Candidate Name').\n"
+            "5. Convert `**bold**` -> `\\textbf{...}`, `*italic*` -> `\\textit{...}`, escape `&` as `\\&`, `%` as `\\%`, `_` as `\\_`. NEVER print `[Why?]` or markdown fences.\n\n"
+            "Output ONLY raw LaTeX body code with no markdown fences or explanations.\n\n"
+            f"Blueprint & Context:\n{filtered_content}"
+        )
+
+    summary_indent = (
+        r"Begin flush-left with `\noindent\textbf{SEEKING ...} \\` (NO first-line tab)."
+        if strategy == "networking_resume"
+        else r"Begin summary paragraph with `\noindent\hspace*{1.2em}`."
+    )
+    needspace_note = (
+        r"- Prepend `\needspace{8em}` before each `\section{...}` and `\needspace{5em}` before each entry."
+        "\n"
+        if strategy == "master_cv"
+        else ""
+    )
+    github_note = (
+        f"- End `{locale.projects_title}` with:\n"
+        r"  `\par\vspace{0.5mm}\noindent\hfill\textit{\footnotesize "
+        f"{locale.github_footnote}"
+        r"}\par\vspace{-1mm}`"
+        "\n"
+        if strategy in {"targeted_resume", "generalist_online_resume"}
+        else ""
+    )
+
+    return (
+        "You are an expert LaTeX programmer generating a clean, compilable LaTeX resume body.\n"
+        f"Target Language: {target_language_label}\n"
+        f"Language Rule: {locale.style_directive} NEVER mix languages.\n"
+        f"{wrapper_instruction}\n\n"
+        "Strategy & Section Rules:\n"
+        f"{rules_brief}\n"
+        f"{rigor_block}"
+        f"- Summary: {summary_indent}\n"
+        f"{needspace_note}"
+        "- Use exact macros & lists:\n"
+        r"  - Section headers: ALWAYS use `\section{...}` (NEVER Markdown `**Section**` or `## Section`)."
+        "\n"
+        r"  - Education & Experience headers: `\resumeExperience{\href{<url>}{\textcolor{black}{\textbf{Institution/Company}}}}{Location}{Degree/Role}{Date}` (omit `\href` if no URL; NEVER swap Location and Date; NEVER include Education startDate)."
+        "\n"
+        r"  - Project header: `\par\vspace{0.7mm}\noindent\href{<url>}{\textcolor{black}{\textbf{Project Title}}} \hfill \textcolor{darkgray}{\mbox{Date}}\par`"
+        "\n"
+        r"  - Nested bullets (Education, Projects, Experience, Volunteering): `\begin{itemize}[leftmargin=0.22in, label=\textbullet, topsep=1pt, partopsep=0pt, itemsep=0.5pt, parsep=0pt] \item ... \end{itemize}`"
+        "\n"
+        r"  - Flat list (Skills, Interests ONLY): `\begin{itemize}[leftmargin=0pt, label={}, topsep=1pt, partopsep=0pt, itemsep=0.5pt, parsep=0pt] \item \textbf{Category:} ... \end{itemize}`"
+        "\n"
+        r"  - Achievement line (outside itemize): `\par\vspace{0.6mm}\noindent\href{<link>}{\textcolor{black}{\textbf{Event}}} \textbar{} \textit{Award/Role} \hfill \textcolor{darkgray}{\mbox{Date}}\par`"
+        "\n"
+        f"{github_note}"
+        "- Convert `**bold**` -> `\\textbf{...}`, `*italic*` -> `\\textit{...}`, escape `&` as `\\&`, `%` as `\\%`, `#` as `\\#`, `_` as `\\_`. NEVER double-escape `\\\\&`.\n"
+        "- NEVER print `[TARGET MATCH]`, `[SECONDARY ENTRY]`, `[Why?]`, raw `*`, or placeholder names/contacts. Copy ONLY facts from the blueprint.\n\n"
+        "Output ONLY raw LaTeX body code with no markdown fences or explanations.\n\n"
+        f"Blueprint & Context:\n{filtered_content}"
+    )
+
+
+def get_local_coder_retry_prompt(
+    broken_latex: str,
+    error_feedback: str,
+    document_type: str = "resume",
+    strategy: str = "targeted_resume",
+    target_language: str = "en",
+    page_count: int | None = None,
+) -> str:
+    """Return a compact Stage 2 repair prompt for local Ollama models."""
+    doc_type_clean = document_type.replace("_", " ")
+    target_language_label = format_target_language(target_language)
+    page_note = (
+        f"Current Compiled Page Count: {page_count} "
+        "(tighten spacing or trim minor phrasing so it fits within the page cap)."
+        if page_count is not None
+        else "Current Compiled Page Count: unknown (compilation failed before producing a valid PDF)."
+    )
+    return (
+        f"You are an expert LaTeX programmer repairing a LaTeX {doc_type_clean}.\n"
+        f"Target Language: {target_language_label} (strategy: {strategy})\n"
+        f"{page_note}\n\n"
+        "Rules:\n"
+        "- Fix every compiler error or page overflow reported below.\n"
+        "- Preserve the existing preamble, crimson RGB colors, black candidate name, verified contact header, and all candidate facts.\n"
+        "- Do NOT invent facts or placeholders. Ensure balanced braces, balanced environments, and a closing `\\end{document}`.\n"
+        "- Output ONLY the complete, repaired, compilable LaTeX code without markdown fences or explanations.\n\n"
+        f"Compiler Errors & Feedback:\n{error_feedback}\n\n"
+        f"Current LaTeX Source:\n{broken_latex}"
+    )

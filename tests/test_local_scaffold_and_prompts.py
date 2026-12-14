@@ -1,0 +1,421 @@
+"""
+Unit and pdflatex integration tests for compact local Ollama prompts and
+deterministic gold-standard LaTeX scaffolding.
+"""
+
+import tempfile
+import unittest
+from datetime import date
+
+from src.prompts.coder_prompts import get_coder_prompt
+from src.prompts.local_prompts import (
+    get_local_coder_prompt,
+    get_local_coder_retry_prompt,
+    get_local_reasoner_prompt,
+)
+from src.prompts.reasoner_prompts import get_reasoner_prompt
+from src.utils.latex_scaffold import (
+    assemble_local_latex_document,
+    build_local_latex_scaffold,
+    escape_latex_text,
+    extract_localized_str,
+    format_localized_full_date,
+    normalize_https_url,
+)
+from src.utils.pdf_compiler import PDFCompiler
+
+_SAMPLE_CANDIDATE = {
+    "name": "Ada Lovelace",
+    "location": {
+        "en": "Paris Area, France",
+        "fr": "Région parisienne, France",
+        "pt-br": "Região de Paris, França",
+    },
+    "contact": {
+        "phone": "+33 1 02 03 04 05",
+        "email": "ada@example.com",
+        "linkedin": "linkedin.com/in/ada-lovelace",
+        "github": "github.com/adalovelace",
+        "website": "adalovelace.dev",
+    },
+}
+
+
+class TestLocalPromptsAndScaffold(unittest.TestCase):
+    """Verify compact local prompt sizing, single-language isolation, and LaTeX compilation."""
+
+    def test_local_prompts_dramatically_reduce_size_and_isolate_target_language(
+        self,
+    ) -> None:
+        """Verify local prompts cut template overhead by >=80% and avoid cross-language mixing."""
+        for strat in (
+            "targeted_resume",
+            "networking_resume",
+            "generalist_online_resume",
+            "master_cv",
+        ):
+            cloud_r = get_reasoner_prompt(
+                "Systems Engineer role", _SAMPLE_CANDIDATE, strategy=strat
+            )
+            local_r = get_local_reasoner_prompt(
+                "Systems Engineer role", _SAMPLE_CANDIDATE, strategy=strat
+            )
+            self.assertLess(len(local_r), len(cloud_r) * 0.25)
+            self.assertIn("Target Language: English (en)", local_r)
+            self.assertNotIn("Profil professionnel", local_r)
+            self.assertNotIn("Resumo Profissional", local_r)
+
+            cloud_c = get_coder_prompt(
+                "Blueprint", document_type="resume", strategy=strat
+            )
+            local_c = get_local_coder_prompt(
+                "Blueprint",
+                document_type="resume",
+                strategy=strat,
+                use_scaffold=True,
+            )
+            self.assertLess(len(local_c), len(cloud_c) * 0.25)
+            self.assertIn("SCAFFOLD ACTIVE", local_c)
+            self.assertNotIn("Profil professionnel", local_c)
+
+        fr_reasoner = get_local_reasoner_prompt(
+            "Stage Ingénieur",
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            target_language="fr",
+        )
+        self.assertIn("Profil professionnel", fr_reasoner)
+        self.assertIn("Action Nouns", fr_reasoner)
+        self.assertNotIn("Professional Summary", fr_reasoner)
+
+        pt_coder = get_local_coder_prompt(
+            "Blueprint",
+            document_type="cover_letter",
+            strategy="targeted_resume",
+            target_language="pt-br",
+        )
+        self.assertIn("Target Language: Brazilian Portuguese (pt-br)", pt_coder)
+        self.assertIn("Signature.pdf", pt_coder)
+        self.assertIn("1st-person past active verbs", pt_coder)
+
+        retry_prompt = get_local_coder_retry_prompt(
+            broken_latex=r"\documentclass{article}\begin{document}x\end{document}",
+            error_feedback="Line 2: Undefined control sequence",
+            document_type="resume",
+            strategy="targeted_resume",
+            target_language="en",
+            page_count=2,
+        )
+        self.assertIn("Current Compiled Page Count: 2", retry_prompt)
+        self.assertIn("Undefined control sequence", retry_prompt)
+
+    def test_scaffold_enforces_gold_standard_variants_and_privacy(self) -> None:
+        """Verify crimson identity, black name, privacy phone omission, and cover-letter header."""
+        anglo = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            document_type="resume",
+            target_language="en",
+            cultural_standard="anglo_saxon",
+        )
+        self.assertFalse(anglo.includes_photo)
+        self.assertIn(r"\definecolor{primary}{RGB}{165, 39, 51}", anglo.prefix)
+        self.assertIn(r"\usepackage{lmodern}", anglo.prefix)
+        self.assertIn(r"\pdfinfoomitdate=1", anglo.prefix)
+        self.assertIn(r"{\huge \textbf{Ada Lovelace}}", anglo.prefix)
+        self.assertIn(r"\href{mailto:ada@example.com}{ada@example.com}", anglo.prefix)
+        self.assertIn("+33 1 02 03 04 05", anglo.prefix)
+        self.assertNotIn("tikzpicture", anglo.prefix)
+
+        generalist_fr = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="generalist_online_resume",
+            document_type="resume",
+            target_language="fr",
+            cultural_standard="continental",
+        )
+        self.assertTrue(generalist_fr.includes_photo)
+        self.assertNotIn("+33 1 02 03 04 05", generalist_fr.prefix)
+        self.assertIn(r"\frenchbsetup{StandardItemLabels=true}", generalist_fr.prefix)
+        self.assertIn("ProfilePhoto_light.jpg", generalist_fr.prefix)
+        self.assertIn("tikzpicture", generalist_fr.prefix)
+
+        master = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="master_cv",
+            document_type="resume",
+            target_language="pt-br",
+        )
+        self.assertIn(r"\usepackage{needspace}", master.prefix)
+        self.assertIn(r"\usepackage[brazil]{babel}", master.prefix)
+        self.assertIn("ProfilePhoto.jpg", master.prefix)
+
+        letter = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            document_type="cover_letter",
+            target_language="fr",
+            current_date=date(2026, 12, 14),
+        )
+        self.assertFalse(letter.includes_photo)
+        self.assertIn(r"\textcolor{primary}{\hrule}", letter.prefix)
+        self.assertIn("14 décembre 2026", letter.prefix)
+        self.assertNotIn("fontawesome5", letter.prefix)
+
+    def test_assemble_local_latex_strips_duplicates_annotations_and_closes_itemize(
+        self,
+    ) -> None:
+        """Verify assembly cleans fences, duplicate preambles/headers, tags, and open lists."""
+        scaffold = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            document_type="resume",
+            target_language="en",
+            cultural_standard="anglo_saxon",
+        )
+        messy_output = (
+            "<think>checking</think>\n"
+            "```latex\n"
+            "\\documentclass{article}\n"
+            "\\begin{document}\n"
+            "{\\centering {\\huge \\textbf{Candidate Name}}\\par}\n"
+            "\\section{Professional Summary}\n"
+            '\\noindent\\hspace*{1.2em}Backend engineer [TARGET MATCH] [Why?](#why "Strong fit").\n'
+            "\\section{Experience}\n"
+            "\\resumeExperience{Acme}{Paris}{Intern}{Jun 2025 -- Aug 2025}\n"
+            "\\begin{itemize}[leftmargin=0.22in, label=\\textbullet]\n"
+            "\\item Built low-latency APIs.\n"
+            "```"
+        )
+
+        assembled = assemble_local_latex_document(scaffold, messy_output)
+        self.assertNotIn("Candidate Name", assembled)
+        self.assertNotIn("[TARGET MATCH]", assembled)
+        self.assertNotIn("[Why?]", assembled)
+        self.assertEqual(assembled.count(r"\documentclass"), 1)
+        self.assertEqual(assembled.count(r"\begin{document}"), 1)
+        self.assertEqual(assembled.count(r"\end{document}"), 1)
+        self.assertEqual(
+            assembled.count(r"\begin{itemize}"),
+            assembled.count(r"\end{itemize}"),
+        )
+        self.assertEqual(escape_latex_text("R&D_100%"), r"R\&D\_100\%")
+
+    def test_assembled_local_scaffolds_compile_cleanly_with_pdflatex(self) -> None:
+        """Verify body-only outputs wrapped in resume and cover-letter scaffolds compile."""
+        resume_body = (
+            "\\section{Professional Summary}\n"
+            "\\noindent\\hspace*{1.2em}Systems engineer specializing in "
+            "\\textbf{C++} and \\textbf{Python}.\n"
+            "\\section{Education}\n"
+            "\\resumeExperience{CentraleSupélec}{France}{M.Sc. Engineering}"
+            "{Expected: Jun 2027}\n"
+            "\\begin{itemize}[leftmargin=0.22in, label=\\textbullet, "
+            "topsep=1pt, itemsep=0.5pt, parsep=0pt]\n"
+            "\\item Focused on distributed systems and machine learning.\n"
+            "\\end{itemize}"
+        )
+        letter_body = (
+            "\\textbf{Engineering Recruiting Team}\\\\\n"
+            "Acme Corp\\\\\n"
+            "Paris, France\n"
+            "\\vspace{3mm}\n\n"
+            "Dear Hiring Team,\n\n"
+            "I am writing to apply for the \\textbf{Software Engineer Intern} role.\n\n"
+            "Sincerely,\n\n"
+            "Ada Lovelace"
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            compiler = PDFCompiler(output_dir=tmpdir)
+            for doc_type, strat, std, lang, body in (
+                ("resume", "targeted_resume", "anglo_saxon", "en", resume_body),
+                ("resume", "generalist_online_resume", "continental", "fr", resume_body),
+                ("resume", "master_cv", "continental", "pt-br", resume_body),
+                ("cover_letter", "targeted_resume", "anglo_saxon", "en", letter_body),
+            ):
+                scaffold = build_local_latex_scaffold(
+                    _SAMPLE_CANDIDATE,
+                    strategy=strat,
+                    document_type=doc_type,
+                    target_language=lang,
+                    cultural_standard=std,
+                )
+                full_tex = assemble_local_latex_document(scaffold, body)
+                result = compiler.compile_detailed(
+                    full_tex,
+                    document_type=doc_type,
+                    language=lang,
+                    role="engineer",
+                    company="acme",
+                    country="france",
+                    strategy=strat,
+                )
+                self.assertTrue(
+                    result.success,
+                    f"Failed compiling {doc_type}/{strat}/{std}/{lang}: {result.diagnostics}",
+                )
+                self.assertEqual(result.page_count, 1)
+
+    def test_assemble_repairs_markdown_headings_bold_ampersands_and_nested_itemize(
+        self,
+    ) -> None:
+        """
+        Verify deterministic assembly turns real qwen3.5:4b slips (raw `**bold**`,
+        `**Section**`, bare `&`, and unclosed `itemize` before next entry) into
+        zero-error compilable LaTeX.
+        """
+        scaffold = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            document_type="resume",
+            target_language="en",
+            cultural_standard="anglo_saxon",
+        )
+        raw_slips = (
+            "**Technical & Language Skills**\n"
+            "\\begin{itemize}[leftmargin=0pt, label={}]\n"
+            "\\item **Languages & Tools:** C++, Python\n"
+            "**Experience**\n"
+            "\\resumeExperience{Acme}{Paris}{Intern}{Jun 2025 -- Sep 2025}\n"
+            "\\begin{itemize}[leftmargin=0.22in, label=\\textbullet]\n"
+            "\\item Cut latency by **31\\%** using **C++**.\n"
+            "\\resumeExperience{Beta}{Lyon}{Intern}{Jan 2025 -- May 2025}\n"
+            "\\begin{itemize}[leftmargin=0.22in, label=\\textbullet]\n"
+            "\\item Built **Python** tooling.\n"
+        )
+        assembled = assemble_local_latex_document(scaffold, raw_slips)
+        self.assertIn(r"\section{Technical \& Language Skills}", assembled)
+        self.assertIn(r"\section{Experience}", assembled)
+        self.assertIn(r"\textbf{Languages \& Tools:}", assembled)
+        self.assertIn(r"\textbf{31\%}", assembled)
+        self.assertNotIn("**", assembled)
+        self.assertEqual(
+            assembled.count(r"\begin{itemize}"),
+            assembled.count(r"\end{itemize}"),
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            res = PDFCompiler(output_dir=tmpdir).compile_detailed(
+                assembled,
+                document_type="resume",
+                language="en",
+                strategy="targeted_resume",
+            )
+            self.assertTrue(res.success, f"Expected clean compile: {res.diagnostics}")
+            self.assertEqual(res.page_count, 1)
+
+    def test_scaffold_edge_cases_dates_urls_photos_tabular_and_empty_inputs(
+        self,
+    ) -> None:
+        """Verify edge branches across dates, URLs, photos, networking geometry, and assembly."""
+        self.assertEqual(
+            format_localized_full_date("fr", date(2026, 5, 1)), "1er mai 2026"
+        )
+        self.assertEqual(
+            format_localized_full_date("pt-br", date(2026, 3, 9)),
+            "9 de março de 2026",
+        )
+        self.assertEqual(
+            format_localized_full_date("en", date(2026, 12, 14)),
+            "December 14, 2026",
+        )
+        self.assertEqual(normalize_https_url("   "), ("", ""))
+        self.assertEqual(extract_localized_str("  Plain  ", "en"), "Plain")
+        self.assertEqual(extract_localized_str({"de": "Berlin"}, "fr"), "Berlin")
+        self.assertEqual(extract_localized_str(123, "en"), "")
+
+        # Explicit custom photo + networking continental/anglo geometry
+        custom_net = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="networking_resume",
+            target_language="en",
+            cultural_standard="continental",
+            profile_photo_filename="CustomHeadshot.jpg",
+        )
+        self.assertTrue(custom_net.includes_photo)
+        self.assertIn("CustomHeadshot.jpg", custom_net.prefix)
+        self.assertIn("left=0.5in", custom_net.prefix)
+
+        anglo_net = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="networking_resume",
+            target_language="en",
+            cultural_standard="anglo_saxon",
+            profile_photo_filename="NONE",
+        )
+        self.assertFalse(anglo_net.includes_photo)
+        self.assertIn("left=0.65in", anglo_net.prefix)
+
+        # Missing sanitized_data / empty candidate name + empty body assembly
+        empty_sc = build_local_latex_scaffold(
+            None,
+            strategy="targeted_resume",
+            cultural_standard="continental",
+            profile_photo_filename="ProfilePhoto.jpg",
+        )
+        self.assertEqual(empty_sc.candidate_name, "")
+        self.assertIn(r"\end{document}", assemble_local_latex_document(empty_sc, "   "))
+
+        empty_anglo = build_local_latex_scaffold(
+            {"name": "", "contact": {"linkedin": "   "}},
+            strategy="targeted_resume",
+            cultural_standard="anglo_saxon",
+        )
+        self.assertEqual(empty_anglo.candidate_name, "")
+
+        # Preserve SEEKING headline, tabular &, nested itemize closing, preamble salvage
+        seeking_body = (
+            "\\noindent\\textbf{SEEKING INTERNSHIP -- 6 MONTHS}\\\\\n"
+            "\\section{Summary}\n"
+            "\\begin{tabular}{ll}\nA & B\\\\\n\\end{tabular}\n"
+            "\\begin{itemize}\n\\item One\n"
+            "\\begin{itemize}\n\\item Nested\n"
+        )
+        assembled_seeking = assemble_local_latex_document(anglo_net, seeking_body)
+        self.assertIn("SEEKING INTERNSHIP", assembled_seeking)
+        self.assertIn("A & B", assembled_seeking)
+        self.assertEqual(
+            assembled_seeking.count(r"\begin{itemize}"),
+            assembled_seeking.count(r"\end{itemize}"),
+        )
+
+        # Salvage preamble without \begin{document}
+        salvaged = assemble_local_latex_document(
+            anglo_net,
+            "\\documentclass{article}\n\\usepackage{xcolor}\n\\section{Summary}\nHello",
+        )
+        self.assertIn(r"\section{Summary}", salvaged)
+        self.assertEqual(salvaged.count(r"\documentclass"), 1)
+
+        # Continental targeted_resume prompt + cover letter retry with unknown page_count
+        cont_prompt = get_local_reasoner_prompt(
+            "Cultural Standard: Continental\nRole: Embedded",
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            target_language="en",
+            cloud_quality=True,
+        )
+        self.assertIn("Continental 1-page budget", cont_prompt)
+        self.assertIn("Linguistic & Stylistic Mastery", cont_prompt)
+
+        cl_prompt = get_local_reasoner_prompt(
+            "Role: Embedded",
+            _SAMPLE_CANDIDATE,
+            document_type="cover_letter",
+            target_language="en",
+            cloud_quality=True,
+        )
+        self.assertIn("Letter Framing", cl_prompt)
+        self.assertIn("Linguistic & Stylistic Mastery", cl_prompt)
+
+        retry_unknown = get_local_coder_retry_prompt(
+            broken_latex="TEX",
+            error_feedback="ERR",
+            page_count=None,
+        )
+        self.assertIn("unknown", retry_unknown)
+
+
+if __name__ == "__main__":
+    unittest.main()

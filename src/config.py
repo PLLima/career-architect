@@ -30,9 +30,11 @@ def load_project_env(dotenv_path: Path | None = None) -> bool:
 load_project_env()
 
 LLMProviderName = Literal["gemini", "ollama"]
+GeminiTierName = Literal["paid", "free"]
 StageName = Literal["reasoner", "coder", "research"]
 
 SUPPORTED_LLM_PROVIDERS: frozenset[str] = frozenset({"gemini", "ollama"})
+SUPPORTED_GEMINI_TIERS: frozenset[str] = frozenset({"paid", "free"})
 
 
 def _parse_bool_env(name: str, default: bool) -> bool:
@@ -56,31 +58,51 @@ class Config:
     MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
     DB_NAME = os.getenv("DB_NAME", "portfolio")
 
-    # Local Ollama Configurations (freeze-safe 4B defaults for 14 GiB CPU hosts)
+    # Local Ollama Configurations (RAM-safe defaults for 14-16 GiB CPU hosts with q8_0 KV cache)
     OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
     OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "600.0"))  # 10 minutes default
     OLLAMA_NUM_CTX = int(
-        os.getenv("OLLAMA_NUM_CTX", "4096")
-    )  # Bounded context window to keep local KV-cache within safe RAM limits
+        os.getenv("OLLAMA_NUM_CTX", "8192")
+    )  # Full headroom for compact local prompts + LaTeX body (<1 GiB KV cache w/ q8_0)
     OLLAMA_KEEP_ALIVE = os.getenv(
         "OLLAMA_KEEP_ALIVE", "0"
-    )  # Unload weights promptly by default to free desktop RAM
+    )  # Unload Stage 1 weights before loading Stage 2 so peak RAM stays bounded
     OLLAMA_NUM_THREADS = int(
-        os.getenv("OLLAMA_NUM_THREADS", "4")
+        os.getenv("OLLAMA_NUM_THREADS", "6")
     )  # Reserve OS/desktop CPU cores so inference never starves the GUI
 
-    # Cloud Gemini API Configurations (Option C hybrid cloud default)
+    # Cloud Gemini API Configurations (Option C hybrid cloud default — Paid Tier)
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_REASONER_MODEL = os.getenv("GEMINI_REASONER_MODEL", "gemini-4-hydrogen")
     GEMINI_CODER_MODEL = os.getenv("GEMINI_CODER_MODEL", "gemini-4-hydrogen")
     GEMINI_RESEARCH_MODEL = os.getenv("GEMINI_RESEARCH_MODEL", "gemini-4-hydrogen")
     GEMINI_USE_GOOGLE_SEARCH = _parse_bool_env("GEMINI_USE_GOOGLE_SEARCH", True)
 
+    # Opt-in Gemini Free Tier Fallback (separate unbilled AI Studio project key)
+    GEMINI_FREE_API_KEY = os.getenv("GEMINI_FREE_API_KEY", "").strip()
+    GEMINI_FREE_REASONER_MODEL = os.getenv(
+        "GEMINI_FREE_REASONER_MODEL", "gemini-3.5-flash-lite"
+    )
+    GEMINI_FREE_CODER_MODEL = os.getenv(
+        "GEMINI_FREE_CODER_MODEL", "gemini-3.5-flash-lite"
+    )
+    GEMINI_FREE_RESEARCH_MODEL = os.getenv(
+        "GEMINI_FREE_RESEARCH_MODEL", "gemini-3.5-flash-lite"
+    )
+
+    # Token & Cost Optimization Flags (applies deterministic LaTeX scaffold & compact prompts)
+    USE_LATEX_SCAFFOLD = _parse_bool_env("USE_LATEX_SCAFFOLD", True)
+    COMPACT_CLOUD_PROMPTS = _parse_bool_env("COMPACT_CLOUD_PROMPTS", True)
+    GEMINI_REASONER_THINKING_LEVEL = (
+        os.getenv("GEMINI_REASONER_THINKING_LEVEL", "high").strip().lower()
+    )
+
     # Model Configurations
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
     REASONER_MODEL = os.getenv("REASONER_MODEL", "qwen3.5:4b")
-    CODER_MODEL = os.getenv("CODER_MODEL", "qwen3.5:4b")
+    CODER_MODEL = os.getenv("CODER_MODEL", "qwen2.5-coder:7b")
     REASONER_THINK = _parse_bool_env("REASONER_THINK", True)
+    OLLAMA_REASONER_THINK = _parse_bool_env("OLLAMA_REASONER_THINK", False)
     CODER_THINK = _parse_bool_env("CODER_THINK", False)
     MAX_AUTO_REPAIR_ATTEMPTS = max(
         0, int(os.getenv("MAX_AUTO_REPAIR_ATTEMPTS", "2"))
@@ -111,6 +133,11 @@ class Config:
         return bool(cls.GEMINI_API_KEY.strip())
 
     @classmethod
+    def is_gemini_free_configured(cls) -> bool:
+        """Return True when an opt-in unbilled GEMINI_FREE_API_KEY is configured."""
+        return bool(cls.GEMINI_FREE_API_KEY.strip())
+
+    @classmethod
     def resolve_provider(cls, provider: str | None = None) -> LLMProviderName:
         """Normalize and validate an LLM provider name (`gemini` or `ollama`)."""
         candidate = (provider or cls.LLM_PROVIDER or "ollama").strip().lower()
@@ -121,20 +148,83 @@ class Config:
         raise ValueError(f"Unsupported LLM provider: {candidate}")
 
     @classmethod
+    def resolve_gemini_tier(cls, tier: str | None = None) -> GeminiTierName:
+        """Normalize and validate a Gemini billing tier (`paid` or `free`)."""
+        candidate = (tier or "paid").strip().lower()
+        if candidate == "paid":
+            return "paid"
+        if candidate == "free":
+            return "free"
+        raise ValueError(f"Unsupported Gemini tier: {candidate}")
+
+    @classmethod
+    def get_gemini_api_key(cls, tier: str | None = None) -> str:
+        """Return the configured Gemini API key for the requested billing tier."""
+        resolved_tier = cls.resolve_gemini_tier(tier)
+        if resolved_tier == "free":
+            return cls.GEMINI_FREE_API_KEY.strip()
+        return cls.GEMINI_API_KEY.strip()
+
+    @classmethod
     def get_stage_model(
         cls,
         provider: str | None,
         stage: StageName,
+        *,
+        gemini_tier: str | None = None,
     ) -> str:
-        """Return the configured model name for a given provider and pipeline stage."""
+        """Return the configured model name for a given provider, tier, and stage."""
         active_provider = cls.resolve_provider(provider)
         if active_provider == "gemini":
-            if stage == "reasoner":
-                return cls.GEMINI_REASONER_MODEL
-            if stage == "research":
-                return cls.GEMINI_RESEARCH_MODEL
-            return cls.GEMINI_CODER_MODEL
+            resolved_tier = cls.resolve_gemini_tier(gemini_tier)
+            gemini_map = (
+                {
+                    "reasoner": cls.GEMINI_FREE_REASONER_MODEL,
+                    "research": cls.GEMINI_FREE_RESEARCH_MODEL,
+                    "coder": cls.GEMINI_FREE_CODER_MODEL,
+                }
+                if resolved_tier == "free"
+                else {
+                    "reasoner": cls.GEMINI_REASONER_MODEL,
+                    "research": cls.GEMINI_RESEARCH_MODEL,
+                    "coder": cls.GEMINI_CODER_MODEL,
+                }
+            )
+            return gemini_map[stage]
 
+        return cls.REASONER_MODEL if stage == "reasoner" else cls.CODER_MODEL
+
+    @classmethod
+    def get_stage_think(
+        cls,
+        provider: str | None,
+        stage: StageName,
+    ) -> bool:
+        """Return the default thinking mode for the active provider and stage."""
+        active_provider = cls.resolve_provider(provider)
         if stage == "reasoner":
-            return cls.REASONER_MODEL
-        return cls.CODER_MODEL
+            return (
+                cls.OLLAMA_REASONER_THINK
+                if active_provider == "ollama"
+                else cls.REASONER_THINK
+            )
+        if stage == "coder":
+            return cls.CODER_THINK
+        return False
+
+    @classmethod
+    def get_reasoner_thinking_level(cls, strategy: str) -> str:
+        """
+        Resolve strategy-aware Cloud Gemini Stage 1 thinking depth.
+
+        Baseline archival runs (`master_cv`) include every entry with zero
+        selection filtering, so `low` thinking cuts output/thinking token cost
+        dramatically without losing fidelity; `generalist_online_resume` uses
+        `medium`, while tailored applications use `GEMINI_REASONER_THINKING_LEVEL`.
+        """
+        if strategy == "master_cv":
+            return "low"
+        if strategy == "generalist_online_resume":
+            return "medium"
+        level = cls.GEMINI_REASONER_THINKING_LEVEL
+        return level if level in {"minimal", "low", "medium", "high"} else "high"

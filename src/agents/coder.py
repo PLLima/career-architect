@@ -3,8 +3,12 @@ Coder Agent module for generating LaTeX code.
 """
 
 from src.agents.base import AgentFactory
-from src.config import Config
+from src.config import Config, GeminiTierName
 from src.prompts.coder_prompts import get_coder_prompt, get_coder_retry_prompt
+from src.prompts.local_prompts import (
+    get_local_coder_prompt,
+    get_local_coder_retry_prompt,
+)
 
 
 class CoderAgent:
@@ -17,14 +21,30 @@ class CoderAgent:
         model_name: str | None = None,
         think: bool | None = None,
         provider: str | None = None,
+        gemini_tier: str | None = None,
     ) -> None:
         """
-        Initializes the CoderAgent with a specified provider, model, and thinking mode.
+        Initializes the CoderAgent with a specified provider, tier, model, and thinking mode.
         """
         self.provider = Config.resolve_provider(provider)
-        self.model_name = model_name or Config.get_stage_model(self.provider, "coder")
-        self.think = Config.CODER_THINK if think is None else think
-        self.llm = AgentFactory.create_agent(self.provider)
+        self.gemini_tier: GeminiTierName = (
+            Config.resolve_gemini_tier(gemini_tier)
+            if self.provider == "gemini"
+            else "paid"
+        )
+        self.model_name = model_name or Config.get_stage_model(
+            self.provider, "coder", gemini_tier=self.gemini_tier
+        )
+        self.think = (
+            Config.get_stage_think(self.provider, "coder")
+            if think is None
+            else think
+        )
+        self.llm = (
+            AgentFactory.create_agent(self.provider, gemini_tier=self.gemini_tier)
+            if self.provider == "gemini" and self.gemini_tier == "free"
+            else AgentFactory.create_agent(self.provider)
+        )
 
     def generate_latex(
         self,
@@ -34,24 +54,52 @@ class CoderAgent:
         profile_photo_filename: str | None = None,
         target_language: str = "en",
         keep_alive: float | str | None = 0,
+        *,
+        cultural_standard: str | None = None,
+        use_local_scaffold: bool = False,
     ) -> str:
         """
         Generates LaTeX code based on the filtered professional data.
         """
         mode_label = "thinking ON" if self.think else "thinking OFF"
+        provider_label = (
+            f"{self.provider}:{self.gemini_tier}"
+            if self.provider == "gemini" and self.gemini_tier == "free"
+            else self.provider
+        )
         print(
             f"👨‍💻 STARTING STAGE 2: {self.model_name} "
-            f"({self.provider} | LaTeX Generation | {mode_label})"
+            f"({provider_label} | LaTeX Generation | {mode_label})"
         )
         print(f"Preparing {self.model_name} for LaTeX generation...")
 
-        prompt = get_coder_prompt(
-            filtered_content=filtered_content,
-            document_type=document_type,
-            strategy=strategy,
-            profile_photo_filename=profile_photo_filename,
-            target_language=target_language,
-        )
+        if self.provider == "ollama":
+            prompt = get_local_coder_prompt(
+                filtered_content=filtered_content,
+                document_type=document_type,
+                strategy=strategy,
+                target_language=target_language,
+                cultural_standard=cultural_standard,
+                use_scaffold=use_local_scaffold,
+            )
+        elif use_local_scaffold or Config.COMPACT_CLOUD_PROMPTS:
+            prompt = get_local_coder_prompt(
+                filtered_content=filtered_content,
+                document_type=document_type,
+                strategy=strategy,
+                target_language=target_language,
+                cultural_standard=cultural_standard,
+                use_scaffold=use_local_scaffold,
+                cloud_quality=True,
+            )
+        else:
+            prompt = get_coder_prompt(
+                filtered_content=filtered_content,
+                document_type=document_type,
+                strategy=strategy,
+                profile_photo_filename=profile_photo_filename,
+                target_language=target_language,
+            )
 
         final_latex = self.llm.generate(
             prompt=prompt,
@@ -87,20 +135,35 @@ class CoderAgent:
         Repairs LaTeX compilation errors or page-overflow issues using compiler feedback.
         """
         mode_label = "thinking ON" if self.think else "thinking OFF"
+        provider_label = (
+            f"{self.provider}:{self.gemini_tier}"
+            if self.provider == "gemini" and self.gemini_tier == "free"
+            else self.provider
+        )
         print(
             f"🛠️ STARTING LATEX REPAIR: {self.model_name} "
-            f"({self.provider} | {mode_label})"
+            f"({provider_label} | {mode_label})"
         )
 
-        prompt = get_coder_retry_prompt(
-            broken_latex=broken_latex,
-            error_feedback=error_feedback,
-            document_type=document_type,
-            strategy=strategy,
-            profile_photo_filename=profile_photo_filename,
-            target_language=target_language,
-            page_count=page_count,
-        )
+        if self.provider == "ollama" or Config.COMPACT_CLOUD_PROMPTS:
+            prompt = get_local_coder_retry_prompt(
+                broken_latex=broken_latex,
+                error_feedback=error_feedback,
+                document_type=document_type,
+                strategy=strategy,
+                target_language=target_language,
+                page_count=page_count,
+            )
+        else:
+            prompt = get_coder_retry_prompt(
+                broken_latex=broken_latex,
+                error_feedback=error_feedback,
+                document_type=document_type,
+                strategy=strategy,
+                profile_photo_filename=profile_photo_filename,
+                target_language=target_language,
+                page_count=page_count,
+            )
 
         repaired_latex = self.llm.generate(
             prompt=prompt,

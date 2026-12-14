@@ -137,6 +137,68 @@ def _probe_gemini(live_probe: bool) -> ComponentProbeResult:
     )
 
 
+def _probe_gemini_free(live_probe: bool) -> ComponentProbeResult:
+    if not Config.is_gemini_free_configured():
+        return ComponentProbeResult(
+            component_id="gemini_free",
+            name="Gemini Free Fallback",
+            status="unconfigured",
+            detail="GEMINI_FREE_API_KEY not set (optional retry fallback).",
+            required=False,
+        )
+    if not live_probe:
+        return ComponentProbeResult(
+            component_id="gemini_free",
+            name="Gemini Free Fallback",
+            status="ok",
+            detail=(
+                f"Free-tier fallback configured for "
+                f"{Config.GEMINI_FREE_REASONER_MODEL}."
+            ),
+            required=False,
+        )
+
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        client = genai.Client(
+            api_key=Config.GEMINI_FREE_API_KEY,
+            http_options=types.HttpOptions(timeout=5_000),
+        )
+        try:
+            client.models.get(model=Config.GEMINI_FREE_REASONER_MODEL)
+            return ComponentProbeResult(
+                component_id="gemini_free",
+                name="Gemini Free Fallback",
+                status="ok",
+                detail=(
+                    f"Verified Free Tier fallback access to "
+                    f"{Config.GEMINI_FREE_REASONER_MODEL}."
+                ),
+                required=False,
+            )
+        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            last_exc = exc
+            if isinstance(exc, httpx.ConnectError) and attempt == 0:
+                time.sleep(0.15)
+                continue
+            break
+        finally:
+            if hasattr(client, "close"):
+                client.close()
+
+    return ComponentProbeResult(
+        component_id="gemini_free",
+        name="Gemini Free Fallback",
+        status="degraded",
+        detail=(
+            f"Free Tier fallback check failed for {Config.GEMINI_FREE_REASONER_MODEL} "
+            f"({type(last_exc).__name__ if last_exc is not None else 'Error'}). "
+            "Verify GEMINI_FREE_API_KEY."
+        ),
+        required=False,
+    )
+
+
 def _matches_ollama_model(installed_names: set[str], target_model: str) -> bool:
     cleaned = target_model.strip().lower()
     return cleaned in installed_names or (
@@ -322,8 +384,9 @@ def run_health_probes(
     When `live_probe=True`, network probes execute concurrently so the entire
     diagnostic check finishes within ~2.5 seconds.
     """
+    include_free = Config.is_gemini_free_configured()
     if not live_probe:
-        return [
+        results = [
             _probe_mongodb(live_probe=False),
             _probe_gemini(live_probe=False),
             _probe_ollama(live_probe=False),
@@ -332,10 +395,16 @@ def run_health_probes(
             _probe_cloudinary(cloudinary_client, live_probe=False),
             _probe_github_deploy(github_deploy, live_probe=False),
         ]
+        if include_free:
+            results.insert(2, _probe_gemini_free(live_probe=False))
+        return results
 
-    with ThreadPoolExecutor(max_workers=6) as executor:
+    with ThreadPoolExecutor(max_workers=7) as executor:
         fut_mongo = executor.submit(_probe_mongodb, True)
         fut_gemini = executor.submit(_probe_gemini, True)
+        fut_gemini_free = (
+            executor.submit(_probe_gemini_free, True) if include_free else None
+        )
         fut_ollama = executor.submit(_probe_ollama, True)
         fut_cloud = executor.submit(_probe_cloudinary, cloudinary_client, True)
         fut_github = executor.submit(_probe_github_deploy, github_deploy, True)
@@ -343,7 +412,7 @@ def run_health_probes(
         local_pdflatex = _probe_pdflatex()
         local_tesseract = _probe_tesseract()
 
-        return [
+        results = [
             fut_mongo.result(),
             fut_gemini.result(),
             fut_ollama.result(),
@@ -352,3 +421,6 @@ def run_health_probes(
             fut_cloud.result(),
             fut_github.result(),
         ]
+        if fut_gemini_free is not None:
+            results.insert(2, fut_gemini_free.result())
+        return results

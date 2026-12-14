@@ -27,6 +27,7 @@ from src.api.schemas import (
     GenerateRequest,
     HealthResponse,
     SaveDocumentRequest,
+    SaveDocumentResponse,
     StrategyResolutionSchema,
 )
 from src.config import Config, LLMProviderName
@@ -46,6 +47,13 @@ from src.utils.document_corpus import HistoricalCorpus
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
 from src.utils.jd_image_extractor import is_tesseract_available
+from src.utils.latex_scaffold import (
+    assemble_local_latex_document,
+    build_local_latex_scaffold,
+    extract_localized_str,
+    format_localized_full_date,
+    normalize_https_url,
+)
 from src.utils.networking_context import assemble_networking_job_description
 from src.utils.pdf_compiler import (
     CompileResult,
@@ -53,7 +61,6 @@ from src.utils.pdf_compiler import (
     build_auto_repair_feedback,
 )
 from src.utils.pii_shield import PIIShield
-from src.utils.skill_sorter import normalize_language_code
 
 logger = logging.getLogger(__name__)
 
@@ -85,101 +92,6 @@ def normalize_document_scope(
     return (resolve_role(role, strategy), company, country)
 
 
-_EN_MONTHS: tuple[str, ...] = (
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-)
-_FR_MONTHS: tuple[str, ...] = (
-    "janvier",
-    "février",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-)
-_PT_MONTHS: tuple[str, ...] = (
-    "janeiro",
-    "fevereiro",
-    "março",
-    "abril",
-    "maio",
-    "junho",
-    "julho",
-    "agosto",
-    "setembro",
-    "outubro",
-    "novembro",
-    "dezembro",
-)
-
-
-def format_localized_full_date(language: str, target_date: date | None = None) -> str:
-    """Format a full localized letter date (e.g. `December 10, 2026`)."""
-    today = (
-        target_date
-        if target_date is not None
-        else datetime.now().astimezone().date()
-    )
-    norm = normalize_language_code(language)
-    if norm == "fr":
-        day_str = "1er" if today.day == 1 else str(today.day)
-        return f"{day_str} {_FR_MONTHS[today.month - 1]} {today.year}"
-    if norm == "pt-br":
-        return f"{today.day} de {_PT_MONTHS[today.month - 1]} de {today.year}"
-    return f"{_EN_MONTHS[today.month - 1]} {today.day}, {today.year}"
-
-
-def _normalize_https_url(raw: str) -> tuple[str, str]:
-    """Return `(full_https_url, clean_display_label)` for header hyperlinks."""
-    cleaned = raw.strip()
-    if not cleaned:
-        return ("", "")
-    full_url = (
-        cleaned
-        if cleaned.startswith(("https://", "http://"))
-        else f"https://{cleaned.lstrip('/')}"
-    )
-    display = full_url
-    for prefix in ("https://www.", "http://www.", "https://", "http://"):
-        if display.lower().startswith(prefix):
-            prefix_len = len(prefix)
-            display = display[prefix_len:]
-            break
-    display = display.rstrip("/")
-    return (full_url, display)
-
-
-def _extract_localized_str(value: Any, language: str) -> str:
-    if isinstance(value, str):
-        return value.strip()
-    if isinstance(value, dict):
-        norm = normalize_language_code(language)
-        for key in (norm, norm.split("-", 1)[0], "en"):
-            candidate = value.get(key)
-            if isinstance(candidate, str) and candidate.strip():
-                return candidate.strip()
-        for candidate in value.values():
-            if isinstance(candidate, str) and candidate.strip():
-                return candidate.strip()
-    return ""
-
-
 def format_verified_header_block(
     sanitized_data: dict[str, Any] | None,
     strategy: str,
@@ -194,7 +106,7 @@ def format_verified_header_block(
     if not isinstance(sanitized_data, dict):
         return ""
     name = str(sanitized_data.get("name") or "").strip()
-    location = _extract_localized_str(sanitized_data.get("location"), language)
+    location = extract_localized_str(sanitized_data.get("location"), language)
     contact = sanitized_data.get("contact")
     contact_map = contact if isinstance(contact, dict) else {}
 
@@ -225,7 +137,7 @@ def format_verified_header_block(
     ):
         raw_url = str(contact_map.get(field_key) or "").strip()
         if raw_url:
-            full_url, display = _normalize_https_url(raw_url)
+            full_url, display = normalize_https_url(raw_url)
             lines.append(
                 f"- {label} (MUST wrap as \\href{{{full_url}}}{{{display}}}): {display}"
             )
@@ -526,6 +438,74 @@ def load_historical_corpus(
 
 
 @dataclass(frozen=True)
+class RepairTarget:
+    """Document metadata passed to Stage 2 Coder generation and automatic repair."""
+
+    document_type: DocumentType
+    language: str
+    strategy: str
+    profile_photo_filename: str | None
+    cultural_standard: CulturalStandardType | None = None
+
+
+@dataclass(frozen=True)
+class Stage2RenderSpec:
+    """Parameters for invoking Stage 2 Coder with optional local deterministic scaffolding."""
+
+    provider: LLMProviderName
+    coder: CoderAgent
+    shield: PIIShield
+    clean_fn: Callable[[str], str]
+    target: RepairTarget
+    sanitized_data: dict[str, Any] | None = None
+    keep_alive: float | str = 0
+
+
+def generate_stage2_latex(
+    spec: Stage2RenderSpec,
+    coder_input: str,
+) -> str:
+    """
+    Run Stage 2 Coder, assemble the deterministic LaTeX scaffold when active
+    (Local Ollama always; Cloud Gemini when `USE_LATEX_SCAFFOLD=True`), and sanitize.
+    """
+    use_scaffold = spec.provider == "ollama" or Config.USE_LATEX_SCAFFOLD
+    target = spec.target
+    if use_scaffold:
+        raw_latex = spec.coder.generate_latex(
+            filtered_content=spec.shield.mask_text(coder_input),
+            document_type=target.document_type,
+            strategy=target.strategy,
+            profile_photo_filename=target.profile_photo_filename,
+            target_language=target.language,
+            keep_alive=spec.keep_alive,
+            cultural_standard=target.cultural_standard,
+            use_local_scaffold=True,
+        )
+    else:
+        raw_latex = spec.coder.generate_latex(
+            filtered_content=spec.shield.mask_text(coder_input),
+            document_type=target.document_type,
+            strategy=target.strategy,
+            profile_photo_filename=target.profile_photo_filename,
+            target_language=target.language,
+            keep_alive=spec.keep_alive,
+        )
+    restored = spec.shield.restore_text(raw_latex)
+    if use_scaffold:
+        scaffold = build_local_latex_scaffold(
+            spec.sanitized_data,
+            strategy=target.strategy,
+            document_type=target.document_type,
+            target_language=target.language,
+            cultural_standard=target.cultural_standard,
+            profile_photo_filename=target.profile_photo_filename,
+        )
+        restored = assemble_local_latex_document(scaffold, restored)
+    return spec.clean_fn(restored)
+
+
+@dataclass(frozen=True)
 class StageModels:
     """Instantiated Reasoner and Coder agents plus warm keep_alive policy."""
 
@@ -540,16 +520,6 @@ class StreamProgress:
 
     resume_blueprint: str = ""
     all_succeeded: bool = True
-
-
-@dataclass(frozen=True)
-class RepairTarget:
-    """Document metadata passed to CoderAgent.fix_latex during automatic repair."""
-
-    document_type: DocumentType
-    language: str
-    strategy: str
-    profile_photo_filename: str | None
 
 
 @dataclass(frozen=True)
@@ -824,6 +794,77 @@ def cleanup_superseded_baseline_in_cloudinary(
         )
 
 
+def persist_compiled_document(
+    req: SaveDocumentRequest,
+    *,
+    pdf_path: str,
+    db_client: DatabaseClient,
+    cloudinary: CloudinaryClient,
+    github_deploy: GitHubDeployClient,
+    log: logging.Logger | None = None,
+) -> SaveDocumentResponse:
+    """Upload PDF to Cloudinary (when configured), save MongoDB record, and trigger deploy."""
+    active_logger = log or logger
+    uploaded = False
+    pdf_url = pdf_path
+    uploaded_public_id: str | None = None
+    if req.upload_to_cloudinary and cloudinary.is_configured():
+        upload_result = cloudinary.upload_document(
+            pdf_path,
+            document_type=req.document_type,
+            language=req.language,
+        )
+        pdf_url = upload_result.secure_url
+        uploaded_public_id = upload_result.public_id
+        uploaded = True
+
+    professional_id: Any = req.professional_id
+    if not professional_id:
+        prof_doc = db_client.get_professional_data()
+        if prof_doc is not None:
+            professional_id = prof_doc.get("_id")
+
+    metadata = build_document_record(req, professional_id, pdf_url)
+    if req.document_type == "resume":
+        record_id = db_client.save_resume(metadata)
+        if uploaded:
+            cleanup_superseded_baseline_in_cloudinary(
+                cloudinary,
+                document_type=req.document_type,
+                language=req.language,
+                strategy=req.strategy,
+                keep_public_id=uploaded_public_id,
+            )
+    else:
+        record_id = db_client.save_cover_letter(metadata)
+
+    deploy_triggered = False
+    if all(
+        (
+            req.document_type == "resume",
+            req.strategy == "generalist_online_resume",
+            uploaded,
+            req.trigger_portfolio_deploy,
+            github_deploy.is_configured(),
+        )
+    ):
+        try:
+            deploy_triggered = github_deploy.trigger_portfolio_deploy()
+        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            active_logger.warning(
+                "Saved resume '%s', but failed to trigger portfolio redeploy: %s",
+                record_id,
+                exc,
+            )
+
+    return SaveDocumentResponse(
+        record_id=record_id,
+        pdf_url=pdf_url,
+        uploaded_to_cloudinary=uploaded,
+        portfolio_deploy_triggered=deploy_triggered,
+    )
+
+
 def export_pdf_paths_to_directory(
     pdf_paths: Sequence[str],
     destination_dir: str,
@@ -886,13 +927,16 @@ def build_health_response(
         probed=live_probe,
         active_provider=active_provider,
         gemini_configured=Config.is_gemini_configured(),
+        gemini_free_configured=Config.is_gemini_free_configured(),
         gemini_model=Config.GEMINI_REASONER_MODEL,
+        gemini_free_model=Config.GEMINI_FREE_REASONER_MODEL,
         ollama_model=Config.REASONER_MODEL,
+        ollama_coder_model=Config.CODER_MODEL,
         ollama_num_threads=Config.OLLAMA_NUM_THREADS,
         tesseract_available=is_tesseract_available(),
         reasoner_model=Config.get_stage_model(active_provider, "reasoner"),
         coder_model=Config.get_stage_model(active_provider, "coder"),
-        reasoner_think=Config.REASONER_THINK,
+        reasoner_think=Config.get_stage_think(active_provider, "reasoner"),
         coder_think=Config.CODER_THINK,
         ollama_num_ctx=Config.OLLAMA_NUM_CTX,
         pdflatex_available=shutil.which("pdflatex") is not None,

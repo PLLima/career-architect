@@ -183,7 +183,7 @@ class GeminiCompanyResearcher:
         model_name: str | None = None,
     ) -> None:
         self._fallback = fallback_client or CompanyResearchClient()
-        self._agent_factory = agent_factory or GeminiAgent
+        self._agent_factory = agent_factory
         self._model_name = model_name
 
     def resolve_strategy(
@@ -195,6 +195,7 @@ class GeminiCompanyResearcher:
         job_description: str = "",
         requested_strategy: str = "auto",
         language: str = "auto",
+        gemini_tier: str | None = None,
     ) -> StrategyResolution:
         """
         Resolve employer profile, target language, and CV standard via Gemini
@@ -220,7 +221,10 @@ class GeminiCompanyResearcher:
             )
 
         explicit_lang = normalize_explicit_language(language)
-        model_name = self._model_name or Config.GEMINI_RESEARCH_MODEL
+        resolved_tier = Config.resolve_gemini_tier(gemini_tier)
+        model_name = self._model_name or Config.get_stage_model(
+            "gemini", "research", gemini_tier=resolved_tier
+        )
         prompt = _build_research_prompt(
             company=cleaned_company,
             role=role,
@@ -231,7 +235,11 @@ class GeminiCompanyResearcher:
         )
 
         try:
-            agent = self._agent_factory()
+            agent = (
+                self._agent_factory()
+                if self._agent_factory is not None
+                else GeminiAgent(tier=resolved_tier)
+            )
             raw_text, grounding_urls = agent.generate_with_search(
                 prompt=prompt,
                 model_name=model_name,

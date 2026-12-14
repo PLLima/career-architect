@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 DocumentType = Literal["resume", "cover_letter"]
 DocumentMode = Literal["resume", "cover_letter", "both"]
 LLMProviderType = Literal["gemini", "ollama"]
+GeminiTierType = Literal["paid", "free"]
 ComponentHealthStatus = Literal["ok", "degraded", "error", "unconfigured"]
 StrategyType = Literal[
     "targeted_resume",
@@ -67,6 +68,7 @@ class ResolveStrategyRequest(BaseModel):
     event_urls: list[str] = Field(default_factory=list, max_length=5)
     strategy: RequestedStrategyType = "auto"
     provider: LLMProviderType | None = None
+    gemini_tier: GeminiTierType | None = None
 
 
 class DiagnosticSchema(BaseModel):
@@ -94,9 +96,12 @@ class HealthResponse(BaseModel):
     probed: bool = False
     active_provider: LLMProviderType = "ollama"
     gemini_configured: bool = False
+    gemini_free_configured: bool = False
     gemini_model: str = "gemini-4-hydrogen"
+    gemini_free_model: str = "gemini-3.5-flash-lite"
     ollama_model: str = "qwen3.5:4b"
-    ollama_num_threads: int = 4
+    ollama_coder_model: str = "qwen2.5-coder:7b"
+    ollama_num_threads: int = 6
     tesseract_available: bool = False
     reasoner_model: str
     coder_model: str
@@ -126,6 +131,7 @@ class GenerateRequest(BaseModel):
     event_urls: list[str] = Field(default_factory=list, max_length=5)
     professional_id: str | None = None
     provider: LLMProviderType | None = None
+    gemini_tier: GeminiTierType | None = None
 
 
 class BlueprintResponse(BaseModel):
@@ -183,6 +189,7 @@ class GenerateLatexRequest(BaseModel):
     cultural_standard: CulturalStandardType | None = None
     compile_pdf: bool = True
     provider: LLMProviderType | None = None
+    gemini_tier: GeminiTierType | None = None
 
 
 class FixLatexRequest(BaseModel):
@@ -201,6 +208,7 @@ class FixLatexRequest(BaseModel):
     page_count: int | None = None
     compile_pdf: bool = True
     provider: LLMProviderType | None = None
+    gemini_tier: GeminiTierType | None = None
 
 
 class LatexGenerationResponse(BaseModel):
@@ -242,6 +250,7 @@ class ExtractJdImageRequest(BaseModel):
     images: list[str] = Field(default_factory=list, max_length=5)
     local_paths: list[str] = Field(default_factory=list, max_length=5)
     provider: LLMProviderType | None = None
+    gemini_tier: GeminiTierType | None = None
 
 
 class ExtractJdImageResponse(BaseModel):

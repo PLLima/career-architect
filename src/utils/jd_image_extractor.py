@@ -255,6 +255,7 @@ class JobDescriptionImageExtractor:
         local_paths: Sequence[str] = (),
         keep_alive: float | str | None = None,
         provider: str | None = None,
+        gemini_tier: str | None = None,
     ) -> ExtractedJobPosting:
         """Decode base64/local images and route to Gemini Vision or local Tesseract OCR."""
         total = len(encoded_images) + len(local_paths)
@@ -272,15 +273,25 @@ class JobDescriptionImageExtractor:
         if active_provider == "ollama":
             return extract_text_with_tesseract(decoded)
 
-        if self._agent_factory is None and not Config.is_gemini_configured():
+        resolved_tier = Config.resolve_gemini_tier(gemini_tier)
+        if all(
+            (
+                resolved_tier == "paid",
+                self._agent_factory is None,
+                not Config.is_gemini_configured(),
+            )
+        ):
             return extract_text_with_tesseract(decoded)
 
-        agent = (
-            self._agent_factory()
-            if self._agent_factory is not None
-            else AgentFactory.create_agent("gemini")
+        if self._agent_factory is not None:
+            agent = self._agent_factory()
+        elif resolved_tier == "free":
+            agent = AgentFactory.create_agent("gemini", gemini_tier="free")
+        else:
+            agent = AgentFactory.create_agent("gemini")
+        vision_model = self.model_name or Config.get_stage_model(
+            "gemini", "coder", gemini_tier=resolved_tier
         )
-        vision_model = self.model_name or Config.get_stage_model("gemini", "coder")
         raw_output = agent.generate(
             prompt=_EXTRACTION_PROMPT,
             model_name=vision_model,
@@ -296,10 +307,12 @@ class JobDescriptionImageExtractor:
         *,
         keep_alive: float | str | None = None,
         provider: str | None = None,
+        gemini_tier: str | None = None,
     ) -> ExtractedJobPosting:
         """Backward-compatible wrapper extracting from base64-encoded image strings."""
         return self.extract_from_inputs(
             encoded_images=encoded_images,
             keep_alive=keep_alive,
             provider=provider,
+            gemini_tier=gemini_tier,
         )

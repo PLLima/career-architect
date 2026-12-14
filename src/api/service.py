@@ -15,21 +15,22 @@ from src.api.pipeline_helpers import (
     AutoRepairSpec,
     RepairPolicy,
     RepairTarget,
+    Stage2RenderSpec,
     StageModels,
     StreamContext,
     StreamProgress,
     build_compile_response,
-    build_document_record,
     build_health_response,
     build_job_description,
     build_stream_context,
-    cleanup_superseded_baseline_in_cloudinary,
     compile_with_auto_repair,
     enrich_networking_context,
     format_sse_event,
     format_verified_header_block,
+    generate_stage2_latex,
     load_historical_corpus,
     normalize_document_scope,
+    persist_compiled_document,
     prepare_llm_candidate_data,
     resolve_photo_for_document,
     resolve_photo_for_standard,
@@ -163,15 +164,25 @@ class DocumentStudioService:
             target_dir, filenames=filenames
         )
 
-    def _create_reasoner(self, provider: LLMProviderName) -> ReasonerAgent:
+    def _create_reasoner(
+        self,
+        provider: LLMProviderName,
+        *,
+        gemini_tier: str | None = None,
+    ) -> ReasonerAgent:
         if self._reasoner_factory is not None:
             return self._reasoner_factory()
-        return ReasonerAgent(provider=provider)
+        return ReasonerAgent(provider=provider, gemini_tier=gemini_tier)
 
-    def _create_coder(self, provider: LLMProviderName) -> CoderAgent:
+    def _create_coder(
+        self,
+        provider: LLMProviderName,
+        *,
+        gemini_tier: str | None = None,
+    ) -> CoderAgent:
         if self._coder_factory is not None:
             return self._coder_factory()
-        return CoderAgent(provider=provider)
+        return CoderAgent(provider=provider, gemini_tier=gemini_tier)
 
     def _load_stage2_context(
         self,
@@ -179,11 +190,11 @@ class DocumentStudioService:
         strategy: str,
         language: str,
         document_type: DocumentType,
-    ) -> tuple[PIIShield, str, dict[str, Any] | None]:
-        """Load sanitized candidate data once for Stage 2 PII shield, header, and page cap."""
+    ) -> tuple[PIIShield, str, dict[str, Any] | None, dict[str, Any] | None]:
+        """Load sanitized candidate data once for Stage 2 shield, header, scaffold, and page cap."""
         raw_data = self.get_professional_snapshot()
         if not raw_data:
-            return (PIIShield(), "", None)
+            return (PIIShield(), "", None, None)
         sanitized = sanitize_professional_data(
             raw_data, strategy, target_language=language
         )
@@ -191,7 +202,7 @@ class DocumentStudioService:
         header_block = format_verified_header_block(
             sanitized, strategy, language, document_type=document_type
         )
-        return (shield, header_block, raw_data)
+        return (shield, header_block, raw_data, sanitized)
 
     def _build_pii_shield(
         self,
@@ -217,13 +228,19 @@ class DocumentStudioService:
         job_description: str,
         requested_strategy: str,
         language: str,
+        gemini_tier: str | None = None,
     ) -> StrategyResolution:
-        client = (
-            self._integrations.gemini_research
-            if provider == "gemini" and self._integrations.gemini_research is not None
-            else self._integrations.company_research
-        )
-        return client.resolve_strategy(
+        if provider == "gemini" and self._integrations.gemini_research is not None:
+            return self._integrations.gemini_research.resolve_strategy(
+                company=company,
+                role=role,
+                country=country,
+                job_description=job_description,
+                requested_strategy=requested_strategy,
+                language=language,
+                gemini_tier=gemini_tier,
+            )
+        return self._integrations.company_research.resolve_strategy(
             company=company,
             role=role,
             country=country,
@@ -269,10 +286,15 @@ class DocumentStudioService:
         self, req: ExtractJdImageRequest
     ) -> ExtractJdImageResponse:
         """Extract application context from images via Gemini Vision or local Tesseract OCR."""
+        extract_kwargs: dict[str, Any] = {
+            "encoded_images": req.images,
+            "local_paths": req.local_paths,
+            "provider": req.provider,
+        }
+        if req.gemini_tier is not None:
+            extract_kwargs["gemini_tier"] = req.gemini_tier
         extracted = self._integrations.jd_image_extractor.extract_from_inputs(
-            encoded_images=req.images,
-            local_paths=req.local_paths,
-            provider=req.provider,
+            **extract_kwargs
         )
         return ExtractJdImageResponse(
             job_description=extracted.job_description,
@@ -301,6 +323,7 @@ class DocumentStudioService:
             job_description=enriched_jd,
             requested_strategy=req.strategy,
             language=req.language,
+            gemini_tier=req.gemini_tier,
         )
         corpus = load_historical_corpus(self._db_factory())
         calibrated = calibrate_resolution_with_corpus(
@@ -345,6 +368,7 @@ class DocumentStudioService:
             job_description=enriched_jd,
             requested_strategy=req.strategy,
             language=req.language,
+            gemini_tier=req.gemini_tier,
         )
         raw_prof_id = professional_data.get("_id")
         corpus = load_historical_corpus(db_client, raw_prof_id)
@@ -368,7 +392,11 @@ class DocumentStudioService:
             resolution, document_type=target_doc
         )
         exemplar_block = build_exemplar_block(
-            target_doc, active_language, query, corpus
+            target_doc,
+            active_language,
+            query,
+            corpus,
+            max_chars=500 if active_provider == "ollama" else 1000,
         )
         job_description = build_job_description(
             resolved_role,
@@ -389,7 +417,7 @@ class DocumentStudioService:
             sanitized, active_strategy, target_doc
         )
 
-        reasoner = self._create_reasoner(active_provider)
+        reasoner = self._create_reasoner(active_provider, gemini_tier=req.gemini_tier)
         raw_blueprint = reasoner.analyze_and_filter(
             job_description=shield.mask_text(job_description),
             professional_data=shield.mask_data(llm_candidate),
@@ -473,25 +501,35 @@ class DocumentStudioService:
     ) -> tuple[str, AutoRepairSpec]:
         """Run Stage 2 Coder with verified header metadata and return `(latex, repair_spec)`."""
         active_provider = Config.resolve_provider(req.provider)
-        shield, header_block, raw_data = self._load_stage2_context(
+        shield, header_block, raw_data, sanitized = self._load_stage2_context(
             active_provider, req.strategy, req.language, req.document_type
         )
-        coder = self._create_coder(active_provider)
+        coder = self._create_coder(active_provider, gemini_tier=req.gemini_tier)
         resolved_photo = resolve_photo_for_standard(
             req.document_type, req.cultural_standard, req.profile_photo
         )
         coder_input = (
             f"{header_block}\n\n{req.blueprint}" if header_block else req.blueprint
         )
-        raw_latex = coder.generate_latex(
-            filtered_content=shield.mask_text(coder_input),
+        render_target = RepairTarget(
             document_type=req.document_type,
+            language=req.language,
             strategy=req.strategy,
             profile_photo_filename=resolved_photo,
-            target_language=req.language,
-            keep_alive=0,
+            cultural_standard=req.cultural_standard,
         )
-        cleaned_latex = self._clean_latex(shield.restore_text(raw_latex))
+        cleaned_latex = generate_stage2_latex(
+            Stage2RenderSpec(
+                provider=active_provider,
+                coder=coder,
+                shield=shield,
+                clean_fn=self._clean_latex,
+                target=render_target,
+                sanitized_data=sanitized,
+                keep_alive=0,
+            ),
+            coder_input,
+        )
         compile_fn = self._build_compile_fn(
             document_type=req.document_type,
             language=req.language,
@@ -506,12 +544,7 @@ class DocumentStudioService:
             shield=shield,
             compile_fn=compile_fn,
             clean_fn=self._clean_latex,
-            target=RepairTarget(
-                document_type=req.document_type,
-                language=req.language,
-                strategy=req.strategy,
-                profile_photo_filename=resolved_photo,
-            ),
+            target=render_target,
             policy=RepairPolicy(max_attempts=Config.MAX_AUTO_REPAIR_ATTEMPTS),
         )
         return (cleaned_latex, repair_spec)
@@ -587,7 +620,7 @@ class DocumentStudioService:
         """Ask the Coder to repair LaTeX errors or page overflow and recompile."""
         active_provider = Config.resolve_provider(req.provider)
         shield = self._build_pii_shield(active_provider)
-        coder = self._create_coder(active_provider)
+        coder = self._create_coder(active_provider, gemini_tier=req.gemini_tier)
         resolved_photo = resolve_photo_for_standard(
             req.document_type, req.cultural_standard, req.profile_photo
         )
@@ -653,6 +686,7 @@ class DocumentStudioService:
                 "message": f"Running Reasoner for {doc_label} ({lang_tag})...",
             },
         )
+        active_provider = Config.resolve_provider(ctx.req.provider)
         exemplar_block = build_exemplar_block(
             doc_type,
             active_language,
@@ -664,6 +698,7 @@ class DocumentStudioService:
                 requested_language=ctx.req.language,
             ),
             ctx.corpus,
+            max_chars=500 if active_provider == "ollama" else 1000,
         )
         doc_strategy_sections = [strategy_context]
         if exemplar_block:
@@ -737,15 +772,25 @@ class DocumentStudioService:
         if doc_type == "cover_letter" and exemplar_block:
             coder_sections.append(exemplar_block)
         coder_sections.append(blueprint)
-        raw_latex = models.coder.generate_latex(
-            filtered_content=shield.mask_text("\n\n".join(coder_sections)),
+        render_target = RepairTarget(
             document_type=doc_type,
+            language=active_language,
             strategy=active_strategy,
             profile_photo_filename=photo_for_doc,
-            target_language=active_language,
-            keep_alive=coder_keep_alive,
+            cultural_standard=ctx.resolution.cultural_standard,
         )
-        cleaned_latex = self._clean_latex(shield.restore_text(raw_latex))
+        cleaned_latex = generate_stage2_latex(
+            Stage2RenderSpec(
+                provider=active_provider,
+                coder=models.coder,
+                shield=shield,
+                clean_fn=self._clean_latex,
+                target=render_target,
+                sanitized_data=ctx.candidate.sanitized,
+                keep_alive=coder_keep_alive,
+            ),
+            "\n\n".join(coder_sections),
+        )
         yield format_sse_event(
             "latex",
             {
@@ -769,12 +814,7 @@ class DocumentStudioService:
             shield=shield,
             compile_fn=compile_fn,
             clean_fn=self._clean_latex,
-            target=RepairTarget(
-                document_type=doc_type,
-                language=active_language,
-                strategy=active_strategy,
-                profile_photo_filename=photo_for_doc,
-            ),
+            target=render_target,
             policy=RepairPolicy(
                 keep_alive_during_repair=models.warm_keep_alive,
                 keep_alive_final=coder_keep_alive,
@@ -814,6 +854,7 @@ class DocumentStudioService:
                 job_description=req.job_description,
                 requested_strategy=req.strategy,
                 language=req.language,
+                gemini_tier=req.gemini_tier,
             )
 
             db_client = self._db_factory()
@@ -842,8 +883,10 @@ class DocumentStudioService:
                 "strategy", to_strategy_schema(resolution).model_dump()
             )
 
-            reasoner = self._create_reasoner(active_provider)
-            coder = self._create_coder(active_provider)
+            reasoner = self._create_reasoner(
+                active_provider, gemini_tier=req.gemini_tier
+            )
+            coder = self._create_coder(active_provider, gemini_tier=req.gemini_tier)
             warm_keep_alive: float | str = (
                 Config.OLLAMA_KEEP_ALIVE
                 if active_provider == "ollama" and reasoner.model_name == coder.model_name
@@ -876,6 +919,7 @@ class DocumentStudioService:
                         job_description=req.job_description,
                         requested_strategy=req.strategy,
                         language=lang,
+                        gemini_tier=req.gemini_tier,
                     )
                     lang_ctx = build_stream_context(
                         req,
@@ -933,67 +977,11 @@ class DocumentStudioService:
     def save_document(self, req: SaveDocumentRequest) -> SaveDocumentResponse:
         """Upload compiled PDF to Cloudinary (when configured) and persist to MongoDB."""
         pdf_path = self.get_artifact_pdf_path(req.artifact_id)
-
-        uploaded = False
-        pdf_url = pdf_path
-        uploaded_public_id: str | None = None
-        if req.upload_to_cloudinary and self._integrations.cloudinary.is_configured():
-            upload_result = self._integrations.cloudinary.upload_document(
-                pdf_path,
-                document_type=req.document_type,
-                language=req.language,
-            )
-            pdf_url = upload_result.secure_url
-            uploaded_public_id = upload_result.public_id
-            uploaded = True
-
-        db_client = self._db_factory()
-        professional_id: Any = req.professional_id
-        if not professional_id:
-            prof_doc = db_client.get_professional_data()
-            if prof_doc is not None:
-                professional_id = prof_doc.get("_id")
-
-        metadata = build_document_record(req, professional_id, pdf_url)
-
-        if req.document_type == "resume":
-            record_id = db_client.save_resume(metadata)
-            if uploaded:
-                cleanup_superseded_baseline_in_cloudinary(
-                    self._integrations.cloudinary,
-                    document_type=req.document_type,
-                    language=req.language,
-                    strategy=req.strategy,
-                    keep_public_id=uploaded_public_id,
-                )
-        else:
-            record_id = db_client.save_cover_letter(metadata)
-
-        deploy_triggered = False
-        should_trigger_deploy = all(
-            (
-                req.document_type == "resume",
-                req.strategy == "generalist_online_resume",
-                uploaded,
-                req.trigger_portfolio_deploy,
-                self._integrations.github_deploy.is_configured(),
-            )
-        )
-        if should_trigger_deploy:
-            try:
-                deploy_triggered = (
-                    self._integrations.github_deploy.trigger_portfolio_deploy()
-                )
-            except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-                logger.warning(
-                    "Saved resume '%s', but failed to trigger portfolio redeploy: %s",
-                    record_id,
-                    exc,
-                )
-
-        return SaveDocumentResponse(
-            record_id=record_id,
-            pdf_url=pdf_url,
-            uploaded_to_cloudinary=uploaded,
-            portfolio_deploy_triggered=deploy_triggered,
+        return persist_compiled_document(
+            req,
+            pdf_path=pdf_path,
+            db_client=self._db_factory(),
+            cloudinary=self._integrations.cloudinary,
+            github_deploy=self._integrations.github_deploy,
+            log=logger,
         )

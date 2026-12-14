@@ -27,6 +27,15 @@ def strip_thinking_blocks(text: str) -> str:
     return _UNCLOSED_THINK_RE.sub("", cleaned).strip()
 
 
+def _is_unsupported_thinking_error(exc: Exception) -> bool:
+    """Return True when Ollama rejects the `think` flag for a non-thinking model."""
+    lowered = str(exc).lower()
+    return any(
+        marker in lowered
+        for marker in ("does not support thinking", "thinking is not supported")
+    )
+
+
 def _detect_image_mime_type(raw_bytes: bytes) -> str:
     """Detect PNG, JPEG, or WebP MIME type from image header magic bytes."""
     if raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -79,6 +88,7 @@ class BaseAgent(ABC):
         model_name: str,
         *,
         think: bool | None = None,
+        thinking_level: str | None = None,
         keep_alive: float | str | None = 0,
         images: Sequence[str | bytes] | None = None,
     ) -> str:
@@ -94,6 +104,26 @@ class OllamaAgent(BaseAgent):
         self.client = ollama.Client(
             host=Config.OLLAMA_HOST, timeout=Config.OLLAMA_TIMEOUT
         )
+        self._non_thinking_models: set[str] = set()
+
+    def _invoke_generate(
+        self, kwargs: dict[str, Any], model_name: str
+    ) -> Any:
+        try:
+            return self.client.generate(**kwargs)
+        except Exception as exc:
+            if "think" in kwargs and _is_unsupported_thinking_error(exc):
+                self._non_thinking_models.add(model_name.strip().lower())
+                logger.info(
+                    "Ollama model '%s' does not support the `think` parameter; "
+                    "retrying without `think`.",
+                    model_name,
+                )
+                fallback_kwargs = {
+                    key: val for key, val in kwargs.items() if key != "think"
+                }
+                return self.client.generate(**fallback_kwargs)
+            raise
 
     def generate(
         self,
@@ -101,11 +131,24 @@ class OllamaAgent(BaseAgent):
         model_name: str,
         *,
         think: bool | None = None,
+        thinking_level: str | None = None,
         keep_alive: float | str | None = 0,
         images: Sequence[str | bytes] | None = None,
     ) -> str:
         """Generate response from the local Ollama model."""
+        _ = thinking_level  # Cloud Gemini granularity; Ollama uses boolean `think`.
         try:
+            estimated_tokens = len(prompt) // 3
+            if estimated_tokens >= int(Config.OLLAMA_NUM_CTX * 0.85):
+                logger.warning(
+                    "Estimated prompt size (~%d tokens) approaches OLLAMA_NUM_CTX=%d "
+                    "for local model '%s'; output may be constrained.",
+                    estimated_tokens,
+                    Config.OLLAMA_NUM_CTX,
+                    model_name,
+                )
+
+            normalized_model = model_name.strip().lower()
             kwargs: dict[str, Any] = {
                 "model": model_name,
                 "prompt": prompt,
@@ -115,14 +158,20 @@ class OllamaAgent(BaseAgent):
                     "num_thread": Config.OLLAMA_NUM_THREADS,
                 },
             }
-            if think is not None:
+            if think is not None and normalized_model not in self._non_thinking_models:
                 kwargs["think"] = think
             if images:
                 kwargs["images"] = list(images)
 
-            response = self.client.generate(**kwargs)
+            response = self._invoke_generate(kwargs, model_name)
             cleaned = strip_thinking_blocks(str(response["response"] or ""))
-            if not cleaned and think is True:
+            if all(
+                (
+                    not cleaned,
+                    think is True,
+                    normalized_model not in self._non_thinking_models,
+                )
+            ):
                 logger.warning(
                     "Ollama model '%s' returned empty output with thinking ON "
                     "(likely exhausted num_ctx=%d); retrying once with thinking OFF.",
@@ -134,7 +183,7 @@ class OllamaAgent(BaseAgent):
                     "retrying with thinking OFF..."
                 )
                 retry_kwargs = {**kwargs, "think": False}
-                retry_response = self.client.generate(**retry_kwargs)
+                retry_response = self._invoke_generate(retry_kwargs, model_name)
                 cleaned = strip_thinking_blocks(
                     str(retry_response["response"] or "")
                 )
@@ -155,15 +204,30 @@ class GeminiAgent(BaseAgent):
     """
     Agent implementation for the Google Gemini Developer API (`google-genai`).
 
-    Supports configurable thinking levels (`HIGH` for reasoning, `LOW` for fast
-    LaTeX generation), native multimodal image parts, and Google Search grounding.
+    Supports Paid Tier and opt-in Free Tier API keys, model-aware thinking
+    configuration (`thinking_level` for Gemini 3/4, `thinking_budget` for
+    Gemini 2.5), native multimodal image parts, and Google Search grounding.
     """
 
-    def __init__(self, api_key: str | None = None) -> None:
+    def __init__(
+        self,
+        api_key: str | None = None,
+        *,
+        tier: str | None = None,
+    ) -> None:
+        self.tier = Config.resolve_gemini_tier(tier)
         resolved_key = (
-            api_key if api_key is not None else Config.GEMINI_API_KEY
+            api_key
+            if api_key is not None
+            else Config.get_gemini_api_key(self.tier)
         ).strip()
         if not resolved_key:
+            if self.tier == "free":
+                raise ValueError(
+                    "GEMINI_FREE_API_KEY is not configured. Set GEMINI_FREE_API_KEY "
+                    "in .env from an unbilled Google AI Studio project, or switch to "
+                    "Local Mode."
+                )
             raise ValueError(
                 "GEMINI_API_KEY is not configured. Set GEMINI_API_KEY in .env "
                 "or switch provider to 'ollama'."
@@ -173,16 +237,42 @@ class GeminiAgent(BaseAgent):
     @staticmethod
     def _build_thinking_config(
         think: bool | None,
+        model_name: str = "",
+        thinking_level: str | None = None,
     ) -> genai_types.ThinkingConfig | None:
-        if think is True:
+        if think is None and thinking_level is None:
+            return None
+        lowered = model_name.strip().lower()
+        if "gemini-2.0" in lowered or "gemini-1." in lowered:
+            return None
+
+        resolved_level = (
+            thinking_level.strip().lower()
+            if isinstance(thinking_level, str) and thinking_level.strip()
+            else ("high" if think else "low")
+        )
+        if "gemini-2.5" in lowered:
+            if think is False and thinking_level is None:
+                return genai_types.ThinkingConfig(thinking_budget=0)
+            budget_map = {
+                "minimal": 0,
+                "low": 1024,
+                "medium": 4096,
+                "high": -1,
+            }
             return genai_types.ThinkingConfig(
-                thinking_level=genai_types.ThinkingLevel.HIGH
+                thinking_budget=budget_map.get(resolved_level, -1)
             )
-        if think is False:
-            return genai_types.ThinkingConfig(
-                thinking_level=genai_types.ThinkingLevel.LOW
-            )
-        return None
+
+        level_map = {
+            "minimal": genai_types.ThinkingLevel.MINIMAL,
+            "low": genai_types.ThinkingLevel.LOW,
+            "medium": genai_types.ThinkingLevel.MEDIUM,
+            "high": genai_types.ThinkingLevel.HIGH,
+        }
+        return genai_types.ThinkingConfig(
+            thinking_level=level_map.get(resolved_level, genai_types.ThinkingLevel.HIGH)
+        )
 
     @staticmethod
     def _build_contents(
@@ -206,13 +296,16 @@ class GeminiAgent(BaseAgent):
         model_name: str,
         *,
         think: bool | None = None,
+        thinking_level: str | None = None,
         keep_alive: float | str | None = 0,
         images: Sequence[str | bytes] | None = None,
     ) -> str:
         """Generate a text response from the Gemini API."""
         _ = keep_alive  # Cloud models are stateless; parameter kept for BaseAgent parity.
         try:
-            thinking_cfg = self._build_thinking_config(think)
+            thinking_cfg = self._build_thinking_config(
+                think, model_name, thinking_level=thinking_level
+            )
             config = (
                 genai_types.GenerateContentConfig(thinking_config=thinking_cfg)
                 if thinking_cfg is not None
@@ -240,7 +333,7 @@ class GeminiAgent(BaseAgent):
         Generate a response grounded with Google Search and return `(text, urls)`.
         """
         try:
-            thinking_cfg = self._build_thinking_config(think)
+            thinking_cfg = self._build_thinking_config(think, model_name)
             config = genai_types.GenerateContentConfig(
                 tools=[genai_types.Tool(google_search=genai_types.GoogleSearch())],
                 thinking_config=thinking_cfg,
@@ -262,11 +355,15 @@ class AgentFactory:
     """Factory to create the appropriate agent based on configuration or request override."""
 
     @staticmethod
-    def create_agent(provider: str | None = None) -> BaseAgent:
-        """Create and return an agent instance for `gemini` or `ollama`."""
+    def create_agent(
+        provider: str | None = None,
+        *,
+        gemini_tier: str | None = None,
+    ) -> BaseAgent:
+        """Create and return an agent instance for `gemini` (paid/free) or `ollama`."""
         active_provider = Config.resolve_provider(provider)
         if active_provider == "ollama":
             return OllamaAgent()
         if active_provider == "gemini":
-            return GeminiAgent()
+            return GeminiAgent(tier=gemini_tier)
         raise ValueError(f"Unsupported LLM provider: {active_provider}")

@@ -8,6 +8,8 @@ import argparse
 import datetime
 import os
 import sys
+from dataclasses import dataclass
+from typing import Any
 
 # Ensure the root project directory is in the PYTHONPATH so we can import src.* modules
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,7 +25,11 @@ from src.utils.data_sanitizer import (
     sanitize_professional_data,
 )
 from src.utils.github_deploy import GitHubDeployClient
-from src.utils.pdf_compiler import PDFCompiler
+from src.utils.latex_scaffold import (
+    assemble_local_latex_document,
+    build_local_latex_scaffold,
+)
+from src.utils.pdf_compiler import CompileResult, PDFCompiler
 from src.utils.pii_shield import PIIShield
 
 _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
@@ -32,36 +38,38 @@ _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
     "generalist_online_resume": "generalist-online-resume",
 }
 
-
-def _resolve_job_description(
-    target_role: str,
-    raw_jd: str | None,
-    jd_file: str | None,
-) -> str:
-    """Resolve full job description text from file/argument or fall back to target_role."""
-    jd_text = raw_jd
-    if jd_file:
-        with open(jd_file, encoding="utf-8") as jd_handle:
-            jd_text = jd_handle.read().strip()
-    return f"Target Context: {target_role}\n\n{jd_text}" if jd_text else target_role
+_STRATEGY_ALIASES: dict[str, str] = {
+    "online_ats": "targeted_resume",
+    "in_person": "networking_resume",
+    "general": "targeted_resume",
+}
 
 
-def _maybe_trigger_portfolio_deploy(strategy: str, pdf_url: str) -> None:
-    """Trigger PLL-Portfolio rebuild when a public generalist resume is published."""
-    if strategy != "generalist_online_resume" or not pdf_url.startswith("https://"):
-        return
-    github_deploy = GitHubDeployClient()
-    if github_deploy.is_configured() and github_deploy.trigger_portfolio_deploy():
-        print("🚀 Triggered PLL-Portfolio GitHub Actions redeploy.")
+@dataclass(frozen=True)
+class _DocumentTarget:
+    """Target document identity and localization settings for a CLI run."""
+
+    document_type: str
+    language: str
+    strategy: str
+    role: str
+    company: str
+    country: str
 
 
-def main() -> None:
-    """
-    Orchestrates the resume/cover letter generation pipeline.
-    """
-    # pylint: disable=too-many-locals,too-many-statements
-    print("🚀 Initializing AI Resume & Cover Letter Architect CLI...\n")
+@dataclass(frozen=True)
+class _CliRunConfig:
+    """Normalized CLI parameters for a single document generation run."""
 
+    target: _DocumentTarget
+    profile_photo: str | None
+    job_description: str
+    provider: str
+    gemini_tier: str
+
+
+def _build_cli_parser() -> argparse.ArgumentParser:
+    """Construct the CLI argument parser for Career Architect."""
     parser = argparse.ArgumentParser(description="AI Resume & Cover Letter Architect")
     parser.add_argument(
         "document_type",
@@ -76,8 +84,6 @@ def main() -> None:
         default="en",
         help="The target language code (e.g., en, fr, pt-br)",
     )
-
-    # Target-specific parameters
     parser.add_argument("--role", default=None, help="Target role for the document")
     parser.add_argument("--company", default="unknown-company", help="Target company")
     parser.add_argument("--country", default="unknown-country", help="Target country")
@@ -120,36 +126,237 @@ def main() -> None:
         default=None,
         help="Override LLM provider (defaults to LLM_PROVIDER from .env)",
     )
+    parser.add_argument(
+        "--gemini-tier",
+        choices=["paid", "free"],
+        default="paid",
+        help="Gemini billing tier when --provider gemini is active (paid or opt-in free)",
+    )
+    return parser
 
-    args = parser.parse_args()
+
+def _resolve_job_description(
+    target_role: str,
+    raw_jd: str | None,
+    jd_file: str | None,
+) -> str:
+    """Resolve full job description text from file/argument or fall back to target_role."""
+    jd_text = raw_jd
+    if jd_file:
+        with open(jd_file, encoding="utf-8") as jd_handle:
+            jd_text = jd_handle.read().strip()
+    return f"Target Context: {target_role}\n\n{jd_text}" if jd_text else target_role
+
+
+def _parse_run_config() -> _CliRunConfig:
+    """Parse CLI arguments into a normalized _CliRunConfig."""
+    args = _build_cli_parser().parse_args()
     active_provider = Config.resolve_provider(args.provider)
-    document_type: str = args.document_type
-    language: str = args.language
-    raw_strategy: str = args.strategy
-    company: str = args.company
-    country: str = args.country
-    profile_photo: str | None = args.profile_photo
-
-    # Normalize strategy name for backwards compatibility
-    strategy_mapping: dict[str, str] = {
-        "online_ats": "targeted_resume",
-        "in_person": "networking_resume",
-        "general": "targeted_resume",
-    }
-    strategy: str = strategy_mapping.get(raw_strategy, raw_strategy)
-
-    role = args.role or _DEFAULT_ROLE_BY_STRATEGY.get(
+    active_gemini_tier = (
+        Config.resolve_gemini_tier(args.gemini_tier)
+        if active_provider == "gemini"
+        else "paid"
+    )
+    raw_strategy: str = str(args.strategy)
+    strategy: str = _STRATEGY_ALIASES.get(raw_strategy, raw_strategy)
+    role: str = args.role or _DEFAULT_ROLE_BY_STRATEGY.get(
         strategy, "software-engineer-embedded-linux"
     )
+    target_role = (
+        f"{role.replace('-', ' ').title()} at "
+        f"{args.company.title()} in {args.country.title()}"
+    )
+    return _CliRunConfig(
+        target=_DocumentTarget(
+            document_type=args.document_type,
+            language=args.language,
+            strategy=strategy,
+            role=role,
+            company=args.company,
+            country=args.country,
+        ),
+        profile_photo=args.profile_photo,
+        job_description=_resolve_job_description(
+            target_role, args.job_description, args.jd_file
+        ),
+        provider=active_provider,
+        gemini_tier=active_gemini_tier,
+    )
 
-    print(f"📄 Target Document Type: {document_type.replace('_', ' ').title()}")
-    print(f"🌍 Target Language: {language.upper()}")
-    print(f"👔 Target Role: {role.replace('-', ' ').title()}")
-    print(f"🏢 Target Company: {company.title()}")
-    print(f"🗺️  Target Country: {country.title()}")
-    print(f"🎯 Strategy: {strategy.replace('_', ' ').title()}")
-    if profile_photo:
-        print(f"🖼️  Profile Photo Asset: {profile_photo}")
+
+def _print_run_banner(run_cfg: _CliRunConfig) -> None:
+    """Print human-readable CLI target summary."""
+    target = run_cfg.target
+    print(f"📄 Target Document Type: {target.document_type.replace('_', ' ').title()}")
+    print(f"🌍 Target Language: {target.language.upper()}")
+    print(f"👔 Target Role: {target.role.replace('-', ' ').title()}")
+    print(f"🏢 Target Company: {target.company.title()}")
+    print(f"🗺️  Target Country: {target.country.title()}")
+    print(f"🎯 Strategy: {target.strategy.replace('_', ' ').title()}")
+    if run_cfg.profile_photo:
+        print(f"🖼️  Profile Photo Asset: {run_cfg.profile_photo}")
+
+
+def _create_stage_agents(run_cfg: _CliRunConfig) -> tuple[ReasonerAgent, CoderAgent]:
+    """Instantiate Reasoner and Coder agents honoring the requested provider and tier."""
+    use_free = run_cfg.provider == "gemini" and run_cfg.gemini_tier == "free"
+    if use_free:
+        return (
+            ReasonerAgent(provider=run_cfg.provider, gemini_tier="free"),
+            CoderAgent(provider=run_cfg.provider, gemini_tier="free"),
+        )
+    return (
+        ReasonerAgent(provider=run_cfg.provider),
+        CoderAgent(provider=run_cfg.provider),
+    )
+
+
+def _generate_cli_outputs(
+    professional_data: dict[str, Any],
+    run_cfg: _CliRunConfig,
+) -> tuple[str, str]:
+    """Run Stage 1 Reasoner and Stage 2 Coder with PII masking and optional scaffold."""
+    target = run_cfg.target
+    sanitized_data = sanitize_professional_data(
+        professional_data, target.strategy, target_language=target.language
+    )
+    compacted_data = compact_professional_data_for_llm(
+        sanitized_data, target.strategy, document_type=target.document_type
+    )
+    verified_header = format_verified_header_block(
+        sanitized_data,
+        target.strategy,
+        target.language,
+        document_type=(
+            "cover_letter" if target.document_type == "cover_letter" else "resume"
+        ),
+    )
+
+    reasoner, coder = _create_stage_agents(run_cfg)
+    shared_model = (
+        run_cfg.provider == "ollama" and reasoner.model_name == coder.model_name
+    )
+    reasoner_keep_alive: float | str = Config.OLLAMA_KEEP_ALIVE if shared_model else 0
+
+    pii_shield = (
+        PIIShield.from_professional_data(sanitized_data)
+        if run_cfg.provider == "gemini"
+        else PIIShield()
+    )
+    raw_filtered = reasoner.analyze_and_filter(
+        job_description=pii_shield.mask_text(run_cfg.job_description),
+        professional_data=pii_shield.mask_data(compacted_data),
+        strategy=target.strategy,
+        document_type=target.document_type,
+        target_language=target.language,
+        keep_alive=reasoner_keep_alive,
+    )
+
+    coder_input = (
+        f"{pii_shield.mask_text(verified_header)}\n\n{raw_filtered}"
+        if verified_header
+        else raw_filtered
+    )
+    use_scaffold = run_cfg.provider == "ollama" or Config.USE_LATEX_SCAFFOLD
+    coder_kwargs: dict[str, Any] = {
+        "filtered_content": coder_input,
+        "document_type": target.document_type,
+        "strategy": target.strategy,
+        "profile_photo_filename": run_cfg.profile_photo,
+        "target_language": target.language,
+        "keep_alive": 0,
+    }
+    if use_scaffold:
+        coder_kwargs["use_local_scaffold"] = True
+    raw_latex = coder.generate_latex(**coder_kwargs)
+
+    filtered_content = pii_shield.restore_text(raw_filtered)
+    latex_output = pii_shield.restore_text(raw_latex)
+    if use_scaffold:
+        scaffold = build_local_latex_scaffold(
+            sanitized_data,
+            strategy=target.strategy,
+            document_type=target.document_type,
+            target_language=target.language,
+            profile_photo_filename=run_cfg.profile_photo,
+        )
+        latex_output = assemble_local_latex_document(scaffold, latex_output)
+    return filtered_content, latex_output
+
+
+def _maybe_trigger_portfolio_deploy(strategy: str, pdf_url: str) -> None:
+    """Trigger PLL-Portfolio rebuild when a public generalist resume is published."""
+    if strategy != "generalist_online_resume" or not pdf_url.startswith("https://"):
+        return
+    github_deploy = GitHubDeployClient()
+    if github_deploy.is_configured() and github_deploy.trigger_portfolio_deploy():
+        print("🚀 Triggered PLL-Portfolio GitHub Actions redeploy.")
+
+
+def _publish_cli_result(
+    *,
+    compile_result: CompileResult,
+    filtered_content: str,
+    professional_id: Any,
+    run_cfg: _CliRunConfig,
+    cloudinary_client: CloudinaryClient,
+    db_client: DatabaseClient,
+) -> None:
+    """Upload compiled PDF to Cloudinary, save metadata in MongoDB, and trigger deploy."""
+    target = run_cfg.target
+    if not compile_result.pdf_path:
+        print("\n⚠️ Pipeline executed, but PDF compilation encountered errors.")
+        return
+
+    print(
+        f"\n🎉 Pipeline execution complete! Document saved at: {compile_result.pdf_path}"
+    )
+    if compile_result.page_overflow:
+        print(
+            f"⚠️ Page overflow detected: compiled {compile_result.page_count} pages "
+            f"for strict 1-page strategy '{target.strategy}'."
+        )
+
+    published_pdf_url = compile_result.pdf_path
+    if cloudinary_client.is_configured():
+        upload_res = cloudinary_client.upload_document(
+            compile_result.pdf_path,
+            document_type=target.document_type,
+            language=target.language,
+        )
+        published_pdf_url = upload_res.secure_url
+        print(f"☁️ Uploaded PDF to Cloudinary: {published_pdf_url}")
+
+    metadata = {
+        "professionalId": professional_id,
+        "metadata": {
+            "generatedAt": datetime.datetime.now(datetime.UTC).isoformat(),
+            "targetLanguage": target.language,
+            "targetRole": target.role,
+            "targetCompany": target.company,
+            "targetCountry": target.country,
+            "templateUsed": target.strategy,
+        },
+        "finalOutput": {
+            "latexPromptContext": filtered_content,
+            "rawLatexCode": compile_result.sanitized_latex,
+            "pdfUrl": published_pdf_url,
+        },
+    }
+    if target.document_type == "resume":
+        inserted_id = db_client.save_resume(metadata)
+        print(f"💾 Resume metadata saved to MongoDB with ID: {inserted_id}")
+        _maybe_trigger_portfolio_deploy(target.strategy, published_pdf_url)
+    else:
+        inserted_id = db_client.save_cover_letter(metadata)
+        print(f"💾 Cover Letter metadata saved to MongoDB with ID: {inserted_id}")
+
+
+def main() -> None:
+    """Orchestrate the CLI resume and cover letter generation pipeline."""
+    print("🚀 Initializing AI Resume & Cover Letter Architect CLI...\n")
+    run_cfg = _parse_run_config()
+    _print_run_banner(run_cfg)
 
     cloudinary_client = CloudinaryClient()
     cleanup_callback = (
@@ -159,72 +366,11 @@ def main() -> None:
     )
     db_client = DatabaseClient(cloudinary_cleanup=cleanup_callback)
     professional_data = db_client.get_professional_data()
-
     if not professional_data:
         print("❌ Error: No professional data found in the database. Cannot proceed.")
         sys.exit(1)
 
-    sanitized_professional_data = sanitize_professional_data(
-        professional_data, strategy, target_language=language
-    )
-    compacted_professional_data = compact_professional_data_for_llm(
-        sanitized_professional_data, strategy, document_type=document_type
-    )
-    verified_header = format_verified_header_block(
-        sanitized_professional_data,
-        strategy,
-        language,
-        document_type="cover_letter" if document_type == "cover_letter" else "resume",
-    )
-
-    target_role = (
-        f"{role.replace('-', ' ').title()} at {company.title()} in {country.title()}"
-    )
-    job_description = _resolve_job_description(
-        target_role, args.job_description, args.jd_file
-    )
-
-    reasoner = ReasonerAgent(provider=active_provider)
-    coder = CoderAgent(provider=active_provider)
-    shared_model = (
-        active_provider == "ollama" and reasoner.model_name == coder.model_name
-    )
-    reasoner_keep_alive: float | str = Config.OLLAMA_KEEP_ALIVE if shared_model else 0
-
-    pii_shield = (
-        PIIShield.from_professional_data(sanitized_professional_data)
-        if active_provider == "gemini"
-        else PIIShield()
-    )
-    llm_professional_data = pii_shield.mask_data(compacted_professional_data)
-    llm_job_description = pii_shield.mask_text(job_description)
-
-    raw_filtered_content = reasoner.analyze_and_filter(
-        job_description=llm_job_description,
-        professional_data=llm_professional_data,
-        strategy=strategy,
-        document_type=document_type,
-        target_language=language,
-        keep_alive=reasoner_keep_alive,
-    )
-
-    coder_input = (
-        f"{pii_shield.mask_text(verified_header)}\n\n{raw_filtered_content}"
-        if verified_header
-        else raw_filtered_content
-    )
-    raw_latex_output = coder.generate_latex(
-        filtered_content=coder_input,
-        document_type=document_type,
-        strategy=strategy,
-        profile_photo_filename=profile_photo,
-        target_language=language,
-        keep_alive=0,
-    )
-
-    filtered_content = pii_shield.restore_text(raw_filtered_content)
-    latex_output = pii_shield.restore_text(raw_latex_output)
-
+    filtered_content, latex_output = _generate_cli_outputs(professional_data, run_cfg)
     compiler = PDFCompiler(
         asset_hydrator=(
             (
@@ -236,62 +382,24 @@ def main() -> None:
             else None
         )
     )
+    target = run_cfg.target
     compile_result = compiler.compile_detailed(
         latex_output,
-        document_type=document_type,
-        language=language,
-        role=role,
-        company=company,
-        country=country,
-        strategy=strategy,
+        document_type=target.document_type,
+        language=target.language,
+        role=target.role,
+        company=target.company,
+        country=target.country,
+        strategy=target.strategy,
     )
-
-    if compile_result.pdf_path:
-        print(
-            f"\n🎉 Pipeline execution complete! Document saved at: {compile_result.pdf_path}"
-        )
-        if compile_result.page_overflow:
-            print(
-                f"⚠️ Page overflow detected: compiled {compile_result.page_count} pages "
-                f"for strict 1-page strategy '{strategy}'."
-            )
-
-        published_pdf_url = compile_result.pdf_path
-        if cloudinary_client.is_configured():
-            upload_res = cloudinary_client.upload_document(
-                compile_result.pdf_path,
-                document_type=document_type,
-                language=language,
-            )
-            published_pdf_url = upload_res.secure_url
-            print(f"☁️ Uploaded PDF to Cloudinary: {published_pdf_url}")
-
-        metadata = {
-            "professionalId": professional_data.get("_id"),
-            "metadata": {
-                "generatedAt": datetime.datetime.now(datetime.UTC).isoformat(),
-                "targetLanguage": language,
-                "targetRole": role,
-                "targetCompany": company,
-                "targetCountry": country,
-                "templateUsed": strategy,
-            },
-            "finalOutput": {
-                "latexPromptContext": filtered_content,
-                "rawLatexCode": compile_result.sanitized_latex,
-                "pdfUrl": published_pdf_url,
-            },
-        }
-
-        if document_type == "resume":
-            inserted_id = db_client.save_resume(metadata)
-            print(f"💾 Resume metadata saved to MongoDB with ID: {inserted_id}")
-            _maybe_trigger_portfolio_deploy(strategy, published_pdf_url)
-        else:
-            inserted_id = db_client.save_cover_letter(metadata)
-            print(f"💾 Cover Letter metadata saved to MongoDB with ID: {inserted_id}")
-    else:
-        print("\n⚠️ Pipeline executed, but PDF compilation encountered errors.")
+    _publish_cli_result(
+        compile_result=compile_result,
+        filtered_content=filtered_content,
+        professional_id=professional_data.get("_id"),
+        run_cfg=run_cfg,
+        cloudinary_client=cloudinary_client,
+        db_client=db_client,
+    )
 
 
 if __name__ == "__main__":

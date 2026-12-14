@@ -552,6 +552,20 @@ def detect_text_language(text: str) -> ResolvedLanguage | None:
     return top_lang
 
 
+_COMPANY_TYPE_LABELS: dict[CompanyType, str] = {
+    "startup": "Startup",
+    "scaleup": "Scale-up",
+    "midsize": "Midsize Enterprise",
+    "multinational": "multinational",
+    "quant_ib": "Quantitative Finance / Investment Banking",
+    "consulting": "Management / Strategy Consulting",
+    "research_lab": "Research Laboratory / Academic Institution",
+    "public_institution": "Public / Government Institution",
+    "local_corporate": "Regional Corporate",
+    "unknown": "General Employer",
+}
+
+
 def get_employer_evaluation_lens(company_type: CompanyType) -> str:
     """Return concrete selection and cover-letter framing guidance for the employer archetype."""
     return _EVALUATION_LENS_BY_TYPE.get(company_type, _EVALUATION_LENS_BY_TYPE["unknown"])
@@ -566,6 +580,9 @@ def format_strategy_context_block(
     origin_suffix = (
         f" (Origin: {resolution.origin_country})" if resolution.origin_country else ""
     )
+    employer_profile_label = _COMPANY_TYPE_LABELS.get(
+        resolution.company_type, resolution.company_type
+    )
     if document_type == "cover_letter":
         register_label = (
             "ANGLO-SAXON FORMAL REGISTER (direct, metric-driven, concise business prose; "
@@ -578,7 +595,7 @@ def format_strategy_context_block(
             "Document Type: Cover Letter (strictly 1-page narrative letter — NEVER a resume)",
             f"Resolved Target Language: {resolution.resolved_language}",
             f"Resolved Cultural Register: {register_label}",
-            f"Employer Profile: {resolution.company_type}{origin_suffix}",
+            f"Employer Profile: {employer_profile_label}{origin_suffix}",
             f"Employer Evaluation Lens: {get_employer_evaluation_lens(resolution.company_type)}",
             f"Strategy Rationale: {resolution.rationale}",
         ]
@@ -594,7 +611,7 @@ def format_strategy_context_block(
             f"Resolved Strategy Tier: {resolution.strategy}",
             f"Resolved Target Language: {resolution.resolved_language}",
             f"Resolved Geographical Standard: {standard_label}",
-            f"Employer Profile: {resolution.company_type}{origin_suffix}",
+            f"Employer Profile: {employer_profile_label}{origin_suffix}",
             f"Employer Evaluation Lens: {get_employer_evaluation_lens(resolution.company_type)}",
             f"Strategy Rationale: {resolution.rationale}",
         ]

@@ -221,7 +221,12 @@ def _generate_cli_outputs(
         professional_data, target.strategy, target_language=target.language
     )
     compacted_data = compact_professional_data_for_llm(
-        sanitized_data, target.strategy, document_type=target.document_type
+        sanitized_data,
+        target.strategy,
+        document_type=target.document_type,
+        local_budget_jd=(
+            run_cfg.job_description if run_cfg.provider == "ollama" else None
+        ),
     )
     verified_header = format_verified_header_block(
         sanitized_data,

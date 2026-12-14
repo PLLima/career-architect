@@ -14,6 +14,7 @@ from src.prompts.local_prompts import (
     get_local_reasoner_prompt,
 )
 from src.prompts.reasoner_prompts import get_reasoner_prompt
+from src.utils.data_sanitizer import compact_professional_data_for_llm
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,
     build_local_latex_scaffold,
@@ -335,7 +336,7 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
         )
         self.assertTrue(custom_net.includes_photo)
         self.assertIn("CustomHeadshot.jpg", custom_net.prefix)
-        self.assertIn("left=0.5in", custom_net.prefix)
+        self.assertIn("left=0.48in", custom_net.prefix)
 
         anglo_net = build_local_latex_scaffold(
             _SAMPLE_CANDIDATE,
@@ -345,7 +346,7 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
             profile_photo_filename="NONE",
         )
         self.assertFalse(anglo_net.includes_photo)
-        self.assertIn("left=0.65in", anglo_net.prefix)
+        self.assertIn("left=0.60in", anglo_net.prefix)
 
         # Missing sanitized_data / empty candidate name + empty body assembly
         empty_sc = build_local_latex_scaffold(
@@ -415,6 +416,150 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
             page_count=None,
         )
         self.assertIn("unknown", retry_unknown)
+
+    def test_scaffold_fixes_hash_escaping_achievement_wrap_parindent_and_dup_sig(
+        self,
+    ) -> None:
+        """Verify C# escaping, flush-right wrapped achievements, zero parindent, and sig dedup."""
+        resume_scaffold = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            document_type="resume",
+            target_language="en",
+            cultural_standard="anglo_saxon",
+        )
+        self.assertIn(r"\setlength{\parindent}{0pt}", resume_scaffold.prefix)
+        self.assertIn(r"\setlist[itemize]", resume_scaffold.prefix)
+        self.assertIn(r"\newcommand{\resumeAchievement}", resume_scaffold.prefix)
+
+        master_scaffold = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="master_cv",
+            document_type="resume",
+            target_language="fr",
+        )
+        self.assertIn(r"\widowpenalty=10000", master_scaffold.prefix)
+        self.assertIn(r"\clubpenalty=10000", master_scaffold.prefix)
+
+        body_with_hash_and_long_ach = (
+            "\\section{Technical \\& Language Skills}\n"
+            "\\begin{itemize}[leftmargin=0pt, label={}]\n"
+            "\\item \\textbf{Frameworks:} Unity/C#, F#, Python\n"
+            "\\end{itemize}\n"
+            "\\section{Achievements}\n"
+            "\\resumeAchievement{\\textbf{Long Competition Name With Many Words} "
+            "\\textbar{} \\textit{Bronze Medal -- Association Kangourou}}{2018 \\& 2019}\n"
+            "\\par\\vspace{0.6mm}\\noindent\\textbf{Second Long Award Title} "
+            "\\textbar{} \\textit{1st Place Winner -- Industry Jury} "
+            "\\hfill \\textcolor{darkgray}{\\mbox{Oct 2026}}\\par\n"
+        )
+        assembled_resume = assemble_local_latex_document(
+            resume_scaffold, body_with_hash_and_long_ach
+        )
+        self.assertIn(r"Unity/C\#, F\#", assembled_resume)
+        self.assertIn(r"\parfillskip=0pt\finalhyphendemerits=0\par}", assembled_resume)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            res = PDFCompiler(output_dir=tmpdir).compile_detailed(
+                assembled_resume,
+                document_type="resume",
+                language="en",
+                strategy="targeted_resume",
+            )
+            self.assertTrue(res.success, f"Expected clean C# compile: {res.diagnostics}")
+            self.assertEqual(res.page_count, 1)
+
+        letter_scaffold = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            document_type="cover_letter",
+            target_language="en",
+        )
+        dup_sig_body = (
+            "Dear Hiring Team,\n\n"
+            "I apply for the role.\n\n"
+            "Sincerely,\\\\\n"
+            "Ada Lovelace\\\\\n"
+            "\\includegraphics[height=1.4cm]{Signature.pdf}\\\\\n"
+            "Ada Lovelace"
+        )
+        assembled_letter = assemble_local_latex_document(letter_scaffold, dup_sig_body)
+        # Candidate name appears once in header, once in hypersetup, and once below signature
+        body_part = assembled_letter.split("Sincerely,", 1)[1]
+        self.assertEqual(body_part.count("Ada Lovelace"), 1)
+
+    def test_local_budget_compaction_and_prompt_guardrails(self) -> None:
+        """Verify local JD compaction trims 8K payloads and prompts block .00 integers."""
+        projects = [
+            {
+                "name": f"Project {idx} {'Quant Risk' if idx in (1, 3, 5) else 'Web'}",
+                "timeline": {"endDate": f"202{min(idx, 6)}-06"},
+                "briefDescription": f"Brief summary {idx}.",
+                "detailedDescription": [f"Detailed bullet A {idx}.", f"Detailed bullet B {idx}."],
+                "techStackRefs": ["Python", "C++"] if idx in (1, 3, 5) else ["HTML"],
+            }
+            for idx in range(1, 12)
+        ]
+        experiences = [
+            {
+                "company": f"Corp {idx}",
+                "title": f"Role {idx}",
+                "timeline": {"endDate": "Present" if idx == 1 else f"202{min(idx, 6)}-08"},
+                "briefDescription": f"Brief exp {idx}.",
+                "detailedDescription": [f"Detailed exp {idx}."],
+                "techStackRefs": ["C++"] if idx <= 2 else ["Notion"],
+            }
+            for idx in range(1, 8)
+        ]
+        payload = {
+            "name": "Ada Lovelace",
+            "projects": ["non-dict-item", *projects],
+            "experiences": experiences,
+            "volunteering": [{"org": "V"}],
+            "interests": [{"name": "Chess"}],
+            "achievements": [
+                {"event": f"Award {i}", "dateIssued": [f"202{i % 7}-05"]}
+                for i in range(6)
+            ],
+        }
+        jd = "Quantitative Risk Research Analyst Python C++ backtesting"
+
+        comp_res = compact_professional_data_for_llm(
+            payload,
+            "targeted_resume",
+            "resume",
+            cultural_standard="anglo_saxon",
+            local_budget_jd=jd,
+        )
+        self.assertNotIn("volunteering", comp_res)
+        self.assertNotIn("interests", comp_res)
+        self.assertEqual(len(comp_res["projects"]), 8)
+        self.assertEqual(len(comp_res["experiences"]), 6)
+        det_projs = [
+            p for p in comp_res["projects"]
+            if isinstance(p, dict) and "detailedDescription" in p
+        ]
+        self.assertEqual(len(det_projs), 3)
+        self.assertTrue(all("Quant Risk" in p["name"] for p in det_projs))
+
+        comp_cl = compact_professional_data_for_llm(
+            payload,
+            "targeted_resume",
+            "cover_letter",
+            cultural_standard="anglo_saxon",
+            local_budget_jd=jd,
+        )
+        self.assertEqual(len(comp_cl["projects"]), 6)
+        self.assertEqual(len(comp_cl["experiences"]), 5)
+        self.assertEqual(len(comp_cl["achievements"]), 4)
+
+        en_prompt = get_local_reasoner_prompt(
+            jd, comp_res, strategy="targeted_resume", target_language="en"
+        )
+        self.assertIn("NEVER append .00", en_prompt)
+        self.assertIn("courseworkEndDate", en_prompt)
+        self.assertIn("reverse-chronologically", en_prompt)
+        self.assertIn("NEVER merge all technical skills into one line", en_prompt)
 
 
 if __name__ == "__main__":

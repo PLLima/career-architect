@@ -83,8 +83,12 @@ _MD_SECTION_LINE_RE = re.compile(
 )
 _MD_BOLD_RE = re.compile(r"\*\*([^*\n]+?)\*\*")
 _UNESCAPED_AMP_RE = re.compile(r"(?<!\\)&")
+_UNESCAPED_HASH_RE = re.compile(r"(?<!\\)#(?![1-9])")
+_ACHIEVEMENT_HFILL_DATE_RE = re.compile(
+    r"\\hfill\s*\\textcolor\{darkgray\}\{\\mbox\{([^}]+)\}\}(?:\s*\\par)?"
+)
 _BLOCK_BOUNDARY_RE = re.compile(
-    r"^\s*(?:\\section\b|\\needspace\b|\\resumeExperience\b|\\par\\vspace\b)"
+    r"^\s*(?:\\section\b|\\needspace\b|\\resumeExperience\b|\\resumeAchievement\b|\\par\\vspace\b)"
 )
 _LATEX_ESCAPE_MAP: dict[str, str] = {
     "\\": r"\textbackslash{}",
@@ -353,46 +357,76 @@ def _build_photo_header(
     )
 
 
+@dataclass(frozen=True)
+class _ResumeLayoutSpec:
+    """Premade geometry, spacing, and typography profile for a resume tier."""
+
+    geometry_opts: str
+    section_spacing: str
+    exp_vspace: str
+    emergency_stretch: str
+    font_cmd: str
+    linespread: str = ""
+    item_topsep: str = "1.5pt"
+    item_sep: str = "1pt"
+
+
 def _resolve_resume_geometry_and_spacing(
     strategy: str, cultural_standard: str
-) -> tuple[str, str, str, str, str]:
-    """Return `(geometry_opts, section_spacing, exp_vspace, emergencystretch, font_cmd)`."""
+) -> _ResumeLayoutSpec:
+    """Return balanced geometry, typography, and vertical rhythm for a resume tier."""
     if strategy == "master_cv":
-        return (
-            "left=0.55in, top=0.5in, right=0.55in, bottom=0.5in",
-            r"\titlespacing{\section}{0pt}{1.1ex}{0.55ex}",
-            "1.5mm",
-            "2em",
-            "",
+        return _ResumeLayoutSpec(
+            geometry_opts="left=0.50in, top=0.44in, right=0.50in, bottom=0.44in",
+            section_spacing=r"\titlespacing{\section}{0pt}{0.95ex}{0.45ex}",
+            exp_vspace="1.15mm",
+            emergency_stretch="2em",
+            font_cmd="",
+            item_topsep="1.5pt",
+            item_sep="1pt",
         )
     if strategy == "networking_resume":
-        geom = (
-            "left=0.5in, top=0.4in, right=0.5in, bottom=0.4in"
-            if cultural_standard == "continental"
-            else "left=0.65in, top=0.45in, right=0.65in, bottom=0.45in"
-        )
-        font_cmd = (
-            r"\footnotesize" if cultural_standard == "continental" else r"\small"
-        )
-        return (
-            geom,
-            r"\titlespacing{\section}{0pt}{0.8ex}{0.55ex}",
-            "0.7mm",
-            "1.5em",
-            font_cmd,
+        if cultural_standard == "continental":
+            return _ResumeLayoutSpec(
+                geometry_opts="left=0.48in, top=0.38in, right=0.48in, bottom=0.38in",
+                section_spacing=r"\titlespacing{\section}{0pt}{0.75ex}{0.5ex}",
+                exp_vspace="0.7mm",
+                emergency_stretch="1.5em",
+                font_cmd=r"\footnotesize",
+                item_topsep="1pt",
+                item_sep="0.6pt",
+            )
+        return _ResumeLayoutSpec(
+            geometry_opts="left=0.60in, top=0.45in, right=0.60in, bottom=0.42in",
+            section_spacing=r"\titlespacing{\section}{0pt}{0.85ex}{0.5ex}",
+            exp_vspace="0.9mm",
+            emergency_stretch="1.5em",
+            font_cmd=r"\small",
+            linespread=r"\linespread{1.03}\selectfont",
+            item_topsep="1.2pt",
+            item_sep="0.8pt",
         )
     # targeted_resume & generalist_online_resume
-    is_continental = cultural_standard == "continental"
-    return (
-        "left=0.45in, top=0.35in, right=0.45in, bottom=0.35in",
-        (
-            r"\titlespacing{\section}{0pt}{0.7ex}{0.5ex}"
-            if is_continental
-            else r"\titlespacing{\section}{0pt}{0.7ex}{0.45ex}"
-        ),
-        "0.6mm" if is_continental else "0.7mm",
-        "1.5em",
-        r"\footnotesize" if is_continental else r"\small",
+    if cultural_standard == "continental":
+        return _ResumeLayoutSpec(
+            geometry_opts="left=0.48in, top=0.38in, right=0.48in, bottom=0.38in",
+            section_spacing=r"\titlespacing{\section}{0pt}{0.8ex}{0.5ex}",
+            exp_vspace="0.8mm",
+            emergency_stretch="1.5em",
+            font_cmd=r"\footnotesize",
+            linespread=r"\linespread{1.03}\selectfont",
+            item_topsep="1.2pt",
+            item_sep="0.8pt",
+        )
+    return _ResumeLayoutSpec(
+        geometry_opts="left=0.52in, top=0.45in, right=0.52in, bottom=0.42in",
+        section_spacing=r"\titlespacing{\section}{0pt}{1.05ex}{0.55ex}",
+        exp_vspace="1.2mm",
+        emergency_stretch="1.5em",
+        font_cmd=r"\small",
+        linespread=r"\linespread{1.05}\selectfont",
+        item_topsep="1.8pt",
+        item_sep="1.5pt",
     )
 
 
@@ -453,7 +487,7 @@ def build_local_latex_scaffold(
             lines.append(babel_block)
         lines.extend(
             [
-                r"\usepackage[left=1in, top=0.6in, right=1in, bottom=0.6in]{geometry}",
+                r"\usepackage[left=0.90in, top=0.66in, right=0.90in, bottom=0.60in]{geometry}",
                 r"\usepackage{graphicx}",
                 r"\usepackage{xcolor}",
                 r"\definecolor{primary}{RGB}{165, 39, 51}",
@@ -465,10 +499,11 @@ def build_local_latex_scaffold(
                 r"\ifdefined\pdftrailerid\pdftrailerid{}\fi",
                 rf"\hypersetup{{pdftitle={{{doc_title}}}, pdfauthor={{{safe_author}}}, pdfcreator={{}}, pdfproducer={{}}}}",
                 r"\setlength{\parindent}{0pt}",
-                r"\setlength{\parskip}{0.8em}",
+                r"\setlength{\parskip}{0.92em}",
                 r"\setlength{\emergencystretch}{1.5em}",
                 r"\begin{document}",
                 r"\pagestyle{empty}",
+                r"\linespread{1.09}\selectfont",
             ]
         )
         header = _build_centered_header(name, line1, line2, cover_letter=True)
@@ -489,9 +524,7 @@ def build_local_latex_scaffold(
             candidate_name=name,
         )
 
-    geom_opts, section_spacing, exp_vspace, stretch, font_cmd = (
-        _resolve_resume_geometry_and_spacing(strategy, resolved_standard)
-    )
+    layout = _resolve_resume_geometry_and_spacing(strategy, resolved_standard)
     lines = [
         r"\documentclass[10pt, letterpaper]{article}",
         r"\usepackage[utf8]{inputenc}",
@@ -502,7 +535,7 @@ def build_local_latex_scaffold(
         lines.append(babel_block)
     lines.extend(
         [
-            rf"\usepackage[{geom_opts}]{{geometry}}",
+            rf"\usepackage[{layout.geometry_opts}]{{geometry}}",
             r"\usepackage{enumitem}",
             r"\usepackage{titlesec}",
             r"\usepackage{xcolor}",
@@ -512,7 +545,13 @@ def build_local_latex_scaffold(
         ]
     )
     if strategy == "master_cv":
-        lines.append(r"\usepackage{needspace}")
+        lines.extend(
+            [
+                r"\usepackage{needspace}",
+                r"\widowpenalty=10000",
+                r"\clubpenalty=10000",
+            ]
+        )
     if includes_photo:
         lines.extend(
             [
@@ -528,22 +567,36 @@ def build_local_latex_scaffold(
             r"\pdfsuppressptexinfo=-1",
             r"\ifdefined\pdftrailerid\pdftrailerid{}\fi",
             rf"\hypersetup{{pdftitle={{{doc_title}}}, pdfauthor={{{safe_author}}}, pdfcreator={{}}, pdfproducer={{}}}}",
-            rf"\setlength{{\emergencystretch}}{{{stretch}}}",
+            r"\setlength{\parindent}{0pt}",
+            rf"\setlength{{\emergencystretch}}{{{layout.emergency_stretch}}}",
+            (
+                r"\setlist[itemize]{leftmargin=0.22in, label=\textbullet, "
+                rf"topsep={layout.item_topsep}, partopsep=0pt, "
+                rf"itemsep={layout.item_sep}, parsep=0pt}}"
+            ),
             r"\titleformat{\section}{\large\bfseries\color{primary}}{}{0em}{\MakeUppercase}[\color{primary}\titlerule]",
-            section_spacing,
+            layout.section_spacing,
             (
                 rf"\newcommand{{\resumeExperience}}[4]{{"
-                rf"\par\vspace{{{exp_vspace}}}\noindent"
+                rf"\par\vspace{{{layout.exp_vspace}}}\noindent"
                 r"\makebox[\linewidth][s]{\textbf{#1} \hfill \textcolor{darkgray}{\mbox{#2}}}"
                 r"\par\noindent"
                 r"\makebox[\linewidth][s]{\textit{#3} \hfill \textcolor{darkgray}{\mbox{#4}}}\par}"
+            ),
+            (
+                r"\newcommand{\resumeAchievement}[2]{"
+                r"\par\vspace{0.6mm}\noindent #1"
+                r"{\unskip\nobreak\hfil\penalty50\hskip1em\hbox{}\nobreak\hfil"
+                r"\textcolor{darkgray}{\mbox{#2}}\parfillskip=0pt\finalhyphendemerits=0\par}}"
             ),
             r"\begin{document}",
             r"\pagestyle{empty}",
         ]
     )
-    if font_cmd:
-        lines.append(font_cmd)
+    if layout.font_cmd:
+        lines.append(layout.font_cmd)
+    if layout.linespread:
+        lines.append(layout.linespread)
 
     if includes_photo and resolved_photo:
         header = _build_photo_header(
@@ -615,8 +668,33 @@ def _normalize_local_markdown_and_escapes(
         updated = _MD_BOLD_RE.sub(r"\\textbf{\1}", updated)
         if not in_tabular:
             updated = _UNESCAPED_AMP_RE.sub(r"\\&", updated)
+        if not updated.lstrip().startswith((r"\newcommand", r"\renewcommand", r"\def")):
+            updated = _UNESCAPED_HASH_RE.sub(r"\\#", updated)
+        is_ach_hfill = all(
+            token in updated
+            for token in (r"\textbar", r"\hfill", r"\textcolor{darkgray}{\mbox{")
+        )
+        if document_type == "resume" and is_ach_hfill:
+            updated = _ACHIEVEMENT_HFILL_DATE_RE.sub(
+                r"{\\unskip\\nobreak\\hfil\\penalty50\\hskip1em\\hbox{}\\nobreak\\hfil"
+                r"\\textcolor{darkgray}{\\mbox{\1}}\\parfillskip=0pt\\finalhyphendemerits=0\\par}",
+                updated,
+            )
         fixed_lines.append(updated)
     return "\n".join(fixed_lines)
+
+
+def _deduplicate_cover_letter_signature(body: str, candidate_name: str) -> str:
+    """Remove accidental candidate name printed directly above `Signature.pdf`."""
+    if not candidate_name or "Signature.pdf" not in body:
+        return body
+    escaped_name = re.escape(escape_latex_text(candidate_name))
+    pattern = re.compile(
+        rf"(?:\\textbf\{{{escaped_name}\}}|{escaped_name})\s*(?:\\\\)?\s*\n"
+        r"(\s*(?:\\vspace\{[^}]*\}\s*)?\\includegraphics[^\n]*Signature\.pdf[^\n]*)",
+        re.IGNORECASE,
+    )
+    return pattern.sub(r"\1", body)
 
 
 def _close_unbalanced_environments(body: str) -> str:
@@ -686,6 +764,8 @@ def assemble_local_latex_document(
     cleaned = _normalize_local_markdown_and_escapes(
         cleaned, document_type=scaffold.document_type
     )
+    if scaffold.document_type == "cover_letter":
+        cleaned = _deduplicate_cover_letter_signature(cleaned, scaffold.candidate_name)
     cleaned = _close_unbalanced_environments(cleaned)
 
     if not cleaned:

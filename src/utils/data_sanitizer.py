@@ -504,10 +504,155 @@ def _unwrap_single_locale_dicts(node: Any) -> Any:
     return node
 
 
+_JD_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "from",
+        "will",
+        "your",
+        "our",
+        "are",
+        "you",
+        "have",
+        "has",
+        "not",
+        "but",
+        "all",
+        "any",
+        "can",
+        "into",
+        "their",
+        "about",
+        "more",
+        "other",
+        "les",
+        "des",
+        "pour",
+        "avec",
+        "dans",
+        "une",
+        "sur",
+        "par",
+        "que",
+        "qui",
+        "est",
+        "sont",
+        "aux",
+        "com",
+        "para",
+        "uma",
+        "por",
+        "dos",
+        "das",
+    }
+)
+_JD_TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9+#.-]*")
+
+
+def _extract_jd_keywords(jd_text: str) -> set[str]:
+    """Extract normalized technical/domain keywords from a job description."""
+    tokens = _JD_TOKEN_RE.findall(jd_text.lower())
+    short_allowed = {"c", "r", "go", "ml", "ai", "c#", "c++"}
+    return {
+        tok
+        for tok in tokens
+        if tok not in _JD_STOPWORDS and (len(tok) >= 3 or tok in short_allowed)
+    }
+
+
+def _entry_latest_timeline_date(item: dict[str, Any]) -> str:
+    """Return a sortable latest date token (`9999-99` for ongoing/present entries)."""
+    timeline = item.get("timeline")
+    if not isinstance(timeline, dict):
+        return ""
+    raw_end = str(timeline.get("endDate") or "").strip()
+    if not raw_end or raw_end.lower() in {"present", "current", "ongoing", "présent"}:
+        return "9999-99"
+    return raw_end
+
+
+def _flatten_entry_search_text(item: dict[str, Any]) -> str:
+    """Collect localized text and resolved skills of one entry for keyword scoring."""
+    parts: list[str] = []
+    for key in (
+        "name",
+        "title",
+        "company",
+        "role",
+        "briefDescription",
+        "detailedDescription",
+        "techStackRefs",
+    ):
+        val = item.get(key)
+        if isinstance(val, str):
+            parts.append(val)
+        elif isinstance(val, list):
+            parts.extend(str(elem) for elem in val)
+        elif isinstance(val, dict):
+            for sub in val.values():
+                if isinstance(sub, list):
+                    parts.extend(str(elem) for elem in sub)
+                elif isinstance(sub, str):
+                    parts.append(sub)
+    return " ".join(parts).lower()
+
+
+def _compact_entries_with_local_budget(
+    entries: Any,
+    jd_text: str,
+    *,
+    max_detailed: int,
+    max_entries: int,
+) -> list[Any] | Any:
+    """
+    Trim large project/experience histories for bounded 8K local models:
+    - Keeps the top `max_entries` most JD-relevant / recent entries.
+    - Preserves full `detailedDescription` on the top `max_detailed` entries and
+      `briefDescription` on the remaining kept entries.
+    """
+    if not isinstance(entries, list) or len(entries) <= max_detailed:
+        return entries
+
+    jd_keywords = _extract_jd_keywords(jd_text)
+    scored: list[tuple[int, str, int]] = []
+    for idx, item in enumerate(entries):
+        if not isinstance(item, dict):
+            scored.append((0, "", idx))
+            continue
+        haystack = _flatten_entry_search_text(item)
+        hits = sum(1 for kw in jd_keywords if kw in haystack) if jd_keywords else 0
+        scored.append((hits, _entry_latest_timeline_date(item), idx))
+
+    scored.sort(key=lambda tup: (tup[0], tup[1]), reverse=True)
+    keep_detailed_indices = {tup[2] for tup in scored[:max_detailed]}
+    keep_entry_indices = {tup[2] for tup in scored[:max_entries]}
+
+    compacted: list[Any] = []
+    for idx, item in enumerate(entries):
+        if idx not in keep_entry_indices:
+            continue
+        if not isinstance(item, dict):
+            compacted.append(item)
+            continue
+        entry = dict(item)
+        if idx not in keep_detailed_indices and entry.get("briefDescription"):
+            entry.pop("detailedDescription", None)
+        compacted.append(entry)
+    return compacted
+
+
 def compact_professional_data_for_llm(
     sanitized_data: dict[str, Any],
     strategy: str,
     document_type: str = "resume",
+    *,
+    cultural_standard: str | None = None,
+    local_budget_jd: str | None = None,
 ) -> dict[str, Any]:
     """
     Build a lossless, strategy-scoped LLM payload from `sanitized_data`.
@@ -577,9 +722,37 @@ def compact_professional_data_for_llm(
         compacted.pop("volunteering", None)
         if strategy == "networking_resume":
             compacted.pop("achievements", None)
+    elif is_one_page_resume:
+        compacted.pop("volunteering", None)
+
+    if is_one_page_resume and cultural_standard == "anglo_saxon":
+        compacted.pop("interests", None)
+
+    if local_budget_jd is not None and not is_master and not drop_detailed:
+        max_proj_det = 2 if is_cover_letter else 3
+        max_proj_all = 6 if is_cover_letter else 8
+        max_exp_det = 2
+        max_exp_all = 5 if is_cover_letter else 6
+        if "projects" in compacted:
+            compacted["projects"] = _compact_entries_with_local_budget(
+                compacted["projects"],
+                local_budget_jd,
+                max_detailed=max_proj_det,
+                max_entries=max_proj_all,
+            )
+        if "experiences" in compacted:
+            compacted["experiences"] = _compact_entries_with_local_budget(
+                compacted["experiences"],
+                local_budget_jd,
+                max_detailed=max_exp_det,
+                max_entries=max_exp_all,
+            )
 
     if "achievements" in compacted:
-        compacted["achievements"] = _compact_achievements(compacted["achievements"])
+        achievements = _compact_achievements(compacted["achievements"])
+        if local_budget_jd is not None and is_cover_letter and isinstance(achievements, list):
+            achievements = achievements[:4]
+        compacted["achievements"] = achievements
 
     if is_cover_letter:
         compacted.pop("volunteering", None)

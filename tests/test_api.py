@@ -529,9 +529,21 @@ class TestDocumentStudioAPI(unittest.TestCase):
             "Resolved Strategy Tier: targeted_resume",
             coder_calls[1].kwargs["filtered_content"],
         )
-        self.assertIn(
+        # Local Ollama omits raw .tex exemplars to protect 8K context; Cloud Gemini keeps them
+        self.assertNotIn(
             "Historical Approved Cover Letter Exemplar",
             coder_calls[1].kwargs["filtered_content"],
+        )
+        cloud_bp = self.client.post(
+            "/api/pipeline/blueprint",
+            json={"document_type": "cover_letter", "language": "en", "strategy": "auto",
+                  "role": "Backend Engineer", "company": "Stripe", "country": "Ireland",
+                  "job_description": "Build payment infrastructure.", "provider": "gemini"},
+        )
+        self.assertEqual(cloud_bp.status_code, 200)
+        self.assertIn(
+            "Historical Approved Cover Letter Exemplar",
+            cloud_bp.json()["job_description_used"],
         )
 
     def test_extract_jd_image_endpoint_transcribes_and_validates(self) -> None:

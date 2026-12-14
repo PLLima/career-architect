@@ -20,6 +20,7 @@ from src.api.pipeline_helpers import (
     StreamContext,
     StreamProgress,
     build_compile_response,
+    build_exemplar_for_provider,
     build_health_response,
     build_job_description,
     build_stream_context,
@@ -68,7 +69,6 @@ from src.utils.company_research import (
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.document_corpus import (
     CorpusQuery,
-    build_exemplar_block,
     calibrate_resolution_with_corpus,
 )
 from src.utils.gemini_research import GeminiCompanyResearcher
@@ -391,12 +391,8 @@ class DocumentStudioService:
         strategy_context = format_strategy_context_block(
             resolution, document_type=target_doc
         )
-        exemplar_block = build_exemplar_block(
-            target_doc,
-            active_language,
-            query,
-            corpus,
-            max_chars=500 if active_provider == "ollama" else 1000,
+        exemplar_block = build_exemplar_for_provider(
+            active_provider, target_doc, active_language, query, corpus
         )
         job_description = build_job_description(
             resolved_role,
@@ -414,7 +410,11 @@ class DocumentStudioService:
         )
         shield = self._build_pii_shield(active_provider, sanitized)
         llm_candidate = prepare_llm_candidate_data(
-            sanitized, active_strategy, target_doc
+            sanitized,
+            active_strategy,
+            target_doc,
+            cultural_standard=resolution.cultural_standard,
+            local_budget_jd=enriched_jd if active_provider == "ollama" else None,
         )
 
         reasoner = self._create_reasoner(active_provider, gemini_tier=req.gemini_tier)
@@ -687,7 +687,8 @@ class DocumentStudioService:
             },
         )
         active_provider = Config.resolve_provider(ctx.req.provider)
-        exemplar_block = build_exemplar_block(
+        exemplar_block = build_exemplar_for_provider(
+            active_provider,
             doc_type,
             active_language,
             CorpusQuery(
@@ -698,7 +699,6 @@ class DocumentStudioService:
                 requested_language=ctx.req.language,
             ),
             ctx.corpus,
-            max_chars=500 if active_provider == "ollama" else 1000,
         )
         doc_strategy_sections = [strategy_context]
         if exemplar_block:
@@ -721,7 +721,13 @@ class DocumentStudioService:
 
         shield = ctx.candidate.pii_shield
         llm_candidate = prepare_llm_candidate_data(
-            ctx.candidate.sanitized, active_strategy, doc_type
+            ctx.candidate.sanitized,
+            active_strategy,
+            doc_type,
+            cultural_standard=ctx.resolution.cultural_standard,
+            local_budget_jd=(
+                ctx.req.job_description if active_provider == "ollama" else None
+            ),
         )
         raw_blueprint = models.reasoner.analyze_and_filter(
             job_description=shield.mask_text(doc_jd),

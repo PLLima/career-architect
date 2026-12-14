@@ -57,8 +57,9 @@ _LOCALE_PROFILES: dict[str, _LocaleProfile] = {
         edu_completed="Completed: <Mon> <Year>",
         style_directive=(
             "Write strictly in idiomatic English. Use strong action verbs, US "
-            "number formatting (4,000.00), Title Case skills, and zero AI filler "
-            "(never 'seamlessly', 'successfully', 'robust', 'cutting-edge')."
+            "number formatting (e.g., 4,000+, 50%, 0.18266 — NEVER append .00 to "
+            "whole integers), Title Case skills, and zero AI filler "
+            "(NEVER use 'seamlessly', 'successfully', 'robust', 'cutting-edge', 'leveraging')."
         ),
         github_footnote=(
             r"* Additional projects and full source codes are available on my "
@@ -83,8 +84,10 @@ _LOCALE_PROFILES: dict[str, _LocaleProfile] = {
         style_directive=(
             "Write strictly in native French. Start bullets with strong Action Nouns "
             "(Conception, Développement, Optimisation — never conjugated verbs), "
-            "enforce elision (d'apprentissage), put a non-breaking space (~: / ~;) "
-            "before ':' and ';', lowercase non-proper skills in lists, and use zero AI filler."
+            "enforce elision (d'apprentissage), use French number formatting "
+            "(e.g., 4~000+, 50~%, 0,18266 — NEVER append ,00 to whole integers), "
+            "put a non-breaking space (~: / ~;) before ':' and ';', use French guillemets "
+            "(« ... »), lowercase non-proper skills in lists, and use zero AI filler."
         ),
         github_footnote=(
             r"* Projets complémentaires et codes sources disponibles sur mon "
@@ -109,7 +112,8 @@ _LOCALE_PROFILES: dict[str, _LocaleProfile] = {
         style_directive=(
             "Write strictly in native Brazilian Portuguese. Start bullets with "
             "1st-person past active verbs (Projetei, Desenvolvi, Implementei), "
-            "use Brazilian number formatting (4.000,00), Title Case skills, and zero AI filler."
+            "use Brazilian number formatting (e.g., 4.000+, 50%, 0,18266 — NEVER append "
+            ",00 to whole integers), Title Case skills, and zero AI filler."
         ),
         github_footnote=(
             r"* Projetos adicionais e códigos-fonte completos estão disponíveis no meu "
@@ -206,10 +210,10 @@ def _compact_strategy_brief(
 _CLOUD_LINGUISTIC_RIGOR = (
     "- Linguistic & Stylistic Mastery: Ensure native-level fluency with zero morphological, "
     "lexical, or syntactic errors (no calques, false friends, passive voice, comma splices, "
-    "or hollow filler like 'seamlessly'/'successfully'/'robust'/'cutting-edge'). Enforce "
-    "Action -> Result coherence, grammatical parallelism, trailing periods on bullets, "
-    "native LaTeX quotes (``...'' and `...'), and alphabetical skill/spoken-language sorting "
-    "in the target language.\n"
+    "or hollow filler like 'seamlessly'/'successfully'/'robust'/'cutting-edge'/'leveraging'). "
+    "Enforce Action -> Result coherence, grammatical parallelism, trailing periods on bullets, "
+    "native LaTeX quotes (``...'' and `...'), exact source numbers (NEVER append .00/,00 to "
+    "whole integers), and alphabetical skill/spoken-language sorting in the target language.\n"
 )
 
 
@@ -254,9 +258,9 @@ def get_local_reasoner_prompt(
             f"{rules_brief}\n"
             f"{rigor_block}"
             "- Output clean Markdown with:\n"
-            "  1. **Letter Framing & Recipient Block**: Target role, team/company/city, localized salutation, availability.\n"
+            "  1. **Letter Framing & Recipient Block**: Exact target role, team, real company name and city from Target Context (NEVER write internal archetypes like 'quant_ib'), localized salutation, availability.\n"
             "  2. **Employer Hooks**: 2-3 specific hooks from the job description + `[Why?](#why \"1 concise sentence\")`.\n"
-            "  3. **Paragraph Plan (Paragraphs 1 to 5)**: Core angle, 2-3 verified projects/experiences with exact metrics from the JSON, bold anchor phrases (`**phrase**`), and `[Why?](#why \"1 concise sentence\")` after each heading.\n"
+            "  3. **Paragraph Plan (Paragraphs 1 to 5)**: Core angle, 2-3 verified projects/experiences with exact metrics from the JSON (NEVER add .00 to integers), bold anchor phrases (`**phrase**`), and `[Why?](#why \"1 concise sentence\")` after each heading.\n"
             "- Silently fix typos in `[Candidate Clarifications]` (e.g. '5-6 monghts' -> '5-6 months').\n"
             "- NEVER invent employers, dates, metrics, or skills absent from the JSON.\n\n"
             f"Job Description & Context:\n{job_description}\n\n"
@@ -270,9 +274,10 @@ def get_local_reasoner_prompt(
         "Strategy Rules:\n"
         f"{rules_brief}\n"
         f"{rigor_block}"
-        "- STRICT GROUNDING: Use ONLY facts, dates, URLs, skills, and metrics present in the Candidate JSON. NEVER invent employers, awards, dates, or percentages.\n"
+        "- STRICT GROUNDING: Use ONLY facts, dates, URLs, skills, and metrics present in the Candidate JSON. NEVER invent employers, awards, dates, or percentages, and NEVER append .00/,00 to whole integers.\n"
+        "- ORDERING & SKILLS: Sort Projects, Experience, and Achievements strictly reverse-chronologically (most recent endDate/dateIssued first; 'Present' first). Keep all relevant technical skill subcategories (`Languages`, `Frameworks & Libraries`, `Tools & Environments`, `Core Competencies`) plus `Spoken Languages` on separate labeled lines — NEVER merge all technical skills into one line.\n"
         "- Preserve complete wording, `**bold**` spans, and verified URLs (`institutionUrl`, `companyUrl`, `url`, `link`) verbatim.\n"
-        f"- Dates: Use abbreviated months ({locale.month_abbrs}) with `--` ranges; Education uses ONLY `{locale.edu_expected}` or `{locale.edu_completed}` (NEVER startDate); multi-date achievements use year-only `YYYY & YYYY`.\n"
+        f"- Dates: Use abbreviated months ({locale.month_abbrs}) with `--` ranges; for ongoing Education (`ongoing: true`), ALWAYS pick the earliest approaching milestone between `timeline.courseworkEndDate` and `timeline.endDate` and format as `{locale.edu_expected}` (or `{locale.edu_completed}` if finished; NEVER include `startDate`); multi-date achievements use year-only `YYYY & YYYY`.\n"
         "- Tag every selected project/experience with `[TARGET MATCH]` or `[SECONDARY ENTRY]`.\n"
         "- After each entry title, add a valid hover rationale: `[Why?](#why \"1 concise sentence\")`.\n"
         "- Silently fix any typos in `[Candidate Clarifications]`.\n\n"
@@ -324,10 +329,10 @@ def get_local_coder_prompt(
             f"{wrapper_instruction}\n\n"
             "Body Layout Rules (in exact order):\n"
             f"{rigor_block}"
-            "1. Recipient block: ONLY line 1 (team/hiring manager) in `\\textbf{...}`, followed by company and city in regular weight (`\\\\`), then `\\vspace{3mm}`.\n"
-            "2. Formal localized salutation.\n"
-            "3. Exactly 5 well-paced narrative paragraphs using `\\textbf{...}` on key anchors and `--` en-dashes (never `---`). Use ONLY real facts/metrics from the blueprint.\n"
-            "4. Formal closing salutation, then `\\vspace{1mm}\\includegraphics[height=1.4cm]{Signature.pdf}\\\\` and the candidate's real full name from Verified Candidate Header Metadata (NEVER write placeholders like 'Candidate Name').\n"
+            "1. Recipient block: ONLY line 1 (team/hiring manager) in `\\textbf{...}`, followed by the real company name and city from Target Context in regular weight (`\\\\`), then `\\vspace{3mm}`.\n"
+            "2. Formal localized salutation (use the real company/team name — NEVER print internal archetypes like `quant_ib`).\n"
+            "3. Exactly 5 well-paced narrative paragraphs using `\\textbf{...}` on key anchors and `--` en-dashes (never `---`). Use ONLY real facts/metrics from the blueprint (NEVER append `.00` to integers or use hollow filler like `seamlessly`/`robust`).\n"
+            "4. Formal closing salutation (`Sincerely,` / `Cordialement,` / `Atenciosamente,`), followed by `\\\\[1.5mm]\\includegraphics[height=1.4cm]{Signature.pdf}\\\\` and the candidate's real full name ONCE below the signature (NEVER repeat the candidate name above the signature or write placeholders).\n"
             "5. Convert `**bold**` -> `\\textbf{...}`, `*italic*` -> `\\textit{...}`, escape `&` as `\\&`, `%` as `\\%`, `_` as `\\_`. NEVER print `[Why?]` or markdown fences.\n\n"
             "Output ONLY raw LaTeX body code with no markdown fences or explanations.\n\n"
             f"Blueprint & Context:\n{filtered_content}"
@@ -339,7 +344,7 @@ def get_local_coder_prompt(
         else r"Begin summary paragraph with `\noindent\hspace*{1.2em}`."
     )
     needspace_note = (
-        r"- Prepend `\needspace{8em}` before each `\section{...}` and `\needspace{5em}` before each entry."
+        r"- Prepend `\needspace{10em}` before each `\section{...}` and `\needspace{7em}` before each entry so short entries never split with an orphaned single bullet."
         "\n"
         if strategy == "master_cv"
         else ""
@@ -373,10 +378,11 @@ def get_local_coder_prompt(
         "\n"
         r"  - Nested bullets (Education, Projects, Experience, Volunteering): `\begin{itemize}[leftmargin=0.22in, label=\textbullet, topsep=1pt, partopsep=0pt, itemsep=0.5pt, parsep=0pt] \item ... \end{itemize}`"
         "\n"
-        r"  - Flat list (Skills, Interests ONLY): `\begin{itemize}[leftmargin=0pt, label={}, topsep=1pt, partopsep=0pt, itemsep=0.5pt, parsep=0pt] \item \textbf{Category:} ... \end{itemize}`"
+        r"  - Flat list (Skills, Interests ONLY — keep each subcategory on its own `\item \textbf{Category:} ...` line): `\begin{itemize}[leftmargin=0pt, label={}, topsep=1.5pt, partopsep=0pt, itemsep=1pt, parsep=0pt] \item \textbf{Category:} ... \end{itemize}`"
         "\n"
-        r"  - Achievement line (outside itemize): `\par\vspace{0.6mm}\noindent\href{<link>}{\textcolor{black}{\textbf{Event}}} \textbar{} \textit{Award/Role} \hfill \textcolor{darkgray}{\mbox{Date}}\par`"
+        r"  - Achievement line (outside itemize): `\resumeAchievement{\href{<link>}{\textcolor{black}{\textbf{Event}}} \textbar{} \textit{Award/Role}}{Date}` (omit `\href` if no link; keeps Date flush-right even when long lines wrap)."
         "\n"
+        "- STRICT REVERSE-CHRONOLOGICAL ORDER: Keep Projects, Experience, and Achievements ordered newest-first (`Present` first) exactly as in the blueprint.\n"
         f"{github_note}"
         "- Convert `**bold**` -> `\\textbf{...}`, `*italic*` -> `\\textit{...}`, escape `&` as `\\&`, `%` as `\\%`, `#` as `\\#`, `_` as `\\_`. NEVER double-escape `\\\\&`.\n"
         "- NEVER print `[TARGET MATCH]`, `[SECONDARY ENTRY]`, `[Why?]`, raw `*`, or placeholder names/contacts. Copy ONLY facts from the blueprint.\n\n"

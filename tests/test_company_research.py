@@ -255,6 +255,8 @@ class TestCompanyResearchAndStrategy(unittest.TestCase):
         )
         self.assertIn("Document Type: Cover Letter", cl_block)
         self.assertIn("ANGLO-SAXON FORMAL REGISTER", cl_block)
+        self.assertIn("Quantitative Finance / Investment Banking", cl_block)
+        self.assertNotIn("quant_ib", cl_block)
         self.assertIn("Signature.pdf", cl_block)
         self.assertNotIn("Resolved Strategy Tier: targeted_resume", cl_block)
         self.assertNotIn("Interests section", cl_block)

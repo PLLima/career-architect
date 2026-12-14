@@ -43,7 +43,11 @@ from src.utils.data_sanitizer import (
     compact_professional_data_for_llm,
     sanitize_professional_data,
 )
-from src.utils.document_corpus import HistoricalCorpus
+from src.utils.document_corpus import (
+    CorpusQuery,
+    HistoricalCorpus,
+    build_exemplar_block,
+)
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
 from src.utils.jd_image_extractor import is_tesseract_available
@@ -408,11 +412,31 @@ def prepare_llm_candidate_data(
     sanitized: dict[str, Any],
     strategy: str,
     document_type: DocumentType,
+    *,
+    cultural_standard: str | None = None,
+    local_budget_jd: str | None = None,
 ) -> dict[str, Any]:
     """Return a strategy- and document-type-compacted candidate dict for LLM input."""
     return compact_professional_data_for_llm(
-        sanitized, strategy, document_type=document_type
+        sanitized,
+        strategy,
+        document_type=document_type,
+        cultural_standard=cultural_standard,
+        local_budget_jd=local_budget_jd,
     )
+
+
+def build_exemplar_for_provider(
+    active_provider: str,
+    doc_type: DocumentType,
+    language: ResolvedLanguage,
+    query: CorpusQuery,
+    corpus: HistoricalCorpus,
+) -> str:
+    """Return a historical exemplar block for Cloud runs, or empty for bounded local runs."""
+    if active_provider == "ollama":
+        return ""
+    return build_exemplar_block(doc_type, language, query, corpus, max_chars=1000)
 
 
 def load_historical_corpus(

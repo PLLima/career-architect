@@ -269,6 +269,62 @@ class TestClarificationDetector(unittest.TestCase):
                 ids = [q.id for q in questions]
                 self.assertEqual(ids, ["preferred_start_date", "preferred_duration"])
 
+    def test_edge_profile_structures_december_window_and_direct_company_ties(
+        self,
+    ) -> None:
+        """Verify non-dict profiles, November coursework -> Dec window, and string company ties."""
+        q_none = detect_clarification_questions(
+            role="Researcher",
+            company="AB",
+            country="France",
+            job_description="Build robotics algorithms with flexible start date.",
+            document_type="cover_letter",
+            document_mode="cover_letter",
+            strategy="targeted_resume",
+            professional_data=None,
+        )
+        self.assertTrue(any(q.id == "preferred_start_date" for q in q_none))
+
+        profile_dec = {
+            "education": [
+                "not-a-dict",
+                {"metadata": {"ongoing": False}},
+                {"metadata": {"ongoing": True}, "timeline": "bad"},
+                {
+                    "metadata": {"ongoing": True},
+                    "timeline": {"courseworkEndDate": "2027-11"},
+                },
+            ],
+            "experiences": ["bad", {"company": "Safran Electronics"}],
+            "volunteering": "not-a-list",
+        }
+        q_dec = detect_clarification_questions(
+            role="Robotics Intern",
+            company="Safran",
+            country="France",
+            job_description="Flexible start date for 6-month internship.",
+            document_type="cover_letter",
+            document_mode="cover_letter",
+            strategy="targeted_resume",
+            professional_data=profile_dec,
+        )
+        by_id = {q.id: q for q in q_dec}
+        self.assertEqual(by_id["preferred_start_date"].suggested_default, "Dec 2027")
+        self.assertNotIn("company_connection", by_id)
+
+        q_bad_edu = detect_clarification_questions(
+            role="Intern",
+            company="NewCo",
+            country="France",
+            job_description="Flexible start date.",
+            document_type="resume",
+            strategy="targeted_resume",
+            professional_data={"education": "none"},
+        )
+        self.assertEqual(
+            {q.id: q for q in q_bad_edu}["preferred_start_date"].suggested_default, ""
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

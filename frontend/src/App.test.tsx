@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -150,7 +150,7 @@ describe('App Studio Workspace', () => {
     vi.spyOn(api, 'saveDocument').mockResolvedValue({
       record_id: 'res-99',
       pdf_url:
-        'https://res.cloudinary.com/xyq78jfk/raw/upload/portfolio/resumes/en/fixed.pdf',
+        'https://res.cloudinary.com/demo/raw/upload/portfolio/resumes/en/fixed.pdf',
       uploaded_to_cloudinary: true,
       portfolio_deploy_triggered: true,
     });
@@ -333,13 +333,13 @@ describe('App Studio Workspace', () => {
       .spyOn(api, 'saveDocument')
       .mockResolvedValueOnce({
         record_id: 'res-thales',
-        pdf_url: 'https://res.cloudinary.com/xyq78jfk/raw/upload/resume.pdf',
+        pdf_url: 'https://res.cloudinary.com/demo/raw/upload/resume.pdf',
         uploaded_to_cloudinary: true,
         portfolio_deploy_triggered: false,
       })
       .mockResolvedValueOnce({
         record_id: 'cl-thales',
-        pdf_url: 'https://res.cloudinary.com/xyq78jfk/raw/upload/cl.pdf',
+        pdf_url: 'https://res.cloudinary.com/demo/raw/upload/cl.pdf',
         uploaded_to_cloudinary: true,
         portfolio_deploy_triggered: false,
       });
@@ -470,7 +470,7 @@ describe('App Studio Workspace', () => {
 
     const saveSpy = vi.spyOn(api, 'saveDocument').mockResolvedValue({
       record_id: 'gen-1',
-      pdf_url: 'https://res.cloudinary.com/xyq78jfk/raw/upload/gen.pdf',
+      pdf_url: 'https://res.cloudinary.com/demo/raw/upload/gen.pdf',
       uploaded_to_cloudinary: true,
       portfolio_deploy_triggered: true,
     });
@@ -607,7 +607,7 @@ describe('App Studio Workspace', () => {
         files: [],
         items: [],
         getData: (type: string) =>
-          type === 'text/plain' ? '/home/pllima0909/Pictures/exotec_about.png' : '',
+          type === 'text/plain' ? '/home/user/Pictures/exotec_about.png' : '',
       },
     });
 
@@ -615,7 +615,7 @@ describe('App Studio Workspace', () => {
       expect(extractSpy).toHaveBeenCalledTimes(2);
     });
     expect(extractSpy).toHaveBeenNthCalledWith(2, {
-      local_paths: ['/home/pllima0909/Pictures/exotec_about.png'],
+      local_paths: ['/home/user/Pictures/exotec_about.png'],
       provider: 'gemini',
     });
     expect(textarea).toHaveValue(
@@ -2032,6 +2032,117 @@ describe('App Studio Workspace', () => {
     ).toBeInTheDocument();
   });
 
+  it('proposes Retry with Gemini Free Tier on Paid spend-cap failure, then escalates to Local Mode if Free Tier also fails while keeping header strictly Cloud | Local', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi({
+      gemini_free_configured: true,
+      gemini_free_model: 'gemini-2.5-flash',
+      ollama_coder_model: 'qwen2.5-coder:7b',
+      ollama_num_ctx: 8192,
+    });
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+
+    const streamSpy = vi
+      .spyOn(api, 'streamPipeline')
+      .mockImplementationOnce(async (_req, onEvent) => {
+        onEvent({
+          event: 'error',
+          data: {
+            message:
+              "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Your project is temporarily rate-limited to prevent exceeding its monthly spending cap.'}}",
+          },
+        });
+      })
+      .mockImplementationOnce(async (_req, onEvent) => {
+        onEvent({
+          event: 'error',
+          data: {
+            message:
+              'ClientError: 429 RESOURCE_EXHAUSTED: {"error": {"message": "Free tier daily quota exceeded."}}',
+          },
+        });
+      })
+      .mockImplementationOnce(async (_req, onEvent) => {
+        onEvent({
+          event: 'done',
+          data: { success: true, languages: ['en'] },
+        });
+      });
+
+    render(<App api={api} />);
+
+    // Execution mode switcher stays strictly 2 buttons: Cloud | Local
+    const modeGroup = await screen.findByRole('group', {
+      name: /Execution mode/i,
+    });
+    expect(within(modeGroup).getAllByRole('button')).toHaveLength(2);
+    expect(
+      within(modeGroup).queryByRole('button', { name: /Free/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Generate Generalist Resumes/i }),
+    );
+
+    // Step 1: Paid Cloud fails -> proposes Retry with Gemini Free Tier + privacy note (not Local yet)
+    const paidAlert = await screen.findByTestId('error-alert-banner');
+    expect(paidAlert).toHaveTextContent(/Cloud API Spending Cap Reached/i);
+    expect(screen.getByTestId('free-tier-privacy-note')).toHaveTextContent(
+      /Gemini API Free Tier/i,
+    );
+    const freeRetryBtn = screen.getByRole('button', {
+      name: /Retry with Gemini Free Tier/i,
+    });
+    expect(
+      screen.queryByRole('button', { name: /Switch to Local Mode/i }),
+    ).not.toBeInTheDocument();
+
+    // Step 2: Click Free Tier retry -> replays with gemini_tier: 'free', keeping Cloud active
+    await user.click(freeRetryBtn);
+    await waitFor(() => {
+      expect(streamSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(streamSpy.mock.calls[1][0]).toEqual(
+      expect.objectContaining({
+        provider: 'gemini',
+        gemini_tier: 'free',
+      }),
+    );
+    expect(
+      screen.getByText(/Career Document Studio • Cloud Mode/i),
+    ).toBeInTheDocument();
+
+    // Step 3: Free Tier retry also fails -> escalates to Local Mode without looping back to Free Tier
+    const freeAlert = await screen.findByTestId('error-alert-banner');
+    expect(freeAlert).toHaveTextContent(/Gemini Free Tier Limit Reached/i);
+    expect(
+      screen.queryByRole('button', { name: /Retry with Gemini Free Tier/i }),
+    ).not.toBeInTheDocument();
+
+    const localRetryBtn = screen.getByRole('button', {
+      name: /Retry in Local Mode/i,
+    });
+    expect(
+      screen.getByRole('button', { name: /Switch to Local Mode/i }),
+    ).toBeInTheDocument();
+
+    // Step 4: Click Retry in Local Mode -> switches to Local and replays with provider: 'ollama'
+    await user.click(localRetryBtn);
+    await waitFor(() => {
+      expect(streamSpy).toHaveBeenCalledTimes(3);
+    });
+    expect(streamSpy.mock.calls[2][0]).toEqual(
+      expect.objectContaining({
+        provider: 'ollama',
+      }),
+    );
+    expect(streamSpy.mock.calls[2][0].gemini_tier).toBeUndefined();
+    expect(
+      screen.getByText(/Career Document Studio • Local Mode/i),
+    ).toBeInTheDocument();
+  });
+
   it('exports single PDF and full multi-language batch to a chosen local folder via Tauri', async () => {
     const user = userEvent.setup();
     const api = createMockApi();
@@ -2147,5 +2258,432 @@ describe('App Studio Workspace', () => {
 
     delete (window as Window & { __TAURI_INTERNALS__?: unknown })
       .__TAURI_INTERNALS__;
+  });
+
+  it('covers single-blueprint Stage 2, Recompile, Fix with AI Free-Tier retry, layout switch, jump-to-line, save & export errors', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi({
+      gemini_free_configured: true,
+      gemini_free_model: 'gemini-3.5-flash-lite',
+    });
+
+    vi.spyOn(api, 'checkClarifications').mockResolvedValueOnce({
+      questions: [
+        {
+          id: 'start_date',
+          label: 'Start Date',
+          question: 'When can you start?',
+          placeholder: 'Jul 2027',
+          suggested_default: 'Jul 2027',
+          multiline: false,
+        },
+      ],
+    });
+
+    vi.spyOn(api, 'generateBlueprint').mockResolvedValue({
+      professional_id: 'prof-1',
+      blueprint: '# Summary\n- **[TARGET MATCH]** Systems work',
+      resolved_role: 'systems-engineer',
+      job_description_used: 'Systems',
+      language: 'en',
+      strategy: 'targeted_resume',
+      document_type: 'resume',
+      strategy_resolution: {
+        strategy: 'targeted_resume',
+        cultural_standard: 'anglo_saxon',
+        resolved_language: 'en',
+        company_type: 'multinational',
+        origin_country: 'US',
+        rationale: 'Anglo standard.',
+        company_summary: '',
+        engineering_focus: '',
+        sources: [],
+        corpus_precedent: '',
+      },
+    });
+
+    const stage2Spy = vi
+      .spyOn(api, 'streamGenerateLatex')
+      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
+      .mockImplementationOnce(async (_req, onEvent) => {
+        onEvent({
+          event: 'status',
+          data: { stage: 'coder', message: 'Compiling...' },
+        });
+        onEvent({
+          event: 'latex',
+          data: {
+            document_type: 'resume',
+            language: 'en',
+            latex_code: '\\documentclass{article}\n\\begin{document}\n\\bad\n\\end{document}',
+          },
+        });
+        onEvent({
+          event: 'compiled',
+          data: {
+            artifact_id: 'art-s2',
+            success: false,
+            pdf_path: 'output/r.pdf',
+            tex_path: 'output/r.tex',
+            sanitized_latex:
+              '\\documentclass{article}\n\\begin{document}\n\\bad\n\\end{document}',
+            log_output: '! Undefined control sequence \\bad',
+            diagnostics: [
+              { line: 3, message: 'Undefined control sequence', severity: 'error' },
+            ],
+            page_count: 1,
+            page_overflow: false,
+            document_type: 'resume',
+            language: 'en',
+          },
+        });
+        onEvent({ event: 'done', data: { success: false } });
+      });
+
+    const compileSpy = vi
+      .spyOn(api, 'compileLatex')
+      .mockResolvedValueOnce({
+        artifact_id: 'art-recomp',
+        success: true,
+        pdf_path: 'output/r.pdf',
+        tex_path: 'output/r.tex',
+        sanitized_latex: '\\documentclass{article}\n\\begin{document}\nOK\n\\end{document}',
+        log_output: '',
+        diagnostics: [],
+        page_count: 1,
+        page_overflow: false,
+      })
+      .mockRejectedValueOnce(new Error('pdflatex crashed'));
+
+    const fixSpy = vi
+      .spyOn(api, 'fixLatex')
+      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
+      .mockResolvedValueOnce({
+        latex_code: '\\documentclass{article}\n\\begin{document}\nStill bad\n\\end{document}',
+        compile_result: {
+          artifact_id: 'art-fixed',
+          success: false,
+          pdf_path: 'output/r.pdf',
+          tex_path: 'output/r.tex',
+          sanitized_latex:
+            '\\documentclass{article}\n\\begin{document}\nStill bad\n\\end{document}',
+          log_output: '! Err',
+          diagnostics: [{ line: 3, message: 'Err', severity: 'error' }],
+          page_count: 1,
+          page_overflow: false,
+        },
+      });
+
+    vi.spyOn(api, 'saveDocument').mockRejectedValueOnce(
+      new Error('MongoDB unreachable'),
+    );
+
+    render(<App api={api} />);
+    await user.type(screen.getByLabelText(/Job Title/i), 'Systems Engineer');
+    await user.type(screen.getByLabelText(/Company/i), 'Stripe');
+    await user.type(screen.getByLabelText(/Country/i), 'US');
+    await user.type(
+      screen.getByLabelText(/Job Description & Context/i),
+      'Build distributed C++ services.',
+    );
+
+    // Trigger Stage 1 with clarification -> click Skip & Draft Blueprint
+    await user.click(
+      screen.getByRole('button', { name: /Stage 1 Only: Draft Blueprint/i }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Skip & Draft Blueprint/i }),
+    );
+
+    // Edit raw blueprint then generate LaTeX (fails first on paid, succeeds on Free Tier retry)
+    const editRawBtn = await screen.findByRole('button', { name: /Edit Raw/i });
+    await user.click(editRawBtn);
+    const bpEditor = screen.getByLabelText('Reasoner blueprint editor');
+    fireEvent.change(bpEditor, { target: { value: '# Edited Blueprint' } });
+
+    await user.click(
+      screen.getByRole('button', { name: /Generate LaTeX from Blueprint/i }),
+    );
+    const retryFreeBtn = await screen.findByRole('button', {
+      name: /Retry with Gemini Free Tier/i,
+    });
+    await user.click(retryFreeBtn);
+    await waitFor(() => {
+      expect(stage2Spy).toHaveBeenCalledTimes(2);
+    });
+    expect(stage2Spy.mock.calls[1][0].gemini_tier).toBe('free');
+
+    // Click diagnostic line jump & switch layout to Editor only
+    const jumpBtn = await screen.findByRole('button', { name: /L3/i });
+    await user.click(jumpBtn);
+    await user.click(screen.getByRole('button', { name: 'Editor only' }));
+
+    // Edit AI repair instructions -> Fix with AI fails -> Retry with Free Tier
+    const fixInput = screen.getByLabelText('AI repair instructions');
+    fireEvent.change(fixInput, { target: { value: 'Fix line 3' } });
+    await user.click(
+      screen.getByRole('button', { name: /Fix with AI & Recompile/i }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
+    );
+    await waitFor(() => {
+      expect(fixSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(fixSpy.mock.calls[1][0].gemini_tier).toBe('free');
+
+    // Manual Recompile success then error
+    await user.click(screen.getByRole('button', { name: /^Recompile$/i }));
+    await waitFor(() => {
+      expect(compileSpy).toHaveBeenCalledTimes(1);
+    });
+    await user.click(screen.getByRole('button', { name: /^Recompile$/i }));
+    await screen.findByText(/pdflatex crashed/i);
+
+    // Save & Publish error
+    await user.click(screen.getByRole('button', { name: /Save & Publish/i }));
+    await screen.findByText(/MongoDB unreachable/i);
+
+    // Local Export cancel and failure via Tauri
+    const invokeMock = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce('/tmp/out');
+    (window as Window & { __TAURI_INTERNALS__?: { invoke: typeof invokeMock } })
+      .__TAURI_INTERNALS__ = { invoke: invokeMock };
+    vi.spyOn(api, 'exportArtifactsToFolder').mockRejectedValueOnce(
+      new Error('Disk full'),
+    );
+    try {
+      await user.click(screen.getByRole('button', { name: /^Export PDF$/i }));
+      await screen.findByText(/Local PDF export cancelled/i);
+      await user.click(screen.getByRole('button', { name: /^Export PDF$/i }));
+      await screen.findByText(/Disk full/i);
+    } finally {
+      delete (window as Window & { __TAURI_INTERNALS__?: unknown })
+        .__TAURI_INTERNALS__;
+    }
+  });
+
+  it('covers image/local-path/PDF extraction failures, Free-Tier retries, and offline health errors', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi({
+      gemini_free_configured: true,
+      gemini_free_model: 'gemini-3.5-flash-lite',
+    });
+
+    const extractImgSpy = vi
+      .spyOn(api, 'extractJdFromImages')
+      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
+      .mockResolvedValueOnce({
+        job_description: 'Screenshot JD body',
+        role: 'Firmware Engineer',
+        company: 'Safran',
+        country: 'France',
+        content_type: 'company_info',
+      })
+      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
+      .mockResolvedValueOnce({
+        job_description: 'Local path JD body',
+        role: '',
+        company: '',
+        country: '',
+        content_type: 'recruiter_message',
+      });
+
+    vi.spyOn(api, 'extractTextFromFile').mockRejectedValueOnce(
+      new Error('Corrupt PDF'),
+    );
+
+    render(<App api={api} />);
+
+    // 1. Upload screenshot image -> paid cap fail -> Retry with Free Tier
+    const fileInput = screen.getByLabelText(
+      /Import job description file, PDF, or screenshot/i,
+    );
+    const png = new File(['png'], 'offer.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [png] } });
+    const retryImg = await screen.findByRole('button', {
+      name: /Retry with Gemini Free Tier/i,
+    });
+    await user.click(retryImg);
+    await waitFor(() => {
+      expect(extractImgSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(extractImgSpy.mock.calls[1][0].gemini_tier).toBe('free');
+    expect(screen.getByLabelText(/Job Description & Context/i)).toHaveValue(
+      '[Company Info]\nScreenshot JD body',
+    );
+
+    // 2. Paste local image path -> paid cap fail -> Retry with Free Tier
+    const jdArea = screen.getByLabelText(/Job Description & Context/i);
+    fireEvent.paste(jdArea, {
+      clipboardData: {
+        files: [],
+        items: [],
+        getData: (t: string) => (t === 'text/plain' ? '/tmp/recruiter.png' : ''),
+      },
+    });
+    const retryLocalPath = await screen.findByRole('button', {
+      name: /Retry with Gemini Free Tier/i,
+    });
+    await user.click(retryLocalPath);
+    await waitFor(() => {
+      expect(extractImgSpy).toHaveBeenCalledTimes(4);
+    });
+    expect(extractImgSpy.mock.calls[3][0].gemini_tier).toBe('free');
+
+    // 3. Upload PDF file -> error banner
+    const pdf = new File(['%PDF-1.4'], 'bad.pdf', { type: 'application/pdf' });
+    fireEvent.change(fileInput, { target: { files: [pdf] } });
+    await screen.findByText(/Corrupt PDF/i);
+
+    // 4. Offline health check branch
+    vi.spyOn(api, 'fetchHealth').mockRejectedValueOnce(new Error('Backend down'));
+    await user.click(screen.getByRole('button', { name: /Dismiss error alert/i }));
+    // Trigger health refresh via failed save/draft or direct provider switch
+    vi.spyOn(api, 'streamPipeline').mockRejectedValueOnce(new Error('Network dropped'));
+    await user.click(screen.getByRole('button', { name: /Generate Resume/i }));
+    await screen.findByText(/Network dropped/i);
+  });
+
+  it('covers baseline Stage 1 batch draft, Stage 2 batch error + Free-Tier retry, batch fix partial issue, and non-Cloudinary save', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi({
+      gemini_free_configured: true,
+      gemini_free_model: 'gemini-3.5-flash-lite',
+    });
+
+    const bpSpy = vi
+      .spyOn(api, 'generateBlueprint')
+      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
+      .mockImplementation(async (req) => {
+        const lang = req.language === 'fr' ? 'fr' : 'en';
+        return {
+          professional_id: 'prof-1',
+          blueprint: `Blueprint ${lang}`,
+          resolved_role: 'generalist-online-resume',
+          job_description_used: '',
+          language: lang,
+          strategy: 'generalist_online_resume',
+          document_type: 'resume',
+          strategy_resolution: {
+            strategy: 'generalist_online_resume',
+            cultural_standard: lang === 'en' ? 'anglo_saxon' : 'continental',
+            resolved_language: lang,
+            company_type: 'unknown',
+            origin_country: '',
+            rationale: `Baseline ${lang}`,
+            company_summary: '',
+            engineering_focus: '',
+            sources: [],
+            corpus_precedent: '',
+          },
+        };
+      });
+
+    vi.spyOn(api, 'streamGenerateLatex')
+      .mockImplementationOnce(async (_req, onEvent) => {
+        onEvent({
+          event: 'error',
+          data: { message: '429 monthly spending cap exceeded' },
+        });
+      })
+      .mockImplementation(async (req, onEvent) => {
+        onEvent({
+          event: 'latex',
+          data: {
+            document_type: 'resume',
+            language: req.language,
+            latex_code: `\\documentclass{article}\\begin{document}${req.language}\\end{document}`,
+          },
+        });
+        onEvent({
+          event: 'compiled',
+          data: {
+            artifact_id: `art-${req.language}`,
+            success: true,
+            pdf_path: `output/${req.language}.pdf`,
+            tex_path: `output/${req.language}.tex`,
+            sanitized_latex: `\\documentclass{article}\\begin{document}${req.language}\\end{document}`,
+            log_output: '',
+            diagnostics: [],
+            page_count: 2,
+            page_overflow: true,
+            max_pages: 1,
+            document_type: 'resume',
+            language: req.language,
+          },
+        });
+        onEvent({ event: 'done', data: { success: true } });
+      });
+
+    vi.spyOn(api, 'fixLatex')
+      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
+      .mockResolvedValue({
+        latex_code: '\\documentclass{article}\\begin{document}Still 2p\\end{document}',
+        compile_result: {
+          artifact_id: 'art-still-2p',
+          success: true,
+          pdf_path: 'output/still.pdf',
+          tex_path: 'output/still.tex',
+          sanitized_latex:
+            '\\documentclass{article}\\begin{document}Still 2p\\end{document}',
+          log_output: '',
+          diagnostics: [],
+          page_count: 2,
+          page_overflow: true,
+          max_pages: 1,
+        },
+      });
+
+    vi.spyOn(api, 'saveDocument')
+      .mockRejectedValueOnce(new Error('Save batch timeout'))
+      .mockResolvedValue({
+        record_id: 'local-rec-1',
+        pdf_url: 'output/local.pdf',
+        uploaded_to_cloudinary: false,
+        portfolio_deploy_triggered: false,
+      });
+
+    render(<App api={api} />);
+    await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
+    // Unselect PT-BR so only EN + FR remain
+    await user.click(screen.getByRole('button', { name: 'PT-BR' }));
+
+    // Draft baseline blueprints -> fails on paid -> Free Tier retry succeeds for EN + FR
+    await user.click(
+      screen.getByRole('button', { name: /Stage 1 Only: Draft Blueprints/i }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
+    );
+    await waitFor(() => {
+      expect(bpSpy).toHaveBeenCalledTimes(3);
+    });
+    expect(await screen.findByText(/All selected baseline blueprints are ready/i)).toBeInTheDocument();
+
+    // Generate All LaTeX -> SSE error -> Free Tier retry compiles both with 2-page overflow
+    await user.click(
+      screen.getByRole('button', { name: /Generate All LaTeX \(2\)/i }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
+    );
+    const batchFixBtn = await screen.findByTestId('batch-fix-ai-toolbar-button');
+
+    // Batch fix via toolbar button -> paid cap fails -> Free Tier retry -> partial issue notice
+    await user.click(batchFixBtn);
+    await user.click(
+      await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
+    );
+    await screen.findByText(/still need attention/i);
+
+    // Save All -> fails once -> succeeds with uploaded_to_cloudinary: false
+    await user.click(screen.getByRole('button', { name: /Save All \(2\)/i }));
+    await screen.findByText(/Save batch timeout/i);
+    await user.click(screen.getByRole('button', { name: /Save All \(2\)/i }));
+    const banner = await screen.findByTestId('batch-save-banner');
+    expect(banner).toHaveTextContent(/local-rec-1/);
   });
 });

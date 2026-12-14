@@ -101,4 +101,88 @@ describe('localExport utilities', () => {
       labels: ['Resume'],
     });
   });
+
+  it('supports browser showDirectoryPicker flow, cancel/error paths, and edge guards', async () => {
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+
+    // Empty items list returns null immediately
+    expect(
+      await exportArtifactsLocally({ items: [], api, title: 'Save' }),
+    ).toBeNull();
+
+    // Non-Tauri openLocalFolderViaTauri & empty path return false; invoke error returns false
+    expect(await openLocalFolderViaTauri('/tmp')).toBe(false);
+    (window as MockWindow).__TAURI_INTERNALS__ = {
+      invoke: vi.fn().mockRejectedValue(new Error('open failed')),
+    };
+    expect(await openLocalFolderViaTauri('   ')).toBe(false);
+    expect(await openLocalFolderViaTauri('/tmp')).toBe(false);
+    delete (window as MockWindow).__TAURI_INTERNALS__;
+
+    // extractPdfFilename blank label fallback -> document.pdf
+    expect(extractPdfFilename('invalid.txt', '!!!')).toBe('document.pdf');
+
+    // showDirectoryPicker AbortError (DOMException and plain Error) returns null
+    const abortDom = new DOMException('cancelled', 'AbortError');
+    const abortErr = new Error('cancelled');
+    abortErr.name = 'AbortError';
+    const permErr = new Error('permission denied');
+
+    const writeMock = vi.fn().mockResolvedValue(undefined);
+    const closeMock = vi.fn().mockResolvedValue(undefined);
+    const dirHandle = {
+      name: 'Applications',
+      getFileHandle: vi.fn().mockResolvedValue({
+        createWritable: vi.fn().mockResolvedValue({
+          write: writeMock,
+          close: closeMock,
+        }),
+      }),
+    };
+
+    const pickerMock = vi
+      .fn()
+      .mockRejectedValueOnce(abortDom)
+      .mockRejectedValueOnce(abortErr)
+      .mockRejectedValueOnce(permErr)
+      .mockResolvedValueOnce(dirHandle)
+      .mockResolvedValueOnce(dirHandle);
+    (window as MockWindow).showDirectoryPicker = pickerMock;
+
+    const items = [{ artifactId: 'art-1', filename: 'resume.pdf', label: 'Resume' }];
+    expect(await exportArtifactsLocally({ items, api, title: 'Save' })).toBeNull();
+    expect(await exportArtifactsLocally({ items, api, title: 'Save' })).toBeNull();
+    await expect(
+      exportArtifactsLocally({ items, api, title: 'Save' }),
+    ).rejects.toThrow('permission denied');
+
+    // Happy path writing PDF blob to chosen directory
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValueOnce(
+        new Response(new Blob(['%PDF-1.4']), { status: 200 }),
+      ),
+    );
+    const folderResult = await exportArtifactsLocally({ items, api, title: 'Save' });
+    expect(folderResult).toEqual({
+      mode: 'browser_folder',
+      destinationDir: 'Applications',
+      savedFiles: ['resume.pdf'],
+      count: 1,
+      labels: ['Resume'],
+    });
+    expect(writeMock).toHaveBeenCalledTimes(1);
+    expect(closeMock).toHaveBeenCalledTimes(1);
+
+    // Non-OK PDF fetch raises descriptive error
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('', { status: 404 })),
+    );
+    await expect(
+      exportArtifactsLocally({ items, api, title: 'Save' }),
+    ).rejects.toThrow(/Unable to fetch resume\.pdf \(HTTP 404\)/);
+
+    vi.unstubAllGlobals();
+  });
 });

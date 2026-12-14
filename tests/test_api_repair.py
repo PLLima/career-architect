@@ -7,11 +7,17 @@ import shutil
 import tempfile
 import unittest
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
 from src.api.app import create_app
+from src.api.pipeline_helpers import (
+    format_verified_header_block,
+    resolve_photo_for_document,
+    resolve_photo_for_standard,
+    stream_with_keepalive,
+)
 from src.api.service import DocumentStudioService
 from src.utils.company_research import CompanyProfile, StrategyResolution
 from src.utils.pdf_compiler import PDFCompiler
@@ -221,6 +227,161 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
         self.assertFalse(compiled_payload["page_overflow"])
         self.assertEqual(compiled_payload["auto_repair_attempts"], 0)
         self.mock_coder.fix_latex.assert_not_called()
+
+    def test_auto_repair_handles_coder_exception_and_combined_error_branches(self) -> None:
+        """Verify auto-repair breaks cleanly on coder errors and helper edge cases."""
+        # Broken LaTeX -> coder.fix_latex raises -> graceful stop without crashing stream
+        self.mock_coder.generate_latex.return_value = (
+            "\\documentclass{article}\n\\begin{document}\n\\badcmd\n\\end{document}\n"
+        )
+        self.mock_coder.fix_latex.side_effect = RuntimeError("LLM offline")
+        events = self._post_resume_stream(
+            role="Engineer",
+            country="France",
+            job_description="C++ backend.",
+        )
+        compiled = dict(events)["compiled"]
+        self.assertFalse(compiled["success"])
+
+        # Pipeline helpers edge checks: non-dict verified header, stream_with_keepalive exception,
+        # combined compile error + overflow status text
+        self.assertEqual(
+            format_verified_header_block(None, "targeted_resume", "en"), ""
+        )
+        self.assertEqual(
+            resolve_photo_for_standard("resume", "continental", "Custom.jpg"),
+            "Custom.jpg",
+        )
+        anglo_res = StrategyResolution(
+            strategy="targeted_resume",
+            cultural_standard="anglo_saxon",
+            resolved_language="en",
+            rationale="test",
+            company_profile=CompanyProfile(),
+        )
+        self.assertEqual(
+            resolve_photo_for_document("resume", anglo_res, "Custom.jpg"),
+            "Custom.jpg",
+        )
+        self.assertIn(
+            "NONE", resolve_photo_for_document("resume", anglo_res, None) or ""
+        )
+
+        def _failing_gen():
+            yield "event: status\ndata: {}\n\n"
+            raise RuntimeError("stream boom")
+
+        chunks = list(stream_with_keepalive(_failing_gen(), heartbeat_seconds=0.5))
+        self.assertTrue(any("stream boom" in c for c in chunks))
+
+    def test_api_error_routes_and_service_fallback_branches(self) -> None:
+        """Verify HTTP 400/404/500 route guards, missing profiles, and DB fallbacks."""
+        self.mock_db.get_professional_data.return_value = None
+        resp_404 = self.client.post(
+            "/api/pipeline/blueprint",
+            json={"role": "Engineer", "company": "Acme", "country": "France"},
+        )
+        self.assertEqual(resp_404.status_code, 404)
+
+        resp_stream_missing = self.client.post(
+            "/api/pipeline/stream",
+            json={"role": "Engineer", "company": "Acme", "country": "France"},
+        )
+        self.assertIn("No professional data found", resp_stream_missing.text)
+
+        self.mock_coder.generate_latex.side_effect = ValueError("bad provider")
+        resp_400_latex = self.client.post(
+            "/api/pipeline/latex",
+            json={"blueprint": "BP", "document_type": "resume", "language": "en"},
+        )
+        self.assertEqual(resp_400_latex.status_code, 400)
+
+        self.mock_coder.fix_latex.side_effect = ValueError("bad fix")
+        resp_400_fix = self.client.post(
+            "/api/latex/fix",
+            json={
+                "latex_code": r"\documentclass{article}\begin{document}x\end{document}",
+                "error_feedback": "err",
+            },
+        )
+        self.assertEqual(resp_400_fix.status_code, 400)
+        self.mock_coder.fix_latex.side_effect = None
+        self.mock_coder.generate_latex.side_effect = None
+
+        resp_save_404 = self.client.post(
+            "/api/documents/save",
+            json={
+                "artifact_id": "nonexistent",
+                "document_type": "resume",
+                "language": "en",
+                "strategy": "targeted_resume",
+                "role": "Engineer",
+                "company": "Acme",
+                "country": "France",
+                "blueprint": "BP",
+                "latex_code": "TEX",
+            },
+        )
+        self.assertEqual(resp_save_404.status_code, 404)
+
+        compile_res = self.client.post(
+            "/api/latex/compile",
+            json={
+                "latex_code": r"\documentclass{article}\begin{document}Hi\end{document}",
+                "document_type": "resume",
+                "language": "en",
+            },
+        ).json()
+        with patch(
+            "src.api.app.export_pdf_paths_to_directory",
+            side_effect=OSError("disk full"),
+        ):
+            resp_exp_500 = self.client.post(
+                "/api/artifacts/export-local",
+                json={
+                    "artifact_ids": [compile_res["artifact_id"]],
+                    "destination_dir": self.temp_dir,
+                },
+            )
+        self.assertEqual(resp_exp_500.status_code, 500)
+
+        self.mock_db.get_professional_data.side_effect = RuntimeError("db crashed")
+        self.assertIsNone(self.service.get_professional_snapshot())
+        resp_stream_err = self.client.post(
+            "/api/pipeline/stream",
+            json={
+                "role": "Engineer",
+                "company": "Acme",
+                "country": "France",
+                "strategy": "networking_resume",
+                "event_name": "Forum CentraleSupélec",
+            },
+        )
+        self.assertIn("db crashed", resp_stream_err.text)
+
+        mock_ext = MagicMock()
+        mock_ext.extract_from_inputs.return_value = MagicMock(
+            job_description="Extracted",
+            role="Engineer",
+            company="Acme",
+            country="France",
+            content_type="job_posting",
+        )
+        alt_service = DocumentStudioService(
+            db_factory=lambda: self.mock_db,
+            reasoner_factory=lambda: self.mock_reasoner,
+            coder_factory=lambda: self.mock_coder,
+            jd_image_extractor=mock_ext,
+        )
+        alt_client = TestClient(create_app(service=alt_service))
+        resp_img = alt_client.post(
+            "/api/jd/extract-image",
+            json={"images": ["abc"], "provider": "gemini", "gemini_tier": "free"},
+        )
+        self.assertEqual(resp_img.status_code, 200)
+        self.assertEqual(
+            mock_ext.extract_from_inputs.call_args.kwargs["gemini_tier"], "free"
+        )
 
 
 if __name__ == "__main__":

@@ -239,6 +239,84 @@ class TestDocumentCorpusAdvisor(unittest.TestCase):
         uk_preserved = calibrate_resolution_with_corpus(mismatched, uk_query, corpus)
         self.assertEqual(uk_preserved.cultural_standard, "anglo_saxon")
 
+    def test_document_corpus_edge_branches_and_country_fallback_precedents(
+        self,
+    ) -> None:
+        """Verify defensive guards for non-dict metadata, short/empty LaTeX, and country matches."""
+        self.assertIsNone(detect_latex_standard(r"\documentclass{article} no begin doc"))
+        self.assertEqual(extract_latex_body_excerpt("   "), "")
+
+        baseline_doc = {
+            "metadata": {"templateUsed": "master_cv", "targetLanguage": "en"},
+            "finalOutput": {"rawLatexCode": _ANGLO_LATEX},
+        }
+        malformed_doc = {
+            "metadata": "not-a-dict",
+            "finalOutput": "not-a-dict",
+        }
+        short_doc = {
+            "metadata": {
+                "targetCompany": "OtherCo",
+                "targetCountry": "Germany",
+                "targetRole": "Embedded Systems Engineer",
+                "targetLanguage": 123,
+            },
+            "finalOutput": {
+                "rawLatexCode": (
+                    r"\documentclass{article}\begin{document}Hi\end{document}"
+                )
+            },
+        }
+        country_doc = {
+            "metadata": {
+                "targetCompany": "Bosch",
+                "targetCountry": "Germany",
+                "targetRole": "Embedded Systems Engineer",
+                "targetLanguage": "en",
+            },
+            "finalOutput": {
+                "rawLatexCode": (
+                    f"{_ANGLO_LATEX}\n% extra\n"
+                    f"{'Distributed C++ telemetry pipelines. ' * 4}"
+                )
+            },
+        }
+        corpus = HistoricalCorpus(
+            resumes=(baseline_doc, malformed_doc, short_doc, country_doc)
+        )
+        base_res = StrategyResolution(
+            strategy="targeted_resume",
+            cultural_standard="continental",
+            resolved_language="en",
+            rationale="Initial heuristic.",
+            company_profile=CompanyProfile(company_type="unknown"),
+        )
+        query = CorpusQuery(
+            company="Unknown-Company",
+            role="Embedded Engineer",
+            country="Germany",
+            job_description="C++ embedded firmware role.",
+        )
+        calibrated = calibrate_resolution_with_corpus(base_res, query, corpus)
+        self.assertIn("similar germany roles", calibrated.corpus_precedent.lower())
+
+        # Placeholder country/company yields no precedent match
+        empty_match = calibrate_resolution_with_corpus(
+            base_res,
+            CorpusQuery(company="none", role="Engineer", country="none", job_description=""),
+            corpus,
+        )
+        self.assertEqual(empty_match.corpus_precedent, "")
+
+        # build_exemplar_block skips baseline, malformed, short docs and selects country_doc
+        block = build_exemplar_block(
+            document_type="resume",
+            target_language="en",
+            query=query,
+            corpus=corpus,
+        )
+        self.assertIn("Bosch", block)
+
 
 if __name__ == "__main__":
     unittest.main()

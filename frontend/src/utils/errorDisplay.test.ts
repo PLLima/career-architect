@@ -44,4 +44,71 @@ describe('errorDisplay parser', () => {
     expect(parsed.summary).toBe('PDF extraction timed out.');
     expect(parsed.rawDetails).toBeNull();
   });
+
+  it('proposes Gemini Free Tier retry first on Paid spend-cap/quota errors, then escalates to Local Mode if Free Tier fails', () => {
+    const spendCap =
+      "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Your project is temporarily rate-limited to prevent exceeding its monthly spending cap.'}}";
+
+    const paidFailure = parseStudioError(spendCap, {
+      failedGeminiTier: 'paid',
+      geminiFreeConfigured: true,
+      canRetryFreeTier: true,
+    });
+    expect(paidFailure.suggestFreeTierRetry).toBe(true);
+    expect(paidFailure.suggestLocalFallback).toBe(false);
+    expect(paidFailure.privacyNote).toContain('Gemini API Free Tier');
+
+    const freeFailure = parseStudioError(
+      '429 RESOURCE_EXHAUSTED: {"error": {"message": "Free tier daily quota reached."}}',
+      {
+        failedGeminiTier: 'free',
+        geminiFreeConfigured: true,
+        canRetryFreeTier: true,
+      },
+    );
+    expect(freeFailure.title).toBe('Gemini Free Tier Limit Reached');
+    expect(freeFailure.suggestFreeTierRetry).toBe(false);
+    expect(freeFailure.suggestLocalFallback).toBe(true);
+    expect(freeFailure.privacyNote).toBeNull();
+
+    const freeGenericFailure = parseStudioError('Upstream timeout', {
+      failedGeminiTier: 'free',
+      geminiFreeConfigured: true,
+      canRetryFreeTier: true,
+    });
+    expect(freeGenericFailure.title).toBe('Gemini Free Tier Retry Failed');
+    expect(freeGenericFailure.suggestFreeTierRetry).toBe(false);
+    expect(freeGenericFailure.suggestLocalFallback).toBe(true);
+  });
+
+  it('handles auth errors (paid & free), double-quoted regex fallback, empty input, and quota free-tier retry', () => {
+    expect(extractInnerErrorMessage('   ')).toBeNull();
+    expect(
+      extractInnerErrorMessage('Malformed: "message": "Regex extracted \\"quote\\""'),
+    ).toBe('Regex extracted "quote"');
+
+    const paidAuth = parseStudioError(
+      '401 UNAUTHENTICATED: Gemini API_KEY_INVALID',
+    );
+    expect(paidAuth.category).toBe('auth');
+    expect(paidAuth.title).toBe('Cloud API Authentication Failed');
+    expect(paidAuth.suggestLocalFallback).toBe(true);
+
+    const freeAuth = parseStudioError(
+      '403 PERMISSION_DENIED for Gemini API',
+      { failedGeminiTier: 'free' },
+    );
+    expect(freeAuth.category).toBe('auth');
+    expect(freeAuth.title).toBe('Gemini Free Tier Authentication Failed');
+    expect(freeAuth.summary).toContain('GEMINI_FREE_API_KEY');
+
+    const quotaWithFreeRetry = parseStudioError('429 rate limit exceeded', {
+      failedGeminiTier: 'paid',
+      geminiFreeConfigured: true,
+      canRetryFreeTier: true,
+    });
+    expect(quotaWithFreeRetry.category).toBe('rate_limit');
+    expect(quotaWithFreeRetry.suggestFreeTierRetry).toBe(true);
+    expect(quotaWithFreeRetry.privacyNote).toContain('Privacy notice');
+  });
 });

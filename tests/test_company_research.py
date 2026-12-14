@@ -4,6 +4,7 @@ automatic language inference, and cultural-standard resolution.
 """
 
 import unittest
+from unittest.mock import MagicMock, patch
 
 import httpx
 
@@ -420,6 +421,105 @@ class TestCompanyResearchAndStrategy(unittest.TestCase):
                 language="auto",
             )
         self.assertEqual(res.strategy, "targeted_resume")
+
+    def test_company_research_http_fallbacks_origins_and_archetype_edges(self) -> None:
+        """Verify DDG Instant fallback, invalid JSON, midsize/local_corporate, and httpx."""
+        # Placeholder company skips all web calls
+        offline = CompanyResearchClient(
+            http_client=httpx.Client(
+                transport=httpx.MockTransport(lambda _r: httpx.Response(500))
+            )
+        )
+        self.assertEqual(offline.fetch_company_context("unknown-company"), ("", []))
+        self.assertEqual(offline.fetch_engineering_focus("unknown-company"), ("", []))
+
+        # Wikipedia non-dict / empty extract -> DDG Instant Answer hit + invalid JSON guard
+        def _fallback_handler(request: httpx.Request) -> httpx.Response:
+            u = str(request.url)
+            if "opensearch" in u:
+                return httpx.Response(200, json=["q", ["BadTitle"]])
+            if "page/summary" in u:
+                return httpx.Response(200, text="not-json-at-all")
+            if "api.duckduckgo.com" in u:
+                return httpx.Response(
+                    200,
+                    json={
+                        "AbstractText": (
+                            "Example Midsize is a leading industrial group. "
+                            "Headquartered in Lyon, France, it builds mid-size PME electronics."
+                        ),
+                        "AbstractURL": "https://ddg.example/midsize",
+                    },
+                )
+            return httpx.Response(
+                200,
+                text='<td class="result-snippet">C++ embedded firmware.</td>'
+                '<a class="result-link" href="https://a.example">A</a>'
+                '<a class="result-link" href="https://b.example">B</a>'
+                '<a class="result-link" href="https://c.example">C</a>',
+            )
+
+        with httpx.Client(transport=httpx.MockTransport(_fallback_handler)) as mock_http:
+            client = CompanyResearchClient(http_client=mock_http)
+            res = client.resolve_strategy(
+                company="Midsize Electronics",
+                role="Firmware Engineer",
+                country="Germany",
+                job_description="",
+                requested_strategy="auto",
+                language="auto",
+            )
+        self.assertEqual(res.company_profile.company_type, "midsize")
+        self.assertEqual(res.company_profile.origin_country, "France")
+        self.assertEqual(res.resolved_language, "en")
+        self.assertLessEqual(len(res.sources), 3)
+
+        # Wikipedia empty extract -> local_corporate fallback + Anglo market language/standard
+        def _local_corp_handler(request: httpx.Request) -> httpx.Response:
+            u = str(request.url)
+            if "opensearch" in u:
+                return httpx.Response(200, json=["q", ["LocalCorp"]])
+            if "page/summary" in u:
+                return httpx.Response(200, json={"extract": ""})
+            if "api.duckduckgo.com" in u:
+                return httpx.Response(
+                    200,
+                    json={
+                        "AbstractText": "Industrial precision firm. Based in Zurich, Switzerland.",
+                        "AbstractURL": "https://ddg.example/ch",
+                    },
+                )
+            return httpx.Response(200, text="<html></html>")
+
+        with httpx.Client(transport=httpx.MockTransport(_local_corp_handler)) as mock_http2:
+            c2 = CompanyResearchClient(http_client=mock_http2)
+            res_ch = c2.resolve_strategy(
+                company="Helvetia Precision",
+                role="Systems Engineer",
+                country="United Kingdom",
+                job_description="",
+                requested_strategy="targeted_resume",
+                language="auto",
+            )
+            res_explicit = c2.resolve_strategy(
+                company="Helvetia Precision",
+                role="Systems Engineer",
+                country="Switzerland",
+                job_description="",
+                requested_strategy="targeted_resume",
+                language="fr",
+            )
+        self.assertEqual(res_ch.company_profile.company_type, "local_corporate")
+        self.assertEqual(res_ch.cultural_standard, "anglo_saxon")
+        self.assertEqual(res_ch.resolved_language, "en")
+        self.assertEqual(res_explicit.resolved_language, "fr")
+
+        # Default httpx.Client branch when http_client=None
+        mock_ctx = MagicMock()
+        mock_ctx.__enter__.return_value.get.return_value = MagicMock(status_code=404)
+        with patch("src.utils.company_research.httpx.Client", return_value=mock_ctx):
+            c_default = CompanyResearchClient()
+            self.assertEqual(c_default.fetch_company_context("Acme"), ("", []))
 
 
 if __name__ == "__main__":

@@ -187,6 +187,46 @@ class TestGeminiCompanyResearcher(unittest.TestCase):
         self.assertEqual(res_bad.rationale, "Fallback Wikipedia/DDG resolution.")
         self.assertEqual(fallback.resolve_strategy.call_count, 2)
 
+    def test_invalid_cultural_standard_empty_rationale_and_source_cap(self) -> None:
+        """Verify invalid standard falls back, empty rationale synthesizes, and sources cap at 4."""
+        fallback = self._make_fallback_stub()
+
+        invalid_std_agent = MagicMock()
+        invalid_std_agent.generate_with_search.return_value = (
+            '{"company_type": "startup", "cultural_standard": "mars"}',
+            (),
+        )
+        researcher_bad = GeminiCompanyResearcher(
+            fallback_client=fallback,
+            agent_factory=lambda: invalid_std_agent,
+        )
+        with patch.object(Config, "GEMINI_USE_GOOGLE_SEARCH", True):
+            res_bad = researcher_bad.resolve_strategy(
+                company="Thales", role="Engineer", country="France"
+            )
+        self.assertEqual(res_bad.rationale, "Fallback Wikipedia/DDG resolution.")
+
+        no_rationale_agent = MagicMock()
+        no_rationale_agent.generate_with_search.return_value = (
+            (
+                '{"company_type": "startup", "cultural_standard": "continental",'
+                ' "resolved_language": "fr", "rationale": "",'
+                ' "sources": ["https://a.example", "https://b.example",'
+                ' "https://c.example", "https://d.example", "https://e.example"]}'
+            ),
+            ("https://grounding.example",),
+        )
+        researcher_ok = GeminiCompanyResearcher(
+            fallback_client=fallback,
+            agent_factory=lambda: no_rationale_agent,
+        )
+        with patch.object(Config, "GEMINI_USE_GOOGLE_SEARCH", True):
+            res_ok = researcher_ok.resolve_strategy(
+                company="Mistral", role="Engineer", country="France"
+            )
+        self.assertIn("Gemini Google Search classified employer", res_ok.rationale)
+        self.assertEqual(len(res_ok.company_profile.sources), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

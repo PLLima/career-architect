@@ -12,7 +12,9 @@ from unittest.mock import MagicMock, patch
 
 from PIL import Image
 
+from src.config import Config
 from src.utils.jd_image_extractor import (
+    MAX_IMAGE_BYTES,
     ExtractedJobPosting,
     JobDescriptionImageExtractor,
     decode_and_validate_image,
@@ -172,6 +174,95 @@ class TestJobDescriptionImageExtractor(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             extract_text_with_tesseract([_VALID_PNG_BYTES])
         self.assertIn("sudo apt install -y tesseract-ocr", str(ctx.exception))
+
+    @patch("src.utils.jd_image_extractor.is_tesseract_available", return_value=True)
+    @patch(
+        "src.utils.jd_image_extractor.pytesseract.get_languages",
+        side_effect=RuntimeError("no langs"),
+    )
+    @patch("src.utils.jd_image_extractor.pytesseract.image_to_string", return_value="OK")
+    def test_image_validation_parsing_and_routing_edge_cases(
+        self,
+        mock_ocr: MagicMock,
+        _mock_langs: MagicMock,
+        _mock_avail: MagicMock,
+    ) -> None:
+        """Verify size/format errors, Windows URI, parse fallbacks, and routing."""
+        # Tesseract fallback lang='eng' when get_languages raises + corrupt image error
+        res_tess = extract_text_with_tesseract([_VALID_PNG_BYTES])
+        self.assertEqual(res_tess.job_description, "OK")
+        self.assertEqual(mock_ocr.call_args.kwargs["lang"], "eng")
+        with self.assertRaises(ValueError):
+            extract_text_with_tesseract([b"not-a-valid-image"])
+
+        # decode_and_validate_image empty & oversized
+        with self.assertRaises(ValueError):
+            decode_and_validate_image("data:image/png;base64,   ")
+        oversized_b64 = base64.b64encode(
+            b"\x89PNG\r\n\x1a\n" + b"\x00" * MAX_IMAGE_BYTES
+        ).decode("ascii")
+        with self.assertRaises(ValueError):
+            decode_and_validate_image(oversized_b64)
+
+        # load_and_validate_local_image empty, missing, oversized, Windows file:///C:/...
+        with self.assertRaises(ValueError):
+            load_and_validate_local_image("   ")
+        with self.assertRaises(ValueError):
+            load_and_validate_local_image("file:///C:/nonexistent/shot.png")
+        with tempfile.TemporaryDirectory() as tmp:
+            big = Path(tmp) / "big.png"
+            big.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * MAX_IMAGE_BYTES)
+            with self.assertRaises(ValueError):
+                load_and_validate_local_image(str(big))
+
+        # parse_extraction_response edge branches
+        self.assertEqual(parse_extraction_response("   ").job_description, "")
+        self.assertIn(
+            "Found",
+            parse_extraction_response(
+                'Prefix {"job_description": "Found"} suffix'
+            ).job_description,
+        )
+        self.assertEqual(
+            parse_extraction_response("[1, 2, 3]").job_description, "[1, 2, 3]"
+        )
+        self.assertEqual(
+            parse_extraction_response('{"job_description": ""}').job_description,
+            '{"job_description": ""}',
+        )
+
+        # Extractor bounds, unconfigured Gemini fallback, paid/free routing
+        extractor = JobDescriptionImageExtractor()
+        with self.assertRaises(ValueError):
+            extractor.extract_from_inputs()
+        with self.assertRaises(ValueError):
+            extractor.extract_from_inputs(encoded_images=[_VALID_PNG_B64] * 6)
+
+        with patch.object(Config, "GEMINI_API_KEY", ""):
+            fb = extractor.extract_from_base64_images(
+                [_VALID_PNG_B64], provider="gemini"
+            )
+            self.assertEqual(fb.job_description, "OK")
+
+        mock_agent = MagicMock()
+        mock_agent.generate.return_value = '{"job_description": "Cloud vision"}'
+        with (
+            patch.object(Config, "GEMINI_API_KEY", "paid-key"),
+            patch.object(Config, "GEMINI_FREE_API_KEY", "free-key"),
+            patch(
+                "src.utils.jd_image_extractor.AgentFactory.create_agent",
+                return_value=mock_agent,
+            ) as mock_factory,
+        ):
+            res_paid = extractor.extract_from_inputs(
+                encoded_images=[_VALID_PNG_B64], provider="gemini", gemini_tier="paid"
+            )
+            res_free = extractor.extract_from_inputs(
+                encoded_images=[_VALID_PNG_B64], provider="gemini", gemini_tier="free"
+            )
+        self.assertEqual(res_paid.job_description, "Cloud vision")
+        self.assertEqual(res_free.job_description, "Cloud vision")
+        self.assertEqual(mock_factory.call_count, 2)
 
 
 if __name__ == "__main__":

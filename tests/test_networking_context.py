@@ -4,22 +4,25 @@ and web open-role discovery research prompts.
 """
 
 import base64
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import httpx
 
 from src.utils.company_research import CompanyResearchClient
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.networking_context import (
+    MAX_UPLOAD_BYTES,
     assemble_networking_job_description,
     extract_text_from_uploaded_file,
     extract_urls_from_text,
     fetch_event_urls_context,
     html_to_readable_text,
     is_safe_public_url,
+    normalize_event_urls,
 )
 from src.utils.pdf_compiler import PDFCompiler
 
@@ -197,6 +200,169 @@ class TestNetworkingContext(unittest.TestCase):
         self.assertTrue(
             any("internships" in url and "careers" in url for url in captured_urls)
         )
+
+    def test_upload_ssrf_and_fetch_error_branches(self) -> None:
+        """Verify PDF/text upload validation, DNS/IP guards, redirects, and MIME handlers."""
+        # Upload validation errors
+        with self.assertRaises(ValueError):
+            extract_text_from_uploaded_file("   ", "YWJj")
+        with self.assertRaises(ValueError):
+            extract_text_from_uploaded_file("notes.txt", "   ")
+        with self.assertRaises(ValueError):
+            extract_text_from_uploaded_file("notes.txt", "!!!not-b64!!!")
+        with self.assertRaises(ValueError):
+            extract_text_from_uploaded_file("notes.txt", "data:text/plain;base64,")
+        with self.assertRaises(ValueError):
+            extract_text_from_uploaded_file(
+                "notes.txt", base64.b64encode(b"   ").decode("ascii")
+            )
+        with self.assertRaises(ValueError):
+            extract_text_from_uploaded_file(
+                "huge.txt",
+                base64.b64encode(b"a" * (MAX_UPLOAD_BYTES + 1)).decode("ascii"),
+            )
+
+        # pdftotext missing, timeout, non-zero exit, and empty PDF text
+        pdf_b64 = base64.b64encode(b"%PDF-1.4\nbody").decode("ascii")
+        with patch(
+            "src.utils.networking_context.subprocess.run",
+            side_effect=FileNotFoundError("no pdftotext"),
+        ):
+            with self.assertRaises(ValueError) as ctx1:
+                extract_text_from_uploaded_file("a.pdf", pdf_b64)
+            self.assertIn("pdftotext", str(ctx1.exception))
+
+        with patch(
+            "src.utils.networking_context.subprocess.run",
+            side_effect=subprocess.TimeoutExpired("pdftotext", 20),
+        ):
+            with self.assertRaises(ValueError) as ctx2:
+                extract_text_from_uploaded_file("a.pdf", pdf_b64)
+            self.assertIn("timed out", str(ctx2.exception))
+
+        with patch(
+            "src.utils.networking_context.subprocess.run",
+            return_value=subprocess.CompletedProcess(
+                args=[], returncode=1, stdout=b"", stderr=b"corrupt pdf"
+            ),
+        ):
+            with self.assertRaises(ValueError) as ctx3:
+                extract_text_from_uploaded_file("a.pdf", pdf_b64)
+            self.assertIn("corrupt pdf", str(ctx3.exception))
+
+        with patch(
+            "src.utils.networking_context.subprocess.run",
+            return_value=subprocess.CompletedProcess(
+                args=[], returncode=0, stdout=b"   ", stderr=b""
+            ),
+        ):
+            with self.assertRaises(ValueError) as ctx4:
+                extract_text_from_uploaded_file("a.pdf", pdf_b64)
+            self.assertIn("no selectable text", str(ctx4.exception))
+
+        # URL syntax, DNS errors, invalid IP, empty resolution, and default socket resolver
+        self.assertFalse(is_safe_public_url("")[0])
+        self.assertFalse(is_safe_public_url("https://bad.host\n")[0])
+        self.assertFalse(
+            is_safe_public_url(
+                "https://fail.example",
+                resolve_ips=MagicMock(side_effect=OSError("dns down")),
+            )[0]
+        )
+        self.assertFalse(
+            is_safe_public_url(
+                "https://empty.example", resolve_ips=lambda _h: []
+            )[0]
+        )
+        self.assertFalse(
+            is_safe_public_url(
+                "https://weird.example", resolve_ips=lambda _h: ["not-an-ip"]
+            )[0]
+        )
+        with patch(
+            "src.utils.networking_context.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 0))],
+        ):
+            self.assertTrue(is_safe_public_url("https://example.com")[0])
+
+        self.assertEqual(extract_urls_from_text(""), [])
+        self.assertEqual(
+            len(
+                normalize_event_urls(
+                    ["", "a.com", "b.com", "c.com", "d.com", "e.com", "f.com"]
+                )
+            ),
+            5,
+        )
+
+    def test_fetch_event_urls_mime_redirects_and_default_client(self) -> None:
+        """Verify MIME handlers, unsafe redirects, HTTP errors, and default httpx."""
+        def _handler(request: httpx.Request) -> httpx.Response:
+            u = str(request.url)
+            if "plain" in u:
+                return httpx.Response(
+                    200,
+                    headers={"content-type": "text/plain"},
+                    text="Plain careers notes",
+                )
+            if "pdf" in u:
+                return httpx.Response(
+                    200,
+                    headers={"content-type": "application/pdf"},
+                    content=b"%PDF-1.4\nvalid",
+                )
+            if "redir" in u:
+                return httpx.Response(
+                    302,
+                    headers={"location": "http://127.0.0.1/secret"},
+                )
+            if "127.0.0.1" in u:
+                return httpx.Response(200, text="secret")
+            if "notfound" in u:
+                return httpx.Response(404, text="missing")
+            raise httpx.ConnectError("boom")
+
+        with (
+            httpx.Client(
+                transport=httpx.MockTransport(_handler), follow_redirects=True
+            ) as mock_http,
+            patch(
+                "src.utils.networking_context.subprocess.run",
+                return_value=subprocess.CompletedProcess(
+                    args=[], returncode=0, stdout=b"PDF career brochure", stderr=b""
+                ),
+            ),
+        ):
+            ctx_text, urls_ok = fetch_event_urls_context(
+                [
+                    "https://plain.example",
+                    "https://pdf.example",
+                    "https://redir.example",
+                    "https://notfound.example",
+                    "https://err.example",
+                ],
+                http_client=mock_http,
+                resolve_ips=lambda _h: ["93.184.216.34"],
+            )
+        self.assertIn("Plain careers notes", ctx_text)
+        self.assertIn("PDF career brochure", ctx_text)
+        self.assertEqual(len(urls_ok), 2)
+
+        # Default httpx.Client branch when http_client is None
+        mock_ctx = MagicMock()
+        mock_resp = MagicMock(
+            url="https://careers.example",
+            status_code=200,
+            content=b"Hello world",
+            headers={"content-type": "text/plain"},
+        )
+        mock_ctx.__enter__.return_value.get.return_value = mock_resp
+        with patch("src.utils.networking_context.httpx.Client", return_value=mock_ctx):
+            default_txt, _ = fetch_event_urls_context(
+                ["https://careers.example"],
+                resolve_ips=lambda _h: ["93.184.216.34"],
+            )
+        self.assertIn("Hello world", default_txt)
 
 
 if __name__ == "__main__":

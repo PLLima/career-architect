@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatClarificationBlock,
+  mergeClarificationsIntoJd,
   normalizeClarificationAnswer,
 } from './clarification';
 
@@ -33,5 +34,16 @@ describe('clarification normalization', () => {
       { preferred_duration: '5-6 monghts' },
     );
     expect(block).toBe('[Candidate Clarifications]\n- Target Duration: 5-6 months');
+
+    // Empty inputs & mergeClarificationsIntoJd edge branches
+    expect(normalizeClarificationAnswer('   ')).toBe('');
+    expect(formatClarificationBlock([], {})).toBe('');
+    expect(mergeClarificationsIntoJd('Base JD', '')).toBe('Base JD');
+    expect(mergeClarificationsIntoJd('', '[Candidate Clarifications]\n- X: Y')).toBe(
+      '[Candidate Clarifications]\n- X: Y',
+    );
+    expect(
+      mergeClarificationsIntoJd('Base JD', '[Candidate Clarifications]\n- X: Y'),
+    ).toBe('Base JD\n\n[Candidate Clarifications]\n- X: Y');
   });
 });

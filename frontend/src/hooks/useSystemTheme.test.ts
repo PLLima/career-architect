@@ -44,4 +44,29 @@ describe('useSystemTheme', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('supports legacy MediaQueryList addListener/removeListener and missing matchMedia fallback', () => {
+    const addListener = vi.fn();
+    const removeListener = vi.fn();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        media: '(prefers-color-scheme: dark)',
+        addListener,
+        removeListener,
+      })),
+    );
+
+    const { result, unmount } = renderHook(() => useSystemTheme());
+    expect(result.current).toBe(true);
+    expect(addListener).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(removeListener).toHaveBeenCalledTimes(1);
+
+    vi.stubGlobal('matchMedia', undefined);
+    const { result: fallbackRes } = renderHook(() => useSystemTheme());
+    expect(fallbackRes.current).toBe(true);
+    vi.unstubAllGlobals();
+  });
 });

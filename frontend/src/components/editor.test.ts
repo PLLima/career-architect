@@ -55,5 +55,17 @@ describe('buildDefaultFixFeedback', () => {
     const feedback = buildDefaultFixFeedback(compileResult);
     expect(feedback).toContain('Line 12: Undefined control sequence.');
     expect(feedback).toContain('compiled to 2 pages on a strict 1-page strategy');
+
+    // Empty/null edges and multi-page strategy limit
+    expect(toCodeMirrorDiagnostics(Text.of(['']), [])).toEqual([]);
+    expect(buildDefaultFixFeedback(null)).toBe('');
+    const twoPageFeedback = buildDefaultFixFeedback({
+      ...compileResult,
+      diagnostics: [{ line: null, message: 'General warning', severity: 'warning' }],
+      page_count: 3,
+      max_pages: 2,
+    });
+    expect(twoPageFeedback).toContain('General warning');
+    expect(twoPageFeedback).toContain('2 pages');
   });
 });

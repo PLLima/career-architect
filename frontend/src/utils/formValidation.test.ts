@@ -57,4 +57,30 @@ describe('formValidation', () => {
     });
     expect(getMissingRequiredFields(networkingReady)).toEqual([]);
   });
+
+  it('validates baseline, standard application fields, empty URLs, and 5-URL cap', () => {
+    expect(extractUrlsFromText('   ')).toEqual([]);
+    expect(
+      extractUrlsFromText(
+        'https://a.com https://b.com https://c.com https://d.com https://e.com https://f.com',
+      ),
+    ).toHaveLength(5);
+
+    expect(
+      getMissingRequiredFields(
+        makeForm({ workflowMode: 'baseline', baselineLanguages: [] }),
+      ),
+    ).toEqual(['Target Languages']);
+    expect(
+      getMissingRequiredFields(
+        makeForm({ workflowMode: 'baseline', baselineLanguages: ['en'] }),
+      ),
+    ).toEqual([]);
+    expect(getMissingRequiredFields(makeForm())).toEqual([
+      'Job Title',
+      'Company',
+      'Country',
+      'Job Description & Context',
+    ]);
+  });
 });

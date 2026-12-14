@@ -114,6 +114,88 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
                 keep_alive=0,
             )
 
+    @patch("src.agents.base.ollama.Client")
+    def test_ollama_agent_retries_without_think_for_non_thinking_models_and_caches(
+        self, mock_client_cls: MagicMock
+    ) -> None:
+        """Verify non-thinking Ollama models (e.g. qwen2.5-coder:7b) recover from HTTP 400."""
+        mock_client = MagicMock()
+        mock_client.generate.side_effect = [
+            RuntimeError('"qwen2.5-coder:7b" does not support thinking (status code: 400)'),
+            {"response": r"\section{Summary}OK"},
+            {"response": r"\section{Summary}Second"},
+        ]
+        mock_client_cls.return_value = mock_client
+
+        agent = OllamaAgent()
+        first = agent.generate(
+            prompt="Write body",
+            model_name="qwen2.5-coder:7b",
+            think=False,
+            keep_alive=0,
+        )
+        self.assertEqual(first, r"\section{Summary}OK")
+        self.assertIn("think", mock_client.generate.call_args_list[0].kwargs)
+        self.assertNotIn("think", mock_client.generate.call_args_list[1].kwargs)
+
+        # Cached as non-thinking: subsequent call skips `think` immediately
+        second = agent.generate(
+            prompt="Write again",
+            model_name="qwen2.5-coder:7b",
+            think=False,
+            keep_alive=0,
+        )
+        self.assertEqual(second, r"\section{Summary}Second")
+        self.assertNotIn("think", mock_client.generate.call_args_list[2].kwargs)
+
+    def test_gemini_agent_free_tier_key_and_model_aware_thinking_config(self) -> None:
+        """Verify Free Tier key resolution and Gemini 2.5 vs 3/4 thinking configs."""
+        with patch.object(Config, "GEMINI_FREE_API_KEY", ""):
+            with self.assertRaises(ValueError) as ctx:
+                GeminiAgent(tier="free")
+            self.assertIn("GEMINI_FREE_API_KEY", str(ctx.exception))
+
+        with (
+            patch.object(Config, "GEMINI_FREE_API_KEY", "free-project-key"),
+            patch("src.agents.base.genai.Client") as mock_genai_cls,
+        ):
+            mock_client = MagicMock()
+            mock_client.models.generate_content.return_value = SimpleNamespace(
+                text="Free output",
+                candidates=[],
+            )
+            mock_genai_cls.return_value = mock_client
+
+            free_agent = AgentFactory.create_agent("gemini", gemini_tier="free")
+            self.assertIsInstance(free_agent, GeminiAgent)
+            mock_genai_cls.assert_called_once_with(api_key="free-project-key")
+
+            free_agent.generate("Reason", "gemini-2.5-flash", think=True)
+            cfg_25_hi = mock_client.models.generate_content.call_args.kwargs["config"]
+            self.assertEqual(cfg_25_hi.thinking_config.thinking_budget, -1)
+
+            free_agent.generate("Code", "gemini-2.5-flash", think=False)
+            cfg_25_lo = mock_client.models.generate_content.call_args.kwargs["config"]
+            self.assertEqual(cfg_25_lo.thinking_config.thinking_budget, 0)
+
+            free_agent.generate("Legacy", "gemini-2.0-flash", think=True)
+            cfg_20 = mock_client.models.generate_content.call_args.kwargs["config"]
+            self.assertIsNone(cfg_20)
+
+            free_agent.generate("Modern", "gemini-4-hydrogen", think=True)
+            cfg_4_hi = mock_client.models.generate_content.call_args.kwargs["config"]
+            self.assertEqual(
+                cfg_4_hi.thinking_config.thinking_level,
+                genai_types.ThinkingLevel.HIGH,
+            )
+
+            free_reasoner = ReasonerAgent(provider="gemini", gemini_tier="free")
+            self.assertEqual(
+                free_reasoner.model_name, Config.GEMINI_FREE_REASONER_MODEL
+            )
+            free_coder = CoderAgent(provider="gemini", gemini_tier="free")
+            self.assertEqual(free_coder.model_name, Config.GEMINI_FREE_CODER_MODEL)
+
     def test_gemini_agent_rejects_missing_api_key(self) -> None:
         """Verify GeminiAgent raises a descriptive ValueError when key is empty."""
         with self.assertRaises(ValueError):
@@ -506,6 +588,249 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         self.assertNotIn(
             PHONE_PLACEHOLDER, saved_doc["finalOutput"]["latexPromptContext"]
         )
+
+    @patch("src.agents.base.genai.Client")
+    def test_cloud_gemini_cost_optimizations_thinking_levels_and_compact_prompts(
+        self, mock_genai_cls: MagicMock
+    ) -> None:
+        """Verify Cloud Gemini applies compact prompts, scaffolds, and thinking depth."""
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = SimpleNamespace(
+            text="Compact output",
+            candidates=[SimpleNamespace(grounding_metadata=None)],
+        )
+        mock_genai_cls.return_value = mock_client
+
+        # Strategy-aware thinking depth resolution
+        self.assertEqual(Config.get_reasoner_thinking_level("master_cv"), "low")
+        self.assertEqual(
+            Config.get_reasoner_thinking_level("generalist_online_resume"), "medium"
+        )
+        with patch.object(Config, "GEMINI_REASONER_THINKING_LEVEL", "invalid"):
+            self.assertEqual(
+                Config.get_reasoner_thinking_level("targeted_resume"), "high"
+            )
+        with self.assertRaises(ValueError):
+            Config.resolve_gemini_tier("enterprise")
+        self.assertFalse(Config.get_stage_think("gemini", "research"))
+
+        # Explicit thinking_level mapping on Gemini 2.5 and Gemini 3.5/4 + WebP/fallback MIME
+        agent = GeminiAgent(api_key="paid-key")
+        webp_bytes = b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * 8
+        unknown_bytes = b"\x00\x01\x02\x03"
+        agent.generate(
+            "Check",
+            "gemini-3.5-flash-lite",
+            think=True,
+            thinking_level="medium",
+            images=[webp_bytes, unknown_bytes],
+        )
+        cfg_35 = mock_client.models.generate_content.call_args.kwargs["config"]
+        self.assertEqual(
+            cfg_35.thinking_config.thinking_level,
+            genai_types.ThinkingLevel.MEDIUM,
+        )
+        parts = mock_client.models.generate_content.call_args.kwargs["contents"].parts
+        self.assertEqual(parts[1].inline_data.mime_type, "image/webp")
+        self.assertEqual(parts[2].inline_data.mime_type, "image/png")
+
+        agent.generate(
+            "Check 2.5",
+            "gemini-2.5-flash",
+            think=True,
+            thinking_level="low",
+        )
+        cfg_25 = mock_client.models.generate_content.call_args.kwargs["config"]
+        self.assertEqual(cfg_25.thinking_config.thinking_budget, 1024)
+
+        agent.generate("No think", "gemini-3.5-flash-lite", think=None)
+        self.assertIsNone(
+            mock_client.models.generate_content.call_args.kwargs["config"]
+        )
+
+        # Error re-raising for generate and generate_with_search
+        mock_client.models.generate_content.side_effect = RuntimeError("quota hit")
+        with self.assertRaises(RuntimeError):
+            agent.generate("Fail", "gemini-4-hydrogen")
+        with self.assertRaises(RuntimeError):
+            agent.generate_with_search("Fail search", "gemini-4-hydrogen")
+
+    @patch("src.agents.base.AgentFactory.create_agent")
+    def test_cloud_reasoner_and_coder_toggle_compact_vs_legacy_prompts(
+        self,
+        mock_factory: MagicMock,
+    ) -> None:
+        """Verify COMPACT_CLOUD_PROMPTS toggles Cloud Stage 1, Stage 2, and repair prompts."""
+        mock_llm = MagicMock()
+        mock_llm.generate.return_value = r"\section{Summary}OK"
+        mock_factory.return_value = mock_llm
+
+        with patch.object(Config, "COMPACT_CLOUD_PROMPTS", True):
+            reasoner = ReasonerAgent(provider="gemini")
+            reasoner.analyze_and_filter("JD", {"name": "Ada"}, strategy="master_cv")
+            r_compact = mock_llm.generate.call_args.kwargs
+            self.assertEqual(r_compact["thinking_level"], "low")
+            self.assertIn("Linguistic & Stylistic Mastery", r_compact["prompt"])
+
+            coder = CoderAgent(provider="gemini")
+            coder.generate_latex(
+                "BP", strategy="targeted_resume", use_local_scaffold=True
+            )
+            c_compact = mock_llm.generate.call_args.kwargs["prompt"]
+            self.assertIn("SCAFFOLD ACTIVE", c_compact)
+            self.assertIn("Linguistic & Stylistic Mastery", c_compact)
+
+            coder.fix_latex("TEX", "ERR", strategy="targeted_resume")
+            f_compact = mock_llm.generate.call_args.kwargs["prompt"]
+
+        with patch.object(Config, "COMPACT_CLOUD_PROMPTS", False):
+            reasoner = ReasonerAgent(provider="gemini", think=False)
+            reasoner.analyze_and_filter("JD", {"name": "Ada"}, strategy="targeted_resume")
+            r_legacy = mock_llm.generate.call_args.kwargs
+            self.assertIsNone(r_legacy["thinking_level"])
+            self.assertGreater(len(r_legacy["prompt"]), len(r_compact["prompt"]) * 3)
+
+            coder = CoderAgent(provider="gemini")
+            coder.generate_latex(
+                "BP", strategy="targeted_resume", use_local_scaffold=False
+            )
+            c_legacy = mock_llm.generate.call_args.kwargs["prompt"]
+            self.assertGreater(len(c_legacy), len(c_compact) * 3)
+
+            coder.fix_latex("TEX", "ERR", strategy="targeted_resume")
+            f_legacy = mock_llm.generate.call_args.kwargs["prompt"]
+            self.assertGreater(len(f_legacy), len(f_compact) * 3)
+
+    @patch("src.agents.base.ollama.Client")
+    def test_ollama_agent_warns_near_ctx_limit_and_forwards_images(
+        self, mock_client_cls: MagicMock
+    ) -> None:
+        """Verify OllamaAgent logs a near-context warning and passes multimodal images."""
+        mock_client = MagicMock()
+        mock_client.generate.return_value = {"response": "Extracted"}
+        mock_client_cls.return_value = mock_client
+
+        agent = OllamaAgent()
+        huge_prompt = "x" * 240
+        with (
+            patch.object(Config, "OLLAMA_NUM_CTX", 80),
+            self.assertLogs("src.agents.base", level="WARNING") as logs,
+        ):
+            out = agent.generate(
+                huge_prompt, "qwen3.5:4b", think=False, images=[b"img-bytes"]
+            )
+        self.assertEqual(out, "Extracted")
+        self.assertTrue(any("approaches OLLAMA_NUM_CTX" in msg for msg in logs.output))
+        self.assertEqual(
+            mock_client.generate.call_args.kwargs["images"], [b"img-bytes"]
+        )
+
+    @patch("src.main.GitHubDeployClient")
+    @patch("src.main.CloudinaryClient")
+    @patch("src.main.PDFCompiler")
+    @patch("src.main.CoderAgent")
+    @patch("src.main.ReasonerAgent")
+    @patch("src.main.DatabaseClient")
+    def test_main_cli_cover_letter_deploy_overflow_and_error_exits(
+        self,
+        mock_db_cls: MagicMock,
+        mock_reasoner_cls: MagicMock,
+        mock_coder_cls: MagicMock,
+        mock_compiler_cls: MagicMock,
+        mock_cloudinary_cls: MagicMock,
+        mock_github_cls: MagicMock,
+    ) -> None:
+        """Verify CLI handles missing DB record, publish, overflow, and cover letters."""
+        mock_cloudinary = MagicMock()
+        mock_cloudinary.is_configured.return_value = True
+        mock_cloudinary.upload_document.return_value = SimpleNamespace(
+            secure_url="https://res.cloudinary.com/demo/raw/upload/doc.pdf"
+        )
+        mock_cloudinary_cls.return_value = mock_cloudinary
+
+        mock_github = MagicMock()
+        mock_github.is_configured.return_value = True
+        mock_github.trigger_portfolio_deploy.return_value = True
+        mock_github_cls.return_value = mock_github
+
+        mock_db = MagicMock()
+        mock_db.get_professional_data.return_value = None
+        mock_db_cls.return_value = mock_db
+
+        # 1. Missing professional data exits with status 1
+        with (
+            patch("sys.argv", ["main.py", "resume", "en"]),
+            self.assertRaises(SystemExit) as ctx_exit,
+        ):
+            run_cli_main()
+        self.assertEqual(ctx_exit.exception.code, 1)
+
+        # 2. Generalist resume with Cloudinary + GitHub deploy + page_overflow + profile photo
+        mock_db.get_professional_data.return_value = {
+            "_id": "prof-1",
+            "name": "Ada",
+        }
+        mock_db.save_resume.return_value = "res-1"
+        mock_db.save_cover_letter.return_value = "cl-1"
+        mock_reasoner = MagicMock(model_name="gemini-3.5-flash-lite")
+        mock_reasoner.analyze_and_filter.return_value = "BP"
+        mock_reasoner_cls.return_value = mock_reasoner
+        mock_coder = MagicMock(model_name="gemini-3.5-flash-lite")
+        mock_coder.generate_latex.return_value = r"\section{Summary}Hi"
+        mock_coder_cls.return_value = mock_coder
+        mock_compiler = MagicMock()
+        mock_compiler.compile_detailed.return_value = CompileResult(
+            success=True,
+            pdf_path="output/doc.pdf",
+            tex_path="output/doc.tex",
+            sanitized_latex=r"\documentclass{article}\begin{document}Hi\end{document}",
+            log_output="",
+            diagnostics=(),
+            page_count=2,
+            page_overflow=True,
+        )
+        mock_compiler_cls.return_value = mock_compiler
+
+        with patch(
+            "sys.argv",
+            [
+                "main.py",
+                "resume",
+                "en",
+                "--strategy",
+                "generalist_online_resume",
+                "--profile-photo",
+                "ProfilePhoto_light.jpg",
+                "--provider",
+                "gemini",
+                "--gemini-tier",
+                "free",
+            ],
+        ):
+            run_cli_main()
+        mock_cloudinary.upload_document.assert_called_once()
+        mock_github.trigger_portfolio_deploy.assert_called_once()
+
+        # 3. Cover letter save branch & compile failure branch
+        with patch("sys.argv", ["main.py", "cover_letter", "en", "--provider", "ollama"]):
+            run_cli_main()
+        mock_db.save_cover_letter.assert_called_once()
+
+        mock_compiler.compile_detailed.return_value = CompileResult(
+            success=False,
+            pdf_path="",
+            tex_path="output/doc.tex",
+            sanitized_latex="",
+            log_output="err",
+            diagnostics=(),
+            page_count=None,
+            page_overflow=False,
+        )
+        with (
+            patch.object(Config, "USE_LATEX_SCAFFOLD", False),
+            patch("sys.argv", ["main.py", "resume", "en", "--provider", "gemini"]),
+        ):
+            run_cli_main()
 
 
 if __name__ == "__main__":

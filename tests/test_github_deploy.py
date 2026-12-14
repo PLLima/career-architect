@@ -4,6 +4,7 @@ Unit tests for GitHub Actions workflow_dispatch portfolio redeploy client.
 
 import json
 import unittest
+from unittest.mock import MagicMock, patch
 
 import httpx
 
@@ -76,6 +77,33 @@ class TestGitHubDeployClient(unittest.TestCase):
         client = GitHubDeployClient(token="", repo="", workflow="", ref="")
         with self.assertRaises(RuntimeError):
             client.trigger_portfolio_deploy()
+
+        ok, detail = client.ping()
+        self.assertFalse(ok)
+        self.assertIn("not configured", detail)
+
+    @patch("src.utils.github_deploy.httpx.Client")
+    def test_ping_and_trigger_use_default_httpx_client_when_none_injected(
+        self, mock_client_cls: MagicMock
+    ) -> None:
+        """Verify default httpx.Client path succeeds on HTTP 200 ping and 204 dispatch."""
+        mock_ctx = MagicMock()
+        mock_ctx.__enter__.return_value.get.return_value = MagicMock(status_code=200)
+        post_resp = MagicMock(status_code=204)
+        mock_ctx.__enter__.return_value.post.return_value = post_resp
+        mock_client_cls.return_value = mock_ctx
+
+        client = GitHubDeployClient(
+            token="ghp_test",
+            repo="PLLima/PLL-Portfolio",
+            workflow="deploy.yml",
+            ref="main",
+        )
+        ok, detail = client.ping()
+        self.assertTrue(ok)
+        self.assertIn("deploy.yml", detail)
+        self.assertTrue(client.trigger_portfolio_deploy())
+        post_resp.raise_for_status.assert_called_once()
 
 
 if __name__ == "__main__":

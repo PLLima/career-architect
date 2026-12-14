@@ -768,7 +768,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
             "name": "Pedro Lubaszewski Lima",
             "location": {"en": "Paris Area, France", "fr": "Région parisienne, France"},
             "contact": {
-                "phone": "+33 06 72 43 46 11",
+                "phone": "+33 6 00 00 00 00",
                 "email": "contact@pllima.com",
                 "linkedin": "linkedin.com/in/pedro-lubaszewski",
                 "github": "github.com/PLLima",
@@ -944,6 +944,44 @@ class TestDocumentStudioAPI(unittest.TestCase):
         )
         self.assertEqual(bp_resp.status_code, 200)
         self.assertIn("Forum CentraleSupélec 2026", bp_resp.json()["job_description_used"])
+
+    def test_local_stage2_assembles_scaffold_from_body_only_output_and_health_reports_free_tier(
+        self,
+    ) -> None:
+        """
+        Verify Local Mode wraps body-only Coder output in the deterministic
+        scaffold so pdflatex compiles cleanly, and /api/health exposes Free Tier metadata.
+        """
+        self.mock_coder.generate_latex.return_value = (
+            r"\section{Professional Summary}" + "\n"
+            r"\noindent\hspace*{1.2em}Compiled cleanly via deterministic local scaffold."
+        )
+        resp = self.client.post(
+            "/api/pipeline/latex",
+            json={
+                "blueprint": "Compact local blueprint",
+                "document_type": "resume",
+                "language": "en",
+                "strategy": "targeted_resume",
+                "cultural_standard": "anglo_saxon",
+                "compile_pdf": True,
+                "provider": "ollama",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertTrue(payload["compile_result"]["success"])
+        self.assertIn(r"\documentclass[10pt, letterpaper]{article}", payload["latex_code"])
+        self.assertIn(r"\textbf{Pedro Lima}", payload["latex_code"])
+        self.assertTrue(
+            self.mock_coder.generate_latex.call_args.kwargs.get("use_local_scaffold")
+        )
+
+        with patch.object(Config, "GEMINI_FREE_API_KEY", "free-key-123"):
+            health = self.client.get("/api/health").json()
+        self.assertTrue(health["gemini_free_configured"])
+        self.assertEqual(health["gemini_free_model"], Config.GEMINI_FREE_REASONER_MODEL)
+        self.assertEqual(health["ollama_coder_model"], Config.CODER_MODEL)
 
 
 if __name__ == "__main__":

@@ -382,4 +382,284 @@ describe('StudioApiClient', () => {
     expect(received.map((e) => e.event)).toEqual(['latex', 'compiled', 'done']);
     vi.unstubAllGlobals();
   });
+
+  it('covers all remaining REST endpoints, error formats, AbortError, and non-stream SSE bodies', async () => {
+    const client = new StudioApiClient('http://127.0.0.1:8000');
+    expect(client.getArtifactPdfUrl('a/b', true)).toBe(
+      'http://127.0.0.1:8000/api/artifacts/a%2Fb/pdf?download=true',
+    );
+
+    // Non-JSON text error body + stale-backend 404 hint
+    const staleResp = new Response('plain error text', { status: 404 });
+    Object.defineProperty(staleResp, 'url', {
+      value: 'http://127.0.0.1:8000/api/jd/extract-image',
+    });
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(staleResp));
+    await expect(client.extractJdFromImages({ images: ['x'] })).rejects.toThrow(
+      /plain error text.*Restart the local FastAPI backend/i,
+    );
+
+    // Object detail & mixed array detail formatting
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ detail: { code: 'E_CUSTOM' } }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    await expect(client.fetchHealth(undefined, false)).rejects.toThrow(/E_CUSTOM/);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            detail: ['raw-item', { msg: 'missing field' }, { foo: 1 }],
+          }),
+          { status: 422, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    await expect(client.fetchHealth()).rejects.toThrow(
+      /raw-item \| missing field \| \{"foo":1\}/,
+    );
+
+    // Empty error text falls back to HTTP status
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 502 })),
+    );
+    await expect(client.fetchHealth()).rejects.toThrow('HTTP 502');
+
+    // AbortError propagates unwrapped without ApiError wrapping
+    const abortErr = new Error('aborted');
+    abortErr.name = 'AbortError';
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(abortErr));
+    await expect(client.fetchHealth()).rejects.toBe(abortErr);
+    await expect(
+      client.checkClarifications({
+        strategy: 'targeted_resume',
+        company: 'Acme',
+        country: 'France',
+        job_description: 'JD',
+      }),
+    ).rejects.toBe(abortErr);
+
+    // checkClarifications returns [] on 404 or network failure
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(new Response('not found', { status: 404 })),
+    );
+    expect(
+      await client.checkClarifications({
+        strategy: 'targeted_resume',
+        company: 'Acme',
+        country: 'France',
+        job_description: 'JD',
+      }),
+    ).toEqual({ questions: [] });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockRejectedValue(new Error('offline')),
+    );
+    expect(
+      await client.checkClarifications({
+        strategy: 'targeted_resume',
+        company: 'Acme',
+        country: 'France',
+        job_description: 'JD',
+      }),
+    ).toEqual({ questions: [] });
+
+    // Happy paths for exportArtifactsToFolder, extractTextFromFile, compileLatex, fixLatex, saveDocument, checkClarifications
+    const okJson = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          okJson({ destination_dir: '/tmp', saved_files: ['a.pdf'], count: 1 }),
+        )
+        .mockResolvedValueOnce(okJson({ questions: [] }))
+        .mockResolvedValueOnce(
+          okJson({ filename: 'jd.txt', text: 'Hello', chars: 5 }),
+        )
+        .mockResolvedValueOnce(
+          okJson({
+            success: true,
+            pdf_path: 'a.pdf',
+            tex_path: 'a.tex',
+            sanitized_latex: 'tex',
+            log_output: '',
+            diagnostics: [],
+            page_count: 1,
+            page_overflow: false,
+            artifact_id: 'art1',
+          }),
+        )
+        .mockResolvedValueOnce(okJson({ latex_code: 'fixed', compile_result: null }))
+        .mockResolvedValueOnce(
+          okJson({
+            record_id: 'rec-1',
+            pdf_url: 'https://cdn.example/a.pdf',
+            uploaded_to_cloudinary: true,
+            portfolio_deploy_triggered: false,
+          }),
+        ),
+    );
+
+    expect(
+      (
+        await client.exportArtifactsToFolder({
+          artifact_ids: ['a'],
+          destination_dir: '/tmp',
+        })
+      ).count,
+    ).toBe(1);
+    expect(
+      (
+        await client.checkClarifications({
+          strategy: 'targeted_resume',
+          company: 'Acme',
+          country: 'France',
+          job_description: 'JD',
+        })
+      ).questions,
+    ).toEqual([]);
+    expect(
+      (
+        await client.extractTextFromFile({
+          filename: 'jd.txt',
+          content_base64: 'SGVsbG8=',
+        })
+      ).text,
+    ).toBe('Hello');
+    expect(
+      (
+        await client.compileLatex({
+          latex_code: 'tex',
+          document_type: 'resume',
+          language: 'en',
+          strategy: 'targeted_resume',
+          role: 'Engineer',
+          company: 'Acme',
+          country: 'France',
+        })
+      ).success,
+    ).toBe(true);
+    expect(
+      (
+        await client.fixLatex({
+          latex_code: 'tex',
+          error_feedback: 'err',
+          document_type: 'resume',
+          language: 'en',
+          strategy: 'targeted_resume',
+          role: 'Engineer',
+          company: 'Acme',
+          country: 'France',
+          page_count: 1,
+          compile_pdf: true,
+        })
+      ).latex_code,
+    ).toBe('fixed');
+    expect(
+      (
+        await client.saveDocument({
+          artifact_id: 'art1',
+          document_type: 'resume',
+          language: 'en',
+          strategy: 'targeted_resume',
+          role: 'Engineer',
+          company: 'Acme',
+          country: 'France',
+          blueprint: 'BP',
+          latex_code: 'tex',
+          upload_to_cloudinary: true,
+          trigger_portfolio_deploy: false,
+        })
+      ).record_id,
+    ).toBe('rec-1');
+
+    // streamSsePost: non-streaming response (body=null), trailing buffer without \n\n, and non-404 error rethrow
+    const noBodyResp = new Response(
+      'event: done\ndata: {"success":true}\n\n',
+      { status: 200 },
+    );
+    Object.defineProperty(noBodyResp, 'body', { value: null });
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(noBodyResp));
+    const noBodyEvents: StreamEvent[] = [];
+    await client.streamPipeline(
+      {
+        document_type: 'resume',
+        language: 'en',
+        strategy: 'auto',
+        company: 'Acme',
+        country: 'France',
+        job_description: 'JD',
+      },
+      (e) => noBodyEvents.push(e),
+    );
+    expect(noBodyEvents).toEqual([{ event: 'done', data: { success: true } }]);
+
+    const encoder = new TextEncoder();
+    const trailingStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode('event: done\ndata: {"success":true}'),
+        );
+        controller.close();
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(new Response(trailingStream, { status: 200 })),
+    );
+    const trailingEvents: StreamEvent[] = [];
+    await client.streamPipeline(
+      {
+        document_type: 'resume',
+        language: 'en',
+        strategy: 'auto',
+        company: 'Acme',
+        country: 'France',
+        job_description: 'JD',
+      },
+      (e) => trailingEvents.push(e),
+    );
+    expect(trailingEvents).toEqual([{ event: 'done', data: { success: true } }]);
+
+    // Non-404 error in streamGenerateLatex rethrows without calling generateLatex
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ detail: 'Rate limited' }), { status: 429 }),
+      ),
+    );
+    await expect(
+      client.streamGenerateLatex(
+        {
+          blueprint: 'BP',
+          document_type: 'resume',
+          language: 'en',
+          strategy: 'targeted_resume',
+          role: 'Eng',
+          company: 'Acme',
+          country: 'France',
+          compile_pdf: true,
+        },
+        () => {},
+      ),
+    ).rejects.toThrow('Rate limited');
+
+    vi.unstubAllGlobals();
+  });
 });

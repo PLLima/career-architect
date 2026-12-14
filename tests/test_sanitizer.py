@@ -14,9 +14,11 @@ from src.utils.data_sanitizer import (
 )
 from src.utils.skill_sorter import (
     audit_professional_skills,
+    get_localized_text,
     is_soft_skill_category,
     sort_skills,
     sort_spoken_languages,
+    sort_tech_stack_refs,
 )
 
 
@@ -875,6 +877,120 @@ class TestSkillAndLanguageSorting(unittest.TestCase):
             audit.dangling_tech_stack_refs,
             (("projects:Bad Ref Project", "missing-id"),),
         )
+
+    def test_sanitizer_and_skill_sorter_defensive_edge_branches(self) -> None:
+        """Verify defensive handling of non-dict entries, unknown locales, and irregular dates."""
+        # skill_sorter edge cases: plain string, non-dict, empty map, dashed locale, non-EN fallback
+        self.assertEqual(get_localized_text("  Direct  ", "en"), "Direct")
+        self.assertEqual(get_localized_text(123, "en"), "")
+        self.assertEqual(get_localized_text({"en": "   "}, "en"), "")
+        self.assertEqual(get_localized_text({"es": "Hola"}, "es-MX"), "Hola")
+        self.assertEqual(get_localized_text({"de": "Hallo"}, "fr"), "Hallo")
+
+        # sort_spoken_languages with 'name' key and plain string entries
+        self.assertEqual(
+            sort_spoken_languages(
+                [{"name": {"en": "Spanish"}}, "Arabic"], "en"
+            ),
+            ["Arabic", {"name": {"en": "Spanish"}}],
+        )
+        # sort_tech_stack_refs with embedded dict refs
+        refs = [
+            {"category": "soft_skill", "name": {"en": "Agile"}},
+            {"category": "hard_skill", "name": {"en": "Rust"}},
+        ]
+        self.assertEqual(sort_tech_stack_refs(refs, {}, "en")[0]["name"]["en"], "Rust")
+
+        # audit_professional_skills skips malformed non-dict skills/sections/entries
+        malformed_audit = audit_professional_skills(
+            {
+                "skills": ["not-a-dict"],
+                "experiences": "not-a-list",
+                "projects": ["not-a-dict", {"title": "NoRefs", "techStackRefs": "bad"}],
+            }
+        )
+        self.assertEqual(malformed_audit.total_skills, 0)
+
+        # prune_non_target_languages: dashed locale, fallbacks, empty/None values
+        self.assertEqual(
+            prune_non_target_languages({"es": "Sí", "fr": "Oui"}, "es-ES"), {"es": "Sí"}
+        )
+        self.assertEqual(
+            prune_non_target_languages({"fr": "Oui"}, "de"), {"fr": "Oui"}
+        )
+        self.assertEqual(
+            prune_non_target_languages({"fr": ""}, "de"), {"fr": ""}
+        )
+        self.assertEqual(
+            prune_non_target_languages({"en": None, "fr": "Oui"}, "de"), {"fr": "Oui"}
+        )
+
+        # sanitize_professional_data: plain string, pt-br fallback, non-dict edu
+        raw_profile = {
+            "location": "Gif-sur-Yvette, France",
+            "education": [
+                "bad-edu",
+                {"location": "Gif-sur-Yvette, France", "country": "France"},
+            ],
+            "i18n_strings": {"tagline": {"en": "Drop me"}},
+            "skills": [
+                {
+                    "_id": "s1",
+                    "category": "hard_skill",
+                    "subCategory": "CustomGroup",
+                    "name": "Rust",
+                },
+                "bad-skill",
+                {"category": "hard_skill", "subCategory": "CustomGroup", "name": {"en": ""}},
+                {"_id": "s2", "category": "hard_skill", "name": {"en": ""}},
+            ],
+            "projects": ["bad-proj", {"name": "P", "techStackRefs": ["s1"]}],
+            "experiences": "not-a-list",
+            "achievements": [
+                "bad-ach",
+                {"event": "Single", "dateIssued": "2024-05"},
+                {"event": "EmptyList", "dateIssued": []},
+                {"event": "NonYear", "dateIssued": ["Spring", "Fall"]},
+                {"event": "Scalar", "dateIssued": 2025},
+            ],
+            "summary": 42,
+        }
+        san = sanitize_professional_data(
+            raw_profile, "generalist_online_resume", target_language=None
+        )
+        self.assertEqual(san["location"], "Paris Area, France")
+        self.assertEqual(san["education"][1]["location"], "France")
+        san_pt = sanitize_professional_data(
+            {"location": {"pt": "Gif-sur-Yvette, França", "de": "Gif-sur-Yvette, France"}},
+            "generalist_online_resume",
+            target_language=None,
+        )
+        self.assertEqual(san_pt["location"]["pt"], "Região de Paris, França")
+        self.assertEqual(san_pt["location"]["de"], "Paris Area, France")
+
+        comp = compact_professional_data_for_llm(san, "targeted_resume")
+        self.assertNotIn("i18n_strings", comp)
+        self.assertEqual(comp["skills"]["CustomGroup"], ["Rust"])
+        self.assertEqual(comp["experiences"], "not-a-list")
+
+        # Non-list skills/education/achievements + non-dict education entry
+        comp_nonlist = compact_professional_data_for_llm(
+            {
+                "skills": [],
+                "education": "bad",
+                "achievements": "bad",
+                "projects": ["raw-item"],
+            },
+            "generalist_online_resume",
+        )
+        self.assertEqual(comp_nonlist["education"], "bad")
+        self.assertEqual(comp_nonlist["achievements"], "bad")
+        self.assertEqual(comp_nonlist["projects"], ["raw-item"])
+        comp_edu_item = compact_professional_data_for_llm(
+            {"education": ["raw-edu"]}, "targeted_resume"
+        )
+        self.assertEqual(comp_edu_item["education"], ["raw-edu"])
+        self.assertEqual(normalize_emphasis_markers({"summary": 42})["summary"], 42)
 
 
 if __name__ == "__main__":

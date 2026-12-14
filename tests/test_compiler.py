@@ -529,6 +529,116 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             self.assertEqual(run_kwargs.get("encoding"), "utf-8")
             self.assertEqual(run_kwargs.get("errors"), "replace")
 
+    def test_compiler_edge_helpers_yoe_slug_page_count_render_and_fences(self) -> None:
+        """Verify slug truncation, YoE filtering, binary PDF fallback, and fence cleanup."""
+        self.assertEqual(
+            slugify_filename_segment("Very Long Role Title With Words", max_length=10),
+            "very-long",
+        )
+
+        # estimate_full_time_years_of_experience edge branches
+        yoe = estimate_full_time_years_of_experience(
+            {
+                "experiences": [
+                    "not-a-dict",
+                    {
+                        "employmentType": "internship",
+                        "title": "Engineer",
+                        "startDate": "2020-01",
+                        "endDate": "2020-12",
+                    },
+                    {"title": "Engineer", "startDate": 12345},
+                    {"title": "Engineer", "startDate": "bad-date"},
+                    {"title": "Engineer", "startDate": "2023-05", "endDate": "2022-01"},
+                    {"title": "Software Engineer", "startDate": "2018-01", "endDate": "2018-12"},
+                    {"title": "Backend Engineer", "startDate": "2020-01", "endDate": "2020-12"},
+                ]
+            },
+            reference_date=datetime.date(2025, 1, 1),
+        )
+        self.assertEqual(yoe, 2.0)
+
+        # resolve_max_pages ignores boolean max_pages override
+        self.assertEqual(
+            resolve_max_pages(
+                "targeted_resume",
+                professional_data={"resumePreferences": {"maxPages": True}},
+            ),
+            1,
+        )
+
+        # get_pdf_page_count missing path, pdfinfo missing -> binary fallback, unreadable -> None
+        self.assertIsNone(get_pdf_page_count("/nonexistent/file.pdf"))
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_pdf = Path(tmp) / "fake.pdf"
+            fake_pdf.write_bytes(b"%PDF-1.4\n/Type /Page\n/Type /Page\n")
+            with patch(
+                "src.utils.pdf_compiler.subprocess.run",
+                side_effect=FileNotFoundError("no pdfinfo"),
+            ):
+                self.assertEqual(get_pdf_page_count(str(fake_pdf)), 2)
+
+            with (
+                patch(
+                    "src.utils.pdf_compiler.subprocess.run",
+                    side_effect=FileNotFoundError("no pdfinfo"),
+                ),
+                patch("builtins.open", side_effect=OSError("unreadable")),
+            ):
+                self.assertIsNone(get_pdf_page_count(str(fake_pdf)))
+
+            # render_pdf_page_png errors: missing file, pdftoppm missing, non-zero exit
+            with self.assertRaises(FileNotFoundError):
+                render_pdf_page_png("/nonexistent/file.pdf", 1)
+            with patch(
+                "src.utils.pdf_compiler.subprocess.run",
+                side_effect=FileNotFoundError("no pdftoppm"),
+            ):
+                with self.assertRaises(RuntimeError) as ctx_missing:
+                    render_pdf_page_png(str(fake_pdf), 1)
+                self.assertIn("pdftoppm is not installed", str(ctx_missing.exception))
+
+            with patch(
+                "src.utils.pdf_compiler.subprocess.run",
+                return_value=MagicMock(returncode=1, stdout=b"", stderr=b"bad pdf"),
+            ):
+                with self.assertRaises(RuntimeError) as ctx_fail:
+                    render_pdf_page_png(str(fake_pdf), 1)
+                self.assertIn("bad pdf", str(ctx_fail.exception))
+
+            # PDFCompiler auto-creates output_dir, cleans fences, handles hydrator error
+            new_out = Path(tmp) / "nested_out"
+            assets_dir = Path(tmp) / "assets"
+            assets_dir.mkdir()
+            (assets_dir / "Signature.pdf").write_bytes(b"%PDF-1.4\n")
+            hydrator = MagicMock(side_effect=RuntimeError("offline"))
+            compiler = PDFCompiler(
+                output_dir=str(new_out),
+                assets_dir=str(assets_dir),
+                asset_hydrator=hydrator,
+            )
+            self.assertTrue(new_out.is_dir())
+            self.assertEqual(
+                compiler.clean_latex_code("```tex\n\\section{A}\n```"), r"\section{A}"
+            )
+            self.assertEqual(
+                compiler.clean_latex_code("```\n\\section{B}\n```"), r"\section{B}"
+            )
+
+            # Hydrator failure logged cleanly when referenced asset is missing
+            tex_with_assets = (
+                r"\documentclass{article}\begin{document}"
+                r"\includegraphics{Signature.pdf}"
+                r"\includegraphics{ProfilePhoto.jpg}\end{document}"
+            )
+            with self.assertLogs("src.utils.pdf_compiler", level="WARNING"):
+                compiler.compile_detailed(
+                    tex_with_assets,
+                    document_type="resume",
+                    language="en",
+                )
+            hydrator.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

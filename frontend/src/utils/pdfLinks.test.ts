@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildPopplerPageUrl,
   extractSafePdfLinks,
   isSafePdfLinkUrl,
   openViaTauriIfAvailable,
@@ -10,7 +11,7 @@ describe('pdfLinks', () => {
     expect(isSafePdfLinkUrl('https://github.com/PLLima')).toBe(true);
     expect(isSafePdfLinkUrl('http://127.0.0.1:8000/api/artifacts/1/pdf')).toBe(true);
     expect(isSafePdfLinkUrl('mailto:contact@pllima.com')).toBe(true);
-    expect(isSafePdfLinkUrl('tel:+330672434611')).toBe(true);
+    expect(isSafePdfLinkUrl('tel:+33102030405')).toBe(true);
 
     expect(isSafePdfLinkUrl('javascript:alert(1)')).toBe(false);
     expect(isSafePdfLinkUrl('file:///etc/passwd')).toBe(false);
@@ -122,5 +123,51 @@ describe('pdfLinks', () => {
     } finally {
       win.__TAURI_INTERNALS__ = previous;
     }
+  });
+
+  it('covers fallback scale projection, bad annotations, Tauri invoke error fallback, and Poppler URLs', async () => {
+    expect(isSafePdfLinkUrl(123)).toBe(false);
+
+    // Fallback scale projection (no transform, no convertToViewportRectangle) + filtering bad rects & tiny boxes
+    const links = extractSafePdfLinks(
+      [
+        null,
+        { subtype: 'Link', url: 'https://ok.example', rect: [10, 20, 110, 40] },
+        { subtype: 'Link', url: 'https://badrect.example', rect: [10, 20] },
+        { subtype: 'Link', url: 'https://tiny.example', rect: [10, 20, 10.2, 20.2] },
+      ],
+      { width: 600, height: 800, scale: 2 },
+    );
+    expect(links).toEqual([
+      { href: 'https://ok.example', left: 20, top: 720, width: 200, height: 40 },
+    ]);
+
+    // Tauri invoke rejection falls back to window.open; missing __TAURI_INTERNALS__ returns false
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const invokeFail = vi.fn().mockRejectedValue(new Error('tauri failed'));
+    const win = window as unknown as {
+      __TAURI_INTERNALS__?: { invoke?: typeof invokeFail };
+    };
+    const prev = win.__TAURI_INTERNALS__;
+    win.__TAURI_INTERNALS__ = { invoke: invokeFail };
+    try {
+      expect(openViaTauriIfAvailable('https://example.com')).toBe(true);
+      await Promise.resolve();
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://example.com',
+        '_blank',
+        'noopener,noreferrer',
+      );
+    } finally {
+      win.__TAURI_INTERNALS__ = prev;
+    }
+    expect(openViaTauriIfAvailable('https://example.com')).toBe(false);
+
+    // buildPopplerPageUrl valid, clamped DPI, non-/pdf path, and invalid URL
+    expect(
+      buildPopplerPageUrl('http://127.0.0.1:8000/api/artifacts/abc/pdf', 2, 500),
+    ).toBe('http://127.0.0.1:8000/api/artifacts/abc/pages/2.png?dpi=300');
+    expect(buildPopplerPageUrl('http://127.0.0.1:8000/api/health', 1, 150)).toBeNull();
+    expect(buildPopplerPageUrl('http://[invalid', 1, 150)).toBeNull();
   });
 });

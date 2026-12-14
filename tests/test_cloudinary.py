@@ -6,11 +6,12 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import httpx
 from PIL import Image
 
+from src.config import Config
 from src.utils.cloudinary_client import (
     CloudinaryClient,
     CloudinaryCredentials,
@@ -438,6 +439,161 @@ class TestCloudinaryClient(unittest.TestCase):
                 ),
                 [],
             )
+
+    def test_cloudinary_edge_errors_and_default_http_paths(self) -> None:
+        """Verify credential resolution, HTTP/JSON errors, and missing-file guards."""
+        self.assertIsNone(
+            extract_asset_info_from_url("https://res.cloudinary.com/demo/no-upload/file.pdf")
+        )
+
+        with (
+            patch.object(Config, "CLOUDINARY_URL", "cloudinary://k:s@cloud-from-url"),
+            patch.object(Config, "CLOUDINARY_CLOUD_NAME", ""),
+        ):
+            client_url = CloudinaryClient()
+            self.assertIsNotNone(client_url.credentials)
+            assert client_url.credentials is not None
+            self.assertEqual(client_url.credentials.cloud_name, "cloud-from-url")
+
+        with patch.multiple(
+            Config,
+            CLOUDINARY_URL="",
+            CLOUDINARY_CLOUD_NAME="",
+            CLOUDINARY_API_KEY="",
+            CLOUDINARY_API_SECRET="",
+        ):
+            unconfigured = CloudinaryClient()
+            with self.assertRaises(RuntimeError):
+                unconfigured.upload_document("x.pdf", document_type="resume", language="en")
+
+        creds = CloudinaryCredentials("demo", "key", "secret")
+        with self.assertRaises(FileNotFoundError):
+            CloudinaryClient(credentials=creds).upload_document(
+                "/nonexistent/missing.pdf", document_type="resume", language="en"
+            )
+
+        mock_ctx = MagicMock()
+        mock_resp = MagicMock(status_code=200)
+        mock_resp.json.return_value = ["not-a-dict"]
+        mock_ctx.__enter__.return_value.post.return_value = mock_resp
+        mock_ctx.__enter__.return_value.get.return_value = MagicMock(status_code=500)
+        with (
+            patch("src.utils.cloudinary_client.httpx.Client", return_value=mock_ctx),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            pdf_file = Path(tmp) / "doc.pdf"
+            pdf_file.write_bytes(b"%PDF-1.4\n")
+            client = CloudinaryClient(credentials=creds)
+            with self.assertRaises(TypeError):
+                client.upload_document(str(pdf_file), document_type="resume", language="en")
+            self.assertEqual(
+                client.cleanup_superseded_baseline_assets(
+                    language="en",
+                    strategy="master_cv",
+                    keep_public_id="keep",
+                ),
+                [],
+            )
+
+    def test_cloudinary_cleanup_sync_and_photo_io_error_branches(self) -> None:
+        """Verify cleanup type guards, sync magic-byte failures, and photo IO errors."""
+        creds = CloudinaryCredentials("demo", "key", "secret")
+
+        def _cleanup_handler(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET":
+                return httpx.Response(
+                    200,
+                    json={
+                        "resources": [
+                            "not-a-dict",
+                            {
+                                "public_id": "portfolio/resumes/en/old_master-cv_en.pdf",
+                                "resource_type": "video",
+                            },
+                        ]
+                    },
+                )
+            return httpx.Response(200, json={"result": "ok"})
+
+        with httpx.Client(transport=httpx.MockTransport(_cleanup_handler)) as mock_http:
+            c = CloudinaryClient(credentials=creds, http_client=mock_http)
+            deleted = c.cleanup_superseded_baseline_assets(
+                language="en", strategy="master_cv", keep_public_id="keep"
+            )
+        self.assertEqual(deleted, ["portfolio/resumes/en/old_master-cv_en.pdf"])
+
+        with httpx.Client(
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(200, json={"resources": "bad"})
+            )
+        ) as bad_list_http:
+            c_bad = CloudinaryClient(credentials=creds, http_client=bad_list_http)
+            self.assertEqual(
+                c_bad.cleanup_superseded_baseline_assets(
+                    language="en", strategy="master_cv", keep_public_id="keep"
+                ),
+                [],
+            )
+
+        def _sync_handler(request: httpx.Request) -> httpx.Response:
+            if "by_asset_folder" in str(request.url):
+                return httpx.Response(
+                    200,
+                    json={
+                        "resources": [
+                            "skip-me",
+                            {"public_id": "no-url-item"},
+                            {
+                                "public_id": "ProfilePhoto",
+                                "secure_url": "https://cdn.example/bad.jpg",
+                            },
+                        ]
+                    },
+                )
+            return httpx.Response(200, content=b"NOT_A_VALID_JPEG")
+
+        with (
+            httpx.Client(transport=httpx.MockTransport(_sync_handler)) as sync_http,
+            tempfile.TemporaryDirectory() as tmp,
+            self.assertLogs("src.utils.cloudinary_client", level="WARNING"),
+        ):
+            c_sync = CloudinaryClient(credentials=creds, http_client=sync_http)
+            synced = c_sync.sync_latex_assets(
+                tmp, filenames=["Unknown.png", "ProfilePhoto.jpg"]
+            )
+            self.assertEqual(synced, {})
+
+        for resp_fn in (
+            lambda _r: httpx.Response(500),
+            lambda _r: httpx.Response(200, json={"resources": None}),
+            lambda _r: (_ for _ in ()).throw(httpx.ConnectError("down")),
+        ):
+            with (
+                httpx.Client(transport=httpx.MockTransport(resp_fn)) as err_http,
+                tempfile.TemporaryDirectory() as tmp,
+                self.assertLogs("src.utils.cloudinary_client", level="WARNING"),
+            ):
+                c_err = CloudinaryClient(credentials=creds, http_client=err_http)
+                c_err.sync_latex_assets(tmp, filenames=["Signature.pdf"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            photo = Path(tmp) / "ProfilePhoto.jpg"
+            img = Image.new("RGB", (900, 900), color=(10, 20, 30))
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=95)
+            photo.write_bytes(buf.getvalue())
+
+            with patch("builtins.open", side_effect=OSError("perm denied")):
+                self.assertFalse(
+                    optimize_cached_profile_photo_file(str(photo), "ProfilePhoto.jpg")
+                )
+            with patch(
+                "src.utils.cloudinary_client.os.replace", side_effect=OSError("disk full")
+            ):
+                self.assertFalse(
+                    optimize_cached_profile_photo_file(str(photo), "ProfilePhoto.jpg")
+                )
+            self.assertFalse(Path(f"{photo}.opt.tmp").exists())
 
 
 if __name__ == "__main__":

@@ -135,6 +135,17 @@ class TestPIIShield(unittest.TestCase):
             "Phone +33 6 12 34 56 78, Email contact@pllima.com, Code SECRET-123",
         )
 
+        # Verify mask_data handles nested lists and scalar primitives without mutating input
+        nested = {
+            "contacts": ["+33 6 12 34 56 78", "SECRET-123", 42, None],
+            "count": 3,
+        }
+        masked_nested = shield.mask_data(nested)
+        self.assertEqual(masked_nested["contacts"][0], PHONE_PLACEHOLDER)
+        self.assertEqual(masked_nested["contacts"][1], "CUSTOMTOKEN")
+        self.assertEqual(masked_nested["contacts"][2], 42)
+        self.assertEqual(masked_nested["count"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,13 +6,15 @@ import copy
 import re
 import unittest
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
+from unittest.mock import MagicMock, patch
 
 from bson.objectid import ObjectId
 
 from src.db.client import (
     DatabaseClient,
     build_baseline_singleton_filter,
+    build_professional_id_match,
     normalize_professional_id,
 )
 
@@ -699,6 +701,52 @@ class TestBaselineSingletonRetention(unittest.TestCase):
         )
         self.assertEqual(base_id_1, base_id_2)
         self.assertEqual(cleaned_urls, [])
+
+    def test_db_client_edge_helpers_init_and_fetch_by_id(self) -> None:
+        """Verify ObjectId normalization, default MongoClient wiring, and legacy filter edges."""
+        oid = ObjectId()
+        self.assertEqual(normalize_professional_id(oid), oid)
+        match_expr = build_professional_id_match(str(oid))
+        self.assertEqual(match_expr, {"$in": [oid, str(oid)]})
+
+        self.assertIsNone(build_baseline_singleton_filter({"metadata": "bad"}))
+        legacy_filter = build_baseline_singleton_filter(
+            {
+                "professionalId": oid,
+                "metadata": {
+                    "templateUsed": None,
+                    "targetRole": "Master CV",
+                    "targetLanguage": "en",
+                },
+            }
+        )
+        self.assertIsNotNone(legacy_filter)
+        self.assertIsNone(
+            build_baseline_singleton_filter(
+                {
+                    "professionalId": oid,
+                    "metadata": {
+                        "templateUsed": None,
+                        "targetRole": 123,
+                        "targetLanguage": "en",
+                    },
+                }
+            )
+        )
+
+        fake_mongo = MagicMock()
+        fake_db = MagicMock()
+        fake_mongo.__getitem__.return_value = fake_db
+        fake_db.professionals.find_one.return_value = {"_id": oid, "name": "Ada"}
+        with patch("src.db.client.MongoClient", return_value=fake_mongo):
+            default_client = DatabaseClient()
+        self.assertEqual(
+            default_client.get_professional_data(str(oid)), {"_id": oid, "name": "Ada"}
+        )
+        self.assertEqual(default_client.get_professional_data(), {"_id": oid, "name": "Ada"})
+
+        client = DatabaseClient(db=self.fake_db)
+        self.assertEqual(client.get_historical_documents(cast(Any, "unknown_col")), [])
 
 
 if __name__ == "__main__":

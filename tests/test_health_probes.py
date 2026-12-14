@@ -28,11 +28,12 @@ class TestHealthProbes(unittest.TestCase):
             token="ghp_test", repo="user/repo", workflow="deploy.yml", ref="main"
         )
 
-        results = run_health_probes(
-            cloudinary_client=cloudinary,
-            github_deploy=github,
-            live_probe=False,
-        )
+        with patch.object(Config, "GEMINI_FREE_API_KEY", ""):
+            results = run_health_probes(
+                cloudinary_client=cloudinary,
+                github_deploy=github,
+                live_probe=False,
+            )
         by_id = {item.component_id: item for item in results}
         self.assertEqual(
             list(by_id.keys()),
@@ -97,6 +98,7 @@ class TestHealthProbes(unittest.TestCase):
 
         with (
             patch.object(Config, "GEMINI_API_KEY", "secret-gemini-key"),
+            patch.object(Config, "GEMINI_FREE_API_KEY", ""),
             patch.object(Config, "REASONER_MODEL", "qwen3.5:4b"),
             patch.object(Config, "CODER_MODEL", "qwen3.5:4b"),
         ):
@@ -167,6 +169,7 @@ class TestHealthProbes(unittest.TestCase):
 
         with (
             patch.object(Config, "GEMINI_API_KEY", "test-key"),
+            patch.object(Config, "GEMINI_FREE_API_KEY", ""),
             patch.object(Config, "REASONER_MODEL", "qwen3.5:4b"),
             patch.object(Config, "CODER_MODEL", "qwen2.5-coder:7b"),
         ):
@@ -242,6 +245,144 @@ class TestHealthProbes(unittest.TestCase):
         ok_g, detail_g = gh.ping()
         self.assertFalse(ok_g)
         self.assertIn("ConnectError", detail_g)
+
+    @patch("src.utils.health_probes.genai.Client")
+    def test_optional_gemini_free_probe_included_only_when_configured(
+        self, mock_genai_cls: MagicMock
+    ) -> None:
+        """Verify gemini_free health probe appears only when GEMINI_FREE_API_KEY is set."""
+        mock_client = MagicMock()
+        mock_client.models.get.return_value = MagicMock()
+        mock_genai_cls.return_value = mock_client
+
+        cloud = CloudinaryClient(credentials=None)
+        gh = GitHubDeployClient(token="", repo="", workflow="deploy.yml", ref="main")
+
+        with patch.object(Config, "GEMINI_FREE_API_KEY", "free-tier-secret"):
+            static_results = run_health_probes(
+                cloudinary_client=cloud,
+                github_deploy=gh,
+                live_probe=False,
+            )
+            by_id = {item.component_id: item for item in static_results}
+            self.assertIn("gemini_free", by_id)
+            self.assertEqual(by_id["gemini_free"].status, "ok")
+            self.assertNotIn("free-tier-secret", by_id["gemini_free"].detail)
+
+            with (
+                patch("src.utils.health_probes.MongoClient"),
+                patch("src.utils.health_probes.httpx.Client"),
+                patch("src.utils.health_probes.shutil.which", return_value="/usr/bin/pdflatex"),
+                patch("src.utils.health_probes.is_tesseract_available", return_value=True),
+                patch.object(Config, "GEMINI_API_KEY", "paid-key"),
+            ):
+                live_results = run_health_probes(
+                    cloudinary_client=cloud,
+                    github_deploy=gh,
+                    live_probe=True,
+                )
+            live_by_id = {item.component_id: item for item in live_results}
+            self.assertEqual(live_by_id["gemini_free"].status, "ok")
+            self.assertNotIn("free-tier-secret", live_by_id["gemini_free"].detail)
+
+    @patch("src.utils.health_probes.time.sleep")
+    @patch("src.utils.health_probes.is_tesseract_available", return_value=True)
+    @patch("src.utils.health_probes.shutil.which", return_value="/usr/bin/pdflatex")
+    @patch("src.utils.health_probes.httpx.Client")
+    @patch("src.utils.health_probes.genai.Client")
+    @patch("src.utils.health_probes.MongoClient")
+    def test_live_probe_error_branches_and_ollama_ok_and_free_retry(
+        self,
+        mock_mongo_cls: MagicMock,
+        mock_genai_cls: MagicMock,
+        mock_httpx_cls: MagicMock,
+        _mock_which: MagicMock,
+        _mock_tess: MagicMock,
+        mock_sleep: MagicMock,
+    ) -> None:
+        """Verify Mongo failure, unconfigured Gemini/Cloudinary, Ollama ok/error, and Free retry."""
+        # 1. Mongo error + unconfigured paid Gemini + Free Gemini retry->error + Ollama HTTP 500
+        mock_mongo = MagicMock()
+        mock_mongo.admin.command.side_effect = RuntimeError("mongo timeout")
+        mock_mongo_cls.return_value = mock_mongo
+
+        free_first = MagicMock()
+        free_first.models.get.side_effect = httpx.ConnectError("blip")
+        free_second = MagicMock()
+        free_second.models.get.side_effect = RuntimeError("403 forbidden")
+        mock_genai_cls.side_effect = [free_first, free_second]
+
+        mock_ollama_500 = MagicMock(status_code=500)
+        mock_http_ctx = MagicMock()
+        mock_http_ctx.__enter__.return_value.get.return_value = mock_ollama_500
+        mock_httpx_cls.return_value = mock_http_ctx
+
+        cloud_none = CloudinaryClient(credentials=None)
+        gh_none = GitHubDeployClient(token="", repo="", workflow="deploy.yml", ref="main")
+
+        with (
+            patch.object(Config, "GEMINI_API_KEY", ""),
+            patch.object(Config, "GEMINI_FREE_API_KEY", "free-key"),
+            patch.object(Config, "CLOUDINARY_URL", ""),
+            patch.object(Config, "CLOUDINARY_CLOUD_NAME", ""),
+            patch.object(Config, "CLOUDINARY_API_KEY", ""),
+            patch.object(Config, "CLOUDINARY_API_SECRET", ""),
+        ):
+            unconfigured_cloud = CloudinaryClient(credentials=None)
+            res1 = run_health_probes(
+                cloudinary_client=unconfigured_cloud,
+                github_deploy=gh_none,
+                live_probe=True,
+            )
+        by_id1 = {item.component_id: item for item in res1}
+        self.assertEqual(by_id1["mongodb"].status, "error")
+        self.assertEqual(by_id1["gemini"].status, "unconfigured")
+        self.assertEqual(by_id1["gemini_free"].status, "degraded")
+        self.assertEqual(by_id1["ollama"].status, "error")
+        self.assertEqual(by_id1["cloudinary"].status, "unconfigured")
+        mock_sleep.assert_called_once()
+
+        # 2. Ollama both models installed -> ok; Ollama connect error -> error
+        mock_mongo.admin.command.side_effect = None
+        mock_mongo.admin.command.return_value = {"ok": 1}
+        mock_ollama_ok = MagicMock(status_code=200)
+        mock_ollama_ok.json.return_value = {
+            "models": [{"name": "qwen3.5:4b"}, {"name": "qwen2.5-coder:7b"}]
+        }
+        mock_http_ctx.__enter__.return_value.get.return_value = mock_ollama_ok
+        with (
+            patch.object(Config, "GEMINI_API_KEY", ""),
+            patch.object(Config, "GEMINI_FREE_API_KEY", ""),
+            patch.object(Config, "REASONER_MODEL", "qwen3.5:4b"),
+            patch.object(Config, "CODER_MODEL", "qwen2.5-coder:7b"),
+        ):
+            res2 = run_health_probes(
+                cloudinary_client=cloud_none,
+                github_deploy=gh_none,
+                live_probe=True,
+            )
+        self.assertEqual({i.component_id: i for i in res2}["ollama"].status, "ok")
+
+        mock_http_ctx.__enter__.return_value.get.side_effect = httpx.ConnectError("down")
+        with (
+            patch.object(Config, "GEMINI_API_KEY", ""),
+            patch.object(Config, "GEMINI_FREE_API_KEY", ""),
+        ):
+            res3 = run_health_probes(
+                cloudinary_client=cloud_none,
+                github_deploy=gh_none,
+                live_probe=True,
+            )
+        self.assertEqual({i.component_id: i for i in res3}["ollama"].status, "error")
+
+    def test_load_project_env_falls_back_when_file_missing(self) -> None:
+        """Verify load_project_env falls back cleanly when explicit path does not exist."""
+        with (
+            patch("src.config.load_dotenv", return_value=False) as mock_load,
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            self.assertFalse(load_project_env(Path(tmp) / "nope.env"))
+            mock_load.assert_called_once_with()
 
 
 if __name__ == "__main__":

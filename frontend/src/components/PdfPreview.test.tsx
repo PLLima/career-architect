@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildPopplerPageUrl } from '../utils/pdfLinks';
 import { PdfPreview } from './PdfPreview';
@@ -172,5 +172,77 @@ describe('PdfPreview', () => {
     expect(screen.queryByTestId('pdf-page-container')).not.toBeInTheDocument();
     expect(pagesContainer.innerHTML).toBe('');
     expect(pagesContainer).toHaveClass('hidden');
+  });
+
+  it('handles zoom controls, overflow/error badges, HTTP fetch errors, and Tauri link clicks', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValueOnce(
+        new Response('Server error', { status: 500 }),
+      ),
+    );
+
+    const { rerender } = render(
+      <PdfPreview
+        pdfUrl="http://127.0.0.1:8000/api/artifacts/art-err/pdf"
+        pageCount={2}
+        pageOverflow={true}
+        isSinglePageStrategy={true}
+        compileSuccess={false}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/HTTP 500/);
+    });
+    expect(screen.getByTestId('page-count-badge')).toHaveTextContent(
+      /2 pages.*Overflow!/,
+    );
+    expect(screen.getByText('Compile errors')).toBeInTheDocument();
+
+    // Zoom in, zoom out, reset zoom + Tauri open link
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in PDF' }));
+    expect(screen.getByRole('button', { name: 'Reset PDF zoom' })).toHaveTextContent('115%');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out PDF' }));
+    expect(screen.getByRole('button', { name: 'Reset PDF zoom' })).toHaveTextContent('100%');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in PDF' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset PDF zoom' }));
+    expect(screen.getByRole('button', { name: 'Reset PDF zoom' })).toHaveTextContent('100%');
+
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    const win = window as unknown as { __TAURI_INTERNALS__?: { invoke?: typeof invoke } };
+    const prev = win.__TAURI_INTERNALS__;
+    win.__TAURI_INTERNALS__ = { invoke };
+    try {
+      fireEvent.click(screen.getByRole('link', { name: 'Open PDF in new tab' }));
+      expect(invoke).toHaveBeenCalledWith('open_external_url', {
+        url: 'http://127.0.0.1:8000/api/artifacts/art-err/pdf',
+      });
+    } finally {
+      win.__TAURI_INTERNALS__ = prev;
+    }
+
+    // Non-/pdf URL bypasses Poppler and falls back to canvas cleanly
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200 }),
+      ),
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      {} as unknown as CanvasRenderingContext2D,
+    );
+    rerender(
+      <PdfPreview
+        pdfUrl="http://127.0.0.1:8000/custom/preview.bin"
+        pageCount={null}
+        pageOverflow={false}
+        isSinglePageStrategy={false}
+        compileSuccess={true}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-page-container')).toBeInTheDocument();
+    });
   });
 });

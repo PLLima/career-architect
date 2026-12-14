@@ -116,4 +116,72 @@ describe('blueprintMarkdown parser', () => {
       rationale: 'Direct evidence of academic honors.',
     });
   });
+
+  it('parses fenced code blocks, horizontal rules, blockquotes, italic, wrapped lists, and plain tags', () => {
+    const md = [
+      '## Section Title',
+      '---',
+      '> Quoted summary with *italic* and [Why?](#why "") and [SECONDARY ENTRY] and **[SECONDARY ENTRY]**.',
+      '> Second quote line.',
+      '',
+      '```latex',
+      '\\section{Skills}',
+      '```',
+      '',
+      '- Root bullet one',
+      '  continuation text on next line',
+      '',
+      '- Root bullet two',
+      '  - Child sub-bullet',
+      '    child continuation line',
+      '  - **Justification:** Core backend alignment.',
+      '',
+      'Intro paragraph line 1',
+      'Intro paragraph line 2',
+      '### Trailing Heading',
+      '  - Indented first item without root',
+    ].join('\n');
+
+    const blocks = parseBlueprintMarkdown(md);
+    expect(blocks.map((b) => b.type)).toEqual([
+      'heading',
+      'hr',
+      'blockquote',
+      'codeblock',
+      'list',
+      'paragraph',
+      'heading',
+      'list',
+    ]);
+
+    const codeBlock = blocks[3];
+    expect(codeBlock).toEqual({
+      type: 'codeblock',
+      language: 'latex',
+      code: '\\section{Skills}',
+    });
+
+    const bq = blocks[2];
+    if (bq.type === 'blockquote') {
+      expect(bq.tokens).toContainEqual({
+        type: 'tag',
+        variant: 'secondary',
+        value: 'SECONDARY ENTRY',
+      });
+      expect(bq.tokens.some((t) => t.type === 'italic')).toBe(true);
+    }
+
+    const list = blocks[4];
+    if (list.type === 'list') {
+      expect(list.items).toHaveLength(2);
+      expect(list.items[1].liftedRationales).toEqual(['Core backend alignment.']);
+      expect(list.items[1].children).toHaveLength(1);
+    }
+
+    // Unclosed code fence & non-matching LaTeX math symbol
+    const unclosed = parseBlueprintMarkdown('```\nplain code');
+    expect(unclosed).toEqual([{ type: 'codeblock', language: '', code: 'plain code' }]);
+    const rawMath = parseInlineTokens('Keep $x + \\unknown$ literal');
+    expect(rawMath).toEqual([{ type: 'text', value: 'Keep $x + \\unknown$ literal' }]);
+  });
 });

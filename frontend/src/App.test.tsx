@@ -2355,24 +2355,21 @@ describe('App Studio Workspace', () => {
       })
       .mockRejectedValueOnce(new Error('pdflatex crashed'));
 
-    const fixSpy = vi
-      .spyOn(api, 'fixLatex')
-      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
-      .mockResolvedValueOnce({
-        latex_code: '\\documentclass{article}\n\\begin{document}\nStill bad\n\\end{document}',
-        compile_result: {
-          artifact_id: 'art-fixed',
-          success: false,
-          pdf_path: 'output/r.pdf',
-          tex_path: 'output/r.tex',
-          sanitized_latex:
-            '\\documentclass{article}\n\\begin{document}\nStill bad\n\\end{document}',
-          log_output: '! Err',
-          diagnostics: [{ line: 3, message: 'Err', severity: 'error' }],
-          page_count: 1,
-          page_overflow: false,
-        },
-      });
+    const fixSpy = vi.spyOn(api, 'fixLatex').mockResolvedValueOnce({
+      latex_code: '\\documentclass{article}\n\\begin{document}\nStill bad\n\\end{document}',
+      compile_result: {
+        artifact_id: 'art-fixed',
+        success: false,
+        pdf_path: 'output/r.pdf',
+        tex_path: 'output/r.tex',
+        sanitized_latex:
+          '\\documentclass{article}\n\\begin{document}\nStill bad\n\\end{document}',
+        log_output: '! Err',
+        diagnostics: [{ line: 3, message: 'Err', severity: 'error' }],
+        page_count: 1,
+        page_overflow: false,
+      },
+    });
 
     vi.spyOn(api, 'saveDocument').mockRejectedValueOnce(
       new Error('MongoDB unreachable'),
@@ -2418,19 +2415,16 @@ describe('App Studio Workspace', () => {
     await user.click(jumpBtn);
     await user.click(screen.getByRole('button', { name: 'Editor only' }));
 
-    // Edit AI repair instructions -> Fix with AI fails -> Retry with Free Tier
+    // Edit AI repair instructions -> Fix with AI inherits sticky Free Tier automatically
     const fixInput = screen.getByLabelText('AI repair instructions');
     fireEvent.change(fixInput, { target: { value: 'Fix line 3' } });
     await user.click(
       screen.getByRole('button', { name: /Fix with AI & Recompile/i }),
     );
-    await user.click(
-      await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
-    );
     await waitFor(() => {
-      expect(fixSpy).toHaveBeenCalledTimes(2);
+      expect(fixSpy).toHaveBeenCalledTimes(1);
     });
-    expect(fixSpy.mock.calls[1][0].gemini_tier).toBe('free');
+    expect(fixSpy.mock.calls[0][0].gemini_tier).toBe('free');
 
     // Manual Recompile success then error
     await user.click(screen.getByRole('button', { name: /^Recompile$/i }));
@@ -2582,13 +2576,8 @@ describe('App Studio Workspace', () => {
         };
       });
 
-    vi.spyOn(api, 'streamGenerateLatex')
-      .mockImplementationOnce(async (_req, onEvent) => {
-        onEvent({
-          event: 'error',
-          data: { message: '429 monthly spending cap exceeded' },
-        });
-      })
+    const streamLatexSpy = vi
+      .spyOn(api, 'streamGenerateLatex')
       .mockImplementation(async (req, onEvent) => {
         onEvent({
           event: 'latex',
@@ -2618,24 +2607,22 @@ describe('App Studio Workspace', () => {
         onEvent({ event: 'done', data: { success: true } });
       });
 
-    vi.spyOn(api, 'fixLatex')
-      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
-      .mockResolvedValue({
-        latex_code: '\\documentclass{article}\\begin{document}Still 2p\\end{document}',
-        compile_result: {
-          artifact_id: 'art-still-2p',
-          success: true,
-          pdf_path: 'output/still.pdf',
-          tex_path: 'output/still.tex',
-          sanitized_latex:
-            '\\documentclass{article}\\begin{document}Still 2p\\end{document}',
-          log_output: '',
-          diagnostics: [],
-          page_count: 2,
-          page_overflow: true,
-          max_pages: 1,
-        },
-      });
+    const fixLatexSpy = vi.spyOn(api, 'fixLatex').mockResolvedValue({
+      latex_code: '\\documentclass{article}\\begin{document}Still 2p\\end{document}',
+      compile_result: {
+        artifact_id: 'art-still-2p',
+        success: true,
+        pdf_path: 'output/still.pdf',
+        tex_path: 'output/still.tex',
+        sanitized_latex:
+          '\\documentclass{article}\\begin{document}Still 2p\\end{document}',
+        log_output: '',
+        diagnostics: [],
+        page_count: 2,
+        page_overflow: true,
+        max_pages: 1,
+      },
+    });
 
     vi.spyOn(api, 'saveDocument')
       .mockRejectedValueOnce(new Error('Save batch timeout'))
@@ -2663,21 +2650,24 @@ describe('App Studio Workspace', () => {
     });
     expect(await screen.findByText(/All selected baseline blueprints are ready/i)).toBeInTheDocument();
 
-    // Generate All LaTeX -> SSE error -> Free Tier retry compiles both with 2-page overflow
+    // Generate All LaTeX inherits sticky Gemini Free Tier automatically without snapping back to Paid
     await user.click(
       screen.getByRole('button', { name: /Generate All LaTeX \(2\)/i }),
     );
-    await user.click(
-      await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
-    );
     const batchFixBtn = await screen.findByTestId('batch-fix-ai-toolbar-button');
-
-    // Batch fix via toolbar button -> paid cap fails -> Free Tier retry -> partial issue notice
-    await user.click(batchFixBtn);
-    await user.click(
-      await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
+    expect(streamLatexSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'gemini', gemini_tier: 'free' }),
+      expect.any(Function),
+      expect.anything(),
     );
+
+    // Batch fix via toolbar button also stays on Gemini Free Tier -> partial issue notice
+    await user.click(batchFixBtn);
     await screen.findByText(/still need attention/i);
+    expect(fixLatexSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'gemini', gemini_tier: 'free' }),
+      expect.anything(),
+    );
 
     // Save All -> fails once -> succeeds with uploaded_to_cloudinary: false
     await user.click(screen.getByRole('button', { name: /Save All \(2\)/i }));
@@ -2685,5 +2675,126 @@ describe('App Studio Workspace', () => {
     await user.click(screen.getByRole('button', { name: /Save All \(2\)/i }));
     const banner = await screen.findByTestId('batch-save-banner');
     expect(banner).toHaveTextContent(/local-rec-1/);
+  });
+
+  it('keeps Gemini Free Tier active on Fix with AI and escalates Free Tier failure to Local Mode', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi({
+      gemini_free_configured: true,
+      gemini_free_model: 'gemini-3.5-flash-lite',
+    });
+    vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+
+    const streamSpy = vi
+      .spyOn(api, 'streamPipeline')
+      .mockImplementationOnce(async (_req, onEvent) => {
+        onEvent({
+          event: 'error',
+          data: { message: '429 RESOURCE_EXHAUSTED monthly spending cap exceeded' },
+        });
+      })
+      .mockImplementationOnce(async (req, onEvent) => {
+        expect(req.gemini_tier).toBe('free');
+        onEvent({
+          event: 'latex',
+          data: {
+            document_type: 'resume',
+            language: 'en',
+            latex_code: '\\documentclass{article}\\begin{document}Broken\\end{document}',
+          },
+        });
+        onEvent({
+          event: 'compiled',
+          data: {
+            artifact_id: 'art-broken',
+            success: false,
+            pdf_path: '',
+            tex_path: 'output/broken.tex',
+            sanitized_latex:
+              '\\documentclass{article}\\begin{document}Broken\\end{document}',
+            log_output: '! Undefined control sequence.',
+            diagnostics: [
+              { message: 'Undefined control sequence.', line: 1, severity: 'error' },
+            ],
+            page_count: null,
+            page_overflow: false,
+            max_pages: 1,
+            document_type: 'resume',
+            language: 'en',
+          },
+        });
+        onEvent({
+          event: 'done',
+          data: { success: false, document_types: ['resume'], languages: ['en'] },
+        });
+      });
+
+    const fixSpy = vi
+      .spyOn(api, 'fixLatex')
+      .mockRejectedValueOnce(
+        new Error('503 UNAVAILABLE This model is currently experiencing high demand.'),
+      )
+      .mockResolvedValueOnce({
+        latex_code: '\\documentclass{article}\\begin{document}Fixed\\end{document}',
+        compile_result: {
+          artifact_id: 'art-fixed',
+          success: true,
+          pdf_path: 'output/fixed.pdf',
+          tex_path: 'output/fixed.tex',
+          sanitized_latex:
+            '\\documentclass{article}\\begin{document}Fixed\\end{document}',
+          log_output: '',
+          diagnostics: [],
+          page_count: 1,
+          page_overflow: false,
+          max_pages: 1,
+        },
+      });
+
+    render(<App api={api} />);
+    await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
+    await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
+    await user.type(screen.getByLabelText(/Country/i), 'France');
+    await user.type(
+      screen.getByLabelText(/Job Description & Context/i),
+      'Quantitative Risk Analyst Python C++.',
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /^Generate Resume$/i }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
+    );
+    await waitFor(() => {
+      expect(streamSpy).toHaveBeenCalledTimes(2);
+    });
+
+    // Click Fix with AI & Recompile -> stays on Gemini Free Tier (not Paid!)
+    await user.click(
+      await screen.findByRole('button', { name: /Fix with AI & Recompile/i }),
+    );
+    await screen.findByText(/Gemini Free Tier Retry Failed/i);
+    expect(fixSpy).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ provider: 'gemini', gemini_tier: 'free' }),
+      expect.anything(),
+    );
+    expect(
+      screen.queryByRole('button', { name: /Retry with Gemini Free Tier/i }),
+    ).not.toBeInTheDocument();
+
+    // Escalate to Local Mode via banner button
+    await user.click(
+      screen.getByRole('button', { name: /Retry in Local Mode/i }),
+    );
+    await waitFor(() => {
+      expect(fixSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(fixSpy).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ provider: 'ollama' }),
+      expect.anything(),
+    );
   });
 });

@@ -59,6 +59,7 @@ export interface CategoryWorkspace {
   statusMessage: string | null;
   errorBanner: string | null;
   errorGeminiTier: GeminiTier | null;
+  activeGeminiTier: GeminiTier;
   hasRetryAction: boolean;
   batchSaveSummary: BatchSaveSummary | null;
   localExportSummary: LocalExportResult | null;
@@ -103,6 +104,7 @@ export function createCategoryWorkspace(
     statusMessage: null,
     errorBanner: null,
     errorGeminiTier: null,
+    activeGeminiTier: 'paid',
     hasRetryAction: false,
     batchSaveSummary: null,
     localExportSummary: null,

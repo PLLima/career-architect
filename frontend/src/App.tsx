@@ -114,6 +114,7 @@ export function App({ api = studioApi }: AppProps) {
     statusMessage,
     errorBanner,
     errorGeminiTier,
+    activeGeminiTier,
     hasRetryAction,
     batchSaveSummary,
     localExportSummary,
@@ -242,6 +243,41 @@ export function App({ api = studioApi }: AppProps) {
     },
     [targetCategory, updateWorkspace],
   );
+
+  const setWorkspaceGeminiTier = useCallback(
+    (tier: GeminiTier) => {
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        activeGeminiTier: tier,
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const handleStudioProviderChange = useCallback(
+    (next: LLMProvider) => {
+      setWorkspaces((prev) => ({
+        targeted: { ...prev.targeted, activeGeminiTier: 'paid' },
+        networking: { ...prev.networking, activeGeminiTier: 'paid' },
+        generalist: { ...prev.generalist, activeGeminiTier: 'paid' },
+        master: { ...prev.master, activeGeminiTier: 'paid' },
+      }));
+      handleProviderChange(next);
+    },
+    [handleProviderChange],
+  );
+
+  const resolveFollowUpExec = (
+    execOverride?: ExecutionOverride,
+  ): ExecutionOverride | undefined => {
+    if (execOverride) {
+      return execOverride;
+    }
+    if (provider === 'gemini' && activeGeminiTier === 'free') {
+      return { provider: 'gemini', geminiTier: 'free' };
+    }
+    return undefined;
+  };
 
   const setErrorBanner = useCallback(
     (
@@ -845,6 +881,7 @@ export function App({ api = studioApi }: AppProps) {
       return;
     }
     const controller = startOperation();
+    setWorkspaceGeminiTier(execOverride?.geminiTier === 'free' ? 'free' : 'paid');
     const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
       void executeFullPipeline(clarificationBlock, nextOverride);
     });
@@ -888,6 +925,7 @@ export function App({ api = studioApi }: AppProps) {
       return;
     }
     const controller = startOperation();
+    setWorkspaceGeminiTier(execOverride?.geminiTier === 'free' ? 'free' : 'paid');
     const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
       void executeDraftBlueprint(clarificationBlock, nextOverride);
     });
@@ -1079,7 +1117,7 @@ export function App({ api = studioApi }: AppProps) {
     updateDoc(targetSlot, (prev) => ({ ...prev, status: 'running' }));
     setStatusMessage(
       isFreeTier
-        ? `Retrying Stage 2 (Coder) for ${slotLabel} with Gemini Free Tier...`
+        ? `Running Stage 2 (Coder) for ${slotLabel} with Gemini Free Tier...`
         : `Running Stage 2 (Coder) for ${slotLabel}...`,
     );
 
@@ -1148,15 +1186,16 @@ export function App({ api = studioApi }: AppProps) {
       return;
     }
     const targetSlot = activeSlot;
+    const effectiveExec = resolveFollowUpExec(execOverride);
     const controller = startOperation();
-    beginExecTracking(execOverride, (nextOverride) => {
+    beginExecTracking(effectiveExec, (nextOverride) => {
       void handleGenerateLatexFromBlueprint(nextOverride);
     });
     try {
       const { hadError } = await streamStage2ForSlot(
         targetSlot,
         controller.signal,
-        { execOverride },
+        { execOverride: effectiveExec },
       );
       if (!hadError) {
         setActiveTab('latex');
@@ -1185,8 +1224,9 @@ export function App({ api = studioApi }: AppProps) {
     if (validSlots.length === 0) {
       return;
     }
+    const effectiveExec = resolveFollowUpExec(execOverride);
     const controller = startOperation();
-    beginExecTracking(execOverride, (nextOverride) => {
+    beginExecTracking(effectiveExec, (nextOverride) => {
       void handleGenerateAllLatexFromBlueprints(validSlots, nextOverride);
     });
     setActiveBatchSlots(validSlots);
@@ -1211,7 +1251,7 @@ export function App({ api = studioApi }: AppProps) {
         const { compiledOk, hadError } = await streamStage2ForSlot(
           slot,
           controller.signal,
-          { switchToLatexOnOutput: false, execOverride },
+          { switchToLatexOnOutput: false, execOverride: effectiveExec },
         );
         allCompiledOk = allCompiledOk && compiledOk;
         if (hadError) {
@@ -1343,13 +1383,14 @@ export function App({ api = studioApi }: AppProps) {
       return;
     }
     const targetSlot = activeSlot;
+    const effectiveExec = resolveFollowUpExec(execOverride);
     const controller = startOperation();
-    const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
+    const { activeTier } = beginExecTracking(effectiveExec, (nextOverride) => {
       void handleFixWithAi(nextOverride);
     });
     setStatusMessage(
       activeTier === 'free'
-        ? `Retrying AI repair for ${getSlotDisplayLabel(targetSlot)} with Gemini Free Tier...`
+        ? `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with Gemini Free Tier...`
         : `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with Coder...`,
     );
     try {
@@ -1357,7 +1398,7 @@ export function App({ api = studioApi }: AppProps) {
         targetSlot,
         controller.signal,
         undefined,
-        execOverride,
+        effectiveExec,
       );
       setStatusMessage(
         compileResult?.success
@@ -1393,8 +1434,9 @@ export function App({ api = studioApi }: AppProps) {
       return;
     }
 
+    const effectiveExec = resolveFollowUpExec(execOverride);
     const controller = startOperation();
-    const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
+    const { activeTier } = beginExecTracking(effectiveExec, (nextOverride) => {
       void handleFixBatchWithAi(repairableSlots, nextOverride);
     });
     if (relevantBatchKeys.length === 0) {
@@ -1420,14 +1462,14 @@ export function App({ api = studioApi }: AppProps) {
         focusSlot(slot);
         setStatusMessage(
           activeTier === 'free'
-            ? `Retrying AI repair for ${getSlotDisplayLabel(slot)} with Gemini Free Tier (${idx + 1}/${repairableSlots.length})...`
+            ? `Repairing ${getSlotDisplayLabel(slot)} LaTeX with Gemini Free Tier (${idx + 1}/${repairableSlots.length})...`
             : `Repairing ${getSlotDisplayLabel(slot)} LaTeX with Coder (${idx + 1}/${repairableSlots.length})...`,
         );
         const compileResult = await repairSingleSlot(
           slot,
           controller.signal,
           undefined,
-          execOverride,
+          effectiveExec,
         );
         const stillBroken =
           !compileResult ||
@@ -1768,7 +1810,7 @@ export function App({ api = studioApi }: AppProps) {
         healthError={healthError}
         checkingHealth={checkingHealth}
         provider={provider}
-        onProviderChange={handleProviderChange}
+        onProviderChange={handleStudioProviderChange}
         providerDisabled={isBusy || isImportingImages}
         onRefreshHealth={() => void loadHealth()}
       />
@@ -1902,18 +1944,19 @@ export function App({ api = studioApi }: AppProps) {
                 if (!retry || isBusy || isImportingImages) {
                   return;
                 }
+                setWorkspaceGeminiTier('free');
                 setErrorBanner(null);
                 retry({ provider: 'gemini', geminiTier: 'free' });
               }}
               onRetryInLocalMode={() => {
                 const retry = failedRetryMapRef.current[activeCategory];
-                handleProviderChange('ollama');
+                handleStudioProviderChange('ollama');
                 setErrorBanner(null);
                 if (retry && !isBusy && !isImportingImages) {
                   retry({ provider: 'ollama' });
                 }
               }}
-              onSwitchProvider={handleProviderChange}
+              onSwitchProvider={handleStudioProviderChange}
               onDismiss={() => setErrorBanner(null)}
             />
           )}

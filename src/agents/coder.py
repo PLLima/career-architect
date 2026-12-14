@@ -91,6 +91,7 @@ class CoderAgent:
                 cultural_standard=cultural_standard,
                 use_scaffold=use_local_scaffold,
                 cloud_quality=True,
+                free_tier_guardrails=self.gemini_tier == "free",
             )
         else:
             prompt = get_coder_prompt(

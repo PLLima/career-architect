@@ -89,6 +89,7 @@ class ReasonerAgent:
                     document_type=document_type,
                     target_language=target_language,
                     cloud_quality=True,
+                    free_tier_guardrails=self.gemini_tier == "free",
                 )
                 if Config.COMPACT_CLOUD_PROMPTS
                 else get_reasoner_prompt(

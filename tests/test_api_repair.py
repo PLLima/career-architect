@@ -408,7 +408,15 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
                 },
             }
         ]
-        # Free Tier must NOT receive raw LaTeX exemplar in Stage 1
+        self.mock_db.get_professional_data.return_value["education"] = [
+            {
+                "institution": {"en": "CentraleSupélec"},
+                "degree": {"en": "Master of Engineering"},
+                "ongoing": True,
+                "timeline": {"courseworkEndDate": "2027-06", "endDate": "2028-12"},
+            }
+        ]
+        # Free Tier must NOT receive raw LaTeX exemplar and MUST collapse courseworkEndDate
         resp_free = self.client.post(
             "/api/pipeline/blueprint",
             json={
@@ -421,13 +429,15 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             },
         )
         self.assertEqual(resp_free.status_code, 200)
-        free_jd = self.mock_reasoner.analyze_and_filter.call_args.kwargs[
-            "job_description"
-        ]
+        free_call_kwargs = self.mock_reasoner.analyze_and_filter.call_args.kwargs
+        free_jd = free_call_kwargs["job_description"]
         self.assertNotIn("Historical Approved", free_jd)
         self.assertNotIn(r"\documentclass", free_jd)
+        free_edu_tl = free_call_kwargs["professional_data"]["education"][0]["timeline"]
+        self.assertNotIn("courseworkEndDate", free_edu_tl)
+        self.assertEqual(free_edu_tl["endDate"], "2027-06")
 
-        # Paid Tier still receives exemplar context
+        # Paid Tier still receives exemplar context and preserves courseworkEndDate untouched
         resp_paid = self.client.post(
             "/api/pipeline/blueprint",
             json={
@@ -440,10 +450,12 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             },
         )
         self.assertEqual(resp_paid.status_code, 200)
-        paid_jd = self.mock_reasoner.analyze_and_filter.call_args.kwargs[
-            "job_description"
-        ]
+        paid_call_kwargs = self.mock_reasoner.analyze_and_filter.call_args.kwargs
+        paid_jd = paid_call_kwargs["job_description"]
         self.assertIn("Historical Approved", paid_jd)
+        paid_edu_tl = paid_call_kwargs["professional_data"]["education"][0]["timeline"]
+        self.assertEqual(paid_edu_tl["courseworkEndDate"], "2027-06")
+        self.assertEqual(paid_edu_tl["endDate"], "2028-12")
 
         # Upstream 429 ClientError maps cleanly to HTTP 429 with CORS headers
         class _FakeUpstream429(Exception):

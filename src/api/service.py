@@ -400,27 +400,23 @@ class DocumentStudioService:
             corpus,
             gemini_tier=req.gemini_tier,
         )
+        full_strategy_ctx = (
+            f"{strategy_context}\n\n{exemplar_block}" if exemplar_block else strategy_context
+        )
         job_description = build_job_description(
-            resolved_role,
-            safe_company,
-            safe_country,
-            enriched_jd,
-            strategy_context=(
-                f"{strategy_context}\n\n{exemplar_block}"
-                if exemplar_block
-                else strategy_context
-            ),
+            resolved_role, safe_company, safe_country, enriched_jd,
+            strategy_context=full_strategy_ctx,
         )
         sanitized = sanitize_professional_data(
             professional_data, active_strategy, target_language=active_language
         )
         shield = self._build_pii_shield(active_provider, sanitized)
+        is_free_gemini = active_provider == "gemini" and req.gemini_tier == "free"
         llm_candidate = prepare_llm_candidate_data(
-            sanitized,
-            active_strategy,
-            target_doc,
+            sanitized, active_strategy, target_doc,
             cultural_standard=resolution.cultural_standard,
             local_budget_jd=enriched_jd if active_provider == "ollama" else None,
+            collapse_coursework_end_date=is_free_gemini,
         )
 
         reasoner = self._create_reasoner(active_provider, gemini_tier=req.gemini_tier)
@@ -726,14 +722,13 @@ class DocumentStudioService:
             )
 
         shield = ctx.candidate.pii_shield
+        is_free_gemini = active_provider == "gemini" and ctx.req.gemini_tier == "free"
+        local_jd = ctx.req.job_description if active_provider == "ollama" else None
         llm_candidate = prepare_llm_candidate_data(
-            ctx.candidate.sanitized,
-            active_strategy,
-            doc_type,
+            ctx.candidate.sanitized, active_strategy, doc_type,
             cultural_standard=ctx.resolution.cultural_standard,
-            local_budget_jd=(
-                ctx.req.job_description if active_provider == "ollama" else None
-            ),
+            local_budget_jd=local_jd,
+            collapse_coursework_end_date=is_free_gemini,
         )
         raw_blueprint = models.reasoner.analyze_and_filter(
             job_description=shield.mask_text(doc_jd),

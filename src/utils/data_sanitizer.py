@@ -308,7 +308,11 @@ def _is_ongoing_education(item: Any) -> bool:
 
 
 def _compact_education(
-    entries: Any, *, one_page_scope: bool, drop_resume_summary: bool = False
+    entries: Any,
+    *,
+    one_page_scope: bool,
+    drop_resume_summary: bool = False,
+    collapse_coursework_end_date: bool = False,
 ) -> list[Any] | Any:
     if not isinstance(entries, list):
         return entries
@@ -329,6 +333,11 @@ def _compact_education(
         if isinstance(timeline, dict):
             cleaned_timeline = dict(timeline)
             cleaned_timeline.pop("startDate", None)
+            if collapse_coursework_end_date:
+                cw_end = str(cleaned_timeline.pop("courseworkEndDate", "") or "").strip()
+                existing_end = str(cleaned_timeline.get("endDate") or "").strip()
+                if cw_end and (not existing_end or cw_end < existing_end):
+                    cleaned_timeline["endDate"] = cw_end
             entry["timeline"] = cleaned_timeline
         if one_page_scope:
             entry.pop("detailedDescription", None)
@@ -667,6 +676,7 @@ def compact_professional_data_for_llm(
     *,
     cultural_standard: str | None = None,
     local_budget_jd: str | None = None,
+    collapse_coursework_end_date: bool = False,
 ) -> dict[str, Any]:
     """
     Build a lossless, strategy-scoped LLM payload from `sanitized_data`.
@@ -711,6 +721,7 @@ def compact_professional_data_for_llm(
             compacted["education"],
             one_page_scope=is_one_page_resume or is_cover_letter,
             drop_resume_summary=is_master,
+            collapse_coursework_end_date=collapse_coursework_end_date,
         )
 
     if is_master:

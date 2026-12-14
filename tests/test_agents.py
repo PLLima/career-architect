@@ -832,6 +832,48 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         ):
             run_cli_main()
 
+    @patch("src.agents.base.AgentFactory.create_agent")
+    def test_free_tier_anglo_guardrails_isolated_from_paid_agents(
+        self,
+        mock_factory: MagicMock,
+    ) -> None:
+        """Verify Free Tier agents inject Anglo-Saxon floor while Paid agents do not."""
+        mock_llm = MagicMock()
+        mock_llm.generate.return_value = "Output"
+        mock_factory.return_value = mock_llm
+
+        paid_reasoner = ReasonerAgent(provider="gemini", gemini_tier="paid")
+        paid_reasoner.analyze_and_filter("Quant Analyst", {"name": "Ada"})
+        self.assertNotIn(
+            "FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR",
+            mock_llm.generate.call_args.kwargs["prompt"],
+        )
+
+        free_reasoner = ReasonerAgent(provider="gemini", gemini_tier="free")
+        free_reasoner.analyze_and_filter("Quant Analyst", {"name": "Ada"})
+        self.assertIn(
+            "FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR",
+            mock_llm.generate.call_args.kwargs["prompt"],
+        )
+
+        paid_coder = CoderAgent(provider="gemini", gemini_tier="paid")
+        paid_coder.generate_latex(
+            "Blueprint", cultural_standard="anglo_saxon", use_local_scaffold=True
+        )
+        self.assertNotIn(
+            "FREE-TIER ANGLO-SAXON RENDERING FLOOR",
+            mock_llm.generate.call_args.kwargs["prompt"],
+        )
+
+        free_coder = CoderAgent(provider="gemini", gemini_tier="free")
+        free_coder.generate_latex(
+            "Blueprint", cultural_standard="anglo_saxon", use_local_scaffold=True
+        )
+        self.assertIn(
+            "FREE-TIER ANGLO-SAXON RENDERING FLOOR",
+            mock_llm.generate.call_args.kwargs["prompt"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

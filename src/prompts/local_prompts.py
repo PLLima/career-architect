@@ -216,6 +216,27 @@ _CLOUD_LINGUISTIC_RIGOR = (
     "whole integers), and alphabetical skill/spoken-language sorting in the target language.\n"
 )
 
+_FREE_TIER_ANGLO_REASONER_FLOOR = (
+    "- FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR (MANDATORY): ALWAYS include all 6 sections "
+    "in exact order (Summary -> Education -> Technical & Language Skills -> Technical "
+    "Projects -> Experience -> Achievements) so the 1-page resume fills ~88-95% of Page 1 "
+    "without large blank space at the bottom. Keep 3 Projects (2-3 bullets on the top 2 "
+    "[TARGET MATCH] projects, 1-2 bullets on the 3rd), 3 Experiences (prioritize active or "
+    "most recent roles, 1-2 concrete bullets each), and 3 Achievements preserving full "
+    "verified rankings/metrics from the JSON (NEVER replace verified metrics with generic "
+    "labels). Copy EVERY Month+Year date (`Mon YYYY` or `Mon YYYY -- Mon YYYY`) and verified "
+    "URL (`institutionUrl`, `companyUrl`, `url`, `link`) verbatim from the JSON — NEVER "
+    "output year-only project dates or alter any year.\n"
+)
+
+_FREE_TIER_ANGLO_CODER_FLOOR = (
+    "- FREE-TIER ANGLO-SAXON RENDERING FLOOR: ALWAYS emit the Summary `\\section{...}` first "
+    "(NEVER omit Summary), wrap EVERY institution, project, company, and achievement that has "
+    "a URL in the blueprint with `\\href{<url>}{\\textcolor{black}{\\textbf{...}}}`, keep "
+    "exact `Mon YYYY` dates verbatim from the blueprint (NEVER strip months to year-only), "
+    "and preserve every verified metric and technical term without truncation.\n"
+)
+
 
 def get_local_reasoner_prompt(
     job_description: str,
@@ -225,6 +246,7 @@ def get_local_reasoner_prompt(
     target_language: str = "en",
     *,
     cloud_quality: bool = False,
+    free_tier_guardrails: bool = False,
 ) -> str:
     """
     Return a compact, single-language Stage 1 Reasoner prompt.
@@ -248,6 +270,15 @@ def get_local_reasoner_prompt(
         strategy, document_type, locale, inferred_standard
     )
     rigor_block = _CLOUD_LINGUISTIC_RIGOR if cloud_quality else ""
+    use_free_anglo_floor = all(
+        (
+            free_tier_guardrails,
+            document_type == "resume",
+            strategy == "targeted_resume",
+            inferred_standard != "continental",
+        )
+    )
+    free_floor_block = _FREE_TIER_ANGLO_REASONER_FLOOR if use_free_anglo_floor else ""
 
     if document_type == "cover_letter":
         return (
@@ -278,6 +309,7 @@ def get_local_reasoner_prompt(
         "Strategy Rules:\n"
         f"{rules_brief}\n"
         f"{rigor_block}"
+        f"{free_floor_block}"
         "- STRICT GROUNDING: Use ONLY facts, dates, URLs, skills, and metrics present in the Candidate JSON. NEVER invent employers, awards, dates, or percentages, and NEVER append .00/,00 to whole integers.\n"
         "- ORDERING & SKILLS: Sort Projects, Experience, and Achievements strictly reverse-chronologically (most recent endDate/dateIssued first; 'Present' first). Keep all relevant technical skill subcategories (`Languages`, `Frameworks & Libraries`, `Tools & Environments`, `Core Competencies`) plus `Spoken Languages` on separate labeled lines — NEVER merge all technical skills into one line.\n"
         "- Preserve complete wording, `**bold**` spans, and verified URLs (`institutionUrl`, `companyUrl`, `url`, `link`) verbatim.\n"
@@ -299,6 +331,7 @@ def get_local_coder_prompt(
     *,
     use_scaffold: bool = True,
     cloud_quality: bool = False,
+    free_tier_guardrails: bool = False,
 ) -> str:
     """
     Return a compact, single-language Stage 2 Coder prompt paired with the
@@ -311,6 +344,15 @@ def get_local_coder_prompt(
         strategy, document_type, locale, cultural_standard
     )
     rigor_block = _CLOUD_LINGUISTIC_RIGOR if cloud_quality else ""
+    use_free_anglo_floor = all(
+        (
+            free_tier_guardrails,
+            document_type == "resume",
+            strategy == "targeted_resume",
+            cultural_standard != "continental",
+        )
+    )
+    free_floor_block = _FREE_TIER_ANGLO_CODER_FLOOR if use_free_anglo_floor else ""
 
     wrapper_instruction = (
         "SCAFFOLD ACTIVE: The LaTeX preamble (`\\documentclass`, packages, colors, "
@@ -371,6 +413,7 @@ def get_local_coder_prompt(
         "Strategy & Section Rules:\n"
         f"{rules_brief}\n"
         f"{rigor_block}"
+        f"{free_floor_block}"
         f"- Summary: {summary_indent}\n"
         f"{needspace_note}"
         "- Use exact macros & lists:\n"

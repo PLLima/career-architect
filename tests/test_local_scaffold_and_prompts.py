@@ -648,6 +648,116 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
         self.assertIn("C & D \\\\", sanitized)
         self.assertTrue(sanitized.endswith("\n"))
 
+    def test_free_tier_only_coursework_collapse_and_anglo_floor(self) -> None:
+        """
+        Verify courseworkEndDate collapse and Anglo-Saxon completeness floor apply
+        strictly to Gemini Free Tier guardrails, leaving Paid and Local untouched.
+        """
+        edu_profile = {
+            "name": "Ada Lovelace",
+            "education": [
+                {
+                    "institution": "CentraleSupélec",
+                    "degree": "Master of Engineering",
+                    "ongoing": True,
+                    "timeline": {
+                        "startDate": "2025-09",
+                        "courseworkEndDate": "2027-06",
+                        "endDate": "2028-12",
+                    },
+                },
+                {
+                    "institution": "UFRGS",
+                    "degree": "Bachelor of Computer Engineering",
+                    "ongoing": True,
+                    "timeline": {
+                        "startDate": "2023-03",
+                        "endDate": "2028-12",
+                    },
+                },
+            ],
+        }
+
+        # Paid / Local default preserves courseworkEndDate untouched
+        paid_compacted = compact_professional_data_for_llm(
+            edu_profile, "targeted_resume", "resume", cultural_standard="anglo_saxon"
+        )
+        self.assertEqual(
+            paid_compacted["education"][0]["timeline"]["courseworkEndDate"], "2027-06"
+        )
+        self.assertEqual(
+            paid_compacted["education"][0]["timeline"]["endDate"], "2028-12"
+        )
+
+        # Free-Tier-only opt-in collapses courseworkEndDate -> endDate
+        free_compacted = compact_professional_data_for_llm(
+            edu_profile,
+            "targeted_resume",
+            "resume",
+            cultural_standard="anglo_saxon",
+            collapse_coursework_end_date=True,
+        )
+        self.assertNotIn(
+            "courseworkEndDate", free_compacted["education"][0]["timeline"]
+        )
+        self.assertEqual(
+            free_compacted["education"][0]["timeline"]["endDate"], "2027-06"
+        )
+        self.assertEqual(
+            free_compacted["education"][1]["timeline"]["endDate"], "2028-12"
+        )
+
+        # Anglo-Saxon completeness floor ONLY injected when free_tier_guardrails=True
+        paid_r = get_local_reasoner_prompt(
+            "Quant Analyst Python",
+            paid_compacted,
+            strategy="targeted_resume",
+            target_language="en",
+            cloud_quality=True,
+            free_tier_guardrails=False,
+        )
+        self.assertNotIn("FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR", paid_r)
+
+        free_r = get_local_reasoner_prompt(
+            "Quant Analyst Python",
+            free_compacted,
+            strategy="targeted_resume",
+            target_language="en",
+            cloud_quality=True,
+            free_tier_guardrails=True,
+        )
+        self.assertIn("FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR", free_r)
+
+        cont_free_r = get_local_reasoner_prompt(
+            "Cultural Standard: Continental\nRole: Quant Analyst",
+            free_compacted,
+            strategy="targeted_resume",
+            target_language="en",
+            cloud_quality=True,
+            free_tier_guardrails=True,
+        )
+        self.assertNotIn("FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR", cont_free_r)
+
+        paid_c = get_local_coder_prompt(
+            "Blueprint",
+            strategy="targeted_resume",
+            target_language="en",
+            cultural_standard="anglo_saxon",
+            cloud_quality=True,
+            free_tier_guardrails=False,
+        )
+        self.assertNotIn("FREE-TIER ANGLO-SAXON RENDERING FLOOR", paid_c)
+
+        free_c = get_local_coder_prompt(
+            "Blueprint",
+            strategy="targeted_resume",
+            target_language="en",
+            cultural_standard="anglo_saxon",
+            cloud_quality=True,
+            free_tier_guardrails=True,
+        )
+        self.assertIn("FREE-TIER ANGLO-SAXON RENDERING FLOOR", free_c)
+
 
 if __name__ == "__main__":
     unittest.main()

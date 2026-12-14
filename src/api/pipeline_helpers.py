@@ -415,6 +415,7 @@ def prepare_llm_candidate_data(
     *,
     cultural_standard: str | None = None,
     local_budget_jd: str | None = None,
+    collapse_coursework_end_date: bool = False,
 ) -> dict[str, Any]:
     """Return a strategy- and document-type-compacted candidate dict for LLM input."""
     return compact_professional_data_for_llm(
@@ -423,6 +424,7 @@ def prepare_llm_candidate_data(
         document_type=document_type,
         cultural_standard=cultural_standard,
         local_budget_jd=local_budget_jd,
+        collapse_coursework_end_date=collapse_coursework_end_date,
     )
 
 

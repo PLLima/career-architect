@@ -221,9 +221,9 @@ Shared ecosystem schemas and prompt definitions live alongside the repo (local s
 
 ## Versioning & Releases
 
-**Career Architect** uses Semantic Versioning (`vMAJOR.MINOR.PATCH`), surfaced directly in the Studio header (`v1.0.0`) so issues can always be tied to an exact build.
+**Career Architect** uses Semantic Versioning (`vMAJOR.MINOR.PATCH`), surfaced directly in the Studio header (`v1.1.0`) so issues can always be tied to an exact build.
 
-- **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag (`git tag -a v1.0.0 -m "Release v1.0.0" && git push origin v1.0.0`) prepares a single draft GitHub Release, builds native installers on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`), and automatically publishes the release once all 3 platform builds succeed (leaving it in draft if any OS build fails).
+- **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag (`git tag -a v1.1.0 -m "Release v1.1.0" && git push origin v1.1.0`) prepares a single draft GitHub Release, builds native installers on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`), and automatically publishes the release once all 3 platform builds succeed (leaving it in draft if any OS build fails).
 - **Local Release Builds:** Running `npm --prefix frontend run tauri:build` outputs ready-to-install platform packages under `src-tauri/target/release/bundle/`.
 
 ---
@@ -232,9 +232,9 @@ Shared ecosystem schemas and prompt definitions live alongside the repo (local s
 
 | Phase | Milestone | Status | Summary |
 | :---: | :--- | :---: | :--- |
-| **1** | Visual Document Studio & Full Asset Pipeline (`v1.0.0`) | ✅ Shipped | Cross-platform Tauri 2 Studio, hybrid Cloud/Local pipeline, LaTeX/PDF preview & auto-repair, local folder export, Cloudinary + MongoDB persistence, `pllima.com` auto-deploy |
-| **2** | App Shell, Career Knowledge Base CMS & Profile Sync | 🗓️ Planned | Main Menu (`Document Studio` + `Career Database & Portfolio Manager`), full multilingual DB CRUD UI, multimodal chat intake, cost-efficient Master CV regeneration, GitHub sync, policy-safe LinkedIn export |
+| **1** | Visual Document Studio & Full Asset Pipeline (`v1.0.0` → `v1.1.0`) | ✅ Shipped | Cross-platform Tauri 2 Studio, hybrid Cloud/Local pipeline, opt-in Gemini Free Tier sticky fallback, compact prompts & deterministic scaffold, LaTeX/PDF preview & auto-repair, local folder export, Cloudinary + MongoDB persistence, `pllima.com` auto-deploy |
+| **2** | App Shell, Career Knowledge Base CMS & Deterministic JSON-to-LaTeX Engine | 🗓️ Planned | Main Menu (`Document Studio` + `Career Database & Portfolio Manager`), deterministic JSON-to-LaTeX renderer across all resume tiers, full multilingual DB CRUD UI, multimodal chat intake, GitHub sync, policy-safe LinkedIn export |
 | **3** | Daily Matched-Role Digest, Progressive Onboarding & Tracker | 🗓️ Planned | Official ATS Daily Digest, IDE-style per-module first-run onboarding wizards (visual layout/style/voice, LinkedIn export, job search criteria), visible Playwright form assistant, CRM tracker, multi-machine auth & sync |
 | **4** | Multi-User Career Platform | 🗓️ Planned | Multi-tenant MongoDB/Cloudinary isolation, per-user persisted onboarding & preference settings (`userSettings`), self-service resume import, 4–6 deterministic LaTeX layout presets (`templateProfiles`) |
 
-See [ROADMAP.md](ROADMAP.md) for the full 4-phase architecture and [BACKLOG_FIXES.md](BACKLOG_FIXES.md) for open post-`v1.0.0` backlog items and the permanent QA regression ledger.
+See [ROADMAP.md](ROADMAP.md) for the full 4-phase architecture and [BACKLOG_FIXES.md](BACKLOG_FIXES.md) for open post-`v1.1.0` backlog items and the permanent QA regression ledger.

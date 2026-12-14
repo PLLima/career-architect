@@ -1,6 +1,6 @@
 # Career Architect — Product Vision, Roadmap & Long-Term Architecture
 
-This document defines the 4-phase product vision for **Career Architect** and establishes the architectural boundaries that let Phase 1 (`v1.0.0`) scale into a full career-operations and multi-user platform without rewrites.
+This document defines the 4-phase product vision for **Career Architect** and establishes the architectural boundaries that let Phase 1 (`v1.0.0` / `v1.1.0`) scale into a full career-operations and multi-user platform without rewrites.
 
 ---
 
@@ -19,8 +19,8 @@ This document defines the 4-phase product vision for **Career Architect** and es
 
 | Phase | Target Release | Status | Core Capability |
 | :---: | :---: | :---: | :--- |
-| **Phase 1** | `v1.0.0` | ✅ Shipped | Cross-platform Tauri 2 Document Studio, hybrid Cloud/Local dual-stage LLM pipeline, LaTeX/PDF preview & auto-repair, local export, Cloudinary + MongoDB persistence, `pllima.com` auto-deploy |
-| **Phase 2** | `v1.x` / `v2.0` | 🗓️ Next | App Shell & Main Menu (`Document Studio` + `Career Database & Portfolio Manager`), full multilingual CRUD UI, multimodal chat intake, low-cost Master CV regeneration, GitHub sync, policy-safe LinkedIn export |
+| **Phase 1** | `v1.0.0` → `v1.1.0` | ✅ Shipped | Cross-platform Tauri 2 Document Studio, hybrid Cloud/Local dual-stage LLM pipeline, opt-in Gemini Free Tier sticky fallback, compact prompts & deterministic scaffold, LaTeX/PDF preview & auto-repair, local export, Cloudinary + MongoDB persistence, `pllima.com` auto-deploy |
+| **Phase 2** | `v1.x` / `v2.0` | 🗓️ Next | App Shell & Main Menu (`Document Studio` + `Career Database & Portfolio Manager`), deterministic JSON-to-LaTeX template renderer across all resume tiers, full multilingual CRUD UI, multimodal chat intake, GitHub sync, policy-safe LinkedIn export |
 | **Phase 3** | `v3.0` | 🗓️ Planned | Daily Digest of profile-matched roles (official ATS job discovery), IDE-style just-in-time module onboarding wizards, visible human-in-the-loop Playwright form assistant, CRM Application Tracker, multi-machine auth & cloud sync |
 | **Phase 4** | `v4.0` | 🗓️ Planned | Multi-tenant user isolation, per-user persisted onboarding & preference profiles (`userSettings`), zero-DB resume onboarding, 4–6 deterministic LaTeX layout presets (`templateProfiles`), BYOK/hosted compute |
 
@@ -76,9 +76,9 @@ This document defines the 4-phase product vision for **Career Architect** and es
   - **Career Database & Portfolio Manager:** Inspect all registered MongoDB records for the active user (`experiences`, `projects`, `education`, `skills`, `certifications`, `achievements`, `languages`, contact metadata) with full CRUD (add, edit, delete) and localized side-by-side `en` / `fr` / `pt-br` editing validated against `def-database-structure.md`.
   - **Settings & Preferences Slot:** Persistent settings anchor ready to house module customization preferences and provider configuration across Phases 2–4.
 - **Visual Media Manager:** Manage Cloudinary assets directly from Career Database & Portfolio Manager (automatic EXIF stripping, `ProfilePhoto_light.jpg` compression, `Signature.pdf` upload).
-- **Cost-Efficient Baseline Regeneration:**
-  - *Observed Cloud Gemini (`gemini-4-hydrogen`) baseline costs (pre-Phase 1.5 optimization):* `master_cv` × 3 languages ≈ **€1.00** (~€0.33/doc); `generalist_online_resume` × 3 ≈ **€0.36** (~€0.12/doc); targeted Resume + Cover Letter pair ≈ **€0.20** (~€0.10/doc). Compact single-language Cloud prompts (`-77%` to `-87%` template overhead), deterministic LaTeX scaffolding (`~380–590` output tokens offloaded), and strategy-aware `ThinkingLevel` (`low` on `master_cv`) already slash this significantly.
-  - Introduce a fully deterministic Python-to-LaTeX Master CV builder triggered on DB edits, targeting **~90%+ total cost reduction** on multi-language Master CV rebuilds.
+- **Deterministic JSON-to-LaTeX Template Engine & Cost-Efficient Regeneration (All Resume Tiers):**
+  - *Observed Cloud Gemini (`gemini-4-hydrogen`) baseline costs (pre-`v1.1.0` optimization):* `master_cv` × 3 languages ≈ **€1.00** (~€0.33/doc); `generalist_online_resume` × 3 ≈ **€0.36** (~€0.12/doc); targeted Resume + Cover Letter pair ≈ **€0.20** (~€0.10/doc). Compact single-language Cloud prompts (`-77%` to `-87%` template overhead), deterministic LaTeX scaffolding (`~380–590` output tokens offloaded), and strategy-aware `ThinkingLevel` (`low` on `master_cv`) shipped in `v1.1.0`.
+  - **Architectural Upgrade for Phase 2:** Replace free-form LLM LaTeX body assembly with a **deterministic JSON-to-LaTeX renderer** across `master_cv`, `generalist_online_resume`, `targeted_resume`, and `networking_resume`. Python renders every verified MongoDB structural field directly (institutions, companies, project titles, exact localized `Mon YYYY` dates, clickable `\href` URLs, NFKD-sorted skill lines, achievement rankings/metrics, and section scaffolding), while the LLM outputs only a compact structured JSON selection payload (selected entry IDs + tailored summary and bullet edits). This permanently eliminates date hallucinations, merged `courseworkEndDate`/`endDate` strings, dropped hyperlinks, omitted sections, and mangled terminology across Paid Cloud, Gemini Free Tier (`gemini-3.5-flash-lite`), and Local Ollama models, while targeting **~90%+ cost reduction on Master CV rebuilds** and **~60–70% additional Stage 2 savings** on tailored resumes.
 - **Multimodal Chat-Based Career Intake:** Open-text chat panel accepting raw notes, READMEs, certificates, or screenshots to draft localized (`en`, `fr`, `pt-br`) `briefDescription`, `detailedDescription`, and `techStackRefs` for user review and one-click MongoDB + Cloudinary commit.
 - **External Profile Synchronization:**
   - **GitHub (Official REST/GraphQL API):** Import repositories/READMEs into draft `projects` and sync repository metadata or profile READMEs.
@@ -144,7 +144,7 @@ All new collections will be specified in `def-database-structure.md` prior to im
 ### Hardware Constraint Solved in Phase 1 (Option C Implemented)
 Running `qwen3.5:9b` (~6.4–7.5 GiB weights + `8192`-token KV cache + 456M CLIP projector) on a 14 GiB usable RAM CPU-only laptop (Ryzen 7 5700U, 2 GiB swap) caused a ~20-minute OS memory/swap thrash freeze.
 
-**Implemented Architecture (`v1.0.0` + Local/Fallback Hardening):**
+**Implemented Architecture (`v1.1.0` — Hybrid Cloud, Sticky Free Tier Fallback & Local Hardening):**
 1. **Cloud Default (`GeminiAgent` Paid Tier + `PIIShield`):** Zero local LLM RAM overhead, Paid Tier 1 privacy guarantees, native Google Search Grounding, and reversible local masking of phone/email/address.
 2. **Opt-in Gemini Free Tier Retry (`GEMINI_FREE_API_KEY`):** Kept out of the `Cloud | Local` header toggle; proposed inside `ErrorAlertBanner` when Paid Cloud hits spend-cap/credit/quota limits (with explicit Free Tier training-terms privacy disclosure and model-aware `thinking_budget` / `thinking_level` handling). If the Free Tier retry also fails, the banner escalates directly to Local Mode.
 3. **Hardened Offline Local Mode (`qwen3.5:4b` / `qwen2.5-coder:7b` + Deterministic LaTeX Scaffold + Tesseract OCR):** Replaces verbose multi-language Cloud templates with compact single-language local prompts (~85–90% smaller), renders the canonical preamble and verified contact header deterministically in Python (`latex_scaffold.py`), runs at `OLLAMA_NUM_CTX=8192` / `OLLAMA_NUM_THREADS=6` / `OLLAMA_REASONER_THINK=false` / `OLLAMA_KEEP_ALIVE=0` (with recommended Ollama `OLLAMA_FLASH_ATTENTION=1` & `OLLAMA_KV_CACHE_TYPE=q8_0`), and auto-strips unsupported `think` parameters for non-thinking models like `qwen2.5-coder:7b`. See [BACKLOG_FIXES.md](BACKLOG_FIXES.md) for benchmark results and regression guards.

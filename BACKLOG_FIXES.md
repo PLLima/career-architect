@@ -4,7 +4,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 1. Open Backlog (Post-`v1.0.0`)
+## 1. Open Backlog (Post-`v1.1.0`)
 
 ### Local Ollama Host Upgrade & Fallback Reality (`qwen3.5:4b` + `qwen2.5-coder:7b`)
 - **Status:** ✅ Shipped & Live-Benchmarked (December 14, 2026) — emergency offline fallback verified; Cloud Gemini remains primary.
@@ -25,7 +25,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 3. Permanent QA Regression Ledger (`v1.0.0` — Resolved)
+## 3. Permanent QA Regression Ledger (`v1.0.0` – `v1.1.0` — Resolved)
 
 ### Summary Index (December 13, 2026 Hardening & Release Polish)
 
@@ -53,7 +53,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Gemini Free Retry UX** | Opt-in Paid → Gemini Free Tier (`GEMINI_FREE_API_KEY`, live-verified `gemini-3.5-flash-lite`) → Local Mode retry escalation + model-aware `thinking_level`/`thinking_budget` + test-fixture PII scrub | *Current* | `test_agents.py`, `test_health_probes.py`, `errorDisplay.test.ts`, `App.test.tsx`, `lib.rs` |
 | **Cloud Cost & Coverage** | Applied compact single-language prompts + deterministic LaTeX scaffold + strategy-aware `ThinkingLevel` to Cloud Gemini (`USE_LATEX_SCAFFOLD`, `COMPACT_CLOUD_PROMPTS`); fixed `client.ts` consumed `Response` body bug on plain-text HTTP errors; enforced mandatory ≥ 95% coverage floor across Python, Frontend & CI (274 tests, ~97.5% combined); refactored `src/main.py` and decomposed `App.tsx` (2,806 → 1,196 lines) | `2ad9297`..`3211de1` | `test_agents.py`, `test_ci_scripts.py`, `test_local_scaffold_and_prompts.py`, `client.test.ts`, `StudioComponents.test.tsx`, `App.test.tsx` |
 | **Manual QA Layout & Local Budget Audit** | Fixed `.00` integer decimals on Gemini Free Tier (`4,000.00`/`50.00%`), global `\parindent=0pt` + `\setlist[itemize]`, reverse-chronological/multi-line skills/courseworkEndDate rules, Knuth flush-right-on-wrap `\resumeAchievement` dates, balanced Anglo-Saxon/Cover-Letter/Master-CV margins + `\widowpenalty=10000` (eliminating FR Master CV page-6 widow), `quant_ib` human-readable label, bare `C#` escaping, duplicate cover-letter signature dedup, and 8K Local Mode JD-budget compaction | `a1ba82f` | `test_local_scaffold_and_prompts.py`, `test_company_research.py`, `test_api.py` |
-| **Free Tier Stickiness, Markdown & Single-Month Dates** | Made `activeGeminiTier` sticky per workspace so follow-up Stage 2 and `Fix with AI & Recompile` stay on Gemini Free Tier instead of snapping back to exhausted Paid `gemini-4-hydrogen` (escalating cleanly to `Retry in Local Mode` on Free Tier failure); mapped upstream `429`/`502`/`503`/`504` errors to native FastAPI `HTTPException` responses with zero ASGI tracebacks (`_call_with_upstream_error_mapping`); suppressed raw `.tex` exemplars on Free Tier Stage 1 + added explicit Markdown-only Reasoner mandate and spaced ` -- ` cover-letter en-dashes; collapsed `startDate == endDate` single-month timelines across all strategies (fixing PT-BR `Dez de 2026 – Dez de 2026` duplicates); added `sanitize_repaired_latex_body()` to escape bare `#`/`&` after `\begin{document}` on repaired LaTeX | *Current* | `test_local_scaffold_and_prompts.py`, `test_api_repair.py`, `App.test.tsx` |
+| **Free Tier Stickiness, Markdown & Single-Month Dates** | Made `activeGeminiTier` sticky per workspace so follow-up Stage 2 and `Fix with AI & Recompile` stay on Gemini Free Tier instead of snapping back to exhausted Paid `gemini-4-hydrogen` (escalating cleanly to `Retry in Local Mode` on Free Tier failure); mapped upstream `429`/`502`/`503`/`504` errors to native FastAPI `HTTPException` responses with zero ASGI tracebacks (`_call_with_upstream_error_mapping`); suppressed raw `.tex` exemplars on Free Tier Stage 1 + added explicit Markdown-only Reasoner mandate and spaced ` -- ` cover-letter en-dashes; collapsed `startDate == endDate` single-month timelines across all strategies (fixing PT-BR `Dez de 2026 – Dez de 2026` duplicates); added `sanitize_repaired_latex_body()` to escape bare `#`/`&` after `\begin{document}` on repaired LaTeX | `9499726`, `f46b360` | `test_local_scaffold_and_prompts.py`, `test_api_repair.py`, `App.test.tsx` |
+| **Free-Tier-Only Date Collapse & Anglo-Saxon Floor** | Scoped strictly to `gemini_tier == "free"` (zero change to Paid `gemini-4-hydrogen` or Local Ollama): deterministically collapse `courseworkEndDate` → `endDate` in `data_sanitizer.py` (preventing `Expected: Jun 2027 & Dec 2028`) and add explicit Anglo-Saxon completeness/rendering floor guardrails (mandatory Summary, exact `Mon YYYY` dates, preserved `\href` URLs, verified achievement metrics) in `local_prompts.py`, `reasoner.py`, and `coder.py`; documented the Phase 2 deterministic JSON-to-LaTeX renderer in `ROADMAP.md`; bumped release version to `v1.1.0` | `v1.1.0` | `test_local_scaffold_and_prompts.py`, `test_api_repair.py`, `test_agents.py`, `App.test.tsx` |
 
 ---
 

@@ -4,20 +4,27 @@ Markdown Job Summary formatting (`scripts/ci_summary.py`), and the Vite
 post-build circular chunk import guard (`frontend/scripts/verify-bundle.mjs`).
 """
 
+import io
 import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.ci_summary import build_markdown_summary
+from scripts.ci_summary import main as ci_summary_main
 from scripts.generate_badges import (
     StackMetrics,
     build_badge_payloads,
     coverage_color,
     generate_badges,
+    load_json_dict,
 )
+from scripts.generate_badges import main as generate_badges_main
+from scripts.parse_rust_tests import main as parse_rust_main
 from scripts.parse_rust_tests import parse_cargo_test_output
+from scripts.run_python_tests import run_suite
 
 
 class TestCiMonitoringScripts(unittest.TestCase):
@@ -195,6 +202,175 @@ class TestCiMonitoringScripts(unittest.TestCase):
         self.assertEqual(parsed["failed"], 1)
         self.assertEqual(parsed["total"], 9)
         self.assertFalse(parsed["success"])
+
+    def test_ci_script_clis_and_edge_branches(self) -> None:
+        """Verify CLI entrypoints and empty/malformed artifact handling across CI scripts."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bad_json = root / "bad.json"
+            bad_json.write_text("{not valid json", encoding="utf-8")
+            list_json = root / "list.json"
+            list_json.write_text("[1, 2]", encoding="utf-8")
+
+            self.assertIsNone(load_json_dict(None))
+            self.assertIsNone(load_json_dict(root / "missing.json"))
+            self.assertIsNone(load_json_dict(bad_json))
+            self.assertIsNone(load_json_dict(list_json))
+
+            empty_tests, empty_cov = build_badge_payloads([])
+            self.assertEqual(empty_tests["message"], "no results")
+            self.assertEqual(empty_cov["message"], "n/a")
+
+            empty_summary = build_markdown_summary(
+                python_tests=None,
+                python_coverage=None,
+                frontend_tests=None,
+                frontend_coverage={"total": {}, "bad_entry": "not-a-dict"},
+                rust_tests=None,
+            )
+            self.assertIn("⚪ Skipped", empty_summary)
+            self.assertIn("—", empty_summary)
+
+            # generate_badges CLI
+            out_badges = root / "out_badges"
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "generate_badges.py",
+                        "--python-tests",
+                        str(root / "missing.json"),
+                        "--python-coverage",
+                        str(root / "missing.json"),
+                        "--frontend-tests",
+                        str(root / "missing.json"),
+                        "--frontend-coverage",
+                        str(root / "missing.json"),
+                        "--rust-tests",
+                        str(root / "missing.json"),
+                        "--output-dir",
+                        str(out_badges),
+                    ],
+                ),
+                patch("sys.stdout", new=io.StringIO()),
+            ):
+                self.assertEqual(generate_badges_main(), 0)
+            self.assertTrue((out_badges / "tests.json").exists())
+
+            # ci_summary CLI
+            stdout_buf = io.StringIO()
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "ci_summary.py",
+                        "--python-tests",
+                        str(root / "missing.json"),
+                        "--python-coverage",
+                        str(root / "missing.json"),
+                        "--frontend-tests",
+                        str(root / "missing.json"),
+                        "--frontend-coverage",
+                        str(root / "missing.json"),
+                        "--rust-tests",
+                        str(root / "missing.json"),
+                    ],
+                ),
+                patch("sys.stdout", new=stdout_buf),
+            ):
+                self.assertEqual(ci_summary_main(), 0)
+            self.assertIn("CI Quality & Test Report", stdout_buf.getvalue())
+
+            # parse_rust_tests CLI (from --input file and stdin)
+            rust_log = root / "cargo.log"
+            rust_log.write_text(
+                "test result: ok. 5 passed; 0 failed; 1 ignored;\n", encoding="utf-8"
+            )
+            rust_out = root / "rust.json"
+            with patch(
+                "sys.argv",
+                ["parse_rust_tests.py", "--input", str(rust_log), "--output", str(rust_out)],
+            ):
+                self.assertEqual(parse_rust_main(), 0)
+            self.assertEqual(json.loads(rust_out.read_text(encoding="utf-8"))["passed"], 5)
+
+            with (
+                patch("sys.argv", ["parse_rust_tests.py", "--output", str(rust_out)]),
+                patch(
+                    "sys.stdin",
+                    new=io.StringIO("test result: ok. 3 passed; 0 failed; 0 ignored;\n"),
+                ),
+            ):
+                self.assertEqual(parse_rust_main(), 0)
+            self.assertEqual(json.loads(rust_out.read_text(encoding="utf-8"))["passed"], 3)
+
+            # run_python_tests runner covering pass, fail, error, and skip tracking
+            mini_tests = root / "mini_tests"
+            mini_tests.mkdir()
+            (mini_tests / "test_mini.py").write_text(
+                "import unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self): self.assertTrue(True)\n"
+                "    def test_fail(self): self.assertTrue(False)\n"
+                "    def test_err(self): raise RuntimeError('boom')\n"
+                "    @unittest.skip('skip me')\n"
+                "    def test_skip(self): pass\n",
+                encoding="utf-8",
+            )
+            py_report = root / "py-report.json"
+            with patch("sys.stderr", new=io.StringIO()):
+                rc = run_suite(str(mini_tests), py_report)
+            self.assertEqual(rc, 1)
+            parsed_py = json.loads(py_report.read_text(encoding="utf-8"))
+            self.assertEqual(parsed_py["passed"], 1)
+            self.assertEqual(parsed_py["failed"], 1)
+            self.assertEqual(parsed_py["errors"], 1)
+            self.assertEqual(parsed_py["skipped"], 1)
+
+    def test_generate_badges_min_coverage_gate(self) -> None:
+        """Verify --min-coverage enforces the combined coverage benchmark."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            py_cov = root / "py-cov.json"
+            py_cov.write_text(
+                json.dumps({"totals": {"covered_lines": 96, "num_statements": 100}}),
+                encoding="utf-8",
+            )
+            out_dir = root / "badges"
+            base_args = [
+                "generate_badges.py",
+                "--python-tests",
+                str(root / "missing.json"),
+                "--python-coverage",
+                str(py_cov),
+                "--frontend-tests",
+                str(root / "missing.json"),
+                "--frontend-coverage",
+                str(root / "missing.json"),
+                "--rust-tests",
+                str(root / "missing.json"),
+                "--output-dir",
+                str(out_dir),
+            ]
+            with (
+                patch("sys.argv", [*base_args, "--min-coverage", "95"]),
+                patch("sys.stdout", new=io.StringIO()),
+            ):
+                self.assertEqual(generate_badges_main(), 0)
+
+            with (
+                patch("sys.argv", [*base_args, "--min-coverage", "97"]),
+                patch("sys.stdout", new=io.StringIO()),
+            ):
+                self.assertEqual(generate_badges_main(), 1)
+
+            na_args = [*base_args]
+            na_args[4] = str(root / "missing.json")
+            with (
+                patch("sys.argv", [*na_args, "--min-coverage", "95"]),
+                patch("sys.stdout", new=io.StringIO()),
+            ):
+                self.assertEqual(generate_badges_main(), 1)
 
 
 if __name__ == "__main__":

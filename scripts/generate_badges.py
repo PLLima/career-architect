@@ -198,6 +198,12 @@ def main() -> int:
     )
     add_report_path_arguments(parser)
     parser.add_argument("--output-dir", default="test-results/badges")
+    parser.add_argument(
+        "--min-coverage",
+        type=float,
+        default=None,
+        help="Optional minimum combined coverage percentage required for exit code 0.",
+    )
     args = parser.parse_args()
 
     tests_badge, cov_badge = generate_badges(
@@ -210,6 +216,21 @@ def main() -> int:
     )
     print(f"tests.json -> {tests_badge['message']} ({tests_badge['color']})")
     print(f"coverage.json -> {cov_badge['message']} ({cov_badge['color']})")
+
+    if args.min_coverage is not None:
+        raw_message = str(cov_badge.get("message", ""))
+        if not raw_message.endswith("%"):
+            print(
+                f"Combined coverage unavailable; required >= {args.min_coverage:.1f}%."
+            )
+            return 1
+        actual_pct = float(raw_message.rstrip("%"))
+        if actual_pct < args.min_coverage:
+            print(
+                f"Combined coverage {actual_pct:.1f}% is below the "
+                f"{args.min_coverage:.1f}% benchmark."
+            )
+            return 1
     return 0
 
 

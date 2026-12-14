@@ -78,6 +78,7 @@ jobs:
             -m scripts.run_python_tests --output test-results/python-tests.json
           python -m coverage json -o test-results/python-coverage.json
           python -m coverage html -d test-results/python-htmlcov
+          python -m coverage report --fail-under=95
 
       - name: Run Python linters & type checkers
         run: |
@@ -111,8 +112,8 @@ jobs:
       - name: Generate Shields.io badges & Job Summary
         if: always()
         run: |
-          python -m scripts.generate_badges
           python -m scripts.ci_summary >> "$GITHUB_STEP_SUMMARY"
+          python -m scripts.generate_badges --min-coverage 95
 
       - name: Upload CI test & coverage reports
         if: always()

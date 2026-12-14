@@ -54,6 +54,9 @@ export default defineConfig({
         'src/vite-env.d.ts',
         'src/api/types.ts',
       ],
+      thresholds: {
+        lines: 95,
+      },
     },
   },
 });

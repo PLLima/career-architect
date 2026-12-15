@@ -281,3 +281,51 @@ export interface MediaSyncResponse {
   synced_files: string[];
   assets: ManagedMediaAsset[];
 }
+
+export interface IntakeUploadedFile {
+  filename: string;
+  content_base64: string;
+}
+
+export interface SuggestedSkillDraft {
+  category: string;
+  subCategory: string;
+  name: LocalizedString;
+  proficiencyLevel?: number | null;
+  metadata?: { displayOrder: number };
+}
+
+export interface IntakeDraftRequest {
+  notes: string;
+  target_section?: ProfileSectionName | null;
+  images?: string[];
+  files?: IntakeUploadedFile[];
+  provider?: 'gemini' | 'ollama';
+  gemini_tier?: 'paid' | 'free';
+}
+
+export interface IntakeDraftResponse {
+  section: ProfileSectionName;
+  item: Record<string, unknown>;
+  matched_skill_ids: string[];
+  suggested_new_skills: SuggestedSkillDraft[];
+  rationale: string;
+  provider_used: string;
+  model_used: string;
+  extracted_attachments_count: number;
+}
+
+export interface IntakeCommitRequest {
+  section: ProfileSectionName;
+  item: Record<string, unknown>;
+  new_skills?: SuggestedSkillDraft[];
+}
+
+export interface IntakeCommitResponse {
+  section: ProfileSectionName;
+  item_id: string;
+  item: Record<string, unknown>;
+  created_skill_ids: string[];
+  profile: ProfessionalProfile;
+  counts: ProfileSectionCounts;
+}

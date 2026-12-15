@@ -25,6 +25,7 @@ import { CareerDatabaseView } from './components/database/CareerDatabaseView';
 import type { BaselineRebuildStrategy } from './components/database/baselineImpact';
 import type { DatabaseNavKey } from './components/database/sectionMeta';
 import { ErrorAlertBanner } from './components/ErrorAlertBanner';
+import { MultimodalIntakeView } from './components/intake/MultimodalIntakeView';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
 import { MainMenuHome } from './components/MainMenuHome';
 import {
@@ -86,7 +87,7 @@ interface AppProps {
 }
 
 /** Views where AI inference (Cloud Gemini / Local Ollama) is active. */
-const AI_ENABLED_VIEWS = new Set<AppView>(['studio']);
+const AI_ENABLED_VIEWS = new Set<AppView>(['studio', 'intake']);
 
 export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const isDark = useSystemTheme();
@@ -1892,6 +1893,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           studioBusy={isBusy || isImportingImages}
           onOpenStudio={() => setActiveView('studio')}
           onOpenDatabase={handleOpenDatabase}
+          onOpenIntake={() => setActiveView('intake')}
         />
       )}
 
@@ -1903,6 +1905,19 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           onOpenStudio={() => setActiveView('studio')}
           onRequestBaselineRebuild={handleRequestBaselineRebuild}
           onProfileSynced={handleProfileSynced}
+        />
+      )}
+
+      {activeView === 'intake' && (
+        <MultimodalIntakeView
+          api={api}
+          profile={profileSummary}
+          provider={provider}
+          health={health}
+          onProviderChange={handleStudioProviderChange}
+          onProfileSynced={handleProfileSynced}
+          onRequestBaselineRebuild={handleRequestBaselineRebuild}
+          onOpenDatabase={handleOpenDatabase}
         />
       )}
 

@@ -5,6 +5,10 @@ import type {
   DocumentArchiveCollection,
   EmbeddedItemDeleteResponse,
   EmbeddedItemMutationResponse,
+  IntakeCommitRequest,
+  IntakeCommitResponse,
+  IntakeDraftRequest,
+  IntakeDraftResponse,
   MediaAssetsResponse,
   MediaSyncResponse,
   MediaUploadRequest,
@@ -610,6 +614,32 @@ export class StudioApiClient {
       signal,
     });
     return parseJsonResponse<MediaSyncResponse>(response);
+  }
+
+  public async draftCareerIntake(
+    payload: IntakeDraftRequest,
+    signal?: AbortSignal,
+  ): Promise<IntakeDraftResponse> {
+    const response = await this.performFetch('/api/intake/draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<IntakeDraftResponse>(response);
+  }
+
+  public async commitCareerIntake(
+    payload: IntakeCommitRequest,
+    signal?: AbortSignal,
+  ): Promise<IntakeCommitResponse> {
+    const response = await this.performFetch('/api/intake/commit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<IntakeCommitResponse>(response);
   }
 }
 

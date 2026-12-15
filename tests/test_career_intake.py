@@ -1,0 +1,464 @@
+"""
+Unit and API tests for Multimodal Chat-Based Career Intake
+(`src/utils/career_intake.py` and `src/api/intake_routes.py`).
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import io
+import json
+import unittest
+from collections.abc import Sequence
+from typing import Any, cast
+from unittest.mock import patch
+
+from bson import ObjectId
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from src.agents.base import BaseAgent
+from src.api.app import create_app
+from src.api.service import DocumentStudioService
+from src.db.professional_crud import ProfessionalRepository
+from src.utils.career_intake import (
+    commit_intake_draft,
+    draft_career_intake,
+    parse_and_normalize_intake_draft,
+)
+from src.utils.jd_image_extractor import ExtractedJobPosting
+
+
+def _make_sample_png_b64() -> str:
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), color=(40, 100, 180)).save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _sample_profile_doc() -> dict[str, Any]:
+    prof_id = ObjectId("6a997dee4142bcbd49a90bc4")
+    py_id = ObjectId("6a997dee4142bcbd49a90001")
+    return {
+        "_id": prof_id,
+        "name": "Jane Doe",
+        "contact": {
+            "email": "jane.secret@example.com",
+            "phone": "+33 6 12 34 56 78",
+            "website": "janedoe.dev",
+            "linkedin": "linkedin.com/in/janedoe",
+            "github": "github.com/janedoe",
+        },
+        "location": {"en": "Paris, France", "fr": "Paris, France", "pt-br": "Paris, França"},
+        "metadata": {"profilePicturePath": "", "defaultLanguage": "en"},
+        "i18n_strings": {"tagline": {"en": "Engineer"}, "about": {"en": "Bio"}},
+        "focusAreas": [],
+        "skills": [
+            {
+                "_id": py_id,
+                "category": "hard_skill",
+                "subCategory": "Languages",
+                "name": {"en": "Python", "fr": "Python", "pt-br": "Python"},
+                "proficiencyLevel": 5,
+                "metadata": {"displayOrder": 1},
+            }
+        ],
+        "languages": [],
+        "experiences": [],
+        "education": [],
+        "projects": [],
+        "volunteering": [],
+        "achievements": [],
+        "interests": [],
+    }
+
+
+class _FakeCollection:
+    def __init__(self, docs: list[dict[str, Any]]) -> None:
+        self.docs = docs
+
+    def find_one(self, query: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """Return first matching document in the in-memory collection."""
+        if not query:
+            return copy.deepcopy(self.docs[0]) if self.docs else None
+        for doc in self.docs:
+            if all(doc.get(k) == v for k, v in query.items()):
+                return copy.deepcopy(doc)
+        return None
+
+    def count_documents(self, query: dict[str, Any]) -> int:
+        """Return mock document count."""
+        _ = query
+        return 0
+
+    def update_one(
+        self, query: dict[str, Any], update: dict[str, Any]
+    ) -> Any:
+        """Apply `$set` and `$push` updates to the first matching document."""
+        for idx, doc in enumerate(self.docs):
+            if all(doc.get(k) == v for k, v in query.items()):
+                target = copy.deepcopy(doc)
+                for field, value in (update.get("$set") or {}).items():
+                    target[field] = copy.deepcopy(value)
+                for field, value in (update.get("$push") or {}).items():
+                    arr = list(target.get(field) or [])
+                    arr.append(copy.deepcopy(value))
+                    target[field] = arr
+                self.docs[idx] = target
+                return type("Res", (), {"modified_count": 1, "matched_count": 1})()
+        return type("Res", (), {"modified_count": 0, "matched_count": 0})()
+
+
+class _FakeDb:
+    def __init__(self, docs: list[dict[str, Any]]) -> None:
+        self.professionals = _FakeCollection(docs)
+        self.resumes = _FakeCollection([])
+        self.coverLetters = _FakeCollection([])  # pylint: disable=invalid-name
+
+    def __getitem__(self, name: str) -> _FakeCollection:
+        return getattr(self, name)
+
+
+class _FakeDbClient:
+    def __init__(self, prof_doc: dict[str, Any] | None) -> None:
+        docs = [copy.deepcopy(prof_doc)] if prof_doc is not None else []
+        self.db = _FakeDb(docs)
+
+    def get_professional_data(
+        self, professional_id: str | None = None
+    ) -> dict[str, Any] | None:
+        """Fetch the active professional profile document from the fake DB."""
+        if professional_id:
+            return self.db.professionals.find_one({"_id": ObjectId(professional_id)})
+        return self.db.professionals.find_one({})
+
+
+class _StubAgent(BaseAgent):
+    def __init__(self, response: str) -> None:
+        self.response = response
+        self.calls: list[dict[str, Any]] = []
+
+    def generate(
+        self,
+        prompt: str,
+        model_name: str,
+        *,
+        think: bool | None = None,
+        thinking_level: str | None = None,
+        keep_alive: float | str | None = None,
+        images: Sequence[str | bytes] | None = None,
+    ) -> str:
+        self.calls.append(
+            {
+                "prompt": prompt,
+                "model_name": model_name,
+                "think": think,
+                "thinking_level": thinking_level,
+                "keep_alive": keep_alive,
+                "images": images,
+            }
+        )
+        return self.response
+
+
+class TestCareerIntakeLogic(unittest.TestCase):
+    """Tests for multimodal drafting, normalization, PII shielding, and MongoDB commit."""
+
+    def test_draft_gemini_masks_pii_and_passes_vision_images(self) -> None:
+        """Gemini intake should mask candidate PII, forward images natively, and validate draft."""
+        prof = _sample_profile_doc()
+        prof_serialized = {
+            **prof,
+            "_id": str(prof["_id"]),
+            "skills": [{**prof["skills"][0], "_id": str(prof["skills"][0]["_id"])}],
+        }
+        canned = json.dumps(
+            {
+                "section": "projects",
+                "item": {
+                    "url": "https://github.com/janedoe/risk-engine",
+                    "timeline": {"startDate": "2026-04", "endDate": "Present"},
+                    "name": {
+                        "en": "Risk Calibration Engine",
+                        "fr": "Moteur de calibration du risque",
+                        "pt-br": "Motor de Calibração de Risco",
+                    },
+                    "briefDescription": {
+                        "en": "Built in *Python* and *Rust* (contact CANDIDATEEMAILTOKEN).",
+                        "fr": "Développé en *Python* et *Rust*.",
+                        "pt-br": "Desenvolvi em *Python* e *Rust*.",
+                    },
+                    "detailedDescription": {
+                        "en": ["Reduced latency by *45%* using *Rust*."],
+                        "fr": ["Réduction de la latence de *45 %* avec *Rust*."],
+                        "pt-br": ["Reduzi a latência em *45%* utilizando *Rust*."],
+                    },
+                    "techStackRefs": ["6a997dee4142bcbd49a90001", "nonexistent-id"],
+                },
+                "matched_skill_ids": ["6a997dee4142bcbd49a90001"],
+                "suggested_new_skills": [
+                    {
+                        "category": "hard_skill",
+                        "subCategory": "Languages",
+                        "name": {"en": "Rust", "fr": "Rust", "pt-br": "Rust"},
+                        "proficiencyLevel": 4,
+                    },
+                    {
+                        "category": "hard_skill",
+                        "subCategory": "Languages",
+                        "name": {"en": "Python", "fr": "Python", "pt-br": "Python"},
+                        "proficiencyLevel": 5,
+                    },
+                ],
+                "rationale": "Detected technical project with verified Rust speedup.",
+            }
+        )
+        agent = _StubAgent(f"<think>internal</think>\n```json\n{canned}\n```")
+        txt_b64 = base64.b64encode(b"Benchmarks: 45% speedup").decode("ascii")
+
+        result = draft_career_intake(
+            notes=(
+                "Built Risk Calibration Engine; reach me at "
+                "jane.secret@example.com or +33 6 12 34 56 78."
+            ),
+            professional_data=prof_serialized,
+            encoded_images=[_make_sample_png_b64()],
+            uploaded_files=[("notes.txt", txt_b64)],
+            provider="gemini",
+            agent=agent,
+        )
+
+        self.assertEqual(len(agent.calls), 1)
+        sent_prompt = agent.calls[0]["prompt"]
+        self.assertNotIn("jane.secret@example.com", sent_prompt)
+        self.assertNotIn("+33 6 12 34 56 78", sent_prompt)
+        self.assertIn("CANDIDATEEMAILTOKEN", sent_prompt)
+        self.assertIn("Benchmarks: 45% speedup", sent_prompt)
+        self.assertEqual(len(agent.calls[0]["images"]), 1)
+
+        self.assertEqual(result.section, "projects")
+        self.assertIsNone(result.item["timeline"]["endDate"])
+        self.assertEqual(result.item["techStackRefs"], ["6a997dee4142bcbd49a90001"])
+        # PII restored after generation
+        self.assertIn("jane.secret@example.com", result.item["briefDescription"]["en"])
+        # Duplicate existing skill ("Python") filtered out, leaving only "Rust"
+        self.assertEqual(len(result.suggested_new_skills), 1)
+        self.assertEqual(result.suggested_new_skills[0]["name"]["en"], "Rust")
+        self.assertEqual(result.extracted_attachments_count, 2)
+
+    def test_draft_ollama_uses_tesseract_and_never_passes_raw_images(self) -> None:
+        """Local Ollama intake must OCR images with Tesseract instead of sending raw bytes."""
+        canned = json.dumps(
+            {
+                "section": "achievements",
+                "item": {
+                    "dateIssued": ["2026"],
+                    "event": {"en": "Airbus Hackathon"},
+                    "eventType": {"en": "Hackathon"},
+                    "awardOrRole": {"en": "Top 10 Finalist"},
+                    "issuer": {"en": "Airbus"},
+                },
+                "rationale": "Certificate OCR detected hackathon award.",
+            }
+        )
+        agent = _StubAgent(canned)
+        with patch(
+            "src.utils.career_intake.extract_text_with_tesseract",
+            return_value=ExtractedJobPosting(job_description="Airbus Top 10 Finalist 2026"),
+        ) as ocr_mock:
+            result = draft_career_intake(
+                notes="",
+                professional_data={"skills": []},
+                encoded_images=[_make_sample_png_b64()],
+                provider="ollama",
+                agent=agent,
+            )
+
+        ocr_mock.assert_called_once()
+        self.assertIsNone(agent.calls[0]["images"])
+        self.assertEqual(agent.calls[0]["keep_alive"], 0)
+        self.assertIn("Airbus Top 10 Finalist 2026", agent.calls[0]["prompt"])
+        self.assertEqual(result.section, "achievements")
+        self.assertEqual(result.item["dateIssued"], ["2026-01"])
+        self.assertEqual(result.item["event"]["fr"], "Airbus Hackathon")
+
+    def test_validation_and_error_paths(self) -> None:
+        """Empty input, too many attachments, or malformed JSON should raise ValueError."""
+        with self.assertRaises(ValueError):
+            draft_career_intake(notes="   ", professional_data={})
+
+        with self.assertRaises(ValueError):
+            draft_career_intake(
+                notes="x",
+                professional_data={},
+                encoded_images=[_make_sample_png_b64()] * 6,
+            )
+
+        with self.assertRaises(ValueError):
+            draft_career_intake(
+                notes="x",
+                professional_data={},
+                uploaded_files=[("a.txt", "YQ==")] * 6,
+            )
+
+        with self.assertRaises(ValueError):
+            parse_and_normalize_intake_draft("not json at all", existing_skills=[])
+
+        with self.assertRaises(ValueError):
+            parse_and_normalize_intake_draft('{"section": "projects"}', existing_skills=[])
+
+    def test_parse_education_with_coursework_and_forced_target(self) -> None:
+        """Forced target_section should override LLM guess and coerce education dates."""
+        raw = json.dumps(
+            {
+                "section": "projects",
+                "item": {
+                    "timeline": {
+                        "startDate": "2024-09-01",
+                        "courseworkEndDate": "2026-06",
+                        "endDate": "2027-06",
+                    },
+                    "degree": {"en": "MSc Engineering"},
+                    "institution": {"en": "CentraleSupélec"},
+                    "country": {"en": "France"},
+                    "highlights": {"en": "Top 5%"},
+                },
+            }
+        )
+        section, item, _, _, _ = parse_and_normalize_intake_draft(
+            raw, existing_skills=[], target_section="education"
+        )
+        self.assertEqual(section, "education")
+        self.assertEqual(item["timeline"]["startDate"], "2024-09")
+        self.assertEqual(item["timeline"]["courseworkEndDate"], "2026-06")
+        self.assertEqual(item["highlights"]["en"], ["Top 5%"])
+
+    def test_commit_intake_draft_creates_and_links_skills(self) -> None:
+        """Committing a project draft should create new skills, skip duplicates, and link refs."""
+        db_client: Any = _FakeDbClient(_sample_profile_doc())
+        repo = ProfessionalRepository(db_client)
+        result = commit_intake_draft(
+            repo,
+            section="projects",
+            item={
+                "url": "https://github.com/janedoe/risk-engine",
+                "timeline": {"startDate": "2026-04", "endDate": None},
+                "metadata": {"showOnWebsite": True, "priorityScore": 80},
+                "name": {"en": "Risk Engine", "fr": "Moteur", "pt-br": "Motor"},
+                "briefDescription": {"en": "Fast", "fr": "Rapide", "pt-br": "Rápido"},
+                "detailedDescription": {"en": ["Built it"], "fr": ["Créé"], "pt-br": ["Criei"]},
+                "techStackRefs": ["6a997dee4142bcbd49a90001"],
+            },
+            new_skills=[
+                {
+                    "category": "hard_skill",
+                    "subCategory": "Languages",
+                    "name": {"en": "Python", "fr": "Python", "pt-br": "Python"},
+                },
+                {
+                    "category": "hard_skill",
+                    "subCategory": "Languages",
+                    "name": {"en": "Rust", "fr": "Rust", "pt-br": "Rust"},
+                    "proficiencyLevel": 4,
+                },
+            ],
+        )
+
+        self.assertEqual(result.section, "projects")
+        self.assertEqual(len(result.created_skill_ids), 1)
+        self.assertEqual(result.counts.skills, 2)
+        self.assertEqual(result.counts.projects, 1)
+        self.assertIn("6a997dee4142bcbd49a90001", result.item["techStackRefs"])
+        self.assertIn(result.created_skill_ids[0], result.item["techStackRefs"])
+
+
+class TestIntakeApiRoutes(unittest.TestCase):
+    """FastAPI route tests for `/api/intake/draft` and `/api/intake/commit`."""
+
+    def _build_client(self, prof_doc: dict[str, Any] | None) -> TestClient:
+        fake_db = _FakeDbClient(prof_doc)
+
+        def _factory() -> Any:
+            return fake_db
+
+        studio = DocumentStudioService(db_factory=cast(Any, _factory))
+        return TestClient(create_app(studio))
+
+    def test_draft_and_commit_endpoints_end_to_end(self) -> None:
+        """POST /api/intake/draft -> POST /api/intake/commit should persist into MongoDB."""
+        client = self._build_client(_sample_profile_doc())
+        canned = json.dumps(
+            {
+                "section": "interests",
+                "item": {
+                    "title": {"en": "Chess", "fr": "Échecs", "pt-br": "Xadrez"},
+                    "description": {
+                        "en": "Competitive *blitz* player.",
+                        "fr": "Joueur de *blitz*.",
+                        "pt-br": "Jogador de *blitz*.",
+                    },
+                },
+                "rationale": "Personal hobby detected.",
+            }
+        )
+        with patch(
+            "src.utils.career_intake.AgentFactory.create_agent",
+            return_value=_StubAgent(canned),
+        ):
+            draft_resp = client.post(
+                "/api/intake/draft",
+                json={"notes": "I play competitive blitz chess.", "provider": "ollama"},
+            )
+        self.assertEqual(draft_resp.status_code, 200)
+        draft_data = draft_resp.json()
+        self.assertEqual(draft_data["section"], "interests")
+        self.assertEqual(draft_data["item"]["title"]["pt-br"], "Xadrez")
+
+        commit_resp = client.post(
+            "/api/intake/commit",
+            json={
+                "section": draft_data["section"],
+                "item": draft_data["item"],
+                "new_skills": [],
+            },
+        )
+        self.assertEqual(commit_resp.status_code, 200)
+        commit_data = commit_resp.json()
+        self.assertEqual(commit_data["counts"]["interests"], 1)
+
+    def test_draft_and_commit_error_codes(self) -> None:
+        """Missing profile returns 404; bad input returns 400; 429 upstream maps cleanly."""
+        missing_client = self._build_client(None)
+        resp_404 = missing_client.post("/api/intake/draft", json={"notes": "hello"})
+        self.assertEqual(resp_404.status_code, 404)
+        resp_commit_404 = missing_client.post(
+            "/api/intake/commit", json={"section": "interests", "item": {}}
+        )
+        self.assertEqual(resp_commit_404.status_code, 404)
+
+        client = self._build_client(_sample_profile_doc())
+        resp_400 = client.post("/api/intake/draft", json={"notes": ""})
+        self.assertEqual(resp_400.status_code, 400)
+
+        resp_422 = client.post(
+            "/api/intake/commit",
+            json={"section": "projects", "item": {"timeline": {"startDate": "bad"}}},
+        )
+        self.assertEqual(resp_422.status_code, 422)
+
+        class _RateLimitError(RuntimeError):
+            code = 429
+
+        def _raise_429(*_args: Any, **_kwargs: Any) -> Any:
+            raise _RateLimitError("RESOURCE_EXHAUSTED")
+
+        with patch("src.api.intake_routes.draft_career_intake", side_effect=_raise_429):
+            resp_429 = client.post(
+                "/api/intake/draft",
+                json={"notes": "New job at Stripe", "provider": "gemini"},
+            )
+        self.assertEqual(resp_429.status_code, 429)
+
+
+if __name__ == "__main__":
+    unittest.main()

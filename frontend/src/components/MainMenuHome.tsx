@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Database,
   FileCode2,
+  MessageSquarePlus,
   Sparkles,
 } from 'lucide-react';
 import type {
@@ -21,6 +22,7 @@ interface MainMenuHomeProps {
   studioBusy: boolean;
   onOpenStudio: () => void;
   onOpenDatabase: (section?: DatabaseNavKey) => void;
+  onOpenIntake?: () => void;
 }
 
 export function MainMenuHome({
@@ -29,6 +31,7 @@ export function MainMenuHome({
   studioBusy,
   onOpenStudio,
   onOpenDatabase,
+  onOpenIntake,
 }: MainMenuHomeProps) {
   const displayName = profile?.name?.trim() || 'Career Architect';
   const tagline =
@@ -119,6 +122,37 @@ export function MainMenuHome({
               <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </div>
           </button>
+
+          {onOpenIntake && (
+            <button
+              type="button"
+              onClick={onOpenIntake}
+              className="group flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-panel p-6 text-left transition hover:border-accent hover:shadow-md"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                    <MessageSquarePlus className="h-5 w-5" />
+                  </span>
+                  <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-secondary">
+                    EN • FR • PT-BR
+                  </span>
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-text-primary">
+                    Multimodal Career Intake
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-text-muted">
+                    Chat naturally, paste screenshots or certificates, or drop PDFs/notes to draft schema-validated trilingual MongoDB entries with automatic skill linking.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
+                <span>Start Career Intake</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </button>
+          )}
         </section>
 
         <section aria-label="Database collections snapshot" className="space-y-3">

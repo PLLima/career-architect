@@ -1,0 +1,745 @@
+"""
+Multimodal Career Intake assistant.
+
+Transforms freeform notes, pasted screenshots/certificates, and uploaded `.pdf`,
+`.txt`, or `.md` files into schema-validated, trilingual (`en`, `fr`, `pt-br`)
+Career Database drafts ready for human review and MongoDB commit.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, cast
+
+from pydantic import ValidationError
+
+from src.agents.base import AgentFactory, BaseAgent, strip_thinking_blocks
+from src.api.profile_schemas import (
+    EMBEDDED_SECTION_NAMES,
+    ProfileSectionCounts,
+    ProfileSectionName,
+    validate_section_item_payload,
+)
+from src.config import Config
+from src.db.professional_crud import ProfessionalRepository
+from src.utils.jd_image_extractor import (
+    MAX_IMAGES_PER_REQUEST,
+    decode_and_validate_image,
+    extract_text_with_tesseract,
+)
+from src.utils.networking_context import extract_text_from_uploaded_file
+from src.utils.pii_shield import PIIShield
+
+MAX_INTAKE_FILES = 5
+MAX_COMBINED_CONTEXT_CHARS = 18_000
+LOCALES: tuple[str, str, str] = ("en", "fr", "pt-br")
+
+_JSON_FENCE_RE = re.compile(
+    r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE
+)
+_YEAR_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+_YEAR_ONLY_RE = re.compile(r"^(\d{4})$")
+
+_SECTION_SCHEMAS_HINT: dict[str, str] = {
+    "projects": (
+        '{"url": "", "timeline": {"startDate": "YYYY-MM", "endDate": "YYYY-MM or null"}, '
+        '"metadata": {"showOnWebsite": true, "priorityScore": 50}, '
+        '"name": {"en": "", "fr": "", "pt-br": ""}, '
+        '"briefDescription": {"en": "", "fr": "", "pt-br": ""}, '
+        '"detailedDescription": {"en": [""], "fr": [""], "pt-br": [""]}, '
+        '"techStackRefs": ["<existing_skill_id>"]}'
+    ),
+    "experiences": (
+        '{"companyUrl": "", "timeline": {"startDate": "YYYY-MM", "endDate": "YYYY-MM or null"}, '
+        '"metadata": {"showOnWebsite": true}, '
+        '"title": {"en": "", "fr": "", "pt-br": ""}, '
+        '"company": {"en": "", "fr": "", "pt-br": ""}, '
+        '"location": {"en": "", "fr": "", "pt-br": ""}, '
+        '"briefDescription": {"en": "", "fr": "", "pt-br": ""}, '
+        '"detailedDescription": {"en": [""], "fr": [""], "pt-br": [""]}, '
+        '"techStackRefs": ["<existing_skill_id>"]}'
+    ),
+    "education": (
+        '{"institutionUrl": "", '
+        '"timeline": {"startDate": "YYYY-MM", "endDate": "YYYY-MM or null", '
+        '"courseworkEndDate": null}, '
+        '"metadata": {"ongoing": false, "showOnWebsite": true, "type": "degree"}, '
+        '"degree": {"en": "", "fr": "", "pt-br": ""}, '
+        '"institution": {"en": "", "fr": "", "pt-br": ""}, '
+        '"country": {"en": "", "fr": "", "pt-br": ""}, '
+        '"briefDescription": {"en": "", "fr": "", "pt-br": ""}, '
+        '"highlights": {"en": [""], "fr": [""], "pt-br": [""]}, '
+        '"detailedDescription": {"en": [""], "fr": [""], "pt-br": [""]}, '
+        '"resumeDescription": {"en": "", "fr": "", "pt-br": ""}}'
+    ),
+    "achievements": (
+        '{"link": "", "dateIssued": ["YYYY-MM"], '
+        '"metadata": {"displayTitle": {"en": "", "fr": "", "pt-br": ""}, '
+        '"linkText": {"en": "", "fr": "", "pt-br": ""}, "showOnWebsite": true}, '
+        '"event": {"en": "", "fr": "", "pt-br": ""}, '
+        '"eventType": {"en": "", "fr": "", "pt-br": ""}, '
+        '"awardOrRole": {"en": "", "fr": "", "pt-br": ""}, '
+        '"issuer": {"en": "", "fr": "", "pt-br": ""}}'
+    ),
+    "volunteering": (
+        '{"organizationUrl": "", '
+        '"timeline": {"startDate": "YYYY-MM", "endDate": "YYYY-MM or null"}, '
+        '"metadata": {"showOnWebsite": true}, '
+        '"roleTitle": {"en": "", "fr": "", "pt-br": ""}, '
+        '"organization": {"en": "", "fr": "", "pt-br": ""}, '
+        '"location": {"en": "", "fr": "", "pt-br": ""}, '
+        '"briefDescription": {"en": "", "fr": "", "pt-br": ""}, '
+        '"detailedDescription": {"en": [""], "fr": [""], "pt-br": [""]}}'
+    ),
+    "languages": (
+        '{"language": {"en": "", "fr": "", "pt-br": ""}, '
+        '"level": {"en": "", "fr": "", "pt-br": ""}, '
+        '"frameworkOrStandard": "CEFR", '
+        '"metadata": {"displayOrder": 10}}'
+    ),
+    "interests": (
+        '{"title": {"en": "", "fr": "", "pt-br": ""}, '
+        '"description": {"en": "", "fr": "", "pt-br": ""}, '
+        '"metadata": {"showOnWebsite": true, "displayOrder": 10}}'
+    ),
+    "focusAreas": (
+        '{"icon": "Code", "title": {"en": "", "fr": "", "pt-br": ""}, '
+        '"description": {"en": "", "fr": "", "pt-br": ""}, '
+        '"metadata": {"displayOrder": 10, "isActive": true}}'
+    ),
+    "skills": (
+        '{"category": "hard_skill", "subCategory": "Tools & Environments", '
+        '"name": {"en": "", "fr": "", "pt-br": ""}, "proficiencyLevel": 4, '
+        '"metadata": {"displayOrder": 50}}'
+    ),
+}
+
+
+@dataclass(frozen=True)
+class IntakeDraftResult:  # pylint: disable=too-many-instance-attributes
+    """Validated trilingual draft produced by the Multimodal Career Intake assistant."""
+
+    section: ProfileSectionName
+    item: dict[str, Any]
+    matched_skill_ids: list[str]
+    suggested_new_skills: list[dict[str, Any]]
+    rationale: str
+    provider_used: str
+    model_used: str
+    extracted_attachments_count: int
+
+
+@dataclass(frozen=True)
+class IntakeCommitResult:
+    """Outcome of committing an approved Career Intake draft to MongoDB."""
+
+    section: ProfileSectionName
+    item_id: str
+    item: dict[str, Any]
+    created_skill_ids: list[str]
+    profile: dict[str, Any]
+    counts: ProfileSectionCounts
+
+
+def _current_year_month() -> str:
+    return datetime.now(UTC).strftime("%Y-%m")
+
+
+def _coerce_year_month(raw: Any, *, allow_none: bool) -> str | None:
+    if raw is None:
+        return None if allow_none else _current_year_month()
+    text = str(raw).strip()
+    if not text or text.lower() in {"present", "ongoing", "current", "now", "null"}:
+        return None if allow_none else _current_year_month()
+    if _YEAR_MONTH_RE.match(text):
+        return text
+    if len(text) >= 7 and _YEAR_MONTH_RE.match(text[:7]):
+        return text[:7]
+    year_match = _YEAR_ONLY_RE.match(text)
+    if year_match:
+        return f"{year_match.group(1)}-01"
+    return None if allow_none else _current_year_month()
+
+
+def _fill_localized_str(raw: Any, fallback: str = "") -> dict[str, str]:
+    result: dict[str, str] = {}
+    if isinstance(raw, Mapping):
+        for k, v in raw.items():
+            key = str(k).strip().lower()
+            if key and v is not None:
+                result[key] = str(v).strip()
+    elif isinstance(raw, str) and raw.strip():
+        result["en"] = raw.strip()
+
+    seed = next((v for v in result.values() if v), fallback)
+    for locale in LOCALES:
+        if not result.get(locale):
+            result[locale] = seed
+    return result
+
+
+def _fill_localized_list(raw: Any) -> dict[str, list[str]]:
+    result: dict[str, list[str]] = {}
+    if isinstance(raw, Mapping):
+        for k, v in raw.items():
+            key = str(k).strip().lower()
+            if not key:
+                continue
+            if isinstance(v, list):
+                result[key] = [str(item).strip() for item in v if str(item).strip()]
+            elif isinstance(v, str) and v.strip():
+                result[key] = [v.strip()]
+    elif isinstance(raw, list):
+        cleaned = [str(item).strip() for item in raw if str(item).strip()]
+        if cleaned:
+            result["en"] = cleaned
+
+    seed = next((vals for vals in result.values() if vals), [])
+    for locale in LOCALES:
+        if not result.get(locale):
+            result[locale] = list(seed)
+    return result
+
+
+def _normalize_timeline(raw: Any, *, include_coursework: bool = False) -> dict[str, Any]:
+    src = raw if isinstance(raw, Mapping) else {}
+    timeline: dict[str, Any] = {
+        "startDate": _coerce_year_month(src.get("startDate"), allow_none=False),
+        "endDate": _coerce_year_month(src.get("endDate"), allow_none=True),
+    }
+    if include_coursework:
+        cw = _coerce_year_month(src.get("courseworkEndDate"), allow_none=True)
+        if cw is not None:
+            timeline["courseworkEndDate"] = cw
+    return timeline
+
+
+def _normalize_section_payload(
+    section: ProfileSectionName,
+    raw_item: Mapping[str, Any],
+    valid_skill_ids: set[str],
+    matched_skill_ids: Sequence[str],
+) -> dict[str, Any]:
+    """Repair common LLM omissions before running strict Pydantic schema validation."""
+    item = dict(raw_item)
+
+    if section in {"projects", "experiences", "volunteering"}:
+        item["timeline"] = _normalize_timeline(item.get("timeline"))
+    elif section == "education":
+        item["timeline"] = _normalize_timeline(
+            item.get("timeline"), include_coursework=True
+        )
+    elif section == "achievements":
+        raw_dates = item.get("dateIssued")
+        dates_list = raw_dates if isinstance(raw_dates, list) else [raw_dates]
+        coerced = [
+            dt
+            for dt in (_coerce_year_month(d, allow_none=True) for d in dates_list)
+            if dt is not None
+        ]
+        item["dateIssued"] = coerced or [_current_year_month()]
+
+    localized_str_fields: dict[ProfileSectionName, tuple[str, ...]] = {
+        "projects": ("name", "briefDescription"),
+        "experiences": ("title", "company", "location", "briefDescription"),
+        "education": (
+            "degree",
+            "institution",
+            "country",
+            "briefDescription",
+            "resumeDescription",
+        ),
+        "achievements": ("event", "eventType", "awardOrRole", "issuer"),
+        "volunteering": ("roleTitle", "organization", "location", "briefDescription"),
+        "languages": ("language", "level"),
+        "interests": ("title", "description"),
+        "focusAreas": ("title", "description"),
+        "skills": ("name",),
+    }
+    localized_list_fields: dict[ProfileSectionName, tuple[str, ...]] = {
+        "projects": ("detailedDescription",),
+        "experiences": ("detailedDescription",),
+        "education": ("highlights", "detailedDescription"),
+        "volunteering": ("detailedDescription",),
+    }
+
+    title_fields = {"name", "title", "degree", "event", "roleTitle", "language"}
+    for field in localized_str_fields.get(section, ()):
+        fallback = "Untitled" if field in title_fields else ""
+        item[field] = _fill_localized_str(item.get(field), fallback=fallback)
+
+    for field in localized_list_fields.get(section, ()):
+        item[field] = _fill_localized_list(item.get(field))
+
+    if section == "skills":
+        item["category"] = str(item.get("category") or "hard_skill").strip() or "hard_skill"
+        raw_sub = str(item.get("subCategory") or "Tools & Environments").strip()
+        item["subCategory"] = raw_sub or "Tools & Environments"
+
+    if section in {"projects", "experiences"}:
+        combined_refs: list[str] = []
+        raw_refs = item.get("techStackRefs")
+        candidates: list[str] = []
+        if isinstance(raw_refs, list):
+            candidates.extend(str(ref).strip() for ref in raw_refs)
+        candidates.extend(str(ref).strip() for ref in matched_skill_ids)
+        for ref in candidates:
+            if ref in valid_skill_ids and ref not in combined_refs:
+                combined_refs.append(ref)
+        item["techStackRefs"] = combined_refs
+
+    if not isinstance(item.get("metadata"), Mapping):
+        item.pop("metadata", None)
+    elif section == "achievements":
+        meta = dict(item["metadata"])
+        meta["displayTitle"] = _fill_localized_str(
+            meta.get("displayTitle"),
+            fallback=item["event"].get("en", ""),
+        )
+        meta["linkText"] = _fill_localized_str(meta.get("linkText"))
+        item["metadata"] = meta
+
+    return validate_section_item_payload(section, item)
+
+
+def _format_existing_skills_catalog(skills: Sequence[Mapping[str, Any]]) -> str:
+    if not skills:
+        return "(none registered yet)"
+    lines: list[str] = []
+    for skill in skills[:80]:
+        sid = str(skill.get("_id") or "").strip()
+        name_map = skill.get("name")
+        en_name = (
+            str(name_map.get("en") or next(iter(name_map.values()), ""))
+            if isinstance(name_map, Mapping)
+            else str(name_map or "")
+        ).strip()
+        if not sid or not en_name:
+            continue
+        cat = str(skill.get("category") or "hard_skill").strip()
+        sub = str(skill.get("subCategory") or "").strip()
+        lines.append(f"- {sid} | {en_name} ({cat} / {sub})")
+    return "\n".join(lines) if lines else "(none registered yet)"
+
+
+def build_intake_prompt(
+    *,
+    context_text: str,
+    existing_skills: Sequence[Mapping[str, Any]],
+    target_section: ProfileSectionName | None = None,
+    has_attached_images: bool = False,
+) -> str:
+    """Build the strict JSON-output Career Intake prompt with trilingual rules."""
+    if target_section is not None:
+        schema_block = (
+            f'Target section (FIXED): "{target_section}"\n'
+            f"Item schema:\n{_SECTION_SCHEMAS_HINT[target_section]}"
+        )
+    else:
+        schema_lines = [
+            f'- "{sec}": {_SECTION_SCHEMAS_HINT[sec]}'
+            for sec in (
+                "projects",
+                "experiences",
+                "education",
+                "achievements",
+                "volunteering",
+                "languages",
+                "interests",
+                "focusAreas",
+            )
+        ]
+        schema_block = (
+            "Choose the single best section from: projects, experiences, education, "
+            "achievements, volunteering, languages, interests, focusAreas.\n"
+            "Exact item schemas:\n" + "\n".join(schema_lines)
+        )
+
+    image_note = (
+        "Also read all attached image(s) carefully (certificates, award badges, "
+        "project screenshots, or transcripts) and extract every verifiable metric, "
+        "date, institution, and technology shown.\n"
+        if has_attached_images
+        else ""
+    )
+
+    skills_catalog = _format_existing_skills_catalog(existing_skills)
+
+    return (
+        "You are Career Architect's Multimodal Career Intake assistant.\n"
+        "Convert the candidate's raw notes and attachments into ONE strictly "
+        "factual, trilingual (en, fr, pt-br) MongoDB Career Database record.\n\n"
+        "RULES:\n"
+        "1. NEVER invent metrics, employers, dates, or degrees not present in the input.\n"
+        "2. Populate ALL three locales ('en', 'fr', 'pt-br') with native phrasing:\n"
+        "   - EN: crisp active resume English.\n"
+        "   - FR: natural French with action nouns/infinitives and "
+        "non-breaking space before ':' / ';'.\n"
+        "   - PT-BR: natural Brazilian Portuguese with 1st-person past active "
+        "verbs and localized decimals.\n"
+        "3. Use raw database emphasis notation ONLY: *term* for bold key technologies/metrics, "
+        "**term** for italic emphasis. Never nest bold and italic.\n"
+        "4. Dates MUST use YYYY-MM (or null for ongoing endDate).\n"
+        "5. For experiences/projects, reuse existing skill _ids from the catalog below inside "
+        "`matched_skill_ids` and `item.techStackRefs`. Put genuinely new skills NOT in the "
+        "catalog inside `suggested_new_skills`.\n"
+        f"{image_note}\n"
+        f"{schema_block}\n\n"
+        f"EXISTING SKILLS CATALOG:\n{skills_catalog}\n\n"
+        "Return ONLY valid JSON with this exact top-level shape:\n"
+        "{\n"
+        '  "section": "<section_name>",\n'
+        '  "item": { ... },\n'
+        '  "matched_skill_ids": ["<existing_skill_id>"],\n'
+        '  "suggested_new_skills": [\n'
+        '    {"category": "hard_skill", "subCategory": "Tools & Environments", '
+        '"name": {"en": "", "fr": "", "pt-br": ""}, "proficiencyLevel": 4}\n'
+        "  ],\n"
+        '  "rationale": "1-2 sentences explaining classification and extracted facts."\n'
+        "}\n\n"
+        f"CANDIDATE INPUT:\n{context_text[:MAX_COMBINED_CONTEXT_CHARS]}"
+    )
+
+
+def _extract_json_object(raw_output: str) -> dict[str, Any]:
+    cleaned = strip_thinking_blocks(raw_output).strip()
+    if not cleaned:
+        raise ValueError("LLM returned an empty response while drafting career entry.")
+
+    candidate = cleaned
+    fence = _JSON_FENCE_RE.search(cleaned)
+    if fence:
+        candidate = fence.group(1)
+    elif not cleaned.startswith("{"):
+        start_idx = cleaned.find("{")
+        end_idx = cleaned.rfind("}")
+        if start_idx != -1 and end_idx > start_idx:
+            stop_idx = end_idx + 1
+            candidate = cleaned[start_idx:stop_idx]
+
+    try:
+        parsed = json.loads(candidate)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"Unable to parse structured JSON from intake assistant output: {exc}"
+        ) from exc
+
+    if not isinstance(parsed, dict):
+        raise ValueError(  # noqa: TRY004
+            "Intake assistant output must be a JSON object."
+        )
+    return parsed
+
+
+def _normalize_suggested_skills(
+    raw_suggestions: Any,
+    existing_skills: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    if not isinstance(raw_suggestions, list):
+        return []
+
+    existing_names: set[str] = set()
+    for skill in existing_skills:
+        name_map = skill.get("name")
+        if isinstance(name_map, Mapping):
+            for val in name_map.values():
+                if val:
+                    existing_names.add(str(val).strip().lower())
+
+    normalized: list[dict[str, Any]] = []
+    seen_new: set[str] = set()
+    for entry in raw_suggestions:
+        if not isinstance(entry, Mapping):
+            continue
+        raw_name = entry.get("name")
+        name_dict = _fill_localized_str(raw_name)
+        en_key = name_dict.get("en", "").strip().lower()
+        if not en_key or en_key in existing_names or en_key in seen_new:
+            continue
+        raw_prof = entry.get("proficiencyLevel")
+        prof_val: int | None = None
+        if isinstance(raw_prof, int) and 1 <= raw_prof <= 5:
+            prof_val = raw_prof
+        raw_sub = str(entry.get("subCategory") or "Tools & Environments").strip()
+        candidate_payload: dict[str, Any] = {
+            "category": str(entry.get("category") or "hard_skill").strip() or "hard_skill",
+            "subCategory": raw_sub or "Tools & Environments",
+            "name": name_dict,
+            "metadata": {"displayOrder": 50},
+        }
+        if prof_val is not None:
+            candidate_payload["proficiencyLevel"] = prof_val
+        try:
+            validated = validate_section_item_payload("skills", candidate_payload)
+        except ValidationError:
+            continue
+        seen_new.add(en_key)
+        normalized.append(validated)
+    return normalized
+
+
+def parse_and_normalize_intake_draft(
+    raw_output: str,
+    *,
+    existing_skills: Sequence[Mapping[str, Any]],
+    target_section: ProfileSectionName | None = None,
+) -> tuple[ProfileSectionName, dict[str, Any], list[str], list[dict[str, Any]], str]:
+    """Parse raw LLM JSON output into a schema-validated Career Database draft."""
+    parsed = _extract_json_object(raw_output)
+
+    raw_section = str(parsed.get("section") or "").strip()
+    if target_section is not None:
+        resolved_section: ProfileSectionName = target_section
+    elif raw_section in EMBEDDED_SECTION_NAMES:
+        resolved_section = cast(ProfileSectionName, raw_section)
+    else:
+        resolved_section = "projects"
+
+    raw_item = parsed.get("item")
+    if not isinstance(raw_item, Mapping):
+        raise ValueError(  # noqa: TRY004
+            "Intake assistant JSON is missing the 'item' object."
+        )
+
+    valid_skill_ids = {
+        str(skill.get("_id")).strip()
+        for skill in existing_skills
+        if skill.get("_id")
+    }
+    raw_matched = parsed.get("matched_skill_ids")
+    matched_ids: list[str] = []
+    if isinstance(raw_matched, list):
+        for sid in raw_matched:
+            token = str(sid).strip()
+            if token in valid_skill_ids and token not in matched_ids:
+                matched_ids.append(token)
+
+    normalized_item = _normalize_section_payload(
+        resolved_section, raw_item, valid_skill_ids, matched_ids
+    )
+    if resolved_section in {"projects", "experiences"}:
+        matched_ids = list(normalized_item.get("techStackRefs", []))
+
+    suggested_skills = _normalize_suggested_skills(
+        parsed.get("suggested_new_skills"), existing_skills
+    )
+    rationale = str(parsed.get("rationale") or "").strip() or (
+        f"Drafted {resolved_section} entry from supplied career notes."
+    )
+    return (
+        resolved_section,
+        normalized_item,
+        matched_ids,
+        suggested_skills,
+        rationale,
+    )
+
+
+def _collect_multimodal_context(
+    *,
+    notes: str,
+    encoded_images: Sequence[str],
+    uploaded_files: Sequence[tuple[str, str]],
+    active_provider: str,
+) -> tuple[str, list[bytes], int]:
+    """Decode uploaded files/images and combine OCR or notes into prompt context."""
+    cleaned_notes = (notes or "").strip()
+    if not cleaned_notes and not encoded_images and not uploaded_files:
+        raise ValueError(
+            "Provide career notes, at least one image, or at least one document file."
+        )
+    if len(encoded_images) > MAX_IMAGES_PER_REQUEST:
+        raise ValueError(
+            f"At most {MAX_IMAGES_PER_REQUEST} images can be attached per intake draft."
+        )
+    if len(uploaded_files) > MAX_INTAKE_FILES:
+        raise ValueError(
+            f"At most {MAX_INTAKE_FILES} files can be attached per intake draft."
+        )
+
+    decoded_images = [decode_and_validate_image(img) for img in encoded_images]
+    context_blocks: list[str] = [cleaned_notes] if cleaned_notes else []
+
+    attachments_count = len(decoded_images)
+    for filename, content_b64 in uploaded_files:
+        extracted_text = extract_text_from_uploaded_file(filename, content_b64)
+        context_blocks.append(f"[Attached document: {filename}]\n{extracted_text}")
+        attachments_count += 1
+
+    vision_images: list[bytes] = []
+    if decoded_images:
+        if active_provider == "ollama":
+            ocr_result = extract_text_with_tesseract(decoded_images)
+            if ocr_result.job_description.strip():
+                context_blocks.append(
+                    f"[Image OCR transcript]\n{ocr_result.job_description.strip()}"
+                )
+        else:
+            vision_images = decoded_images
+
+    combined_context = "\n\n".join(context_blocks).strip()
+    if not combined_context and vision_images:
+        combined_context = "Extract all career details shown in the attached image(s)."
+    return combined_context, vision_images, attachments_count
+
+
+def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
+    *,
+    notes: str,
+    professional_data: Mapping[str, Any],
+    target_section: ProfileSectionName | None = None,
+    encoded_images: Sequence[str] = (),
+    uploaded_files: Sequence[tuple[str, str]] = (),
+    provider: str | None = None,
+    gemini_tier: str | None = None,
+    agent: BaseAgent | None = None,
+) -> IntakeDraftResult:
+    """
+    Extract multimodal notes, screenshots, and documents into a trilingual,
+    schema-validated Career Database draft without writing to MongoDB.
+    """
+    active_provider = Config.resolve_provider(provider)
+    resolved_tier = (
+        Config.resolve_gemini_tier(gemini_tier)
+        if active_provider == "gemini"
+        else None
+    )
+    combined_context, vision_images, attachments_count = _collect_multimodal_context(
+        notes=notes,
+        encoded_images=encoded_images,
+        uploaded_files=uploaded_files,
+        active_provider=active_provider,
+    )
+
+    existing_skills_raw = professional_data.get("skills")
+    existing_skills = (
+        [item for item in existing_skills_raw if isinstance(item, Mapping)]
+        if isinstance(existing_skills_raw, list)
+        else []
+    )
+
+    shield = (
+        PIIShield.from_professional_data(professional_data)
+        if active_provider == "gemini"
+        else None
+    )
+    prompt_context = (
+        shield.mask_text(combined_context) if shield is not None else combined_context
+    )
+    prompt = build_intake_prompt(
+        context_text=prompt_context,
+        existing_skills=existing_skills,
+        target_section=target_section,
+        has_attached_images=bool(vision_images),
+    )
+
+    model_name = Config.get_stage_model(
+        active_provider, "reasoner", gemini_tier=resolved_tier
+    )
+    if agent is not None:
+        active_agent = agent
+    elif active_provider == "gemini" and resolved_tier == "free":
+        active_agent = AgentFactory.create_agent("gemini", gemini_tier="free")
+    else:
+        active_agent = AgentFactory.create_agent(active_provider)
+
+    raw_output = active_agent.generate(
+        prompt=prompt,
+        model_name=model_name,
+        think=False,
+        keep_alive=0 if active_provider == "ollama" else None,
+        images=vision_images or None,
+    )
+    if shield is not None:
+        raw_output = shield.restore_text(raw_output)
+
+    section, item, matched_ids, suggested_skills, rationale = (
+        parse_and_normalize_intake_draft(
+            raw_output,
+            existing_skills=existing_skills,
+            target_section=target_section,
+        )
+    )
+    return IntakeDraftResult(
+        section=section,
+        item=item,
+        matched_skill_ids=matched_ids,
+        suggested_new_skills=suggested_skills,
+        rationale=rationale,
+        provider_used=active_provider,
+        model_used=model_name,
+        extracted_attachments_count=attachments_count,
+    )
+
+
+def commit_intake_draft(
+    repo: ProfessionalRepository,
+    *,
+    section: ProfileSectionName,
+    item: dict[str, Any],
+    new_skills: Sequence[dict[str, Any]] = (),
+    professional_id: str | None = None,
+) -> IntakeCommitResult:
+    """
+    Commit approved new skills (deduplicated) and the drafted career record
+    to MongoDB, automatically linking newly created skill IDs into `techStackRefs`.
+    """
+    profile_snapshot, _ = repo.get_profile_snapshot(professional_id)
+    existing_by_name: dict[str, str] = {}
+    for existing in profile_snapshot.get("skills", []):
+        if not isinstance(existing, Mapping):
+            continue
+        sid = str(existing.get("_id") or "").strip()
+        name_map = existing.get("name")
+        if sid and isinstance(name_map, Mapping):
+            for val in name_map.values():
+                token = str(val or "").strip().lower()
+                if token:
+                    existing_by_name[token] = sid
+
+    created_skill_ids: list[str] = []
+    linked_skill_ids: list[str] = []
+
+    for skill_payload in new_skills:
+        validated_skill = validate_section_item_payload("skills", dict(skill_payload))
+        en_name = str(validated_skill.get("name", {}).get("en") or "").strip().lower()
+        if en_name and en_name in existing_by_name:
+            existing_id = existing_by_name[en_name]
+            if existing_id not in linked_skill_ids:
+                linked_skill_ids.append(existing_id)
+            continue
+        skill_id, _, _, _ = repo.create_section_item(
+            "skills", validated_skill, professional_id=professional_id
+        )
+        created_skill_ids.append(skill_id)
+        linked_skill_ids.append(skill_id)
+        if en_name:
+            existing_by_name[en_name] = skill_id
+
+    payload_to_save = dict(item)
+    if section in {"projects", "experiences"}:
+        refs = [
+            str(ref).strip()
+            for ref in payload_to_save.get("techStackRefs", [])
+            if str(ref).strip()
+        ]
+        for sid in linked_skill_ids:
+            if sid not in refs:
+                refs.append(sid)
+        payload_to_save["techStackRefs"] = refs
+
+    item_id, saved_item, updated_profile, updated_counts = repo.create_section_item(
+        section, payload_to_save, professional_id=professional_id
+    )
+    return IntakeCommitResult(
+        section=section,
+        item_id=item_id,
+        item=saved_item,
+        created_skill_ids=created_skill_ids,
+        profile=updated_profile,
+        counts=updated_counts,
+    )

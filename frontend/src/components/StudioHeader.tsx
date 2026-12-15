@@ -6,6 +6,7 @@ import {
   Database,
   FileCode2,
   Home,
+  MessageSquarePlus,
   MinusCircle,
   RefreshCw,
   WifiOff,
@@ -19,7 +20,7 @@ import type {
   LLMProvider,
 } from '../api/types';
 
-export type AppView = 'home' | 'studio' | 'database';
+export type AppView = 'home' | 'studio' | 'database' | 'intake';
 
 interface StudioHeaderProps {
   health: HealthResponse | null;
@@ -145,7 +146,10 @@ export function StudioHeader({
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   const aiControlsVisible =
-    showProviderSwitcher ?? (activeView === undefined || activeView === 'studio');
+    showProviderSwitcher ??
+    (activeView === undefined ||
+      activeView === 'studio' ||
+      activeView === 'intake');
   const geminiConfigured = health?.gemini_configured ?? false;
   const activeIssues = getActiveHealthIssues(
     health,
@@ -232,9 +236,13 @@ export function StudioHeader({
               ? 'Career Database & Portfolio Manager'
               : activeView === 'home'
                 ? 'Career Architect • Main Menu'
-                : provider === 'gemini'
-                  ? 'Career Document Studio • Cloud Mode'
-                  : 'Career Document Studio • Local Mode'}
+                : activeView === 'intake'
+                  ? provider === 'gemini'
+                    ? 'Multimodal Career Intake • Cloud Mode'
+                    : 'Multimodal Career Intake • Local Mode'
+                  : provider === 'gemini'
+                    ? 'Career Document Studio • Cloud Mode'
+                    : 'Career Document Studio • Local Mode'}
           </p>
         </div>
       </div>
@@ -249,6 +257,7 @@ export function StudioHeader({
               { id: 'home', label: 'Main Menu', icon: Home },
               { id: 'studio', label: 'Document Studio', icon: FileCode2 },
               { id: 'database', label: 'Career Database', icon: Database },
+              { id: 'intake', label: 'Career Intake', icon: MessageSquarePlus },
             ] as const
           ).map((item) => {
             const Icon = item.icon;

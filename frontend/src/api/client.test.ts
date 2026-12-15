@@ -662,4 +662,52 @@ describe('StudioApiClient', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('calls all Phase 2 profile CRUD, archive, and deploy endpoints', async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', mockFetch);
+
+    const client = new StudioApiClient('http://127.0.0.1:8000');
+    await client.fetchProfile();
+    await client.updateProfileCore({
+      name: 'Ada',
+      contact: { email: 'a@b.c', website: '', linkedin: '', github: '' },
+      location: { en: 'Paris' },
+      metadata: { profilePicturePath: '', defaultLanguage: 'en' },
+      i18n_strings: { tagline: {}, about: {} },
+    });
+    await client.createProfileSectionItem('interests', { title: { en: 'Chess' } });
+    await client.updateProfileSectionItem('interests', 'id-1', { title: { en: 'Go' } });
+    await client.deleteProfileSectionItem('interests', 'id-1');
+    await client.fetchArchivedDocuments();
+    await client.deleteArchivedDocument('resumes', 'res-1');
+    await client.deployPortfolio();
+
+    expect(mockFetch).toHaveBeenCalledTimes(8);
+    expect(mockFetch.mock.calls[0][0]).toBe('http://127.0.0.1:8000/api/profile');
+    expect(mockFetch.mock.calls[1][0]).toBe('http://127.0.0.1:8000/api/profile/core');
+    expect(mockFetch.mock.calls[2][0]).toBe(
+      'http://127.0.0.1:8000/api/profile/sections/interests',
+    );
+    expect(mockFetch.mock.calls[3][0]).toBe(
+      'http://127.0.0.1:8000/api/profile/sections/interests/id-1',
+    );
+    expect(mockFetch.mock.calls[4][1]?.method).toBe('DELETE');
+    expect(mockFetch.mock.calls[5][0]).toBe(
+      'http://127.0.0.1:8000/api/profile/documents',
+    );
+    expect(mockFetch.mock.calls[6][0]).toBe(
+      'http://127.0.0.1:8000/api/profile/documents/resumes/res-1',
+    );
+    expect(mockFetch.mock.calls[7][0]).toBe(
+      'http://127.0.0.1:8000/api/profile/deploy-portfolio',
+    );
+
+    vi.unstubAllGlobals();
+  });
 });

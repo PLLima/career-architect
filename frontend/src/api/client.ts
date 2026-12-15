@@ -1,4 +1,15 @@
 import type {
+  ArchivedDocumentsResponse,
+  DeleteArchivedDocumentResponse,
+  DeployPortfolioResponse,
+  DocumentArchiveCollection,
+  EmbeddedItemDeleteResponse,
+  EmbeddedItemMutationResponse,
+  ProfessionalCoreUpdateRequest,
+  ProfessionalProfileResponse,
+  ProfileSectionName,
+} from './profileTypes';
+import type {
   BlueprintResponse,
   ClarificationCheckRequest,
   ClarificationCheckResponse,
@@ -422,6 +433,105 @@ export class StudioApiClient {
     signal?: AbortSignal,
   ): Promise<void> {
     return this.streamSsePost('/api/pipeline/stream', payload, onEvent, signal);
+  }
+
+  public async fetchProfile(
+    signal?: AbortSignal,
+  ): Promise<ProfessionalProfileResponse> {
+    const response = await this.performFetch('/api/profile', { signal });
+    return parseJsonResponse<ProfessionalProfileResponse>(response);
+  }
+
+  public async updateProfileCore(
+    payload: ProfessionalCoreUpdateRequest,
+    signal?: AbortSignal,
+  ): Promise<ProfessionalProfileResponse> {
+    const response = await this.performFetch('/api/profile/core', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<ProfessionalProfileResponse>(response);
+  }
+
+  public async createProfileSectionItem(
+    section: ProfileSectionName,
+    payload: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<EmbeddedItemMutationResponse> {
+    const response = await this.performFetch(`/api/profile/sections/${section}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<EmbeddedItemMutationResponse>(response);
+  }
+
+  public async updateProfileSectionItem(
+    section: ProfileSectionName,
+    itemId: string,
+    payload: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<EmbeddedItemMutationResponse> {
+    const response = await this.performFetch(
+      `/api/profile/sections/${section}/${encodeURIComponent(itemId)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal,
+      },
+    );
+    return parseJsonResponse<EmbeddedItemMutationResponse>(response);
+  }
+
+  public async deleteProfileSectionItem(
+    section: ProfileSectionName,
+    itemId: string,
+    signal?: AbortSignal,
+  ): Promise<EmbeddedItemDeleteResponse> {
+    const response = await this.performFetch(
+      `/api/profile/sections/${section}/${encodeURIComponent(itemId)}`,
+      {
+        method: 'DELETE',
+        signal,
+      },
+    );
+    return parseJsonResponse<EmbeddedItemDeleteResponse>(response);
+  }
+
+  public async fetchArchivedDocuments(
+    signal?: AbortSignal,
+  ): Promise<ArchivedDocumentsResponse> {
+    const response = await this.performFetch('/api/profile/documents', { signal });
+    return parseJsonResponse<ArchivedDocumentsResponse>(response);
+  }
+
+  public async deleteArchivedDocument(
+    collection: DocumentArchiveCollection,
+    docId: string,
+    signal?: AbortSignal,
+  ): Promise<DeleteArchivedDocumentResponse> {
+    const response = await this.performFetch(
+      `/api/profile/documents/${collection}/${encodeURIComponent(docId)}`,
+      {
+        method: 'DELETE',
+        signal,
+      },
+    );
+    return parseJsonResponse<DeleteArchivedDocumentResponse>(response);
+  }
+
+  public async deployPortfolio(
+    signal?: AbortSignal,
+  ): Promise<DeployPortfolioResponse> {
+    const response = await this.performFetch('/api/profile/deploy-portfolio', {
+      method: 'POST',
+      signal,
+    });
+    return parseJsonResponse<DeployPortfolioResponse>(response);
   }
 }
 

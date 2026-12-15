@@ -51,6 +51,47 @@ function createMockApi(overrides?: Partial<HealthResponse>): StudioApiClient {
   };
   vi.spyOn(api, 'fetchHealth').mockResolvedValue(health);
   vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
+  vi.spyOn(api, 'fetchProfile').mockResolvedValue({
+    profile: {
+      _id: 'prof-1',
+      name: 'Ada Lovelace',
+      contact: {
+        email: 'ada@example.com',
+        phone: '+33 6 00 00 00 00',
+        website: 'https://ada.dev',
+        linkedin: 'https://linkedin.com/in/ada',
+        github: 'https://github.com/ada',
+      },
+      location: { en: 'Paris Area, France' },
+      metadata: { profilePicturePath: 'ProfilePhoto.jpg', defaultLanguage: 'en' },
+      i18n_strings: {
+        tagline: { en: 'Systems & ML Engineer' },
+        about: { en: 'Building reliable software.' },
+      },
+      focusAreas: [],
+      skills: [],
+      languages: [],
+      experiences: [],
+      education: [],
+      projects: [],
+      volunteering: [],
+      achievements: [],
+      interests: [],
+    },
+    counts: {
+      focusAreas: 4,
+      skills: 51,
+      languages: 3,
+      experiences: 7,
+      education: 6,
+      projects: 15,
+      volunteering: 2,
+      achievements: 7,
+      interests: 3,
+      resumes: 8,
+      coverLetters: 4,
+    },
+  });
   return api;
 }
 
@@ -155,7 +196,7 @@ describe('App Studio Workspace', () => {
       portfolio_deploy_triggered: true,
     });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     await waitFor(() => {
       expect(
@@ -344,7 +385,7 @@ describe('App Studio Workspace', () => {
         portfolio_deploy_triggered: false,
       });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     // Even if Cover Letter is selected first, toggling Networking Handout ON clears & hides it
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
@@ -475,7 +516,7 @@ describe('App Studio Workspace', () => {
       portfolio_deploy_triggered: true,
     });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
     const select = screen.getByLabelText(/Baseline Document/i) as HTMLSelectElement;
@@ -578,7 +619,7 @@ describe('App Studio Workspace', () => {
         content_type: 'company_info',
       });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     // 1. Drag-and-drop PNG file onto the sidebar
     const sidebar = screen.getByLabelText(/Job Description & Context/i).closest('aside')!;
@@ -627,7 +668,7 @@ describe('App Studio Workspace', () => {
     const user = userEvent.setup();
     const api = createMockApi();
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     // Sole active output button locks cursor-default while toggleable Cover Letter uses cursor-pointer
     const resumeBtn = screen.getByRole('button', { name: /^Resume$/i });
@@ -705,7 +746,7 @@ describe('App Studio Workspace', () => {
       .spyOn(api, 'streamPipeline')
       .mockResolvedValue(undefined);
 
-    const { unmount } = render(<App api={api} />);
+    const { unmount } = render(<App api={api} initialView="studio" />);
 
     await waitFor(() => {
       expect(
@@ -788,7 +829,7 @@ describe('App Studio Workspace', () => {
         }),
     );
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     // Diagnostic trigger appears because MongoDB failed live probe
     const diagBtn = await screen.findByTestId('system-diagnostics-trigger');
@@ -853,7 +894,7 @@ describe('App Studio Workspace', () => {
       document_type: 'resume',
     });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
     // Deselect FR and PT-BR so only EN drafts
     await user.click(screen.getByRole('button', { name: /^FR$/i }));
@@ -909,7 +950,7 @@ describe('App Studio Workspace', () => {
       },
     });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     await user.click(screen.getByRole('button', { name: /^Resume$/i }));
     await user.type(screen.getByLabelText(/Job Title/i), 'Quantitative Research Analyst');
@@ -976,7 +1017,7 @@ describe('App Studio Workspace', () => {
       },
     );
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
@@ -1068,7 +1109,7 @@ describe('App Studio Workspace', () => {
         });
       });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
@@ -1142,7 +1183,7 @@ describe('App Studio Workspace', () => {
         }),
     );
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     // Fresh category hides Tab 2 and empty boxes before any run starts
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
@@ -1397,7 +1438,7 @@ describe('App Studio Workspace', () => {
         },
       });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
     await user.click(
       screen.getByRole('button', {
@@ -1473,7 +1514,7 @@ describe('App Studio Workspace', () => {
       .spyOn(api, 'streamPipeline')
       .mockResolvedValue(undefined);
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     await user.type(screen.getByLabelText(/Job Title/i), 'Software Engineering Intern');
@@ -1625,7 +1666,7 @@ describe('App Studio Workspace', () => {
     win.__TAURI_INTERNALS__ = { invoke };
 
     try {
-      render(<App api={api} />);
+      render(<App api={api} initialView="studio" />);
 
       await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
       await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
@@ -1766,7 +1807,7 @@ describe('App Studio Workspace', () => {
       onEvent({ event: 'done', data: { success: true, document_types: ['resume'] } });
     });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     // 1. Generate Targeted ATS resume
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
@@ -1858,7 +1899,7 @@ describe('App Studio Workspace', () => {
       });
     });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant');
     await user.type(screen.getByLabelText(/Company/i), 'JPM');
     await user.type(screen.getByLabelText(/Country/i), 'France');
@@ -1890,7 +1931,7 @@ describe('App Studio Workspace', () => {
         }),
     );
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     const heading = screen.getByRole('heading', {
       name: /Resume & Cover Letter Architect/i,
@@ -1926,7 +1967,7 @@ describe('App Studio Workspace', () => {
       .spyOn(api, 'streamPipeline')
       .mockResolvedValue(undefined);
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     await user.click(
       screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
@@ -2009,7 +2050,7 @@ describe('App Studio Workspace', () => {
       });
     });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
     await user.click(
       screen.getByRole('button', { name: /Generate Generalist Resumes/i }),
@@ -2069,7 +2110,7 @@ describe('App Studio Workspace', () => {
         });
       });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     // Execution mode switcher stays strictly 2 buttons: Cloud | Local
     const modeGroup = await screen.findByRole('group', {
@@ -2214,7 +2255,7 @@ describe('App Studio Workspace', () => {
       }
     ).__TAURI_INTERNALS__ = { invoke: invokeMock };
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
     await user.click(
       screen.getByRole('button', { name: /Generate Generalist Resumes/i }),
@@ -2375,7 +2416,7 @@ describe('App Studio Workspace', () => {
       new Error('MongoDB unreachable'),
     );
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.type(screen.getByLabelText(/Job Title/i), 'Systems Engineer');
     await user.type(screen.getByLabelText(/Company/i), 'Stripe');
     await user.type(screen.getByLabelText(/Country/i), 'US');
@@ -2489,7 +2530,7 @@ describe('App Studio Workspace', () => {
       new Error('Corrupt PDF'),
     );
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
 
     // 1. Upload screenshot image -> paid cap fail -> Retry with Free Tier
     const fileInput = screen.getByLabelText(
@@ -2633,7 +2674,7 @@ describe('App Studio Workspace', () => {
         portfolio_deploy_triggered: false,
       });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
     // Unselect PT-BR so only EN + FR remain
     await user.click(screen.getByRole('button', { name: 'PT-BR' }));
@@ -2751,7 +2792,7 @@ describe('App Studio Workspace', () => {
         },
       });
 
-    render(<App api={api} />);
+    render(<App api={api} initialView="studio" />);
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
     await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
     await user.type(screen.getByLabelText(/Country/i), 'France');
@@ -2795,6 +2836,38 @@ describe('App Studio Workspace', () => {
       2,
       expect.objectContaining({ provider: 'ollama' }),
       expect.anything(),
+    );
+  });
+
+  it('boots on Main Menu, navigates to Document Studio and Career Database, and preserves Studio state', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    render(<App api={api} />);
+
+    // Default Phase 2 landing view is Main Menu with live MongoDB summary counts
+    expect(await screen.findByTestId('main-menu-home')).toBeInTheDocument();
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText(/15 projects • 7 exp • 51 skills/i)).toBeInTheDocument();
+
+    // Launch Document Studio and type into Job Title
+    await user.click(screen.getByRole('button', { name: /Launch Document Studio/i }));
+    const roleInput = screen.getByLabelText(/Job Title/i);
+    await user.type(roleInput, 'Embedded Firmware Engineer');
+
+    // Switch to Career Database via header navigation
+    await user.click(screen.getByRole('button', { name: /Career Database/i }));
+    await screen.findByText(/Profile Core & Identity/i);
+
+    // Return to Main Menu -> click Projects quick card -> jumps straight to Projects section
+    await user.click(screen.getByRole('button', { name: /Main Menu/i }));
+    await screen.findByTestId('main-menu-home');
+    await user.click(screen.getByRole('button', { name: /^Projects/i }));
+    await screen.findByRole('heading', { name: /Projects \(0\)/i });
+
+    // Return to Document Studio -> previously typed form state is preserved in memory!
+    await user.click(screen.getByRole('button', { name: /Open Document Studio/i }));
+    expect(screen.getByLabelText(/Job Title/i)).toHaveValue(
+      'Embedded Firmware Engineer',
     );
   });
 });

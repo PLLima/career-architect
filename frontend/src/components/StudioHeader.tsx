@@ -3,6 +3,9 @@ import {
   CheckCircle2,
   Cloud,
   Cpu,
+  Database,
+  FileCode2,
+  Home,
   MinusCircle,
   RefreshCw,
   WifiOff,
@@ -16,6 +19,8 @@ import type {
   LLMProvider,
 } from '../api/types';
 
+export type AppView = 'home' | 'studio' | 'database';
+
 interface StudioHeaderProps {
   health: HealthResponse | null;
   healthError: string | null;
@@ -24,6 +29,8 @@ interface StudioHeaderProps {
   onProviderChange: (provider: LLMProvider) => void;
   providerDisabled?: boolean;
   onRefreshHealth: () => void;
+  activeView?: AppView;
+  onViewChange?: (view: AppView) => void;
 }
 
 /**
@@ -122,6 +129,8 @@ export function StudioHeader({
   onProviderChange,
   providerDisabled = false,
   onRefreshHealth,
+  activeView,
+  onViewChange,
 }: StudioHeaderProps) {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -204,12 +213,50 @@ export function StudioHeader({
             </span>
           </div>
           <p className="hidden cursor-text select-text truncate text-[11px] text-text-muted sm:block">
-            {provider === 'gemini'
-              ? 'Career Document Studio • Cloud Mode'
-              : 'Career Document Studio • Local Mode'}
+            {activeView === 'database'
+              ? 'Career Database & Portfolio Manager'
+              : activeView === 'home'
+                ? 'Career Architect • Main Menu'
+                : provider === 'gemini'
+                  ? 'Career Document Studio • Cloud Mode'
+                  : 'Career Document Studio • Local Mode'}
           </p>
         </div>
       </div>
+
+      {activeView && onViewChange && (
+        <nav
+          aria-label="Primary app navigation"
+          className="inline-flex shrink-0 items-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
+        >
+          {(
+            [
+              { id: 'home', label: 'Main Menu', icon: Home },
+              { id: 'studio', label: 'Document Studio', icon: FileCode2 },
+              { id: 'database', label: 'Career Database', icon: Database },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const isCurrent = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isCurrent ? 'page' : undefined}
+                onClick={() => onViewChange(item.id)}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  isCurrent
+                    ? 'cursor-default bg-accent text-white shadow-xs'
+                    : 'cursor-pointer text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden md:inline">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2" ref={popoverRef}>
         <div

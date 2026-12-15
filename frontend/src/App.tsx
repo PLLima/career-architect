@@ -2,6 +2,10 @@ import { FileText, Loader2, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StudioApiClient, studioApi } from './api/client';
 import type {
+  ProfessionalProfile,
+  ProfileSectionCounts,
+} from './api/profileTypes';
+import type {
   BlueprintResponse,
   ClarificationQuestion,
   CompileResponse,
@@ -17,13 +21,16 @@ import type {
   StreamEvent,
 } from './api/types';
 import { ClarificationDialog } from './components/ClarificationDialog';
+import { CareerDatabaseView } from './components/database/CareerDatabaseView';
+import type { DatabaseNavKey } from './components/database/sectionMeta';
 import { ErrorAlertBanner } from './components/ErrorAlertBanner';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
+import { MainMenuHome } from './components/MainMenuHome';
 import {
   type ProcessItemSummary,
   StrategyBanner,
 } from './components/StrategyBanner';
-import { StudioHeader } from './components/StudioHeader';
+import { type AppView, StudioHeader } from './components/StudioHeader';
 import { WorkspaceBanners } from './components/WorkspaceBanners';
 import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
@@ -74,10 +81,52 @@ import {
 
 interface AppProps {
   api?: StudioApiClient;
+  initialView?: AppView;
 }
 
-export function App({ api = studioApi }: AppProps) {
+export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const isDark = useSystemTheme();
+  const [activeView, setActiveView] = useState<AppView>(initialView);
+  const [databaseSection, setDatabaseSection] = useState<DatabaseNavKey>('core');
+  const [profileSummary, setProfileSummary] =
+    useState<ProfessionalProfile | null>(null);
+  const [profileCounts, setProfileCounts] =
+    useState<ProfileSectionCounts | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof api.fetchProfile !== 'function') {
+      return undefined;
+    }
+    void api
+      .fetchProfile()
+      .then((resp) => {
+        if (!active || !resp?.profile) {
+          return;
+        }
+        setProfileSummary(resp.profile);
+        setProfileCounts(resp.counts);
+      })
+      .catch(() => {
+        // Profile summary on Main Menu is best-effort; full diagnostics appear in Career Database.
+      });
+    return () => {
+      active = false;
+    };
+  }, [api]);
+
+  const handleOpenDatabase = useCallback((section: DatabaseNavKey = 'core') => {
+    setDatabaseSection(section);
+    setActiveView('database');
+  }, []);
+
+  const handleProfileSynced = useCallback(
+    (profile: ProfessionalProfile, counts: ProfileSectionCounts) => {
+      setProfileSummary(profile);
+      setProfileCounts(counts);
+    },
+    [],
+  );
   const {
     health,
     healthError,
@@ -1813,8 +1862,37 @@ export function App({ api = studioApi }: AppProps) {
         onProviderChange={handleStudioProviderChange}
         providerDisabled={isBusy || isImportingImages}
         onRefreshHealth={() => void loadHealth()}
+        activeView={activeView}
+        onViewChange={setActiveView}
       />
 
+      {activeView === 'home' && (
+        <MainMenuHome
+          profile={profileSummary}
+          counts={profileCounts}
+          studioBusy={isBusy || isImportingImages}
+          onOpenStudio={() => setActiveView('studio')}
+          onOpenDatabase={handleOpenDatabase}
+        />
+      )}
+
+      {activeView === 'database' && (
+        <CareerDatabaseView
+          api={api}
+          initialSection={databaseSection}
+          githubDeployConfigured={Boolean(health?.github_deploy_configured)}
+          onOpenStudio={() => setActiveView('studio')}
+          onProfileSynced={handleProfileSynced}
+        />
+      )}
+
+      <div
+        className={
+          activeView === 'studio'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            : 'hidden'
+        }
+      >
       <div
         role="tablist"
         aria-label="Compact window pane switcher"
@@ -2015,6 +2093,7 @@ export function App({ api = studioApi }: AppProps) {
             onRunBatchFix={(slots) => void handleFixBatchWithAi(slots)}
           />
         </main>
+      </div>
       </div>
 
       {pendingClarification && (

@@ -20,7 +20,7 @@ This document defines the 4-phase product vision for **Career Architect** and es
 | Phase | Target Release | Status | Core Capability |
 | :---: | :---: | :---: | :--- |
 | **Phase 1** | `v1.0.0` → `v1.1.0` | ✅ Shipped | Cross-platform Tauri 2 Document Studio, hybrid Cloud/Local dual-stage LLM pipeline, opt-in Gemini Free Tier sticky fallback, compact prompts & deterministic scaffold, LaTeX/PDF preview & auto-repair, local export, Cloudinary + MongoDB persistence, `pllima.com` auto-deploy |
-| **Phase 2** | `v1.x` / `v2.0` | 🗓️ Next | App Shell & Main Menu (`Document Studio` + `Career Database & Portfolio Manager`), deterministic JSON-to-LaTeX template renderer across all resume tiers, full multilingual CRUD UI, multimodal chat intake, GitHub sync, policy-safe LinkedIn export |
+| **Phase 2** | `v1.2.0` → `v2.0` | 🚧 In Progress | **Shipped (`v1.2.0`):** App Shell & Main Menu (`Main Menu` + `Document Studio` + `Career Database & Portfolio Manager`), full multilingual CRUD across Profile Core + all 9 MongoDB sections + saved document archives, `pllima.com` deploy trigger. **Next:** Deterministic JSON-to-LaTeX renderer, Visual Media Manager, multimodal chat intake, GitHub sync, policy-safe LinkedIn export |
 | **Phase 3** | `v3.0` | 🗓️ Planned | Daily Digest of profile-matched roles (official ATS job discovery), IDE-style just-in-time module onboarding wizards, visible human-in-the-loop Playwright form assistant, CRM Application Tracker, multi-machine auth & cloud sync |
 | **Phase 4** | `v4.0` | 🗓️ Planned | Multi-tenant user isolation, per-user persisted onboarding & preference profiles (`userSettings`), zero-DB resume onboarding, 4–6 deterministic LaTeX layout presets (`templateProfiles`), BYOK/hosted compute |
 
@@ -69,12 +69,15 @@ This document defines the 4-phase product vision for **Career Architect** and es
 
 ---
 
-### Phase 2 — App Shell, Career Knowledge Base CMS, Multimodal Intake & Profile Sync (`v1.x` / `v2.0`)
+### Phase 2 — App Shell, Career Knowledge Base CMS, Multimodal Intake & Profile Sync (`v1.2.0` 🚧 In Progress → `v2.0`)
 
-- **Application Shell & Main Menu Navigation:** Introduce a clean top-level navigation architecture (collapsible persistent left rail + quick-launch Home hub) so users switch with zero friction while preserving in-memory Studio workspaces:
-  - **Document Studio:** Existing Phase 1 Resume, CV & Cover Letter generation workspace.
-  - **Career Database & Portfolio Manager:** Inspect all registered MongoDB records for the active user (`experiences`, `projects`, `education`, `skills`, `certifications`, `achievements`, `languages`, contact metadata) with full CRUD (add, edit, delete) and localized side-by-side `en` / `fr` / `pt-br` editing validated against `def-database-structure.md`.
-  - **Settings & Preferences Slot:** Persistent settings anchor ready to house module customization preferences and provider configuration across Phases 2–4.
+- **Application Shell & Main Menu Navigation (✅ Shipped in `v1.2.0`):** Top-level header switcher (`Main Menu` | `Document Studio` | `Career Database`) plus quick-launch `Main Menu` hub showing live MongoDB counts while keeping in-memory Document Studio workspaces mounted and preserved:
+  - **Document Studio:** Full Phase 1 Resume, Master CV, Networking Handout & Cover Letter generation workspace.
+  - **Career Database & Portfolio Manager (✅ Shipped in `v1.2.0`):** Inspect, search, add, modify, and remove registered MongoDB records aligned verbatim with `def-database-structure.md`:
+    - **Profile Core:** `name`, `contact` (`email`, `phone`, `website`, `linkedin`, `github`), `location` (`en`/`fr`/`pt-br`), `metadata` (`profilePicturePath`, `defaultLanguage`, optional `resumeMaxPages`), and `i18n_strings` (`tagline`, `about`).
+    - **All 9 Embedded Collections:** `focusAreas`, `skills` (with automatic dangling `techStackRefs` cleanup on delete), `languages`, `experiences`, `education`, `projects`, `volunteering`, `achievements` (multi-date `dateIssued[]`), and `interests`, with interactive `en`/`fr`/`pt-br` editing, localized bullet editors, and searchable `techStackRefs` skill pickers.
+    - **Saved Document Archives & Portfolio Deploy:** Browse and delete saved `resumes` and `coverLetters` records (with Cloudinary cleanup when configured) and trigger `pllima.com` GitHub Actions rebuilds directly after portfolio edits.
+  - **Settings & Preferences Slot (Planned):** Persistent settings anchor ready to house module customization preferences and provider configuration across Phases 2–4.
 - **Visual Media Manager:** Manage Cloudinary assets directly from Career Database & Portfolio Manager (automatic EXIF stripping, `ProfilePhoto_light.jpg` compression, `Signature.pdf` upload).
 - **Deterministic JSON-to-LaTeX Template Engine & Cost-Efficient Regeneration (All Resume Tiers):**
   - *Observed Cloud Gemini (`gemini-4-hydrogen`) baseline costs (pre-`v1.1.0` optimization):* `master_cv` × 3 languages ≈ **€1.00** (~€0.33/doc); `generalist_online_resume` × 3 ≈ **€0.36** (~€0.12/doc); targeted Resume + Cover Letter pair ≈ **€0.20** (~€0.10/doc). Compact single-language Cloud prompts (`-77%` to `-87%` template overhead), deterministic LaTeX scaffolding (`~380–590` output tokens offloaded), and strategy-aware `ThinkingLevel` (`low` on `master_cv`) shipped in `v1.1.0`.

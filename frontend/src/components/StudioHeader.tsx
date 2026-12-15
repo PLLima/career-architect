@@ -28,6 +28,7 @@ interface StudioHeaderProps {
   provider: LLMProvider;
   onProviderChange: (provider: LLMProvider) => void;
   providerDisabled?: boolean;
+  showProviderSwitcher?: boolean;
   onRefreshHealth: () => void;
   activeView?: AppView;
   onViewChange?: (view: AppView) => void;
@@ -35,17 +36,21 @@ interface StudioHeaderProps {
 
 /**
  * Filter live backend component probes down to actionable failures for the
- * currently selected provider so unrelated optional tools do not raise noise.
+ * currently selected view and provider so unrelated optional tools do not raise noise.
  */
 function getActiveHealthIssues(
   health: HealthResponse | null,
   provider: LLMProvider,
+  aiViewActive: boolean,
 ): ComponentHealth[] {
   if (!health) {
     return [];
   }
   const components = health.components ?? [];
   if (components.length === 0) {
+    if (!aiViewActive) {
+      return [];
+    }
     const fallbackIssues: ComponentHealth[] = [];
     if (!health.pdflatex_available) {
       fallbackIssues.push({
@@ -71,6 +76,9 @@ function getActiveHealthIssues(
   return components.filter((comp) => {
     if (comp.status === 'ok') {
       return false;
+    }
+    if (!aiViewActive) {
+      return comp.id === 'mongodb';
     }
     if (comp.id === 'gemini' || comp.id === 'gemini_free') {
       return provider === 'gemini';
@@ -128,6 +136,7 @@ export function StudioHeader({
   provider,
   onProviderChange,
   providerDisabled = false,
+  showProviderSwitcher,
   onRefreshHealth,
   activeView,
   onViewChange,
@@ -135,8 +144,14 @@ export function StudioHeader({
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
+  const aiControlsVisible =
+    showProviderSwitcher ?? (activeView === undefined || activeView === 'studio');
   const geminiConfigured = health?.gemini_configured ?? false;
-  const activeIssues = getActiveHealthIssues(health, provider);
+  const activeIssues = getActiveHealthIssues(
+    health,
+    provider,
+    aiControlsVisible,
+  );
   const isOffline = health === null && !checkingHealth;
   const hasProblem = isOffline || activeIssues.length > 0;
   const hasHardError =
@@ -259,42 +274,44 @@ export function StudioHeader({
       )}
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2" ref={popoverRef}>
-        <div
-          role="group"
-          aria-label="Execution mode"
-          className="inline-flex items-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
-        >
-          <button
-            type="button"
-            disabled={cloudBtnDisabled}
-            aria-pressed={provider === 'gemini'}
-            title={cloudTitle}
-            onClick={() => onProviderChange('gemini')}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
-              provider === 'gemini'
-                ? 'cursor-default bg-accent text-white shadow-xs'
-                : 'cursor-pointer text-text-secondary enabled:hover:text-text-primary'
-            }`}
+        {aiControlsVisible && (
+          <div
+            role="group"
+            aria-label="Execution mode"
+            className="inline-flex items-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
           >
-            <Cloud className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden sm:inline">Cloud</span>
-          </button>
-          <button
-            type="button"
-            disabled={providerDisabled}
-            aria-pressed={provider === 'ollama'}
-            title={localTitle}
-            onClick={() => onProviderChange('ollama')}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
-              provider === 'ollama'
-                ? 'cursor-default bg-accent text-white shadow-xs'
-                : 'cursor-pointer text-text-secondary enabled:hover:text-text-primary'
-            }`}
-          >
-            <Cpu className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden sm:inline">Local</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={cloudBtnDisabled}
+              aria-pressed={provider === 'gemini'}
+              title={cloudTitle}
+              onClick={() => onProviderChange('gemini')}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
+                provider === 'gemini'
+                  ? 'cursor-default bg-accent text-white shadow-xs'
+                  : 'cursor-pointer text-text-secondary enabled:hover:text-text-primary'
+              }`}
+            >
+              <Cloud className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">Cloud</span>
+            </button>
+            <button
+              type="button"
+              disabled={providerDisabled}
+              aria-pressed={provider === 'ollama'}
+              title={localTitle}
+              onClick={() => onProviderChange('ollama')}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
+                provider === 'ollama'
+                  ? 'cursor-default bg-accent text-white shadow-xs'
+                  : 'cursor-pointer text-text-secondary enabled:hover:text-text-primary'
+              }`}
+            >
+              <Cpu className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">Local</span>
+            </button>
+          </div>
+        )}
 
         {hasProblem && (
           <>

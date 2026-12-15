@@ -707,6 +707,9 @@ describe('StudioApiClient', () => {
     expect(mockFetch.mock.calls[7][0]).toBe(
       'http://127.0.0.1:8000/api/profile/deploy-portfolio',
     );
+    expect(client.getArchivedDocumentPreviewUrl('resumes', 'res-1')).toBe(
+      'http://127.0.0.1:8000/api/profile/documents/resumes/res-1/preview.png',
+    );
 
     vi.unstubAllGlobals();
   });

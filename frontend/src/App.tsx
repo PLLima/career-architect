@@ -84,6 +84,9 @@ interface AppProps {
   initialView?: AppView;
 }
 
+/** Views where AI inference (Cloud Gemini / Local Ollama) is active. */
+const AI_ENABLED_VIEWS = new Set<AppView>(['studio']);
+
 export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const isDark = useSystemTheme();
   const [activeView, setActiveView] = useState<AppView>(initialView);
@@ -1861,6 +1864,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         provider={provider}
         onProviderChange={handleStudioProviderChange}
         providerDisabled={isBusy || isImportingImages}
+        showProviderSwitcher={AI_ENABLED_VIEWS.has(activeView)}
         onRefreshHealth={() => void loadHealth()}
         activeView={activeView}
         onViewChange={setActiveView}

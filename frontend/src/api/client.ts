@@ -226,6 +226,13 @@ export class StudioApiClient {
     return `${this.baseUrl}/api/artifacts/${encodeURIComponent(artifactId)}/pdf${suffix}`;
   }
 
+  public getArchivedDocumentPreviewUrl(
+    collection: DocumentArchiveCollection,
+    docId: string,
+  ): string {
+    return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/preview.png`;
+  }
+
   public async exportArtifactsToFolder(
     payload: ExportLocalPdfRequest,
     signal?: AbortSignal,

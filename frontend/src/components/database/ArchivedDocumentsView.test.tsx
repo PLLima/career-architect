@@ -1,0 +1,270 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { ArchivedDocument } from '../../api/profileTypes';
+import { ArchivedDocumentsView } from './ArchivedDocumentsView';
+import {
+  DEFAULT_ARCHIVE_FILTERS,
+  cleanArchiveField,
+  filterAndSortArchivedDocuments,
+  getDocumentTypeLabel,
+} from './archivedDocumentsFilter';
+
+const SAMPLE_RESUMES: ArchivedDocument[] = [
+  {
+    id: 'r-master',
+    collection: 'resumes',
+    target_language: 'pt-br',
+    target_role: 'Master CV',
+    target_company: 'none',
+    target_country: 'none',
+    template_used: 'master_cv',
+    generated_at: '2026-12-10T10:00:00Z',
+    pdf_url: 'https://res.cloudinary.com/demo/raw/upload/master.pdf',
+    has_latex: true,
+  },
+  {
+    id: 'r-gen',
+    collection: 'resumes',
+    target_language: 'en',
+    target_role: 'Generalist Online Resume',
+    target_company: 'none',
+    target_country: 'none',
+    template_used: 'generalist_online_resume',
+    generated_at: '2026-12-12T10:00:00Z',
+    pdf_url: 'https://res.cloudinary.com/demo/raw/upload/gen.pdf',
+    has_latex: true,
+  },
+  {
+    id: 'r-jp',
+    collection: 'resumes',
+    target_language: 'en',
+    target_role: 'Quant Research Analyst',
+    target_company: 'JPMorganChase',
+    target_country: 'France',
+    template_used: 'targeted_resume',
+    generated_at: '2026-12-14T18:00:00Z',
+    pdf_url: 'https://res.cloudinary.com/demo/raw/upload/jp.pdf',
+    has_latex: true,
+  },
+  {
+    id: 'r-handout',
+    collection: 'resumes',
+    target_language: 'fr',
+    target_role: 'Ingénieur Systèmes',
+    target_company: 'Airbus',
+    target_country: 'Germany',
+    template_used: 'networking_resume',
+    generated_at: '2026-12-13T12:00:00Z',
+    pdf_url: '',
+    has_latex: true,
+  },
+];
+
+const SAMPLE_LETTERS: ArchivedDocument[] = [
+  {
+    id: 'cl-jp',
+    collection: 'coverLetters',
+    target_language: 'en',
+    target_role: 'Quant Research Analyst',
+    target_company: 'JPMorganChase',
+    target_country: 'France',
+    template_used: 'cover_letter',
+    generated_at: '2026-12-14T18:10:00Z',
+    pdf_url: 'https://res.cloudinary.com/demo/raw/upload/cl-jp.pdf',
+    has_latex: true,
+  },
+  {
+    id: 'cl-airbus',
+    collection: 'coverLetters',
+    target_language: 'fr',
+    target_role: 'Stage IA',
+    target_company: 'Airbus',
+    target_country: 'Germany',
+    template_used: 'cover_letter',
+    generated_at: '2026-12-11T09:00:00Z',
+    pdf_url: 'https://res.cloudinary.com/demo/raw/upload/cl-airbus.pdf',
+    has_latex: true,
+  },
+];
+
+describe('archivedDocumentsFilter helpers', () => {
+  it('cleans placeholder tokens and formats template labels cleanly', () => {
+    expect(cleanArchiveField('none')).toBe('');
+    expect(cleanArchiveField('unknown-company')).toBe('');
+    expect(cleanArchiveField('JPMorganChase')).toBe('JPMorganChase');
+    expect(getDocumentTypeLabel(SAMPLE_RESUMES[0])).toBe('Master CV');
+    expect(getDocumentTypeLabel(SAMPLE_RESUMES[1])).toBe(
+      'Generalist Online Resume',
+    );
+    expect(getDocumentTypeLabel(SAMPLE_RESUMES[2])).toBe(
+      'Targeted ATS Resume',
+    );
+    expect(getDocumentTypeLabel(SAMPLE_RESUMES[3])).toBe('Networking Handout');
+  });
+
+  it('sorts ascending and descending across date, language, type, company, and country', () => {
+    const byDateAsc = filterAndSortArchivedDocuments(
+      SAMPLE_RESUMES,
+      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'date', sortDir: 'asc' },
+      true,
+    );
+    expect(byDateAsc[0].id).toBe('r-master');
+
+    const byLangAsc = filterAndSortArchivedDocuments(
+      SAMPLE_RESUMES,
+      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'language', sortDir: 'asc' },
+      true,
+    );
+    expect(byLangAsc[0].target_language).toBe('en');
+
+    const byTypeAsc = filterAndSortArchivedDocuments(
+      SAMPLE_RESUMES,
+      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'type', sortDir: 'asc' },
+      true,
+    );
+    expect(byTypeAsc[0].id).toBe('r-gen');
+
+    const byCompanyDesc = filterAndSortArchivedDocuments(
+      SAMPLE_RESUMES,
+      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'company', sortDir: 'desc' },
+      true,
+    );
+    expect(byCompanyDesc[0].id).toBe('r-jp');
+
+    const byCountryDesc = filterAndSortArchivedDocuments(
+      SAMPLE_RESUMES,
+      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'country', sortDir: 'desc' },
+      true,
+    );
+    expect(byCountryDesc[0].id).toBe('r-handout');
+  });
+});
+
+describe('ArchivedDocumentsView', () => {
+  it('separates Resumes & CVs from Cover Letters, formats enums, filters, sorts, and renders PDF preview cards', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+    const getPreviewUrl = vi.fn(
+      (col: string, id: string) =>
+        `http://127.0.0.1:8000/api/profile/documents/${col}/${id}/preview.png`,
+    );
+
+    render(
+      <ArchivedDocumentsView
+        resumes={SAMPLE_RESUMES}
+        coverLetters={SAMPLE_LETTERS}
+        loading={false}
+        getPreviewUrl={getPreviewUrl}
+        onDelete={onDelete}
+      />,
+    );
+
+    // Defaults to Resumes & CVs tab in List view with human-readable template names
+    expect(screen.getByTestId('archive-list-view')).toBeInTheDocument();
+    expect(screen.getByText('Quant Research Analyst')).toBeInTheDocument();
+    expect(screen.getAllByText('Master CV').length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText('Generalist Online Resume').length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/^none$/i)).not.toBeInTheDocument();
+
+    // Filter resumes by Language, Type, Enterprise, Country, and Date interval
+    fireEvent.change(screen.getByLabelText('Language'), {
+      target: { value: 'en' },
+    });
+    expect(screen.getByText(/Showing 2 of 4 resume/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Type'), {
+      target: { value: 'targeted_resume' },
+    });
+    expect(screen.getByText(/Showing 1 of 4 resume/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Enterprise'), {
+      target: { value: 'JPMorganChase' },
+    });
+    fireEvent.change(screen.getByLabelText('Country'), {
+      target: { value: 'France' },
+    });
+    fireEvent.change(screen.getByLabelText('From Date'), {
+      target: { value: '2026-12-14' },
+    });
+    fireEvent.change(screen.getByLabelText('To Date'), {
+      target: { value: '2026-12-14' },
+    });
+    expect(screen.getByText(/Showing 1 of 4 resume/i)).toBeInTheDocument();
+
+    // Out-of-range date yields empty filter message, then Clear filters restores all 4
+    fireEvent.change(screen.getByLabelText('From Date'), {
+      target: { value: '2026-12-20' },
+    });
+    expect(
+      screen.getByText(/No documents match the current filters/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Clear filters/i }));
+    expect(screen.getByText(/Showing 4 of 4 resume/i)).toBeInTheDocument();
+
+    // Toggle sort direction and criterion
+    fireEvent.change(screen.getByLabelText('Sort documents by'), {
+      target: { value: 'type' },
+    });
+    await user.click(
+      screen.getByRole('button', { name: /Sort descending/i }),
+    );
+    expect(screen.getByRole('button', { name: /Sort ascending/i })).toBeInTheDocument();
+
+    // Switch to Cards view with PDF previews + verify image fallback on load error
+    await user.click(screen.getByRole('button', { name: /^Cards$/i }));
+    expect(screen.getByTestId('archive-cards-view')).toBeInTheDocument();
+    const previewImg = screen.getByAltText(
+      /Page 1 preview of Quant Research Analyst/i,
+    ) as HTMLImageElement;
+    expect(previewImg.src).toContain('/api/profile/documents/resumes/r-jp/preview.png');
+    fireEvent.error(previewImg);
+    expect(
+      await screen.findByText(/Preview unavailable offline/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/No PDF attached/i)).toBeInTheDocument();
+
+    // Switch to Cover Letters tab (no Type filter shown) and delete a cover letter
+    await user.click(screen.getByRole('tab', { name: /Cover Letters/i }));
+    expect(screen.queryByLabelText('Type')).not.toBeInTheDocument();
+    expect(screen.getByText('Stage IA')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Delete Stage IA/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await waitFor(() => {
+      expect(onDelete).toHaveBeenCalledWith('coverLetters', 'cl-airbus');
+    });
+  });
+
+  it('renders loading and empty states cleanly', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <ArchivedDocumentsView
+        resumes={[]}
+        coverLetters={[]}
+        loading={true}
+        onDelete={async () => {}}
+      />,
+    );
+    expect(screen.getByText(/Loading archived documents/i)).toBeInTheDocument();
+
+    rerender(
+      <ArchivedDocumentsView
+        resumes={[]}
+        coverLetters={[]}
+        loading={false}
+        onDelete={async () => {}}
+      />,
+    );
+    expect(
+      screen.getByText(/No saved resumes found in MongoDB/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Cover Letters/i }));
+    expect(
+      screen.getByText(/No saved cover letters found in MongoDB/i),
+    ).toBeInTheDocument();
+  });
+});

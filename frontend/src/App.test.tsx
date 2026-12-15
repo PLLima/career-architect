@@ -2845,18 +2845,28 @@ describe('App Studio Workspace', () => {
     render(<App api={api} />);
 
     // Default Phase 2 landing view is Main Menu with live MongoDB summary counts
+    // and hides the AI-only Cloud | Local execution mode switcher
     expect(await screen.findByTestId('main-menu-home')).toBeInTheDocument();
     expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
     expect(screen.getByText(/15 projects • 7 exp • 51 skills/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('group', { name: /Execution mode/i }),
+    ).not.toBeInTheDocument();
 
-    // Launch Document Studio and type into Job Title
+    // Launch Document Studio -> Cloud | Local switcher becomes visible, type into Job Title
     await user.click(screen.getByRole('button', { name: /Launch Document Studio/i }));
+    expect(
+      screen.getByRole('group', { name: /Execution mode/i }),
+    ).toBeInTheDocument();
     const roleInput = screen.getByLabelText(/Job Title/i);
     await user.type(roleInput, 'Embedded Firmware Engineer');
 
-    // Switch to Career Database via header navigation
+    // Switch to Career Database via header navigation -> Cloud | Local switcher hidden again
     await user.click(screen.getByRole('button', { name: /Career Database/i }));
     await screen.findByText(/Profile Core & Identity/i);
+    expect(
+      screen.queryByRole('group', { name: /Execution mode/i }),
+    ).not.toBeInTheDocument();
 
     // Return to Main Menu -> click Projects quick card -> jumps straight to Projects section
     await user.click(screen.getByRole('button', { name: /Main Menu/i }));

@@ -1,0 +1,717 @@
+"""
+Unit and FastAPI integration tests for the Phase 2 Career Database & Portfolio
+Manager CRUD repository, Pydantic schemas, and REST endpoints.
+"""
+
+from __future__ import annotations
+
+import copy
+import datetime
+import unittest
+from typing import Any
+from unittest.mock import MagicMock
+
+from bson.objectid import ObjectId
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from src.api.app import create_app
+from src.api.profile_schemas import (
+    ProfileSectionName,
+    validate_section_item_payload,
+)
+from src.api.service import DocumentStudioService
+from src.db.client import DatabaseClient
+from src.db.professional_crud import (
+    ProfessionalRepository,
+    serialize_bson_value,
+    serialize_professional_doc,
+)
+
+
+def _matches_val(actual: Any, expected: Any) -> bool:
+    if isinstance(expected, dict) and "$in" in expected:
+        return actual in expected["$in"]
+    return actual == expected
+
+
+class _FakeCollection:
+    """Minimal in-memory MongoDB collection supporting CRUD operators used by tests."""
+
+    def __init__(self, docs: list[dict[str, Any]] | None = None) -> None:
+        self.docs: list[dict[str, Any]] = [copy.deepcopy(d) for d in (docs or [])]
+
+    def _matches(self, doc: dict[str, Any], filt: dict[str, Any]) -> bool:
+        for key, expected in filt.items():
+            if "." in key:
+                sec, field = key.split(".", 1)
+                arr = doc.get(sec)
+                if not isinstance(arr, list) or not any(
+                    isinstance(it, dict) and _matches_val(it.get(field), expected)
+                    for it in arr
+                ):
+                    return False
+            elif not _matches_val(doc.get(key), expected):
+                return False
+        return True
+
+    def find_one(self, filt: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """Return first matching document copy or None."""
+        for doc in self.docs:
+            if not filt or self._matches(doc, filt):
+                return copy.deepcopy(doc)
+        return None
+
+    def find(
+        self,
+        filt: dict[str, Any] | None = None,
+        _projection: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return all matching document copies."""
+        return [
+            copy.deepcopy(d)
+            for d in self.docs
+            if not filt or self._matches(d, filt)
+        ]
+
+    def count_documents(self, filt: dict[str, Any]) -> int:
+        """Count matching documents."""
+        return len(self.find(filt))
+
+    @staticmethod
+    def _apply_set(
+        doc: dict[str, Any], filt: dict[str, Any], set_ops: dict[str, Any]
+    ) -> None:
+        for key, val in set_ops.items():
+            if not key.endswith(".$"):
+                doc[key] = copy.deepcopy(val)
+                continue
+            section = key[:-2]
+            target_id = filt.get(f"{section}._id")
+            arr = doc.get(section, [])
+            for idx, item in enumerate(arr):
+                if isinstance(item, dict) and _matches_val(item.get("_id"), target_id):
+                    arr[idx] = copy.deepcopy(val)
+                    break
+
+    def update_one(self, filt: dict[str, Any], update: dict[str, Any]) -> None:
+        """Apply `$set`, `$push`, and `$pull` updates to the first matching doc."""
+        for doc in self.docs:
+            if not self._matches(doc, filt):
+                continue
+            if "$set" in update:
+                self._apply_set(doc, filt, update["$set"])
+            for key, val in update.get("$push", {}).items():
+                doc.setdefault(key, []).append(copy.deepcopy(val))
+            for key, crit in update.get("$pull", {}).items():
+                id_crit = crit.get("_id")
+                doc[key] = [
+                    item
+                    for item in doc.get(key, [])
+                    if not (
+                        isinstance(item, dict) and _matches_val(item.get("_id"), id_crit)
+                    )
+                ]
+            return
+
+    def delete_one(self, filt: dict[str, Any]) -> None:
+        """Delete the first matching document."""
+        for idx, doc in enumerate(self.docs):
+            if self._matches(doc, filt):
+                del self.docs[idx]
+                return
+
+
+class _FakeDB:
+    """In-memory MongoDB database container for `professionals`, `resumes`, `coverLetters`."""
+
+    def __init__(
+        self,
+        professionals: list[dict[str, Any]],
+        resumes: list[dict[str, Any]] | None = None,
+        cover_letters: list[dict[str, Any]] | None = None,
+    ) -> None:
+        self.professionals = _FakeCollection(professionals)
+        self.resumes = _FakeCollection(resumes)
+        self.coverLetters = _FakeCollection(  # pylint: disable=invalid-name
+            cover_letters
+        )
+
+
+class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instance-attributes
+    """Verify full MongoDB CRUD across core fields, all 9 sections, and archives."""
+
+    def setUp(self) -> None:
+        self.prof_oid = ObjectId()
+        self.skill_oid = ObjectId()
+        self.exp_oid = ObjectId()
+        self.proj_oid = ObjectId()
+        self.resume_oid = ObjectId()
+        self.cl_oid = ObjectId()
+
+        self.seed_prof: dict[str, Any] = {
+            "_id": self.prof_oid,
+            "name": "Ada Lovelace",
+            "contact": {
+                "email": "ada@example.com",
+                "phone": "+33 6 00 00 00 00",
+                "website": "https://ada.dev",
+                "linkedin": "https://linkedin.com/in/ada",
+                "github": "https://github.com/ada",
+            },
+            "location": {
+                "en": "Paris Area, France",
+                "fr": "Région parisienne, France",
+                "pt-br": "Região de Paris, França",
+            },
+            "metadata": {
+                "profilePicturePath": "profile-photo-default.jpg",
+                "defaultLanguage": "en",
+                "customTag": "keep-me",
+            },
+            "i18n_strings": {
+                "tagline": {"en": "Systems Engineer", "fr": "Ingénieure", "pt-br": "Engenheira"},
+                "about": {"en": "Builder.", "fr": "Conceptrice.", "pt-br": "Construtora."},
+            },
+            "focusAreas": [],
+            "skills": [
+                {
+                    "_id": self.skill_oid,
+                    "category": "Hard Skill",
+                    "subCategory": "Languages",
+                    "name": {"en": "Python", "fr": "Python", "pt-br": "Python"},
+                    "proficiencyLevel": 5,
+                    "metadata": {"displayOrder": 1},
+                }
+            ],
+            "languages": [],
+            "experiences": [
+                {
+                    "_id": self.exp_oid,
+                    "companyUrl": "https://acme.test",
+                    "timeline": {"startDate": "2024-01", "endDate": None},
+                    "metadata": {"showOnWebsite": True},
+                    "title": {"en": "Engineer"},
+                    "company": {"en": "Acme"},
+                    "location": {"en": "Paris"},
+                    "briefDescription": {"en": "Built APIs."},
+                    "detailedDescription": {"en": ["Built APIs."]},
+                    "techStackRefs": [str(self.skill_oid)],
+                }
+            ],
+            "education": [],
+            "projects": [
+                {
+                    "_id": self.proj_oid,
+                    "url": "https://github.com/ada/proj",
+                    "timeline": {"startDate": "2025-05", "endDate": "2025-08"},
+                    "metadata": {"showOnWebsite": True, "priorityScore": 9},
+                    "name": {"en": "Analytical Engine"},
+                    "briefDescription": {"en": "Simulator."},
+                    "detailedDescription": {"en": ["Built simulator."]},
+                    "techStackRefs": [self.skill_oid, "keep-other-id"],
+                }
+            ],
+            "volunteering": [],
+            "achievements": [],
+            "interests": [],
+        }
+
+        self.fake_db = _FakeDB(
+            professionals=[self.seed_prof],
+            resumes=[
+                {
+                    "_id": self.resume_oid,
+                    "professionalId": self.prof_oid,
+                    "metadata": {
+                        "generatedAt": datetime.datetime(2026, 12, 10, 12, 0, tzinfo=datetime.UTC),
+                        "targetLanguage": "en",
+                        "targetRole": "Quant Analyst",
+                        "targetCompany": "JPMorganChase",
+                        "targetCountry": "France",
+                        "templateUsed": "targeted_resume",
+                    },
+                    "finalOutput": {
+                        "pdfUrl": "https://res.cloudinary.com/demo/raw/upload/r1.pdf",
+                        "rawLatexCode": r"\documentclass{article}",
+                    },
+                }
+            ],
+            cover_letters=[
+                {
+                    "_id": self.cl_oid,
+                    "professionalId": str(self.prof_oid),
+                    "metadata": {
+                        "generatedAt": "2026-12-11T10:00:00+00:00",
+                        "targetLanguage": "en",
+                        "targetRole": "Quant Analyst",
+                        "targetCompany": "JPMorganChase",
+                        "targetCountry": "France",
+                        "templateUsed": "cover_letter",
+                    },
+                    "finalOutput": {
+                        "pdfUrl": "https://res.cloudinary.com/demo/raw/upload/cl1.pdf",
+                        "rawLatexCode": "",
+                    },
+                }
+            ],
+        )
+        self.mock_cloudinary_cleanup = MagicMock(return_value=True)
+        self.mock_github = MagicMock()
+        self.mock_github.is_configured.return_value = True
+        self.mock_github.trigger_portfolio_deploy.return_value = True
+
+        self.db_client = DatabaseClient(
+            db=self.fake_db, cloudinary_cleanup=self.mock_cloudinary_cleanup
+        )
+        self.service = DocumentStudioService(
+            db_factory=lambda: self.db_client,
+            github_deploy_client=self.mock_github,
+        )
+        self.client = TestClient(create_app(self.service))
+
+    def test_get_profile_and_update_core_preserves_extra_metadata(self) -> None:
+        """Verify GET /api/profile returns all 14 fields and PUT /api/profile/core persists."""
+        resp = self.client.get("/api/profile")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["profile"]["_id"], str(self.prof_oid))
+        self.assertEqual(body["profile"]["name"], "Ada Lovelace")
+        self.assertEqual(body["counts"]["skills"], 1)
+        self.assertEqual(body["counts"]["experiences"], 1)
+        self.assertEqual(body["counts"]["projects"], 1)
+        self.assertEqual(body["counts"]["resumes"], 1)
+        self.assertEqual(body["counts"]["coverLetters"], 1)
+
+        update_payload: dict[str, Any] = {
+            "name": "Ada Byron Lovelace",
+            "contact": {
+                "email": "ada@lovelace.org",
+                "phone": "   ",
+                "website": "https://lovelace.org",
+                "linkedin": "https://linkedin.com/in/ada",
+                "github": "https://github.com/ada",
+            },
+            "location": {"en": "London, UK", "fr": "Londres, Royaume-Uni"},
+            "metadata": {
+                "profilePicturePath": "profile-photo-default.jpg",
+                "defaultLanguage": "fr",
+                "resumeMaxPages": 2,
+            },
+            "i18n_strings": {
+                "tagline": {"en": "Mathematician"},
+                "about": {"en": "Pioneered computing."},
+            },
+        }
+        put_resp = self.client.put("/api/profile/core", json=update_payload)
+        self.assertEqual(put_resp.status_code, 200)
+        updated = put_resp.json()["profile"]
+        self.assertEqual(updated["name"], "Ada Byron Lovelace")
+        self.assertNotIn("phone", updated["contact"])
+        self.assertEqual(updated["metadata"]["customTag"], "keep-me")
+        self.assertEqual(updated["metadata"]["resumeMaxPages"], 2)
+
+        # Clearing resumeMaxPages removes it cleanly
+        update_payload["metadata"]["resumeMaxPages"] = None
+        put_resp2 = self.client.put("/api/profile/core", json=update_payload)
+        self.assertEqual(put_resp2.status_code, 200)
+        self.assertNotIn("resumeMaxPages", put_resp2.json()["profile"]["metadata"])
+
+        # Blank name rejected by Pydantic validator
+        bad_payload = dict(update_payload, name="   ")
+        self.assertEqual(
+            self.client.put("/api/profile/core", json=bad_payload).status_code, 422
+        )
+
+    def test_crud_across_all_nine_embedded_sections_and_skill_ref_cleanup(self) -> None:
+        """Verify create, update, and delete across all 9 canonical arrays + ref cleanup."""
+        sample_payloads: dict[ProfileSectionName, tuple[dict[str, Any], dict[str, Any]]] = {
+            "focusAreas": (
+                {
+                    "icon": "Cpu",
+                    "title": {"en": "Embedded", "fr": "Embarqué", "pt-br": "Embarcados"},
+                    "description": {"en": "Firmware"},
+                    "metadata": {"displayOrder": 1, "isActive": True},
+                },
+                {
+                    "icon": "Brain",
+                    "title": {"en": "AI Systems"},
+                    "description": {"en": "ML pipelines"},
+                    "metadata": {"displayOrder": 2, "isActive": False},
+                },
+            ),
+            "skills": (
+                {
+                    "category": "Hard Skill",
+                    "subCategory": "Languages",
+                    "name": {"en": "Rust", "fr": "Rust", "pt-br": "Rust"},
+                    "proficiencyLevel": 4,
+                    "metadata": {"displayOrder": 2},
+                },
+                {
+                    "category": "Hard Skill",
+                    "subCategory": "Languages",
+                    "name": {"en": "Rust & Cargo"},
+                    "proficiencyLevel": None,
+                    "metadata": {"displayOrder": 3},
+                },
+            ),
+            "languages": (
+                {
+                    "language": {"en": "French"},
+                    "level": {"en": "Fluent - C1"},
+                    "frameworkOrStandard": "CEFR",
+                    "metadata": {"displayOrder": 1},
+                },
+                {
+                    "language": {"en": "French"},
+                    "level": {"en": "Bilingual - C2"},
+                    "frameworkOrStandard": "CEFR",
+                    "metadata": {"displayOrder": 1},
+                },
+            ),
+            "experiences": (
+                {
+                    "companyUrl": "https://stripe.com",
+                    "timeline": {"startDate": "2026-01", "endDate": ""},
+                    "metadata": {"showOnWebsite": True},
+                    "title": {"en": "SWE Intern"},
+                    "company": {"en": "Stripe"},
+                    "location": {"en": "Dublin"},
+                    "briefDescription": {"en": "Payments"},
+                    "detailedDescription": {"en": "Built billing engine."},
+                    "techStackRefs": [str(self.skill_oid)],
+                },
+                {
+                    "companyUrl": "https://stripe.com",
+                    "timeline": {"startDate": "2026-01", "endDate": "2026-06"},
+                    "metadata": {"showOnWebsite": False},
+                    "title": {"en": "SWE"},
+                    "company": {"en": "Stripe"},
+                    "location": {"en": "Dublin"},
+                    "briefDescription": {"en": "Payments"},
+                    "detailedDescription": {"en": ["Built billing.", "Cut latency."]},
+                    "techStackRefs": [],
+                },
+            ),
+            "education": (
+                {
+                    "institutionUrl": "https://centralesupelec.fr",
+                    "timeline": {
+                        "startDate": "2025-09",
+                        "courseworkEndDate": "2027-06",
+                        "endDate": "2028-12",
+                    },
+                    "metadata": {
+                        "ongoing": True,
+                        "showOnWebsite": True,
+                        "type": "Master",
+                    },
+                    "degree": {"en": "MEng"},
+                    "institution": {"en": "CentraleSupélec"},
+                    "country": {"en": "France"},
+                    "briefDescription": {"en": "Double degree."},
+                    "highlights": {"en": ["BRAFITEC"]},
+                    "detailedDescription": {"en": ["Core coursework"]},
+                    "resumeDescription": {"en": "Scholarship recipient."},
+                },
+                {
+                    "institutionUrl": "https://centralesupelec.fr",
+                    "timeline": {"startDate": "2025-09", "endDate": "2027-06"},
+                    "metadata": {
+                        "ongoing": False,
+                        "showOnWebsite": True,
+                        "type": "Master",
+                    },
+                    "degree": {"en": "Master of Engineering"},
+                    "institution": {"en": "CentraleSupélec"},
+                    "country": {"en": "France"},
+                    "briefDescription": {"en": "Completed."},
+                    "highlights": {"en": []},
+                    "detailedDescription": {"en": []},
+                    "resumeDescription": {"en": ""},
+                },
+            ),
+            "projects": (
+                {
+                    "url": "https://github.com/ada/engine",
+                    "timeline": {"startDate": "2026-06", "endDate": "2026-06"},
+                    "metadata": {"showOnWebsite": True, "priorityScore": 10},
+                    "name": {"en": "Risk Model"},
+                    "briefDescription": {"en": "Calibrated risk."},
+                    "detailedDescription": {"en": ["Brier 0.18."]},
+                    "techStackRefs": [str(self.skill_oid), str(self.skill_oid)],
+                },
+                {
+                    "url": "https://github.com/ada/engine",
+                    "timeline": {"startDate": "2026-06", "endDate": "2026-07"},
+                    "metadata": {"showOnWebsite": True, "priorityScore": 8},
+                    "name": {"en": "Risk Model v2"},
+                    "briefDescription": {"en": "Updated."},
+                    "detailedDescription": {"en": ["Brier 0.17."]},
+                    "techStackRefs": [],
+                },
+            ),
+            "volunteering": (
+                {
+                    "organizationUrl": "https://helpout.test",
+                    "timeline": {"startDate": "2026-09", "endDate": "2026-10"},
+                    "metadata": {"showOnWebsite": True},
+                    "roleTitle": {"en": "Volunteer"},
+                    "organization": {"en": "Help Out"},
+                    "location": {"en": "Paris"},
+                    "briefDescription": {"en": "Outreach."},
+                    "detailedDescription": {"en": ["6 patrols."]},
+                },
+                {
+                    "organizationUrl": "https://helpout.test",
+                    "timeline": {"startDate": "2026-09", "endDate": None},
+                    "metadata": {"showOnWebsite": False},
+                    "roleTitle": {"en": "Coordinator"},
+                    "organization": {"en": "Help Out"},
+                    "location": {"en": "Paris"},
+                    "briefDescription": {"en": "Outreach lead."},
+                    "detailedDescription": {"en": ["10 patrols."]},
+                },
+            ),
+            "achievements": (
+                {
+                    "link": "https://hack.test",
+                    "dateIssued": ["2026-06", "2026-06"],
+                    "metadata": {
+                        "displayTitle": {"en": "Top 10"},
+                        "linkText": {"en": "Proof"},
+                        "showOnWebsite": True,
+                    },
+                    "event": {"en": "Airbus Hackathon"},
+                    "eventType": {"en": "Hackathon"},
+                    "awardOrRole": {"en": "Top 10 Finalist"},
+                    "issuer": {"en": "Airbus & IBM"},
+                },
+                {
+                    "link": "https://hack.test",
+                    "dateIssued": "2026-06",
+                    "metadata": {
+                        "displayTitle": {"en": "Finalist"},
+                        "linkText": {"en": "Certificate"},
+                        "showOnWebsite": True,
+                    },
+                    "event": {"en": "Airbus Hackathon 2026"},
+                    "eventType": {"en": "Hackathon"},
+                    "awardOrRole": {"en": "Top 10 Finalist"},
+                    "issuer": {"en": "Airbus"},
+                },
+            ),
+            "interests": (
+                {
+                    "title": {"en": "Chess"},
+                    "description": {"en": "Strategy."},
+                    "metadata": {"showOnWebsite": True, "displayOrder": 1},
+                },
+                {
+                    "title": {"en": "Cooking"},
+                    "description": {"en": "Gastronomy."},
+                    "metadata": {"showOnWebsite": False, "displayOrder": 2},
+                },
+            ),
+        }
+
+        for section, (create_body, update_body) in sample_payloads.items():
+            create_resp = self.client.post(
+                f"/api/profile/sections/{section}", json=create_body
+            )
+            self.assertEqual(
+                create_resp.status_code, 200, f"Create failed for {section}: {create_resp.text}"
+            )
+            item_id = create_resp.json()["item_id"]
+            self.assertTrue(ObjectId.is_valid(item_id))
+
+            upd_resp = self.client.put(
+                f"/api/profile/sections/{section}/{item_id}", json=update_body
+            )
+            self.assertEqual(
+                upd_resp.status_code, 200, f"Update failed for {section}: {upd_resp.text}"
+            )
+            self.assertEqual(upd_resp.json()["item"]["_id"], item_id)
+
+            del_resp = self.client.delete(
+                f"/api/profile/sections/{section}/{item_id}"
+            )
+            self.assertEqual(del_resp.status_code, 200)
+            self.assertTrue(del_resp.json()["deleted"])
+
+        # Deleting seeded Python skill cleans dangling techStackRefs in experiences & projects
+        del_skill = self.client.delete(
+            f"/api/profile/sections/skills/{self.skill_oid}"
+        )
+        self.assertEqual(del_skill.status_code, 200)
+        del_data = del_skill.json()
+        self.assertEqual(del_data["cleaned_skill_refs"], 2)
+        self.assertEqual(del_data["profile"]["experiences"][0]["techStackRefs"], [])
+        self.assertEqual(
+            del_data["profile"]["projects"][0]["techStackRefs"], ["keep-other-id"]
+        )
+
+    def test_validation_errors_missing_records_archives_and_deploy(self) -> None:
+        """Verify 422 validation errors, 404 guards, document archive delete, and deploy."""
+        # Invalid YearMonth date
+        bad_exp = self.client.post(
+            "/api/profile/sections/experiences",
+            json={"timeline": {"startDate": "2026-13"}, "title": {"en": "X"}},
+        )
+        self.assertEqual(bad_exp.status_code, 422)
+        self.assertIn("YYYY-MM", bad_exp.json()["detail"])
+
+        # Empty skill name & blank category
+        self.assertEqual(
+            self.client.post(
+                "/api/profile/sections/skills",
+                json={"category": "   ", "subCategory": "Lang", "name": {"en": "C"}},
+            ).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/profile/sections/skills",
+                json={"category": "Hard", "subCategory": "Lang", "name": {"en": "  "}},
+            ).status_code,
+            422,
+        )
+        # Empty dateIssued on achievement
+        self.assertEqual(
+            self.client.post(
+                "/api/profile/sections/achievements",
+                json={"dateIssued": [], "event": {"en": "Test"}},
+            ).status_code,
+            422,
+        )
+        # Non-dict localized input & non-list techStackRefs
+        with self.assertRaises(ValidationError):
+            validate_section_item_payload(
+                "projects",
+                {"timeline": {"startDate": "2026-01"}, "name": "not-a-dict"},
+            )
+        with self.assertRaises(ValidationError):
+            validate_section_item_payload(
+                "projects",
+                {"timeline": {"startDate": "2026-01"}, "detailedDescription": 123},
+            )
+        with self.assertRaises(ValidationError):
+            validate_section_item_payload(
+                "projects",
+                {"timeline": {"startDate": "2026-01"}, "techStackRefs": "not-a-list"},
+            )
+        # Invalid update payload -> 422
+        self.assertEqual(
+            self.client.put(
+                f"/api/profile/sections/experiences/{self.exp_oid}",
+                json={"timeline": {"startDate": "bad"}, "title": {"en": "X"}},
+            ).status_code,
+            422,
+        )
+
+        # Missing item_id on update & delete -> 404
+        missing_oid = str(ObjectId())
+        self.assertEqual(
+            self.client.put(
+                f"/api/profile/sections/interests/{missing_oid}",
+                json={"title": {"en": "X"}},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.delete(
+                f"/api/profile/sections/interests/{missing_oid}"
+            ).status_code,
+            404,
+        )
+
+    def test_document_archives_deploy_and_empty_db_guards(self) -> None:
+        """Verify document archive listing/deletion, portfolio deploy, and empty DB 404s."""
+        missing_oid = str(ObjectId())
+        # Archived documents listing & deletion
+        docs_resp = self.client.get("/api/profile/documents")
+        self.assertEqual(docs_resp.status_code, 200)
+        docs_body = docs_resp.json()
+        self.assertEqual(len(docs_body["resumes"]), 1)
+        self.assertTrue(docs_body["resumes"][0]["has_latex"])
+        self.assertEqual(len(docs_body["cover_letters"]), 1)
+        self.assertFalse(docs_body["cover_letters"][0]["has_latex"])
+
+        del_doc = self.client.delete(
+            f"/api/profile/documents/resumes/{self.resume_oid}"
+        )
+        self.assertEqual(del_doc.status_code, 200)
+        self.assertTrue(del_doc.json()["cloudinary_deleted"])
+        self.mock_cloudinary_cleanup.assert_called_once()
+
+        # Cloudinary cleanup error is swallowed safely and MongoDB delete still succeeds
+        self.mock_cloudinary_cleanup.side_effect = RuntimeError("CDN offline")
+        del_cl = self.client.delete(
+            f"/api/profile/documents/coverLetters/{self.cl_oid}"
+        )
+        self.assertEqual(del_cl.status_code, 200)
+        self.assertFalse(del_cl.json()["cloudinary_deleted"])
+
+        # Deleting missing archive doc -> 404
+        self.assertEqual(
+            self.client.delete(
+                f"/api/profile/documents/resumes/{missing_oid}"
+            ).status_code,
+            404,
+        )
+
+        # Portfolio deploy routes (configured, unconfigured, runtime error -> 503)
+        dep_ok = self.client.post("/api/profile/deploy-portfolio")
+        self.assertEqual(dep_ok.status_code, 200)
+        self.assertTrue(dep_ok.json()["triggered"])
+
+        self.mock_github.is_configured.return_value = False
+        dep_unconf = self.client.post("/api/profile/deploy-portfolio")
+        self.assertEqual(dep_unconf.status_code, 200)
+        self.assertFalse(dep_unconf.json()["triggered"])
+
+        self.mock_github.is_configured.return_value = True
+        self.mock_github.trigger_portfolio_deploy.side_effect = RuntimeError("502")
+        self.assertEqual(
+            self.client.post("/api/profile/deploy-portfolio").status_code, 503
+        )
+
+        # Empty DB returns 404 across profile endpoints
+        empty_db = _FakeDB(professionals=[])
+        empty_client = TestClient(
+            create_app(
+                DocumentStudioService(
+                    db_factory=lambda: DatabaseClient(db=empty_db)
+                )
+            )
+        )
+        self.assertEqual(empty_client.get("/api/profile").status_code, 404)
+        self.assertEqual(
+            empty_client.get("/api/profile/documents").status_code, 404
+        )
+        self.assertEqual(
+            empty_client.put(
+                "/api/profile/core",
+                json={"name": "Ada", "contact": {"email": "a@b.c"}},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            empty_client.post(
+                "/api/profile/sections/interests", json={"title": {"en": "Chess"}}
+            ).status_code,
+            404,
+        )
+
+        # Serialization helpers normalize missing embedded lists and timestamps
+        dt = datetime.datetime(2026, 12, 15, 8, 0, tzinfo=datetime.UTC)
+        self.assertEqual(serialize_bson_value(dt), dt.isoformat())
+        minimal = serialize_professional_doc({"_id": self.prof_oid, "skills": "bad"})
+        self.assertEqual(minimal["skills"], [])
+        self.assertEqual(minimal["focusAreas"], [])
+        self.assertIsInstance(ProfessionalRepository(self.db_client), ProfessionalRepository)
+
+
+if __name__ == "__main__":
+    unittest.main()

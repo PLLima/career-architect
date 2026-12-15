@@ -974,21 +974,24 @@ class DocumentStudioService:
             )
 
     def stream_full_pipeline(self, req: GenerateRequest) -> Iterator[str]:
-        """
-        Execute strategy research + Stage 1 -> Stage 2 -> pdflatex compilation for
-        resume, cover_letter, or both simultaneously while yielding SSE frames
-        with keepalive heartbeats.
-        """
+        """Execute research + Stage 1 -> Stage 2 -> pdflatex compilation over SSE."""
         return stream_with_keepalive(self._iter_full_pipeline_events(req))
+
+    def create_db_client(self) -> DatabaseClient:
+        """Return a configured MongoDB client for profile and archive operations."""
+        return self._db_factory()
+
+    def trigger_portfolio_deploy(self) -> tuple[bool, str]:
+        """Trigger a PLL-Portfolio rebuild via GitHub Actions when configured."""
+        if not self._integrations.github_deploy.is_configured():
+            return (False, "GitHub auto-deploy is not configured in .env.")
+        triggered = bool(self._integrations.github_deploy.trigger_portfolio_deploy())
+        return (triggered, "Triggered PLL-Portfolio rebuild workflow on GitHub Actions.")
 
     def save_document(self, req: SaveDocumentRequest) -> SaveDocumentResponse:
         """Upload compiled PDF to Cloudinary (when configured) and persist to MongoDB."""
-        pdf_path = self.get_artifact_pdf_path(req.artifact_id)
         return persist_compiled_document(
-            req,
-            pdf_path=pdf_path,
-            db_client=self._db_factory(),
-            cloudinary=self._integrations.cloudinary,
-            github_deploy=self._integrations.github_deploy,
-            log=logger,
+            req, pdf_path=self.get_artifact_pdf_path(req.artifact_id),
+            db_client=self._db_factory(), cloudinary=self._integrations.cloudinary,
+            github_deploy=self._integrations.github_deploy, log=logger,
         )

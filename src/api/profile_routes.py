@@ -1,0 +1,193 @@
+"""
+FastAPI REST endpoints for inspecting and mutating the MongoDB `professionals`
+profile document, embedded career sections, archived documents, and portfolio deploys.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from pydantic import ValidationError
+
+from src.api.profile_schemas import (
+    ArchivedDocumentsResponse,
+    DeleteArchivedDocumentResponse,
+    DeployPortfolioResponse,
+    DocumentArchiveCollection,
+    EmbeddedItemDeleteResponse,
+    EmbeddedItemMutationResponse,
+    ProfessionalCoreUpdateRequest,
+    ProfessionalProfileResponse,
+    ProfileSectionName,
+)
+from src.api.service import DocumentStudioService
+from src.db.professional_crud import (
+    ProfessionalRepository,
+    ProfileItemNotFoundError,
+    ProfileNotFoundError,
+)
+
+
+def _format_validation_error(exc: ValidationError) -> str:
+    parts: list[str] = []
+    for err in exc.errors():
+        loc = ".".join(str(part) for part in err.get("loc", ()))
+        msg = str(err.get("msg", "Validation error"))
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return " | ".join(parts) or str(exc)
+
+
+def register_profile_routes(
+    api: FastAPI, studio: DocumentStudioService
+) -> None:
+    """Register Career Database & Portfolio Manager CRUD routes on `api`."""
+
+    def _repo() -> ProfessionalRepository:
+        return ProfessionalRepository(studio.create_db_client())
+
+    @api.get("/api/profile", response_model=ProfessionalProfileResponse)
+    def get_profile(
+        professional_id: str | None = None,
+    ) -> ProfessionalProfileResponse:
+        try:
+            profile, counts = _repo().get_profile_snapshot(professional_id)
+        except ProfileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return ProfessionalProfileResponse(profile=profile, counts=counts)
+
+    @api.put("/api/profile/core", response_model=ProfessionalProfileResponse)
+    def update_profile_core(
+        req: ProfessionalCoreUpdateRequest,
+        professional_id: str | None = None,
+    ) -> ProfessionalProfileResponse:
+        try:
+            profile, counts = _repo().update_core(
+                req, professional_id=professional_id
+            )
+        except ProfileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return ProfessionalProfileResponse(profile=profile, counts=counts)
+
+    @api.post(
+        "/api/profile/sections/{section}",
+        response_model=EmbeddedItemMutationResponse,
+    )
+    def create_section_item(
+        section: ProfileSectionName,
+        payload: dict[str, Any],
+        professional_id: str | None = None,
+    ) -> EmbeddedItemMutationResponse:
+        try:
+            item_id, item, profile, counts = _repo().create_section_item(
+                section, payload, professional_id=professional_id
+            )
+        except ProfileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422, detail=_format_validation_error(exc)
+            ) from exc
+        return EmbeddedItemMutationResponse(
+            section=section,
+            item_id=item_id,
+            item=item,
+            profile=profile,
+            counts=counts,
+        )
+
+    @api.put(
+        "/api/profile/sections/{section}/{item_id}",
+        response_model=EmbeddedItemMutationResponse,
+    )
+    def update_section_item(
+        section: ProfileSectionName,
+        item_id: str,
+        payload: dict[str, Any],
+        professional_id: str | None = None,
+    ) -> EmbeddedItemMutationResponse:
+        try:
+            item, profile, counts = _repo().update_section_item(
+                section, item_id, payload, professional_id=professional_id
+            )
+        except (ProfileNotFoundError, ProfileItemNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422, detail=_format_validation_error(exc)
+            ) from exc
+        return EmbeddedItemMutationResponse(
+            section=section,
+            item_id=item_id,
+            item=item,
+            profile=profile,
+            counts=counts,
+        )
+
+    @api.delete(
+        "/api/profile/sections/{section}/{item_id}",
+        response_model=EmbeddedItemDeleteResponse,
+    )
+    def delete_section_item(
+        section: ProfileSectionName,
+        item_id: str,
+        professional_id: str | None = None,
+    ) -> EmbeddedItemDeleteResponse:
+        try:
+            cleaned_refs, profile, counts = _repo().delete_section_item(
+                section, item_id, professional_id=professional_id
+            )
+        except (ProfileNotFoundError, ProfileItemNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return EmbeddedItemDeleteResponse(
+            section=section,
+            item_id=item_id,
+            deleted=True,
+            cleaned_skill_refs=cleaned_refs,
+            profile=profile,
+            counts=counts,
+        )
+
+    @api.get("/api/profile/documents", response_model=ArchivedDocumentsResponse)
+    def list_archived_documents(
+        professional_id: str | None = None,
+    ) -> ArchivedDocumentsResponse:
+        try:
+            resumes, cover_letters = _repo().list_archived_documents(
+                professional_id=professional_id
+            )
+        except ProfileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return ArchivedDocumentsResponse(
+            resumes=resumes, cover_letters=cover_letters
+        )
+
+    @api.delete(
+        "/api/profile/documents/{collection}/{doc_id}",
+        response_model=DeleteArchivedDocumentResponse,
+    )
+    def delete_archived_document(
+        collection: DocumentArchiveCollection,
+        doc_id: str,
+        professional_id: str | None = None,
+    ) -> DeleteArchivedDocumentResponse:
+        try:
+            cloudinary_deleted = _repo().delete_archived_document(
+                collection, doc_id, professional_id=professional_id
+            )
+        except (ProfileNotFoundError, ProfileItemNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return DeleteArchivedDocumentResponse(
+            collection=collection,
+            doc_id=doc_id,
+            deleted=True,
+            cloudinary_deleted=cloudinary_deleted,
+        )
+
+    @api.post("/api/profile/deploy-portfolio", response_model=DeployPortfolioResponse)
+    def deploy_portfolio() -> DeployPortfolioResponse:
+        try:
+            triggered, detail = studio.trigger_portfolio_deploy()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return DeployPortfolioResponse(triggered=triggered, detail=detail)

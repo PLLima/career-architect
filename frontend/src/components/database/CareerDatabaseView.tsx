@@ -7,7 +7,9 @@ import {
   RefreshCw,
   Rocket,
   Search,
+  Sparkles,
   User,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
@@ -22,6 +24,12 @@ import type {
   SkillItem,
 } from '../../api/profileTypes';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
+import {
+  evaluateCoreBaselineImpact,
+  evaluateSectionBaselineImpact,
+  type BaselineRebuildRecommendation,
+  type BaselineRebuildStrategy,
+} from './baselineImpact';
 import { LocaleToggleGroup } from './LocalizedFields';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
 import { SectionItemCard } from './SectionItemCard';
@@ -40,6 +48,7 @@ interface CareerDatabaseViewProps {
   initialSection?: DatabaseNavKey;
   githubDeployConfigured: boolean;
   onOpenStudio: () => void;
+  onRequestBaselineRebuild?: (strategy: BaselineRebuildStrategy) => void;
   onProfileSynced?: (
     profile: ProfessionalProfile,
     counts: ProfileSectionCounts,
@@ -51,6 +60,7 @@ export function CareerDatabaseView({
   initialSection = 'core',
   githubDeployConfigured,
   onOpenStudio,
+  onRequestBaselineRebuild,
   onProfileSynced,
 }: CareerDatabaseViewProps) {
   const [activeNav, setActiveNav] = useState<DatabaseNavKey>(initialSection);
@@ -60,6 +70,8 @@ export function CareerDatabaseView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [rebuildPrompt, setRebuildPrompt] =
+    useState<BaselineRebuildRecommendation | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [savingCore, setSavingCore] = useState(false);
   const [deploying, setDeploying] = useState(false);
@@ -191,9 +203,16 @@ export function CareerDatabaseView({
     setError(null);
     setNotice(null);
     try {
+      const prevProfile = profile;
       const resp = await api.updateProfileCore(payload);
       applySyncedProfile(resp.profile, resp.counts);
       setNotice('Profile core saved to MongoDB.');
+      if (prevProfile) {
+        const impact = evaluateCoreBaselineImpact(prevProfile, payload);
+        if (impact) {
+          setRebuildPrompt(impact);
+        }
+      }
       return true;
     } catch (err) {
       setError(
@@ -228,13 +247,23 @@ export function CareerDatabaseView({
             payload,
           )
         : await api.createProfileSectionItem(modalState.section, payload);
+      const wasEditing = Boolean(modalState.itemId);
+      const sectionKey = modalState.section;
       applySyncedProfile(resp.profile, resp.counts);
       setModalState(null);
       setNotice(
-        modalState.itemId
-          ? `Updated entry in ${modalState.section}.`
-          : `Added new entry to ${modalState.section}.`,
+        wasEditing
+          ? `Updated entry in ${sectionKey}.`
+          : `Added new entry to ${sectionKey}.`,
       );
+      const impact = evaluateSectionBaselineImpact(
+        sectionKey,
+        payload,
+        wasEditing ? 'updated' : 'added',
+      );
+      if (impact) {
+        setRebuildPrompt(impact);
+      }
     } catch (err) {
       setModalError(
         err instanceof Error ? err.message : 'Validation or save failed.',
@@ -520,8 +549,71 @@ export function CareerDatabaseView({
             </div>
           )}
           {notice && (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+            <div className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
               {notice}
+            </div>
+          )}
+
+          {rebuildPrompt && (
+            <div
+              role="region"
+              aria-label="Baseline CV rebuild suggestion"
+              data-testid="baseline-rebuild-prompt"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/35 bg-accent/5 px-4 py-3"
+            >
+              <div className="flex min-w-0 items-start gap-2.5">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="cursor-text select-text text-xs font-semibold text-text-primary">
+                    Recreate updated baseline resume(s)?
+                  </p>
+                  <p className="cursor-text select-text text-[11px] text-text-secondary">
+                    {rebuildPrompt.reason}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {rebuildPrompt.affectGeneralist && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRebuildPrompt(null);
+                      if (onRequestBaselineRebuild) {
+                        onRequestBaselineRebuild('generalist_online_resume');
+                      } else {
+                        onOpenStudio();
+                      }
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-hover"
+                  >
+                    Recreate Generalist Resume
+                  </button>
+                )}
+                {rebuildPrompt.affectMasterCv && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRebuildPrompt(null);
+                      if (onRequestBaselineRebuild) {
+                        onRequestBaselineRebuild('master_cv');
+                      } else {
+                        onOpenStudio();
+                      }
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-surface-panel px-2.5 py-1.5 text-[11px] font-semibold text-accent hover:bg-accent hover:text-white"
+                  >
+                    Recreate Master CV
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Dismiss rebuild prompt"
+                  onClick={() => setRebuildPrompt(null)}
+                  className="rounded-lg p-1 text-text-muted hover:bg-surface-elevated hover:text-text-primary"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
 

@@ -22,6 +22,7 @@ import type {
 } from './api/types';
 import { ClarificationDialog } from './components/ClarificationDialog';
 import { CareerDatabaseView } from './components/database/CareerDatabaseView';
+import type { BaselineRebuildStrategy } from './components/database/baselineImpact';
 import type { DatabaseNavKey } from './components/database/sectionMeta';
 import { ErrorAlertBanner } from './components/ErrorAlertBanner';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
@@ -122,6 +123,20 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setDatabaseSection(section);
     setActiveView('database');
   }, []);
+
+  const handleRequestBaselineRebuild = useCallback(
+    (strategy: BaselineRebuildStrategy) => {
+      setForm((prev) => ({
+        ...prev,
+        workflowMode: 'baseline',
+        baselineStrategy: strategy,
+        baselineLanguages: [...ALL_BASELINE_LANGUAGES],
+      }));
+      setActiveView('studio');
+      setCompactPane('config');
+    },
+    [],
+  );
 
   const handleProfileSynced = useCallback(
     (profile: ProfessionalProfile, counts: ProfileSectionCounts) => {
@@ -1886,6 +1901,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           initialSection={databaseSection}
           githubDeployConfigured={Boolean(health?.github_deploy_configured)}
           onOpenStudio={() => setActiveView('studio')}
+          onRequestBaselineRebuild={handleRequestBaselineRebuild}
           onProfileSynced={handleProfileSynced}
         />
       )}

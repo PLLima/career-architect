@@ -633,4 +633,76 @@ describe('CareerDatabaseView', () => {
     await user.click(screen.getByRole('button', { name: /Create Entry/i }));
     await screen.findByText(/Invalid YearMonth/i);
   });
+
+  it('prompts baseline rebuilds selectively by DB impact and dispatches chosen strategy', async () => {
+    const user = userEvent.setup();
+    const { api } = setupDatabaseMockApi();
+    const onOpenStudio = vi.fn();
+    const onRequestBaselineRebuild = vi.fn();
+
+    render(
+      <CareerDatabaseView
+        api={api}
+        initialSection="focusAreas"
+        githubDeployConfigured={true}
+        onOpenStudio={onOpenStudio}
+        onRequestBaselineRebuild={onRequestBaselineRebuild}
+      />,
+    );
+
+    // 1. Focus Areas do NOT affect Master CV or Generalist Resume -> no rebuild prompt
+    await screen.findByText('Embedded Systems');
+    await user.click(screen.getByRole('button', { name: /Add Focus Area/i }));
+    const faModal = await screen.findByTestId('section-item-modal');
+    await user.click(
+      within(faModal).getByRole('button', { name: /Create Entry/i }),
+    );
+    await screen.findByText(/Added new entry to focusAreas/i);
+    expect(
+      screen.queryByTestId('baseline-rebuild-prompt'),
+    ).not.toBeInTheDocument();
+
+    // 2. Volunteering affects Master CV ONLY -> only "Recreate Master CV" offered
+    await user.click(screen.getByRole('button', { name: /^Volunteering/i }));
+    await user.click(screen.getByRole('button', { name: /Add Volunteering/i }));
+    const volModal = await screen.findByTestId('section-item-modal');
+    await user.click(
+      within(volModal).getByRole('button', { name: /Create Entry/i }),
+    );
+    const volPrompt = await screen.findByTestId('baseline-rebuild-prompt');
+    expect(
+      within(volPrompt).queryByRole('button', {
+        name: /Recreate Generalist Resume/i,
+      }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      within(volPrompt).getByRole('button', { name: /Recreate Master CV/i }),
+    );
+    expect(onRequestBaselineRebuild).toHaveBeenCalledWith('master_cv');
+    expect(
+      screen.queryByTestId('baseline-rebuild-prompt'),
+    ).not.toBeInTheDocument();
+
+    // 3. Experiences affect BOTH -> Generalist + Master CV both offered
+    await user.click(screen.getByRole('button', { name: /^Experiences/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Edit Software Engineer/i }),
+    );
+    const expModal = await screen.findByTestId('section-item-modal');
+    await user.click(
+      within(expModal).getByRole('button', { name: /Save Changes/i }),
+    );
+    const expPrompt = await screen.findByTestId('baseline-rebuild-prompt');
+    expect(
+      within(expPrompt).getByRole('button', { name: /Recreate Master CV/i }),
+    ).toBeInTheDocument();
+    await user.click(
+      within(expPrompt).getByRole('button', {
+        name: /Recreate Generalist Resume/i,
+      }),
+    );
+    expect(onRequestBaselineRebuild).toHaveBeenCalledWith(
+      'generalist_online_resume',
+    );
+  });
 });

@@ -2880,4 +2880,81 @@ describe('App Studio Workspace', () => {
       'Embedded Firmware Engineer',
     );
   });
+
+  it('jumps from Career Database baseline rebuild prompt directly into preconfigured Studio Baseline mode', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    vi.spyOn(api, 'createProfileSectionItem').mockResolvedValue({
+      section: 'projects',
+      item_id: 'proj-new',
+      item: {
+        _id: 'proj-new',
+        name: { en: 'Deterministic LaTeX Engine' },
+      },
+      profile: {
+        _id: 'prof-1',
+        name: 'Ada Lovelace',
+        contact: {
+          email: 'ada@example.com',
+          phone: '+33 6 00 00 00 00',
+          website: 'https://ada.dev',
+          linkedin: 'https://linkedin.com/in/ada',
+          github: 'https://github.com/ada',
+        },
+        location: { en: 'Paris Area, France' },
+        metadata: { profilePicturePath: 'ProfilePhoto.jpg', defaultLanguage: 'en' },
+        i18n_strings: { tagline: { en: 'Engineer' }, about: { en: 'Bio.' } },
+        focusAreas: [],
+        skills: [],
+        languages: [],
+        experiences: [],
+        education: [],
+        projects: [
+          {
+            _id: 'proj-new',
+            url: 'https://github.com/ada/latex-engine',
+            timeline: { startDate: '2026-12', endDate: '2026-12' },
+            metadata: { showOnWebsite: true, priorityScore: 10 },
+            name: { en: 'Deterministic LaTeX Engine' },
+            briefDescription: { en: 'Zero-LLM Master CV assembly.' },
+            detailedDescription: { en: ['Compiles cleanly in under 10ms.'] },
+            techStackRefs: [],
+          },
+        ],
+        volunteering: [],
+        achievements: [],
+        interests: [],
+      },
+      counts: {
+        focusAreas: 0,
+        skills: 0,
+        languages: 0,
+        experiences: 0,
+        education: 0,
+        projects: 1,
+        volunteering: 0,
+        achievements: 0,
+        interests: 0,
+        resumes: 0,
+        coverLetters: 0,
+      },
+    });
+
+    render(<App api={api} initialView="database" />);
+    await user.click(await screen.findByRole('button', { name: /^Projects/i }));
+    await user.click(screen.getByRole('button', { name: /Add Project/i }));
+    const modal = await screen.findByTestId('section-item-modal');
+    await user.click(
+      within(modal).getByRole('button', { name: /Create Entry/i }),
+    );
+    const prompt = await screen.findByTestId('baseline-rebuild-prompt');
+    await user.click(
+      within(prompt).getByRole('button', { name: /Recreate Master CV/i }),
+    );
+
+    const baselineSelect = (await screen.findByLabelText(
+      /Baseline Document/i,
+    )) as HTMLSelectElement;
+    expect(baselineSelect.value).toBe('master_cv');
+  });
 });

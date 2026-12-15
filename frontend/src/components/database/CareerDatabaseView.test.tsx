@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { StudioApiClient } from '../../api/client';
@@ -23,9 +23,9 @@ function makeSeedProfile(): ProfessionalProfile {
     contact: {
       email: 'ada@example.com',
       phone: '+33 6 00 00 00 00',
-      website: 'https://ada.dev',
-      linkedin: 'https://linkedin.com/in/ada',
-      github: 'https://github.com/ada',
+      website: 'ada.dev',
+      linkedin: 'linkedin.com/in/ada',
+      github: 'github.com/ada',
     },
     location: {
       en: 'Paris Area, France',
@@ -39,31 +39,35 @@ function makeSeedProfile(): ProfessionalProfile {
     },
     i18n_strings: {
       tagline: { en: 'Systems Engineer', fr: 'Ingénieure', 'pt-br': 'Engenheira' },
-      about: { en: 'Builder.', fr: 'Conceptrice.', 'pt-br': 'Construtora.' },
+      about: {
+        en: 'Experienced *Systems* and **Quantitative** builder.',
+        fr: 'Conceptrice *Systèmes*.',
+        'pt-br': 'Construtora *Sistemas*.',
+      },
     },
     focusAreas: [
       {
         _id: 'fa-1',
-        icon: 'Cpu',
+        icon: 'cpu',
         title: { en: 'Embedded Systems' },
-        description: { en: 'Real-time C++ firmware.' },
+        description: { en: 'Real-time *C++* firmware.' },
         metadata: { displayOrder: 1, isActive: true },
       },
     ],
     skills: [
       {
         _id: 'skill-py',
-        category: 'Hard Skill',
+        category: 'hard_skill',
         subCategory: 'Languages',
         name: { en: 'Python', fr: 'Python', 'pt-br': 'Python' },
         proficiencyLevel: 5,
         metadata: { displayOrder: 1 },
       },
       {
-        _id: 'skill-cpp',
-        category: 'Hard Skill',
-        subCategory: 'Languages',
-        name: { en: 'C++', fr: 'C++', 'pt-br': 'C++' },
+        _id: 'skill-comm',
+        category: 'soft_skill',
+        subCategory: 'Soft Skills',
+        name: { en: 'Communication', fr: 'Communication', 'pt-br': 'Comunicação' },
         proficiencyLevel: 4,
         metadata: { displayOrder: 2 },
       },
@@ -72,7 +76,7 @@ function makeSeedProfile(): ProfessionalProfile {
       {
         _id: 'lang-1',
         language: { en: 'French', fr: 'Français' },
-        level: { en: 'Fluent - C1' },
+        level: { en: 'Fluent – C1', fr: 'Courant – C1', 'pt-br': 'Fluente – C1' },
         frameworkOrStandard: 'CEFR',
         metadata: { displayOrder: 1 },
       },
@@ -86,9 +90,9 @@ function makeSeedProfile(): ProfessionalProfile {
         title: { en: 'Software Engineer', fr: 'Ingénieure Logiciel' },
         company: { en: 'Acme Corp' },
         location: { en: 'Paris' },
-        briefDescription: { en: 'Built APIs.' },
-        detailedDescription: { en: ['Built fast APIs.'] },
-        techStackRefs: ['skill-py'],
+        briefDescription: { en: 'Built *low-latency* **REST** APIs.' },
+        detailedDescription: { en: ['Built *fast* APIs.'] },
+        techStackRefs: ['skill-py', 'skill-comm'],
       },
     ],
     education: [
@@ -100,14 +104,14 @@ function makeSeedProfile(): ProfessionalProfile {
           courseworkEndDate: '2027-06',
           endDate: '2028-12',
         },
-        metadata: { ongoing: true, showOnWebsite: true, type: 'Master' },
+        metadata: { ongoing: true, showOnWebsite: true, type: 'language_course' },
         degree: { en: 'Master of Engineering' },
         institution: { en: 'CentraleSupélec' },
         country: { en: 'France' },
         briefDescription: { en: 'Double degree.' },
         highlights: { en: ['BRAFITEC'] },
         detailedDescription: { en: ['Data Science'] },
-        resumeDescription: { en: 'Awarded BRAFITEC.' },
+        resumeDescription: { en: 'Awarded *BRAFITEC*.' },
       },
     ],
     projects: [
@@ -119,7 +123,7 @@ function makeSeedProfile(): ProfessionalProfile {
         name: { en: 'Corrosion Risk Model' },
         briefDescription: { en: 'Calibrated risk ML pipeline.' },
         detailedDescription: { en: ['0.18266 Brier score.'] },
-        techStackRefs: ['skill-py', 'skill-cpp'],
+        techStackRefs: ['skill-py'],
       },
     ],
     volunteering: [
@@ -179,7 +183,7 @@ function countsFromProfile(profile: ProfessionalProfile): ProfileSectionCounts {
 }
 
 describe('sectionMeta helpers', () => {
-  it('summarizes and builds default payloads across all 9 sections and resolves fallbacks', () => {
+  it('summarizes and builds default payloads across all 9 sections with formatted enums and website metadata', () => {
     expect(pickLocalized(undefined)).toBe('');
     expect(pickLocalized({ fr: 'Bonjour' }, 'en')).toBe('Bonjour');
     expect(pickLocalized({ de: 'Hallo' }, 'en')).toBe('Hallo');
@@ -188,9 +192,49 @@ describe('sectionMeta helpers', () => {
     for (const sec of PROFILE_SECTIONS) {
       const empty = createEmptySectionItem(sec.key);
       expect(summarizeSectionItem(sec.key, empty, 'en').title).toBeTruthy();
-      const seeded = (profile[sec.key] as unknown as Record<string, unknown>[])[0];
-      expect(summarizeSectionItem(sec.key, seeded, 'en').title).toBeTruthy();
+      const seeded = (
+        profile[sec.key] as unknown as Record<string, unknown>[]
+      )[0];
+      const summary = summarizeSectionItem(sec.key, seeded, 'en');
+      expect(summary.title).toBeTruthy();
+      expect(summary.websiteSettings.length).toBeGreaterThan(0);
     }
+
+    const eduSummary = summarizeSectionItem(
+      'education',
+      profile.education[0] as unknown as Record<string, unknown>,
+      'en',
+    );
+    expect(eduSummary.badges.map((b) => b.label)).toContain('Language Course');
+
+    const hardSkillSummary = summarizeSectionItem(
+      'skills',
+      profile.skills[0] as unknown as Record<string, unknown>,
+      'en',
+    );
+    expect(hardSkillSummary.subtitle).toBe('');
+    expect(hardSkillSummary.badges[0]).toEqual({
+      label: 'Hard Skill',
+      tone: 'hard-skill',
+    });
+
+    const softSkillSummary = summarizeSectionItem(
+      'skills',
+      profile.skills[1] as unknown as Record<string, unknown>,
+      'en',
+    );
+    expect(softSkillSummary.badges[0]).toEqual({
+      label: 'Soft Skill',
+      tone: 'soft-skill',
+    });
+
+    const faSummary = summarizeSectionItem(
+      'focusAreas',
+      profile.focusAreas[0] as unknown as Record<string, unknown>,
+      'en',
+    );
+    expect(faSummary.iconName).toBe('cpu');
+    expect(faSummary.subtitle).toBe('');
 
     const skillMap = new Map([['skill-py', 'Python']]);
     expect(
@@ -211,7 +255,7 @@ describe('sectionMeta helpers', () => {
 });
 
 describe('CareerDatabaseView', () => {
-  it('loads Profile Core, saves updates, performs CRUD across sections, archives, and deploys', async () => {
+  it('locks Profile Core by default, supports rich editing, nested skill linking, language frameworks, icon picker, and CRUD', async () => {
     const user = userEvent.setup();
     const api = new StudioApiClient('http://127.0.0.1:8000');
     let currentProfile = makeSeedProfile();
@@ -259,7 +303,10 @@ describe('CareerDatabaseView', () => {
     const updateSpy = vi
       .spyOn(api, 'updateProfileSectionItem')
       .mockImplementation(async (section, itemId, payload) => {
-        const arr = currentProfile[section] as unknown as Record<string, unknown>[];
+        const arr = currentProfile[section] as unknown as Record<
+          string,
+          unknown
+        >[];
         const idx = arr.findIndex((it) => it._id === itemId);
         const updated = { _id: itemId, ...payload };
         if (idx >= 0) {
@@ -277,7 +324,10 @@ describe('CareerDatabaseView', () => {
     const deleteSpy = vi
       .spyOn(api, 'deleteProfileSectionItem')
       .mockImplementation(async (section, itemId) => {
-        const arr = currentProfile[section] as unknown as Record<string, unknown>[];
+        const arr = currentProfile[section] as unknown as Record<
+          string,
+          unknown
+        >[];
         currentProfile = {
           ...currentProfile,
           [section]: arr.filter((it) => it._id !== itemId),
@@ -331,86 +381,199 @@ describe('CareerDatabaseView', () => {
       />,
     );
 
-    // 1. Edit & save Profile Core (including locale switch to FR)
+    // 1. Profile Core starts locked, renders *bold* and **italic**, unlocks on Edit, Cancel re-locks, Save re-locks
+    const readOnlyCore = await screen.findByTestId('profile-core-readonly');
+    expect(readOnlyCore.querySelector('strong')?.textContent).toBe('Systems');
+    expect(readOnlyCore.querySelector('em')?.textContent).toBe('Quantitative');
+
+    await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
+    await screen.findByTestId('profile-core-editable');
+    await user.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    await screen.findByTestId('profile-core-readonly');
+
+    await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
     const nameInput = await screen.findByLabelText(/Full Name/i);
     await user.clear(nameInput);
     await user.type(nameInput, 'Ada Byron');
     await user.click(screen.getByRole('button', { name: 'fr' }));
     await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
     await screen.findByText(/Profile core saved to MongoDB/i);
+    await screen.findByTestId('profile-core-readonly');
     expect(updateCoreSpy).toHaveBeenCalledTimes(1);
 
-    // 2. Experiences: open Edit modal, add/edit/remove bullet, toggle linked skill, save
+    // 2. Experiences: formatted bold/italic, distinct Hard vs Soft skill colors, retractable Website settings,
+    //    and nested "+ New Skill" inside Edit modal auto-linking the newly created skill
     await user.click(screen.getByRole('button', { name: /Experiences/i }));
-    await screen.findByText('Software Engineer');
-    await user.click(screen.getByRole('button', { name: /Edit Software Engineer/i }));
+    const expCard = (await screen.findByText('Software Engineer')).closest(
+      'article',
+    )!;
+    expect(expCard.querySelector('strong')?.textContent).toBe('low-latency');
+    expect(expCard.querySelector('em')?.textContent).toBe('REST');
+    expect(within(expCard).getByText('Python').className).toContain(
+      'bg-accent/10',
+    );
+    expect(within(expCard).getByText('Communication').className).toContain(
+      'bg-surface-elevated',
+    );
+    // Website settings collapsed by default, expands on click
+    expect(
+      within(expCard).queryByText(/Website Visibility/i),
+    ).not.toBeInTheDocument();
+    await user.click(
+      within(expCard).getByRole('button', { name: /Website settings/i }),
+    );
+    expect(
+      within(expCard).getByText(/Website Visibility:/i),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /Edit Software Engineer/i }),
+    );
     await screen.findByTestId('section-item-modal');
     await user.click(screen.getByRole('button', { name: /Add bullet/i }));
-    const bullet2 = screen.getByRole('textbox', {
-      name: /Detailed Bullets bullet 2/i,
+    await user.click(
+      screen.getByLabelText(/Remove Detailed Bullets bullet 2/i),
+    );
+    // Open nested Add Skill modal from inside Experience modal
+    await user.click(screen.getByRole('button', { name: /New Skill/i }));
+    const modals = screen.getAllByTestId('section-item-modal');
+    expect(modals).toHaveLength(2);
+    const skillModal = modals[1];
+    await user.type(within(skillModal).getByLabelText(/Skill Name/i), 'Rust');
+    await user.click(
+      within(skillModal).getByRole('button', { name: /Create Entry/i }),
+    );
+    await waitFor(() => {
+      expect(screen.getAllByTestId('section-item-modal')).toHaveLength(1);
     });
-    fireEvent.change(bullet2, { target: { value: 'Reduced latency by 30%.' } });
-    await user.click(screen.getByLabelText(/Remove Detailed Bullets bullet 2/i));
-    await user.type(screen.getByLabelText(/Filter linked skills/i), 'C++');
-    await user.click(screen.getByRole('button', { name: 'C++' }));
+    expect(createSpy).toHaveBeenCalledWith('skills', expect.any(Object));
+    // Expand Website & Display Metadata (last section in modal)
+    await user.click(
+      screen.getByRole('button', { name: /Website & Display Metadata/i }),
+    );
     await user.click(screen.getByRole('button', { name: /Save Changes/i }));
     await screen.findByText(/Updated entry in experiences/i);
     expect(updateSpy).toHaveBeenCalledWith(
       'experiences',
       'exp-1',
-      expect.objectContaining({ techStackRefs: ['skill-py', 'skill-cpp'] }),
+      expect.objectContaining({
+        techStackRefs: ['skill-py', 'skill-comm', 'new-skills'],
+      }),
     );
 
-    // 3. Achievements: add new item with DateListEditor add/remove date
-    await user.click(screen.getByRole('button', { name: /Achievements/i }));
+    // 3. Languages: Native toggle disables dropdowns; unchecking lets user choose Framework -> Proficiency
+    await user.click(screen.getByRole('button', { name: /^Languages/i }));
+    await user.click(screen.getByRole('button', { name: /Add Language/i }));
+    const langModal = await screen.findByTestId('section-item-modal');
+    await user.type(within(langModal).getByLabelText(/^Language/i), 'Japanese');
+    const nativeBox = within(langModal).getByLabelText(/Native/i);
+    await user.click(nativeBox);
+    expect(
+      within(langModal).getByLabelText(/Framework \/ Standard/i),
+    ).toBeDisabled();
+    expect(
+      within(langModal).getByLabelText(/Proficiency Level/i),
+    ).toBeDisabled();
+    await user.click(nativeBox);
+    fireEvent.change(
+      within(langModal).getByLabelText(/Framework \/ Standard/i),
+      { target: { value: 'JLPT' } },
+    );
+    fireEvent.change(within(langModal).getByLabelText(/Proficiency Level/i), {
+      target: { value: 'N2' },
+    });
+    await user.click(
+      within(langModal).getByRole('button', { name: /Create Entry/i }),
+    );
+    await screen.findByText(/Added new entry to languages/i);
+    expect(createSpy).toHaveBeenCalledWith(
+      'languages',
+      expect.objectContaining({
+        frameworkOrStandard: 'JLPT',
+        level: expect.objectContaining({
+          en: 'Upper Intermediate – JLPT N2',
+        }),
+      }),
+    );
+
+    // 4. Focus Areas: Lucide icon displayed on card + searchable LucideIconPicker in modal
+    await user.click(screen.getByRole('button', { name: /^Focus Areas/i }));
+    expect(screen.getByTestId('focus-area-icon-fa-1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Add Focus Area/i }));
+    const faModal = await screen.findByTestId('section-item-modal');
+    await user.type(
+      within(faModal).getByLabelText(/Search Lucide icons/i),
+      'brain',
+    );
+    await user.click(within(faModal).getByRole('option', { name: 'brain' }));
+    await user.click(
+      within(faModal).getByRole('button', { name: /Create Entry/i }),
+    );
+    await screen.findByText(/Added new entry to focusAreas/i);
+    expect(createSpy).toHaveBeenCalledWith(
+      'focusAreas',
+      expect.objectContaining({ icon: 'brain' }),
+    );
+
+    // 5. Achievements: DateListEditor + create
+    await user.click(screen.getByRole('button', { name: /^Achievements/i }));
     await user.click(screen.getByRole('button', { name: /Add Achievement/i }));
     await user.type(screen.getByLabelText(/Add issue date/i), '2026-12');
     await user.click(screen.getByRole('button', { name: /Add Date/i }));
-    await user.click(screen.getByRole('button', { name: /Remove date 2026-12/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Remove date 2026-12/i }),
+    );
     await user.click(screen.getByRole('button', { name: /Create Entry/i }));
     await screen.findByText(/Added new entry to achievements/i);
-    expect(createSpy).toHaveBeenCalledWith('achievements', expect.any(Object));
 
-    // 4. Open Add modal for remaining sections to verify all 9 schemas render cleanly
-    for (const label of [
-      'Projects',
-      'Education',
-      'Skills',
-      'Languages',
-      'Focus Areas',
-      'Volunteering',
-      'Interests',
-    ]) {
-      await user.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
-      const addBtn = screen.getByRole('button', { name: /^Add /i });
-      await user.click(addBtn);
+    // 6. Verify remaining sections render Add modals cleanly (Projects, Education, Volunteering, Interests)
+    for (const label of ['Projects', 'Education', 'Volunteering', 'Interests']) {
+      await user.click(
+        screen.getByRole('button', { name: new RegExp(`^${label}`) }),
+      );
+      await user.click(screen.getByRole('button', { name: /^Add /i }));
       await screen.findByTestId('section-item-modal');
       await user.click(screen.getByRole('button', { name: /Close modal/i }));
     }
 
-    // 5. Skills: search & delete skill with dangling ref cleanup notice
+    // 7. Skills: NO standalone Add Skill button, shows Hard/Soft colors + linked count, Edit & Delete work
     await user.click(screen.getByRole('button', { name: /^Skills/i }));
+    expect(
+      screen.queryByRole('button', { name: /^Add Skill$/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Add skills via Experiences or Projects/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Hard Skill').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Soft Skill')).toBeInTheDocument();
+
     await user.type(screen.getByLabelText(/Search Skills/i), 'Python');
     await user.click(screen.getByRole('button', { name: /Delete Python/i }));
     await user.click(screen.getByRole('button', { name: /Confirm Delete/i }));
-    await screen.findByText(/Cleaned 2 dangling skill reference/i);
+    await screen.findByText(/Unlinked from 2 experience\/project record/i);
     expect(deleteSpy).toHaveBeenCalledWith('skills', 'skill-py');
 
-    // 6. Saved Documents Archive: open + delete resume record
+    // 8. Saved Documents Archive: open + delete resume record
     await user.click(screen.getByRole('button', { name: /Saved Documents/i }));
     await screen.findByText('Quant Analyst');
-    await user.click(screen.getByRole('button', { name: /Delete Quant Analyst/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Delete Quant Analyst/i }),
+    );
     await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
     await waitFor(() => {
       expect(delDocSpy).toHaveBeenCalledWith('resumes', 'res-1');
     });
 
-    // 7. Deploy pllima.com & Open Document Studio button
-    await user.click(screen.getByRole('button', { name: /Deploy pllima\.com/i }));
+    // 9. Deploy pllima.com & Open Document Studio button
+    await user.click(
+      screen.getByRole('button', { name: /Deploy pllima\.com/i }),
+    );
     await screen.findByText(/Triggered PLL-Portfolio rebuild/i);
     expect(deploySpy).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole('button', { name: /Open Document Studio/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Open Document Studio/i }),
+    );
     expect(onOpenStudio).toHaveBeenCalledTimes(1);
   });
 

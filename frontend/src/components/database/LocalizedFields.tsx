@@ -7,6 +7,8 @@ import {
   type ProfileLocale,
   type SkillItem,
 } from '../../api/profileTypes';
+import { isSoftSkillCategory } from '../../utils/careerRichText';
+import { RichTextEditor } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
 
 const LOCALE_LABELS: Record<ProfileLocale, string> = {
@@ -20,6 +22,8 @@ interface LocalizedStringInputProps {
   value: LocalizedString;
   onChange: (next: LocalizedString) => void;
   multiline?: boolean;
+  richText?: boolean;
+  disabled?: boolean;
   placeholder?: string;
   activeLocale: ProfileLocale;
 }
@@ -29,6 +33,8 @@ export function LocalizedStringInput({
   value,
   onChange,
   multiline = false,
+  richText = false,
+  disabled = false,
   placeholder,
   activeLocale,
 }: LocalizedStringInputProps) {
@@ -41,7 +47,7 @@ export function LocalizedStringInput({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-5 items-center justify-between gap-2">
         <label
           htmlFor={fieldId}
           className="cursor-text select-text text-xs font-medium text-text-secondary"
@@ -52,12 +58,20 @@ export function LocalizedStringInput({
           </span>
         </label>
         <div className="flex items-center gap-1">
+          {richText && !disabled && (
+            <span
+              title="Type *bold* or **italic**, or highlight text to format"
+              className="mr-0.5 hidden font-mono text-[9px] text-text-muted sm:inline"
+            >
+              *bold* • **italic**
+            </span>
+          )}
           {PROFILE_LOCALES.map((loc) => {
             const filled = Boolean(value[loc]?.trim());
             return (
               <span
                 key={loc}
-                className={`rounded px-1 py-0.2 font-mono text-[9px] ${
+                className={`cursor-text select-text rounded px-1 py-0.2 font-mono text-[9px] ${
                   filled
                     ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                     : 'bg-surface-elevated text-text-muted'
@@ -69,23 +83,35 @@ export function LocalizedStringInput({
           })}
         </div>
       </div>
-      {multiline ? (
+      {richText ? (
+        <RichTextEditor
+          id={fieldId}
+          ariaLabel={`${label} (${LOCALE_LABELS[activeLocale]})`}
+          value={current}
+          onChange={handleChange}
+          multiline={multiline}
+          disabled={disabled}
+          placeholder={placeholder}
+        />
+      ) : multiline ? (
         <textarea
           id={fieldId}
           rows={3}
+          disabled={disabled}
           value={current}
           onChange={(e) => handleChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none transition focus:border-accent"
+          className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none transition focus:border-accent disabled:opacity-60"
         />
       ) : (
         <input
           id={fieldId}
           type="text"
+          disabled={disabled}
           value={current}
           onChange={(e) => handleChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none transition focus:border-accent"
+          className="h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none transition focus:border-accent disabled:opacity-60"
         />
       )}
     </div>
@@ -105,7 +131,7 @@ export function LocalizedArrayEditor({
   value,
   onChange,
   activeLocale,
-  placeholder = 'Bullet point text...',
+  placeholder = 'Bullet point text (*bold*, **italic**)...',
 }: LocalizedArrayEditorProps) {
   const bullets = value[activeLocale] ?? [];
 
@@ -128,7 +154,7 @@ export function LocalizedArrayEditor({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-5 items-center justify-between gap-2">
         <span className="cursor-text select-text text-xs font-medium text-text-secondary">
           {label}{' '}
           <span className="font-mono text-[10px] text-text-muted">
@@ -151,15 +177,19 @@ export function LocalizedArrayEditor({
       ) : (
         <div className="space-y-1.5">
           {bullets.map((line, idx) => (
-            <div key={`${activeLocale}-${idx}`} className="flex items-start gap-1.5">
-              <textarea
-                rows={2}
-                aria-label={`${label} bullet ${idx + 1} (${LOCALE_LABELS[activeLocale]})`}
-                value={line}
-                onChange={(e) => updateBullet(idx, e.target.value)}
-                placeholder={placeholder}
-                className="flex-1 rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none transition focus:border-accent"
-              />
+            <div
+              key={`${activeLocale}-${idx}`}
+              className="flex items-start gap-1.5"
+            >
+              <div className="min-w-0 flex-1">
+                <RichTextEditor
+                  ariaLabel={`${label} bullet ${idx + 1} (${LOCALE_LABELS[activeLocale]})`}
+                  value={line}
+                  onChange={(nextText) => updateBullet(idx, nextText)}
+                  placeholder={placeholder}
+                  minHeightClass="min-h-[46px]"
+                />
+              </div>
               <button
                 type="button"
                 aria-label={`Remove ${label} bullet ${idx + 1}`}
@@ -181,6 +211,7 @@ interface SkillRefPickerProps {
   selectedIds: string[];
   onChange: (next: string[]) => void;
   activeLocale: ProfileLocale;
+  onCreateNewSkill?: () => void;
 }
 
 export function SkillRefPicker({
@@ -188,6 +219,7 @@ export function SkillRefPicker({
   selectedIds,
   onChange,
   activeLocale,
+  onCreateNewSkill,
 }: SkillRefPickerProps) {
   const [filter, setFilter] = useState('');
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -217,42 +249,58 @@ export function SkillRefPicker({
 
   return (
     <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-base p-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="cursor-text select-text text-xs font-medium text-text-secondary">
           Linked Tech Stack Skills ({selectedIds.length} selected)
         </span>
-        <div className="relative w-44">
-          <Search className="pointer-events-none absolute top-1.5 left-2 h-3.5 w-3.5 text-text-muted" />
-          <input
-            type="search"
-            aria-label="Filter linked skills"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter skills..."
-            className="w-full rounded-md border border-border-subtle bg-surface-panel py-1 pr-2 pl-7 text-[11px] text-text-primary outline-none focus:border-accent"
-          />
+        <div className="flex items-center gap-1.5">
+          <div className="relative w-40">
+            <Search className="pointer-events-none absolute top-1.5 left-2 h-3.5 w-3.5 text-text-muted" />
+            <input
+              type="search"
+              aria-label="Filter linked skills"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Filter skills..."
+              className="h-7 w-full rounded-md border border-border-subtle bg-surface-panel pr-2 pl-7 text-[11px] text-text-primary outline-none focus:border-accent"
+            />
+          </div>
+          {onCreateNewSkill && (
+            <button
+              type="button"
+              onClick={onCreateNewSkill}
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-accent/40 bg-accent/10 px-2 text-[11px] font-semibold text-accent transition hover:bg-accent hover:text-white"
+            >
+              <Plus className="h-3 w-3" />
+              New Skill
+            </button>
+          )}
         </div>
       </div>
       {skills.length === 0 ? (
         <p className="text-[11px] text-text-muted">
-          Add entries in the Skills section first to link them here.
+          No skills yet. Click &ldquo;New Skill&rdquo; above to create and link one.
         </p>
       ) : (
         <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pt-0.5">
           {filteredSkills.map((skill) => {
             const checked = selectedSet.has(skill._id);
+            const isSoft = isSoftSkillCategory(skill.category);
             const label = pickLocalized(skill.name, activeLocale) || skill._id;
+            const styleClass = checked
+              ? isSoft
+                ? 'border-text-primary bg-text-primary text-surface-base'
+                : 'border-accent bg-accent text-white'
+              : isSoft
+                ? 'border-border-subtle bg-surface-elevated text-text-secondary hover:border-text-secondary hover:text-text-primary'
+                : 'border-accent/25 bg-accent/5 text-accent hover:border-accent/60 hover:bg-accent/15';
             return (
               <button
                 key={skill._id}
                 type="button"
                 aria-pressed={checked}
                 onClick={() => toggleSkill(skill._id)}
-                className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${
-                  checked
-                    ? 'border-accent bg-accent text-white'
-                    : 'border-border-subtle bg-surface-panel text-text-secondary hover:border-accent/60 hover:text-text-primary'
-                }`}
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${styleClass}`}
               >
                 {label}
               </button>
@@ -292,14 +340,14 @@ export function DateListEditor({ dates, onChange }: DateListEditorProps) {
         {dates.map((ym) => (
           <span
             key={ym}
-            className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-primary"
+            className="cursor-text select-text inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-primary"
           >
             {ym}
             <button
               type="button"
               aria-label={`Remove date ${ym}`}
               onClick={() => onChange(dates.filter((d) => d !== ym))}
-              className="text-text-muted hover:text-red-500"
+              className="cursor-pointer text-text-muted hover:text-red-500"
             >
               ×
             </button>
@@ -313,12 +361,12 @@ export function DateListEditor({ dates, onChange }: DateListEditorProps) {
           value={draftDate}
           onChange={(e) => setDraftDate(e.target.value)}
           placeholder="2026-06"
-          className="w-36 rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1 font-mono text-xs text-text-primary outline-none focus:border-accent"
+          className="h-8 w-36 rounded-lg border border-border-subtle bg-surface-base px-2.5 font-mono text-xs text-text-primary outline-none focus:border-accent"
         />
         <button
           type="button"
           onClick={handleAdd}
-          className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs font-medium text-text-primary hover:border-accent hover:text-accent"
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 text-xs font-medium text-text-primary hover:border-accent hover:text-accent"
         >
           <Plus className="h-3.5 w-3.5" />
           Add Date

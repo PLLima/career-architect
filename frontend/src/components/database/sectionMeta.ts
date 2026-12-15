@@ -11,6 +11,10 @@ import type {
   SkillItem,
   VolunteeringItem,
 } from '../../api/profileTypes';
+import {
+  formatEnumLabel,
+  isSoftSkillCategory,
+} from '../../utils/careerRichText';
 
 export type DatabaseNavKey = 'core' | ProfileSectionName | 'documents';
 
@@ -26,49 +30,57 @@ export const PROFILE_SECTIONS: SectionConfig[] = [
     key: 'experiences',
     label: 'Experiences',
     singular: 'Experience',
-    description: 'Work history, internships, tutoring roles, and linked technical skills.',
+    description:
+      'Work history, internships, tutoring roles, and linked technical skills.',
   },
   {
     key: 'projects',
     label: 'Projects',
     singular: 'Project',
-    description: 'Engineering projects, hackathon builds, priority scores, and tech stack links.',
+    description:
+      'Engineering projects, hackathon builds, priority scores, and tech stack links.',
   },
   {
     key: 'education',
     label: 'Education',
     singular: 'Education Entry',
-    description: 'Degrees, coursework timelines, academic highlights, and resume summaries.',
+    description:
+      'Degrees, coursework timelines, academic highlights, and resume summaries.',
   },
   {
     key: 'skills',
     label: 'Skills',
     singular: 'Skill',
-    description: 'Hard and soft skills referenced by experiences and projects.',
+    description:
+      'Hard and soft skills referenced by experiences and projects. Create new skills inside an Experience or Project to keep links intact.',
   },
   {
     key: 'languages',
     label: 'Languages',
     singular: 'Language',
-    description: 'Spoken languages, proficiency levels, and certification frameworks (e.g., CEFR).',
+    description:
+      'Spoken languages, proficiency levels, and certification frameworks (e.g., CEFR).',
   },
   {
     key: 'focusAreas',
     label: 'Focus Areas',
     singular: 'Focus Area',
-    description: 'Portfolio specialty pillars displayed on pllima.com with Lucide icons.',
+    description:
+      'Portfolio specialty pillars displayed on pllima.com with Lucide icons.',
   },
   {
     key: 'volunteering',
     label: 'Volunteering',
     singular: 'Volunteering Entry',
-    description: 'Civic outreach, student associations, and community leadership roles.',
+    description:
+      'Civic outreach, student associations, and community leadership roles.',
   },
   {
     key: 'achievements',
     label: 'Achievements',
     singular: 'Achievement',
-    description: 'Hackathon awards, scholarships, olympiads, and multi-year recognitions.',
+    description:
+      'Hackathon awards, scholarships, olympiads, and multi-year recognitions.',
   },
   {
     key: 'interests',
@@ -114,14 +126,14 @@ export function createEmptySectionItem(
   switch (section) {
     case 'focusAreas':
       return {
-        icon: 'Code',
+        icon: 'code',
         title: emptyLocalizedString(),
         description: emptyLocalizedString(),
         metadata: { displayOrder: 0, isActive: true },
       };
     case 'skills':
       return {
-        category: 'Hard Skill',
+        category: 'hard_skill',
         subCategory: 'Languages',
         name: emptyLocalizedString(),
         proficiencyLevel: 4,
@@ -130,7 +142,11 @@ export function createEmptySectionItem(
     case 'languages':
       return {
         language: emptyLocalizedString(),
-        level: emptyLocalizedString(),
+        level: {
+          en: 'Fluent – C1',
+          fr: 'Courant – C1',
+          'pt-br': 'Fluente – C1',
+        },
         frameworkOrStandard: 'CEFR',
         metadata: { displayOrder: 0 },
       };
@@ -150,7 +166,7 @@ export function createEmptySectionItem(
       return {
         institutionUrl: '',
         timeline: { startDate: ym, courseworkEndDate: null, endDate: null },
-        metadata: { ongoing: true, showOnWebsite: true, type: 'Degree' },
+        metadata: { ongoing: true, showOnWebsite: true, type: 'degree' },
         degree: emptyLocalizedString(),
         institution: emptyLocalizedString(),
         country: emptyLocalizedString(),
@@ -203,14 +219,26 @@ export function createEmptySectionItem(
   }
 }
 
+export interface CardBadge {
+  label: string;
+  tone?: 'default' | 'hard-skill' | 'soft-skill';
+}
+
+export interface WebsiteMetadataEntry {
+  label: string;
+  value: string;
+}
+
 export interface ItemCardSummary {
   title: string;
   subtitle: string;
   period: string;
   description: string;
-  badges: string[];
+  badges: CardBadge[];
   techStackRefs: string[];
   linkUrl: string;
+  iconName?: string;
+  websiteSettings: WebsiteMetadataEntry[];
 }
 
 function formatPeriod(start?: string, end?: string | null): string {
@@ -223,6 +251,10 @@ function formatPeriod(start?: string, end?: string | null): string {
   return `${start || '?'} – ${end || 'Present'}`;
 }
 
+function yesNo(value: boolean | undefined): string {
+  return value ? 'Visible' : 'Hidden';
+}
+
 export function summarizeSectionItem(
   section: ProfileSectionName,
   rawItem: Record<string, unknown>,
@@ -233,26 +265,45 @@ export function summarizeSectionItem(
       const it = rawItem as unknown as ExperienceItem;
       return {
         title: pickLocalized(it.title, locale) || 'Untitled Role',
-        subtitle: [pickLocalized(it.company, locale), pickLocalized(it.location, locale)]
+        subtitle: [
+          pickLocalized(it.company, locale),
+          pickLocalized(it.location, locale),
+        ]
           .filter(Boolean)
           .join(' • '),
         period: formatPeriod(it.timeline?.startDate, it.timeline?.endDate),
         description: pickLocalized(it.briefDescription, locale),
-        badges: [it.metadata?.showOnWebsite ? 'Website' : 'Hidden'],
+        badges: [],
         techStackRefs: it.techStackRefs ?? [],
         linkUrl: it.companyUrl || '',
+        websiteSettings: [
+          {
+            label: 'Website Visibility',
+            value: yesNo(it.metadata?.showOnWebsite),
+          },
+        ],
       };
     }
     case 'projects': {
       const it = rawItem as unknown as ProjectItem;
       return {
         title: pickLocalized(it.name, locale) || 'Untitled Project',
-        subtitle: `Priority ${it.metadata?.priorityScore ?? 0}`,
+        subtitle: '',
         period: formatPeriod(it.timeline?.startDate, it.timeline?.endDate),
         description: pickLocalized(it.briefDescription, locale),
-        badges: [it.metadata?.showOnWebsite ? 'Website' : 'Hidden'],
+        badges: [],
         techStackRefs: it.techStackRefs ?? [],
         linkUrl: it.url || '',
+        websiteSettings: [
+          {
+            label: 'Website Visibility',
+            value: yesNo(it.metadata?.showOnWebsite),
+          },
+          {
+            label: 'Priority Score',
+            value: String(it.metadata?.priorityScore ?? 0),
+          },
+        ],
       };
     }
     case 'education': {
@@ -260,37 +311,64 @@ export function summarizeSectionItem(
       const cw = it.timeline?.courseworkEndDate
         ? ` (CW ${it.timeline.courseworkEndDate})`
         : '';
+      const badges: CardBadge[] = [
+        { label: it.metadata?.ongoing ? 'Ongoing' : 'Completed' },
+      ];
+      if (it.metadata?.type) {
+        badges.push({ label: formatEnumLabel(it.metadata.type) });
+      }
       return {
         title: pickLocalized(it.institution, locale) || 'Untitled Institution',
-        subtitle: [pickLocalized(it.degree, locale), pickLocalized(it.country, locale)]
+        subtitle: [
+          pickLocalized(it.degree, locale),
+          pickLocalized(it.country, locale),
+        ]
           .filter(Boolean)
           .join(' • '),
         period: `${formatPeriod(it.timeline?.startDate, it.timeline?.endDate)}${cw}`,
         description:
           pickLocalized(it.resumeDescription, locale) ||
           pickLocalized(it.briefDescription, locale),
-        badges: [
-          it.metadata?.ongoing ? 'Ongoing' : 'Completed',
-          it.metadata?.showOnWebsite ? 'Website' : 'Hidden',
-          ...(it.metadata?.type ? [it.metadata.type] : []),
-        ],
+        badges,
         techStackRefs: [],
         linkUrl: it.institutionUrl || '',
+        websiteSettings: [
+          {
+            label: 'Website Visibility',
+            value: yesNo(it.metadata?.showOnWebsite),
+          },
+        ],
       };
     }
     case 'skills': {
       const it = rawItem as unknown as SkillItem;
+      const isSoft = isSoftSkillCategory(it.category);
+      const badges: CardBadge[] = [
+        {
+          label: formatEnumLabel(it.category),
+          tone: isSoft ? 'soft-skill' : 'hard-skill',
+        },
+      ];
+      if (it.subCategory?.trim()) {
+        badges.push({ label: it.subCategory.trim() });
+      }
+      if (it.proficiencyLevel) {
+        badges.push({ label: `Level ${it.proficiencyLevel}/5` });
+      }
       return {
         title: pickLocalized(it.name, locale) || 'Untitled Skill',
-        subtitle: `${it.category} • ${it.subCategory}`,
-        period: `Order #${it.metadata?.displayOrder ?? 0}`,
+        subtitle: '',
+        period: '',
         description: '',
-        badges: [
-          it.subCategory,
-          ...(it.proficiencyLevel ? [`Level ${it.proficiencyLevel}/5`] : []),
-        ],
+        badges,
         techStackRefs: [],
         linkUrl: '',
+        websiteSettings: [
+          {
+            label: 'Display Order',
+            value: `#${it.metadata?.displayOrder ?? 0}`,
+          },
+        ],
       };
     }
     case 'languages': {
@@ -298,23 +376,46 @@ export function summarizeSectionItem(
       return {
         title: pickLocalized(it.language, locale) || 'Untitled Language',
         subtitle: pickLocalized(it.level, locale),
-        period: `Order #${it.metadata?.displayOrder ?? 0}`,
+        period: '',
         description: '',
-        badges: it.frameworkOrStandard ? [it.frameworkOrStandard] : [],
+        badges: it.frameworkOrStandard
+          ? [{ label: it.frameworkOrStandard }]
+          : [],
         techStackRefs: [],
         linkUrl: '',
+        websiteSettings: [
+          {
+            label: 'Display Order',
+            value: `#${it.metadata?.displayOrder ?? 0}`,
+          },
+        ],
       };
     }
     case 'focusAreas': {
       const it = rawItem as unknown as FocusAreaItem;
       return {
         title: pickLocalized(it.title, locale) || 'Untitled Focus Area',
-        subtitle: `Icon: ${it.icon}`,
-        period: `Order #${it.metadata?.displayOrder ?? 0}`,
+        subtitle: '',
+        period: '',
         description: pickLocalized(it.description, locale),
-        badges: [it.metadata?.isActive ? 'Active' : 'Inactive'],
+        badges: [],
         techStackRefs: [],
         linkUrl: '',
+        iconName: it.icon || 'code',
+        websiteSettings: [
+          {
+            label: 'Active on Website',
+            value: it.metadata?.isActive ? 'Active' : 'Inactive',
+          },
+          {
+            label: 'Display Order',
+            value: `#${it.metadata?.displayOrder ?? 0}`,
+          },
+          {
+            label: 'Lucide Icon',
+            value: it.icon || 'code',
+          },
+        ],
       };
     }
     case 'volunteering': {
@@ -329,13 +430,34 @@ export function summarizeSectionItem(
           .join(' • '),
         period: formatPeriod(it.timeline?.startDate, it.timeline?.endDate),
         description: pickLocalized(it.briefDescription, locale),
-        badges: [it.metadata?.showOnWebsite ? 'Website' : 'Hidden'],
+        badges: [],
         techStackRefs: [],
         linkUrl: it.organizationUrl || '',
+        websiteSettings: [
+          {
+            label: 'Website Visibility',
+            value: yesNo(it.metadata?.showOnWebsite),
+          },
+        ],
       };
     }
     case 'achievements': {
       const it = rawItem as unknown as AchievementItem;
+      const eventTypeLabel = pickLocalized(it.eventType, locale);
+      const displayTitle = pickLocalized(it.metadata?.displayTitle, locale);
+      const linkText = pickLocalized(it.metadata?.linkText, locale);
+      const websiteSettings: WebsiteMetadataEntry[] = [
+        {
+          label: 'Website Visibility',
+          value: yesNo(it.metadata?.showOnWebsite),
+        },
+      ];
+      if (displayTitle) {
+        websiteSettings.push({ label: 'Display Title', value: displayTitle });
+      }
+      if (linkText) {
+        websiteSettings.push({ label: 'Link Text', value: linkText });
+      }
       return {
         title: pickLocalized(it.event, locale) || 'Untitled Achievement',
         subtitle: [
@@ -345,27 +467,35 @@ export function summarizeSectionItem(
           .filter(Boolean)
           .join(' • '),
         period: (it.dateIssued ?? []).join(', '),
-        description: pickLocalized(it.metadata?.displayTitle, locale),
-        badges: [
-          ...(pickLocalized(it.eventType, locale)
-            ? [pickLocalized(it.eventType, locale)]
-            : []),
-          it.metadata?.showOnWebsite ? 'Website' : 'Hidden',
-        ],
+        description: '',
+        badges: eventTypeLabel
+          ? [{ label: formatEnumLabel(eventTypeLabel) }]
+          : [],
         techStackRefs: [],
         linkUrl: it.link || '',
+        websiteSettings,
       };
     }
     case 'interests': {
       const it = rawItem as unknown as InterestItem;
       return {
         title: pickLocalized(it.title, locale) || 'Untitled Interest',
-        subtitle: `Order #${it.metadata?.displayOrder ?? 0}`,
+        subtitle: '',
         period: '',
         description: pickLocalized(it.description, locale),
-        badges: [it.metadata?.showOnWebsite ? 'Website' : 'Hidden'],
+        badges: [],
         techStackRefs: [],
         linkUrl: '',
+        websiteSettings: [
+          {
+            label: 'Website Visibility',
+            value: yesNo(it.metadata?.showOnWebsite),
+          },
+          {
+            label: 'Display Order',
+            value: `#${it.metadata?.displayOrder ?? 0}`,
+          },
+        ],
       };
     }
   }

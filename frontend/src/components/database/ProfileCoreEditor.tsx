@@ -1,4 +1,4 @@
-import { Save } from 'lucide-react';
+import { ExternalLink, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   PROFILE_LOCALES,
@@ -6,15 +6,23 @@ import {
   type ProfessionalProfile,
   type ProfileLocale,
 } from '../../api/profileTypes';
+import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
 import { LocalizedStringInput } from './LocalizedFields';
+import { FormattedCareerText } from './RichTextEditor';
+import { pickLocalized } from './sectionMeta';
 
 interface ProfileCoreEditorProps {
   profile: ProfessionalProfile;
   saving: boolean;
-  onSave: (payload: ProfessionalCoreUpdateRequest) => Promise<void>;
+  onSave: (payload: ProfessionalCoreUpdateRequest) => Promise<boolean>;
 }
 
-function buildCoreDraft(profile: ProfessionalProfile): ProfessionalCoreUpdateRequest {
+const INPUT_CLASS =
+  'h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none focus:border-accent';
+
+function buildCoreDraft(
+  profile: ProfessionalProfile,
+): ProfessionalCoreUpdateRequest {
   return {
     name: profile.name ?? '',
     contact: {
@@ -38,6 +46,57 @@ function buildCoreDraft(profile: ProfessionalProfile): ProfessionalCoreUpdateReq
   };
 }
 
+function normalizeDisplayHref(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return '';
+  }
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+function ReadOnlyField({
+  label,
+  value,
+  isLink = false,
+}: {
+  label: string;
+  value: string;
+  isLink?: boolean;
+}) {
+  const display = value.trim();
+  const href = isLink ? normalizeDisplayHref(display) : '';
+  return (
+    <div className="space-y-0.5">
+      <span className="block text-[11px] font-medium text-text-muted">
+        {label}
+      </span>
+      {display ? (
+        isLink ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => {
+              e.preventDefault();
+              void openViaTauriIfAvailable(href);
+            }}
+            className="inline-flex max-w-full items-center gap-1 truncate text-xs font-medium text-accent hover:underline"
+          >
+            <span className="truncate">{display}</span>
+            <ExternalLink className="h-3 w-3 shrink-0" />
+          </a>
+        ) : (
+          <p className="cursor-text select-text break-words text-xs text-text-primary">
+            {display}
+          </p>
+        )
+      ) : (
+        <p className="text-xs italic text-text-muted/70">Not set</p>
+      )}
+    </div>
+  );
+}
+
 export function ProfileCoreEditor({
   profile,
   saving,
@@ -47,6 +106,7 @@ export function ProfileCoreEditor({
     buildCoreDraft(profile),
   );
   const [activeLocale, setActiveLocale] = useState<ProfileLocale>('en');
+  const [isEditing, setIsEditing] = useState(false);
 
   useEffect(() => {
     setDraft(buildCoreDraft(profile));
@@ -54,20 +114,45 @@ export function ProfileCoreEditor({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onSave(draft);
+    const ok = await onSave(draft);
+    if (ok) {
+      setIsEditing(false);
+    }
   };
+
+  const handleCancel = () => {
+    setDraft(buildCoreDraft(profile));
+    setIsEditing(false);
+  };
+
+  const pageCapLabel =
+    profile.metadata?.resumeMaxPages === 1
+      ? '1 page'
+      : profile.metadata?.resumeMaxPages === 2
+        ? '2 pages'
+        : 'Auto (based on YoE)';
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
         <div>
-          <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
-            Profile Core &amp; Identity
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
+              Profile Core &amp; Identity
+            </h2>
+            {!isEditing && (
+              <span className="cursor-text select-text inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-muted">
+                <Lock className="h-2.5 w-2.5" />
+                Locked
+              </span>
+            )}
+          </div>
           <p className="cursor-text select-text text-xs text-text-muted">
-            Top-level MongoDB fields: name, contact (5), location (3), metadata, and i18n_strings.
+            Top-level MongoDB fields: name, contact (5), location (3), metadata,
+            and i18n_strings.
           </p>
         </div>
+
         <div className="flex items-center gap-2">
           <div
             role="group"
@@ -90,260 +175,370 @@ export function ProfileCoreEditor({
               </button>
             ))}
           </div>
-          <button
-            type="submit"
-            disabled={saving || !draft.name.trim() || !draft.contact.email.trim()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-accent-hover disabled:opacity-50"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saving ? 'Saving...' : 'Save Core Profile'}
-          </button>
+
+          {!isEditing ? (
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-text-primary transition hover:border-accent hover:text-accent"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Profile Core
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleCancel}
+                className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
+              >
+                <X className="h-3.5 w-3.5" />
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  saving || !draft.name.trim() || !draft.contact.email.trim()
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-accent-hover disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {saving ? 'Saving...' : 'Save Core Profile'}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
-          <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Identity &amp; Contact
-          </h3>
-          <div className="space-y-1">
-            <label
-              htmlFor="core-name"
-              className="text-xs font-medium text-text-secondary"
-            >
-              Full Name *
-            </label>
-            <input
-              id="core-name"
-              type="text"
-              required
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-              className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+      {!isEditing ? (
+        <div
+          data-testid="profile-core-readonly"
+          className="grid grid-cols-1 gap-4 md:grid-cols-2"
+        >
+          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+            <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Identity &amp; Contact
+            </h3>
+            <ReadOnlyField label="Full Name" value={profile.name ?? ''} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <ReadOnlyField
+                label="Email"
+                value={profile.contact?.email ?? ''}
+              />
+              <ReadOnlyField
+                label="Phone"
+                value={profile.contact?.phone ?? ''}
+              />
+            </div>
+            <ReadOnlyField
+              label="Website"
+              value={profile.contact?.website ?? ''}
+              isLink
             />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label
-                htmlFor="core-email"
-                className="text-xs font-medium text-text-secondary"
-              >
-                Email *
-              </label>
-              <input
-                id="core-email"
-                type="email"
-                required
-                value={draft.contact.email}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    contact: { ...draft.contact, email: e.target.value },
-                  })
-                }
-                className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <ReadOnlyField
+                label="LinkedIn"
+                value={profile.contact?.linkedin ?? ''}
+                isLink
               />
-            </div>
-            <div className="space-y-1">
-              <label
-                htmlFor="core-phone"
-                className="text-xs font-medium text-text-secondary"
-              >
-                Phone (Optional)
-              </label>
-              <input
-                id="core-phone"
-                type="text"
-                value={draft.contact.phone ?? ''}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    contact: { ...draft.contact, phone: e.target.value },
-                  })
-                }
-                className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+              <ReadOnlyField
+                label="GitHub"
+                value={profile.contact?.github ?? ''}
+                isLink
               />
             </div>
           </div>
-          <div className="space-y-1">
-            <label
-              htmlFor="core-website"
-              className="text-xs font-medium text-text-secondary"
-            >
-              Website
-            </label>
-            <input
-              id="core-website"
-              type="url"
-              value={draft.contact.website}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  contact: { ...draft.contact, website: e.target.value },
-                })
-              }
-              className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+
+          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+            <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Localized Bio, Location &amp; Metadata
+            </h3>
+            <ReadOnlyField
+              label={`Location (${activeLocale.toUpperCase()})`}
+              value={pickLocalized(profile.location, activeLocale)}
             />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label
-                htmlFor="core-linkedin"
-                className="text-xs font-medium text-text-secondary"
-              >
-                LinkedIn URL
-              </label>
-              <input
-                id="core-linkedin"
-                type="url"
-                value={draft.contact.linkedin}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    contact: { ...draft.contact, linkedin: e.target.value },
-                  })
-                }
-                className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+            <ReadOnlyField
+              label={`Tagline (${activeLocale.toUpperCase()})`}
+              value={pickLocalized(profile.i18n_strings?.tagline, activeLocale)}
+            />
+            <div className="space-y-0.5">
+              <span className="block text-[11px] font-medium text-text-muted">
+                About / Summary Seed ({activeLocale.toUpperCase()})
+              </span>
+              <p className="cursor-text select-text text-xs leading-relaxed text-text-secondary">
+                <FormattedCareerText
+                  text={pickLocalized(profile.i18n_strings?.about, activeLocale)}
+                />
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 border-t border-border-subtle pt-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <ReadOnlyField
+                  label="Profile Picture Path"
+                  value={profile.metadata?.profilePicturePath ?? ''}
+                />
+              </div>
+              <ReadOnlyField
+                label="Default Lang"
+                value={(profile.metadata?.defaultLanguage ?? 'en').toUpperCase()}
               />
             </div>
-            <div className="space-y-1">
-              <label
-                htmlFor="core-github"
-                className="text-xs font-medium text-text-secondary"
-              >
-                GitHub URL
-              </label>
-              <input
-                id="core-github"
-                type="url"
-                value={draft.contact.github}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    contact: { ...draft.contact, github: e.target.value },
-                  })
-                }
-                className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
-              />
-            </div>
+            <ReadOnlyField
+              label="Targeted Resume Page Cap Override"
+              value={pageCapLabel}
+            />
           </div>
         </div>
-
-        <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
-          <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Localized Bio, Location &amp; Metadata
-          </h3>
-          <LocalizedStringInput
-            label="Location"
-            value={draft.location}
-            activeLocale={activeLocale}
-            onChange={(location) => setDraft({ ...draft, location })}
-            placeholder="Paris Area, France"
-          />
-          <LocalizedStringInput
-            label="Tagline"
-            value={draft.i18n_strings.tagline}
-            activeLocale={activeLocale}
-            onChange={(tagline) =>
-              setDraft({
-                ...draft,
-                i18n_strings: { ...draft.i18n_strings, tagline },
-              })
-            }
-          />
-          <LocalizedStringInput
-            label="About / Summary Seed"
-            value={draft.i18n_strings.about}
-            activeLocale={activeLocale}
-            multiline
-            onChange={(about) =>
-              setDraft({
-                ...draft,
-                i18n_strings: { ...draft.i18n_strings, about },
-              })
-            }
-          />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="space-y-1 sm:col-span-2">
+      ) : (
+        <div
+          data-testid="profile-core-editable"
+          className="grid grid-cols-1 gap-4 md:grid-cols-2"
+        >
+          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+            <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Identity &amp; Contact
+            </h3>
+            <div className="space-y-1">
               <label
-                htmlFor="core-photo"
-                className="text-xs font-medium text-text-secondary"
+                htmlFor="core-name"
+                className="block leading-5 text-xs font-medium text-text-secondary"
               >
-                Profile Picture Path
+                Full Name *
               </label>
               <input
-                id="core-photo"
+                id="core-name"
                 type="text"
-                value={draft.metadata.profilePicturePath}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    metadata: {
-                      ...draft.metadata,
-                      profilePicturePath: e.target.value,
-                    },
-                  })
-                }
-                className="w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                required
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                className={INPUT_CLASS}
               />
+            </div>
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label
+                  htmlFor="core-email"
+                  className="block leading-5 text-xs font-medium text-text-secondary"
+                >
+                  Email *
+                </label>
+                <input
+                  id="core-email"
+                  type="email"
+                  required
+                  value={draft.contact.email}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      contact: { ...draft.contact, email: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="core-phone"
+                  className="block leading-5 text-xs font-medium text-text-secondary"
+                >
+                  Phone (Optional)
+                </label>
+                <input
+                  id="core-phone"
+                  type="text"
+                  value={draft.contact.phone ?? ''}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      contact: { ...draft.contact, phone: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
             </div>
             <div className="space-y-1">
               <label
-                htmlFor="core-default-lang"
-                className="text-xs font-medium text-text-secondary"
+                htmlFor="core-website"
+                className="block leading-5 text-xs font-medium text-text-secondary"
               >
-                Default Lang
+                Website
+              </label>
+              <input
+                id="core-website"
+                type="text"
+                value={draft.contact.website}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    contact: { ...draft.contact, website: e.target.value },
+                  })
+                }
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label
+                  htmlFor="core-linkedin"
+                  className="block leading-5 text-xs font-medium text-text-secondary"
+                >
+                  LinkedIn URL
+                </label>
+                <input
+                  id="core-linkedin"
+                  type="text"
+                  value={draft.contact.linkedin}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      contact: { ...draft.contact, linkedin: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="core-github"
+                  className="block leading-5 text-xs font-medium text-text-secondary"
+                >
+                  GitHub URL
+                </label>
+                <input
+                  id="core-github"
+                  type="text"
+                  value={draft.contact.github}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      contact: { ...draft.contact, github: e.target.value },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+            <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Localized Bio, Location &amp; Metadata
+            </h3>
+            <LocalizedStringInput
+              label="Location"
+              value={draft.location}
+              activeLocale={activeLocale}
+              onChange={(location) => setDraft({ ...draft, location })}
+              placeholder="Paris Area, France"
+            />
+            <LocalizedStringInput
+              label="Tagline"
+              value={draft.i18n_strings.tagline}
+              activeLocale={activeLocale}
+              onChange={(tagline) =>
+                setDraft({
+                  ...draft,
+                  i18n_strings: { ...draft.i18n_strings, tagline },
+                })
+              }
+            />
+            <LocalizedStringInput
+              label="About / Summary Seed"
+              value={draft.i18n_strings.about}
+              activeLocale={activeLocale}
+              multiline
+              richText
+              onChange={(about) =>
+                setDraft({
+                  ...draft,
+                  i18n_strings: { ...draft.i18n_strings, about },
+                })
+              }
+            />
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+              <div className="space-y-1 sm:col-span-2">
+                <label
+                  htmlFor="core-photo"
+                  className="block leading-5 text-xs font-medium text-text-secondary"
+                >
+                  Profile Picture Path
+                </label>
+                <input
+                  id="core-photo"
+                  type="text"
+                  value={draft.metadata.profilePicturePath}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      metadata: {
+                        ...draft.metadata,
+                        profilePicturePath: e.target.value,
+                      },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="core-default-lang"
+                  className="block leading-5 text-xs font-medium text-text-secondary"
+                >
+                  Default Lang
+                </label>
+                <select
+                  id="core-default-lang"
+                  value={draft.metadata.defaultLanguage}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      metadata: {
+                        ...draft.metadata,
+                        defaultLanguage: e.target.value,
+                      },
+                    })
+                  }
+                  className={INPUT_CLASS}
+                >
+                  <option value="en">EN</option>
+                  <option value="fr">FR</option>
+                  <option value="pt-br">PT-BR</option>
+                </select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor="core-max-pages"
+                className="block leading-5 text-xs font-medium text-text-secondary"
+              >
+                Targeted Resume Page Cap Override
               </label>
               <select
-                id="core-default-lang"
-                value={draft.metadata.defaultLanguage}
+                id="core-max-pages"
+                value={draft.metadata.resumeMaxPages ?? ''}
                 onChange={(e) =>
                   setDraft({
                     ...draft,
                     metadata: {
                       ...draft.metadata,
-                      defaultLanguage: e.target.value,
+                      resumeMaxPages: e.target.value
+                        ? Number(e.target.value)
+                        : null,
                     },
                   })
                 }
-                className="w-full rounded-lg border border-border-subtle bg-surface-base px-2 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                className={`${INPUT_CLASS} sm:w-56`}
               >
-                <option value="en">EN</option>
-                <option value="fr">FR</option>
-                <option value="pt-br">PT-BR</option>
+                <option value="">Auto (based on YoE)</option>
+                <option value="1">1 page</option>
+                <option value="2">2 pages</option>
               </select>
             </div>
           </div>
-          <div className="space-y-1">
-            <label
-              htmlFor="core-max-pages"
-              className="text-xs font-medium text-text-secondary"
-            >
-              Targeted Resume Page Cap Override
-            </label>
-            <select
-              id="core-max-pages"
-              value={draft.metadata.resumeMaxPages ?? ''}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  metadata: {
-                    ...draft.metadata,
-                    resumeMaxPages: e.target.value
-                      ? Number(e.target.value)
-                      : null,
-                  },
-                })
-              }
-              className="w-48 rounded-lg border border-border-subtle bg-surface-base px-2 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
-            >
-              <option value="">Auto (based on YoE)</option>
-              <option value="1">1 page</option>
-              <option value="2">2 pages</option>
-            </select>
-          </div>
         </div>
-      </div>
+      )}
     </form>
   );
 }

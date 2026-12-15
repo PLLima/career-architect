@@ -1,8 +1,12 @@
 import {
   Archive,
   ArrowRight,
+  ChevronDown,
+  ChevronRight,
   Database,
   ExternalLink,
+  Globe,
+  Link2,
   Pencil,
   Plus,
   RefreshCw,
@@ -22,10 +26,17 @@ import {
   type ProfileLocale,
   type ProfileSectionCounts,
   type ProfileSectionName,
+  type SkillItem,
 } from '../../api/profileTypes';
+import {
+  getSkillBadgeClasses,
+  isSoftSkillCategory,
+} from '../../utils/careerRichText';
 import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
+import { FocusAreaIconDisplay } from './LucideIconPicker';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
+import { FormattedCareerText } from './RichTextEditor';
 import { SectionItemModal } from './SectionItemModal';
 import {
   PROFILE_SECTIONS,
@@ -33,6 +44,7 @@ import {
   itemMatchesSearch,
   pickLocalized,
   summarizeSectionItem,
+  type CardBadge,
   type DatabaseNavKey,
 } from './sectionMeta';
 
@@ -45,6 +57,16 @@ interface CareerDatabaseViewProps {
     profile: ProfessionalProfile,
     counts: ProfileSectionCounts,
   ) => void;
+}
+
+function badgeClassFor(badge: CardBadge): string {
+  if (badge.tone === 'hard-skill') {
+    return getSkillBadgeClasses(false);
+  }
+  if (badge.tone === 'soft-skill') {
+    return getSkillBadgeClasses(true);
+  }
+  return 'border border-border-subtle text-text-secondary';
 }
 
 export function CareerDatabaseView({
@@ -64,6 +86,9 @@ export function CareerDatabaseView({
   const [searchQuery, setSearchQuery] = useState('');
   const [savingCore, setSavingCore] = useState(false);
   const [deploying, setDeploying] = useState(false);
+  const [expandedWebsiteIds, setExpandedWebsiteIds] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const [modalState, setModalState] = useState<{
     section: ProfileSectionName;
@@ -74,8 +99,12 @@ export function CareerDatabaseView({
   const [modalError, setModalError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const [archivedResumes, setArchivedResumes] = useState<ArchivedDocument[]>([]);
-  const [archivedLetters, setArchivedLetters] = useState<ArchivedDocument[]>([]);
+  const [archivedResumes, setArchivedResumes] = useState<ArchivedDocument[]>(
+    [],
+  );
+  const [archivedLetters, setArchivedLetters] = useState<ArchivedDocument[]>(
+    [],
+  );
   const [loadingDocs, setLoadingDocs] = useState(false);
 
   useEffect(() => {
@@ -91,7 +120,11 @@ export function CareerDatabaseView({
       setCounts(resp.counts);
       onProfileSynced?.(resp.profile, resp.counts);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load profile from MongoDB.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to load profile from MongoDB.',
+      );
     } finally {
       setLoading(false);
     }
@@ -104,7 +137,11 @@ export function CareerDatabaseView({
       setArchivedResumes(resp.resumes);
       setArchivedLetters(resp.cover_letters);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load archived documents.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to load archived documents.',
+      );
     } finally {
       setLoadingDocs(false);
     }
@@ -120,6 +157,14 @@ export function CareerDatabaseView({
     }
   }, [activeNav, loadDocuments]);
 
+  const skillById = useMemo(() => {
+    const map = new Map<string, SkillItem>();
+    for (const skill of profile?.skills ?? []) {
+      map.set(skill._id, skill);
+    }
+    return map;
+  }, [profile?.skills]);
+
   const skillNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const skill of profile?.skills ?? []) {
@@ -128,7 +173,36 @@ export function CareerDatabaseView({
     return map;
   }, [profile?.skills, viewLocale]);
 
-  const handleSaveCore = async (payload: ProfessionalCoreUpdateRequest) => {
+  const skillUsageCountById = useMemo(() => {
+    const usage = new Map<string, number>();
+    for (const exp of profile?.experiences ?? []) {
+      for (const refId of exp.techStackRefs ?? []) {
+        usage.set(refId, (usage.get(refId) ?? 0) + 1);
+      }
+    }
+    for (const proj of profile?.projects ?? []) {
+      for (const refId of proj.techStackRefs ?? []) {
+        usage.set(refId, (usage.get(refId) ?? 0) + 1);
+      }
+    }
+    return usage;
+  }, [profile?.experiences, profile?.projects]);
+
+  const toggleWebsiteDetails = (id: string) => {
+    setExpandedWebsiteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleSaveCore = async (
+    payload: ProfessionalCoreUpdateRequest,
+  ): Promise<boolean> => {
     setSavingCore(true);
     setError(null);
     setNotice(null);
@@ -138,11 +212,25 @@ export function CareerDatabaseView({
       setCounts(resp.counts);
       onProfileSynced?.(resp.profile, resp.counts);
       setNotice('Profile core saved to MongoDB.');
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update profile core.');
+      setError(
+        err instanceof Error ? err.message : 'Failed to update profile core.',
+      );
+      return false;
     } finally {
       setSavingCore(false);
     }
+  };
+
+  const handleCreateLinkedSkill = async (
+    payload: Record<string, unknown>,
+  ): Promise<string | null> => {
+    const resp = await api.createProfileSectionItem('skills', payload);
+    setProfile(resp.profile);
+    setCounts(resp.counts);
+    onProfileSynced?.(resp.profile, resp.counts);
+    return resp.item_id ?? null;
   };
 
   const handleSaveModalItem = async (payload: Record<string, unknown>) => {
@@ -170,7 +258,9 @@ export function CareerDatabaseView({
           : `Added new entry to ${modalState.section}.`,
       );
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Validation or save failed.');
+      setModalError(
+        err instanceof Error ? err.message : 'Validation or save failed.',
+      );
     } finally {
       setModalSaving(false);
     }
@@ -190,7 +280,7 @@ export function CareerDatabaseView({
       setConfirmDeleteId(null);
       const refNote =
         resp.cleaned_skill_refs > 0
-          ? ` Cleaned ${resp.cleaned_skill_refs} dangling skill reference(s).`
+          ? ` Unlinked from ${resp.cleaned_skill_refs} experience/project record(s).`
           : '';
       setNotice(`Removed entry from ${section}.${refNote}`);
     } catch (err) {
@@ -210,7 +300,11 @@ export function CareerDatabaseView({
       await loadProfile();
       setNotice(`Removed archived record from ${collection}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete archived document.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to delete archived document.',
+      );
     }
   };
 
@@ -222,7 +316,11 @@ export function CareerDatabaseView({
       const resp = await api.deployPortfolio();
       setNotice(resp.detail);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Portfolio deploy request failed.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Portfolio deploy request failed.',
+      );
     } finally {
       setDeploying(false);
     }
@@ -230,7 +328,7 @@ export function CareerDatabaseView({
 
   const activeSectionConfig =
     activeNav !== 'core' && activeNav !== 'documents'
-      ? PROFILE_SECTIONS.find((s) => s.key === activeNav) ?? null
+      ? (PROFILE_SECTIONS.find((s) => s.key === activeNav) ?? null)
       : null;
 
   const activeItems = useMemo(() => {
@@ -261,7 +359,10 @@ export function CareerDatabaseView({
           </p>
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Database sections">
+        <nav
+          className="flex-1 space-y-0.5 overflow-y-auto p-2"
+          aria-label="Database sections"
+        >
           <button
             type="button"
             onClick={() => {
@@ -280,7 +381,7 @@ export function CareerDatabaseView({
             </span>
           </button>
 
-          <div className="pt-2 pb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+          <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
             Embedded Collections
           </div>
 
@@ -316,7 +417,7 @@ export function CareerDatabaseView({
             );
           })}
 
-          <div className="pt-2 pb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+          <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
             Generated History
           </div>
 
@@ -380,7 +481,9 @@ export function CareerDatabaseView({
               disabled={loading}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+              />
               Refresh
             </button>
             {activeSectionConfig && (
@@ -421,26 +524,35 @@ export function CareerDatabaseView({
                   className="w-full rounded-lg border border-border-subtle bg-surface-base py-1.5 pr-2.5 pl-8 text-xs text-text-primary outline-none focus:border-accent"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setModalError(null);
-                  setModalState({
-                    section: activeSectionConfig.key,
-                    itemId: null,
-                    initialItem: createEmptySectionItem(activeSectionConfig.key),
-                  });
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add {activeSectionConfig.singular}
-              </button>
+              {activeSectionConfig.key === 'skills' ? (
+                <span className="cursor-text select-text inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-[11px] text-text-muted">
+                  <Link2 className="h-3 w-3 text-accent" />
+                  Add skills via Experiences or Projects
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalError(null);
+                    setModalState({
+                      section: activeSectionConfig.key,
+                      itemId: null,
+                      initialItem: createEmptySectionItem(
+                        activeSectionConfig.key,
+                      ),
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add {activeSectionConfig.singular}
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {error && (
             <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
               {error}
@@ -453,10 +565,13 @@ export function CareerDatabaseView({
           )}
 
           {loading && !profile ? (
-            <p className="text-xs text-text-muted">Loading MongoDB profile...</p>
+            <p className="text-xs text-text-muted">
+              Loading MongoDB profile...
+            </p>
           ) : !profile ? (
             <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
-              No professional record loaded. Check MongoDB connection in `.env` and click Refresh.
+              No professional record loaded. Check MongoDB connection in `.env`
+              and click Refresh.
             </div>
           ) : activeNav === 'core' ? (
             <ProfileCoreEditor
@@ -496,53 +611,92 @@ export function CareerDatabaseView({
                       viewLocale,
                     );
                     const isConfirming = confirmDeleteId === id;
+                    const websiteOpen = expandedWebsiteIds.has(id);
+                    const skillUsageCount =
+                      activeSectionConfig.key === 'skills'
+                        ? (skillUsageCountById.get(id) ?? 0)
+                        : null;
+
                     return (
                       <article
                         key={id}
                         className="rounded-xl border border-border-subtle bg-surface-panel p-4 transition hover:border-accent/40"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
-                                {summary.title}
-                              </h3>
-                              {summary.period && (
-                                <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted">
-                                  {summary.period}
-                                </span>
-                              )}
-                              {summary.badges.map((badge) => (
-                                <span
-                                  key={badge}
-                                  className="rounded-full border border-border-subtle px-2 py-0.5 text-[10px] font-medium text-text-secondary"
-                                >
-                                  {badge}
-                                </span>
-                              ))}
-                            </div>
-                            {summary.subtitle && (
-                              <p className="cursor-text select-text text-xs text-text-secondary">
-                                {summary.subtitle}
-                              </p>
+                          <div className="flex min-w-0 flex-1 items-start gap-3">
+                            {summary.iconName && (
+                              <span
+                                data-testid={`focus-area-icon-${id}`}
+                                title={summary.iconName}
+                                className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent"
+                              >
+                                <FocusAreaIconDisplay
+                                  name={summary.iconName}
+                                  className="h-4 w-4"
+                                />
+                              </span>
                             )}
-                            {summary.description && (
-                              <p className="cursor-text select-text text-xs leading-relaxed text-text-muted">
-                                {summary.description}
-                              </p>
-                            )}
-                            {summary.techStackRefs.length > 0 && (
-                              <div className="flex flex-wrap gap-1 pt-1">
-                                {summary.techStackRefs.map((refId) => (
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
+                                  {summary.title}
+                                </h3>
+                                {summary.period && (
+                                  <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted">
+                                    {summary.period}
+                                  </span>
+                                )}
+                                {summary.badges.map((badge) => (
                                   <span
-                                    key={refId}
-                                    className="rounded-md bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent"
+                                    key={badge.label}
+                                    className={`cursor-text select-text rounded-full px-2 py-0.5 text-[10px] font-medium ${badgeClassFor(
+                                      badge,
+                                    )}`}
                                   >
-                                    {skillNameById.get(refId) ?? refId}
+                                    {badge.label}
                                   </span>
                                 ))}
+                                {skillUsageCount !== null && (
+                                  <span className="cursor-text select-text rounded-full border border-border-subtle bg-surface-base px-2 py-0.5 font-mono text-[10px] text-text-muted">
+                                    {skillUsageCount === 1
+                                      ? '1 linked item'
+                                      : `${skillUsageCount} linked items`}
+                                  </span>
+                                )}
                               </div>
-                            )}
+                              {summary.subtitle && (
+                                <p className="cursor-text select-text text-xs text-text-secondary">
+                                  {summary.subtitle}
+                                </p>
+                              )}
+                              {summary.description && (
+                                <p className="cursor-text select-text text-xs leading-relaxed text-text-muted">
+                                  <FormattedCareerText
+                                    text={summary.description}
+                                  />
+                                </p>
+                              )}
+                              {summary.techStackRefs.length > 0 && (
+                                <div className="flex flex-wrap gap-1 pt-1">
+                                  {summary.techStackRefs.map((refId) => {
+                                    const skill = skillById.get(refId);
+                                    const isSoft = isSoftSkillCategory(
+                                      skill?.category,
+                                    );
+                                    return (
+                                      <span
+                                        key={refId}
+                                        className={`cursor-text select-text rounded-md px-1.5 py-0.5 text-[10px] font-medium ${getSkillBadgeClasses(
+                                          isSoft,
+                                        )}`}
+                                      >
+                                        {skillNameById.get(refId) ?? refId}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1.5">
@@ -611,6 +765,40 @@ export function CareerDatabaseView({
                             )}
                           </div>
                         </div>
+
+                        {summary.websiteSettings.length > 0 && (
+                          <div className="mt-2.5 border-t border-border-subtle/70 pt-2">
+                            <button
+                              type="button"
+                              aria-expanded={websiteOpen}
+                              onClick={() => toggleWebsiteDetails(id)}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted transition hover:text-text-primary"
+                            >
+                              {websiteOpen ? (
+                                <ChevronDown className="h-3 w-3" />
+                              ) : (
+                                <ChevronRight className="h-3 w-3" />
+                              )}
+                              <Globe className="h-3 w-3" />
+                              <span>Website settings</span>
+                            </button>
+                            {websiteOpen && (
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {summary.websiteSettings.map((entry) => (
+                                  <span
+                                    key={entry.label}
+                                    className="cursor-text select-text rounded-md border border-border-subtle bg-surface-base px-2 py-0.5 text-[11px] text-text-secondary"
+                                  >
+                                    <span className="font-medium text-text-muted">
+                                      {entry.label}:
+                                    </span>{' '}
+                                    {entry.value}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </article>
                     );
                   })}
@@ -630,6 +818,7 @@ export function CareerDatabaseView({
           saving={modalSaving}
           error={modalError}
           onSave={handleSaveModalItem}
+          onCreateSkill={handleCreateLinkedSkill}
           onClose={() => setModalState(null)}
         />
       )}

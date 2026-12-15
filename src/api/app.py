@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from src.api.deterministic_pipeline import register_deterministic_latex_routes
+from src.api.media_routes import register_media_manager_routes
 from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.profile_routes import register_profile_routes
 from src.api.schemas import (
@@ -318,6 +319,7 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
     _register_media_and_save_routes(api, studio)
     register_profile_routes(api, studio)
     register_deterministic_latex_routes(api, studio)
+    register_media_manager_routes(api, studio)
 
     return api
 

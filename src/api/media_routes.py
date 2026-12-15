@@ -1,0 +1,271 @@
+"""
+FastAPI routes for the Cloudinary Visual Media Manager (`ProfilePhoto.jpg`,
+`ProfilePhoto_light.jpg`, and `Signature.pdf`).
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import os
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from src.config import Config
+from src.utils.cloudinary_client import (
+    MANAGED_LATEX_ASSETS,
+    prepare_profile_photo_variants,
+    prepare_signature_pdf,
+)
+from src.utils.pdf_compiler import render_pdf_page_png
+
+
+class ManagedMediaAssetSchema(BaseModel):
+    """Metadata for a single managed profile media file."""
+
+    local_filename: str
+    cloudinary_name: str
+    asset_format: str
+    cached_locally: bool
+    local_bytes: int | None = None
+    cloudinary_url: str = ""
+
+
+class MediaAssetsResponse(BaseModel):
+    """List of managed visual assets and Cloudinary availability status."""
+
+    cloudinary_configured: bool
+    assets: list[ManagedMediaAssetSchema]
+
+
+class MediaUploadRequest(BaseModel):
+    """Base64-encoded image or PDF upload payload."""
+
+    filename: str
+    content_base64: str
+    sync_to_cloudinary: bool = True
+
+
+class ProfilePhotoUploadResponse(BaseModel):
+    """Result of EXIF-stripped dual profile photo processing and upload."""
+
+    uploaded_to_cloudinary: bool
+    original_bytes: int
+    default_bytes: int
+    light_bytes: int
+    profile_picture_url: str
+    assets: list[ManagedMediaAssetSchema]
+
+
+class SignatureUploadResponse(BaseModel):
+    """Result of handwritten signature PDF conversion and upload."""
+
+    uploaded_to_cloudinary: bool
+    bytes_written: int
+    signature_url: str
+    assets: list[ManagedMediaAssetSchema]
+
+
+class MediaSyncResponse(BaseModel):
+    """Result of forcing a Cloudinary -> local cache refresh."""
+
+    synced_files: list[str]
+    assets: list[ManagedMediaAssetSchema]
+
+
+def _decode_base64_payload(content_base64: str) -> bytes:
+    cleaned = (content_base64 or "").strip()
+    if "," in cleaned and cleaned.lower().startswith("data:"):
+        cleaned = cleaned.split(",", 1)[1]
+    try:
+        raw = base64.b64decode(cleaned, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(
+            status_code=400, detail=f"Invalid base64 payload: {exc}"
+        ) from exc
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    return raw
+
+
+def _write_local_asset(target_dir: str, filename: str, raw_bytes: bytes) -> str:
+    os.makedirs(target_dir, exist_ok=True)
+    dest_path = os.path.join(target_dir, filename)
+    tmp_path = f"{dest_path}.tmp"
+    with open(tmp_path, "wb") as handle:
+        handle.write(raw_bytes)
+    os.replace(tmp_path, dest_path)
+    return dest_path
+
+
+def _update_profile_picture_url(studio: Any, profile_url: str) -> None:
+    """Persist the updated Cloudinary default photo URL into MongoDB `metadata`."""
+    if not profile_url:
+        return
+    try:
+        db_client = studio.create_db_client()
+        prof = db_client.get_professional_data()
+        if not prof or "_id" not in prof:
+            return
+        meta = dict(prof.get("metadata") or {})
+        meta["profilePicturePath"] = profile_url
+        db_client.db["professionals"].update_one(
+            {"_id": prof["_id"]},
+            {"$set": {"metadata.profilePicturePath": profile_url}},
+        )
+    except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        return
+
+
+def _assets_dir_for(studio: Any) -> str:
+    getter = getattr(studio, "get_latex_assets_dir", None)
+    if callable(getter):
+        return str(getter())
+    return str(getattr(studio, "latex_assets_dir", Config.LATEX_ASSETS_DIR))
+
+
+def _serialize_managed_assets(studio: Any) -> list[ManagedMediaAssetSchema]:
+    cloud = studio.get_cloudinary_client()
+    return [
+        ManagedMediaAssetSchema(**item)
+        for item in cloud.list_managed_profile_assets(_assets_dir_for(studio))
+    ]
+
+
+def _register_media_read_routes(api: FastAPI, studio: Any) -> None:
+    @api.get("/api/media/assets", response_model=MediaAssetsResponse)
+    def get_media_assets() -> MediaAssetsResponse:
+        cloud = studio.get_cloudinary_client()
+        return MediaAssetsResponse(
+            cloudinary_configured=cloud.is_configured(),
+            assets=_serialize_managed_assets(studio),
+        )
+
+    @api.get("/api/media/local/{filename}")
+    def get_local_media_asset(filename: str, as_png: bool = False) -> Response:
+        spec = MANAGED_LATEX_ASSETS.get(filename)
+        if spec is None:
+            raise HTTPException(
+                status_code=404, detail=f"Unknown managed asset: {filename}"
+            )
+        target_dir = _assets_dir_for(studio)
+        path = os.path.join(target_dir, spec.local_filename)
+        if not os.path.isfile(path):
+            cloud = studio.get_cloudinary_client()
+            if cloud.is_configured():
+                cloud.sync_latex_assets(
+                    target_dir, filenames=[spec.local_filename], force=False
+                )
+        if not os.path.isfile(path):
+            raise HTTPException(
+                status_code=404, detail=f"Managed asset not cached locally: {filename}"
+            )
+        if spec.asset_format == "pdf" and as_png:
+            png_bytes = render_pdf_page_png(path, page_number=1, dpi=150)
+            return Response(
+                content=png_bytes,
+                media_type="image/png",
+                headers={"Cache-Control": "no-store"},
+            )
+        with open(path, "rb") as handle:
+            content = handle.read()
+        media_type = "application/pdf" if spec.asset_format == "pdf" else "image/jpeg"
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+def _register_media_write_routes(api: FastAPI, studio: Any) -> None:
+    @api.post("/api/media/profile-photo", response_model=ProfilePhotoUploadResponse)
+    def upload_profile_photo(req: MediaUploadRequest) -> ProfilePhotoUploadResponse:
+        raw_bytes = _decode_base64_payload(req.content_base64)
+        try:
+            default_bytes, light_bytes = prepare_profile_photo_variants(raw_bytes)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        target_dir = _assets_dir_for(studio)
+        _write_local_asset(target_dir, "ProfilePhoto.jpg", default_bytes)
+        _write_local_asset(target_dir, "ProfilePhoto_light.jpg", light_bytes)
+
+        cloud = studio.get_cloudinary_client()
+        uploaded = False
+        profile_url = ""
+        if req.sync_to_cloudinary and cloud.is_configured():
+            default_res = cloud.upload_profile_asset(
+                default_bytes,
+                spec=MANAGED_LATEX_ASSETS["ProfilePhoto.jpg"],
+                target_dir=target_dir,
+            )
+            cloud.upload_profile_asset(
+                light_bytes,
+                spec=MANAGED_LATEX_ASSETS["ProfilePhoto_light.jpg"],
+                target_dir=target_dir,
+            )
+            uploaded = True
+            profile_url = default_res.secure_url
+            _update_profile_picture_url(studio, profile_url)
+
+        return ProfilePhotoUploadResponse(
+            uploaded_to_cloudinary=uploaded,
+            original_bytes=len(raw_bytes),
+            default_bytes=len(default_bytes),
+            light_bytes=len(light_bytes),
+            profile_picture_url=profile_url,
+            assets=_serialize_managed_assets(studio),
+        )
+
+    @api.post("/api/media/signature", response_model=SignatureUploadResponse)
+    def upload_signature(req: MediaUploadRequest) -> SignatureUploadResponse:
+        raw_bytes = _decode_base64_payload(req.content_base64)
+        try:
+            pdf_bytes = prepare_signature_pdf(raw_bytes)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        target_dir = _assets_dir_for(studio)
+        _write_local_asset(target_dir, "Signature.pdf", pdf_bytes)
+
+        cloud = studio.get_cloudinary_client()
+        uploaded = False
+        sig_url = ""
+        if req.sync_to_cloudinary and cloud.is_configured():
+            res = cloud.upload_profile_asset(
+                pdf_bytes,
+                spec=MANAGED_LATEX_ASSETS["Signature.pdf"],
+                target_dir=target_dir,
+            )
+            uploaded = True
+            sig_url = res.secure_url
+
+        return SignatureUploadResponse(
+            uploaded_to_cloudinary=uploaded,
+            bytes_written=len(pdf_bytes),
+            signature_url=sig_url,
+            assets=_serialize_managed_assets(studio),
+        )
+
+    @api.post("/api/media/sync", response_model=MediaSyncResponse)
+    def sync_media_assets() -> MediaSyncResponse:
+        cloud = studio.get_cloudinary_client()
+        if not cloud.is_configured():
+            raise HTTPException(
+                status_code=400,
+                detail="Cloudinary is not configured in .env; cannot sync assets.",
+            )
+        synced = cloud.sync_latex_assets(_assets_dir_for(studio), force=True)
+        return MediaSyncResponse(
+            synced_files=sorted(synced.keys()),
+            assets=_serialize_managed_assets(studio),
+        )
+
+
+def register_media_manager_routes(api: FastAPI, studio: Any) -> None:
+    """Register `/api/media/*` endpoints for profile photo and signature management."""
+    _register_media_read_routes(api, studio)
+    _register_media_write_routes(api, studio)

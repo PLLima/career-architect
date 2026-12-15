@@ -240,3 +240,44 @@ export interface DeployPortfolioResponse {
   triggered: boolean;
   detail: string;
 }
+
+export interface ManagedMediaAsset {
+  local_filename: string;
+  cloudinary_name: string;
+  asset_format: string;
+  cached_locally: boolean;
+  local_bytes: number | null;
+  cloudinary_url: string;
+}
+
+export interface MediaAssetsResponse {
+  cloudinary_configured: boolean;
+  assets: ManagedMediaAsset[];
+}
+
+export interface MediaUploadRequest {
+  filename: string;
+  content_base64: string;
+  sync_to_cloudinary?: boolean;
+}
+
+export interface ProfilePhotoUploadResponse {
+  uploaded_to_cloudinary: boolean;
+  original_bytes: number;
+  default_bytes: number;
+  light_bytes: number;
+  profile_picture_url: string;
+  assets: ManagedMediaAsset[];
+}
+
+export interface SignatureUploadResponse {
+  uploaded_to_cloudinary: boolean;
+  bytes_written: number;
+  signature_url: string;
+  assets: ManagedMediaAsset[];
+}
+
+export interface MediaSyncResponse {
+  synced_files: string[];
+  assets: ManagedMediaAsset[];
+}

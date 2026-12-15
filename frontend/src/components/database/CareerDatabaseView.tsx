@@ -2,6 +2,7 @@ import {
   Archive,
   ArrowRight,
   Database,
+  Image as ImageIcon,
   Link2,
   Plus,
   RefreshCw,
@@ -31,6 +32,7 @@ import {
   type BaselineRebuildStrategy,
 } from './baselineImpact';
 import { LocaleToggleGroup } from './LocalizedFields';
+import { MediaManagerView } from './MediaManagerView';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
@@ -332,7 +334,7 @@ export function CareerDatabaseView({
   };
 
   const activeSectionConfig =
-    activeNav !== 'core' && activeNav !== 'documents'
+    activeNav !== 'core' && activeNav !== 'media' && activeNav !== 'documents'
       ? (PROFILE_SECTIONS.find((s) => s.key === activeNav) ?? null)
       : null;
 
@@ -383,6 +385,24 @@ export function CareerDatabaseView({
             <span className="inline-flex items-center gap-2">
               <User className="h-3.5 w-3.5" />
               Profile Core
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNav('media');
+              setConfirmDeleteId(null);
+            }}
+            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+              activeNav === 'media'
+                ? 'bg-accent text-white'
+                : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <ImageIcon className="h-3.5 w-3.5" />
+              Visual Media
             </span>
           </button>
 
@@ -631,6 +651,19 @@ export function CareerDatabaseView({
               profile={profile}
               saving={savingCore}
               onSave={handleSaveCore}
+            />
+          ) : activeNav === 'media' ? (
+            <MediaManagerView
+              api={api}
+              onProfilePhotoUpdated={() => {
+                void loadProfile();
+                setRebuildPrompt({
+                  affectGeneralist: true,
+                  affectMasterCv: true,
+                  reason:
+                    'Your profile photo was updated across Cloudinary & local LaTeX cache — recreate Continental Generalist Resumes and Master CVs to embed the new photo.',
+                });
+              }}
             />
           ) : activeNav === 'documents' ? (
             <ArchivedDocumentsView

@@ -155,6 +155,71 @@ def optimize_cached_profile_photo_file(file_path: str, filename: str) -> bool:
         return False
 
 
+def prepare_profile_photo_variants(raw_bytes: bytes) -> tuple[bytes, bytes]:
+    """
+    Strip EXIF metadata and produce both managed baseline RGB JPEG variants:
+    `(ProfilePhoto.jpg [<=1000px], ProfilePhoto_light.jpg [<=600px])`.
+    """
+    if not raw_bytes:
+        raise ValueError("Uploaded profile photo is empty.")
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as opened:
+            transposed = ImageOps.exif_transpose(opened)
+            if transposed.mode in {"RGBA", "LA", "P"}:
+                rgba = transposed.convert("RGBA")
+                canvas = Image.new("RGB", rgba.size, (255, 255, 255))
+                canvas.paste(rgba, mask=rgba.split()[-1])
+                base_rgb = canvas
+            else:
+                base_rgb = transposed.convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ValueError(f"Invalid image file: {exc}") from exc
+
+    def _encode(max_edge: int, quality: int) -> bytes:
+        copy_img = base_rgb.copy()
+        if max(copy_img.size) > max_edge:
+            copy_img.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        copy_img.save(
+            buf,
+            format="JPEG",
+            quality=quality,
+            optimize=True,
+            progressive=False,
+        )
+        return buf.getvalue()
+
+    return (_encode(1000, 92), _encode(600, 88))
+
+
+def prepare_signature_pdf(raw_bytes: bytes) -> bytes:
+    """
+    Validate an uploaded PDF signature or convert an image signature (PNG/JPEG/WebP)
+    into a clean, EXIF-free single-page PDF for LaTeX `\\includegraphics`.
+    """
+    if not raw_bytes:
+        raise ValueError("Uploaded signature file is empty.")
+    if raw_bytes.startswith(b"%PDF-"):
+        return raw_bytes
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as opened:
+            transposed = ImageOps.exif_transpose(opened)
+            if transposed.mode in {"RGBA", "LA", "P"}:
+                rgba = transposed.convert("RGBA")
+                canvas = Image.new("RGB", rgba.size, (255, 255, 255))
+                canvas.paste(rgba, mask=rgba.split()[-1])
+                rgb_img = canvas
+            else:
+                rgb_img = transposed.convert("RGB")
+            buf = io.BytesIO()
+            rgb_img.save(buf, format="PDF", resolution=150.0)
+            return buf.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ValueError(
+            f"Signature must be a valid PDF or image (PNG/JPEG/WebP): {exc}"
+        ) from exc
+
+
 def _has_valid_asset_magic_bytes(data: bytes, asset_format: str) -> bool:
     fmt = asset_format.lower()
     if fmt in {"jpg", "jpeg"}:
@@ -657,3 +722,89 @@ class CloudinaryClient:
                     exc,
                 )
         return synced
+
+    def upload_profile_asset(
+        self,
+        raw_bytes: bytes,
+        *,
+        spec: CloudinaryLatexAssetSpec,
+        target_dir: str | None = None,
+    ) -> CloudinaryUploadResult:
+        """
+        Upload a managed profile visual asset (`ProfilePhoto.jpg`,
+        `ProfilePhoto_light.jpg`, or `Signature.pdf`) into Cloudinary's
+        `{root}/images/profile` Dynamic Folder and refresh local cache when set.
+        """
+        creds = self._require_credentials()
+        asset_folder = f"{self.root_folder.strip('/')}/images/profile"
+        timestamp = str(int(time.time()))
+        signed_params = {
+            "asset_folder": asset_folder,
+            "invalidate": "true",
+            "overwrite": "true",
+            "public_id": spec.cloudinary_name,
+            "timestamp": timestamp,
+        }
+        signature = sign_cloudinary_params(signed_params, creds.api_secret)
+        endpoint = (
+            f"https://api.cloudinary.com/v1_1/{creds.cloud_name}"
+            f"/{spec.resource_type}/upload"
+        )
+        form_data = {
+            **signed_params,
+            "api_key": creds.api_key,
+            "signature": signature,
+        }
+        mime = "application/pdf" if spec.asset_format == "pdf" else "image/jpeg"
+        payload = self._post(
+            endpoint,
+            data=form_data,
+            files={"file": (spec.local_filename, raw_bytes, mime)},
+        )
+        raw_url = str(payload.get("secure_url") or payload.get("url") or "")
+        if not raw_url:
+            raise RuntimeError("Cloudinary upload response omitted secure_url.")
+        clean_url = strip_cloudinary_version(raw_url)
+        if target_dir:
+            os.makedirs(target_dir, exist_ok=True)
+            dest = os.path.join(target_dir, spec.local_filename)
+            tmp = f"{dest}.upload.tmp"
+            with open(tmp, "wb") as handle:
+                handle.write(raw_bytes)
+            os.replace(tmp, dest)
+        raw_bytes_count = payload.get("bytes")
+        return CloudinaryUploadResult(
+            public_id=str(payload.get("public_id") or spec.cloudinary_name),
+            secure_url=clean_url,
+            bytes_uploaded=(
+                int(raw_bytes_count) if isinstance(raw_bytes_count, int) else len(raw_bytes)
+            ),
+        )
+
+    def list_managed_profile_assets(self, target_dir: str) -> list[dict[str, Any]]:
+        """Inspect local cache and Cloudinary delivery URLs for all managed profile assets."""
+        creds = self.credentials
+        folder_urls = self._resolve_profile_asset_urls(creds) if creds else {}
+        assets: list[dict[str, Any]] = []
+        for spec in MANAGED_LATEX_ASSETS.values():
+            local_path = os.path.join(target_dir, spec.local_filename)
+            cached = os.path.isfile(local_path) and os.path.getsize(local_path) > 0
+            local_bytes = os.path.getsize(local_path) if cached else None
+            cloud_url = ""
+            if creds is not None:
+                raw_url = folder_urls.get(spec.cloudinary_name.lower()) or (
+                    f"https://res.cloudinary.com/{creds.cloud_name}/"
+                    f"{spec.resource_type}/upload/{spec.cloudinary_name}.{spec.asset_format}"
+                )
+                cloud_url = strip_cloudinary_version(raw_url)
+            assets.append(
+                {
+                    "local_filename": spec.local_filename,
+                    "cloudinary_name": spec.cloudinary_name,
+                    "asset_format": spec.asset_format,
+                    "cached_locally": cached,
+                    "local_bytes": local_bytes,
+                    "cloudinary_url": cloud_url,
+                }
+            )
+        return assets

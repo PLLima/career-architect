@@ -968,6 +968,14 @@ class DocumentStudioService:
         """Return a configured MongoDB client for profile and archive operations."""
         return self._db_factory()
 
+    def get_cloudinary_client(self) -> CloudinaryClient:
+        """Return the active Cloudinary client configured for this studio."""
+        return self._integrations.cloudinary
+
+    def get_latex_assets_dir(self) -> str:
+        """Return the local directory caching managed LaTeX visual assets."""
+        return self._compiler.assets_dir
+
     def trigger_portfolio_deploy(self) -> tuple[bool, str]:
         """Trigger a PLL-Portfolio rebuild via GitHub Actions when configured."""
         if not self._integrations.github_deploy.is_configured():

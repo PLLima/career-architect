@@ -1,0 +1,263 @@
+"""
+Unit and API tests for the Cloudinary Visual Media Manager (EXIF-stripped dual
+profile photos, PNG-to-PDF signature conversion, local cache, and MongoDB sync).
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import os
+import tempfile
+import unittest
+from unittest.mock import MagicMock
+
+import httpx
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from src.api.app import create_app
+from src.api.service import DocumentStudioService
+from src.utils.cloudinary_client import (
+    CloudinaryClient,
+    CloudinaryCredentials,
+    prepare_profile_photo_variants,
+    prepare_signature_pdf,
+)
+from src.utils.pdf_compiler import PDFCompiler
+
+
+def _make_sample_png_bytes(width: int = 1400, height: int = 1200) -> bytes:
+    img = Image.new("RGBA", (width, height), (165, 39, 51, 200))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _make_sample_jpeg_with_exif(width: int = 1400, height: int = 1400) -> bytes:
+    img = Image.new("RGB", (width, height), (40, 80, 120))
+    exif = Image.Exif()
+    exif[271] = "CameraCorp"
+    exif[272] = "PrivateModel-GPS"
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", exif=exif.tobytes())
+    return buf.getvalue()
+
+
+class TestMediaProcessingHelpers(unittest.TestCase):
+    """Test EXIF stripping, dual JPEG scaling, and signature PDF conversion."""
+
+    def test_prepare_profile_photo_variants_strips_exif_and_scales_both_tiers(self) -> None:
+        """Produce <=1000px default and <=600px light RGB baseline JPEGs with zero EXIF."""
+        raw_jpeg = _make_sample_jpeg_with_exif(1600, 1200)
+        default_bytes, light_bytes = prepare_profile_photo_variants(raw_jpeg)
+
+        with Image.open(io.BytesIO(default_bytes)) as default_img:
+            self.assertEqual(default_img.mode, "RGB")
+            self.assertLessEqual(max(default_img.size), 1000)
+            self.assertEqual(len(default_img.getexif()), 0)
+
+        with Image.open(io.BytesIO(light_bytes)) as light_img:
+            self.assertEqual(light_img.mode, "RGB")
+            self.assertLessEqual(max(light_img.size), 600)
+            self.assertEqual(len(light_img.getexif()), 0)
+
+        # Also verifies RGBA PNG compositing onto white canvas
+        rgba_default, rgba_light = prepare_profile_photo_variants(
+            _make_sample_png_bytes(800, 800)
+        )
+        self.assertTrue(rgba_default.startswith(b"\xff\xd8\xff"))
+        self.assertTrue(rgba_light.startswith(b"\xff\xd8\xff"))
+
+        with self.assertRaises(ValueError):
+            prepare_profile_photo_variants(b"")
+        with self.assertRaises(ValueError):
+            prepare_profile_photo_variants(b"not-an-image")
+
+    def test_prepare_signature_pdf_accepts_pdf_and_converts_images(self) -> None:
+        """Accept raw PDF signatures directly and convert PNG signatures into PDFs."""
+        raw_pdf = b"%PDF-1.4\n%%EOF\n"
+        self.assertEqual(prepare_signature_pdf(raw_pdf), raw_pdf)
+
+        converted = prepare_signature_pdf(_make_sample_png_bytes(400, 160))
+        self.assertTrue(converted.startswith(b"%PDF-"))
+
+        with self.assertRaises(ValueError):
+            prepare_signature_pdf(b"")
+        with self.assertRaises(ValueError):
+            prepare_signature_pdf(b"invalid-bytes")
+
+
+class TestMediaManagerEndpoints(unittest.TestCase):
+    """Test `/api/media/*` endpoints with isolated Cloudinary and MongoDB fakes."""
+
+    def _build_client(
+        self,
+        tmp_dir: str,
+        *,
+        configured: bool = True,
+    ) -> tuple[TestClient, MagicMock, list[str]]:
+        uploaded_public_ids: list[str] = []
+
+        def _handler(request: httpx.Request) -> httpx.Response:
+            url = str(request.url)
+            if "/resources/by_asset_folder" in url:
+                return httpx.Response(
+                    200,
+                    json={
+                        "resources": [
+                            {
+                                "public_id": "profile-photo-default",
+                                "display_name": "profile-photo-default",
+                                "secure_url": (
+                                    "https://res.cloudinary.com/demo/image/upload/v10/"
+                                    "profile-photo-default.jpg"
+                                ),
+                            }
+                        ]
+                    },
+                )
+            if "/image/upload" in url:
+                body = request.content.decode("latin-1", errors="ignore")
+                for candidate in (
+                    "profile-photo-default-light",
+                    "profile-photo-default",
+                    "signature",
+                ):
+                    if candidate in body:
+                        uploaded_public_ids.append(candidate)
+                        ext = "pdf" if candidate == "signature" else "jpg"
+                        return httpx.Response(
+                            200,
+                            json={
+                                "public_id": candidate,
+                                "secure_url": (
+                                    f"https://res.cloudinary.com/demo/image/upload/v99/"
+                                    f"{candidate}.{ext}"
+                                ),
+                                "bytes": 1234,
+                            },
+                        )
+            return httpx.Response(200, content=b"\xff\xd8\xff\xe0" + b"0" * 32)
+
+        http_client = httpx.Client(transport=httpx.MockTransport(_handler))
+        creds = (
+            CloudinaryCredentials(
+                cloud_name="demo", api_key="key", api_secret="secret"
+            )
+            if configured
+            else None
+        )
+        cloud = CloudinaryClient(credentials=creds, http_client=http_client)
+        if not configured:
+            cloud.credentials = None
+
+        fake_db = MagicMock()
+        fake_db.get_professional_data.return_value = {
+            "_id": "prof-1",
+            "metadata": {"profilePicturePath": "old.jpg"},
+        }
+        fake_db.db = {"professionals": MagicMock()}
+
+        studio = DocumentStudioService(
+            db_factory=lambda: fake_db,
+            compiler=PDFCompiler(output_dir=tmp_dir, assets_dir=tmp_dir),
+            cloudinary_client=cloud,
+        )
+        return (TestClient(create_app(studio)), fake_db, uploaded_public_ids)
+
+    def test_upload_profile_photo_and_signature_and_fetch_previews(self) -> None:
+        """Upload dual photo variants + PNG signature, verify MongoDB sync and previews."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            client, fake_db, uploaded = self._build_client(tmp_dir, configured=True)
+
+            initial = client.get("/api/media/assets")
+            self.assertEqual(initial.status_code, 200)
+            self.assertTrue(initial.json()["cloudinary_configured"])
+            self.assertEqual(len(initial.json()["assets"]), 3)
+
+            # 1. Upload profile photo -> uploads BOTH variants & updates MongoDB metadata
+            photo_b64 = base64.b64encode(_make_sample_jpeg_with_exif(1200, 1200)).decode()
+            photo_resp = client.post(
+                "/api/media/profile-photo",
+                json={
+                    "filename": "headshot.jpg",
+                    "content_base64": f"data:image/jpeg;base64,{photo_b64}",
+                },
+            )
+            self.assertEqual(photo_resp.status_code, 200)
+            data = photo_resp.json()
+            self.assertTrue(data["uploaded_to_cloudinary"])
+            self.assertEqual(
+                data["profile_picture_url"],
+                "https://res.cloudinary.com/demo/image/upload/profile-photo-default.jpg",
+            )
+            self.assertIn("profile-photo-default", uploaded)
+            self.assertIn("profile-photo-default-light", uploaded)
+            self.assertTrue(os.path.isfile(os.path.join(tmp_dir, "ProfilePhoto.jpg")))
+            self.assertTrue(
+                os.path.isfile(os.path.join(tmp_dir, "ProfilePhoto_light.jpg"))
+            )
+            fake_db.db["professionals"].update_one.assert_called_once()
+
+            # Preview local JPEG directly
+            preview_jpg = client.get("/api/media/local/ProfilePhoto.jpg")
+            self.assertEqual(preview_jpg.status_code, 200)
+            self.assertEqual(preview_jpg.headers["content-type"], "image/jpeg")
+
+            # 2. Upload PNG signature -> converts to PDF & uploads `signature`
+            sig_b64 = base64.b64encode(_make_sample_png_bytes(300, 120)).decode()
+            sig_resp = client.post(
+                "/api/media/signature",
+                json={"filename": "sig.png", "content_base64": sig_b64},
+            )
+            self.assertEqual(sig_resp.status_code, 200)
+            self.assertTrue(sig_resp.json()["uploaded_to_cloudinary"])
+            self.assertIn("signature", uploaded)
+
+            preview_pdf = client.get("/api/media/local/Signature.pdf")
+            self.assertEqual(preview_pdf.status_code, 200)
+            self.assertEqual(preview_pdf.headers["content-type"], "application/pdf")
+
+            # Unknown filename rejected with 404 (prevents path traversal)
+            self.assertEqual(
+                client.get("/api/media/local/../../etc/passwd").status_code, 404
+            )
+            self.assertEqual(
+                client.get("/api/media/local/not-allowed.png").status_code, 404
+            )
+
+            # Force sync succeeds
+            sync_resp = client.post("/api/media/sync")
+            self.assertEqual(sync_resp.status_code, 200)
+            self.assertIn("ProfilePhoto.jpg", sync_resp.json()["synced_files"])
+
+    def test_media_validation_errors_and_unconfigured_cloudinary(self) -> None:
+        """Reject invalid base64/images and handle local-only mode without Cloudinary."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            client, _, _ = self._build_client(tmp_dir, configured=False)
+
+            bad_b64 = client.post(
+                "/api/media/profile-photo",
+                json={"filename": "x.jpg", "content_base64": "!!!not-base64!!!"},
+            )
+            self.assertEqual(bad_b64.status_code, 400)
+
+            bad_img = client.post(
+                "/api/media/signature",
+                json={
+                    "filename": "bad.bin",
+                    "content_base64": base64.b64encode(b"random-text").decode(),
+                },
+            )
+            self.assertEqual(bad_img.status_code, 400)
+
+            sync_unconf = client.post("/api/media/sync")
+            self.assertEqual(sync_unconf.status_code, 400)
+
+            missing_local = client.get("/api/media/local/ProfilePhoto.jpg")
+            self.assertEqual(missing_local.status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

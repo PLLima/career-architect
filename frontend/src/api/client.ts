@@ -5,9 +5,14 @@ import type {
   DocumentArchiveCollection,
   EmbeddedItemDeleteResponse,
   EmbeddedItemMutationResponse,
+  MediaAssetsResponse,
+  MediaSyncResponse,
+  MediaUploadRequest,
   ProfessionalCoreUpdateRequest,
   ProfessionalProfileResponse,
+  ProfilePhotoUploadResponse,
   ProfileSectionName,
+  SignatureUploadResponse,
 } from './profileTypes';
 import type {
   BlueprintResponse,
@@ -546,6 +551,65 @@ export class StudioApiClient {
       signal,
     });
     return parseJsonResponse<DeployPortfolioResponse>(response);
+  }
+
+  public async fetchMediaAssets(
+    signal?: AbortSignal,
+  ): Promise<MediaAssetsResponse> {
+    const response = await this.performFetch('/api/media/assets', { signal });
+    return parseJsonResponse<MediaAssetsResponse>(response);
+  }
+
+  public getLocalMediaUrl(
+    filename: string,
+    asPng = false,
+    cacheKey = 0,
+  ): string {
+    const params = new URLSearchParams();
+    if (asPng) {
+      params.set('as_png', 'true');
+    }
+    if (cacheKey > 0) {
+      params.set('v', String(cacheKey));
+    }
+    const qs = params.toString();
+    return `${this.baseUrl}/api/media/local/${encodeURIComponent(filename)}${qs ? `?${qs}` : ''}`;
+  }
+
+  public async uploadProfilePhoto(
+    payload: MediaUploadRequest,
+    signal?: AbortSignal,
+  ): Promise<ProfilePhotoUploadResponse> {
+    const response = await this.performFetch('/api/media/profile-photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<ProfilePhotoUploadResponse>(response);
+  }
+
+  public async uploadSignature(
+    payload: MediaUploadRequest,
+    signal?: AbortSignal,
+  ): Promise<SignatureUploadResponse> {
+    const response = await this.performFetch('/api/media/signature', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<SignatureUploadResponse>(response);
+  }
+
+  public async syncMediaAssets(
+    signal?: AbortSignal,
+  ): Promise<MediaSyncResponse> {
+    const response = await this.performFetch('/api/media/sync', {
+      method: 'POST',
+      signal,
+    });
+    return parseJsonResponse<MediaSyncResponse>(response);
   }
 }
 

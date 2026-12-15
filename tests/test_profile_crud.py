@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import copy
 import datetime
+import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
+import httpx
 from bson.objectid import ObjectId
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -55,7 +58,11 @@ class _FakeCollection:
                 return False
         return True
 
-    def find_one(self, filt: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    def find_one(
+        self,
+        filt: dict[str, Any] | None = None,
+        _projection: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
         """Return first matching document copy or None."""
         for doc in self.docs:
             if not filt or self._matches(doc, filt):
@@ -711,6 +718,172 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
         self.assertEqual(minimal["skills"], [])
         self.assertEqual(minimal["focusAreas"], [])
         self.assertIsInstance(ProfessionalRepository(self.db_client), ProfessionalRepository)
+
+    def test_archived_document_preview_caching_and_local_pdf(self) -> None:
+        """Verify Cloudinary fetch, disk PNG caching, local output PDF, and missing file guard."""
+        fake_png = b"\x89PNG\r\n\x1a\nfake-preview-bytes"
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            cache_dir = tmp_path / "cache"
+            out_root = tmp_path / "output"
+            out_root.mkdir()
+            local_pdf = out_root / "sample.pdf"
+            local_pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+
+            mock_resp = MagicMock(status_code=200, content=b"%PDF-1.4\nbody")
+            mock_client = MagicMock()
+            mock_client.__enter__.return_value.get.return_value = mock_resp
+            repo = ProfessionalRepository(self.db_client)
+            with (
+                patch("src.db.professional_crud.httpx.Client", return_value=mock_client),
+                patch(
+                    "src.db.professional_crud.render_pdf_page_png",
+                    return_value=fake_png,
+                ) as mock_render,
+            ):
+                first = repo.get_archived_document_preview_png(
+                    "resumes", str(self.resume_oid), cache_dir=cache_dir
+                )
+                second = repo.get_archived_document_preview_png(
+                    "resumes", str(self.resume_oid), cache_dir=cache_dir
+                )
+            self.assertEqual(first, fake_png)
+            self.assertEqual(second, fake_png)
+            mock_render.assert_called_once()
+
+            local_oid = ObjectId()
+            self.fake_db.resumes.docs.append(
+                {
+                    "_id": local_oid,
+                    "professionalId": self.prof_oid,
+                    "finalOutput": {"pdfUrl": str(local_pdf)},
+                }
+            )
+            with patch(
+                "src.db.professional_crud.render_pdf_page_png",
+                return_value=fake_png,
+            ):
+                local_bytes = repo.get_archived_document_preview_png(
+                    "resumes",
+                    str(local_oid),
+                    cache_dir=cache_dir,
+                    output_root=out_root,
+                )
+            self.assertEqual(local_bytes, fake_png)
+
+            missing_local_oid = ObjectId()
+            self.fake_db.resumes.docs.append(
+                {
+                    "_id": missing_local_oid,
+                    "professionalId": self.prof_oid,
+                    "finalOutput": {"pdfUrl": str(out_root / "missing.pdf")},
+                }
+            )
+            with self.assertRaises(FileNotFoundError):
+                repo.get_archived_document_preview_png(
+                    "resumes",
+                    str(missing_local_oid),
+                    cache_dir=cache_dir,
+                    output_root=out_root,
+                )
+
+    def test_archived_document_preview_http_errors_and_ssrf_guards(self) -> None:
+        """Verify HTTP 200 PNG response, SSRF/path-traversal 400s, 404s, and upstream 502s."""
+        fake_png = b"\x89PNG\r\n\x1a\nfake-preview-bytes"
+        with patch(
+            "src.db.professional_crud.ProfessionalRepository.get_archived_document_preview_png",
+            return_value=fake_png,
+        ):
+            ok_resp = self.client.get(
+                f"/api/profile/documents/resumes/{self.resume_oid}/preview.png"
+            )
+        self.assertEqual(ok_resp.status_code, 200)
+        self.assertEqual(ok_resp.headers["content-type"], "image/png")
+        self.assertEqual(ok_resp.content, fake_png)
+
+        bad_host_oid = ObjectId()
+        traversal_oid = ObjectId()
+        empty_url_oid = ObjectId()
+        bad_remote_oid = ObjectId()
+        self.fake_db.resumes.docs.extend(
+            [
+                {
+                    "_id": bad_host_oid,
+                    "professionalId": self.prof_oid,
+                    "finalOutput": {"pdfUrl": "http://169.254.169.254/latest.pdf"},
+                },
+                {
+                    "_id": traversal_oid,
+                    "professionalId": self.prof_oid,
+                    "finalOutput": {"pdfUrl": "/etc/passwd"},
+                },
+                {
+                    "_id": bad_remote_oid,
+                    "professionalId": self.prof_oid,
+                    "finalOutput": {
+                        "pdfUrl": "https://res.cloudinary.com/demo/raw/upload/bad.pdf"
+                    },
+                },
+            ]
+        )
+        self.fake_db.coverLetters.docs.append(
+            {
+                "_id": empty_url_oid,
+                "professionalId": self.prof_oid,
+                "finalOutput": {"pdfUrl": ""},
+            }
+        )
+
+        self.assertEqual(
+            self.client.get(
+                f"/api/profile/documents/resumes/{bad_host_oid}/preview.png"
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/profile/documents/resumes/{traversal_oid}/preview.png"
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/profile/documents/coverLetters/{empty_url_oid}/preview.png"
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/profile/documents/resumes/{ObjectId()}/preview.png"
+            ).status_code,
+            404,
+        )
+
+        error_clients: list[MagicMock] = []
+        for status_code, body, err in (
+            (503, b"error", None),
+            (200, b"<html>not a pdf</html>", None),
+            (0, b"", httpx.ConnectError("offline")),
+        ):
+            client_mock = MagicMock()
+            if err is not None:
+                client_mock.__enter__.return_value.get.side_effect = err
+            else:
+                client_mock.__enter__.return_value.get.return_value = MagicMock(
+                    status_code=status_code, content=body
+                )
+            error_clients.append(client_mock)
+
+        for mock_client in error_clients:
+            with patch(
+                "src.db.professional_crud.httpx.Client", return_value=mock_client
+            ):
+                self.assertEqual(
+                    self.client.get(
+                        f"/api/profile/documents/resumes/{bad_remote_oid}/preview.png"
+                    ).status_code,
+                    502,
+                )
 
 
 if __name__ == "__main__":

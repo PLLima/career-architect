@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response
 from pydantic import ValidationError
 
 from src.api.profile_schemas import (
@@ -160,6 +161,32 @@ def register_profile_routes(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         return ArchivedDocumentsResponse(
             resumes=resumes, cover_letters=cover_letters
+        )
+
+    @api.get("/api/profile/documents/{collection}/{doc_id}/preview.png")
+    def get_archived_document_preview(
+        collection: DocumentArchiveCollection,
+        doc_id: str,
+        professional_id: str | None = None,
+    ) -> Response:
+        try:
+            png_bytes = _repo().get_archived_document_preview_png(
+                collection, doc_id, professional_id=professional_id
+            )
+        except (
+            ProfileNotFoundError,
+            ProfileItemNotFoundError,
+            FileNotFoundError,
+        ) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return Response(
+            content=png_bytes,
+            media_type="image/png",
+            headers={"Cache-Control": "private, max-age=3600"},
         )
 
     @api.delete(

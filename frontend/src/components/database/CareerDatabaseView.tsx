@@ -658,6 +658,7 @@ export function CareerDatabaseView({
               onProfilePhotoUpdated={() => {
                 void loadProfile();
                 setRebuildPrompt({
+                  sourceLabel: 'Profile Photo',
                   affectGeneralist: true,
                   affectMasterCv: true,
                   reason:

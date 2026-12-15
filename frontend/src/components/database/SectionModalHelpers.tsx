@@ -389,3 +389,55 @@ export function WebsiteMetadataSection({
     </div>
   );
 }
+
+export function ShowOnWebsiteCheckbox({
+  checked,
+  onChange,
+  alignedRow = false,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  alignedRow?: boolean;
+}) {
+  return (
+    <label
+      className={`inline-flex ${
+        alignedRow ? 'h-8' : ''
+      } items-center gap-2 text-xs text-text-secondary`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      Show on website (pllima.com)
+    </label>
+  );
+}
+
+export function DisplayOrderInput({
+  id,
+  value,
+  onChange,
+  halfWidth = false,
+}: {
+  id: string;
+  value: number;
+  onChange: (next: number) => void;
+  halfWidth?: boolean;
+}) {
+  return (
+    <div className={`space-y-1 ${halfWidth ? 'sm:w-1/2' : ''}`}>
+      <label htmlFor={id} className={MODAL_LABEL_CLASS}>
+        Display Order
+      </label>
+      <input
+        id={id}
+        type="number"
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className={MODAL_INPUT_CLASS}
+      />
+    </div>
+  );
+}

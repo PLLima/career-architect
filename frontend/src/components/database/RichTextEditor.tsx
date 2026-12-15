@@ -70,6 +70,35 @@ function placeCaretAfterNode(node: Node): void {
   sel.addRange(range);
 }
 
+function replaceTextMatchWithElement(
+  sel: Selection,
+  textNode: Text,
+  prefix: string,
+  content: string,
+  after: string,
+  tagName: 'strong' | 'em',
+): boolean {
+  const parent = textNode.parentNode;
+  if (!parent) {
+    return false;
+  }
+  const el = document.createElement(tagName);
+  el.textContent = content;
+  const tail = document.createTextNode(after || '\u200B');
+  if (prefix) {
+    parent.insertBefore(document.createTextNode(prefix), textNode);
+  }
+  parent.insertBefore(el, textNode);
+  parent.insertBefore(tail, textNode);
+  parent.removeChild(textNode);
+  const nextRange = document.createRange();
+  nextRange.setStart(tail, after ? 0 : 1);
+  nextRange.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(nextRange);
+  return true;
+}
+
 function tryAutoFormatInlineDelimiters(container: HTMLElement): boolean {
   const sel = window.getSelection();
   if (!sel || !sel.isCollapsed || sel.rangeCount === 0) {
@@ -91,56 +120,28 @@ function tryAutoFormatInlineDelimiters(container: HTMLElement): boolean {
   // Check `**italic**` first so double asterisks do not match single `*bold*`.
   const italicMatch = /\*\*([^*\n]+)\*\*$/.exec(before);
   if (italicMatch) {
-    const startIdx = italicMatch.index;
-    const content = italicMatch[1];
-    const prefix = before.slice(0, startIdx);
-    const parent = textNode.parentNode;
-    if (!parent) {
-      return false;
-    }
-    const em = document.createElement('em');
-    em.textContent = content;
-    const tail = document.createTextNode(after || '\u200B');
-    if (prefix) {
-      parent.insertBefore(document.createTextNode(prefix), textNode);
-    }
-    parent.insertBefore(em, textNode);
-    parent.insertBefore(tail, textNode);
-    parent.removeChild(textNode);
-    const nextRange = document.createRange();
-    nextRange.setStart(tail, after ? 0 : 1);
-    nextRange.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(nextRange);
-    return true;
+    return replaceTextMatchWithElement(
+      sel,
+      textNode,
+      before.slice(0, italicMatch.index),
+      italicMatch[1],
+      after,
+      'em',
+    );
   }
 
   // Match single `*bold*` when NOT immediately preceded by another `*`.
   const boldMatch = /(^|[^*])\*([^*\n]+)\*$/.exec(before);
   if (boldMatch) {
-    const leadChar = boldMatch[1];
-    const content = boldMatch[2];
-    const startIdx = boldMatch.index + leadChar.length;
-    const prefix = before.slice(0, startIdx);
-    const parent = textNode.parentNode;
-    if (!parent) {
-      return false;
-    }
-    const strong = document.createElement('strong');
-    strong.textContent = content;
-    const tail = document.createTextNode(after || '\u200B');
-    if (prefix) {
-      parent.insertBefore(document.createTextNode(prefix), textNode);
-    }
-    parent.insertBefore(strong, textNode);
-    parent.insertBefore(tail, textNode);
-    parent.removeChild(textNode);
-    const nextRange = document.createRange();
-    nextRange.setStart(tail, after ? 0 : 1);
-    nextRange.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(nextRange);
-    return true;
+    const startIdx = boldMatch.index + boldMatch[1].length;
+    return replaceTextMatchWithElement(
+      sel,
+      textNode,
+      before.slice(0, startIdx),
+      boldMatch[2],
+      after,
+      'strong',
+    );
   }
 
   return false;

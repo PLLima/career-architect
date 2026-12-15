@@ -197,14 +197,19 @@ class ProfessionalRepository:
             )
         return doc
 
-    def _count_collection_docs(
-        self, collection_name: DocumentArchiveCollection, prof_id: Any
-    ) -> int:
-        collection = (
+    def _archive_collection(
+        self, collection_name: DocumentArchiveCollection
+    ) -> Any:
+        return (
             self._db_client.db.resumes
             if collection_name == "resumes"
             else self._db_client.db.coverLetters
         )
+
+    def _count_collection_docs(
+        self, collection_name: DocumentArchiveCollection, prof_id: Any
+    ) -> int:
+        collection = self._archive_collection(collection_name)
         query = (
             {"professionalId": build_professional_id_match(prof_id)}
             if prof_id is not None
@@ -424,11 +429,7 @@ class ProfessionalRepository:
         }
         query = {"professionalId": build_professional_id_match(prof_oid)}
         for col_name in ("resumes", "coverLetters"):
-            collection = (
-                self._db_client.db.resumes
-                if col_name == "resumes"
-                else self._db_client.db.coverLetters
-            )
+            collection = self._archive_collection(col_name)
             docs = list(collection.find(query, projection))
             formatted = [_format_archived_doc(d, col_name) for d in docs]
             formatted.sort(key=lambda item: item.generated_at, reverse=True)
@@ -445,11 +446,7 @@ class ProfessionalRepository:
         """Delete a saved resume or cover letter record and clean up Cloudinary if configured."""
         raw_doc = self._require_professional(professional_id)
         prof_oid = raw_doc["_id"]
-        collection = (
-            self._db_client.db.resumes
-            if collection_name == "resumes"
-            else self._db_client.db.coverLetters
-        )
+        collection = self._archive_collection(collection_name)
         query = {
             "_id": _build_id_match(doc_id),
             "professionalId": build_professional_id_match(prof_oid),
@@ -494,11 +491,7 @@ class ProfessionalRepository:
         """Return cached or freshly rasterized page-1 PNG bytes for an archived PDF."""
         raw_doc = self._require_professional(professional_id)
         prof_oid = raw_doc["_id"]
-        collection = (
-            self._db_client.db.resumes
-            if collection_name == "resumes"
-            else self._db_client.db.coverLetters
-        )
+        collection = self._archive_collection(collection_name)
         existing = collection.find_one(
             {
                 "_id": _build_id_match(doc_id),

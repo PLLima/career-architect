@@ -17,6 +17,46 @@ const LOCALE_LABELS: Record<ProfileLocale, string> = {
   'pt-br': 'PT-BR',
 };
 
+interface LocaleToggleGroupProps {
+  value: ProfileLocale;
+  onChange: (next: ProfileLocale) => void;
+  ariaLabel: string;
+  compact?: boolean;
+}
+
+export function LocaleToggleGroup({
+  value,
+  onChange,
+  ariaLabel,
+  compact = false,
+}: LocaleToggleGroupProps) {
+  return (
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className="inline-flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
+    >
+      {PROFILE_LOCALES.map((loc) => (
+        <button
+          key={loc}
+          type="button"
+          aria-pressed={value === loc}
+          onClick={() => onChange(loc)}
+          className={`rounded-md px-2 ${
+            compact ? 'py-0.5' : 'py-1'
+          } text-[11px] font-semibold uppercase transition ${
+            value === loc
+              ? 'bg-accent text-white'
+              : 'text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          {loc}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 interface LocalizedStringInputProps {
   label: string;
   value: LocalizedString;

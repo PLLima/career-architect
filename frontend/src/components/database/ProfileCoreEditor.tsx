@@ -1,13 +1,12 @@
 import { ExternalLink, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
-  PROFILE_LOCALES,
   type ProfessionalCoreUpdateRequest,
   type ProfessionalProfile,
   type ProfileLocale,
 } from '../../api/profileTypes';
 import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
-import { LocalizedStringInput } from './LocalizedFields';
+import { LocaleToggleGroup, LocalizedStringInput } from './LocalizedFields';
 import { FormattedCareerText } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
 
@@ -154,27 +153,11 @@ export function ProfileCoreEditor({
         </div>
 
         <div className="flex items-center gap-2">
-          <div
-            role="group"
-            aria-label="Profile editor language"
-            className="inline-flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
-          >
-            {PROFILE_LOCALES.map((loc) => (
-              <button
-                key={loc}
-                type="button"
-                aria-pressed={activeLocale === loc}
-                onClick={() => setActiveLocale(loc)}
-                className={`rounded-md px-2 py-1 text-[11px] font-semibold uppercase transition ${
-                  activeLocale === loc
-                    ? 'bg-accent text-white'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                {loc}
-              </button>
-            ))}
-          </div>
+          <LocaleToggleGroup
+            value={activeLocale}
+            onChange={setActiveLocale}
+            ariaLabel="Profile editor language"
+          />
 
           {!isEditing ? (
             <button

@@ -1,42 +1,30 @@
 import {
   Archive,
   ArrowRight,
-  ChevronDown,
-  ChevronRight,
   Database,
-  ExternalLink,
-  Globe,
   Link2,
-  Pencil,
   Plus,
   RefreshCw,
   Rocket,
   Search,
-  Trash2,
   User,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
-import {
-  PROFILE_LOCALES,
-  type ArchivedDocument,
-  type DocumentArchiveCollection,
-  type ProfessionalCoreUpdateRequest,
-  type ProfessionalProfile,
-  type ProfileLocale,
-  type ProfileSectionCounts,
-  type ProfileSectionName,
-  type SkillItem,
+import type {
+  ArchivedDocument,
+  DocumentArchiveCollection,
+  ProfessionalCoreUpdateRequest,
+  ProfessionalProfile,
+  ProfileLocale,
+  ProfileSectionCounts,
+  ProfileSectionName,
+  SkillItem,
 } from '../../api/profileTypes';
-import {
-  getSkillBadgeClasses,
-  isSoftSkillCategory,
-} from '../../utils/careerRichText';
-import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
-import { FocusAreaIconDisplay } from './LucideIconPicker';
+import { LocaleToggleGroup } from './LocalizedFields';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
-import { FormattedCareerText } from './RichTextEditor';
+import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import {
   PROFILE_SECTIONS,
@@ -44,7 +32,6 @@ import {
   itemMatchesSearch,
   pickLocalized,
   summarizeSectionItem,
-  type CardBadge,
   type DatabaseNavKey,
 } from './sectionMeta';
 
@@ -57,16 +44,6 @@ interface CareerDatabaseViewProps {
     profile: ProfessionalProfile,
     counts: ProfileSectionCounts,
   ) => void;
-}
-
-function badgeClassFor(badge: CardBadge): string {
-  if (badge.tone === 'hard-skill') {
-    return getSkillBadgeClasses(false);
-  }
-  if (badge.tone === 'soft-skill') {
-    return getSkillBadgeClasses(true);
-  }
-  return 'border border-border-subtle text-text-secondary';
 }
 
 export function CareerDatabaseView({
@@ -111,14 +88,21 @@ export function CareerDatabaseView({
     setActiveNav(initialSection);
   }, [initialSection]);
 
+  const applySyncedProfile = useCallback(
+    (nextProfile: ProfessionalProfile, nextCounts: ProfileSectionCounts) => {
+      setProfile(nextProfile);
+      setCounts(nextCounts);
+      onProfileSynced?.(nextProfile, nextCounts);
+    },
+    [onProfileSynced],
+  );
+
   const loadProfile = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const resp = await api.fetchProfile();
-      setProfile(resp.profile);
-      setCounts(resp.counts);
-      onProfileSynced?.(resp.profile, resp.counts);
+      applySyncedProfile(resp.profile, resp.counts);
     } catch (err) {
       setError(
         err instanceof Error
@@ -128,7 +112,7 @@ export function CareerDatabaseView({
     } finally {
       setLoading(false);
     }
-  }, [api, onProfileSynced]);
+  }, [api, applySyncedProfile]);
 
   const loadDocuments = useCallback(async () => {
     setLoadingDocs(true);
@@ -208,9 +192,7 @@ export function CareerDatabaseView({
     setNotice(null);
     try {
       const resp = await api.updateProfileCore(payload);
-      setProfile(resp.profile);
-      setCounts(resp.counts);
-      onProfileSynced?.(resp.profile, resp.counts);
+      applySyncedProfile(resp.profile, resp.counts);
       setNotice('Profile core saved to MongoDB.');
       return true;
     } catch (err) {
@@ -227,9 +209,7 @@ export function CareerDatabaseView({
     payload: Record<string, unknown>,
   ): Promise<string | null> => {
     const resp = await api.createProfileSectionItem('skills', payload);
-    setProfile(resp.profile);
-    setCounts(resp.counts);
-    onProfileSynced?.(resp.profile, resp.counts);
+    applySyncedProfile(resp.profile, resp.counts);
     return resp.item_id ?? null;
   };
 
@@ -248,9 +228,7 @@ export function CareerDatabaseView({
             payload,
           )
         : await api.createProfileSectionItem(modalState.section, payload);
-      setProfile(resp.profile);
-      setCounts(resp.counts);
-      onProfileSynced?.(resp.profile, resp.counts);
+      applySyncedProfile(resp.profile, resp.counts);
       setModalState(null);
       setNotice(
         modalState.itemId
@@ -274,9 +252,7 @@ export function CareerDatabaseView({
     setNotice(null);
     try {
       const resp = await api.deleteProfileSectionItem(section, itemId);
-      setProfile(resp.profile);
-      setCounts(resp.counts);
-      onProfileSynced?.(resp.profile, resp.counts);
+      applySyncedProfile(resp.profile, resp.counts);
       setConfirmDeleteId(null);
       const refNote =
         resp.cleaned_skill_refs > 0
@@ -487,27 +463,12 @@ export function CareerDatabaseView({
               Refresh
             </button>
             {activeSectionConfig && (
-              <div
-                role="group"
-                aria-label="Preview language"
-                className="inline-flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
-              >
-                {PROFILE_LOCALES.map((loc) => (
-                  <button
-                    key={loc}
-                    type="button"
-                    aria-pressed={viewLocale === loc}
-                    onClick={() => setViewLocale(loc)}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase ${
-                      viewLocale === loc
-                        ? 'bg-accent text-white'
-                        : 'text-text-secondary hover:text-text-primary'
-                    }`}
-                  >
-                    {loc}
-                  </button>
-                ))}
-              </div>
+              <LocaleToggleGroup
+                value={viewLocale}
+                onChange={setViewLocale}
+                ariaLabel="Preview language"
+                compact
+              />
             )}
           </div>
 
@@ -613,196 +574,38 @@ export function CareerDatabaseView({
                       rawItem,
                       viewLocale,
                     );
-                    const isConfirming = confirmDeleteId === id;
-                    const websiteOpen = expandedWebsiteIds.has(id);
-                    const skillUsageCount =
-                      activeSectionConfig.key === 'skills'
-                        ? (skillUsageCountById.get(id) ?? 0)
-                        : null;
-
                     return (
-                      <article
+                      <SectionItemCard
                         key={id}
-                        className="rounded-xl border border-border-subtle bg-surface-panel p-4 transition hover:border-accent/40"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="flex min-w-0 flex-1 items-start gap-3">
-                            {summary.iconName && (
-                              <span
-                                data-testid={`focus-area-icon-${id}`}
-                                title={summary.iconName}
-                                className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent"
-                              >
-                                <FocusAreaIconDisplay
-                                  name={summary.iconName}
-                                  className="h-4 w-4"
-                                />
-                              </span>
-                            )}
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
-                                  {summary.title}
-                                </h3>
-                                {summary.period && (
-                                  <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted">
-                                    {summary.period}
-                                  </span>
-                                )}
-                                {summary.badges.map((badge) => (
-                                  <span
-                                    key={badge.label}
-                                    className={`cursor-text select-text rounded-full px-2 py-0.5 text-[10px] font-medium ${badgeClassFor(
-                                      badge,
-                                    )}`}
-                                  >
-                                    {badge.label}
-                                  </span>
-                                ))}
-                                {skillUsageCount !== null && (
-                                  <span className="cursor-text select-text rounded-full border border-border-subtle bg-surface-base px-2 py-0.5 font-mono text-[10px] text-text-muted">
-                                    {skillUsageCount === 1
-                                      ? '1 linked item'
-                                      : `${skillUsageCount} linked items`}
-                                  </span>
-                                )}
-                              </div>
-                              {summary.subtitle && (
-                                <p className="cursor-text select-text text-xs text-text-secondary">
-                                  {summary.subtitle}
-                                </p>
-                              )}
-                              {summary.description && (
-                                <p className="cursor-text select-text text-xs leading-relaxed text-text-muted">
-                                  <FormattedCareerText
-                                    text={summary.description}
-                                  />
-                                </p>
-                              )}
-                              {summary.techStackRefs.length > 0 && (
-                                <div className="flex flex-wrap gap-1 pt-1">
-                                  {summary.techStackRefs.map((refId) => {
-                                    const skill = skillById.get(refId);
-                                    const isSoft = isSoftSkillCategory(
-                                      skill?.category,
-                                    );
-                                    return (
-                                      <span
-                                        key={refId}
-                                        className={`cursor-text select-text rounded-md px-1.5 py-0.5 text-[10px] font-medium ${getSkillBadgeClasses(
-                                          isSoft,
-                                        )}`}
-                                      >
-                                        {skillNameById.get(refId) ?? refId}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {summary.linkUrl && (
-                              <a
-                                href={summary.linkUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label={`Open link for ${summary.title}`}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  void openViaTauriIfAvailable(summary.linkUrl);
-                                }}
-                                className="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-accent hover:text-accent"
-                              >
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </a>
-                            )}
-                            <button
-                              type="button"
-                              aria-label={`Edit ${summary.title}`}
-                              onClick={() => {
-                                setModalError(null);
-                                setModalState({
-                                  section: activeSectionConfig.key,
-                                  itemId: id,
-                                  initialItem: rawItem,
-                                });
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              Edit
-                            </button>
-                            {isConfirming ? (
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleDeleteSectionItem(
-                                      activeSectionConfig.key,
-                                      id,
-                                    )
-                                  }
-                                  className="rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700"
-                                >
-                                  Confirm Delete
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(null)}
-                                  className="rounded-lg border border-border-subtle px-2 py-1.5 text-[11px] text-text-secondary"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                aria-label={`Delete ${summary.title}`}
-                                onClick={() => setConfirmDeleteId(id)}
-                                className="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-red-500/40 hover:text-red-500"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {summary.websiteSettings.length > 0 && (
-                          <div className="mt-2.5 border-t border-border-subtle/70 pt-2">
-                            <button
-                              type="button"
-                              aria-expanded={websiteOpen}
-                              onClick={() => toggleWebsiteDetails(id)}
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted transition hover:text-text-primary"
-                            >
-                              {websiteOpen ? (
-                                <ChevronDown className="h-3 w-3" />
-                              ) : (
-                                <ChevronRight className="h-3 w-3" />
-                              )}
-                              <Globe className="h-3 w-3" />
-                              <span>Website settings</span>
-                            </button>
-                            {websiteOpen && (
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                {summary.websiteSettings.map((entry) => (
-                                  <span
-                                    key={entry.label}
-                                    className="cursor-text select-text rounded-md border border-border-subtle bg-surface-base px-2 py-0.5 text-[11px] text-text-secondary"
-                                  >
-                                    <span className="font-medium text-text-muted">
-                                      {entry.label}:
-                                    </span>{' '}
-                                    {entry.value}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </article>
+                        id={id}
+                        summary={summary}
+                        skillById={skillById}
+                        skillNameById={skillNameById}
+                        skillUsageCount={
+                          activeSectionConfig.key === 'skills'
+                            ? (skillUsageCountById.get(id) ?? 0)
+                            : null
+                        }
+                        websiteOpen={expandedWebsiteIds.has(id)}
+                        isConfirmingDelete={confirmDeleteId === id}
+                        onToggleWebsite={() => toggleWebsiteDetails(id)}
+                        onEdit={() => {
+                          setModalError(null);
+                          setModalState({
+                            section: activeSectionConfig.key,
+                            itemId: id,
+                            initialItem: rawItem,
+                          });
+                        }}
+                        onRequestDelete={() => setConfirmDeleteId(id)}
+                        onConfirmDelete={() =>
+                          void handleDeleteSectionItem(
+                            activeSectionConfig.key,
+                            id,
+                          )
+                        }
+                        onCancelDelete={() => setConfirmDeleteId(null)}
+                      />
                     );
                   })}
                 </div>

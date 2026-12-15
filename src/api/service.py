@@ -11,6 +11,10 @@ from typing import Any
 
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
+from src.api.deterministic_pipeline import (
+    should_use_deterministic_master_cv,
+    stream_deterministic_master_cv,
+)
 from src.api.pipeline_helpers import (
     AutoRepairSpec,
     RepairPolicy,
@@ -663,12 +667,24 @@ class DocumentStudioService:
     def _stream_single_document(
         self,
         ctx: StreamContext,
-        models: StageModels,
+        models: StageModels | None,
         progress: StreamProgress,
         doc_type: DocumentType,
         *,
         is_last_doc: bool,
     ) -> Iterator[str]:
+        if should_use_deterministic_master_cv(ctx.resolution.strategy, doc_type):
+            compile_fn = self._build_compile_fn(
+                document_type="resume", language=ctx.resolution.resolved_language,
+                strategy="master_cv", role=ctx.resolved_role,
+                company=ctx.req.company, country=ctx.req.country,
+                professional_data=ctx.candidate.sanitized,
+            )
+            yield from stream_deterministic_master_cv(ctx, progress, self._clean_latex, compile_fn)
+            return
+        if models is None:
+            raise RuntimeError("Stage models must be initialized for LLM pipeline runs.")
+
         doc_label = "Resume" if doc_type == "resume" else "Cover Letter"
         active_strategy = ctx.resolution.strategy
         active_language = ctx.resolution.resolved_language
@@ -808,20 +824,13 @@ class DocumentStudioService:
         )
 
         compile_fn = self._build_compile_fn(
-            document_type=doc_type,
-            language=active_language,
-            strategy=active_strategy,
-            role=ctx.resolved_role,
-            company=ctx.req.company,
-            country=ctx.req.country,
+            document_type=doc_type, language=active_language, strategy=active_strategy,
+            role=ctx.resolved_role, company=ctx.req.company, country=ctx.req.country,
             professional_data=ctx.candidate.sanitized,
         )
         repair_spec = AutoRepairSpec(
-            coder=models.coder,
-            shield=shield,
-            compile_fn=compile_fn,
-            clean_fn=self._clean_latex,
-            target=render_target,
+            coder=models.coder, shield=shield, compile_fn=compile_fn,
+            clean_fn=self._clean_latex, target=render_target,
             policy=RepairPolicy(
                 keep_alive_during_repair=models.warm_keep_alive,
                 keep_alive_final=coder_keep_alive,
@@ -829,9 +838,7 @@ class DocumentStudioService:
             ),
         )
         holder: list[CompileResponse] = []
-        yield from stream_compile_with_auto_repair(
-            repair_spec, cleaned_latex, result_holder=holder
-        )
+        yield from stream_compile_with_auto_repair(repair_spec, cleaned_latex, result_holder=holder)
         if holder:
             progress.all_succeeded = progress.all_succeeded and holder[-1].success
 
@@ -890,26 +897,24 @@ class DocumentStudioService:
                 "strategy", to_strategy_schema(resolution).model_dump()
             )
 
-            reasoner = self._create_reasoner(
-                active_provider, gemini_tier=req.gemini_tier
-            )
-            coder = self._create_coder(active_provider, gemini_tier=req.gemini_tier)
-            warm_keep_alive: float | str = (
-                Config.OLLAMA_KEEP_ALIVE
-                if active_provider == "ollama" and reasoner.model_name == coder.model_name
-                else 0
-            )
-            models = StageModels(
-                reasoner=reasoner,
-                coder=coder,
-                warm_keep_alive=warm_keep_alive,
-            )
             target_docs = resolve_target_documents(req)
-            target_languages = resolve_target_languages(
-                req, resolution.resolved_language
+            target_languages = resolve_target_languages(req, resolution.resolved_language)
+            all_deterministic = all(
+                should_use_deterministic_master_cv(resolution.strategy, d) for d in target_docs
             )
+            models: StageModels | None = None
+            if not all_deterministic:
+                reasoner = self._create_reasoner(active_provider, gemini_tier=req.gemini_tier)
+                coder = self._create_coder(active_provider, gemini_tier=req.gemini_tier)
+                warm_keep_alive: float | str = (
+                    Config.OLLAMA_KEEP_ALIVE
+                    if active_provider == "ollama" and reasoner.model_name == coder.model_name
+                    else 0
+                )
+                models = StageModels(
+                    reasoner=reasoner, coder=coder, warm_keep_alive=warm_keep_alive
+                )
             progress = StreamProgress()
-
             is_multi_lang_baseline = all(
                 (
                     resolution.strategy in {"generalist_online_resume", "master_cv"},
@@ -919,43 +924,25 @@ class DocumentStudioService:
             if is_multi_lang_baseline:
                 for idx, lang in enumerate(target_languages):
                     lang_resolution = self._resolve_company_strategy(
-                        provider=active_provider,
-                        company=req.company,
-                        role=req.role or "",
-                        country=req.country,
-                        job_description=req.job_description,
-                        requested_strategy=req.strategy,
-                        language=lang,
-                        gemini_tier=req.gemini_tier,
+                        provider=active_provider, company=req.company,
+                        role=req.role or "", country=req.country,
+                        job_description=req.job_description, requested_strategy=req.strategy,
+                        language=lang, gemini_tier=req.gemini_tier,
                     )
                     lang_ctx = build_stream_context(
-                        req,
-                        lang_resolution,
-                        professional_data,
-                        corpus,
-                        active_provider,
+                        req, lang_resolution, professional_data, corpus, active_provider
                     )
                     yield from self._stream_single_document(
-                        lang_ctx,
-                        models,
-                        progress,
-                        "resume",
+                        lang_ctx, models, progress, "resume",
                         is_last_doc=idx == len(target_languages) - 1,
                     )
             else:
                 ctx = build_stream_context(
-                    req,
-                    resolution,
-                    professional_data,
-                    corpus,
-                    active_provider,
+                    req, resolution, professional_data, corpus, active_provider
                 )
                 for idx, doc_type in enumerate(target_docs):
                     yield from self._stream_single_document(
-                        ctx,
-                        models,
-                        progress,
-                        doc_type,
+                        ctx, models, progress, doc_type,
                         is_last_doc=idx == len(target_docs) - 1,
                     )
 

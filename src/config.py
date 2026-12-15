@@ -92,6 +92,7 @@ class Config:
 
     # Token & Cost Optimization Flags (applies deterministic LaTeX scaffold & compact prompts)
     USE_LATEX_SCAFFOLD = _parse_bool_env("USE_LATEX_SCAFFOLD", True)
+    USE_DETERMINISTIC_MASTER_CV = _parse_bool_env("USE_DETERMINISTIC_MASTER_CV", True)
     COMPACT_CLOUD_PROMPTS = _parse_bool_env("COMPACT_CLOUD_PROMPTS", True)
     GEMINI_REASONER_THINKING_LEVEL = (
         os.getenv("GEMINI_REASONER_THINKING_LEVEL", "high").strip().lower()

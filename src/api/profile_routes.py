@@ -39,6 +39,111 @@ def _format_validation_error(exc: ValidationError) -> str:
     return " | ".join(parts) or str(exc)
 
 
+def _register_archive_and_deploy_routes(
+    api: FastAPI,
+    studio: DocumentStudioService,
+    repo_factory: Any,
+) -> None:
+    @api.get("/api/profile/documents", response_model=ArchivedDocumentsResponse)
+    def list_archived_documents(
+        professional_id: str | None = None,
+    ) -> ArchivedDocumentsResponse:
+        try:
+            resumes, cover_letters = repo_factory().list_archived_documents(
+                professional_id=professional_id
+            )
+        except ProfileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return ArchivedDocumentsResponse(
+            resumes=resumes, cover_letters=cover_letters
+        )
+
+    @api.get("/api/profile/documents/{collection}/{doc_id}/preview.png")
+    def get_archived_document_preview(
+        collection: DocumentArchiveCollection,
+        doc_id: str,
+        professional_id: str | None = None,
+    ) -> Response:
+        try:
+            png_bytes = repo_factory().get_archived_document_preview_png(
+                collection, doc_id, professional_id=professional_id
+            )
+        except (
+            ProfileNotFoundError,
+            ProfileItemNotFoundError,
+            FileNotFoundError,
+        ) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return Response(
+            content=png_bytes,
+            media_type="image/png",
+            headers={"Cache-Control": "private, max-age=3600"},
+        )
+
+    @api.get("/api/profile/documents/{collection}/{doc_id}/pdf")
+    def get_archived_document_pdf(
+        collection: DocumentArchiveCollection,
+        doc_id: str,
+        professional_id: str | None = None,
+    ) -> Response:
+        try:
+            pdf_bytes, filename = repo_factory().get_archived_document_pdf_bytes(
+                collection, doc_id, professional_id=professional_id
+            )
+        except (
+            ProfileNotFoundError,
+            ProfileItemNotFoundError,
+            FileNotFoundError,
+        ) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'inline; filename="{filename}"',
+                "Cache-Control": "private, max-age=3600",
+            },
+        )
+
+    @api.delete(
+        "/api/profile/documents/{collection}/{doc_id}",
+        response_model=DeleteArchivedDocumentResponse,
+    )
+    def delete_archived_document(
+        collection: DocumentArchiveCollection,
+        doc_id: str,
+        professional_id: str | None = None,
+    ) -> DeleteArchivedDocumentResponse:
+        try:
+            cloudinary_deleted = repo_factory().delete_archived_document(
+                collection, doc_id, professional_id=professional_id
+            )
+        except (ProfileNotFoundError, ProfileItemNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return DeleteArchivedDocumentResponse(
+            collection=collection,
+            doc_id=doc_id,
+            deleted=True,
+            cloudinary_deleted=cloudinary_deleted,
+        )
+
+    @api.post("/api/profile/deploy-portfolio", response_model=DeployPortfolioResponse)
+    def deploy_portfolio() -> DeployPortfolioResponse:
+        try:
+            triggered, detail = studio.trigger_portfolio_deploy()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return DeployPortfolioResponse(triggered=triggered, detail=detail)
+
+
 def register_profile_routes(
     api: FastAPI, studio: DocumentStudioService
 ) -> None:
@@ -149,72 +254,4 @@ def register_profile_routes(
             counts=counts,
         )
 
-    @api.get("/api/profile/documents", response_model=ArchivedDocumentsResponse)
-    def list_archived_documents(
-        professional_id: str | None = None,
-    ) -> ArchivedDocumentsResponse:
-        try:
-            resumes, cover_letters = _repo().list_archived_documents(
-                professional_id=professional_id
-            )
-        except ProfileNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        return ArchivedDocumentsResponse(
-            resumes=resumes, cover_letters=cover_letters
-        )
-
-    @api.get("/api/profile/documents/{collection}/{doc_id}/preview.png")
-    def get_archived_document_preview(
-        collection: DocumentArchiveCollection,
-        doc_id: str,
-        professional_id: str | None = None,
-    ) -> Response:
-        try:
-            png_bytes = _repo().get_archived_document_preview_png(
-                collection, doc_id, professional_id=professional_id
-            )
-        except (
-            ProfileNotFoundError,
-            ProfileItemNotFoundError,
-            FileNotFoundError,
-        ) as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except RuntimeError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
-        return Response(
-            content=png_bytes,
-            media_type="image/png",
-            headers={"Cache-Control": "private, max-age=3600"},
-        )
-
-    @api.delete(
-        "/api/profile/documents/{collection}/{doc_id}",
-        response_model=DeleteArchivedDocumentResponse,
-    )
-    def delete_archived_document(
-        collection: DocumentArchiveCollection,
-        doc_id: str,
-        professional_id: str | None = None,
-    ) -> DeleteArchivedDocumentResponse:
-        try:
-            cloudinary_deleted = _repo().delete_archived_document(
-                collection, doc_id, professional_id=professional_id
-            )
-        except (ProfileNotFoundError, ProfileItemNotFoundError) as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        return DeleteArchivedDocumentResponse(
-            collection=collection,
-            doc_id=doc_id,
-            deleted=True,
-            cloudinary_deleted=cloudinary_deleted,
-        )
-
-    @api.post("/api/profile/deploy-portfolio", response_model=DeployPortfolioResponse)
-    def deploy_portfolio() -> DeployPortfolioResponse:
-        try:
-            triggered, detail = studio.trigger_portfolio_deploy()
-        except RuntimeError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
-        return DeployPortfolioResponse(triggered=triggered, detail=detail)
+    _register_archive_and_deploy_routes(api, studio, _repo)

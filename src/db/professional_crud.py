@@ -6,15 +6,10 @@ MongoDB CRUD repository for the `professionals` profile document and archived
 from __future__ import annotations
 
 import datetime
-import hashlib
 import logging
-import os
-import tempfile
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
-import httpx
 from bson.objectid import ObjectId
 
 from src.api.profile_schemas import (
@@ -26,17 +21,14 @@ from src.api.profile_schemas import (
     ProfileSectionName,
     validate_section_item_payload,
 )
+from src.db.archive_preview import (
+    build_archived_pdf_filename,
+    render_archived_preview_png,
+    resolve_archived_pdf_bytes,
+)
 from src.db.client import DatabaseClient, build_professional_id_match
-from src.utils.pdf_compiler import render_pdf_page_png
 
 logger = logging.getLogger(__name__)
-
-_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-_MAX_REMOTE_PDF_BYTES = 15 * 1024 * 1024
-_ALLOWED_PREVIEW_HOSTS = frozenset({"res.cloudinary.com"})
-_DEFAULT_PREVIEW_CACHE_DIR = (
-    Path(tempfile.gettempdir()) / "career_architect_archive_previews"
-)
 
 
 class ProfileNotFoundError(LookupError):
@@ -110,75 +102,6 @@ def _format_archived_doc(
         pdf_url=str(final_out.get("pdfUrl") or "").strip(),
         has_latex=bool(str(final_out.get("rawLatexCode") or "").strip()),
     )
-
-
-def _preview_cache_path(
-    cache_dir: Path,
-    collection_name: DocumentArchiveCollection,
-    doc_id: str,
-    pdf_url: str,
-) -> Path:
-    digest = hashlib.sha256(
-        f"{collection_name}:{doc_id}:{pdf_url}".encode()
-    ).hexdigest()[:24]
-    return cache_dir / f"{digest}.png"
-
-
-def _resolve_preview_source(
-    pdf_url: str, *, output_root: Path
-) -> tuple[str, str]:
-    """Validate that `pdf_url` is an HTTPS Cloudinary URL or local output PDF."""
-    cleaned = pdf_url.strip()
-    parsed = urlparse(cleaned)
-    if parsed.scheme in {"http", "https"}:
-        hostname = (parsed.hostname or "").lower()
-        if parsed.scheme != "https" or hostname not in _ALLOWED_PREVIEW_HOSTS:
-            raise ValueError(
-                "Only HTTPS Cloudinary PDFs or local output PDFs can be previewed."
-            )
-        return ("remote", cleaned)
-
-    resolved_root = output_root.resolve()
-    resolved_target = Path(cleaned).resolve()
-    try:
-        resolved_target.relative_to(resolved_root)
-    except ValueError as exc:
-        raise ValueError(
-            "Local PDF preview path must reside inside the output directory."
-        ) from exc
-    if resolved_target.suffix.lower() != ".pdf" or not resolved_target.is_file():
-        raise FileNotFoundError(f"Local preview PDF not found: {cleaned}")
-    return ("local", str(resolved_target))
-
-
-def _rasterize_preview_source(kind: str, source: str) -> bytes:
-    """Rasterize page 1 of a validated local or remote Cloudinary PDF into PNG bytes."""
-    if kind == "local":
-        return render_pdf_page_png(source, 1, dpi=110)
-
-    try:
-        with httpx.Client(timeout=10.0, follow_redirects=False) as client:
-            resp = client.get(source)
-    except httpx.HTTPError as exc:
-        raise RuntimeError(f"Failed to download archived PDF: {exc}") from exc
-
-    if resp.status_code != 200:
-        raise RuntimeError(
-            f"Archived PDF download returned HTTP {resp.status_code}."
-        )
-    content = resp.content
-    if len(content) > _MAX_REMOTE_PDF_BYTES or b"%PDF" not in content[:1024]:
-        raise RuntimeError("Archived URL did not return a valid PDF document.")
-
-    tmp_path = ""
-    try:
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
-            tmp.write(content)
-            tmp_path = tmp.name
-        return render_pdf_page_png(tmp_path, 1, dpi=110)
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            os.unlink(tmp_path)
 
 
 class ProfessionalRepository:
@@ -479,6 +402,33 @@ class ProfessionalRepository:
         collection.delete_one({"_id": existing["_id"]})
         return cloudinary_deleted
 
+    def _find_archived_doc(
+        self,
+        collection_name: DocumentArchiveCollection,
+        doc_id: str,
+        *,
+        professional_id: str | None = None,
+    ) -> dict[str, Any]:
+        raw_doc = self._require_professional(professional_id)
+        prof_oid = raw_doc["_id"]
+        collection = self._archive_collection(collection_name)
+        existing = collection.find_one(
+            {
+                "_id": _build_id_match(doc_id),
+                "professionalId": build_professional_id_match(prof_oid),
+            },
+            {
+                "metadata": 1,
+                "finalOutput.pdfUrl": 1,
+                "finalOutput.rawLatexCode": 1,
+            },
+        )
+        if not isinstance(existing, dict):
+            raise ProfileItemNotFoundError(
+                f"Archived document '{doc_id}' not found in '{collection_name}'."
+            )
+        return existing
+
     def get_archived_document_preview_png(
         self,
         collection_name: DocumentArchiveCollection,
@@ -489,48 +439,36 @@ class ProfessionalRepository:
         output_root: Path | None = None,
     ) -> bytes:
         """Return cached or freshly rasterized page-1 PNG bytes for an archived PDF."""
-        raw_doc = self._require_professional(professional_id)
-        prof_oid = raw_doc["_id"]
-        collection = self._archive_collection(collection_name)
-        existing = collection.find_one(
-            {
-                "_id": _build_id_match(doc_id),
-                "professionalId": build_professional_id_match(prof_oid),
-            },
-            {"finalOutput.pdfUrl": 1},
+        existing = self._find_archived_doc(
+            collection_name, doc_id, professional_id=professional_id
         )
-        if not isinstance(existing, dict):
-            raise ProfileItemNotFoundError(
-                f"Archived document '{doc_id}' not found in '{collection_name}'."
-            )
+        return render_archived_preview_png(
+            existing,
+            collection_name=collection_name,
+            doc_id=doc_id,
+            cache_dir=cache_dir,
+            output_root=output_root,
+        )
 
-        final_out = existing.get("finalOutput")
-        pdf_url = (
-            str(final_out.get("pdfUrl") or "").strip()
-            if isinstance(final_out, dict)
-            else ""
+    def get_archived_document_pdf_bytes(
+        self,
+        collection_name: DocumentArchiveCollection,
+        doc_id: str,
+        *,
+        professional_id: str | None = None,
+        cache_dir: Path | None = None,
+        output_root: Path | None = None,
+    ) -> tuple[bytes, str]:
+        """Return archived PDF bytes (with local LaTeX fallback) and download filename."""
+        existing = self._find_archived_doc(
+            collection_name, doc_id, professional_id=professional_id
         )
-        if not pdf_url:
-            raise ProfileItemNotFoundError(
-                f"Archived document '{doc_id}' has no PDF URL to preview."
-            )
-
-        target_cache = cache_dir or _DEFAULT_PREVIEW_CACHE_DIR
-        cache_file = _preview_cache_path(
-            target_cache, collection_name, doc_id, pdf_url
+        pdf_bytes = resolve_archived_pdf_bytes(
+            existing,
+            collection_name=collection_name,
+            doc_id=doc_id,
+            cache_dir=cache_dir,
+            output_root=output_root,
         )
-        if cache_file.is_file():
-            cached = cache_file.read_bytes()
-            if cached.startswith(_PNG_MAGIC):
-                return cached
-
-        kind, source = _resolve_preview_source(
-            pdf_url, output_root=output_root or (Path.cwd() / "output")
-        )
-        png_bytes = _rasterize_preview_source(kind, source)
-        try:
-            target_cache.mkdir(parents=True, exist_ok=True)
-            cache_file.write_bytes(png_bytes)
-        except OSError as exc:
-            logger.debug("Skipping archive preview cache write: %s", exc)
-        return png_bytes
+        filename = build_archived_pdf_filename(existing, collection_name, doc_id)
+        return (pdf_bytes, filename)

@@ -1,9 +1,15 @@
 import { Bold, Italic } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  careerRichTextToHtml,
-  domToCareerRichText,
+  autoFormatRunsAtCaret,
+  clearRunFormatInRange,
+  domToRichRuns,
+  getSelectionFormat,
   parseCareerRichText,
+  serializeRichRuns,
+  toRichRuns,
+  toggleRunFormat,
+  type RichRun,
 } from '../../utils/careerRichText';
 
 interface FormattedCareerTextProps {
@@ -45,6 +51,7 @@ export function FormattedCareerText({
 interface FloatingToolbarState {
   top: number;
   left: number;
+  activeFormat: 'bold' | 'italic' | 'none';
 }
 
 interface RichTextEditorProps {
@@ -58,134 +65,230 @@ interface RichTextEditorProps {
   minHeightClass?: string;
 }
 
-function placeCaretAfterNode(node: Node): void {
+function measurePlainOffset(
+  container: HTMLElement,
+  targetNode: Node,
+  targetOffset: number,
+): number {
+  let total = 0;
+  let found = false;
+
+  const walk = (node: Node): void => {
+    if (found) {
+      return;
+    }
+    if (node === targetNode) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const prefix = (node.textContent ?? '')
+          .slice(0, targetOffset)
+          .replace(/\u200B/g, '');
+        total += prefix.length;
+      } else {
+        const children = Array.from(node.childNodes).slice(0, targetOffset);
+        for (const child of children) {
+          walk(child);
+        }
+      }
+      found = true;
+      return;
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      total += (node.textContent ?? '').replace(/\u200B/g, '').length;
+      return;
+    }
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const tag = (node as HTMLElement).tagName.toLowerCase();
+      if (tag === 'br') {
+        total += 1;
+        return;
+      }
+      if ((tag === 'div' || tag === 'p') && total > 0) {
+        total += 1;
+      }
+      for (const child of Array.from(node.childNodes)) {
+        walk(child);
+        if (found) {
+          return;
+        }
+      }
+    }
+  };
+
+  walk(container);
+  return total;
+}
+
+function getDomSelectionOffsets(
+  container: HTMLElement,
+): { start: number; end: number } | null {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) {
+    return null;
+  }
+  const range = sel.getRangeAt(0);
+  if (!container.contains(range.commonAncestorContainer)) {
+    return null;
+  }
+  const start = measurePlainOffset(
+    container,
+    range.startContainer,
+    range.startOffset,
+  );
+  const end = range.collapsed
+    ? start
+    : measurePlainOffset(container, range.endContainer, range.endOffset);
+  return start <= end ? { start, end } : { start: end, end: start };
+}
+
+function resolveDomPoint(
+  container: HTMLElement,
+  plainOffset: number,
+  preferAfterStyled = false,
+): { node: Node; offset: number } {
+  let remaining = Math.max(0, plainOffset);
+  let lastText: Text | null = null;
+
+  const walk = (node: Node): { node: Node; offset: number } | null => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const textNode = node as Text;
+      const raw = textNode.data;
+      const cleanLen = raw.replace(/\u200B/g, '').length;
+      if (cleanLen === 0 && raw.includes('\u200B')) {
+        if (remaining === 0 && preferAfterStyled) {
+          return { node: textNode, offset: raw.length };
+        }
+        lastText = textNode;
+        return null;
+      }
+      if (
+        remaining < cleanLen ||
+        (remaining === cleanLen && !preferAfterStyled)
+      ) {
+        let seen = 0;
+        for (let i = 0; i < raw.length; i += 1) {
+          if (seen === remaining) {
+            return { node: textNode, offset: i };
+          }
+          if (raw[i] !== '\u200B') {
+            seen += 1;
+          }
+        }
+        return { node: textNode, offset: raw.length };
+      }
+      remaining -= cleanLen;
+      lastText = textNode;
+      return null;
+    }
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const tag = (node as HTMLElement).tagName.toLowerCase();
+      if (tag === 'br') {
+        if (remaining === 0) {
+          const idx = Array.from(node.parentNode?.childNodes ?? []).indexOf(
+            node as ChildNode,
+          );
+          return {
+            node: node.parentNode ?? container,
+            offset: Math.max(0, idx),
+          };
+        }
+        remaining -= 1;
+        return null;
+      }
+      for (const child of Array.from(node.childNodes)) {
+        const hit = walk(child);
+        if (hit) {
+          return hit;
+        }
+      }
+    }
+    return null;
+  };
+
+  const hit = walk(container);
+  if (hit) {
+    return hit;
+  }
+  if (lastText) {
+    return { node: lastText, offset: (lastText as Text).data.length };
+  }
+  return { node: container, offset: container.childNodes.length };
+}
+
+function setDomSelectionOffsets(
+  container: HTMLElement,
+  start: number,
+  end: number,
+  preferAfterStyled = false,
+): void {
   const sel = window.getSelection();
   if (!sel) {
     return;
   }
+  const startPt = resolveDomPoint(container, start, preferAfterStyled);
+  const endPt =
+    end === start
+      ? startPt
+      : resolveDomPoint(container, end, false);
   const range = document.createRange();
-  range.setStartAfter(node);
-  range.collapse(true);
+  range.setStart(startPt.node, startPt.offset);
+  range.setEnd(endPt.node, endPt.offset);
   sel.removeAllRanges();
   sel.addRange(range);
 }
 
-function replaceTextMatchWithElement(
-  sel: Selection,
-  textNode: Text,
-  prefix: string,
-  content: string,
-  after: string,
-  tagName: 'strong' | 'em',
-): boolean {
-  const parent = textNode.parentNode;
-  if (!parent) {
-    return false;
-  }
-  const el = document.createElement(tagName);
-  el.textContent = content;
-  const tail = document.createTextNode(after || '\u200B');
-  if (prefix) {
-    parent.insertBefore(document.createTextNode(prefix), textNode);
-  }
-  parent.insertBefore(el, textNode);
-  parent.insertBefore(tail, textNode);
-  parent.removeChild(textNode);
-  const nextRange = document.createRange();
-  nextRange.setStart(tail, after ? 0 : 1);
-  nextRange.collapse(true);
-  sel.removeAllRanges();
-  sel.addRange(nextRange);
-  return true;
-}
-
-function tryAutoFormatInlineDelimiters(container: HTMLElement): boolean {
-  const sel = window.getSelection();
-  if (!sel || !sel.isCollapsed || sel.rangeCount === 0) {
-    return false;
-  }
-  const range = sel.getRangeAt(0);
-  if (
-    range.startContainer.nodeType !== Node.TEXT_NODE ||
-    !container.contains(range.startContainer)
-  ) {
-    return false;
-  }
-  const textNode = range.startContainer as Text;
-  const full = textNode.data;
-  const offset = range.startOffset;
-  const before = full.slice(0, offset);
-  const after = full.slice(offset);
-
-  // Check `**italic**` first so double asterisks do not match single `*bold*`.
-  const italicMatch = /\*\*([^*\n]+)\*\*$/.exec(before);
-  if (italicMatch) {
-    return replaceTextMatchWithElement(
-      sel,
-      textNode,
-      before.slice(0, italicMatch.index),
-      italicMatch[1],
-      after,
-      'em',
-    );
-  }
-
-  // Match single `*bold*` when NOT immediately preceded by another `*`.
-  const boldMatch = /(^|[^*])\*([^*\n]+)\*$/.exec(before);
-  if (boldMatch) {
-    const startIdx = boldMatch.index + boldMatch[1].length;
-    return replaceTextMatchWithElement(
-      sel,
-      textNode,
-      before.slice(0, startIdx),
-      boldMatch[2],
-      after,
-      'strong',
-    );
-  }
-
-  return false;
-}
-
-function toggleInlineTagOnSelection(
+/**
+ * Render canonical flat runs into `container`. Appends a plain `\u200B` text
+ * sentinel after styled runs when requested so WebKitGTK keeps subsequent
+ * typing strictly outside `<strong>` / `<em>`.
+ */
+function renderRunsToDom(
   container: HTMLElement,
-  tagName: 'strong' | 'em',
-): boolean {
-  const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-    return false;
+  runs: RichRun[],
+  includeExitSentinels = false,
+): void {
+  container.innerHTML = '';
+  for (const run of runs) {
+    const lines = run.text.split('\n');
+    lines.forEach((line, idx) => {
+      if (idx > 0) {
+        container.appendChild(document.createElement('br'));
+      }
+      if (!line) {
+        return;
+      }
+      if (run.style === 'bold') {
+        const strong = document.createElement('strong');
+        strong.textContent = line;
+        container.appendChild(strong);
+        if (includeExitSentinels) {
+          container.appendChild(document.createTextNode('\u200B'));
+        }
+      } else if (run.style === 'italic') {
+        const em = document.createElement('em');
+        em.textContent = line;
+        container.appendChild(em);
+        if (includeExitSentinels) {
+          container.appendChild(document.createTextNode('\u200B'));
+        }
+      } else {
+        container.appendChild(document.createTextNode(line));
+      }
+    });
   }
-  const range = sel.getRangeAt(0);
-  if (!container.contains(range.commonAncestorContainer)) {
-    return false;
-  }
-  const ancestorEl =
-    range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-      ? (range.commonAncestorContainer as HTMLElement)
-      : range.commonAncestorContainer.parentElement;
-  const existingTag = ancestorEl?.closest(tagName);
-  if (existingTag && container.contains(existingTag)) {
-    const plain = document.createTextNode(existingTag.textContent ?? '');
-    existingTag.parentNode?.replaceChild(plain, existingTag);
-    placeCaretAfterNode(plain);
-    return true;
-  }
-  const selectedText = range.toString();
-  if (!selectedText.trim()) {
-    return false;
-  }
-  const wrapper = document.createElement(tagName);
-  wrapper.textContent = selectedText;
-  range.deleteContents();
-  range.insertNode(wrapper);
-  placeCaretAfterNode(wrapper);
-  return true;
+}
+
+function hasNestedFormatTags(container: HTMLElement): boolean {
+  return Boolean(
+    container.querySelector('strong em, em strong, strong strong, em em, b, i'),
+  );
 }
 
 /**
  * Lightweight WYSIWYG rich-text input backed by Career Architect notation
- * (`*text*` = bold, `**text**` = italic). Supports auto-formatting as you type
- * plus a floating selection toolbar above highlighted text.
+ * (`*text*` = bold, `**text**` = italic). Uses a flat mutually-exclusive run
+ * model (`plain | bold | italic`, never bold+italic) with live delimiter
+ * auto-formatting, WebKitGTK boundary isolation, and an active-state floating
+ * selection toolbar.
  */
 export function RichTextEditor({
   id,
@@ -200,6 +303,7 @@ export function RichTextEditor({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const lastSerializedRef = useRef<string>(value);
+  const plainExitOffsetRef = useRef<number | null>(null);
   const [toolbar, setToolbar] = useState<FloatingToolbarState | null>(null);
 
   useEffect(() => {
@@ -213,20 +317,20 @@ export function RichTextEditor({
       return;
     }
     if (cleanValue !== lastSerializedRef.current || el.innerHTML === '') {
-      el.innerHTML = careerRichTextToHtml(cleanValue);
+      renderRunsToDom(el, toRichRuns(cleanValue), false);
       lastSerializedRef.current = cleanValue;
+      plainExitOffsetRef.current = null;
     }
   }, [value]);
 
-  const syncFromDom = useCallback(() => {
-    const el = editorRef.current;
-    if (!el) {
-      return;
-    }
-    const serialized = domToCareerRichText(el).replace(/\u200B/g, '');
-    lastSerializedRef.current = serialized;
-    onChange(serialized);
-  }, [onChange]);
+  const emitRuns = useCallback(
+    (runs: RichRun[]) => {
+      const serialized = serializeRichRuns(runs);
+      lastSerializedRef.current = serialized;
+      onChange(serialized);
+    },
+    [onChange],
+  );
 
   const updateToolbarPosition = useCallback(() => {
     if (disabled) {
@@ -247,11 +351,14 @@ export function RichTextEditor({
       setToolbar(null);
       return;
     }
-    const range = sel.getRangeAt(0);
-    if (!el.contains(range.commonAncestorContainer)) {
+    const offsets = getDomSelectionOffsets(el);
+    if (!offsets || offsets.end <= offsets.start) {
       setToolbar(null);
       return;
     }
+    const runs = domToRichRuns(el);
+    const activeFormat = getSelectionFormat(runs, offsets.start, offsets.end);
+    const range = sel.getRangeAt(0);
     const wrapRect = wrapper.getBoundingClientRect();
     const selRect = range.getBoundingClientRect();
     const top = Math.max(0, selRect.top - wrapRect.top);
@@ -259,18 +366,39 @@ export function RichTextEditor({
       16,
       selRect.left - wrapRect.left + selRect.width / 2,
     );
-    setToolbar({ top, left });
+    setToolbar({ top, left, activeFormat });
   }, [disabled]);
 
-  const applyFormat = (tag: 'strong' | 'em') => {
+  const applyFormat = (target: 'bold' | 'italic') => {
     const el = editorRef.current;
     if (!el || disabled) {
       return;
     }
-    if (toggleInlineTagOnSelection(el, tag)) {
-      syncFromDom();
-      setToolbar(null);
+    const offsets = getDomSelectionOffsets(el);
+    if (!offsets) {
+      return;
     }
+    if (offsets.end <= offsets.start) {
+      // Collapsed caret shortcut: break out of bold/italic so subsequent typing is plain.
+      plainExitOffsetRef.current = offsets.start;
+      const runs = domToRichRuns(el);
+      renderRunsToDom(el, runs, true);
+      setDomSelectionOffsets(el, offsets.start, offsets.start, true);
+      return;
+    }
+
+    const currentRuns = domToRichRuns(el);
+    const nextRuns = toggleRunFormat(
+      currentRuns,
+      offsets.start,
+      offsets.end,
+      target,
+    );
+    renderRunsToDom(el, nextRuns, true);
+    setDomSelectionOffsets(el, offsets.start, offsets.end, false);
+    plainExitOffsetRef.current = null;
+    emitRuns(nextRuns);
+    updateToolbarPosition();
   };
 
   const handleInput = () => {
@@ -278,19 +406,53 @@ export function RichTextEditor({
     if (!el) {
       return;
     }
-    tryAutoFormatInlineDelimiters(el);
-    syncFromDom();
+    const offsets = getDomSelectionOffsets(el);
+    let runs = domToRichRuns(el);
+    let caret = offsets?.end ?? runs.reduce((acc, r) => acc + r.text.length, 0);
+    let needsDomRewrite = hasNestedFormatTags(el);
+
+    // If WebKitGTK pulled typed characters back into an adjacent <strong>/<em>
+    // after auto-format or collapsed breakout, force those newly typed characters plain.
+    if (
+      plainExitOffsetRef.current !== null &&
+      caret > plainExitOffsetRef.current
+    ) {
+      const splitAt = plainExitOffsetRef.current;
+      runs = clearRunFormatInRange(runs, splitAt, caret);
+      plainExitOffsetRef.current = null;
+      needsDomRewrite = true;
+    } else if (
+      plainExitOffsetRef.current !== null &&
+      caret < plainExitOffsetRef.current
+    ) {
+      plainExitOffsetRef.current = null;
+    }
+
+    const auto = autoFormatRunsAtCaret(runs, caret);
+    if (auto.changed) {
+      runs = auto.runs;
+      caret = auto.caret;
+      plainExitOffsetRef.current = caret;
+      needsDomRewrite = true;
+    }
+
+    if (needsDomRewrite) {
+      renderRunsToDom(el, runs, true);
+      setDomSelectionOffsets(el, caret, caret, true);
+    }
+
+    emitRuns(runs);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
       e.preventDefault();
-      applyFormat('strong');
+      applyFormat('bold');
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
       e.preventDefault();
-      applyFormat('em');
+      applyFormat('italic');
       return;
     }
     if (!multiline && e.key === 'Enter') {
@@ -300,20 +462,66 @@ export function RichTextEditor({
 
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     e.preventDefault();
+    const el = editorRef.current;
     const plain = e.clipboardData.getData('text/plain');
-    if (!plain) {
+    if (!el || !plain) {
       return;
     }
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) {
+    const offsets = getDomSelectionOffsets(el);
+    if (!offsets) {
       return;
     }
-    const range = sel.getRangeAt(0);
-    range.deleteContents();
-    const node = document.createTextNode(plain);
-    range.insertNode(node);
-    placeCaretAfterNode(node);
-    syncFromDom();
+    const currentRuns = domToRichRuns(el);
+    const fullText = currentRuns.map((r) => r.text).join('');
+    const mergedPlain = `${fullText.slice(0, offsets.start)}${plain}${fullText.slice(offsets.end)}`;
+    // Keep existing formatting outside pasted range; pasted text arrives plain.
+    const nextRuns: RichRun[] = [];
+    let cursor = 0;
+    for (const run of currentRuns) {
+      const runEnd = cursor + run.text.length;
+      if (runEnd <= offsets.start || cursor >= offsets.end) {
+        nextRuns.push({ ...run });
+      } else {
+        if (cursor < offsets.start) {
+          nextRuns.push({
+            text: run.text.slice(0, offsets.start - cursor),
+            style: run.style,
+          });
+        }
+        if (runEnd > offsets.end) {
+          nextRuns.push({
+            text: run.text.slice(offsets.end - cursor),
+            style: run.style,
+          });
+        }
+      }
+      cursor = runEnd;
+    }
+    const beforeRuns: RichRun[] = [];
+    const afterRuns: RichRun[] = [];
+    let pos = 0;
+    for (const r of nextRuns) {
+      if (pos < offsets.start) {
+        beforeRuns.push(r);
+      } else {
+        afterRuns.push(r);
+      }
+      pos += r.text.length;
+    }
+    const sanitizedPaste = multiline ? plain : plain.replace(/\r?\n/g, ' ');
+    const combined =
+      mergedPlain.length > 0
+        ? [
+            ...beforeRuns,
+            { text: sanitizedPaste, style: 'plain' as const },
+            ...afterRuns,
+          ]
+        : [];
+    const nextCaret = offsets.start + sanitizedPaste.length;
+    renderRunsToDom(el, combined, false);
+    setDomSelectionOffsets(el, nextCaret, nextCaret, false);
+    plainExitOffsetRef.current = null;
+    emitRuns(combined);
   };
 
   const isEmpty = !value.trim();
@@ -334,31 +542,41 @@ export function RichTextEditor({
           <button
             type="button"
             aria-label="Format bold"
-            title="Bold (*text*)"
+            aria-pressed={toolbar.activeFormat === 'bold'}
+            title="Bold (*text*) • Ctrl+B"
             onMouseDown={(e) => {
               e.preventDefault();
-              applyFormat('strong');
+              applyFormat('bold');
             }}
-            className="inline-flex h-6 w-6 items-center justify-center rounded text-text-primary hover:bg-accent hover:text-white"
+            className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded transition ${
+              toolbar.activeFormat === 'bold'
+                ? 'bg-accent text-white'
+                : 'text-text-primary hover:bg-surface-elevated'
+            }`}
           >
             <Bold className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             aria-label="Format italic"
-            title="Italic (**text**)"
+            aria-pressed={toolbar.activeFormat === 'italic'}
+            title="Italic (**text**) • Ctrl+I"
             onMouseDown={(e) => {
               e.preventDefault();
-              applyFormat('em');
+              applyFormat('italic');
             }}
-            className="inline-flex h-6 w-6 items-center justify-center rounded text-text-primary hover:bg-accent hover:text-white"
+            className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded transition ${
+              toolbar.activeFormat === 'italic'
+                ? 'bg-accent text-white'
+                : 'text-text-primary hover:bg-surface-elevated'
+            }`}
           >
             <Italic className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
       {isEmpty && placeholder && (
-        <span className="pointer-events-none absolute top-1.5 left-2.5 text-xs text-text-muted/70">
+        <span className="pointer-events-none select-none absolute top-1.5 left-2.5 text-xs text-text-muted/70">
           {placeholder}
         </span>
       )}

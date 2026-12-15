@@ -42,7 +42,7 @@ const SAMPLE_RESUMES: ArchivedDocument[] = [
     target_role: 'Quant Research Analyst',
     target_company: 'JPMorganChase',
     target_country: 'France',
-    template_used: 'targeted_resume',
+    template_used: 'targeted_resume_2026',
     generated_at: '2026-12-14T18:00:00Z',
     pdf_url: 'https://res.cloudinary.com/demo/raw/upload/jp.pdf',
     has_latex: true,
@@ -57,7 +57,7 @@ const SAMPLE_RESUMES: ArchivedDocument[] = [
     template_used: 'networking_resume',
     generated_at: '2026-12-13T12:00:00Z',
     pdf_url: '',
-    has_latex: true,
+    has_latex: false,
   },
 ];
 
@@ -69,7 +69,7 @@ const SAMPLE_LETTERS: ArchivedDocument[] = [
     target_role: 'Quant Research Analyst',
     target_company: 'JPMorganChase',
     target_country: 'France',
-    template_used: 'cover_letter',
+    template_used: 'targeted_resume',
     generated_at: '2026-12-14T18:10:00Z',
     pdf_url: 'https://res.cloudinary.com/demo/raw/upload/cl-jp.pdf',
     has_latex: true,
@@ -101,6 +101,7 @@ describe('archivedDocumentsFilter helpers', () => {
       'Targeted ATS Resume',
     );
     expect(getDocumentTypeLabel(SAMPLE_RESUMES[3])).toBe('Networking Handout');
+    expect(getDocumentTypeLabel(SAMPLE_LETTERS[0])).toBe('Cover Letter');
   });
 
   it('sorts ascending and descending across date, language, type, company, and country', () => {
@@ -214,17 +215,25 @@ describe('ArchivedDocumentsView', () => {
     );
     expect(screen.getByRole('button', { name: /Sort ascending/i })).toBeInTheDocument();
 
-    // Switch to Cards view with PDF previews + verify image fallback on load error
+    // Switch to Cards view with PDF previews + verify image fallback & retry on load error
     await user.click(screen.getByRole('button', { name: /^Cards$/i }));
     expect(screen.getByTestId('archive-cards-view')).toBeInTheDocument();
     const previewImg = screen.getByAltText(
       /Page 1 preview of Quant Research Analyst/i,
     ) as HTMLImageElement;
-    expect(previewImg.src).toContain('/api/profile/documents/resumes/r-jp/preview.png');
+    expect(previewImg.src).toContain(
+      '/api/profile/documents/resumes/r-jp/preview.png',
+    );
     fireEvent.error(previewImg);
+    expect(await screen.findByText(/Preview unavailable/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Retry preview/i }));
     expect(
-      await screen.findByText(/Preview unavailable offline/i),
-    ).toBeInTheDocument();
+      (
+        screen.getByAltText(
+          /Page 1 preview of Quant Research Analyst/i,
+        ) as HTMLImageElement
+      ).src,
+    ).toContain('?r=1');
     expect(screen.getByText(/No PDF attached/i)).toBeInTheDocument();
 
     // Switch to Cover Letters tab (no Type filter shown) and delete a cover letter

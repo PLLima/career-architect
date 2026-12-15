@@ -101,7 +101,7 @@ export function LocalizedStringInput({
           {richText && !disabled && (
             <span
               title="Type *bold* or **italic**, or highlight text to format"
-              className="mr-0.5 hidden font-mono text-[9px] text-text-muted sm:inline"
+              className="mr-0.5 hidden cursor-default select-none font-mono text-[9px] text-text-muted sm:inline"
             >
               *bold* • **italic**
             </span>
@@ -111,7 +111,7 @@ export function LocalizedStringInput({
             return (
               <span
                 key={loc}
-                className={`cursor-text select-text rounded px-1 py-0.2 font-mono text-[9px] ${
+                className={`cursor-default select-none rounded px-1 py-0.2 font-mono text-[9px] ${
                   filled
                     ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                     : 'bg-surface-elevated text-text-muted'

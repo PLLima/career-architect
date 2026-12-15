@@ -111,10 +111,10 @@ export function SectionItemModal({
         <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-panel shadow-2xl">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-5 py-3.5">
             <div>
-              <h3 className="text-sm font-semibold text-text-primary">
+              <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
                 {titleText}
               </h3>
-              <p className="text-[11px] text-text-muted">
+              <p className="cursor-text select-text text-[11px] text-text-muted">
                 Switch locales below to edit EN, FR, and PT-BR content side by
                 side.
               </p>

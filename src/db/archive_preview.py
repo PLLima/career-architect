@@ -1,0 +1,299 @@
+"""
+SSRF-hardened, disk-cached PDF download, local LaTeX fallback compilation, and
+Page-1 PNG rasterization for archived MongoDB `resumes` and `coverLetters`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+
+from src.api.profile_schemas import DocumentArchiveCollection
+from src.utils.pdf_compiler import (
+    PDFCompiler,
+    render_pdf_page_png,
+    slugify_filename_segment,
+)
+
+logger = logging.getLogger(__name__)
+
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+_MAX_REMOTE_PDF_BYTES = 15 * 1024 * 1024
+_ALLOWED_PREVIEW_HOSTS = frozenset({"res.cloudinary.com"})
+_PREVIEW_SEMAPHORE = threading.BoundedSemaphore(3)
+DEFAULT_PREVIEW_CACHE_DIR = (
+    Path(tempfile.gettempdir()) / "career_architect_archive_previews"
+)
+
+
+def _is_allowed_cloudinary_https(url: str) -> bool:
+    parsed = urlparse(url.strip())
+    host = (parsed.hostname or "").lower()
+    return parsed.scheme == "https" and host in _ALLOWED_PREVIEW_HOSTS
+
+
+def _cache_digest(
+    collection_name: DocumentArchiveCollection,
+    doc_id: str,
+    pdf_url: str,
+    raw_latex: str,
+) -> str:
+    latex_sig = hashlib.sha256(raw_latex.encode("utf-8", errors="ignore")).hexdigest()[:12]
+    key = f"{collection_name}:{doc_id}:{pdf_url}:{latex_sig}"
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
+
+
+def _resolve_preview_source(
+    pdf_url: str, *, output_root: Path
+) -> tuple[str, str]:
+    """Validate that `pdf_url` is an HTTPS Cloudinary URL or local output PDF."""
+    cleaned = pdf_url.strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme in {"http", "https"}:
+        if not _is_allowed_cloudinary_https(cleaned):
+            raise ValueError(
+                "Only HTTPS Cloudinary PDFs or local output PDFs can be previewed."
+            )
+        return ("remote", cleaned)
+
+    resolved_root = output_root.resolve()
+    resolved_target = Path(cleaned).resolve()
+    try:
+        resolved_target.relative_to(resolved_root)
+    except ValueError as exc:
+        raise ValueError(
+            "Local PDF preview path must reside inside the output directory."
+        ) from exc
+    if resolved_target.suffix.lower() != ".pdf" or not resolved_target.is_file():
+        raise FileNotFoundError(f"Local preview PDF not found: {cleaned}")
+    return ("local", str(resolved_target))
+
+
+def _candidate_cloudinary_urls(primary_url: str) -> list[str]:
+    urls = [primary_url]
+    if "/raw/upload/" in primary_url:
+        urls.append(primary_url.replace("/raw/upload/", "/image/upload/", 1))
+    elif "/image/upload/" in primary_url:
+        urls.append(primary_url.replace("/image/upload/", "/raw/upload/", 1))
+    return urls
+
+
+def _fetch_single_cloudinary_pdf(client: httpx.Client, url: str) -> bytes | None:
+    current = url
+    for _ in range(3):
+        resp = client.get(current)
+        if resp.status_code in {301, 302, 303, 307, 308}:
+            location = str(resp.headers.get("location") or "").strip()
+            if not location or not _is_allowed_cloudinary_https(location):
+                raise RuntimeError("Archived PDF redirected to a disallowed host.")
+            current = location
+            continue
+        if resp.status_code == 200:
+            content = resp.content
+            if len(content) <= _MAX_REMOTE_PDF_BYTES and b"%PDF" in content[:1024]:
+                return content
+            raise RuntimeError("Archived URL did not return a valid PDF document.")
+        if resp.status_code in {401, 403, 404}:
+            return None
+        raise RuntimeError(f"Archived PDF download returned HTTP {resp.status_code}.")
+    raise RuntimeError("Archived PDF exceeded maximum redirects.")
+
+
+def _download_cloudinary_pdf(primary_url: str) -> bytes:
+    last_error: RuntimeError | None = None
+    try:
+        with httpx.Client(timeout=10.0, follow_redirects=False) as client:
+            for candidate in _candidate_cloudinary_urls(primary_url):
+                try:
+                    data = _fetch_single_cloudinary_pdf(client, candidate)
+                except RuntimeError as exc:
+                    last_error = exc
+                    continue
+                if data is not None:
+                    return data
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"Failed to download archived PDF: {exc}") from exc
+
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("Archived PDF returned HTTP 404 on Cloudinary.")
+
+
+def _compile_latex_fallback_pdf(
+    raw_latex: str,
+    *,
+    collection_name: DocumentArchiveCollection,
+    language: str,
+) -> bytes:
+    doc_type = "resume" if collection_name == "resumes" else "cover_letter"
+    with tempfile.TemporaryDirectory(prefix="ca_archive_preview_") as tmp_dir:
+        compiler = PDFCompiler(output_dir=tmp_dir)
+        result = compiler.compile_detailed(
+            raw_latex,
+            document_type=doc_type,
+            language=language or "en",
+            role="archive",
+            company="preview",
+            country="local",
+            max_pages=None,
+        )
+        if not result.pdf_path or not os.path.isfile(result.pdf_path):
+            raise RuntimeError(
+                "Local LaTeX fallback failed to produce a PDF preview."
+            )
+        return Path(result.pdf_path).read_bytes()
+
+
+def build_archived_pdf_filename(
+    doc: dict[str, Any], collection_name: DocumentArchiveCollection, doc_id: str
+) -> str:
+    """Build a clean download/inline filename for an archived PDF."""
+    raw_meta = doc.get("metadata")
+    meta: dict[str, Any] = raw_meta if isinstance(raw_meta, dict) else {}
+    role = slugify_filename_segment(str(meta.get("targetRole") or doc_id), "document")
+    lang = slugify_filename_segment(str(meta.get("targetLanguage") or "en"), "en", max_length=12)
+    suffix = "resume" if collection_name == "resumes" else "cover-letter"
+    return f"{role}_{lang}_{suffix}.pdf"
+
+
+def resolve_archived_pdf_bytes(
+    doc: dict[str, Any],
+    *,
+    collection_name: DocumentArchiveCollection,
+    doc_id: str,
+    cache_dir: Path | None = None,
+    output_root: Path | None = None,
+) -> bytes:
+    """Return validated PDF bytes via disk cache, Cloudinary/local file, or LaTeX fallback."""
+    final_out = doc.get("finalOutput")
+    pdf_url = (
+        str(final_out.get("pdfUrl") or "").strip()
+        if isinstance(final_out, dict)
+        else ""
+    )
+    raw_latex = (
+        str(final_out.get("rawLatexCode") or "").strip()
+        if isinstance(final_out, dict)
+        else ""
+    )
+    if not pdf_url and not raw_latex:
+        raise FileNotFoundError(
+            f"Archived document '{doc_id}' has neither a PDF URL nor LaTeX source."
+        )
+
+    raw_meta = doc.get("metadata")
+    language = (
+        str(raw_meta.get("targetLanguage") or "en")
+        if isinstance(raw_meta, dict)
+        else "en"
+    )
+    target_cache = cache_dir or DEFAULT_PREVIEW_CACHE_DIR
+    digest = _cache_digest(collection_name, doc_id, pdf_url, raw_latex)
+    pdf_cache_file = target_cache / f"{digest}.pdf"
+    if pdf_cache_file.is_file():
+        cached_pdf = pdf_cache_file.read_bytes()
+        if b"%PDF" in cached_pdf[:1024]:
+            return cached_pdf
+
+    pdf_bytes: bytes | None = None
+    fetch_error: Exception | None = None
+    if pdf_url:
+        kind, source = _resolve_preview_source(
+            pdf_url, output_root=output_root or (Path.cwd() / "output")
+        )
+        if kind == "local":
+            pdf_bytes = Path(source).read_bytes()
+        else:
+            try:
+                pdf_bytes = _download_cloudinary_pdf(source)
+            except RuntimeError as exc:
+                fetch_error = exc
+
+    if pdf_bytes is None and raw_latex:
+        pdf_bytes = _compile_latex_fallback_pdf(
+            raw_latex, collection_name=collection_name, language=language
+        )
+
+    if pdf_bytes is None:
+        if fetch_error is not None:
+            raise fetch_error
+        raise RuntimeError("Unable to load archived PDF bytes.")
+
+    try:
+        target_cache.mkdir(parents=True, exist_ok=True)
+        pdf_cache_file.write_bytes(pdf_bytes)
+    except OSError as exc:
+        logger.debug("Skipping archive PDF cache write: %s", exc)
+    return pdf_bytes
+
+
+def render_archived_preview_png(
+    doc: dict[str, Any],
+    *,
+    collection_name: DocumentArchiveCollection,
+    doc_id: str,
+    cache_dir: Path | None = None,
+    output_root: Path | None = None,
+) -> bytes:
+    """Return cached or freshly rasterized page-1 PNG bytes for an archived document."""
+    final_out = doc.get("finalOutput")
+    pdf_url = (
+        str(final_out.get("pdfUrl") or "").strip()
+        if isinstance(final_out, dict)
+        else ""
+    )
+    raw_latex = (
+        str(final_out.get("rawLatexCode") or "").strip()
+        if isinstance(final_out, dict)
+        else ""
+    )
+    if not pdf_url and not raw_latex:
+        raise FileNotFoundError(
+            f"Archived document '{doc_id}' has no PDF URL or LaTeX source to preview."
+        )
+
+    target_cache = cache_dir or DEFAULT_PREVIEW_CACHE_DIR
+    digest = _cache_digest(collection_name, doc_id, pdf_url, raw_latex)
+    png_cache_file = target_cache / f"{digest}.png"
+    if png_cache_file.is_file():
+        cached_png = png_cache_file.read_bytes()
+        if cached_png.startswith(_PNG_MAGIC):
+            return cached_png
+
+    with _PREVIEW_SEMAPHORE:
+        if png_cache_file.is_file():
+            cached_png = png_cache_file.read_bytes()
+            if cached_png.startswith(_PNG_MAGIC):
+                return cached_png
+
+        pdf_bytes = resolve_archived_pdf_bytes(
+            doc,
+            collection_name=collection_name,
+            doc_id=doc_id,
+            cache_dir=target_cache,
+            output_root=output_root,
+        )
+        tmp_path = ""
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+                tmp.write(pdf_bytes)
+                tmp_path = tmp.name
+            png_bytes = render_pdf_page_png(tmp_path, 1, dpi=110)
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+
+        try:
+            target_cache.mkdir(parents=True, exist_ok=True)
+            png_cache_file.write_bytes(png_bytes)
+        except OSError as exc:
+            logger.debug("Skipping archive PNG cache write: %s", exc)
+        return png_bytes

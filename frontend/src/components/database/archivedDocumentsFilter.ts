@@ -56,6 +56,9 @@ export function getDocumentTypeKey(doc: ArchivedDocument): string {
 }
 
 export function getDocumentTypeLabel(doc: ArchivedDocument): string {
+  if (doc.collection === 'coverLetters') {
+    return 'Cover Letter';
+  }
   const key = getDocumentTypeKey(doc);
   return formatEnumLabel(key || doc.template_used);
 }

@@ -121,12 +121,25 @@ class _FakeCollection:
                 ]
             return
 
+    def insert_one(self, doc: dict[str, Any]) -> Any:
+        """Insert a document copy and return an object with `inserted_id`."""
+        stored = copy.deepcopy(doc)
+        stored.setdefault("_id", ObjectId())
+        self.docs.append(stored)
+        return MagicMock(inserted_id=stored["_id"])
+
     def delete_one(self, filt: dict[str, Any]) -> None:
         """Delete the first matching document."""
         for idx, doc in enumerate(self.docs):
             if self._matches(doc, filt):
                 del self.docs[idx]
                 return
+
+    def delete_many(self, filt: dict[str, Any]) -> Any:
+        """Delete all matching documents and return an object with `deleted_count`."""
+        before = len(self.docs)
+        self.docs = [doc for doc in self.docs if not self._matches(doc, filt)]
+        return MagicMock(deleted_count=before - len(self.docs))
 
 
 class _FakeDB:
@@ -735,9 +748,9 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
             mock_client.__enter__.return_value.get.return_value = mock_resp
             repo = ProfessionalRepository(self.db_client)
             with (
-                patch("src.db.professional_crud.httpx.Client", return_value=mock_client),
+                patch("src.db.archive_preview.httpx.Client", return_value=mock_client),
                 patch(
-                    "src.db.professional_crud.render_pdf_page_png",
+                    "src.db.archive_preview.render_pdf_page_png",
                     return_value=fake_png,
                 ) as mock_render,
             ):
@@ -747,8 +760,13 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                 second = repo.get_archived_document_preview_png(
                     "resumes", str(self.resume_oid), cache_dir=cache_dir
                 )
+                pdf_bytes, filename = repo.get_archived_document_pdf_bytes(
+                    "resumes", str(self.resume_oid), cache_dir=cache_dir
+                )
             self.assertEqual(first, fake_png)
             self.assertEqual(second, fake_png)
+            self.assertEqual(pdf_bytes, b"%PDF-1.4\nbody")
+            self.assertTrue(filename.endswith("_resume.pdf"))
             mock_render.assert_called_once()
 
             local_oid = ObjectId()
@@ -760,7 +778,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                 }
             )
             with patch(
-                "src.db.professional_crud.render_pdf_page_png",
+                "src.db.archive_preview.render_pdf_page_png",
                 return_value=fake_png,
             ):
                 local_bytes = repo.get_archived_document_preview_png(
@@ -770,6 +788,42 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                     output_root=out_root,
                 )
             self.assertEqual(local_bytes, fake_png)
+
+            # Cloudinary 404 falls back cleanly to local rawLatexCode compilation
+            latex_fallback_oid = ObjectId()
+            self.fake_db.resumes.docs.append(
+                {
+                    "_id": latex_fallback_oid,
+                    "professionalId": self.prof_oid,
+                    "metadata": {"targetLanguage": "en", "targetRole": "SWE"},
+                    "finalOutput": {
+                        "pdfUrl": "https://res.cloudinary.com/demo/raw/upload/missing.pdf",
+                        "rawLatexCode": r"\documentclass{article}\begin{document}Hi\end{document}",
+                    },
+                }
+            )
+            mock_404 = MagicMock()
+            mock_404.__enter__.return_value.get.return_value = MagicMock(
+                status_code=404, content=b""
+            )
+            with (
+                patch("src.db.archive_preview.httpx.Client", return_value=mock_404),
+                patch(
+                    "src.db.archive_preview._compile_latex_fallback_pdf",
+                    return_value=b"%PDF-1.7\ncompiled",
+                ) as mock_compile,
+                patch(
+                    "src.db.archive_preview.render_pdf_page_png",
+                    return_value=fake_png,
+                ),
+            ):
+                fb_png = repo.get_archived_document_preview_png(
+                    "resumes",
+                    str(latex_fallback_oid),
+                    cache_dir=cache_dir,
+                )
+            self.assertEqual(fb_png, fake_png)
+            mock_compile.assert_called_once()
 
             missing_local_oid = ObjectId()
             self.fake_db.resumes.docs.append(
@@ -800,6 +854,17 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
         self.assertEqual(ok_resp.status_code, 200)
         self.assertEqual(ok_resp.headers["content-type"], "image/png")
         self.assertEqual(ok_resp.content, fake_png)
+
+        with patch(
+            "src.db.professional_crud.ProfessionalRepository.get_archived_document_pdf_bytes",
+            return_value=(b"%PDF-1.7\nbody", "quant_en_resume.pdf"),
+        ):
+            pdf_resp = self.client.get(
+                f"/api/profile/documents/resumes/{self.resume_oid}/pdf"
+            )
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp.headers["content-type"], "application/pdf")
+        self.assertIn("quant_en_resume.pdf", pdf_resp.headers["content-disposition"])
 
         bad_host_oid = ObjectId()
         traversal_oid = ObjectId()
@@ -876,11 +941,17 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
 
         for mock_client in error_clients:
             with patch(
-                "src.db.professional_crud.httpx.Client", return_value=mock_client
+                "src.db.archive_preview.httpx.Client", return_value=mock_client
             ):
                 self.assertEqual(
                     self.client.get(
                         f"/api/profile/documents/resumes/{bad_remote_oid}/preview.png"
+                    ).status_code,
+                    502,
+                )
+                self.assertEqual(
+                    self.client.get(
+                        f"/api/profile/documents/resumes/{bad_remote_oid}/pdf"
                     ).status_code,
                     502,
                 )

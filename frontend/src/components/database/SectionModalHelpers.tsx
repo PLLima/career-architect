@@ -15,7 +15,7 @@ export const MODAL_INPUT_CLASS =
   'h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none focus:border-accent disabled:opacity-50';
 
 export const MODAL_LABEL_CLASS =
-  'block leading-5 text-xs font-medium text-text-secondary';
+  'cursor-text select-text block leading-5 text-xs font-medium text-text-secondary';
 
 const EDUCATION_TYPE_OPTIONS = [
   { value: 'degree', label: 'Degree' },

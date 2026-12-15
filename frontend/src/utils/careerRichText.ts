@@ -1,7 +1,14 @@
+export type RichStyle = 'plain' | 'bold' | 'italic';
+
 export interface RichSegment {
   text: string;
   bold?: boolean;
   italic?: boolean;
+}
+
+export interface RichRun {
+  text: string;
+  style: RichStyle;
 }
 
 const TOKEN_RE = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*)/g;
@@ -38,6 +45,219 @@ export function parseCareerRichText(input: string): RichSegment[] {
   return segments;
 }
 
+export function normalizeRichRuns(runs: RichRun[]): RichRun[] {
+  const merged: RichRun[] = [];
+  for (const run of runs) {
+    const cleanText = run.text.replace(/\u200B/g, '');
+    if (!cleanText) {
+      continue;
+    }
+    const prev = merged[merged.length - 1];
+    if (prev && prev.style === run.style) {
+      prev.text += cleanText;
+    } else {
+      merged.push({ text: cleanText, style: run.style });
+    }
+  }
+  return merged;
+}
+
+export function toRichRuns(input: string): RichRun[] {
+  if (!input) {
+    return [];
+  }
+  const lines = input.split('\n');
+  const runs: RichRun[] = [];
+  lines.forEach((line, lineIdx) => {
+    if (lineIdx > 0) {
+      runs.push({ text: '\n', style: 'plain' });
+    }
+    for (const seg of parseCareerRichText(line)) {
+      runs.push({
+        text: seg.text,
+        style: seg.italic ? 'italic' : seg.bold ? 'bold' : 'plain',
+      });
+    }
+  });
+  return normalizeRichRuns(runs);
+}
+
+export function serializeRichRuns(runs: RichRun[]): string {
+  const normalized = normalizeRichRuns(runs);
+  const parts: string[] = [];
+  for (const run of normalized) {
+    if (run.style === 'plain' || !run.text.trim()) {
+      parts.push(run.text);
+      continue;
+    }
+    const delim = run.style === 'bold' ? '*' : '**';
+    const lines = run.text.split('\n');
+    parts.push(
+      lines
+        .map((line) => (line.trim() ? `${delim}${line}${delim}` : line))
+        .join('\n'),
+    );
+  }
+  return parts.join('').replace(/^\n/, '').replace(/\n+$/, '');
+}
+
+function expandRunChars(runs: RichRun[]): { ch: string; style: RichStyle }[] {
+  const chars: { ch: string; style: RichStyle }[] = [];
+  for (const run of normalizeRichRuns(runs)) {
+    for (const ch of run.text) {
+      chars.push({ ch, style: ch === '\n' ? 'plain' : run.style });
+    }
+  }
+  return chars;
+}
+
+function collapseRunChars(chars: { ch: string; style: RichStyle }[]): RichRun[] {
+  const out: RichRun[] = [];
+  for (const item of chars) {
+    const prev = out[out.length - 1];
+    if (prev && prev.style === item.style) {
+      prev.text += item.ch;
+    } else {
+      out.push({ text: item.ch, style: item.style });
+    }
+  }
+  return out;
+}
+
+/**
+ * Determine active mutually-exclusive format (`bold`, `italic`, or `none`)
+ * over plain-text character range `[start, end)`.
+ */
+export function getSelectionFormat(
+  runs: RichRun[],
+  start: number,
+  end: number,
+): 'bold' | 'italic' | 'none' {
+  if (end <= start) {
+    return 'none';
+  }
+  const chars = expandRunChars(runs).slice(start, end);
+  const nonWs = chars.filter((c) => c.ch.trim().length > 0);
+  if (nonWs.length === 0) {
+    return 'none';
+  }
+  if (nonWs.every((c) => c.style === 'bold')) {
+    return 'bold';
+  }
+  if (nonWs.every((c) => c.style === 'italic')) {
+    return 'italic';
+  }
+  return 'none';
+}
+
+/**
+ * Toggle or switch formatting on `[start, end)` using strictly mutually-exclusive
+ * states: bold -> plain on bold, italic -> plain on italic, bold <-> italic on switch.
+ */
+export function toggleRunFormat(
+  runs: RichRun[],
+  start: number,
+  end: number,
+  target: 'bold' | 'italic',
+): RichRun[] {
+  if (end <= start) {
+    return normalizeRichRuns(runs);
+  }
+  const chars = expandRunChars(runs);
+  const clampedStart = Math.max(0, Math.min(start, chars.length));
+  const clampedEnd = Math.max(clampedStart, Math.min(end, chars.length));
+  if (clampedEnd <= clampedStart) {
+    return normalizeRichRuns(runs);
+  }
+  const current = getSelectionFormat(runs, clampedStart, clampedEnd);
+  const nextStyle: RichStyle = current === target ? 'plain' : target;
+  for (let i = clampedStart; i < clampedEnd; i += 1) {
+    if (chars[i].ch !== '\n') {
+      chars[i] = { ch: chars[i].ch, style: nextStyle };
+    }
+  }
+  return collapseRunChars(chars);
+}
+
+/**
+ * Split characters in `[start, end)` back to plain text (prevents WebKitGTK
+ * from pulling subsequent typing back into an adjacent `<strong>`/`<em>`).
+ */
+export function clearRunFormatInRange(
+  runs: RichRun[],
+  start: number,
+  end: number,
+): RichRun[] {
+  if (end <= start) {
+    return normalizeRichRuns(runs);
+  }
+  const chars = expandRunChars(runs);
+  const clampedStart = Math.max(0, Math.min(start, chars.length));
+  const clampedEnd = Math.max(clampedStart, Math.min(end, chars.length));
+  for (let i = clampedStart; i < clampedEnd; i += 1) {
+    chars[i] = { ch: chars[i].ch, style: 'plain' };
+  }
+  return collapseRunChars(chars);
+}
+
+/**
+ * Detect completed `*bold*` or `**italic**` inline delimiter patterns right
+ * before `caret` and convert them into flat mutually-exclusive runs.
+ */
+export function autoFormatRunsAtCaret(
+  runs: RichRun[],
+  caret: number,
+): { runs: RichRun[]; caret: number; changed: boolean } {
+  const chars = expandRunChars(runs);
+  const pos = Math.max(0, Math.min(caret, chars.length));
+  const beforeStr = chars
+    .slice(0, pos)
+    .map((c) => c.ch)
+    .join('');
+
+  const italicMatch = /\*\*([^*\n]+)\*\*$/.exec(beforeStr);
+  if (italicMatch) {
+    const startIdx = italicMatch.index;
+    const content = italicMatch[1];
+    const replacement = Array.from(content).map((ch) => ({
+      ch,
+      style: 'italic' as RichStyle,
+    }));
+    const nextChars = [
+      ...chars.slice(0, startIdx),
+      ...replacement,
+      ...chars.slice(pos),
+    ];
+    return {
+      runs: collapseRunChars(nextChars),
+      caret: startIdx + replacement.length,
+      changed: true,
+    };
+  }
+
+  const boldMatch = /(^|[^*])\*([^*\n]+)\*$/.exec(beforeStr);
+  if (boldMatch) {
+    const startIdx = boldMatch.index + boldMatch[1].length;
+    const content = boldMatch[2];
+    const replacement = Array.from(content).map((ch) => ({
+      ch,
+      style: 'bold' as RichStyle,
+    }));
+    const nextChars = [
+      ...chars.slice(0, startIdx),
+      ...replacement,
+      ...chars.slice(pos),
+    ];
+    return {
+      runs: collapseRunChars(nextChars),
+      caret: startIdx + replacement.length,
+      changed: true,
+    };
+  }
+
+  return { runs: normalizeRichRuns(runs), caret: pos, changed: false };
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -72,35 +292,54 @@ export function careerRichTextToHtml(input: string): string {
     .join('<br>');
 }
 
-function serializeChildNodes(node: Node): string {
+function collectDomRuns(
+  node: Node,
+  inheritedStyle: RichStyle,
+  out: RichRun[],
+): void {
   if (node.nodeType === Node.TEXT_NODE) {
-    return (node.textContent ?? '').replace(/\u00a0/g, ' ');
+    const text = (node.textContent ?? '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\u200B/g, '');
+    if (text) {
+      out.push({ text, style: inheritedStyle });
+    }
+    return;
   }
   if (node.nodeType !== Node.ELEMENT_NODE) {
-    return '';
+    return;
   }
   const el = node as HTMLElement;
   const tag = el.tagName.toLowerCase();
   if (tag === 'br') {
-    return '\n';
+    out.push({ text: '\n', style: 'plain' });
+    return;
   }
-  const inner = Array.from(el.childNodes).map(serializeChildNodes).join('');
+  let nextStyle: RichStyle = inheritedStyle;
   if (tag === 'strong' || tag === 'b') {
-    if (!inner.trim()) {
-      return inner;
+    nextStyle = 'bold';
+  } else if (tag === 'em' || tag === 'i') {
+    nextStyle = 'italic';
+  } else if (tag === 'div' || tag === 'p') {
+    if (out.length > 0) {
+      out.push({ text: '\n', style: 'plain' });
     }
-    return `*${inner}*`;
   }
-  if (tag === 'em' || tag === 'i') {
-    if (!inner.trim()) {
-      return inner;
-    }
-    return `**${inner}**`;
+  for (const child of Array.from(el.childNodes)) {
+    collectDomRuns(child, nextStyle, out);
   }
-  if (tag === 'div' || tag === 'p') {
-    return `\n${inner}`;
+}
+
+/**
+ * Extract flat mutually-exclusive runs (`plain` | `bold` | `italic`) from a
+ * `contentEditable` container (innermost tag wins; never emits bold+italic).
+ */
+export function domToRichRuns(container: HTMLElement): RichRun[] {
+  const out: RichRun[] = [];
+  for (const child of Array.from(container.childNodes)) {
+    collectDomRuns(child, 'plain', out);
   }
-  return inner;
+  return normalizeRichRuns(out);
 }
 
 /**
@@ -108,8 +347,7 @@ function serializeChildNodes(node: Node): string {
  * (`*text*` = bold, `**text**` = italic).
  */
 export function domToCareerRichText(container: HTMLElement): string {
-  const raw = Array.from(container.childNodes).map(serializeChildNodes).join('');
-  return raw.replace(/^\n/, '').replace(/\n+$/, '');
+  return serializeRichRuns(domToRichRuns(container));
 }
 
 const ENUM_OVERRIDES: Record<string, string> = {
@@ -162,13 +400,17 @@ export function normalizeTemplateKey(raw: string | null | undefined): string {
   if (lower.startsWith('generalist_online_resume')) {
     return 'generalist_online_resume';
   }
-  if (lower === 'networking_resume' || lower === 'in_person') {
+  if (lower.startsWith('networking_resume') || lower === 'in_person') {
     return 'networking_resume';
   }
-  if (lower === 'targeted_resume' || lower === 'online_ats' || lower === 'general') {
+  if (
+    lower.startsWith('targeted_resume') ||
+    lower === 'online_ats' ||
+    lower === 'general'
+  ) {
     return 'targeted_resume';
   }
-  if (lower === 'cover_letter') {
+  if (lower.startsWith('cover_letter')) {
     return 'cover_letter';
   }
   return lower;

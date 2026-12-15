@@ -4,10 +4,6 @@ import {
   FocusAreaIconDisplay,
   LucideIconPicker,
 } from './LucideIconPicker';
-import {
-  normalizeLucideIconKey,
-  resolveLucideIcon,
-} from './lucideIconRegistry';
 import { FormattedCareerText, RichTextEditor } from './RichTextEditor';
 import {
   findFrameworkSpec,
@@ -15,6 +11,24 @@ import {
   matchFrameworkLevelCode,
   NATIVE_LEVEL_LABELS,
 } from './languageFrameworks';
+import {
+  normalizeLucideIconKey,
+  resolveLucideIcon,
+} from './lucideIconRegistry';
+
+function mockRect(range: Range) {
+  range.getBoundingClientRect = () => ({
+    top: 40,
+    left: 80,
+    width: 60,
+    height: 16,
+    bottom: 56,
+    right: 140,
+    x: 80,
+    y: 40,
+    toJSON: () => ({}),
+  });
+}
 
 describe('FormattedCareerText & RichTextEditor', () => {
   it('renders *bold* as <strong> and **italic** as <em>', () => {
@@ -25,7 +39,7 @@ describe('FormattedCareerText & RichTextEditor', () => {
     expect(container.querySelector('em')?.textContent).toBe('C++');
   });
 
-  it('auto-formats *bold* and **italic** delimiters as the user types', () => {
+  it('auto-formats *bold* and **italic** and keeps subsequent typing strictly plain even if browser pulls text into <strong>', () => {
     const onChange = vi.fn();
     render(
       <RichTextEditor
@@ -37,36 +51,39 @@ describe('FormattedCareerText & RichTextEditor', () => {
     );
 
     const textbox = screen.getByRole('textbox', { name: 'Bio editor' });
-    // Type *bold*
-    const textNode = document.createTextNode('Built *Next.js*');
+    const sel = window.getSelection()!;
+
+    // Type *dada*
+    const node1 = document.createTextNode('*dada*');
     textbox.innerHTML = '';
-    textbox.appendChild(textNode);
-    const range = document.createRange();
-    range.setStart(textNode, textNode.data.length);
-    range.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-
+    textbox.appendChild(node1);
+    const r1 = document.createRange();
+    r1.setStart(node1, node1.data.length);
+    r1.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r1);
     fireEvent.input(textbox);
-    expect(textbox.querySelector('strong')?.textContent).toBe('Next.js');
-    expect(onChange).toHaveBeenLastCalledWith('Built *Next.js*');
+    expect(textbox.querySelector('strong')?.textContent).toBe('dada');
+    expect(onChange).toHaveBeenLastCalledWith('*dada*');
 
-    // Type **italic**
-    const italicNode = document.createTextNode(' and **fast**');
-    textbox.appendChild(italicNode);
-    const range2 = document.createRange();
-    range2.setStart(italicNode, italicNode.data.length);
-    range2.collapse(true);
-    sel?.removeAllRanges();
-    sel?.addRange(range2);
-
+    // Simulate WebKitGTK stubbornly inserting subsequent typing INSIDE <strong>
+    const strongEl = textbox.querySelector('strong')!;
+    const strongText = strongEl.firstChild as Text;
+    strongText.data = 'dada plain';
+    const r2 = document.createRange();
+    r2.setStart(strongText, strongText.data.length);
+    r2.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r2);
     fireEvent.input(textbox);
-    expect(textbox.querySelector('em')?.textContent).toBe('fast');
-    expect(onChange).toHaveBeenLastCalledWith('Built *Next.js* and **fast**');
+
+    // Editor splits the newly typed suffix out to plain text!
+    expect(textbox.querySelector('strong')?.textContent).toBe('dada');
+    expect(onChange).toHaveBeenLastCalledWith('*dada* plain');
+    expect(textbox.querySelector('strong em')).toBeNull();
   });
 
-  it('shows floating selection toolbar on highlight and toggles bold/italic', () => {
+  it('shows active state in floating toolbar, supports Bold<->Italic switching, and undoes with Ctrl+B / Ctrl+I', () => {
     const onChange = vi.fn();
     render(
       <RichTextEditor
@@ -81,74 +98,56 @@ describe('FormattedCareerText & RichTextEditor', () => {
     const range = document.createRange();
     range.setStart(textNode, 11);
     range.setEnd(textNode, 22); // "low-latency"
-    range.getBoundingClientRect = () => ({
-      top: 40,
-      left: 80,
-      width: 60,
-      height: 16,
-      bottom: 56,
-      right: 140,
-      x: 80,
-      y: 40,
-      toJSON: () => ({}),
-    });
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
+    mockRect(range);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
 
+    // Selection is plain -> neither toolbar button is active
     fireEvent.mouseUp(textbox);
-    expect(screen.getByTestId('rich-selection-toolbar')).toBeInTheDocument();
+    const boldBtn = screen.getByRole('button', { name: 'Format bold' });
+    const italicBtn = screen.getByRole('button', { name: 'Format italic' });
+    expect(boldBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(italicBtn).toHaveAttribute('aria-pressed', 'false');
 
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Format bold' }));
+    // Click Bold -> turns bold, selection stays preserved, Bold button becomes active
+    fireEvent.mouseDown(boldBtn);
     expect(onChange).toHaveBeenLastCalledWith(
       'Engineered *low-latency* pipelines',
     );
     expect(
-      screen.queryByTestId('rich-selection-toolbar'),
-    ).not.toBeInTheDocument();
+      screen.getByRole('button', { name: 'Format bold' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Format italic' }),
+    ).toHaveAttribute('aria-pressed', 'false');
 
-    // Select inside <strong> and toggle bold off via Ctrl+B
-    const strongNode = textbox.querySelector('strong')!;
-    const unwrapRange = document.createRange();
-    unwrapRange.selectNodeContents(strongNode);
-    sel?.removeAllRanges();
-    sel?.addRange(unwrapRange);
-    fireEvent.keyDown(textbox, { key: 'b', ctrlKey: true });
+    // Click Italic on already-bold selection -> switches cleanly from Bold to Italic (never bold+italic!)
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Format italic' }));
+    expect(onChange).toHaveBeenLastCalledWith(
+      'Engineered **low-latency** pipelines',
+    );
+    expect(textbox.querySelector('strong em')).toBeNull();
+    expect(textbox.querySelector('em strong')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Format italic' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Format bold' }),
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    // Press Ctrl+I on already-italic selection -> undoes back to plain!
+    fireEvent.keyDown(textbox, { key: 'i', ctrlKey: true });
     expect(onChange).toHaveBeenLastCalledWith(
       'Engineered low-latency pipelines',
     );
 
-    // Select "pipelines" and apply italic via floating toolbar button
-    const tailNode = textbox.lastChild as Text;
-    const italicRange = document.createRange();
-    italicRange.setStart(tailNode, 1);
-    italicRange.setEnd(tailNode, tailNode.data.length);
-    italicRange.getBoundingClientRect = () => ({
-      top: 40,
-      left: 120,
-      width: 50,
-      height: 16,
-      bottom: 56,
-      right: 170,
-      x: 120,
-      y: 40,
-      toJSON: () => ({}),
-    });
-    sel?.removeAllRanges();
-    sel?.addRange(italicRange);
-    fireEvent.keyUp(textbox);
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Format italic' }));
+    // Press Ctrl+B -> bold, then Ctrl+B again -> plain!
+    fireEvent.keyDown(textbox, { key: 'b', ctrlKey: true });
     expect(onChange).toHaveBeenLastCalledWith(
-      'Engineered low-latency **pipelines**',
+      'Engineered *low-latency* pipelines',
     );
-
-    // Toggle italic off via Ctrl+I
-    const emNode = textbox.querySelector('em')!;
-    const emRange = document.createRange();
-    emRange.selectNodeContents(emNode);
-    sel?.removeAllRanges();
-    sel?.addRange(emRange);
-    fireEvent.keyDown(textbox, { key: 'i', metaKey: true });
+    fireEvent.keyDown(textbox, { key: 'b', metaKey: true });
     expect(onChange).toHaveBeenLastCalledWith(
       'Engineered low-latency pipelines',
     );
@@ -174,18 +173,20 @@ describe('FormattedCareerText & RichTextEditor', () => {
     textbox.dispatchEvent(enterEvent);
     expect(enterEvent.defaultPrevented).toBe(true);
 
-    // Paste plain text
-    const sel = window.getSelection();
+    const sel = window.getSelection()!;
     const range = document.createRange();
     range.selectNodeContents(textbox);
     range.collapse(false);
-    sel?.removeAllRanges();
-    sel?.addRange(range);
+    sel.removeAllRanges();
+    sel.addRange(range);
 
     fireEvent.paste(textbox, {
       clipboardData: { getData: () => ' Pasted' },
     });
     expect(onChange).toHaveBeenLastCalledWith('Initial Pasted');
+
+    // Collapsed Ctrl+B arms plain breakout cleanly without error
+    fireEvent.keyDown(textbox, { key: 'b', ctrlKey: true });
 
     fireEvent.blur(textbox);
     expect(
@@ -213,7 +214,9 @@ describe('LucideIconPicker & icon resolution', () => {
     expect(normalizeLucideIconKey('brain')).toBe('brain');
     expect(normalizeLucideIconKey('')).toBe('code');
     expect(resolveLucideIcon('brain')).toBeTruthy();
-    expect(resolveLucideIcon('nonexistent-icon')).toBe(resolveLucideIcon('code'));
+    expect(resolveLucideIcon('nonexistent-icon')).toBe(
+      resolveLucideIcon('code'),
+    );
   });
 
   it('filters icons by keyword and selects an icon key', () => {

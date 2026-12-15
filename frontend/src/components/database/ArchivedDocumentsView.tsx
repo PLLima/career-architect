@@ -40,6 +40,10 @@ interface ArchivedDocumentsViewProps {
     collection: DocumentArchiveCollection,
     docId: string,
   ) => string;
+  getPdfUrl?: (
+    collection: DocumentArchiveCollection,
+    docId: string,
+  ) => string;
   onDelete: (
     collection: DocumentArchiveCollection,
     docId: string,
@@ -61,6 +65,7 @@ export function ArchivedDocumentsView({
   coverLetters,
   loading,
   getPreviewUrl,
+  getPdfUrl,
   onDelete,
 }: ArchivedDocumentsViewProps) {
   const [activeCollection, setActiveCollection] =
@@ -74,9 +79,6 @@ export function ArchivedDocumentsView({
   });
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [failedPreviewKeys, setFailedPreviewKeys] = useState<Set<string>>(
-    () => new Set(),
-  );
 
   const isResumeTab = activeCollection === 'resumes';
   const sourceDocs = isResumeTab ? resumes : coverLetters;
@@ -152,15 +154,11 @@ export function ArchivedDocumentsView({
     }
   };
 
-  const markPreviewFailed = (key: string) => {
-    setFailedPreviewKeys((prev) => {
-      if (prev.has(key)) {
-        return prev;
-      }
-      const next = new Set(prev);
-      next.add(key);
-      return next;
-    });
+  const resolvePdfOpenUrl = (doc: ArchivedDocument): string => {
+    if ((doc.pdf_url || doc.has_latex) && getPdfUrl) {
+      return getPdfUrl(doc.collection, doc.id);
+    }
+    return doc.pdf_url || '';
   };
 
   const renderDeleteControls = (doc: ArchivedDocument) => {
@@ -418,14 +416,14 @@ export function ArchivedDocumentsView({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {doc.pdf_url && (
+                  {resolvePdfOpenUrl(doc) && (
                     <a
-                      href={doc.pdf_url}
+                      href={resolvePdfOpenUrl(doc)}
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => {
                         e.preventDefault();
-                        void openViaTauriIfAvailable(doc.pdf_url);
+                        void openViaTauriIfAvailable(resolvePdfOpenUrl(doc));
                       }}
                       className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
                     >
@@ -446,8 +444,9 @@ export function ArchivedDocumentsView({
         >
           {visibleDocs.map((doc) => {
             const key = `${doc.collection}:${doc.id}`;
+            const canPreview = Boolean(doc.pdf_url || doc.has_latex);
             const previewUrl =
-              doc.pdf_url && getPreviewUrl
+              canPreview && getPreviewUrl
                 ? getPreviewUrl(doc.collection, doc.id)
                 : '';
             return (
@@ -457,8 +456,7 @@ export function ArchivedDocumentsView({
                 typeLabel={getDocumentTypeLabel(doc)}
                 metaLine={buildMetadataLine(doc)}
                 previewUrl={previewUrl}
-                previewFailed={failedPreviewKeys.has(key)}
-                onPreviewError={() => markPreviewFailed(key)}
+                pdfOpenUrl={resolvePdfOpenUrl(doc)}
                 deleteControls={renderDeleteControls(doc)}
               />
             );

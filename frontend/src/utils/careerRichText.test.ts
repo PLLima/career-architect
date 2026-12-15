@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  autoFormatRunsAtCaret,
   careerRichTextToHtml,
+  clearRunFormatInRange,
   domToCareerRichText,
+  domToRichRuns,
   formatEnumLabel,
+  getSelectionFormat,
   getSkillBadgeClasses,
   isSoftSkillCategory,
   normalizeTemplateKey,
   parseCareerRichText,
+  serializeRichRuns,
+  toRichRuns,
+  toggleRunFormat,
 } from './careerRichText';
 
 describe('careerRichText utilities', () => {
@@ -66,12 +73,73 @@ describe('careerRichText utilities', () => {
       'generalist_online_resume',
     );
     expect(normalizeTemplateKey('in_person')).toBe('networking_resume');
-    expect(normalizeTemplateKey('networking_resume')).toBe('networking_resume');
+    expect(normalizeTemplateKey('networking_resume_2026')).toBe(
+      'networking_resume',
+    );
     expect(normalizeTemplateKey('online_ats')).toBe('targeted_resume');
+    expect(normalizeTemplateKey('targeted_resume_2026')).toBe(
+      'targeted_resume',
+    );
     expect(normalizeTemplateKey('general')).toBe('targeted_resume');
-    expect(normalizeTemplateKey('cover_letter')).toBe('cover_letter');
+    expect(normalizeTemplateKey('cover_letter_signature_2026')).toBe(
+      'cover_letter',
+    );
     expect(normalizeTemplateKey('custom_tpl')).toBe('custom_tpl');
     expect(normalizeTemplateKey(undefined)).toBe('');
+  });
+
+  it('toggles, switches, and auto-formats flat mutually-exclusive runs without bold+italic nesting', () => {
+    const runs = toRichRuns('Engineered *Python* and **C++** systems');
+    expect(getSelectionFormat(runs, 11, 17)).toBe('bold');
+    expect(getSelectionFormat(runs, 22, 25)).toBe('italic');
+    expect(getSelectionFormat(runs, 0, 10)).toBe('none');
+
+    // Undo bold -> plain
+    const unbolded = toggleRunFormat(runs, 11, 17, 'bold');
+    expect(serializeRichRuns(unbolded)).toBe(
+      'Engineered Python and **C++** systems',
+    );
+
+    // Switch bold -> italic directly (never bold+italic)
+    const switchedToItalic = toggleRunFormat(runs, 11, 17, 'italic');
+    expect(serializeRichRuns(switchedToItalic)).toBe(
+      'Engineered **Python** and **C++** systems',
+    );
+
+    // Switch italic -> bold directly
+    const switchedToBold = toggleRunFormat(runs, 22, 25, 'bold');
+    expect(serializeRichRuns(switchedToBold)).toBe(
+      'Engineered *Python* and *C++* systems',
+    );
+
+    // Clear range back to plain
+    const cleared = clearRunFormatInRange(runs, 14, 17);
+    expect(serializeRichRuns(cleared)).toBe(
+      'Engineered *Pyt*hon and **C++** systems',
+    );
+
+    // Nested <strong><em> in DOM flattens cleanly to single style (never bold+italic)
+    const el = document.createElement('div');
+    el.innerHTML = '<strong>outer <em>inner</em> tail</strong>';
+    const flat = domToRichRuns(el);
+    expect(serializeRichRuns(flat)).toBe('*outer ***inner*** tail*');
+
+    // Auto-format *bold* and **italic** at caret
+    const autoBold = autoFormatRunsAtCaret(
+      [{ text: 'hi *dada*', style: 'plain' }],
+      9,
+    );
+    expect(autoBold.changed).toBe(true);
+    expect(autoBold.caret).toBe(7);
+    expect(serializeRichRuns(autoBold.runs)).toBe('hi *dada*');
+
+    const autoItalic = autoFormatRunsAtCaret(
+      [{ text: 'hi **dada**', style: 'plain' }],
+      11,
+    );
+    expect(autoItalic.changed).toBe(true);
+    expect(autoItalic.caret).toBe(7);
+    expect(serializeRichRuns(autoItalic.runs)).toBe('hi **dada**');
   });
 
   it('distinguishes soft skills from hard skills and returns distinct pill styles', () => {

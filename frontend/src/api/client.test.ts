@@ -710,6 +710,9 @@ describe('StudioApiClient', () => {
     expect(client.getArchivedDocumentPreviewUrl('resumes', 'res-1')).toBe(
       'http://127.0.0.1:8000/api/profile/documents/resumes/res-1/preview.png',
     );
+    expect(client.getArchivedDocumentPdfUrl('resumes', 'res-1')).toBe(
+      'http://127.0.0.1:8000/api/profile/documents/resumes/res-1/pdf',
+    );
 
     vi.unstubAllGlobals();
   });

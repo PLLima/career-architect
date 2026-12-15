@@ -548,6 +548,9 @@ export function CareerDatabaseView({
               getPreviewUrl={(collection, docId) =>
                 api.getArchivedDocumentPreviewUrl(collection, docId)
               }
+              getPdfUrl={(collection, docId) =>
+                api.getArchivedDocumentPdfUrl(collection, docId)
+              }
               onDelete={handleDeleteArchiveDoc}
             />
           ) : activeSectionConfig ? (

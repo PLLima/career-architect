@@ -254,123 +254,137 @@ describe('sectionMeta helpers', () => {
   });
 });
 
+function setupDatabaseMockApi() {
+  const api = new StudioApiClient('http://127.0.0.1:8000');
+  let currentProfile = makeSeedProfile();
+
+  vi.spyOn(api, 'fetchProfile').mockImplementation(async () => ({
+    profile: structuredClone(currentProfile),
+    counts: countsFromProfile(currentProfile),
+  }));
+
+  const updateCoreSpy = vi
+    .spyOn(api, 'updateProfileCore')
+    .mockImplementation(async (payload) => {
+      currentProfile = {
+        ...currentProfile,
+        name: payload.name,
+        contact: payload.contact,
+        location: payload.location,
+        metadata: payload.metadata,
+        i18n_strings: payload.i18n_strings,
+      };
+      return {
+        profile: structuredClone(currentProfile),
+        counts: countsFromProfile(currentProfile),
+      };
+    });
+
+  const createSpy = vi
+    .spyOn(api, 'createProfileSectionItem')
+    .mockImplementation(async (section: ProfileSectionName, payload) => {
+      const created = { _id: `new-${section}`, ...payload };
+      (currentProfile[section] as unknown as Record<string, unknown>[]).push(
+        created,
+      );
+      return {
+        section,
+        item_id: created._id,
+        item: created,
+        profile: structuredClone(currentProfile),
+        counts: countsFromProfile(currentProfile),
+      };
+    });
+
+  const updateSpy = vi
+    .spyOn(api, 'updateProfileSectionItem')
+    .mockImplementation(async (section, itemId, payload) => {
+      const arr = currentProfile[section] as unknown as Record<
+        string,
+        unknown
+      >[];
+      const idx = arr.findIndex((it) => it._id === itemId);
+      const updated = { _id: itemId, ...payload };
+      if (idx >= 0) {
+        arr[idx] = updated;
+      }
+      return {
+        section,
+        item_id: itemId,
+        item: updated,
+        profile: structuredClone(currentProfile),
+        counts: countsFromProfile(currentProfile),
+      };
+    });
+
+  const deleteSpy = vi
+    .spyOn(api, 'deleteProfileSectionItem')
+    .mockImplementation(async (section, itemId) => {
+      const arr = currentProfile[section] as unknown as Record<
+        string,
+        unknown
+      >[];
+      currentProfile = {
+        ...currentProfile,
+        [section]: arr.filter((it) => it._id !== itemId),
+      };
+      return {
+        section,
+        item_id: itemId,
+        deleted: true,
+        cleaned_skill_refs: section === 'skills' ? 2 : 0,
+        profile: structuredClone(currentProfile),
+        counts: countsFromProfile(currentProfile),
+      };
+    });
+
+  vi.spyOn(api, 'fetchArchivedDocuments').mockResolvedValue({
+    resumes: [
+      {
+        id: 'res-1',
+        collection: 'resumes',
+        target_language: 'en',
+        target_role: 'Quant Analyst',
+        target_company: 'JPMorganChase',
+        target_country: 'France',
+        template_used: 'targeted_resume',
+        generated_at: '2026-12-14T18:00:00Z',
+        pdf_url: 'https://res.cloudinary.com/demo/raw/upload/r1.pdf',
+        has_latex: true,
+      },
+    ],
+    cover_letters: [],
+  });
+
+  const delDocSpy = vi.spyOn(api, 'deleteArchivedDocument').mockResolvedValue({
+    collection: 'resumes',
+    doc_id: 'res-1',
+    deleted: true,
+    cloudinary_deleted: true,
+  });
+
+  const deploySpy = vi.spyOn(api, 'deployPortfolio').mockResolvedValue({
+    triggered: true,
+    detail: 'Triggered PLL-Portfolio rebuild workflow on GitHub Actions.',
+  });
+
+  return {
+    api,
+    updateCoreSpy,
+    createSpy,
+    updateSpy,
+    deleteSpy,
+    delDocSpy,
+    deploySpy,
+  };
+}
+
 describe('CareerDatabaseView', () => {
-  it('locks Profile Core by default, supports rich editing, nested skill linking, language frameworks, icon picker, and CRUD', async () => {
+  it('locks Profile Core by default, renders rich text & skill colors, and links new skills from Experiences', async () => {
     const user = userEvent.setup();
-    const api = new StudioApiClient('http://127.0.0.1:8000');
-    let currentProfile = makeSeedProfile();
+    const { api, updateCoreSpy, createSpy, updateSpy } = setupDatabaseMockApi();
     const onOpenStudio = vi.fn();
     const onProfileSynced = vi.fn();
-
-    vi.spyOn(api, 'fetchProfile').mockImplementation(async () => ({
-      profile: structuredClone(currentProfile),
-      counts: countsFromProfile(currentProfile),
-    }));
-
-    const updateCoreSpy = vi
-      .spyOn(api, 'updateProfileCore')
-      .mockImplementation(async (payload) => {
-        currentProfile = {
-          ...currentProfile,
-          name: payload.name,
-          contact: payload.contact,
-          location: payload.location,
-          metadata: payload.metadata,
-          i18n_strings: payload.i18n_strings,
-        };
-        return {
-          profile: structuredClone(currentProfile),
-          counts: countsFromProfile(currentProfile),
-        };
-      });
-
-    const createSpy = vi
-      .spyOn(api, 'createProfileSectionItem')
-      .mockImplementation(async (section: ProfileSectionName, payload) => {
-        const created = { _id: `new-${section}`, ...payload };
-        (currentProfile[section] as unknown as Record<string, unknown>[]).push(
-          created,
-        );
-        return {
-          section,
-          item_id: created._id,
-          item: created,
-          profile: structuredClone(currentProfile),
-          counts: countsFromProfile(currentProfile),
-        };
-      });
-
-    const updateSpy = vi
-      .spyOn(api, 'updateProfileSectionItem')
-      .mockImplementation(async (section, itemId, payload) => {
-        const arr = currentProfile[section] as unknown as Record<
-          string,
-          unknown
-        >[];
-        const idx = arr.findIndex((it) => it._id === itemId);
-        const updated = { _id: itemId, ...payload };
-        if (idx >= 0) {
-          arr[idx] = updated;
-        }
-        return {
-          section,
-          item_id: itemId,
-          item: updated,
-          profile: structuredClone(currentProfile),
-          counts: countsFromProfile(currentProfile),
-        };
-      });
-
-    const deleteSpy = vi
-      .spyOn(api, 'deleteProfileSectionItem')
-      .mockImplementation(async (section, itemId) => {
-        const arr = currentProfile[section] as unknown as Record<
-          string,
-          unknown
-        >[];
-        currentProfile = {
-          ...currentProfile,
-          [section]: arr.filter((it) => it._id !== itemId),
-        };
-        return {
-          section,
-          item_id: itemId,
-          deleted: true,
-          cleaned_skill_refs: section === 'skills' ? 2 : 0,
-          profile: structuredClone(currentProfile),
-          counts: countsFromProfile(currentProfile),
-        };
-      });
-
-    vi.spyOn(api, 'fetchArchivedDocuments').mockResolvedValue({
-      resumes: [
-        {
-          id: 'res-1',
-          collection: 'resumes',
-          target_language: 'en',
-          target_role: 'Quant Analyst',
-          target_company: 'JPMorganChase',
-          target_country: 'France',
-          template_used: 'targeted_resume',
-          generated_at: '2026-12-14T18:00:00Z',
-          pdf_url: 'https://res.cloudinary.com/demo/raw/upload/r1.pdf',
-          has_latex: true,
-        },
-      ],
-      cover_letters: [],
-    });
-
-    const delDocSpy = vi.spyOn(api, 'deleteArchivedDocument').mockResolvedValue({
-      collection: 'resumes',
-      doc_id: 'res-1',
-      deleted: true,
-      cloudinary_deleted: true,
-    });
-
-    const deploySpy = vi.spyOn(api, 'deployPortfolio').mockResolvedValue({
-      triggered: true,
-      detail: 'Triggered PLL-Portfolio rebuild workflow on GitHub Actions.',
-    });
 
     render(
       <CareerDatabaseView
@@ -415,7 +429,6 @@ describe('CareerDatabaseView', () => {
     expect(within(expCard).getByText('Communication').className).toContain(
       'bg-surface-elevated',
     );
-    // Website settings collapsed by default, expands on click
     expect(
       within(expCard).queryByText(/Website Visibility/i),
     ).not.toBeInTheDocument();
@@ -434,7 +447,6 @@ describe('CareerDatabaseView', () => {
     await user.click(
       screen.getByLabelText(/Remove Detailed Bullets bullet 2/i),
     );
-    // Open nested Add Skill modal from inside Experience modal
     await user.click(screen.getByRole('button', { name: /New Skill/i }));
     const modals = screen.getAllByTestId('section-item-modal');
     expect(modals).toHaveLength(2);
@@ -447,7 +459,6 @@ describe('CareerDatabaseView', () => {
       expect(screen.getAllByTestId('section-item-modal')).toHaveLength(1);
     });
     expect(createSpy).toHaveBeenCalledWith('skills', expect.any(Object));
-    // Expand Website & Display Metadata (last section in modal)
     await user.click(
       screen.getByRole('button', { name: /Website & Display Metadata/i }),
     );
@@ -460,9 +471,25 @@ describe('CareerDatabaseView', () => {
         techStackRefs: ['skill-py', 'skill-comm', 'new-skills'],
       }),
     );
+  });
 
-    // 3. Languages: Native toggle disables dropdowns; unchecking lets user choose Framework -> Proficiency
-    await user.click(screen.getByRole('button', { name: /^Languages/i }));
+  it('supports Language presets, Focus Area icon picker, Skills unlinking, remaining modals, archives, and deploy', async () => {
+    const user = userEvent.setup();
+    const { api, createSpy, deleteSpy, delDocSpy, deploySpy } =
+      setupDatabaseMockApi();
+    const onOpenStudio = vi.fn();
+
+    render(
+      <CareerDatabaseView
+        api={api}
+        initialSection="languages"
+        githubDeployConfigured={true}
+        onOpenStudio={onOpenStudio}
+      />,
+    );
+
+    // 1. Languages: Native toggle disables dropdowns; unchecking lets user choose Framework -> Proficiency
+    await screen.findByText('French');
     await user.click(screen.getByRole('button', { name: /Add Language/i }));
     const langModal = await screen.findByTestId('section-item-modal');
     await user.type(within(langModal).getByLabelText(/^Language/i), 'Japanese');
@@ -496,7 +523,7 @@ describe('CareerDatabaseView', () => {
       }),
     );
 
-    // 4. Focus Areas: Lucide icon displayed on card + searchable LucideIconPicker in modal
+    // 2. Focus Areas: Lucide icon displayed on card + searchable LucideIconPicker in modal
     await user.click(screen.getByRole('button', { name: /^Focus Areas/i }));
     expect(screen.getByTestId('focus-area-icon-fa-1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Add Focus Area/i }));
@@ -515,7 +542,7 @@ describe('CareerDatabaseView', () => {
       expect.objectContaining({ icon: 'brain' }),
     );
 
-    // 5. Achievements: DateListEditor + create
+    // 3. Achievements: DateListEditor + create
     await user.click(screen.getByRole('button', { name: /^Achievements/i }));
     await user.click(screen.getByRole('button', { name: /Add Achievement/i }));
     await user.type(screen.getByLabelText(/Add issue date/i), '2026-12');
@@ -526,7 +553,7 @@ describe('CareerDatabaseView', () => {
     await user.click(screen.getByRole('button', { name: /Create Entry/i }));
     await screen.findByText(/Added new entry to achievements/i);
 
-    // 6. Verify remaining sections render Add modals cleanly (Projects, Education, Volunteering, Interests)
+    // 4. Verify remaining sections render Add modals cleanly
     for (const label of ['Projects', 'Education', 'Volunteering', 'Interests']) {
       await user.click(
         screen.getByRole('button', { name: new RegExp(`^${label}`) }),
@@ -536,7 +563,7 @@ describe('CareerDatabaseView', () => {
       await user.click(screen.getByRole('button', { name: /Close modal/i }));
     }
 
-    // 7. Skills: NO standalone Add Skill button, shows Hard/Soft colors + linked count, Edit & Delete work
+    // 5. Skills: NO standalone Add Skill button, Hard/Soft colors, Edit & Delete unlinking
     await user.click(screen.getByRole('button', { name: /^Skills/i }));
     expect(
       screen.queryByRole('button', { name: /^Add Skill$/i }),
@@ -544,7 +571,7 @@ describe('CareerDatabaseView', () => {
     expect(
       screen.getByText(/Add skills via Experiences or Projects/i),
     ).toBeInTheDocument();
-    expect(screen.getAllByText('Hard Skill').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Hard Skill')).toBeInTheDocument();
     expect(screen.getByText('Soft Skill')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Search Skills/i), 'Python');
@@ -553,7 +580,7 @@ describe('CareerDatabaseView', () => {
     await screen.findByText(/Unlinked from 2 experience\/project record/i);
     expect(deleteSpy).toHaveBeenCalledWith('skills', 'skill-py');
 
-    // 8. Saved Documents Archive: open + delete resume record
+    // 6. Saved Documents Archive + Deploy + Open Studio
     await user.click(screen.getByRole('button', { name: /Saved Documents/i }));
     await screen.findByText('Quant Analyst');
     await user.click(
@@ -564,7 +591,6 @@ describe('CareerDatabaseView', () => {
       expect(delDocSpy).toHaveBeenCalledWith('resumes', 'res-1');
     });
 
-    // 9. Deploy pllima.com & Open Document Studio button
     await user.click(
       screen.getByRole('button', { name: /Deploy pllima\.com/i }),
     );

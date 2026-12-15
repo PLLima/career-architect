@@ -786,7 +786,7 @@ describe('App Studio Workspace', () => {
       reasoner_model: 'qwen3.5:4b',
       coder_model: 'qwen3.5:4b',
     });
-    render(<App api={localOnlyApi} />);
+    render(<App api={localOnlyApi} initialView="studio" />);
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /^Cloud$/i })).toBeDisabled();
     });

@@ -108,11 +108,21 @@ class TestMediaManagerEndpoints(unittest.TestCase):
                         {
                             "public_id": "profile-photo-default",
                             "display_name": "profile-photo-default",
+                            "bytes": 9_816_517,
                             "secure_url": (
                                 "https://res.cloudinary.com/demo/image/upload/v10/"
                                 "profile-photo-default.jpg"
                             ),
-                        }
+                        },
+                        {
+                            "public_id": "signature",
+                            "display_name": "signature",
+                            "bytes": "not-an-int",
+                            "secure_url": (
+                                "https://res.cloudinary.com/demo/image/upload/v10/"
+                                "signature.pdf"
+                            ),
+                        },
                     ]
                 )
             if "/image/upload" in url:
@@ -173,6 +183,25 @@ class TestMediaManagerEndpoints(unittest.TestCase):
             self.assertEqual(initial.status_code, 200)
             self.assertTrue(initial.json()["cloudinary_configured"])
             self.assertEqual(len(initial.json()["assets"]), 3)
+            by_name = {a["local_filename"]: a for a in initial.json()["assets"]}
+            # Authoritative Cloudinary byte size is reported separately from the
+            # optimized local LaTeX cache so the UI can show both accurately.
+            self.assertEqual(
+                by_name["ProfilePhoto.jpg"]["cloudinary_bytes"], 9_816_517
+            )
+            self.assertEqual(
+                by_name["ProfilePhoto.jpg"]["cloudinary_url"],
+                "https://res.cloudinary.com/demo/image/upload/profile-photo-default.jpg",
+            )
+            # Malformed `bytes` and assets missing from the folder listing fall back
+            # to `None` with a deterministic versionless delivery URL.
+            self.assertIsNone(by_name["Signature.pdf"]["cloudinary_bytes"])
+            self.assertIsNone(by_name["ProfilePhoto_light.jpg"]["cloudinary_bytes"])
+            self.assertTrue(
+                by_name["ProfilePhoto_light.jpg"]["cloudinary_url"].endswith(
+                    "/image/upload/profile-photo-default-light.jpg"
+                )
+            )
 
             # 1. Upload profile photo -> uploads BOTH variants & updates MongoDB metadata
             photo_b64 = base64.b64encode(_make_sample_jpeg_with_exif(1200, 1200)).decode()
@@ -234,6 +263,12 @@ class TestMediaManagerEndpoints(unittest.TestCase):
         """Reject invalid base64/images and handle local-only mode without Cloudinary."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             client, _, _ = self._build_client(tmp_dir, configured=False)
+
+            local_only = client.get("/api/media/assets").json()["assets"]
+            self.assertTrue(
+                all(a["cloudinary_bytes"] is None for a in local_only)
+            )
+            self.assertTrue(all(a["cloudinary_url"] == "" for a in local_only))
 
             bad_b64 = client.post(
                 "/api/media/profile-photo",

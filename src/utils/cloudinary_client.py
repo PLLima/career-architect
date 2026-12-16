@@ -614,19 +614,19 @@ class CloudinaryClient:
         with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
             return client.get(url, params=params, auth=auth)
 
-    def _resolve_profile_asset_urls(
+    def _resolve_profile_assets_metadata(
         self, creds: CloudinaryCredentials
-    ) -> dict[str, str]:
+    ) -> dict[str, dict[str, Any]]:
         """
         Query Cloudinary's Dynamic Folder API (`portfolio/images/profile`) to obtain
-        authoritative delivery URLs indexed by normalized `display_name` and `public_id`.
+        authoritative delivery URLs and byte sizes indexed by `display_name` / `public_id`.
         """
         folder = f"{self.root_folder.strip('/')}/images/profile"
         endpoint = (
             f"https://api.cloudinary.com/v1_1/{creds.cloud_name}"
             "/resources/by_asset_folder"
         )
-        resolved: dict[str, str] = {}
+        resolved: dict[str, dict[str, Any]] = {}
         try:
             response = self._get(
                 endpoint,
@@ -645,14 +645,24 @@ class CloudinaryClient:
                 secure_url = str(item.get("secure_url") or item.get("url") or "").strip()
                 if not secure_url:
                     continue
+                raw_bytes = item.get("bytes")
+                byte_size = int(raw_bytes) if isinstance(raw_bytes, int) else None
+                entry = {"url": secure_url, "bytes": byte_size}
                 for key_field in ("display_name", "public_id"):
                     key_val = str(item.get(key_field) or "").strip().lower()
                     if key_val:
-                        resolved[key_val] = secure_url
-                        resolved[os.path.basename(key_val)] = secure_url
+                        resolved[key_val] = entry
+                        resolved[os.path.basename(key_val)] = entry
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             logger.debug("Cloudinary profile folder lookup failed: %s", exc)
         return resolved
+
+    def _resolve_profile_asset_urls(
+        self, creds: CloudinaryCredentials
+    ) -> dict[str, str]:
+        """Return authoritative delivery URLs indexed by normalized asset name."""
+        meta = self._resolve_profile_assets_metadata(creds)
+        return {key: str(val["url"]) for key, val in meta.items() if val.get("url")}
 
     def sync_latex_assets(
         self,
@@ -782,21 +792,29 @@ class CloudinaryClient:
         )
 
     def list_managed_profile_assets(self, target_dir: str) -> list[dict[str, Any]]:
-        """Inspect local cache and Cloudinary delivery URLs for all managed profile assets."""
+        """Inspect local cache and Cloudinary metadata for all managed profile assets."""
         creds = self.credentials
-        folder_urls = self._resolve_profile_asset_urls(creds) if creds else {}
+        folder_meta = self._resolve_profile_assets_metadata(creds) if creds else {}
         assets: list[dict[str, Any]] = []
         for spec in MANAGED_LATEX_ASSETS.values():
             local_path = os.path.join(target_dir, spec.local_filename)
             cached = os.path.isfile(local_path) and os.path.getsize(local_path) > 0
             local_bytes = os.path.getsize(local_path) if cached else None
             cloud_url = ""
+            cloud_bytes: int | None = None
             if creds is not None:
-                raw_url = folder_urls.get(spec.cloudinary_name.lower()) or (
-                    f"https://res.cloudinary.com/{creds.cloud_name}/"
-                    f"{spec.resource_type}/upload/{spec.cloudinary_name}.{spec.asset_format}"
+                entry = folder_meta.get(spec.cloudinary_name.lower())
+                raw_url = (
+                    str(entry["url"])
+                    if entry and entry.get("url")
+                    else (
+                        f"https://res.cloudinary.com/{creds.cloud_name}/"
+                        f"{spec.resource_type}/upload/{spec.cloudinary_name}.{spec.asset_format}"
+                    )
                 )
                 cloud_url = strip_cloudinary_version(raw_url)
+                if entry and isinstance(entry.get("bytes"), int):
+                    cloud_bytes = int(entry["bytes"])
             assets.append(
                 {
                     "local_filename": spec.local_filename,
@@ -804,6 +822,7 @@ class CloudinaryClient:
                     "asset_format": spec.asset_format,
                     "cached_locally": cached,
                     "local_bytes": local_bytes,
+                    "cloudinary_bytes": cloud_bytes,
                     "cloudinary_url": cloud_url,
                 }
             )

@@ -10,23 +10,11 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
+import { describeAssetSizes, formatByteSize } from '../../utils/byteSize';
 
 interface MediaManagerViewProps {
   api: StudioApiClient;
   onProfilePhotoUpdated?: () => void;
-}
-
-function formatByteSize(bytes: number | null): string {
-  if (bytes === null || bytes <= 0) {
-    return 'Not cached';
-  }
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -276,6 +264,10 @@ export function MediaManagerView({
               usage: asset.cloudinary_name,
             };
             const isPdf = asset.asset_format === 'pdf';
+            const sizes = describeAssetSizes(
+              asset.cloudinary_bytes,
+              asset.local_bytes,
+            );
             const previewUrl = api.getLocalMediaUrl(
               asset.local_filename,
               isPdf,
@@ -319,9 +311,12 @@ export function MediaManagerView({
                     <p className="cursor-text select-text text-[11px] text-text-muted">
                       {meta.usage}
                     </p>
-                    <p className="cursor-text select-text font-mono text-[10px] text-text-secondary">
-                      {asset.local_filename} •{' '}
-                      {formatByteSize(asset.local_bytes)}
+                    <p
+                      data-testid={`media-size-${asset.local_filename}`}
+                      title={sizes.title || undefined}
+                      className="cursor-text select-text font-mono text-[10px] text-text-secondary"
+                    >
+                      {asset.local_filename} • {sizes.label}
                     </p>
                   </div>
 

@@ -247,6 +247,8 @@ export interface ManagedMediaAsset {
   asset_format: string;
   cached_locally: boolean;
   local_bytes: number | null;
+  /** Authoritative byte size of the Cloudinary original (null when unknown). */
+  cloudinary_bytes?: number | null;
   cloudinary_url: string;
 }
 

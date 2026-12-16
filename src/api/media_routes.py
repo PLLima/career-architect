@@ -31,6 +31,7 @@ class ManagedMediaAssetSchema(BaseModel):
     asset_format: str
     cached_locally: bool
     local_bytes: int | None = None
+    cloudinary_bytes: int | None = None
     cloudinary_url: str = ""
 
 

@@ -11,7 +11,8 @@ const SAMPLE_ASSETS: ManagedMediaAsset[] = [
     cloudinary_name: 'profile-photo-default',
     asset_format: 'jpg',
     cached_locally: true,
-    local_bytes: 95_000,
+    local_bytes: 136_010,
+    cloudinary_bytes: 9_816_517,
     cloudinary_url:
       'https://res.cloudinary.com/demo/image/upload/profile-photo-default.jpg',
   },
@@ -30,6 +31,7 @@ const SAMPLE_ASSETS: ManagedMediaAsset[] = [
     asset_format: 'pdf',
     cached_locally: false,
     local_bytes: null,
+    cloudinary_bytes: 10_448,
     cloudinary_url:
       'https://res.cloudinary.com/demo/image/upload/signature.pdf',
   },
@@ -75,6 +77,21 @@ describe('MediaManagerView', () => {
 
     await screen.findByText('Profile Photo (High-Res)');
     expect(screen.getByText('Not cached locally')).toBeInTheDocument();
+    // Cloud originals and optimized local caches are reported separately in SI units.
+    const photoSize = screen.getByTestId('media-size-ProfilePhoto.jpg');
+    expect(photoSize).toHaveTextContent(
+      'ProfilePhoto.jpg • Cloud 9.82 MB • Local cache 136.0 kB',
+    );
+    expect(photoSize).toHaveAttribute(
+      'title',
+      'Cloud: 9,816,517 bytes • Local cache: 136,010 bytes',
+    );
+    expect(screen.getByTestId('media-size-ProfilePhoto_light.jpg')).toHaveTextContent(
+      'ProfilePhoto_light.jpg • 34.0 kB',
+    );
+    expect(screen.getByTestId('media-size-Signature.pdf')).toHaveTextContent(
+      'Signature.pdf • Cloud 10.4 kB • Not cached',
+    );
 
     // Upload profile photo
     const photoInput = screen.getByLabelText(/Upload profile photo file/i);

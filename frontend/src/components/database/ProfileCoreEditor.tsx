@@ -5,6 +5,11 @@ import {
   type ProfessionalProfile,
   type ProfileLocale,
 } from '../../api/profileTypes';
+import {
+  compactLinkLabel,
+  isHttpUrl,
+  normalizeDisplayHref,
+} from '../../utils/displayLinks';
 import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
 import { LocaleToggleGroup, LocalizedStringInput } from './LocalizedFields';
 import { FormattedCareerText } from './RichTextEditor';
@@ -53,14 +58,6 @@ function buildCoreDraft(
   };
 }
 
-function normalizeDisplayHref(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return '';
-  }
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
-
 function ReadOnlyField({
   label,
   value,
@@ -83,13 +80,14 @@ function ReadOnlyField({
             href={href}
             target="_blank"
             rel="noreferrer"
+            title={href}
             onClick={(e) => {
               e.preventDefault();
               void openViaTauriIfAvailable(href);
             }}
             className="inline-flex max-w-full items-center gap-1 truncate text-xs font-medium text-accent hover:underline"
           >
-            <span className="truncate">{display}</span>
+            <span className="truncate">{compactLinkLabel(display)}</span>
             <ExternalLink className="h-3 w-3 shrink-0" />
           </a>
         ) : (
@@ -264,10 +262,11 @@ export function ProfileCoreEditor({
               </p>
             </div>
             <div className="grid grid-cols-1 gap-3 border-t border-border-subtle pt-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
+              <div className="min-w-0 sm:col-span-2">
                 <ReadOnlyField
                   label="Profile Picture Path"
                   value={profile.metadata?.profilePicturePath ?? ''}
+                  isLink={isHttpUrl(profile.metadata?.profilePicturePath)}
                 />
               </div>
               <ReadOnlyField

@@ -58,6 +58,35 @@ describe('ProfileCoreEditor', () => {
     expect(screen.getByText('reliable').tagName).toBe('STRONG');
   });
 
+  it('renders a Cloudinary profile picture URL as a compact external link', () => {
+    const photoUrl =
+      'https://res.cloudinary.com/demo/image/upload/profile-photo-default.jpg';
+    render(
+      <ProfileCoreEditor
+        profile={buildProfile({
+          metadata: { profilePicturePath: photoUrl, defaultLanguage: 'en' },
+        })}
+        saving={false}
+        onSave={vi.fn()}
+      />,
+    );
+    const link = screen.getByRole('link', {
+      name: /res\.cloudinary\.com\/…\/profile-photo-default\.jpg/,
+    });
+    expect(link).toHaveAttribute('href', photoUrl);
+    expect(link).toHaveAttribute('title', photoUrl);
+  });
+
+  it('keeps a bare local profile picture filename as plain text', () => {
+    render(
+      <ProfileCoreEditor profile={buildProfile()} saving={false} onSave={vi.fn()} />,
+    );
+    expect(screen.getByText('ProfilePhoto.jpg').tagName).toBe('P');
+    expect(
+      screen.queryByRole('link', { name: /ProfilePhoto\.jpg/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it('vertically centers Identity and Bio card content in read-only and edit modes', async () => {
     const user = userEvent.setup();
     render(

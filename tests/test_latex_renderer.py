@@ -28,6 +28,7 @@ from src.utils.latex_renderer import (
     sort_entries_antichronological,
 )
 from src.utils.pdf_compiler import PDFCompiler
+from tests.shared_fixtures import double_degree_timeline, paris_trilingual_location
 
 
 def _sample_profile() -> dict[str, Any]:
@@ -41,11 +42,7 @@ def _sample_profile() -> dict[str, Any]:
             "linkedin": "linkedin.com/in/ada-lovelace",
             "github": "github.com/ada",
         },
-        "location": {
-            "en": "Paris Area, France",
-            "fr": "Région parisienne, France",
-            "pt-br": "Região de Paris, França",
-        },
+        "location": paris_trilingual_location(),
         "metadata": {
             "profilePicturePath": "ProfilePhoto.jpg",
             "defaultLanguage": "en",
@@ -112,11 +109,7 @@ def _sample_profile() -> dict[str, Any]:
             {
                 "_id": "edu-cs",
                 "institutionUrl": "https://centralesupelec.fr",
-                "timeline": {
-                    "startDate": "2025-09",
-                    "courseworkEndDate": "2027-06",
-                    "endDate": "2028-12",
-                },
+                "timeline": double_degree_timeline(),
                 "metadata": {"ongoing": True, "type": "degree"},
                 "institution": {
                     "en": "CentraleSupélec",

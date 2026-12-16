@@ -30,6 +30,11 @@ from src.db.professional_crud import (
     serialize_bson_value,
     serialize_professional_doc,
 )
+from tests.shared_fixtures import (
+    double_degree_timeline,
+    paris_trilingual_location,
+    python_skill,
+)
 
 
 def _matches_val(actual: Any, expected: Any) -> bool:
@@ -179,11 +184,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                 "linkedin": "https://linkedin.com/in/ada",
                 "github": "https://github.com/ada",
             },
-            "location": {
-                "en": "Paris Area, France",
-                "fr": "Région parisienne, France",
-                "pt-br": "Região de Paris, França",
-            },
+            "location": paris_trilingual_location(),
             "metadata": {
                 "profilePicturePath": "profile-photo-default.jpg",
                 "defaultLanguage": "en",
@@ -195,14 +196,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
             },
             "focusAreas": [],
             "skills": [
-                {
-                    "_id": self.skill_oid,
-                    "category": "Hard Skill",
-                    "subCategory": "Languages",
-                    "name": {"en": "Python", "fr": "Python", "pt-br": "Python"},
-                    "proficiencyLevel": 5,
-                    "metadata": {"displayOrder": 1},
-                }
+                python_skill(self.skill_oid, category="Hard Skill")
             ],
             "languages": [],
             "experiences": [
@@ -417,11 +411,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
             "education": (
                 {
                     "institutionUrl": "https://centralesupelec.fr",
-                    "timeline": {
-                        "startDate": "2025-09",
-                        "courseworkEndDate": "2027-06",
-                        "endDate": "2028-12",
-                    },
+                    "timeline": double_degree_timeline(),
                     "metadata": {
                         "ongoing": True,
                         "showOnWebsite": True,

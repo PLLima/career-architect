@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ComponentProps } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   IntakeCommitResponse,
@@ -118,6 +119,40 @@ const SAMPLE_HEALTH: HealthResponse = {
   gemini_free_configured: true,
   gemini_free_model: 'gemini-3.5-flash-lite',
 };
+
+function renderIntake(
+  apiOverrides: Partial<Record<keyof StudioApiClient, unknown>>,
+  props: Partial<ComponentProps<typeof MultimodalIntakeView>> = {},
+) {
+  const handlers = {
+    onProviderChange: vi.fn(),
+    onProfileSynced: vi.fn(),
+    onRequestBaselineRebuild: vi.fn(),
+    onOpenDatabase: vi.fn(),
+  };
+  const api = apiOverrides as unknown as StudioApiClient;
+  const utils = render(
+    <MultimodalIntakeView
+      api={api}
+      profile={BASE_PROFILE}
+      provider="gemini"
+      health={SAMPLE_HEALTH}
+      {...handlers}
+      {...props}
+    />,
+  );
+  return { ...utils, ...handlers };
+}
+
+async function draftWithNotes(notes = 'Won Paris hackathon.') {
+  fireEvent.change(screen.getByLabelText(/Career Update Notes/i), {
+    target: { value: notes },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+  await waitFor(() =>
+    expect(screen.getByTestId('intake-draft-review')).toBeInTheDocument(),
+  );
+}
 
 describe('MultimodalIntakeView', () => {
   it('drafts an entry, lets user toggle skills and edit locales, commits to DB, and offers baseline rebuild', async () => {
@@ -259,5 +294,218 @@ describe('MultimodalIntakeView', () => {
         gemini_tier: 'free',
       }),
     );
+  });
+
+  it('retries a failed draft in Local Mode and dismisses errors', async () => {
+    const draftCareerIntake = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('429 RESOURCE_EXHAUSTED: quota'))
+      .mockResolvedValueOnce({ ...SAMPLE_DRAFT, provider_used: 'ollama' })
+      .mockRejectedValueOnce('opaque failure');
+    const { onProviderChange } = renderIntake(
+      { draftCareerIntake },
+      { health: { ...SAMPLE_HEALTH, gemini_free_configured: false } },
+    );
+
+    fireEvent.change(screen.getByLabelText(/Career Update Notes/i), {
+      target: { value: 'Shipped a C++ engine.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    await waitFor(() =>
+      expect(screen.getByTestId('error-alert-banner')).toBeInTheDocument(),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Retry in Local Mode/i }),
+    );
+    expect(onProviderChange).toHaveBeenCalledWith('ollama');
+    await waitFor(() =>
+      expect(screen.getByTestId('intake-draft-review')).toBeInTheDocument(),
+    );
+    expect(draftCareerIntake).toHaveBeenLastCalledWith(
+      expect.objectContaining({ provider: 'ollama' }),
+    );
+    expect(draftCareerIntake.mock.calls[1][0]).not.toHaveProperty('gemini_tier');
+
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/Unable to draft career entry/i)).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss/i }));
+    expect(screen.queryByTestId('error-alert-banner')).not.toBeInTheDocument();
+  });
+
+  it('attaches images and documents, rejects unsupported files, and sends them with the draft', async () => {
+    const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
+    const { container } = renderIntake({ draftCareerIntake });
+    const fileInput = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+
+    const png = new File(['png-bytes'], 'certificate.png', {
+      type: 'image/png',
+    });
+    const pdf = new File(['%PDF-1.4'], 'transcript.pdf', {
+      type: 'application/pdf',
+    });
+    const zip = new File(['zip'], 'archive.zip', { type: 'application/zip' });
+    fireEvent.change(fileInput, { target: { files: [png, pdf, zip] } });
+
+    await waitFor(() =>
+      expect(screen.getByText('transcript.pdf')).toBeInTheDocument(),
+    );
+    expect(screen.getByText('certificate.png')).toBeInTheDocument();
+    expect(screen.getByText(/Unsupported file 'archive.zip'/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    await waitFor(() => expect(draftCareerIntake).toHaveBeenCalledTimes(1));
+    const payload = draftCareerIntake.mock.calls[0][0];
+    expect(payload.images).toHaveLength(1);
+    expect(payload.images[0]).toMatch(/^data:image\/png;base64,/);
+    expect(payload.files).toEqual([
+      expect.objectContaining({ filename: 'transcript.pdf' }),
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: /Remove transcript.pdf/i }));
+    expect(screen.queryByText('transcript.pdf')).not.toBeInTheDocument();
+  });
+
+  it('adds pasted and dropped image files as attachments', async () => {
+    renderIntake({ draftCareerIntake: vi.fn() });
+    const textarea = screen.getByLabelText(/Career Update Notes/i);
+    const shot = new File(['img'], 'shot.png', { type: 'image/png' });
+    fireEvent.paste(textarea, {
+      clipboardData: {
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => shot }],
+        files: [shot],
+        getData: () => '',
+      },
+    });
+    await waitFor(() => expect(screen.getByText('shot.png')).toBeInTheDocument());
+
+    const dropped = new File(['# Notes'], 'notes.md', { type: 'text/markdown' });
+    fireEvent.drop(textarea, { dataTransfer: { files: [dropped], getData: () => '' } });
+    await waitFor(() => expect(screen.getByText('notes.md')).toBeInTheDocument());
+  });
+
+  it('validates raw JSON edits, discards drafts, and reports commit failures', async () => {
+    const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
+    const commitCareerIntake = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('section item validation failed'))
+      .mockRejectedValueOnce('opaque');
+    renderIntake({ draftCareerIntake, commitCareerIntake });
+    await draftWithNotes();
+
+    fireEvent.click(screen.getByRole('button', { name: /Raw JSON/i }));
+    const jsonBox = screen.getByLabelText(/Item JSON/i);
+    fireEvent.change(jsonBox, { target: { value: '{ broken' } });
+    expect(
+      screen.getByRole('button', { name: /Commit to Career Database/i }),
+    ).toBeDisabled();
+    fireEvent.change(jsonBox, { target: { value: '[1, 2]' } });
+    expect(screen.getByText('JSON root must be an object.')).toBeInTheDocument();
+    fireEvent.change(jsonBox, {
+      target: { value: JSON.stringify(SAMPLE_DRAFT.item) },
+    });
+    expect(screen.queryByText('JSON root must be an object.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Hide JSON/i }));
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Commit to Career Database/i }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/section item validation failed/i)).toBeInTheDocument(),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Commit to Career Database/i }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/Failed to save entry/i)).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Discard Draft/i }));
+    expect(screen.queryByTestId('intake-draft-review')).not.toBeInTheDocument();
+  });
+
+  it('renders section-specific summary fields and navigates to the database', async () => {
+    const achievementDraft: IntakeDraftResponse = {
+      ...SAMPLE_DRAFT,
+      section: 'achievements',
+      item: {
+        link: '',
+        dateIssued: ['2026-05'],
+        event: { en: 'Paris Quant Hackathon' },
+        awardOrRole: { en: '*2nd Place*' },
+        issuer: { en: 'Quant Society' },
+        eventType: { en: 'Hackathon' },
+      },
+      matched_skill_ids: ['skill-py', 'skill-ghost'],
+      suggested_new_skills: [],
+    };
+    const commitCareerIntake = vi.fn().mockResolvedValue({
+      section: 'achievements',
+      item_id: 'ach-1',
+      item: achievementDraft.item,
+      created_skill_ids: [],
+      profile: BASE_PROFILE,
+      counts: BASE_COUNTS,
+    });
+    const { onOpenDatabase } = renderIntake({
+      draftCareerIntake: vi.fn().mockResolvedValue(achievementDraft),
+      commitCareerIntake,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Open Career Database/i }));
+    expect(onOpenDatabase).toHaveBeenCalledWith('core');
+
+    fireEvent.change(screen.getByLabelText(/Target section/i), {
+      target: { value: 'achievements' },
+    });
+    await draftWithNotes('Won 2nd place at the Paris Quant Hackathon.');
+    expect(screen.getByLabelText(/Title \/ Primary Heading/i)).toHaveValue(
+      'Paris Quant Hackathon',
+    );
+    expect(screen.getByText('2nd Place')).toBeInTheDocument();
+    expect(screen.getByText('Python')).toBeInTheDocument();
+    expect(screen.getByText('skill-ghost')).toBeInTheDocument();
+    expect(screen.queryByText(/Detailed Bullets/i)).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Commit to Career Database/i }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('intake-commit-banner')).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /View in Career Database/i }));
+    expect(onOpenDatabase).toHaveBeenLastCalledWith('achievements');
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss saved banner/i }));
+    expect(screen.queryByTestId('intake-commit-banner')).not.toBeInTheDocument();
+  });
+
+  it('drafts languages, interests, focus areas, education, volunteering, and experiences with their primary fields', async () => {
+    const cases: Array<[IntakeDraftResponse['section'], Record<string, unknown>, string]> = [
+      ['languages', { language: { en: 'Italian' }, level: { en: 'B2' } }, 'Italian'],
+      ['interests', { title: { en: 'Chess' }, description: { en: 'Club' } }, 'Chess'],
+      ['focusAreas', { title: { en: 'Quant' }, description: { en: 'Risk' } }, 'Quant'],
+      ['education', { degree: { en: 'MEng' }, detailedDescription: { en: ['Thesis'] } }, 'MEng'],
+      ['volunteering', { roleTitle: { en: 'Mentor' }, detailedDescription: { en: [] } }, 'Mentor'],
+      ['experiences', { title: { en: 'Intern' }, detailedDescription: { en: ['Shipped'] } }, 'Intern'],
+    ];
+    for (const [section, item, expectedTitle] of cases) {
+      const { unmount } = renderIntake({
+        draftCareerIntake: vi.fn().mockResolvedValue({
+          ...SAMPLE_DRAFT,
+          section,
+          item,
+          matched_skill_ids: [],
+          suggested_new_skills: [],
+        }),
+      });
+      await draftWithNotes(`Notes for ${section}`);
+      expect(screen.getByLabelText(/Title \/ Primary Heading/i)).toHaveValue(
+        expectedTitle,
+      );
+      unmount();
+    }
   });
 });

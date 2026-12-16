@@ -28,6 +28,7 @@ from src.utils.career_intake import (
     parse_and_normalize_intake_draft,
 )
 from src.utils.jd_image_extractor import ExtractedJobPosting
+from tests.shared_fixtures import python_skill
 
 
 def _make_sample_png_b64() -> str:
@@ -54,14 +55,7 @@ def _sample_profile_doc() -> dict[str, Any]:
         "i18n_strings": {"tagline": {"en": "Engineer"}, "about": {"en": "Bio"}},
         "focusAreas": [],
         "skills": [
-            {
-                "_id": py_id,
-                "category": "hard_skill",
-                "subCategory": "Languages",
-                "name": {"en": "Python", "fr": "Python", "pt-br": "Python"},
-                "proficiencyLevel": 5,
-                "metadata": {"displayOrder": 1},
-            }
+            python_skill(py_id)
         ],
         "languages": [],
         "experiences": [],

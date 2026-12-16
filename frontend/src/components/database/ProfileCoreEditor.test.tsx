@@ -1,0 +1,170 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  ProfessionalCoreUpdateRequest,
+  ProfessionalProfile,
+} from '../../api/profileTypes';
+import { ProfileCoreEditor } from './ProfileCoreEditor';
+
+function buildProfile(
+  overrides: Partial<ProfessionalProfile> = {},
+): ProfessionalProfile {
+  return {
+    _id: 'prof-1',
+    name: 'Ada Lovelace',
+    contact: {
+      email: 'ada@example.com',
+      phone: '+33 6 00 00 00 00',
+      website: 'ada.dev',
+      linkedin: 'linkedin.com/in/ada',
+      github: 'github.com/ada',
+    },
+    location: { en: 'Paris Area, France', fr: 'Région parisienne, France' },
+    metadata: { profilePicturePath: 'ProfilePhoto.jpg', defaultLanguage: 'en' },
+    i18n_strings: {
+      tagline: { en: 'Systems Engineer', fr: 'Ingénieure systèmes' },
+      about: { en: 'Builds *reliable* systems.', fr: 'Conçoit des systèmes.' },
+    },
+    focusAreas: [],
+    skills: [],
+    languages: [],
+    experiences: [],
+    education: [],
+    projects: [],
+    volunteering: [],
+    achievements: [],
+    interests: [],
+    ...overrides,
+  };
+}
+
+describe('ProfileCoreEditor', () => {
+  it('stays locked by default and renders contact links read-only', () => {
+    render(
+      <ProfileCoreEditor
+        profile={buildProfile()}
+        saving={false}
+        onSave={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('profile-core-readonly')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Full Name/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /ada\.dev/i })).toHaveAttribute(
+      'href',
+      'https://ada.dev',
+    );
+    expect(screen.getByText('Builds')).toBeInTheDocument();
+    expect(screen.getByText('reliable').tagName).toBe('STRONG');
+  });
+
+  it('edits every Profile Core field and submits the full payload', async () => {
+    const user = userEvent.setup();
+    const onSave = vi
+      .fn<(payload: ProfessionalCoreUpdateRequest) => Promise<boolean>>()
+      .mockResolvedValue(true);
+    render(
+      <ProfileCoreEditor profile={buildProfile()} saving={false} onSave={onSave} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
+    expect(screen.getByTestId('profile-core-editable')).toBeInTheDocument();
+
+    const setInput = (label: RegExp, value: string) => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    };
+    setInput(/Full Name/i, 'Ada King');
+    setInput(/^Email/i, 'ada.king@example.com');
+    setInput(/^Phone/i, '+33 7 11 11 11 11');
+    setInput(/^Website/i, 'adaking.dev');
+    setInput(/^LinkedIn/i, 'linkedin.com/in/ada-king');
+    setInput(/^GitHub/i, 'github.com/ada-king');
+    setInput(/Profile Picture Path/i, 'ProfilePhoto_light.jpg');
+    fireEvent.change(screen.getByLabelText(/Default Lang/i), {
+      target: { value: 'fr' },
+    });
+    fireEvent.change(screen.getByLabelText(/Page Cap Override/i), {
+      target: { value: '2' },
+    });
+    setInput(/^Location/i, 'London, UK');
+    setInput(/^Tagline/i, 'Platform Engineer');
+
+    await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const payload = onSave.mock.calls[0][0];
+    expect(payload.name).toBe('Ada King');
+    expect(payload.contact).toEqual({
+      email: 'ada.king@example.com',
+      phone: '+33 7 11 11 11 11',
+      website: 'adaking.dev',
+      linkedin: 'linkedin.com/in/ada-king',
+      github: 'github.com/ada-king',
+    });
+    expect(payload.metadata).toMatchObject({
+      profilePicturePath: 'ProfilePhoto_light.jpg',
+      defaultLanguage: 'fr',
+      resumeMaxPages: 2,
+    });
+    expect(payload.location.en).toBe('London, UK');
+    expect(payload.i18n_strings.tagline.en).toBe('Platform Engineer');
+    await waitFor(() =>
+      expect(screen.getByTestId('profile-core-readonly')).toBeInTheDocument(),
+    );
+  });
+
+  it('cancels edits, restores the stored draft, and resets the page cap to Auto', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(false);
+    render(
+      <ProfileCoreEditor
+        profile={buildProfile({
+          metadata: {
+            profilePicturePath: '',
+            defaultLanguage: 'en',
+            resumeMaxPages: 1,
+          },
+        })}
+        saving={false}
+        onSave={onSave}
+      />,
+    );
+    expect(screen.getByText('1 page')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
+    fireEvent.change(screen.getByLabelText(/Full Name/i), {
+      target: { value: 'Temporary' },
+    });
+    fireEvent.change(screen.getByLabelText(/Page Cap Override/i), {
+      target: { value: '' },
+    });
+    await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].metadata.resumeMaxPages).toBeNull();
+    // A failed save keeps the editor open.
+    expect(screen.getByTestId('profile-core-editable')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Cancel/i }));
+    expect(screen.getByTestId('profile-core-readonly')).toBeInTheDocument();
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+  });
+
+  it('switches read-only locale and shows placeholders for missing values', async () => {
+    const user = userEvent.setup();
+    render(
+      <ProfileCoreEditor
+        profile={buildProfile({
+          contact: { email: 'ada@example.com', website: '', linkedin: '', github: '' },
+          metadata: { profilePicturePath: '', defaultLanguage: 'en', resumeMaxPages: 2 },
+        })}
+        saving={false}
+        onSave={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText('Not set').length).toBeGreaterThan(0);
+    expect(screen.getByText('2 pages')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'fr' }));
+    expect(screen.getByText('Région parisienne, France')).toBeInTheDocument();
+    expect(screen.getByText('Ingénieure systèmes')).toBeInTheDocument();
+  });
+});

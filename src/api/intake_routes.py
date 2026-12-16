@@ -9,7 +9,10 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
-from src.api.http_errors import call_with_upstream_error_mapping
+from src.api.http_errors import (
+    call_with_upstream_error_mapping,
+    format_validation_error,
+)
 from src.api.profile_schemas import ProfileSectionCounts, ProfileSectionName
 from src.api.schemas import GeminiTierType, LLMProviderType
 from src.db.professional_crud import ProfessionalRepository, ProfileNotFoundError
@@ -68,15 +71,6 @@ class IntakeCommitResponse(BaseModel):
     counts: ProfileSectionCounts
 
 
-def _format_validation_error(exc: ValidationError) -> str:
-    parts: list[str] = []
-    for err in exc.errors():
-        loc = ".".join(str(part) for part in err.get("loc", ()))
-        msg = str(err.get("msg", "Validation error"))
-        parts.append(f"{loc}: {msg}" if loc else msg)
-    return " | ".join(parts) or str(exc)
-
-
 def register_intake_routes(api: FastAPI, studio: Any) -> None:
     """Register `/api/intake/*` endpoints on `api`."""
 
@@ -130,9 +124,8 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
         except ProfileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValidationError as exc:
-            raise HTTPException(
-                status_code=422, detail=_format_validation_error(exc)
-            ) from exc
+            detail = format_validation_error(exc)
+            raise HTTPException(status_code=422, detail=detail) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

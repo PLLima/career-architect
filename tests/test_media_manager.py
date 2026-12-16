@@ -25,6 +25,7 @@ from src.utils.cloudinary_client import (
     prepare_signature_pdf,
 )
 from src.utils.pdf_compiler import PDFCompiler
+from tests.shared_fixtures import cloudinary_folder_response
 
 
 def _make_sample_png_bytes(width: int = 1400, height: int = 1200) -> bytes:
@@ -102,20 +103,17 @@ class TestMediaManagerEndpoints(unittest.TestCase):
         def _handler(request: httpx.Request) -> httpx.Response:
             url = str(request.url)
             if "/resources/by_asset_folder" in url:
-                return httpx.Response(
-                    200,
-                    json={
-                        "resources": [
-                            {
-                                "public_id": "profile-photo-default",
-                                "display_name": "profile-photo-default",
-                                "secure_url": (
-                                    "https://res.cloudinary.com/demo/image/upload/v10/"
-                                    "profile-photo-default.jpg"
-                                ),
-                            }
-                        ]
-                    },
+                return cloudinary_folder_response(
+                    [
+                        {
+                            "public_id": "profile-photo-default",
+                            "display_name": "profile-photo-default",
+                            "secure_url": (
+                                "https://res.cloudinary.com/demo/image/upload/v10/"
+                                "profile-photo-default.jpg"
+                            ),
+                        }
+                    ]
                 )
             if "/image/upload" in url:
                 body = request.content.decode("latin-1", errors="ignore")

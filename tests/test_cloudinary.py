@@ -25,6 +25,7 @@ from src.utils.cloudinary_client import (
     sign_cloudinary_params,
     strip_cloudinary_version,
 )
+from tests.shared_fixtures import cloudinary_folder_response
 
 
 class TestCloudinaryClient(unittest.TestCase):
@@ -229,28 +230,25 @@ class TestCloudinaryClient(unittest.TestCase):
             url = str(request.url)
             calls.append(url)
             if "/resources/by_asset_folder" in url:
-                return httpx.Response(
-                    200,
-                    json={
-                        "resources": [
-                            {
-                                "display_name": "profile-photo-default-light",
-                                "public_id": "profile-photo-default-light",
-                                "secure_url": (
-                                    "https://res.cloudinary.com/demo/image/upload/"
-                                    "v100/profile-photo-default-light.jpg"
-                                ),
-                            },
-                            {
-                                "display_name": "signature",
-                                "public_id": "signature",
-                                "secure_url": (
-                                    "https://res.cloudinary.com/demo/image/upload/"
-                                    "v100/signature.pdf"
-                                ),
-                            },
-                        ]
-                    },
+                return cloudinary_folder_response(
+                    [
+                        {
+                            "display_name": "profile-photo-default-light",
+                            "public_id": "profile-photo-default-light",
+                            "secure_url": (
+                                "https://res.cloudinary.com/demo/image/upload/"
+                                "v100/profile-photo-default-light.jpg"
+                            ),
+                        },
+                        {
+                            "display_name": "signature",
+                            "public_id": "signature",
+                            "secure_url": (
+                                "https://res.cloudinary.com/demo/image/upload/"
+                                "v100/signature.pdf"
+                            ),
+                        },
+                    ]
                 )
             if url.endswith("profile-photo-default-light.jpg"):
                 return httpx.Response(200, content=b"\xff\xd8\xff\xe0MOCKJPEG")
@@ -368,37 +366,34 @@ class TestCloudinaryClient(unittest.TestCase):
         def _handler(request: httpx.Request) -> httpx.Response:
             url = str(request.url)
             if "/resources/by_asset_folder" in url:
-                return httpx.Response(
-                    200,
-                    json={
-                        "resources": [
-                            {
-                                "public_id": new_gen_id,
-                                "display_name": "new-generalist-en",
-                                "resource_type": "raw",
-                            },
-                            {
-                                "public_id": old_gen_raw_id,
-                                "display_name": "old-generalist-software-engineer",
-                                "resource_type": "raw",
-                            },
-                            {
-                                "public_id": old_gen_img_id,
-                                "display_name": old_gen_img_id,
-                                "resource_type": "image",
-                            },
-                            {
-                                "public_id": master_img_id,
-                                "display_name": master_img_id,
-                                "resource_type": "image",
-                            },
-                            {
-                                "public_id": targeted_id,
-                                "display_name": "quant-analyst-jpm",
-                                "resource_type": "raw",
-                            },
-                        ]
-                    },
+                return cloudinary_folder_response(
+                    [
+                        {
+                            "public_id": new_gen_id,
+                            "display_name": "new-generalist-en",
+                            "resource_type": "raw",
+                        },
+                        {
+                            "public_id": old_gen_raw_id,
+                            "display_name": "old-generalist-software-engineer",
+                            "resource_type": "raw",
+                        },
+                        {
+                            "public_id": old_gen_img_id,
+                            "display_name": old_gen_img_id,
+                            "resource_type": "image",
+                        },
+                        {
+                            "public_id": master_img_id,
+                            "display_name": master_img_id,
+                            "resource_type": "image",
+                        },
+                        {
+                            "public_id": targeted_id,
+                            "display_name": "quant-analyst-jpm",
+                            "resource_type": "raw",
+                        },
+                    ]
                 )
             if url.endswith(("/raw/destroy", "/image/destroy")):
                 res_type = "image" if "/image/destroy" in url else "raw"
@@ -501,17 +496,14 @@ class TestCloudinaryClient(unittest.TestCase):
 
         def _cleanup_handler(request: httpx.Request) -> httpx.Response:
             if request.method == "GET":
-                return httpx.Response(
-                    200,
-                    json={
-                        "resources": [
-                            "not-a-dict",
-                            {
-                                "public_id": "portfolio/resumes/en/old_master-cv_en.pdf",
-                                "resource_type": "video",
-                            },
-                        ]
-                    },
+                return cloudinary_folder_response(
+                    [
+                        "not-a-dict",
+                        {
+                            "public_id": "portfolio/resumes/en/old_master-cv_en.pdf",
+                            "resource_type": "video",
+                        },
+                    ]
                 )
             return httpx.Response(200, json={"result": "ok"})
 
@@ -537,18 +529,15 @@ class TestCloudinaryClient(unittest.TestCase):
 
         def _sync_handler(request: httpx.Request) -> httpx.Response:
             if "by_asset_folder" in str(request.url):
-                return httpx.Response(
-                    200,
-                    json={
-                        "resources": [
-                            "skip-me",
-                            {"public_id": "no-url-item"},
-                            {
-                                "public_id": "ProfilePhoto",
-                                "secure_url": "https://cdn.example/bad.jpg",
-                            },
-                        ]
-                    },
+                return cloudinary_folder_response(
+                    [
+                        "skip-me",
+                        {"public_id": "no-url-item"},
+                        {
+                            "public_id": "ProfilePhoto",
+                            "secure_url": "https://cdn.example/bad.jpg",
+                        },
+                    ]
                 )
             return httpx.Response(200, content=b"NOT_A_VALID_JPEG")
 

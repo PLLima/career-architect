@@ -716,4 +716,91 @@ describe('StudioApiClient', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('calls Visual Media Manager and Career Intake endpoints with JSON payloads', async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', mockFetch);
+
+    const client = new StudioApiClient('http://127.0.0.1:8000/');
+    await client.fetchMediaAssets();
+    await client.uploadProfilePhoto({
+      filename: 'me.png',
+      content_base64: 'data:image/png;base64,AAAA',
+    });
+    await client.uploadSignature({
+      filename: 'sig.pdf',
+      content_base64: 'data:application/pdf;base64,AAAA',
+    });
+    await client.syncMediaAssets();
+    await client.draftCareerIntake({
+      notes: 'Won a hackathon',
+      target_section: null,
+      images: [],
+      files: [],
+      provider: 'gemini',
+    });
+    await client.commitCareerIntake({
+      section: 'projects',
+      item: { name: { en: 'Engine' } },
+      new_skills: [],
+    });
+
+    const calls = mockFetch.mock.calls.map(([url, init]) => [
+      url,
+      init?.method ?? 'GET',
+    ]);
+    expect(calls).toEqual([
+      ['http://127.0.0.1:8000/api/media/assets', 'GET'],
+      ['http://127.0.0.1:8000/api/media/profile-photo', 'POST'],
+      ['http://127.0.0.1:8000/api/media/signature', 'POST'],
+      ['http://127.0.0.1:8000/api/media/sync', 'POST'],
+      ['http://127.0.0.1:8000/api/intake/draft', 'POST'],
+      ['http://127.0.0.1:8000/api/intake/commit', 'POST'],
+    ]);
+    expect(JSON.parse(String(mockFetch.mock.calls[4][1]?.body))).toMatchObject(
+      { notes: 'Won a hackathon', provider: 'gemini' },
+    );
+
+    expect(client.getLocalMediaUrl('ProfilePhoto.jpg')).toBe(
+      'http://127.0.0.1:8000/api/media/local/ProfilePhoto.jpg',
+    );
+    expect(client.getLocalMediaUrl('Signature.pdf', true, 3)).toBe(
+      'http://127.0.0.1:8000/api/media/local/Signature.pdf?as_png=true&v=3',
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it('surfaces JSON errors returned by a failed SSE stream request', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ detail: 'Stream refused' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    const client = new StudioApiClient('http://127.0.0.1:8000');
+    await expect(
+      client.streamPipeline(
+        {
+          language: 'en',
+          document_type: 'resume',
+          strategy: 'targeted_resume',
+          role: 'Engineer',
+          company: 'Acme',
+          country: 'France',
+          job_description: 'Build things',
+        },
+        () => {},
+      ),
+    ).rejects.toThrow(/Stream refused/);
+    vi.unstubAllGlobals();
+  });
 });

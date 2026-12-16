@@ -8,10 +8,21 @@ import logging
 from collections.abc import Callable
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 logger = logging.getLogger(__name__)
 
 UPSTREAM_HTTP_STATUS_CODES: frozenset[int] = frozenset({429, 502, 503, 504})
+
+
+def format_validation_error(exc: ValidationError) -> str:
+    """Format Pydantic v2 validation errors into a concise user-readable string."""
+    parts: list[str] = []
+    for err in exc.errors():
+        loc = ".".join(str(part) for part in err.get("loc", ()))
+        msg = str(err.get("msg", "Validation error"))
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return " | ".join(parts) or str(exc)
 
 
 def call_with_upstream_error_mapping[T](

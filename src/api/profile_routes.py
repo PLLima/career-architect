@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 from pydantic import ValidationError
 
+from src.api.http_errors import format_validation_error
 from src.api.profile_schemas import (
     ArchivedDocumentsResponse,
     DeleteArchivedDocumentResponse,
@@ -28,15 +29,6 @@ from src.db.professional_crud import (
     ProfileItemNotFoundError,
     ProfileNotFoundError,
 )
-
-
-def _format_validation_error(exc: ValidationError) -> str:
-    parts: list[str] = []
-    for err in exc.errors():
-        loc = ".".join(str(part) for part in err.get("loc", ()))
-        msg = str(err.get("msg", "Validation error"))
-        parts.append(f"{loc}: {msg}" if loc else msg)
-    return " | ".join(parts) or str(exc)
 
 
 def _register_archive_and_deploy_routes(
@@ -192,7 +184,7 @@ def register_profile_routes(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValidationError as exc:
             raise HTTPException(
-                status_code=422, detail=_format_validation_error(exc)
+                status_code=422, detail=format_validation_error(exc)
             ) from exc
         return EmbeddedItemMutationResponse(
             section=section,
@@ -220,7 +212,7 @@ def register_profile_routes(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValidationError as exc:
             raise HTTPException(
-                status_code=422, detail=_format_validation_error(exc)
+                status_code=422, detail=format_validation_error(exc)
             ) from exc
         return EmbeddedItemMutationResponse(
             section=section,

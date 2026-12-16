@@ -58,6 +58,25 @@ describe('ProfileCoreEditor', () => {
     expect(screen.getByText('reliable').tagName).toBe('STRONG');
   });
 
+  it('vertically centers Identity and Bio card content in read-only and edit modes', async () => {
+    const user = userEvent.setup();
+    render(
+      <ProfileCoreEditor profile={buildProfile()} saving={false} onSave={vi.fn()} />,
+    );
+    const assertCentered = () => {
+      for (const id of ['profile-core-identity-card', 'profile-core-bio-card']) {
+        expect(screen.getByTestId(id)).toHaveClass(
+          'flex',
+          'flex-col',
+          'justify-center',
+        );
+      }
+    };
+    assertCentered();
+    await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
+    assertCentered();
+  });
+
   it('edits every Profile Core field and submits the full payload', async () => {
     const user = userEvent.setup();
     const onSave = vi

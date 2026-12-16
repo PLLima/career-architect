@@ -19,6 +19,14 @@ interface ProfileCoreEditorProps {
 const INPUT_CLASS =
   'h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none focus:border-accent';
 
+/**
+ * Profile Core cards stretch to the tallest card in their grid row, so their
+ * content is centered vertically to avoid a block of empty space at the bottom
+ * of the shorter card.
+ */
+const CORE_CARD_CLASS =
+  'flex flex-col justify-center gap-3 rounded-xl border border-border-subtle bg-surface-panel p-4';
+
 function buildCoreDraft(
   profile: ProfessionalProfile,
 ): ProfessionalCoreUpdateRequest {
@@ -199,7 +207,7 @@ export function ProfileCoreEditor({
           data-testid="profile-core-readonly"
           className="grid grid-cols-1 gap-4 md:grid-cols-2"
         >
-          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+          <div data-testid="profile-core-identity-card" className={CORE_CARD_CLASS}>
             <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
               Identity &amp; Contact
             </h3>
@@ -233,7 +241,7 @@ export function ProfileCoreEditor({
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+          <div data-testid="profile-core-bio-card" className={CORE_CARD_CLASS}>
             <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
               Localized Bio, Location &amp; Metadata
             </h3>
@@ -278,7 +286,7 @@ export function ProfileCoreEditor({
           data-testid="profile-core-editable"
           className="grid grid-cols-1 gap-4 md:grid-cols-2"
         >
-          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+          <div data-testid="profile-core-identity-card" className={CORE_CARD_CLASS}>
             <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
               Identity &amp; Contact
             </h3>
@@ -405,7 +413,7 @@ export function ProfileCoreEditor({
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+          <div data-testid="profile-core-bio-card" className={CORE_CARD_CLASS}>
             <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
               Localized Bio, Location &amp; Metadata
             </h3>

@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   FocusAreaIconDisplay,
   LucideIconPicker,
@@ -205,6 +206,225 @@ describe('FormattedCareerText & RichTextEditor', () => {
     expect(
       screen.queryByTestId('rich-selection-toolbar'),
     ).not.toBeInTheDocument();
+  });
+});
+
+function ControlledEditor({
+  initial,
+  onChange,
+  disabled = false,
+}: {
+  initial: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <RichTextEditor
+      ariaLabel="History editor"
+      value={value}
+      disabled={disabled}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
+}
+
+function placeCaret(node: Node, offset: number) {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  const sel = window.getSelection()!;
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+/** Simulate the browser's beforeinput → DOM mutation → input sequence. */
+function simulateTyping(
+  textbox: HTMLElement,
+  nextText: string,
+  inputType = 'insertText',
+  data: string | null = nextText.slice(-1),
+) {
+  textbox.dispatchEvent(
+    new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true }),
+  );
+  textbox.textContent = nextText;
+  placeCaret(textbox.firstChild!, nextText.length);
+  fireEvent.input(textbox);
+}
+
+function caretOffset(): number {
+  return window.getSelection()!.getRangeAt(0).startOffset;
+}
+
+describe('RichTextEditor undo/redo history', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('undoes typing word by word with Ctrl+Z / Cmd+Z and redoes with Ctrl+Shift+Z, Cmd+Shift+Z and Ctrl+Y', () => {
+    const now = vi.spyOn(Date, 'now');
+    const onChange = vi.fn();
+    render(<ControlledEditor initial="Led" onChange={onChange} />);
+    const textbox = screen.getByRole('textbox', { name: 'History editor' });
+
+    now.mockReturnValue(1_000);
+    simulateTyping(textbox, 'Led ', 'insertText', ' ');
+    now.mockReturnValue(1_100);
+    simulateTyping(textbox, 'Led t');
+    now.mockReturnValue(1_200);
+    simulateTyping(textbox, 'Led te');
+    now.mockReturnValue(1_300);
+    simulateTyping(textbox, 'Led teams');
+    expect(onChange).toHaveBeenLastCalledWith('Led teams');
+
+    fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Led');
+    expect(textbox.textContent).toBe('Led');
+    expect(caretOffset()).toBe(3);
+
+    fireEvent.keyDown(textbox, { key: 'Z', ctrlKey: true, shiftKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Led teams');
+    expect(textbox.textContent).toBe('Led teams');
+
+    fireEvent.keyDown(textbox, { key: 'z', metaKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Led');
+    fireEvent.keyDown(textbox, { key: 'Z', metaKey: true, shiftKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Led teams');
+    fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
+    fireEvent.keyDown(textbox, { key: 'y', ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Led teams');
+  });
+
+  it('keeps formatting and paste as separate undo steps and restores the selection', () => {
+    const onChange = vi.fn();
+    render(<ControlledEditor initial="Shipped APIs" onChange={onChange} />);
+    const textbox = screen.getByRole('textbox', { name: 'History editor' });
+
+    const range = document.createRange();
+    range.setStart(textbox.firstChild!, 8);
+    range.setEnd(textbox.firstChild!, 12);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    fireEvent.keyDown(textbox, { key: 'b', ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Shipped *APIs*');
+
+    placeCaret(textbox.lastChild!, textbox.lastChild!.textContent!.length);
+    fireEvent.paste(textbox, { clipboardData: { getData: () => ' fast' } });
+    expect(onChange).toHaveBeenLastCalledWith('Shipped *APIs* fast');
+
+    fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Shipped *APIs*');
+    expect(textbox.querySelector('strong')?.textContent).toBe('APIs');
+
+    fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Shipped APIs');
+    expect(textbox.querySelector('strong')).toBeNull();
+    expect(window.getSelection()!.toString()).toBe('APIs');
+
+    fireEvent.keyDown(textbox, { key: 'y', ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Shipped *APIs*');
+  });
+
+  it('handles native historyUndo / historyRedo input events from OS Edit menus', () => {
+    const onChange = vi.fn();
+    render(<ControlledEditor initial="Draft" onChange={onChange} />);
+    const textbox = screen.getByRole('textbox', { name: 'History editor' });
+
+    simulateTyping(textbox, 'Draft v2', 'insertFromPaste', ' v2');
+
+    const undoEvent = new InputEvent('beforeinput', {
+      inputType: 'historyUndo',
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      textbox.dispatchEvent(undoEvent);
+    });
+    expect(undoEvent.defaultPrevented).toBe(true);
+    expect(onChange).toHaveBeenLastCalledWith('Draft');
+
+    const redoEvent = new InputEvent('beforeinput', {
+      inputType: 'historyRedo',
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      textbox.dispatchEvent(redoEvent);
+    });
+    expect(redoEvent.defaultPrevented).toBe(true);
+    expect(onChange).toHaveBeenLastCalledWith('Draft v2');
+  });
+
+  it('falls back to the last value when no beforeinput preceded the edit', () => {
+    const onChange = vi.fn();
+    render(<ControlledEditor initial="Alpha" onChange={onChange} />);
+    const textbox = screen.getByRole('textbox', { name: 'History editor' });
+
+    textbox.textContent = 'Alpha Beta';
+    placeCaret(textbox.firstChild!, 10);
+    fireEvent.input(textbox);
+    expect(onChange).toHaveBeenLastCalledWith('Alpha Beta');
+
+    fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Alpha');
+    expect(caretOffset()).toBe(5);
+  });
+
+  it('blocks the native undo even with an empty stack, ignores IME composition, and resets on external values', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <RichTextEditor ariaLabel="External" value="One" onChange={onChange} />,
+    );
+    const textbox = screen.getByRole('textbox', { name: 'External' });
+
+    const emptyUndo = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    textbox.dispatchEvent(emptyUndo);
+    expect(emptyUndo.defaultPrevented).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+
+    simulateTyping(textbox, 'One two', 'insertFromPaste', ' two');
+    expect(onChange).toHaveBeenLastCalledWith('One two');
+    onChange.mockClear();
+
+    const composing = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    });
+    textbox.dispatchEvent(composing);
+    expect(composing.defaultPrevented).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Parent swaps the value (e.g. locale switch): history restarts.
+    rerender(<RichTextEditor ariaLabel="External" value="Un" onChange={onChange} />);
+    expect(textbox.textContent).toBe('Un');
+    fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('ignores undo while disabled', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<ControlledEditor initial="Lock" onChange={onChange} />);
+    const textbox = screen.getByRole('textbox', { name: 'History editor' });
+    simulateTyping(textbox, 'Locked', 'insertText', 'ed');
+    onChange.mockClear();
+
+    rerender(<ControlledEditor initial="Lock" onChange={onChange} disabled />);
+    fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(textbox.textContent).toBe('Locked');
   });
 });
 

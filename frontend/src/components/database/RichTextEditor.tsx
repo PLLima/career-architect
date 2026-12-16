@@ -11,6 +11,13 @@ import {
   toggleRunFormat,
   type RichRun,
 } from '../../utils/careerRichText';
+import {
+  EditHistory,
+  type EditKind,
+  type EditSnapshot,
+  classifyInputType,
+  getHistoryShortcut,
+} from '../../utils/editHistory';
 
 interface FormattedCareerTextProps {
   text: string;
@@ -283,12 +290,24 @@ function hasNestedFormatTags(container: HTMLElement): boolean {
   );
 }
 
+function plainLength(runs: RichRun[]): number {
+  return runs.reduce((sum, run) => sum + run.text.length, 0);
+}
+
+interface PendingEdit {
+  snapshot: EditSnapshot;
+  kind: EditKind;
+  breakGroup: boolean;
+}
+
 /**
  * Lightweight WYSIWYG rich-text input backed by Career Architect notation
  * (`*text*` = bold, `**text**` = italic). Uses a flat mutually-exclusive run
  * model (`plain | bold | italic`, never bold+italic) with live delimiter
- * auto-formatting, WebKitGTK boundary isolation, and an active-state floating
- * selection toolbar.
+ * auto-formatting, WebKitGTK boundary isolation, an active-state floating
+ * selection toolbar, and its own undo/redo history (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z,
+ * Ctrl+Y, and native `historyUndo` / `historyRedo` from OS Edit menus), because
+ * DOM rewrites on every formatting pass invalidate the browser's native stack.
  */
 export function RichTextEditor({
   id,
@@ -304,6 +323,8 @@ export function RichTextEditor({
   const editorRef = useRef<HTMLDivElement | null>(null);
   const lastSerializedRef = useRef<string>(value);
   const plainExitOffsetRef = useRef<number | null>(null);
+  const historyRef = useRef<EditHistory>(new EditHistory());
+  const pendingEditRef = useRef<PendingEdit | null>(null);
   const [toolbar, setToolbar] = useState<FloatingToolbarState | null>(null);
 
   useEffect(() => {
@@ -320,8 +341,81 @@ export function RichTextEditor({
       renderRunsToDom(el, toRichRuns(cleanValue), false);
       lastSerializedRef.current = cleanValue;
       plainExitOffsetRef.current = null;
+      // An external value (locale switch, reset, reload) starts a fresh history.
+      historyRef.current.reset();
+      pendingEditRef.current = null;
     }
   }, [value]);
+
+  const captureSnapshot = useCallback((el: HTMLElement): EditSnapshot => {
+    const value = lastSerializedRef.current;
+    const offsets = getDomSelectionOffsets(el);
+    const fallback = plainLength(toRichRuns(value));
+    return {
+      value,
+      selectionStart: offsets?.start ?? fallback,
+      selectionEnd: offsets?.end ?? fallback,
+    };
+  }, []);
+
+  const recordEdit = useCallback(
+    (before: EditSnapshot, nextValue: string, kind: EditKind, breakGroup = false) => {
+      if (nextValue !== before.value) {
+        historyRef.current.record(before, kind, Date.now(), breakGroup);
+      }
+    },
+    [],
+  );
+
+  const performHistory = useCallback(
+    (direction: 'undo' | 'redo') => {
+      const el = editorRef.current;
+      if (!el || disabled) {
+        return;
+      }
+      const current = captureSnapshot(el);
+      const target =
+        direction === 'undo'
+          ? historyRef.current.undo(current)
+          : historyRef.current.redo(current);
+      if (!target) {
+        return;
+      }
+      const runs = toRichRuns(target.value);
+      const total = plainLength(runs);
+      renderRunsToDom(el, runs, false);
+      setDomSelectionOffsets(
+        el,
+        Math.min(target.selectionStart, total),
+        Math.min(target.selectionEnd, total),
+        false,
+      );
+      plainExitOffsetRef.current = null;
+      pendingEditRef.current = null;
+      lastSerializedRef.current = target.value;
+      onChange(target.value);
+      setToolbar(null);
+    },
+    [captureSnapshot, disabled, onChange],
+  );
+
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) {
+      return undefined;
+    }
+    const handleBeforeInput = (event: InputEvent) => {
+      if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+        event.preventDefault();
+        performHistory(event.inputType === 'historyUndo' ? 'undo' : 'redo');
+        return;
+      }
+      const { kind, breakGroup } = classifyInputType(event.inputType, event.data);
+      pendingEditRef.current = { snapshot: captureSnapshot(el), kind, breakGroup };
+    };
+    el.addEventListener('beforeinput', handleBeforeInput);
+    return () => el.removeEventListener('beforeinput', handleBeforeInput);
+  }, [captureSnapshot, performHistory]);
 
   const emitRuns = useCallback(
     (runs: RichRun[]) => {
@@ -394,6 +488,16 @@ export function RichTextEditor({
       offsets.end,
       target,
     );
+    recordEdit(
+      {
+        value: lastSerializedRef.current,
+        selectionStart: offsets.start,
+        selectionEnd: offsets.end,
+      },
+      serializeRichRuns(nextRuns),
+      'format',
+      true,
+    );
     renderRunsToDom(el, nextRuns, true);
     setDomSelectionOffsets(el, offsets.start, offsets.end, false);
     plainExitOffsetRef.current = null;
@@ -406,6 +510,13 @@ export function RichTextEditor({
     if (!el) {
       return;
     }
+    const pending = pendingEditRef.current;
+    pendingEditRef.current = null;
+    const before: EditSnapshot = pending?.snapshot ?? {
+      value: lastSerializedRef.current,
+      selectionStart: plainLength(toRichRuns(lastSerializedRef.current)),
+      selectionEnd: plainLength(toRichRuns(lastSerializedRef.current)),
+    };
     const offsets = getDomSelectionOffsets(el);
     let runs = domToRichRuns(el);
     let caret = offsets?.end ?? runs.reduce((acc, r) => acc + r.text.length, 0);
@@ -441,10 +552,25 @@ export function RichTextEditor({
       setDomSelectionOffsets(el, caret, caret, true);
     }
 
+    recordEdit(
+      before,
+      serializeRichRuns(runs),
+      pending?.kind ?? 'other',
+      (pending?.breakGroup ?? true) || auto.changed,
+    );
     emitRuns(runs);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) {
+      return;
+    }
+    const historyCommand = getHistoryShortcut(e);
+    if (historyCommand) {
+      e.preventDefault();
+      performHistory(historyCommand);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
       e.preventDefault();
       applyFormat('bold');
@@ -518,6 +644,17 @@ export function RichTextEditor({
           ]
         : [];
     const nextCaret = offsets.start + sanitizedPaste.length;
+    recordEdit(
+      {
+        value: lastSerializedRef.current,
+        selectionStart: offsets.start,
+        selectionEnd: offsets.end,
+      },
+      serializeRichRuns(combined),
+      'paste',
+      true,
+    );
+    pendingEditRef.current = null;
     renderRunsToDom(el, combined, false);
     setDomSelectionOffsets(el, nextCaret, nextCaret, false);
     plainExitOffsetRef.current = null;

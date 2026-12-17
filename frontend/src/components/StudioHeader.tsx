@@ -216,7 +216,7 @@ export function StudioHeader({
     : activeIssues;
 
   return (
-    <header className="relative flex h-14 shrink-0 cursor-default items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 sm:px-4">
+    <header className="relative flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
         <StudioBrandIcon />
         <div className="min-w-0">
@@ -371,7 +371,7 @@ export function StudioHeader({
             role="dialog"
             aria-label="System Diagnostics"
             data-testid="system-diagnostics-popover"
-            className="absolute top-14 right-3 z-40 w-[min(24rem,calc(100vw-1.5rem))] cursor-default rounded-xl border border-border-subtle bg-surface-panel p-3 shadow-xl sm:right-4"
+            className="absolute top-14 right-3 z-40 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-border-subtle bg-surface-panel p-3 shadow-xl sm:right-4"
           >
             <div className="mb-2 flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
               <div>

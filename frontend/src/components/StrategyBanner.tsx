@@ -117,7 +117,7 @@ export function StrategyBanner({
   return (
     <div
       data-testid="strategy-resolution-banner"
-      className="flex cursor-default flex-col gap-1.5 border-b border-border-subtle bg-surface-elevated/60 px-4 py-2 text-xs"
+      className="flex flex-col gap-1.5 border-b border-border-subtle bg-surface-elevated/60 px-4 py-2 text-xs"
     >
       {showProcessSummary && (
         <div

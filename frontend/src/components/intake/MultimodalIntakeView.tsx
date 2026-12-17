@@ -682,10 +682,16 @@ export function MultimodalIntakeView({
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-accent/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-accent">
+                  <span
+                    data-testid="intake-draft-section-badge"
+                    className="cursor-text select-text rounded-full bg-accent/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-accent"
+                  >
                     {draft.section}
                   </span>
-                  <span className="rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted">
+                  <span
+                    data-testid="intake-draft-provider-badge"
+                    className="cursor-text select-text rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted"
+                  >
                     {draft.provider_used} • {draft.model_used}
                   </span>
                 </div>
@@ -813,7 +819,7 @@ export function MultimodalIntakeView({
 
             {draft.matched_skill_ids.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-text-primary">
+                <p className="cursor-text select-text text-xs font-semibold text-text-primary">
                   Linked Existing Skills
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -822,7 +828,7 @@ export function MultimodalIntakeView({
                     return (
                       <span
                         key={sid}
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${getSkillBadgeClasses(
+                        className={`cursor-text select-text rounded-md px-2 py-0.5 text-[11px] font-medium ${getSkillBadgeClasses(
                           meta?.isSoft ?? false,
                         )}`}
                       >
@@ -836,7 +842,7 @@ export function MultimodalIntakeView({
 
             {draft.suggested_new_skills.length > 0 && (
               <div className="space-y-2 rounded-xl border border-border-subtle bg-surface-base p-3.5">
-                <p className="text-xs font-semibold text-text-primary">
+                <p className="cursor-text select-text text-xs font-semibold text-text-primary">
                   Suggested New Skills to Create &amp; Link
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

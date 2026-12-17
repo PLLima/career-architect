@@ -468,6 +468,15 @@ describe('MultimodalIntakeView', () => {
     expect(screen.getByText('2nd Place')).toBeInTheDocument();
     expect(screen.getByText('Python')).toBeInTheDocument();
     expect(screen.getByText('skill-ghost')).toBeInTheDocument();
+    // Badges and skill pills are selectable text with the I-beam cursor.
+    for (const el of [
+      screen.getByTestId('intake-draft-section-badge'),
+      screen.getByTestId('intake-draft-provider-badge'),
+      screen.getByText('Python'),
+      screen.getByText('Linked Existing Skills'),
+    ]) {
+      expect(el).toHaveClass('cursor-text', 'select-text');
+    }
     expect(screen.queryByText(/Detailed Bullets/i)).not.toBeInTheDocument();
 
     fireEvent.click(

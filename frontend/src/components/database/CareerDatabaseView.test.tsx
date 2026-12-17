@@ -397,6 +397,7 @@ describe('CareerDatabaseView', () => {
 
     // 1. Profile Core starts locked, renders *bold* and **italic**, unlocks on Edit, Cancel re-locks, Save re-locks
     const readOnlyCore = await screen.findByTestId('profile-core-readonly');
+    expect(screen.getByTestId('career-database-title')).toHaveClass('cursor-text', 'select-text');
     expect(readOnlyCore.querySelector('strong')?.textContent).toBe('Systems');
     expect(readOnlyCore.querySelector('em')?.textContent).toBe('Quantitative');
 

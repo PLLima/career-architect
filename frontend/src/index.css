@@ -61,8 +61,14 @@ body,
 }
 
 @layer base {
+  /*
+   * `auto` lets WebKitGTK, WKWebView and WebView2 pick the native cursor:
+   * an I-beam over selectable text and the arrow over empty space, icons and
+   * `select-none` chrome. A hard `default` here showed the arrow even while
+   * selecting text that lacked an explicit `cursor-text` class.
+   */
   body {
-    cursor: default;
+    cursor: auto;
   }
 
   a[href],

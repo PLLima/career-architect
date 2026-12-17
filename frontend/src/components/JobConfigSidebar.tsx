@@ -267,7 +267,7 @@ export function JobConfigSidebar({
       onDragLeave={handleDragLeave}
       onDrop={(e) => void handleDrop(e)}
       className={`relative min-h-0 w-full shrink-0 flex-col bg-surface-panel lg:w-[340px] lg:border-r lg:border-border-subtle xl:w-[370px] ${
-        isDraggingFiles ? 'cursor-copy' : 'cursor-default'
+        isDraggingFiles ? 'cursor-copy' : ''
       } ${className}`}
     >
       {isDraggingFiles && !isBaseline && (

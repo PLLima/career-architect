@@ -358,8 +358,13 @@ export function CareerDatabaseView({
       <aside className="flex w-60 shrink-0 flex-col border-r border-border-subtle bg-surface-panel">
         <div className="border-b border-border-subtle px-3.5 py-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-            <Database className="h-4 w-4 text-accent" />
-            <span>Career Database</span>
+            <Database className="h-4 w-4 shrink-0 text-accent" />
+            <span
+              data-testid="career-database-title"
+              className="cursor-text select-text"
+            >
+              Career Database
+            </span>
           </div>
           <p className="mt-0.5 cursor-text select-text truncate text-[11px] text-text-muted">
             {profile?.name ?? 'MongoDB portfolio'}

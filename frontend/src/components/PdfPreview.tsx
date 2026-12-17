@@ -334,7 +334,7 @@ export function PdfPreview({
 
       <div
         className={`relative flex-1 overflow-auto bg-surface-base/70 p-4 ${
-          loading ? 'cursor-progress' : 'cursor-default'
+          loading ? 'cursor-progress' : ''
         }`}
       >
         {!pdfUrl && (

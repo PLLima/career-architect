@@ -387,6 +387,60 @@ describe('MultimodalIntakeView', () => {
     await waitFor(() => expect(screen.getByText('notes.md')).toBeInTheDocument());
   });
 
+  it('attaches files copied in a desktop file manager and leaves ordinary text pastes alone', async () => {
+    const invoke = vi.fn(async (_cmd: string, args?: Record<string, unknown>) => {
+      if (String(args?.path).endsWith('missing.pdf')) {
+        throw 'File not found';
+      }
+      return new TextEncoder().encode('# Hackathon notes').buffer;
+    });
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+    try {
+      renderIntake({ draftCareerIntake: vi.fn() });
+      const textarea = screen.getByLabelText(/Career Update Notes/i);
+
+      // Nautilus "Copy" puts file URIs on the clipboard as text, not as files.
+      const pasteEvent = fireEvent.paste(textarea, {
+        clipboardData: {
+          files: [],
+          items: [],
+          getData: (type: string) =>
+            type === 'text/plain'
+              ? 'x-special/nautilus-clipboard\ncopy\nfile:///home/pedro/Downloads/README.md\nfile:///home/pedro/missing.pdf'
+              : '',
+        },
+      });
+      expect(pasteEvent).toBe(false); // default text paste prevented
+      await waitFor(() => expect(screen.getByText('README.md')).toBeInTheDocument());
+      expect(invoke).toHaveBeenCalledWith('read_local_attachment', {
+        path: '/home/pedro/Downloads/README.md',
+      });
+      expect(screen.getByText(/Could not read 'missing.pdf': File not found/)).toBeInTheDocument();
+
+      // Dropping a file path from a file manager (text/uri-list only).
+      fireEvent.drop(textarea, {
+        dataTransfer: {
+          files: [],
+          items: [],
+          getData: (type: string) => (type === 'text/uri-list' ? 'file:///tmp/cert.png' : ''),
+        },
+      });
+      await waitFor(() => expect(screen.getByText('cert.png')).toBeInTheDocument());
+
+      // Regular prose is pasted as text.
+      const textPaste = fireEvent.paste(textarea, {
+        clipboardData: { files: [], items: [], getData: () => 'Led a team of 4.' },
+      });
+      expect(textPaste).toBe(true);
+
+      // An empty drop does nothing.
+      fireEvent.drop(textarea, { dataTransfer: { files: [], items: [], getData: () => '' } });
+      expect(invoke).toHaveBeenCalledTimes(3);
+    } finally {
+      delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    }
+  });
+
   it('validates raw JSON edits, discards drafts, and reports commit failures', async () => {
     const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
     const commitCareerIntake = vi

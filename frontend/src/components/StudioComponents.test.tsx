@@ -476,6 +476,7 @@ describe('Studio UI Components', () => {
     const onImportImages = vi.fn();
     const onImportPdfs = vi.fn();
     const onImportPaths = vi.fn();
+    const onImportError = vi.fn();
     const onRun = vi.fn();
     const onDraft = vi.fn();
     const onCancel = vi.fn();
@@ -489,6 +490,7 @@ describe('Studio UI Components', () => {
         onImportImages={onImportImages}
         onImportPdfFiles={onImportPdfs}
         onImportLocalImagePaths={onImportPaths}
+        onImportError={onImportError}
         onRunFullPipeline={onRun}
         onDraftBlueprint={onDraft}
         onCancel={onCancel}
@@ -556,7 +558,50 @@ describe('Studio UI Components', () => {
           type === 'text/uri-list' ? 'file:///tmp/screen.webp' : '',
       },
     });
-    expect(onImportPaths).toHaveBeenCalledWith(['file:///tmp/screen.webp']);
+    expect(onImportPaths).toHaveBeenCalledWith(['/tmp/screen.webp']);
+
+    // Prose pastes stay text; unsupported drops are reported.
+    const proseEvent = fireEvent.paste(jdTextarea, {
+      clipboardData: { files: [], items: [], getData: () => 'Remote-friendly team.' },
+    });
+    expect(proseEvent).toBe(true);
+    const zip = new File(['zip'], 'bundle.zip', { type: 'application/zip' });
+    fireEvent.drop(aside, { dataTransfer: { files: [zip], getData: () => '' } });
+    await waitFor(() =>
+      expect(onImportError).toHaveBeenCalledWith(
+        expect.stringMatching(/Unsupported file 'bundle.zip'/),
+      ),
+    );
+
+    // Desktop app: pasted file-manager paths are read natively (PDFs too).
+    const invoke = vi.fn(async () => new TextEncoder().encode('%PDF-1.4').buffer);
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+    try {
+      fireEvent.paste(jdTextarea, {
+        clipboardData: {
+          files: [],
+          items: [],
+          getData: (type: string) =>
+            type === 'text/uri-list' ? 'file:///home/pedro/Job%20Offer.pdf' : '',
+        },
+      });
+      await waitFor(() =>
+        expect(onImportPdfs).toHaveBeenCalledWith([
+          expect.objectContaining({ name: 'Job Offer.pdf', type: 'application/pdf' }),
+        ]),
+      );
+      expect(invoke).toHaveBeenCalledWith('read_local_attachment', {
+        path: '/home/pedro/Job Offer.pdf',
+      });
+    } finally {
+      delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    }
+
+    // Non-image paths cannot be imported by the browser fallback.
+    const unhandled = fireEvent.paste(jdTextarea, {
+      clipboardData: { files: [], items: [], getData: () => '/tmp/notes.md' },
+    });
+    expect(unhandled).toBe(true);
 
     // Baseline mode: toggle language off/on, master_cv label, and busy Stop Active Run button
     rerender(

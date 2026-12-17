@@ -1,4 +1,5 @@
 import type { StudioApiClient } from '../api/client';
+import { getTauriInvoke } from './tauriBridge';
 
 export interface LocalPdfExportItem {
   artifactId: string;
@@ -12,13 +13,6 @@ export interface LocalExportResult {
   savedFiles: string[];
   count: number;
   labels: string[];
-}
-
-interface TauriInternalsLike {
-  invoke?: <T = unknown>(
-    cmd: string,
-    args?: Record<string, unknown>,
-  ) => Promise<T>;
 }
 
 interface FileSystemWritableLike {
@@ -39,19 +33,10 @@ interface FileSystemDirectoryHandleLike {
 }
 
 type WindowWithExporters = Window & {
-  __TAURI_INTERNALS__?: TauriInternalsLike;
   showDirectoryPicker?: (options?: {
     mode?: 'read' | 'readwrite';
   }) => Promise<FileSystemDirectoryHandleLike>;
 };
-
-function getTauriInvoke(): TauriInternalsLike['invoke'] | null {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-  const invoke = (window as WindowWithExporters).__TAURI_INTERNALS__?.invoke;
-  return typeof invoke === 'function' ? invoke : null;
-}
 
 export function isTauriDesktopRuntime(): boolean {
   return getTauriInvoke() !== null;

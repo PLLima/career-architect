@@ -39,6 +39,12 @@ import {
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
 import { fileToDataUrl } from '../../utils/fileEncoding';
+import {
+  SUPPORTED_ATTACHMENTS_HINT,
+  getAttachmentKind,
+  getTransferAttachments,
+  readLocalAttachmentPaths,
+} from '../../utils/localAttachments';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
 import {
   type BaselineRebuildRecommendation,
@@ -237,30 +243,18 @@ export function MultimodalIntakeView({
     return map;
   }, [profile, activeLocale]);
 
-  const appendFiles = async (files: File[]) => {
-    if (files.length === 0) {
-      return;
-    }
-    setErrorMessage(null);
+  const appendFiles = async (files: File[], extraErrors: string[] = []) => {
+    const errors = [...extraErrors];
     const nextItems: AttachedMedia[] = [];
     for (const file of files) {
-      const lower = file.name.toLowerCase();
-      const isImage =
-        file.type.startsWith('image/') ||
-        lower.endsWith('.png') ||
-        lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.webp');
-      const isDoc =
-        lower.endsWith('.pdf') ||
-        lower.endsWith('.txt') ||
-        lower.endsWith('.md');
-      if (!isImage && !isDoc) {
-        setErrorMessage(
-          `Unsupported file '${file.name}'. Attach PNG/JPEG/WebP images or .pdf/.txt/.md files.`,
+      const kind = getAttachmentKind(file.name, file.type);
+      if (!kind) {
+        errors.push(
+          `Unsupported file '${file.name}'. Attach ${SUPPORTED_ATTACHMENTS_HINT}.`,
         );
         continue;
       }
+      const isImage = kind === 'image';
       const dataUrl = await fileToDataUrl(file);
       nextItems.push({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -269,28 +263,35 @@ export function MultimodalIntakeView({
         dataUrl,
       });
     }
+    setErrorMessage(errors.length > 0 ? errors.join(' ') : null);
     if (nextItems.length > 0) {
       setAttachments((prev) => [...prev, ...nextItems].slice(0, 8));
     }
   };
 
-  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = Array.from(event.clipboardData?.items ?? []);
-    const imageFiles = items
-      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
-      .map((item) => item.getAsFile())
-      .filter((file): file is File => file !== null);
-    if (imageFiles.length > 0) {
-      event.preventDefault();
-      void appendFiles(imageFiles);
-    }
+  /** Attach real files, or read file-manager paths through the desktop app. */
+  const attachTransfer = async (files: File[], paths: string[]) => {
+    const native =
+      paths.length > 0
+        ? await readLocalAttachmentPaths(paths)
+        : { files: [], errors: [] };
+    await appendFiles([...files, ...native.files], native.errors);
   };
 
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const { files, paths } = getTransferAttachments(event.clipboardData);
+    if (files.length === 0 && paths.length === 0) {
+      return; // Plain text paste.
+    }
     event.preventDefault();
-    const dropped = Array.from(event.dataTransfer?.files ?? []);
-    if (dropped.length > 0) {
-      void appendFiles(dropped);
+    void attachTransfer(files, paths);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    const { files, paths } = getTransferAttachments(event.dataTransfer);
+    if (files.length > 0 || paths.length > 0) {
+      void attachTransfer(files, paths);
     }
   };
 
@@ -632,7 +633,6 @@ export function MultimodalIntakeView({
                 ref={fileInputRef}
                 type="file"
                 multiple
-                accept="image/png,image/jpeg,image/webp,.pdf,.txt,.md"
                 className="hidden"
                 onChange={(e) => {
                   const chosen = Array.from(e.target.files ?? []);

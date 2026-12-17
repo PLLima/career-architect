@@ -1999,6 +1999,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           onImportLocalImagePaths={(paths) =>
             void handleImportLocalImagePaths(paths)
           }
+          onImportError={setErrorBanner}
           onRunFullPipeline={() => void handleRunFullPipeline()}
           onDraftBlueprint={() => void handleDraftBlueprint()}
           onCancel={handleCancel}

@@ -19,6 +19,13 @@ import {
   isPdfFile,
 } from '../utils/fileEncoding';
 import {
+  SUPPORTED_ATTACHMENTS_HINT,
+  canReadLocalPaths,
+  getAttachmentKind,
+  getTransferAttachments,
+  readLocalAttachmentPaths,
+} from '../utils/localAttachments';
+import {
   ALL_BASELINE_LANGUAGES,
   type BaselineStrategyType,
   type StudioFormState,
@@ -36,6 +43,8 @@ interface JobConfigSidebarProps {
   onImportImages: (files: File[]) => void;
   onImportPdfFiles?: (files: File[]) => void;
   onImportLocalImagePaths: (paths: string[]) => void;
+  /** Report files that cannot be attached (unsupported, unreadable). */
+  onImportError?: (message: string) => void;
   onRunFullPipeline: () => void;
   onDraftBlueprint: () => void;
   onCancel: () => void;
@@ -99,6 +108,7 @@ export function JobConfigSidebar({
   onImportImages,
   onImportPdfFiles,
   onImportLocalImagePaths,
+  onImportError,
   onRunFullPipeline,
   onDraftBlueprint,
   onCancel,
@@ -148,7 +158,23 @@ export function JobConfigSidebar({
     onChange({ includeCoverLetter: !form.includeCoverLetter });
   };
 
-  const processIncomingFiles = async (files: File[]) => {
+  const processIncomingFiles = async (
+    incoming: File[],
+    extraErrors: string[] = [],
+  ) => {
+    const errors = [...extraErrors];
+    const files = incoming.filter((file) => {
+      if (getAttachmentKind(file.name, file.type)) {
+        return true;
+      }
+      errors.push(
+        `Unsupported file '${file.name}'. Attach ${SUPPORTED_ATTACHMENTS_HINT}.`,
+      );
+      return false;
+    });
+    if (errors.length > 0) {
+      onImportError?.(errors.join(' '));
+    }
     if (files.length === 0) {
       return;
     }
@@ -185,40 +211,38 @@ export function JobConfigSidebar({
     await processIncomingFiles(selectedFiles);
   };
 
+  /**
+   * Route pasted/dropped content: real files are processed directly; file
+   * paths are read through the desktop app, or (in a plain browser tab) image
+   * paths fall back to the sidecar's local-image import. Returns whether the
+   * payload was handled as attachments (so the caller can preventDefault).
+   */
+  const routeTransfer = (data: DataTransfer | null): boolean => {
+    const { files, paths } = getTransferAttachments(data);
+    if (files.length > 0) {
+      void processIncomingFiles(files);
+      return true;
+    }
+    if (paths.length === 0) {
+      return false;
+    }
+    if (canReadLocalPaths()) {
+      void readLocalAttachmentPaths(paths).then((result) =>
+        processIncomingFiles(result.files, result.errors),
+      );
+      return true;
+    }
+    const imagePaths = extractLocalImagePathsFromText(paths.join('\n'));
+    if (imagePaths.length > 0) {
+      onImportLocalImagePaths(imagePaths);
+      return true;
+    }
+    return false;
+  };
+
   const handleJdPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const clipboard = event.clipboardData;
-    if (!clipboard) {
-      return;
-    }
-
-    const directImages: File[] = [];
-    for (const file of Array.from(clipboard.files ?? [])) {
-      if (isImageFile(file)) {
-        directImages.push(file);
-      }
-    }
-    if (directImages.length === 0) {
-      for (const item of Array.from(clipboard.items ?? [])) {
-        if (item.kind === 'file' && item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) {
-            directImages.push(file);
-          }
-        }
-      }
-    }
-    if (directImages.length > 0) {
+    if (routeTransfer(event.clipboardData)) {
       event.preventDefault();
-      onImportImages(directImages);
-      return;
-    }
-
-    const uriList = clipboard.getData('text/uri-list');
-    const plainText = clipboard.getData('text/plain');
-    const localPaths = extractLocalImagePathsFromText(uriList || plainText);
-    if (localPaths.length > 0) {
-      event.preventDefault();
-      onImportLocalImagePaths(localPaths);
     }
   };
 
@@ -240,32 +264,20 @@ export function JobConfigSidebar({
     setIsDraggingFiles(false);
   };
 
-  const handleDrop = async (event: React.DragEvent<HTMLElement>) => {
+  const handleDrop = (event: React.DragEvent<HTMLElement>) => {
     if (isBaseline || isBusy || isImportingImages) {
       return;
     }
     event.preventDefault();
     setIsDraggingFiles(false);
-
-    const droppedFiles = Array.from(event.dataTransfer.files ?? []);
-    if (droppedFiles.length > 0) {
-      await processIncomingFiles(droppedFiles);
-      return;
-    }
-
-    const uriList = event.dataTransfer.getData('text/uri-list');
-    const plainText = event.dataTransfer.getData('text/plain');
-    const localPaths = extractLocalImagePathsFromText(uriList || plainText);
-    if (localPaths.length > 0) {
-      onImportLocalImagePaths(localPaths);
-    }
+    routeTransfer(event.dataTransfer);
   };
 
   return (
     <aside
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
-      onDrop={(e) => void handleDrop(e)}
+      onDrop={handleDrop}
       className={`relative min-h-0 w-full shrink-0 flex-col bg-surface-panel lg:w-[340px] lg:border-r lg:border-border-subtle xl:w-[370px] ${
         isDraggingFiles ? 'cursor-copy' : ''
       } ${className}`}
@@ -640,7 +652,6 @@ export function JobConfigSidebar({
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown,image/png,image/jpeg,image/webp"
                   onChange={handleJdFileUpload}
                   className="hidden"
                   aria-label="Import job description file, PDF, or screenshot"

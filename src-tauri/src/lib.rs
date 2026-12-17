@@ -60,6 +60,87 @@ pub fn validate_local_folder_path(raw: &str) -> Result<PathBuf, String> {
         .map_err(|err| format!("Failed to resolve directory path: {err}"))
 }
 
+/// Largest local attachment read from a pasted or dropped file path (mirrors the
+/// sidecar's 10 MiB upload cap).
+pub const MAX_LOCAL_ATTACHMENT_BYTES: u64 = 10 * 1024 * 1024;
+
+/// File extensions Career Intake and the job sidebar accept as attachments.
+pub const LOCAL_ATTACHMENT_EXTENSIONS: &[&str] =
+    &["png", "jpg", "jpeg", "webp", "pdf", "txt", "md", "markdown"];
+
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+}
+
+/// Validate a file path pasted or dropped from a desktop file manager before reading it:
+/// absolute (or `~/`-relative), free of control characters, with a supported attachment
+/// extension, resolving to a non-empty regular file no larger than
+/// [`MAX_LOCAL_ATTACHMENT_BYTES`].
+pub fn validate_local_attachment_path(raw: &str) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("File path is empty".to_string());
+    }
+    if trimmed.chars().any(char::is_control) {
+        return Err("File path contains invalid control characters".to_string());
+    }
+    let expanded = match trimmed
+        .strip_prefix("~/")
+        .or_else(|| trimmed.strip_prefix("~\\"))
+    {
+        Some(rest) => home_dir()
+            .ok_or_else(|| "Cannot resolve the home folder for '~'".to_string())?
+            .join(rest),
+        None => PathBuf::from(trimmed),
+    };
+    if !expanded.is_absolute() {
+        return Err("File path must be absolute".to_string());
+    }
+    let extension = expanded
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if !LOCAL_ATTACHMENT_EXTENSIONS.contains(&extension.as_str()) {
+        return Err(format!(
+            "Unsupported attachment type '.{extension}'. Use images, PDFs, or .txt/.md files."
+        ));
+    }
+    let resolved = expanded
+        .canonicalize()
+        .map_err(|err| format!("File not found: {err}"))?;
+    let metadata =
+        std::fs::metadata(&resolved).map_err(|err| format!("Cannot read file details: {err}"))?;
+    if !metadata.is_file() {
+        return Err("Path is not a regular file".to_string());
+    }
+    if metadata.len() == 0 {
+        return Err("File is empty".to_string());
+    }
+    if metadata.len() > MAX_LOCAL_ATTACHMENT_BYTES {
+        return Err("File exceeds the 10 MB attachment limit".to_string());
+    }
+    Ok(resolved)
+}
+
+/// Read a validated local attachment and return its raw bytes (an `ArrayBuffer`
+/// on the JavaScript side), so pasted or dropped file paths become regular
+/// in-memory files with previews.
+#[tauri::command]
+async fn read_local_attachment(path: String) -> Result<tauri::ipc::Response, String> {
+    let safe_path = validate_local_attachment_path(&path)?;
+    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(safe_path))
+        .await
+        .map_err(|err| format!("File reader worker failed: {err}"))?
+        .map_err(|err| format!("Failed to read file: {err}"))?;
+    if bytes.len() as u64 > MAX_LOCAL_ATTACHMENT_BYTES {
+        return Err("File exceeds the 10 MB attachment limit".to_string());
+    }
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
     let safe_url = validate_external_url(&url)?;
@@ -219,7 +300,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_external_url,
             pick_local_folder,
-            open_local_folder
+            open_local_folder,
+            read_local_attachment
         ])
         .setup(|app| {
             let backend = app.state::<BackendProcess>();
@@ -241,7 +323,10 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{sanitize_dialog_title, validate_external_url, validate_local_folder_path};
+    use super::{
+        sanitize_dialog_title, validate_external_url, validate_local_attachment_path,
+        validate_local_folder_path, MAX_LOCAL_ATTACHMENT_BYTES,
+    };
 
     #[test]
     fn allows_safe_external_schemes_and_rejects_unsafe_inputs() {
@@ -276,5 +361,38 @@ mod tests {
         assert!(validate_local_folder_path("").is_err());
         assert!(validate_local_folder_path("/path/does/not/exist/ai_resume").is_err());
         assert!(validate_local_folder_path("/tmp\nrm -rf").is_err());
+    }
+
+    #[test]
+    fn validates_local_attachment_paths_before_reading() {
+        let dir =
+            std::env::temp_dir().join(format!("career-architect-attach-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let notes = dir.join("Notes.MD");
+        std::fs::write(&notes, b"# Hackathon").unwrap();
+        let empty = dir.join("empty.pdf");
+        std::fs::write(&empty, b"").unwrap();
+        let script = dir.join("run.sh");
+        std::fs::write(&script, b"echo hi").unwrap();
+        let big = dir.join("big.png");
+        let file = std::fs::File::create(&big).unwrap();
+        file.set_len(MAX_LOCAL_ATTACHMENT_BYTES + 1).unwrap();
+        let folder = dir.join("folder.pdf");
+        std::fs::create_dir_all(&folder).unwrap();
+
+        let resolved = validate_local_attachment_path(&format!("  {}  ", notes.display()));
+        assert_eq!(resolved, Ok(notes.canonicalize().unwrap()));
+        assert!(validate_local_attachment_path("").is_err());
+        assert!(validate_local_attachment_path("relative/notes.md").is_err());
+        assert!(validate_local_attachment_path("/tmp/notes.md\nrm").is_err());
+        assert!(validate_local_attachment_path(&script.display().to_string()).is_err());
+        assert!(validate_local_attachment_path(&empty.display().to_string()).is_err());
+        assert!(validate_local_attachment_path(&big.display().to_string()).is_err());
+        assert!(validate_local_attachment_path(&folder.display().to_string()).is_err());
+        assert!(
+            validate_local_attachment_path(&dir.join("missing.txt").display().to_string()).is_err()
+        );
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

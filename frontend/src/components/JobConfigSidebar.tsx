@@ -19,6 +19,8 @@ import {
   SUPPORTED_ATTACHMENTS_HINT,
   canReadLocalPaths,
   getTransferAttachments,
+  isOpaquePaste,
+  readDesktopClipboard,
   readLocalAttachmentPaths,
 } from '../utils/localAttachments';
 import {
@@ -223,6 +225,10 @@ export function JobConfigSidebar({
   const handleJdPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     if (routeTransfer(event.clipboardData)) {
       event.preventDefault();
+    } else if (canReadLocalPaths() && isOpaquePaste(event.clipboardData)) {
+      // A screenshot or copied file the webview cannot see (Linux).
+      event.preventDefault();
+      void readDesktopClipboard().then((result) => queueFiles(result.files, result.errors));
     }
   };
 

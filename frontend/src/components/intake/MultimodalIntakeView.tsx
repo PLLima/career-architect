@@ -39,9 +39,12 @@ import { appendStarAnswerTemplate } from '../../utils/starFollowUps';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import {
   SUPPORTED_ATTACHMENTS_HINT,
+  canReadLocalPaths,
   getAttachmentCategory,
   getAttachmentKind,
   getTransferAttachments,
+  isOpaquePaste,
+  readDesktopClipboard,
   readLocalAttachmentPaths,
   type AttachmentCategory,
 } from '../../utils/localAttachments';
@@ -262,11 +265,14 @@ export function MultimodalIntakeView({
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const { files, paths } = getTransferAttachments(event.clipboardData);
-    if (files.length === 0 && paths.length === 0) {
-      return; // Plain text paste.
+    if (files.length > 0 || paths.length > 0) {
+      event.preventDefault();
+      void attachTransfer(files, paths);
+    } else if (canReadLocalPaths() && isOpaquePaste(event.clipboardData)) {
+      // A screenshot or copied file the webview cannot see (Linux).
+      event.preventDefault();
+      void readDesktopClipboard().then((result) => appendFiles(result.files, result.errors));
     }
-    event.preventDefault();
-    void attachTransfer(files, paths);
   };
 
   useFileDropTarget(

@@ -592,7 +592,15 @@ describe('Studio UI Components', () => {
     );
 
     // Desktop app: pasted file-manager paths are read natively (PDFs too).
-    const invoke = vi.fn(async () => new TextEncoder().encode('%PDF-1.4').buffer);
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === 'read_clipboard_file_paths') {
+        return [];
+      }
+      if (cmd === 'read_clipboard_image') {
+        return new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer;
+      }
+      return new TextEncoder().encode('%PDF-1.4').buffer;
+    });
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
     try {
       fireEvent.paste(jdTextarea, {
@@ -611,6 +619,18 @@ describe('Studio UI Components', () => {
       expect(invoke).toHaveBeenCalledWith('read_local_attachment', {
         path: '/home/pedro/Job Offer.pdf',
       });
+
+      // A screenshot pasted on Linux arrives empty: read it from the system clipboard.
+      const opaque = fireEvent.paste(jdTextarea, {
+        clipboardData: { files: [], items: [], getData: () => '' },
+      });
+      expect(opaque).toBe(false);
+      await waitFor(() =>
+        expect(onImportImages).toHaveBeenCalledWith(
+          [expect.objectContaining({ type: 'image/png', name: expect.stringMatching(/^pasted-image-/) })],
+          expect.any(Function),
+        ),
+      );
     } finally {
       delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     }

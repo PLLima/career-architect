@@ -5,6 +5,8 @@
  * `file://` URIs that Linux file managers put on the clipboard (Nautilus'
  * `x-special/nautilus-clipboard`, `text/uri-list`, KDE/Dolphin, "Copy as
  * path"), read through the desktop app's `read_local_attachment` command.
+ * Pastes the webview cannot see at all (Linux screenshots) are read from the
+ * system clipboard by the desktop app (`readDesktopClipboard`).
  */
 import { getTauriInvoke } from './tauriBridge';
 
@@ -49,6 +51,9 @@ const MIME_CATEGORIES: Record<string, AttachmentCategory> = {
 /** Human-readable list of supported attachment types for error messages. */
 export const SUPPORTED_ATTACHMENTS_HINT =
   'images (PNG, JPEG, WebP), PDFs, Markdown/text, or code files';
+
+/** Clipboard/drag formats that can carry file lists, most specific first. */
+const FILE_LIST_FORMATS = ['text/uri-list', 'x-special/gnome-copied-files', 'text/plain'];
 
 const FILE_MANAGER_HEADER_RE = /^x-special\/(?:nautilus|gnome)-(?:clipboard|copied-files)$/i;
 const ABSOLUTE_PATH_RE = /^(?:\/|~[\\/]|[A-Za-z]:[\\/])/;
@@ -115,14 +120,16 @@ function fileUriToPath(uri: string): string | null {
  */
 export function extractLocalFilePaths(text: string): string[] {
   const lines = text
+    .replace(/\0/g, '')
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
   if (lines.length > 0 && FILE_MANAGER_HEADER_RE.test(lines[0])) {
     lines.shift();
-    if (/^(?:copy|cut)$/i.test(lines[0] ?? '')) {
-      lines.shift();
-    }
+  }
+  // Nautilus/GNOME lists start with the action ("copy" or "cut").
+  if (lines.length > 1 && /^(?:copy|cut)$/i.test(lines[0])) {
+    lines.shift();
   }
   if (lines.length === 0) {
     return [];
@@ -160,8 +167,73 @@ export function getTransferAttachments(data: DataTransfer | null): {
   if (files.length > 0) {
     return { files, paths: [] };
   }
-  const paths = extractLocalFilePaths(data.getData('text/uri-list') || data.getData('text/plain'));
-  return { files: [], paths };
+  // Each format is tried on its own: an unusable `text/uri-list` (WebKitGTK
+  // may hand over an empty or sanitized one) must not hide the paths that
+  // the file manager also put in GNOME's list or in plain text.
+  for (const format of FILE_LIST_FORMATS) {
+    const paths = extractLocalFilePaths(safeGetData(data, format));
+    if (paths.length > 0) {
+      return { files: [], paths };
+    }
+  }
+  return { files: [], paths: [] };
+}
+
+function safeGetData(data: DataTransfer, format: string): string {
+  try {
+    return data.getData(format) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Whether a paste carries nothing the webview can read: no files and no
+ * text. On Linux that is what a PrintScreen image or files copied without a
+ * text form look like, so the desktop app reads the system clipboard instead.
+ */
+export function isOpaquePaste(data: DataTransfer | null): boolean {
+  if (!data) {
+    return false;
+  }
+  if ((data.files?.length ?? 0) > 0 || Array.from(data.items ?? []).some((i) => i.kind === 'file')) {
+    return false;
+  }
+  return !['text/plain', 'text/html', 'text/uri-list'].some((format) =>
+    safeGetData(data, format).trim(),
+  );
+}
+
+/**
+ * Read what the system clipboard holds when the webview could not see it:
+ * copied files (read through `read_local_attachment`) or an image, saved as
+ * a PNG named after the paste time. Desktop app only.
+ */
+export async function readDesktopClipboard(): Promise<{ files: File[]; errors: string[] }> {
+  const invoke = getTauriInvoke();
+  if (!invoke) {
+    return { files: [], errors: [] };
+  }
+  try {
+    const paths = await invoke<string[]>('read_clipboard_file_paths');
+    if (paths.length > 0) {
+      return await readLocalAttachmentPaths(paths);
+    }
+    const png = await invoke<ArrayBuffer>('read_clipboard_image');
+    if (png.byteLength === 0) {
+      return { files: [], errors: ['The clipboard has no image or files to attach.'] };
+    }
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    return {
+      files: [new File([png], `pasted-image-${stamp}.png`, { type: 'image/png' })],
+      errors: [],
+    };
+  } catch (err) {
+    return {
+      files: [],
+      errors: [`Could not read the clipboard: ${err instanceof Error ? err.message : String(err)}`],
+    };
+  }
 }
 
 /** Whether pasted/dropped file paths can be read (desktop app only). */

@@ -7,6 +7,8 @@ import {
   getAttachmentKind,
   getAttachmentMime,
   getTransferAttachments,
+  isOpaquePaste,
+  readDesktopClipboard,
   readLocalAttachmentPaths,
 } from './localAttachments';
 
@@ -126,6 +128,102 @@ describe('getTransferAttachments', () => {
       paths: [],
     });
     expect(getTransferAttachments(null)).toEqual({ files: [], paths: [] });
+  });
+
+  it('falls back to the next format when one holds no usable paths', () => {
+    // WebKitGTK can hand over a sanitized uri-list while plain text has the path.
+    expect(
+      getTransferAttachments(
+        transfer({
+          text: { 'text/uri-list': 'about:blank', 'text/plain': '/home/ada/My CV.pdf' },
+        }),
+      ),
+    ).toEqual({ files: [], paths: ['/home/ada/My CV.pdf'] });
+    // GNOME's own copied-files list: action line, then URIs (NULs stripped).
+    expect(
+      getTransferAttachments(
+        transfer({
+          text: { 'x-special/gnome-copied-files': 'copy\nfile:///tmp/a.md\0' },
+        }),
+      ),
+    ).toEqual({ files: [], paths: ['/tmp/a.md'] });
+    const throwing = {
+      files: [],
+      items: [],
+      getData: (type: string) => {
+        if (type !== 'text/plain') {
+          throw new Error('unsupported format');
+        }
+        return 'file:///tmp/b.png';
+      },
+    } as unknown as DataTransfer;
+    expect(getTransferAttachments(throwing)).toEqual({ files: [], paths: ['/tmp/b.png'] });
+  });
+});
+
+describe('isOpaquePaste', () => {
+  it('flags pastes with neither files nor text', () => {
+    expect(isOpaquePaste(null)).toBe(false);
+    expect(isOpaquePaste(transfer({}))).toBe(true);
+    expect(isOpaquePaste(transfer({ text: { 'text/plain': '  ' } }))).toBe(true);
+    expect(isOpaquePaste(transfer({ text: { 'text/plain': 'hi' } }))).toBe(false);
+    expect(isOpaquePaste(transfer({ text: { 'text/html': '<img src=x>' } }))).toBe(false);
+    expect(isOpaquePaste(transfer({ files: [new File(['x'], 'a.png')] }))).toBe(false);
+    expect(
+      isOpaquePaste(
+        transfer({ items: [{ kind: 'file', type: 'image/png', getAsFile: () => null }] }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('readDesktopClipboard', () => {
+  it('does nothing outside the desktop app', async () => {
+    expect(await readDesktopClipboard()).toEqual({ files: [], errors: [] });
+  });
+
+  it('reads copied files first, then the copied image', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer;
+    let copied: string[] = ['/home/ada/notes.md'];
+    let image = png;
+    const invoke = mockTauriInvoke(async (cmd) => {
+      if (cmd === 'read_clipboard_file_paths') {
+        return copied;
+      }
+      if (cmd === 'read_clipboard_image') {
+        return image;
+      }
+      return new TextEncoder().encode('# Notes').buffer;
+    });
+
+    const fromFiles = await readDesktopClipboard();
+    expect(fromFiles.files.map((file) => file.name)).toEqual(['notes.md']);
+    expect(invoke).not.toHaveBeenCalledWith('read_clipboard_image');
+
+    copied = [];
+    const fromImage = await readDesktopClipboard();
+    expect(fromImage.errors).toEqual([]);
+    expect(fromImage.files[0].name).toMatch(/^pasted-image-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.png$/);
+    expect(fromImage.files[0].type).toBe('image/png');
+    expect(fromImage.files[0].size).toBe(4);
+
+    image = new ArrayBuffer(0);
+    expect((await readDesktopClipboard()).errors).toEqual([
+      'The clipboard has no image or files to attach.',
+    ]);
+  });
+
+  it('reports clipboard read failures', async () => {
+    mockTauriInvoke(async () => {
+      throw 'The copied image is larger than the 20 MB paste limit';
+    });
+    expect((await readDesktopClipboard()).errors).toEqual([
+      'Could not read the clipboard: The copied image is larger than the 20 MB paste limit',
+    ]);
+    mockTauriInvoke(async () => {
+      throw new Error('GTK clipboard unavailable');
+    });
+    expect((await readDesktopClipboard()).errors[0]).toMatch(/GTK clipboard unavailable/);
   });
 });
 

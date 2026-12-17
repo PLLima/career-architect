@@ -444,7 +444,13 @@ describe('MultimodalIntakeView', () => {
   });
 
   it('attaches files copied in a desktop file manager and leaves ordinary text pastes alone', async () => {
-    const invoke = vi.fn(async (_cmd: string, args?: Record<string, unknown>) => {
+    const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === 'read_clipboard_file_paths') {
+        return [];
+      }
+      if (cmd === 'read_clipboard_image') {
+        return new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer;
+      }
       if (String(args?.path).endsWith('missing.pdf')) {
         throw 'File not found';
       }
@@ -494,6 +500,15 @@ describe('MultimodalIntakeView', () => {
       });
       expect(textPaste).toBe(true);
 
+      // A PrintScreen image the webview cannot see is read from the system clipboard.
+      const opaquePaste = fireEvent.paste(textarea, {
+        clipboardData: { files: [], items: [], getData: () => '' },
+      });
+      expect(opaquePaste).toBe(false);
+      expect(
+        await screen.findByRole('img', { name: /^pasted-image-.*\.png$/ }),
+      ).toBeInTheDocument();
+
       expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
 
       // A dropped web link is not a file: it is added to the notes as text.
@@ -513,7 +528,7 @@ describe('MultimodalIntakeView', () => {
         dataTransfer: { types: ['Files'], files: [], items: [], getData: () => '' },
       });
       expect(textarea).toHaveValue('Award page:\nhttps://example.com/award');
-      expect(invoke).toHaveBeenCalledTimes(3);
+      expect(invoke).toHaveBeenCalledTimes(5);
     } finally {
       delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     }

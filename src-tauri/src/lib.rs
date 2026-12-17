@@ -1,4 +1,5 @@
 pub mod backend;
+pub mod clipboard;
 
 use backend::BackendProcess;
 use std::path::{Path, PathBuf};
@@ -306,7 +307,9 @@ pub fn run() {
             open_external_url,
             pick_local_folder,
             open_local_folder,
-            read_local_attachment
+            read_local_attachment,
+            clipboard::read_clipboard_file_paths,
+            clipboard::read_clipboard_image
         ])
         .setup(|app| {
             let backend = app.state::<BackendProcess>();

@@ -137,7 +137,7 @@ describe('buildLinkedInGroups', () => {
       _id: `s${index}`,
       category: 'hard_skill',
       subCategory: 'Tools',
-      name: { en: index === 0 ? 'x'.repeat(90) : `Skill ${index}` },
+      name: { en: index === 0 ? 'x'.repeat(110) : `Skill ${index}` },
       metadata: { displayOrder: index },
     }));
     const profile = {

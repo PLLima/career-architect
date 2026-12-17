@@ -318,6 +318,11 @@ export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
                 rows={12}
                 className="w-full resize-y rounded-xl border border-border-subtle bg-surface-base px-3 py-2 text-xs leading-relaxed text-text-primary focus:border-accent focus:outline-none"
               />
+              <p className="text-[11px] text-text-muted">
+                LinkedIn allows {LINKEDIN_LIMITS.post.toLocaleString('en-US')} characters per post,
+                mentions and hashtags included. A post in several languages shares that total, so keep
+                each language under its share (about 3,333 characters each for three).
+              </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CharacterCount length={post.length} limit={LINKEDIN_LIMITS.post} />
                 <span className="flex items-center gap-2">

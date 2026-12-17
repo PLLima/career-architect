@@ -157,7 +157,7 @@ describe('LinkedInExportView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Announcement post' }));
     const draft = screen.getByRole('textbox', { name: 'Post draft' }) as HTMLTextAreaElement;
     expect(draft.value.startsWith('New project: Engine (v2)')).toBe(true);
-    expect(screen.getByText(/ \/ 3,000$/)).toBeInTheDocument();
+    expect(screen.getByText(/ \/ 10,000$/)).toBeInTheDocument();
 
     chooseOption(screen.getByRole('combobox', { name: 'Entry to announce' }), 'Experiences · Engineer · Acme');
     expect(draft.value.startsWith('New role: Engineer at Acme')).toBe(true);

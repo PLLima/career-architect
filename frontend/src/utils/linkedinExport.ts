@@ -29,8 +29,8 @@ export const LINKEDIN_LIMITS = {
   projectDescription: 2000,
   volunteerDescription: 2000,
   honorDescription: 2000,
-  skill: 80,
-  post: 3000,
+  skill: 100,
+  post: 10000,
 } as const;
 
 /** LinkedIn lists at most this many skills. */

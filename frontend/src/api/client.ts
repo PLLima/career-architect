@@ -1,7 +1,10 @@
 import type {
+  GitHubProfileReadme,
   GitHubRepositoriesResponse,
+  GitHubRepository,
   GitHubRepositoryBrief,
   GitHubStatusResponse,
+  PublishProfileReadmeResponse,
 } from './githubTypes';
 import type {
   ArchivedDocumentsResponse,
@@ -683,6 +686,44 @@ export class StudioApiClient {
       { signal },
     );
     return parseJsonResponse<GitHubRepositoryBrief>(response);
+  }
+
+  public async fetchGitHubProfileReadme(signal?: AbortSignal): Promise<GitHubProfileReadme> {
+    const response = await this.performFetch('/api/github/profile-readme', { signal });
+    return parseJsonResponse<GitHubProfileReadme>(response);
+  }
+
+  /** Commit `content` as the GitHub profile README (needs GITHUB_PROFILE_TOKEN). */
+  public async publishGitHubProfileReadme(
+    content: string,
+    signal?: AbortSignal,
+  ): Promise<PublishProfileReadmeResponse> {
+    const response = await this.performFetch('/api/github/profile-readme', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+      signal,
+    });
+    return parseJsonResponse<PublishProfileReadmeResponse>(response);
+  }
+
+  /** Replace a repository's description on GitHub (needs GITHUB_PROFILE_TOKEN). */
+  public async updateGitHubRepositoryDescription(
+    owner: string,
+    repo: string,
+    description: string,
+    signal?: AbortSignal,
+  ): Promise<GitHubRepository> {
+    const response = await this.performFetch(
+      `/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description }),
+        signal,
+      },
+    );
+    return parseJsonResponse<GitHubRepository>(response);
   }
 
   public async draftCareerIntake(

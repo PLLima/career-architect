@@ -2,6 +2,7 @@ import {
   Archive,
   ArrowRight,
   Database,
+  FolderGit2,
   Image as ImageIcon,
   Link2,
   Plus,
@@ -55,6 +56,7 @@ import {
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import { WebsiteSlotDialog } from './WebsiteSlotDialog';
+import { GitHubSyncView } from '../sync/GitHubSyncView';
 import { DuplicateEntryDialog } from './DuplicateEntryDialog';
 import { lookupSimilarEntries, mergeEntries } from '../../utils/similarEntries';
 import {
@@ -428,10 +430,7 @@ export function CareerDatabaseView({
     }
   };
 
-  const activeSectionConfig =
-    activeNav !== 'core' && activeNav !== 'media' && activeNav !== 'documents'
-      ? (PROFILE_SECTIONS.find((s) => s.key === activeNav) ?? null)
-      : null;
+  const activeSectionConfig = PROFILE_SECTIONS.find((s) => s.key === activeNav) ?? null;
 
   const sectionItems = useMemo(() => {
     if (!profile || !activeSectionConfig) {
@@ -621,6 +620,28 @@ export function CareerDatabaseView({
                 }`}
               >
                 {totalDocsCount}
+              </span>
+            </button>
+
+            <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+              External Profiles
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav('github');
+                setConfirmDeleteId(null);
+              }}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                activeNav === 'github'
+                  ? 'bg-accent text-white'
+                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <FolderGit2 className="h-3.5 w-3.5" />
+                GitHub
               </span>
             </button>
           </nav>
@@ -820,6 +841,8 @@ export function CareerDatabaseView({
                   });
                 }}
               />
+            ) : activeNav === 'github' ? (
+              <GitHubSyncView api={api} profile={profile} />
             ) : activeNav === 'documents' ? (
               <ArchivedDocumentsView
                 resumes={archivedResumes}

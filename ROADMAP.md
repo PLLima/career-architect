@@ -101,7 +101,7 @@ This document defines the 4-phase product vision for **Career Architect** and es
   - **No duplicate entries:** Before saving, a draft identical to a stored entry is explained and not saved; a similar one (same name fields in any language, accents and case ignored, or the same link) can be merged into that entry and saved as an update instead. Manual additions in the Career Database get the same check.
   - **Before LinkedIn import / GitHub export:** Commit Career Intake entries and test more drafting cases manually (checklist in `BACKLOG_FIXES.md`).
 - **External Profile Synchronization:**
-  - **GitHub (Official REST API):** ✅ **Import** — Career Intake's **Import from GitHub** attaches chosen public repositories (metadata + trimmed README) as Markdown files drafted into `projects` with the usual review, masking and duplicate checks. **Next:** export the profile README and sync repository descriptions.
+  - **GitHub (Official REST API):** ✅ **Import** — Career Intake's **Import from GitHub** attaches chosen public repositories (metadata + trimmed README) as Markdown files drafted into `projects` with the usual review, masking and duplicate checks. ✅ **Export** — the Career Database's GitHub panel publishes a localized profile README (only its marked block is replaced on republish) and repository descriptions from the linked projects, each after confirmation.
   - **LinkedIn Export Assistant (Policy-Safe):** Whenever portfolio or career entries are added/modified, generate localized, character-limit-checked LinkedIn profile blocks and announcement post drafts (Headline, About, Experience, Projects, Skills) with diff highlights and one-click copy.
 
 ---

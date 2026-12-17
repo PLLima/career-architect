@@ -4,6 +4,7 @@ Tests for the GitHub profile sync client and the `/api/github/*` routes.
 
 from __future__ import annotations
 
+import base64
 import json
 import unittest
 from collections.abc import Callable
@@ -19,6 +20,7 @@ from src.api.github_routes import link_projects
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.github_profile import (
+    MAX_DESCRIPTION_CHARS,
     MAX_README_CHARS,
     GitHubError,
     GitHubProfileClient,
@@ -227,6 +229,112 @@ class GitHubProfileClientTest(unittest.TestCase):
         self.assertEqual(request.call_args.args[0], "GET")
 
 
+def _readme_payload(text: str, sha: str = "abc") -> dict[str, Any]:
+    return {"content": base64.b64encode(text.encode()).decode(), "sha": sha}
+
+
+class GitHubWritesTest(unittest.TestCase):
+    """Profile README and repository description writes."""
+
+    def test_get_profile_readme_decodes_content(self) -> None:
+        """The README content is decoded and its sha kept."""
+        client = _client(
+            _router(
+                {
+                    "/repos/ada/ada/contents/README.md": httpx.Response(
+                        200, json=_readme_payload("# Hi é")
+                    )
+                },
+                [],
+            )
+        )
+        self.assertEqual(client.get_profile_readme("ada"), ("# Hi é", "abc"))
+        missing = _client(lambda request: httpx.Response(404))
+        self.assertEqual(missing.get_profile_readme("ada"), ("", None))
+
+    def test_writes_need_a_token(self) -> None:
+        """Without a token nothing is sent and the error explains what to set."""
+        seen: list[httpx.Request] = []
+        client = _client(_router({}, seen))
+        for call in (
+            lambda: client.publish_profile_readme("ada", "# Hi", "msg"),
+            lambda: client.update_repository_description("ada", "x", "New"),
+        ):
+            with self.assertRaises(GitHubError) as ctx:
+                call()
+            self.assertEqual(ctx.exception.status_code, 409)
+            self.assertIn("GITHUB_PROFILE_TOKEN", str(ctx.exception))
+        self.assertEqual(seen, [])
+
+    def test_publish_updates_an_existing_readme_with_its_sha(self) -> None:
+        """An existing README is replaced by sending its sha."""
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            if request.method == "GET":
+                return httpx.Response(200, json=_readme_payload("old", "sha-1"))
+            readme_url = "https://github.com/ada/ada/blob/main/README.md"
+            return httpx.Response(200, json={"content": {"html_url": readme_url}})
+
+        client = _client(handler, token="t")
+        url, created = client.publish_profile_readme("ada", "# New é", "Update")
+        self.assertEqual(url, "https://github.com/ada/ada/blob/main/README.md")
+        self.assertFalse(created)
+        body = json.loads(seen[1].content)
+        self.assertEqual(body["sha"], "sha-1")
+        self.assertEqual(body["message"], "Update")
+        self.assertEqual(base64.b64decode(body["content"]).decode(), "# New é")
+
+    def test_publish_creates_a_missing_readme(self) -> None:
+        """A missing README is created without a sha."""
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            if request.method == "GET":
+                return httpx.Response(404)
+            return httpx.Response(201, json={"content": {}})
+
+        url, created = _client(handler, token="t").publish_profile_readme("ada", "# Hi", "m")
+        self.assertEqual((url, created), ("", True))
+        self.assertNotIn("sha", json.loads(seen[1].content))
+
+    def test_publish_explains_a_missing_profile_repository(self) -> None:
+        """Without the <user>/<user> repository the error says to create it."""
+        client = _client(lambda request: httpx.Response(404), token="t")
+        with self.assertRaises(GitHubError) as ctx:
+            client.publish_profile_readme("ada", "# Hi", "m")
+        self.assertEqual(ctx.exception.status_code, 404)
+        self.assertIn("Create the public repository 'ada/ada'", str(ctx.exception))
+
+    def test_publish_reports_refused_writes(self) -> None:
+        """A refused write keeps GitHub's status."""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(404 if request.method == "GET" else 403)
+
+        with self.assertRaises(GitHubError) as ctx:
+            _client(handler, token="t").publish_profile_readme("ada", "# Hi", "m")
+        self.assertEqual(ctx.exception.status_code, 403)
+
+    def test_update_repository_description(self) -> None:
+        """The description is patched and the updated repository returned."""
+        seen: list[httpx.Request] = []
+        client = _client(
+            _router(
+                {"/repos/ada/x": httpx.Response(200, json=_repo("x", description="New"))}, seen
+            ),
+            token="t",
+        )
+        self.assertEqual(client.update_repository_description("ada", "x", "New").description, "New")
+        self.assertEqual(seen[0].method, "PATCH")
+        self.assertEqual(json.loads(seen[0].content), {"description": "New"})
+        with self.assertRaises(GitHubError) as ctx:
+            client.update_repository_description("ada", "x", "d" * (MAX_DESCRIPTION_CHARS + 1))
+        self.assertEqual(ctx.exception.status_code, 400)
+
+
 def _api(
     handler: Handler, *, github_link: str = "https://github.com/ada", **client_kwargs: Any
 ) -> tuple[TestClient, FakeDB]:
@@ -261,7 +369,9 @@ class GitHubRoutesTest(unittest.TestCase):
         """Status prefers the configured username."""
         client, _ = _api(lambda request: httpx.Response(200), username="grace", token="t")
         body = client.get("/api/github/status").json()
-        self.assertEqual(body, {"username": "grace", "username_source": "settings", "can_publish": True})
+        self.assertEqual(
+            body, {"username": "grace", "username_source": "settings", "can_publish": True}
+        )
 
     def test_status_falls_back_to_the_profile_link_or_nothing(self) -> None:
         """Status falls back to the profile link or nothing."""
@@ -291,7 +401,9 @@ class GitHubRoutesTest(unittest.TestCase):
         )
         body = client.get("/api/github/repos").json()
         self.assertEqual(body["username"], "ada")
-        linked = {r["name"]: (r["project_label"], bool(r["project_id"])) for r in body["repositories"]}
+        linked = {
+            r["name"]: (r["project_label"], bool(r["project_id"])) for r in body["repositories"]
+        }
         self.assertEqual(
             linked,
             {
@@ -322,6 +434,60 @@ class GitHubRoutesTest(unittest.TestCase):
         self.assertEqual(body["filename"], "github-x.md")
         self.assertIn("# GitHub repository: ada/x", body["markdown"])
         self.assertEqual(client.get("/api/github/repos/ada/x..y!/brief").status_code, 400)
+
+    def test_profile_readme_routes(self) -> None:
+        """The README is read and published for the resolved account."""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET":
+                return httpx.Response(200, json=_readme_payload("# Old"))
+            return httpx.Response(201, json={"content": {"html_url": "https://x"}})
+
+        client, _ = _api(handler, token="t")
+        self.assertEqual(
+            client.get("/api/github/profile-readme").json(),
+            {"username": "ada", "repository": "ada/ada", "exists": True, "content": "# Old"},
+        )
+        published = client.put(
+            "/api/github/profile-readme", json={"content": "# New", "message": "  "}
+        )
+        self.assertEqual(published.json(), {"html_url": "https://x", "created": True})
+        empty = client.put("/api/github/profile-readme", json={"content": ""})
+        self.assertEqual(empty.status_code, 422)
+
+    def test_profile_readme_route_errors(self) -> None:
+        """GitHub errors keep their status on both README routes."""
+        client, _ = _api(lambda request: httpx.Response(500))
+        self.assertEqual(client.get("/api/github/profile-readme").status_code, 502)
+        self.assertEqual(
+            client.put("/api/github/profile-readme", json={"content": "# New"}).status_code, 409
+        )
+
+    def test_description_route_only_updates_own_repositories(self) -> None:
+        """Descriptions of other accounts' repositories are refused."""
+        client, _ = _api(
+            _router(
+                {"/repos/ada/career-architect": httpx.Response(200, json=_repo(description="New"))},
+                [],
+            ),
+            token="t",
+        )
+        body = client.patch(
+            "/api/github/repos/Ada/career-architect", json={"description": "New"}
+        ).json()
+        self.assertEqual((body["description"], body["project_label"]), ("New", "Career Architect"))
+        refused = client.patch("/api/github/repos/grace/x", json={"description": "New"})
+        self.assertEqual(refused.status_code, 403)
+        too_long = client.patch(
+            "/api/github/repos/ada/x", json={"description": "d" * (MAX_DESCRIPTION_CHARS + 1)}
+        )
+        self.assertEqual(too_long.status_code, 422)
+
+    def test_description_route_reports_github_errors(self) -> None:
+        """A failed description update keeps GitHub's status."""
+        client, _ = _api(lambda request: httpx.Response(404), token="t")
+        response = client.patch("/api/github/repos/ada/x", json={"description": "New"})
+        self.assertEqual(response.status_code, 404)
 
     def test_link_projects_ignores_projects_without_links(self) -> None:
         """Link projects ignores projects without links."""

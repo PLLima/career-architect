@@ -1,11 +1,13 @@
 """
 GitHub REST client for profile synchronization: lists the user's public
-repositories and turns one into a Markdown brief the Career Intake drafts a
-project from.
+repositories, turns one into a Markdown brief the Career Intake drafts a
+project from, and publishes the profile README or a repository description
+(writes need GITHUB_PROFILE_TOKEN and are only sent after the user confirms).
 """
 
 from __future__ import annotations
 
+import base64
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +25,14 @@ MAX_REPOSITORIES = 100
 # Five repository briefs must fit the intake's 18,000-character context.
 MAX_README_CHARS = 3_000
 MAX_LANGUAGES = 6
+# GitHub's limit for a repository description.
+MAX_DESCRIPTION_CHARS = 350
+PROFILE_README_PATH = "README.md"
+_TOKEN_HINT = (
+    "Set GITHUB_PROFILE_TOKEN in .env: a fine-grained token with Contents (profile "
+    "README) and Administration (descriptions) write access, or a classic token with "
+    "the public_repo scope."
+)
 
 _USERNAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 _REPO_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
@@ -202,6 +212,65 @@ class GitHubProfileClient:
         return repository, format_repository_brief(
             repository, language_names[:MAX_LANGUAGES], readme_text
         )
+
+    def _require_token(self) -> None:
+        if not self.can_publish():
+            raise GitHubError(f"Publishing to GitHub needs a token. {_TOKEN_HINT}", 409)
+
+    def get_profile_readme(self, username: str) -> tuple[str, str | None]:
+        """The profile README (`<user>/<user>/README.md`) and its blob sha; ("", None) if absent."""
+        validate_repository_path(username, username)
+        response = self._request_optional(
+            f"/repos/{username}/{username}/contents/{PROFILE_README_PATH}",
+            subject=f"the profile README of '{username}'",
+        )
+        if response is None:
+            return "", None
+        payload = response.json()
+        content = base64.b64decode(str(payload.get("content") or "")).decode("utf-8", "replace")
+        return content, str(payload.get("sha") or "") or None
+
+    def publish_profile_readme(self, username: str, content: str, message: str) -> tuple[str, bool]:
+        """Commit `content` as the profile README; returns its URL and whether it was created."""
+        self._require_token()
+        _, sha = self.get_profile_readme(username)
+        body: dict[str, Any] = {
+            "message": message,
+            "content": base64.b64encode(content.encode("utf-8")).decode("ascii"),
+        }
+        if sha:
+            body["sha"] = sha
+        response = self._send(
+            "PUT", f"/repos/{username}/{username}/contents/{PROFILE_README_PATH}", json=body
+        )
+        if response.status_code == 404:
+            raise GitHubError(
+                f"Create the public repository '{username}/{username}' on GitHub first: "
+                "its README becomes your profile README.",
+                404,
+            )
+        if response.status_code >= 400:
+            raise _error_for(response, f"the profile README of '{username}'")
+        html_url = str((response.json().get("content") or {}).get("html_url") or "")
+        return html_url, response.status_code == 201
+
+    def update_repository_description(
+        self, owner: str, repo: str, description: str
+    ) -> GitHubRepository:
+        """Replace a repository's description (at most 350 characters)."""
+        self._require_token()
+        validate_repository_path(owner, repo)
+        if len(description) > MAX_DESCRIPTION_CHARS:
+            raise GitHubError(
+                f"GitHub descriptions hold at most {MAX_DESCRIPTION_CHARS} characters.", 400
+            )
+        response = self._request(
+            "PATCH",
+            f"/repos/{owner}/{repo}",
+            subject=f"the repository '{owner}/{repo}'",
+            json={"description": description},
+        )
+        return GitHubRepository.from_api(response.json())
 
 
 def format_repository_brief(

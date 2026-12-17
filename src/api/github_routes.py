@@ -1,6 +1,7 @@
 """
 FastAPI routes for GitHub profile synchronization: listing the user's public
-repositories and turning one into a brief the Career Intake drafts from.
+repositories, turning one into a brief the Career Intake drafts from, and
+publishing the profile README or a repository description.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pydantic import BaseModel, Field
 from src.db.entry_similarity import entry_label, normalize_link
 from src.db.professional_crud import ProfessionalRepository, ProfileNotFoundError
 from src.utils.github_profile import (
+    MAX_DESCRIPTION_CHARS,
     GitHubError,
     GitHubProfileClient,
     GitHubRepository,
@@ -61,6 +63,35 @@ class GitHubRepositoryBriefResponse(BaseModel):
 
     filename: str
     markdown: str
+
+
+class GitHubProfileReadmeResponse(BaseModel):
+    """The profile README currently on GitHub (empty when there is none)."""
+
+    username: str
+    repository: str
+    exists: bool
+    content: str = ""
+
+
+class PublishProfileReadmeRequest(BaseModel):
+    """The Markdown to commit as the profile README."""
+
+    content: str = Field(..., min_length=1, max_length=100_000)
+    message: str = Field("Update profile README from Career Architect", max_length=200)
+
+
+class PublishProfileReadmeResponse(BaseModel):
+    """Where the published README lives and whether it was newly created."""
+
+    html_url: str
+    created: bool
+
+
+class UpdateRepositoryDescriptionRequest(BaseModel):
+    """A repository's new description."""
+
+    description: str = Field(..., max_length=MAX_DESCRIPTION_CHARS)
 
 
 def _repo_key(raw: Any) -> str:
@@ -148,6 +179,48 @@ def register_github_routes(
             username=username,
             repositories=link_projects(repositories, list(profile.get("projects") or [])),
         )
+
+    @api.get("/api/github/profile-readme", response_model=GitHubProfileReadmeResponse)
+    def get_profile_readme() -> GitHubProfileReadmeResponse:
+        username = require_username(load_profile())
+        try:
+            content, sha = github.get_profile_readme(username)
+        except GitHubError as exc:
+            raise _http_error(exc) from exc
+        return GitHubProfileReadmeResponse(
+            username=username,
+            repository=f"{username}/{username}",
+            exists=sha is not None,
+            content=content,
+        )
+
+    @api.put("/api/github/profile-readme", response_model=PublishProfileReadmeResponse)
+    def publish_profile_readme(req: PublishProfileReadmeRequest) -> PublishProfileReadmeResponse:
+        username = require_username(load_profile())
+        try:
+            html_url, created = github.publish_profile_readme(
+                username, req.content, req.message.strip() or "Update profile README"
+            )
+        except GitHubError as exc:
+            raise _http_error(exc) from exc
+        return PublishProfileReadmeResponse(html_url=html_url, created=created)
+
+    @api.patch("/api/github/repos/{owner}/{repo}", response_model=GitHubRepositoryModel)
+    def update_repository_description(
+        owner: str, repo: str, req: UpdateRepositoryDescriptionRequest
+    ) -> GitHubRepositoryModel:
+        profile = load_profile()
+        username = require_username(profile)
+        if owner.casefold() != username.casefold():
+            raise HTTPException(
+                status_code=403,
+                detail=f"Only repositories of '{username}' can be updated from here.",
+            )
+        try:
+            repository = github.update_repository_description(username, repo, req.description)
+        except GitHubError as exc:
+            raise _http_error(exc) from exc
+        return link_projects([repository], list(profile.get("projects") or []))[0]
 
     @api.get(
         "/api/github/repos/{owner}/{repo}/brief",

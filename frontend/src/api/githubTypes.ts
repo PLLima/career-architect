@@ -34,3 +34,17 @@ export interface GitHubRepositoryBrief {
   filename: string;
   markdown: string;
 }
+
+/** The profile README currently on GitHub (`content` is empty when there is none). */
+export interface GitHubProfileReadme {
+  username: string;
+  /** `<user>/<user>`, the repository whose README is the profile README. */
+  repository: string;
+  exists: boolean;
+  content: string;
+}
+
+export interface PublishProfileReadmeResponse {
+  html_url: string;
+  created: boolean;
+}

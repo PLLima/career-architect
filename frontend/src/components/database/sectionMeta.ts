@@ -16,7 +16,8 @@ import {
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
 
-export type DatabaseNavKey = 'core' | 'media' | ProfileSectionName | 'documents';
+/** Career Database views: Profile Core, media, each section, documents and external profiles. */
+export type DatabaseNavKey = 'core' | 'media' | ProfileSectionName | 'documents' | 'github';
 
 export interface SectionConfig {
   key: ProfileSectionName;

@@ -388,6 +388,21 @@ function setupDatabaseMockApi(
 }
 
 describe('CareerDatabaseView', () => {
+  it('opens the GitHub export from the External Profiles group', async () => {
+    const { api } = setupDatabaseMockApi();
+    const statusSpy = vi
+      .spyOn(api, 'fetchGitHubStatus')
+      .mockResolvedValue({ username: '', username_source: '', can_publish: false });
+    render(<CareerDatabaseView api={api} githubDeployConfigured={false} onOpenStudio={vi.fn()} />);
+    await screen.findByTestId('profile-core-readonly');
+
+    fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    expect(await screen.findByTestId('github-sync-view')).toBeInTheDocument();
+    expect(await screen.findByText(/No GitHub account is set/)).toBeInTheDocument();
+    expect(statusSpy).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'GitHub' })).toHaveClass('bg-accent');
+  });
+
   it('locks Profile Core by default, renders rich text & skill colors, and links new skills from Experiences', async () => {
     const user = userEvent.setup();
     const { api, updateCoreSpy, createSpy, updateSpy } = setupDatabaseMockApi();

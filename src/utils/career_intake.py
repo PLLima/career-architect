@@ -3,7 +3,9 @@ Multimodal Career Intake assistant.
 
 Transforms freeform notes, pasted screenshots/certificates, and uploaded PDF,
 Markdown/text, or source-code files into schema-validated, trilingual (`en`, `fr`, `pt-br`)
-Career Database drafts ready for human review and MongoDB commit.
+Career Database drafts ready for human review and MongoDB commit. One request can
+yield several entries, e.g. an award-winning project drafts both a `projects` and
+an `achievements` entry.
 """
 
 from __future__ import annotations
@@ -37,6 +39,19 @@ from src.utils.pii_shield import PIIShield
 MAX_INTAKE_FILES = 5
 MAX_COMBINED_CONTEXT_CHARS = 18_000
 MAX_STAR_GAPS = 4
+# Most entries one intake request may draft.
+MAX_INTAKE_DRAFTS = 4
+# Sections the intake drafts entries for (skills come in as suggestions).
+INTAKE_SECTIONS: tuple[ProfileSectionName, ...] = (
+    "projects",
+    "experiences",
+    "education",
+    "achievements",
+    "volunteering",
+    "languages",
+    "interests",
+    "focusAreas",
+)
 LOCALES: tuple[str, str, str] = ("en", "fr", "pt-br")
 
 _JSON_FENCE_RE = re.compile(
@@ -124,31 +139,26 @@ _SECTION_SCHEMAS_HINT: dict[str, str] = {
 
 
 @dataclass(frozen=True)
-class ParsedIntakeDraft:
-    """Schema-validated draft parsed from the assistant's raw JSON output."""
+class IntakeEntryDraft:
+    """One schema-validated entry drafted by the Career Intake assistant."""
 
     section: ProfileSectionName
     item: dict[str, Any]
     matched_skill_ids: list[str]
     suggested_new_skills: list[dict[str, Any]]
     rationale: str
+    # Follow-up questions for missing STAR details (mainly measurable results).
     star_gaps: list[str]
 
 
 @dataclass(frozen=True)
-class IntakeDraftResult:  # pylint: disable=too-many-instance-attributes
-    """Validated trilingual draft produced by the Multimodal Career Intake assistant."""
+class IntakeDraftResult:
+    """Validated trilingual drafts produced by the Multimodal Career Intake assistant."""
 
-    section: ProfileSectionName
-    item: dict[str, Any]
-    matched_skill_ids: list[str]
-    suggested_new_skills: list[dict[str, Any]]
-    rationale: str
+    entries: list[IntakeEntryDraft]
     provider_used: str
     model_used: str
     extracted_attachments_count: int
-    # Follow-up questions for missing STAR details (mainly measurable results).
-    star_gaps: list[str]
 
 
 @dataclass(frozen=True)
@@ -353,38 +363,35 @@ def _format_existing_skills_catalog(skills: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(lines) if lines else "(none registered yet)"
 
 
+def _schema_block(target_sections: Sequence[ProfileSectionName]) -> str:
+    """Which sections to draft, with their exact item schemas."""
+    sections = target_sections or INTAKE_SECTIONS
+    names = ", ".join(sections)
+    schemas = "\n".join(f'- "{sec}": {_SECTION_SCHEMAS_HINT[sec]}' for sec in sections)
+    if target_sections:
+        return (
+            f"Target sections (FIXED): draft exactly one entry for EACH of: {names}.\n"
+            f"Item schemas:\n{schemas}"
+        )
+    return (
+        f"Choose the best section for each record from: {names}.\n"
+        "Draft ONE entry unless the input clearly describes several records, or one "
+        "record that belongs in more than one section (e.g. an award-winning project is a "
+        "`projects` entry AND an `achievements` entry). "
+        f"At most {MAX_INTAKE_DRAFTS} entries.\n"
+        f"Exact item schemas:\n{schemas}"
+    )
+
+
 def build_intake_prompt(
     *,
     context_text: str,
     existing_skills: Sequence[Mapping[str, Any]],
-    target_section: ProfileSectionName | None = None,
+    target_sections: Sequence[ProfileSectionName] = (),
     has_attached_images: bool = False,
 ) -> str:
     """Build the strict JSON-output Career Intake prompt with trilingual rules."""
-    if target_section is not None:
-        schema_block = (
-            f'Target section (FIXED): "{target_section}"\n'
-            f"Item schema:\n{_SECTION_SCHEMAS_HINT[target_section]}"
-        )
-    else:
-        schema_lines = [
-            f'- "{sec}": {_SECTION_SCHEMAS_HINT[sec]}'
-            for sec in (
-                "projects",
-                "experiences",
-                "education",
-                "achievements",
-                "volunteering",
-                "languages",
-                "interests",
-                "focusAreas",
-            )
-        ]
-        schema_block = (
-            "Choose the single best section from: projects, experiences, education, "
-            "achievements, volunteering, languages, interests, focusAreas.\n"
-            "Exact item schemas:\n" + "\n".join(schema_lines)
-        )
+    schema_block = _schema_block(target_sections)
 
     image_note = (
         "Also read all attached image(s) carefully (certificates, award badges, "
@@ -398,8 +405,8 @@ def build_intake_prompt(
 
     return (
         "You are Career Architect's Multimodal Career Intake assistant.\n"
-        "Convert the candidate's raw notes and attachments into ONE strictly "
-        "factual, trilingual (en, fr, pt-br) MongoDB Career Database record.\n\n"
+        "Convert the candidate's raw notes and attachments into strictly "
+        "factual, trilingual (en, fr, pt-br) MongoDB Career Database records.\n\n"
         "RULES:\n"
         "1. NEVER invent metrics, employers, dates, or degrees not present in the input.\n"
         "2. Populate ALL three locales ('en', 'fr', 'pt-br') with native phrasing:\n"
@@ -434,15 +441,19 @@ def build_intake_prompt(
         f"EXISTING SKILLS CATALOG:\n{skills_catalog}\n\n"
         "Return ONLY valid JSON with this exact top-level shape:\n"
         "{\n"
-        '  "section": "<section_name>",\n'
-        '  "item": { ... },\n'
-        '  "matched_skill_ids": ["<existing_skill_id>"],\n'
-        '  "suggested_new_skills": [\n'
-        '    {"category": "hard_skill", "subCategory": "Tools & Environments", '
+        '  "entries": [\n'
+        "    {\n"
+        '      "section": "<section_name>",\n'
+        '      "item": { ... },\n'
+        '      "matched_skill_ids": ["<existing_skill_id>"],\n'
+        '      "suggested_new_skills": [\n'
+        '        {"category": "hard_skill", "subCategory": "Tools & Environments", '
         '"name": {"en": "", "fr": "", "pt-br": ""}, "proficiencyLevel": 4}\n'
-        "  ],\n"
-        '  "rationale": "1-2 sentences explaining classification and extracted facts.",\n'
-        '  "star_gaps": ["Question about a missing STAR detail, usually a measurable result"]\n'
+        "      ],\n"
+        '      "rationale": "1-2 sentences explaining the section and extracted facts.",\n'
+        '      "star_gaps": ["Question about a missing STAR detail, usually a result"]\n'
+        "    }\n"
+        "  ]\n"
         "}\n\n"
         f"CANDIDATE INPUT:\n{context_text[:MAX_COMBINED_CONTEXT_CHARS]}"
     )
@@ -541,62 +552,103 @@ def _normalize_star_gaps(raw: Any) -> list[str]:
     return gaps[:MAX_STAR_GAPS]
 
 
+def _raw_entries(parsed: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The output's entries; a single top-level `item` (older shape) is one entry."""
+    raw = parsed.get("entries")
+    if isinstance(raw, list):
+        entries = [entry for entry in raw if isinstance(entry, Mapping)]
+    elif isinstance(parsed.get("item"), Mapping):
+        entries = [parsed]
+    else:
+        entries = []
+    entries = [entry for entry in entries if isinstance(entry.get("item"), Mapping)]
+    if not entries:
+        raise ValueError("Intake assistant JSON is missing the 'item' object.")
+    return entries[:MAX_INTAKE_DRAFTS]
+
+
+def _assign_sections(
+    entries: Sequence[Mapping[str, Any]],
+    target_sections: Sequence[ProfileSectionName],
+) -> list[tuple[ProfileSectionName, Mapping[str, Any]]]:
+    """
+    Resolve each entry's section. With target sections, entries elsewhere are
+    moved onto the targets nothing was drafted for (in order) or dropped.
+    """
+    named = [(str(entry.get("section") or "").strip(), entry) for entry in entries]
+    if not target_sections:
+        return [
+            (cast(ProfileSectionName, sec) if sec in EMBEDDED_SECTION_NAMES else "projects", entry)
+            for sec, entry in named
+        ]
+    kept: list[tuple[ProfileSectionName, Mapping[str, Any]]] = [
+        (cast(ProfileSectionName, sec), entry) for sec, entry in named if sec in target_sections
+    ]
+    drafted = {sec for sec, _ in kept}
+    missing: list[ProfileSectionName] = [sec for sec in target_sections if sec not in drafted]
+    strays = [entry for sec, entry in named if sec not in target_sections]
+    kept.extend(zip(missing, strays, strict=False))
+    return kept
+
+
+def _matched_skill_ids(raw: Any, valid_skill_ids: set[str]) -> list[str]:
+    matched: list[str] = []
+    if isinstance(raw, list):
+        for sid in raw:
+            token = str(sid).strip()
+            if token in valid_skill_ids and token not in matched:
+                matched.append(token)
+    return matched
+
+
 def parse_and_normalize_intake_draft(
     raw_output: str,
     *,
     existing_skills: Sequence[Mapping[str, Any]],
-    target_section: ProfileSectionName | None = None,
-) -> ParsedIntakeDraft:
-    """Parse raw LLM JSON output into a schema-validated Career Database draft."""
+    target_sections: Sequence[ProfileSectionName] = (),
+) -> list[IntakeEntryDraft]:
+    """Parse raw LLM JSON output into schema-validated Career Database drafts."""
     parsed = _extract_json_object(raw_output)
-
-    raw_section = str(parsed.get("section") or "").strip()
-    if target_section is not None:
-        resolved_section: ProfileSectionName = target_section
-    elif raw_section in EMBEDDED_SECTION_NAMES:
-        resolved_section = cast(ProfileSectionName, raw_section)
-    else:
-        resolved_section = "projects"
-
-    raw_item = parsed.get("item")
-    if not isinstance(raw_item, Mapping):
-        raise ValueError(  # noqa: TRY004
-            "Intake assistant JSON is missing the 'item' object."
-        )
-
+    entries = _assign_sections(_raw_entries(parsed), target_sections)
     valid_skill_ids = {
         str(skill.get("_id")).strip()
         for skill in existing_skills
         if skill.get("_id")
     }
-    raw_matched = parsed.get("matched_skill_ids")
-    matched_ids: list[str] = []
-    if isinstance(raw_matched, list):
-        for sid in raw_matched:
-            token = str(sid).strip()
-            if token in valid_skill_ids and token not in matched_ids:
-                matched_ids.append(token)
+    # Skills suggested next to "entries" go to the first entry that links skills.
+    shared_suggestions = parsed.get("suggested_new_skills") if "entries" in parsed else None
+    linking_index = next(
+        (
+            index
+            for index, (section, _) in enumerate(entries)
+            if section in {"projects", "experiences"}
+        ),
+        0,
+    )
 
-    normalized_item = _normalize_section_payload(
-        resolved_section, raw_item, valid_skill_ids, matched_ids
-    )
-    if resolved_section in {"projects", "experiences"}:
-        matched_ids = list(normalized_item.get("techStackRefs", []))
-
-    suggested_skills = _normalize_suggested_skills(
-        parsed.get("suggested_new_skills"), existing_skills
-    )
-    rationale = str(parsed.get("rationale") or "").strip() or (
-        f"Drafted {resolved_section} entry from supplied career notes."
-    )
-    return ParsedIntakeDraft(
-        section=resolved_section,
-        item=normalized_item,
-        matched_skill_ids=matched_ids,
-        suggested_new_skills=suggested_skills,
-        rationale=rationale,
-        star_gaps=_normalize_star_gaps(parsed.get("star_gaps")),
-    )
+    drafts: list[IntakeEntryDraft] = []
+    for index, (section, entry) in enumerate(entries):
+        matched_ids = _matched_skill_ids(entry.get("matched_skill_ids"), valid_skill_ids)
+        rationale = str(entry.get("rationale") or "").strip()
+        item = _normalize_section_payload(
+            section, cast(Mapping[str, Any], entry["item"]), valid_skill_ids, matched_ids
+        )
+        if section in {"projects", "experiences"}:
+            matched_ids = list(item.get("techStackRefs", []))
+        suggestions = entry.get("suggested_new_skills")
+        if index == linking_index and isinstance(shared_suggestions, list):
+            suggestions = [*(suggestions or []), *shared_suggestions]
+        drafts.append(
+            IntakeEntryDraft(
+                section=section,
+                item=item,
+                matched_skill_ids=matched_ids,
+                suggested_new_skills=_normalize_suggested_skills(suggestions, existing_skills),
+                rationale=rationale or f"Drafted {section} entry from supplied career notes.",
+                star_gaps=_normalize_star_gaps(entry.get("star_gaps")),
+            )
+        )
+    return drafts
 
 
 def _collect_multimodal_context(
@@ -651,7 +703,7 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     *,
     notes: str,
     professional_data: Mapping[str, Any],
-    target_section: ProfileSectionName | None = None,
+    target_sections: Sequence[ProfileSectionName] = (),
     encoded_images: Sequence[str] = (),
     uploaded_files: Sequence[tuple[str, str]] = (),
     provider: str | None = None,
@@ -659,8 +711,9 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     agent: BaseAgent | None = None,
 ) -> IntakeDraftResult:
     """
-    Extract multimodal notes, screenshots, and documents into a trilingual,
-    schema-validated Career Database draft without writing to MongoDB.
+    Extract multimodal notes, screenshots, and documents into trilingual,
+    schema-validated Career Database drafts without writing to MongoDB. With
+    `target_sections`, exactly those sections are drafted (one entry each).
     """
     active_provider = Config.resolve_provider(provider)
     resolved_tier = (
@@ -693,7 +746,7 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     prompt = build_intake_prompt(
         context_text=prompt_context,
         existing_skills=existing_skills,
-        target_section=target_section,
+        target_sections=target_sections,
         has_attached_images=bool(vision_images),
     )
 
@@ -717,22 +770,64 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     if shield is not None:
         raw_output = shield.restore_text(raw_output)
 
-    parsed = parse_and_normalize_intake_draft(
+    entries = parse_and_normalize_intake_draft(
         raw_output,
         existing_skills=existing_skills,
-        target_section=target_section,
+        target_sections=target_sections,
     )
     return IntakeDraftResult(
-        section=parsed.section,
-        item=parsed.item,
-        matched_skill_ids=parsed.matched_skill_ids,
-        suggested_new_skills=parsed.suggested_new_skills,
-        rationale=parsed.rationale,
+        entries=entries,
         provider_used=active_provider,
         model_used=model_name,
         extracted_attachments_count=attachments_count,
-        star_gaps=parsed.star_gaps,
     )
+
+
+def _skill_ids_by_name(skills: Sequence[Any]) -> dict[str, str]:
+    """Each stored skill's id under every (lower-cased) localized name."""
+    by_name: dict[str, str] = {}
+    for existing in skills:
+        if not isinstance(existing, Mapping):
+            continue
+        sid = str(existing.get("_id") or "").strip()
+        name_map = existing.get("name")
+        if sid and isinstance(name_map, Mapping):
+            for val in name_map.values():
+                token = str(val or "").strip().lower()
+                if token:
+                    by_name[token] = sid
+    return by_name
+
+
+def _create_or_link_skills(
+    repo: ProfessionalRepository,
+    new_skills: Sequence[dict[str, Any]],
+    existing_by_name: dict[str, str],
+    *,
+    professional_id: str | None,
+) -> tuple[list[str], list[str]]:
+    """
+    Create the approved new skills, reusing a stored skill with the same English
+    name. Returns (created ids, ids to link), each id once.
+    """
+    created_skill_ids: list[str] = []
+    linked_skill_ids: list[str] = []
+    for skill_payload in new_skills:
+        validated_skill = validate_section_item_payload("skills", dict(skill_payload))
+        en_name = str(validated_skill.get("name", {}).get("en") or "").strip().lower()
+        if en_name and en_name in existing_by_name:
+            existing_id = existing_by_name[en_name]
+            if existing_id not in linked_skill_ids:
+                linked_skill_ids.append(existing_id)
+            continue
+        skill_id, _, _, _ = repo.create_section_item(
+            "skills", validated_skill, professional_id=professional_id
+        )
+        created_skill_ids.append(skill_id)
+        linked_skill_ids.append(skill_id)
+        if en_name:
+            existing_by_name[en_name] = skill_id
+    return created_skill_ids, linked_skill_ids
 
 
 def commit_intake_draft(
@@ -766,36 +861,12 @@ def commit_intake_draft(
         hide_on_website=hide_on_website,
         professional_id=professional_id,
     )
-    existing_by_name: dict[str, str] = {}
-    for existing in profile_snapshot.get("skills", []):
-        if not isinstance(existing, Mapping):
-            continue
-        sid = str(existing.get("_id") or "").strip()
-        name_map = existing.get("name")
-        if sid and isinstance(name_map, Mapping):
-            for val in name_map.values():
-                token = str(val or "").strip().lower()
-                if token:
-                    existing_by_name[token] = sid
-
-    created_skill_ids: list[str] = []
-    linked_skill_ids: list[str] = []
-
-    for skill_payload in new_skills:
-        validated_skill = validate_section_item_payload("skills", dict(skill_payload))
-        en_name = str(validated_skill.get("name", {}).get("en") or "").strip().lower()
-        if en_name and en_name in existing_by_name:
-            existing_id = existing_by_name[en_name]
-            if existing_id not in linked_skill_ids:
-                linked_skill_ids.append(existing_id)
-            continue
-        skill_id, _, _, _ = repo.create_section_item(
-            "skills", validated_skill, professional_id=professional_id
-        )
-        created_skill_ids.append(skill_id)
-        linked_skill_ids.append(skill_id)
-        if en_name:
-            existing_by_name[en_name] = skill_id
+    created_skill_ids, linked_skill_ids = _create_or_link_skills(
+        repo,
+        new_skills,
+        _skill_ids_by_name(profile_snapshot.get("skills") or []),
+        professional_id=professional_id,
+    )
 
     payload_to_save = dict(item)
     if section in {"projects", "experiences"}:

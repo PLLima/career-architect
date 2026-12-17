@@ -132,3 +132,24 @@ export function evaluateCoreBaselineImpact(
 
   return null;
 }
+
+/**
+ * One recommendation covering several saved changes: each baseline any of
+ * them affects, with every distinct reason once.
+ */
+export function mergeBaselineImpacts(
+  recommendations: readonly (BaselineRebuildRecommendation | null)[],
+): BaselineRebuildRecommendation | null {
+  const present = recommendations.filter(
+    (rec): rec is BaselineRebuildRecommendation => rec !== null,
+  );
+  if (present.length === 0) {
+    return null;
+  }
+  return {
+    affectGeneralist: present.some((rec) => rec.affectGeneralist),
+    affectMasterCv: present.some((rec) => rec.affectMasterCv),
+    sourceLabel: [...new Set(present.map((rec) => rec.sourceLabel))].join(', '),
+    reason: [...new Set(present.map((rec) => rec.reason))].join(' '),
+  };
+}

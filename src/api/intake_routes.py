@@ -25,10 +25,11 @@ class IntakeUploadedFile(BaseModel):
 
 
 class IntakeDraftRequest(BaseModel):
-    """Payload for drafting a structured trilingual Career Database record."""
+    """Payload for drafting structured trilingual Career Database records."""
 
     notes: str = ""
-    target_section: ProfileSectionName | None = None
+    # Draft one entry for each of these sections; empty lets the assistant choose.
+    target_sections: list[ProfileSectionName] = Field(default_factory=list, max_length=8)
     images: list[str] = Field(default_factory=list)
     files: list[IntakeUploadedFile] = Field(default_factory=list)
     provider: LLMProviderType | None = None
@@ -36,20 +37,26 @@ class IntakeDraftRequest(BaseModel):
     professional_id: str | None = None
 
 
-class IntakeDraftResponse(BaseModel):
-    """Schema-validated Career Database draft awaiting user confirmation."""
+class IntakeEntryDraftModel(BaseModel):
+    """One schema-validated Career Database entry awaiting user confirmation."""
 
     section: ProfileSectionName
     item: dict[str, Any]
     matched_skill_ids: list[str] = Field(default_factory=list)
     suggested_new_skills: list[dict[str, Any]] = Field(default_factory=list)
     rationale: str = ""
-    provider_used: str = ""
-    model_used: str = ""
-    extracted_attachments_count: int = 0
     # STAR follow-up questions (e.g. a missing measurable result) the user can
     # answer in their notes before drafting again.
     star_gaps: list[str] = Field(default_factory=list)
+
+
+class IntakeDraftResponse(BaseModel):
+    """The entries drafted from one intake request, each reviewed and committed on its own."""
+
+    drafts: list[IntakeEntryDraftModel]
+    provider_used: str = ""
+    model_used: str = ""
+    extracted_attachments_count: int = 0
 
 
 class IntakeCommitRequest(BaseModel):
@@ -96,7 +103,7 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
                 lambda: draft_career_intake(
                     notes=req.notes,
                     professional_data=profile,
-                    target_section=req.target_section,
+                    target_sections=list(dict.fromkeys(req.target_sections)),
                     encoded_images=req.images,
                     uploaded_files=uploaded_pairs,
                     provider=req.provider,
@@ -107,15 +114,20 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         return IntakeDraftResponse(
-            section=draft.section,
-            item=draft.item,
-            matched_skill_ids=draft.matched_skill_ids,
-            suggested_new_skills=draft.suggested_new_skills,
-            rationale=draft.rationale,
+            drafts=[
+                IntakeEntryDraftModel(
+                    section=entry.section,
+                    item=entry.item,
+                    matched_skill_ids=entry.matched_skill_ids,
+                    suggested_new_skills=entry.suggested_new_skills,
+                    rationale=entry.rationale,
+                    star_gaps=entry.star_gaps,
+                )
+                for entry in draft.entries
+            ],
             provider_used=draft.provider_used,
             model_used=draft.model_used,
             extracted_attachments_count=draft.extracted_attachments_count,
-            star_gaps=draft.star_gaps,
         )
 
     @api.post("/api/intake/commit", response_model=IntakeCommitResponse)

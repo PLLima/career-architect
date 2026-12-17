@@ -24,7 +24,9 @@ from src.api.service import DocumentStudioService
 from src.db.professional_crud import ProfessionalRepository
 from src.db.website_slots import WebsiteProjectLimitError
 from src.utils.career_intake import (
+    MAX_INTAKE_DRAFTS,
     MAX_STAR_GAPS,
+    IntakeEntryDraft,
     build_intake_prompt,
     commit_intake_draft,
     draft_career_intake,
@@ -32,6 +34,13 @@ from src.utils.career_intake import (
 )
 from src.utils.jd_image_extractor import ExtractedJobPosting
 from tests.shared_fixtures import python_skill
+
+
+def _only(drafts: list[IntakeEntryDraft]) -> IntakeEntryDraft:
+    """The single drafted entry (fails the test when there is not exactly one)."""
+    if len(drafts) != 1:
+        raise AssertionError(f"expected one drafted entry, got {len(drafts)}")
+    return drafts[0]
 
 
 def _make_sample_png_b64() -> str:
@@ -233,14 +242,16 @@ class TestCareerIntakeLogic(unittest.TestCase):
         self.assertIn("Benchmarks: 45% speedup", sent_prompt)
         self.assertEqual(len(agent.calls[0]["images"]), 1)
 
-        self.assertEqual(result.section, "projects")
-        self.assertIsNone(result.item["timeline"]["endDate"])
-        self.assertEqual(result.item["techStackRefs"], ["6a997dee4142bcbd49a90001"])
+        self.assertEqual(len(result.entries), 1)
+        entry = result.entries[0]
+        self.assertEqual(entry.section, "projects")
+        self.assertIsNone(entry.item["timeline"]["endDate"])
+        self.assertEqual(entry.item["techStackRefs"], ["6a997dee4142bcbd49a90001"])
         # PII restored after generation
-        self.assertIn("jane.secret@example.com", result.item["briefDescription"]["en"])
+        self.assertIn("jane.secret@example.com", entry.item["briefDescription"]["en"])
         # Duplicate existing skill ("Python") filtered out, leaving only "Rust"
-        self.assertEqual(len(result.suggested_new_skills), 1)
-        self.assertEqual(result.suggested_new_skills[0]["name"]["en"], "Rust")
+        self.assertEqual(len(entry.suggested_new_skills), 1)
+        self.assertEqual(entry.suggested_new_skills[0]["name"]["en"], "Rust")
         self.assertEqual(result.extracted_attachments_count, 2)
 
     def test_draft_ollama_uses_tesseract_and_never_passes_raw_images(self) -> None:
@@ -275,9 +286,10 @@ class TestCareerIntakeLogic(unittest.TestCase):
         self.assertIsNone(agent.calls[0]["images"])
         self.assertEqual(agent.calls[0]["keep_alive"], 0)
         self.assertIn("Airbus Top 10 Finalist 2026", agent.calls[0]["prompt"])
-        self.assertEqual(result.section, "achievements")
-        self.assertEqual(result.item["dateIssued"], ["2026-01"])
-        self.assertEqual(result.item["event"]["fr"], "Airbus Hackathon")
+        entry = result.entries[0]
+        self.assertEqual(entry.section, "achievements")
+        self.assertEqual(entry.item["dateIssued"], ["2026-01"])
+        self.assertEqual(entry.item["event"]["fr"], "Airbus Hackathon")
 
     def test_validation_and_error_paths(self) -> None:
         """Empty input, too many attachments, or malformed JSON should raise ValueError."""
@@ -305,7 +317,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
             parse_and_normalize_intake_draft('{"section": "projects"}', existing_skills=[])
 
     def test_parse_education_with_coursework_and_forced_target(self) -> None:
-        """Forced target_section should override LLM guess and coerce education dates."""
+        """A single target section overrides the LLM's guess; education dates are coerced."""
         raw = json.dumps(
             {
                 "section": "projects",
@@ -322,8 +334,8 @@ class TestCareerIntakeLogic(unittest.TestCase):
                 },
             }
         )
-        parsed = parse_and_normalize_intake_draft(
-            raw, existing_skills=[], target_section="education"
+        parsed = _only(
+            parse_and_normalize_intake_draft(raw, existing_skills=[], target_sections=["education"])
         )
         item = parsed.item
         self.assertEqual(parsed.section, "education")
@@ -338,7 +350,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
         prompt = build_intake_prompt(
             context_text="Built a trading simulator.",
             existing_skills=[],
-            target_section="projects",
+            target_sections=["projects"],
         )
         self.assertIn("STAR method", prompt)
         self.assertIn("Situation/Task", prompt)
@@ -373,7 +385,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
                 ],
             }
         )
-        parsed = parse_and_normalize_intake_draft(raw, existing_skills=[])
+        parsed = _only(parse_and_normalize_intake_draft(raw, existing_skills=[]))
         self.assertEqual(
             parsed.item["briefDescription"]["en"], "Compiles with pdflatex."
         )
@@ -394,16 +406,113 @@ class TestCareerIntakeLogic(unittest.TestCase):
                 "Which team adopted it?",
             ],
         )
-        single = parse_and_normalize_intake_draft(
-            json.dumps({"item": {"name": {"en": "X"}}, "star_gaps": "Any numbers?"}),
-            existing_skills=[],
+        single = _only(
+            parse_and_normalize_intake_draft(
+                json.dumps({"item": {"name": {"en": "X"}}, "star_gaps": "Any numbers?"}),
+                existing_skills=[],
+            )
         )
         self.assertEqual(single.star_gaps, ["Any numbers?"])
-        odd = parse_and_normalize_intake_draft(
-            json.dumps({"item": {"name": {"en": "X"}}, "star_gaps": {"q": 1}}),
-            existing_skills=[],
+        odd = _only(
+            parse_and_normalize_intake_draft(
+                json.dumps({"item": {"name": {"en": "X"}}, "star_gaps": {"q": 1}}),
+                existing_skills=[],
+            )
         )
         self.assertEqual(odd.star_gaps, [])
+
+    def test_parse_drafts_several_entries_and_shares_skill_suggestions(self) -> None:
+        """An award-winning project drafts a project and an achievement."""
+        py_id = "6a997dee4142bcbd49a90001"
+        rust = {"category": "hard_skill", "subCategory": "Languages", "name": {"en": "Rust"}}
+        raw = json.dumps(
+            {
+                "entries": [
+                    {
+                        "section": "achievements",
+                        "item": {"event": {"en": "Quant Hackathon"}, "awardOrRole": {"en": "1st"}},
+                        "star_gaps": ["How many teams competed?"],
+                    },
+                    "not an entry",
+                    {"section": "projects", "item": "not an item"},
+                    {
+                        "section": "projects",
+                        "item": {"name": {"en": "Order Book"}},
+                        "matched_skill_ids": [py_id, "unknown", py_id],
+                        "rationale": "Built for the hackathon.",
+                    },
+                ],
+                "suggested_new_skills": [rust],
+            }
+        )
+        drafts = parse_and_normalize_intake_draft(
+            raw, existing_skills=[{"_id": py_id, "name": {"en": "Python"}}]
+        )
+        self.assertEqual(len(drafts), 2)
+        achievement, project = drafts[0], drafts[1]
+        self.assertEqual(achievement.section, "achievements")
+        self.assertEqual(achievement.star_gaps, ["How many teams competed?"])
+        self.assertEqual(achievement.suggested_new_skills, [])
+        self.assertEqual(
+            achievement.rationale, "Drafted achievements entry from supplied career notes."
+        )
+        self.assertEqual(project.section, "projects")
+        self.assertEqual(project.matched_skill_ids, [py_id])
+        self.assertEqual(project.item["techStackRefs"], [py_id])
+        # Skills listed next to "entries" go to the first entry that links skills.
+        self.assertEqual([s["name"]["en"] for s in project.suggested_new_skills], ["Rust"])
+        self.assertEqual(project.rationale, "Built for the hackathon.")
+
+        many = json.dumps(
+            {
+                "entries": [
+                    {"section": "interests", "item": {"title": {"en": f"I{n}"}}} for n in range(6)
+                ]
+            }
+        )
+        self.assertEqual(
+            len(parse_and_normalize_intake_draft(many, existing_skills=[])), MAX_INTAKE_DRAFTS
+        )
+        with self.assertRaises(ValueError):
+            parse_and_normalize_intake_draft('{"entries": [{"section": "x"}]}', existing_skills=[])
+        unknown = _only(
+            parse_and_normalize_intake_draft(
+                '{"section": "certifications", "item": {"name": {"en": "X"}}}', existing_skills=[]
+            )
+        )
+        self.assertEqual(unknown.section, "projects")
+
+    def test_parse_keeps_target_sections_and_moves_strays_onto_missing_ones(self) -> None:
+        """Entries outside the target sections fill the targets nothing was drafted for."""
+        raw = json.dumps(
+            {
+                "entries": [
+                    {"section": "interests", "item": {"event": {"en": "Paris Hackathon"}}},
+                    {"section": "projects", "item": {"name": {"en": "Order Book"}}},
+                    {"section": "languages", "item": {"language": {"en": "German"}}},
+                ]
+            }
+        )
+        drafts = parse_and_normalize_intake_draft(
+            raw, existing_skills=[], target_sections=["projects", "achievements"]
+        )
+        self.assertEqual([d.section for d in drafts], ["projects", "achievements"])
+        self.assertEqual(drafts[1].item["event"]["en"], "Paris Hackathon")
+
+    def test_prompt_drafts_each_target_section_or_lets_the_assistant_choose(self) -> None:
+        """Fixed targets get one entry each; auto-detect may split one record."""
+        fixed = build_intake_prompt(
+            context_text="Won a hackathon with my project.",
+            existing_skills=[],
+            target_sections=["projects", "achievements"],
+        )
+        self.assertIn("draft exactly one entry for EACH of: projects, achievements", fixed)
+        self.assertIn('"achievements": {"link"', fixed)
+        self.assertNotIn('"interests": {', fixed)
+        auto = build_intake_prompt(context_text="Won a hackathon.", existing_skills=[])
+        self.assertIn("award-winning project is a `projects` entry AND an `achievements`", auto)
+        self.assertIn(f"At most {MAX_INTAKE_DRAFTS} entries", auto)
+        self.assertIn('"entries": [', auto)
 
     def test_commit_intake_draft_creates_and_links_skills(self) -> None:
         """Committing a project draft should create new skills, skip duplicates, and link refs."""
@@ -511,7 +620,7 @@ class TestIntakeApiRoutes(unittest.TestCase):
                 json={"notes": "I play competitive blitz chess.", "provider": "ollama"},
             )
         self.assertEqual(draft_resp.status_code, 200)
-        draft_data = draft_resp.json()
+        [draft_data] = draft_resp.json()["drafts"]
         self.assertEqual(draft_data["section"], "interests")
         self.assertEqual(draft_data["item"]["title"]["pt-br"], "Xadrez")
         self.assertEqual(draft_data["star_gaps"], ["How long have you been playing?"])
@@ -553,6 +662,23 @@ class TestIntakeApiRoutes(unittest.TestCase):
 
         def _raise_429(*_args: Any, **_kwargs: Any) -> Any:
             raise _RateLimitError("RESOURCE_EXHAUSTED")
+
+        stub = _StubAgent('{"entries": [{"section": "projects", "item": {"name": {"en": "X"}}}]}')
+        with patch("src.utils.career_intake.AgentFactory.create_agent", return_value=stub):
+            resp_targets = client.post(
+                "/api/intake/draft",
+                json={
+                    "notes": "Built X",
+                    "provider": "ollama",
+                    "target_sections": ["projects", "projects"],
+                },
+            )
+        self.assertEqual(resp_targets.status_code, 200)
+        self.assertIn("draft exactly one entry for EACH of: projects.", stub.calls[0]["prompt"])
+        resp_bad_target = client.post(
+            "/api/intake/draft", json={"notes": "x", "target_sections": ["skillz"]}
+        )
+        self.assertEqual(resp_bad_target.status_code, 422)
 
         with patch("src.api.intake_routes.draft_career_intake", side_effect=_raise_429):
             resp_429 = client.post(

@@ -795,7 +795,7 @@ describe('StudioApiClient', () => {
     await client.syncMediaAssets();
     await client.draftCareerIntake({
       notes: 'Won a hackathon',
-      target_section: null,
+      target_sections: ['projects', 'achievements'],
       images: [],
       files: [],
       provider: 'gemini',

@@ -301,24 +301,31 @@ export interface SuggestedSkillDraft {
 
 export interface IntakeDraftRequest {
   notes: string;
-  target_section?: ProfileSectionName | null;
+  /** Draft one entry for each of these sections; empty lets the assistant choose. */
+  target_sections?: ProfileSectionName[];
   images?: string[];
   files?: IntakeUploadedFile[];
   provider?: 'gemini' | 'ollama';
   gemini_tier?: 'paid' | 'free';
 }
 
-export interface IntakeDraftResponse {
+/** One drafted entry, reviewed and committed on its own. */
+export interface IntakeEntryDraft {
   section: ProfileSectionName;
   item: Record<string, unknown>;
   matched_skill_ids: string[];
   suggested_new_skills: SuggestedSkillDraft[];
   rationale: string;
+  /** STAR follow-up questions about missing details (usually measurable results). */
+  star_gaps?: string[];
+}
+
+export interface IntakeDraftResponse {
+  /** Usually one entry; e.g. an award-winning project drafts a project and an achievement. */
+  drafts: IntakeEntryDraft[];
   provider_used: string;
   model_used: string;
   extracted_attachments_count: number;
-  /** STAR follow-up questions about missing details (usually measurable results). */
-  star_gaps?: string[];
 }
 
 export interface IntakeCommitRequest {

@@ -3,6 +3,7 @@ import type { ProfessionalProfile } from '../../api/profileTypes';
 import {
   evaluateCoreBaselineImpact,
   evaluateSectionBaselineImpact,
+  mergeBaselineImpacts,
 } from './baselineImpact';
 
 const BASE_PROFILE: ProfessionalProfile = {
@@ -110,5 +111,18 @@ describe('baselineImpact rules', () => {
       affectGeneralist: true,
       affectMasterCv: true,
     });
+  });
+});
+
+describe('mergeBaselineImpacts', () => {
+  it('covers every affected baseline and lists each reason once', () => {
+    const volunteering = evaluateSectionBaselineImpact('volunteering', {}, 'added');
+    const project = evaluateSectionBaselineImpact('projects', {}, 'added');
+    expect(mergeBaselineImpacts([null])).toBeNull();
+    expect(mergeBaselineImpacts([volunteering, null])).toEqual(volunteering);
+    const merged = mergeBaselineImpacts([volunteering, project, volunteering]);
+    expect(merged).toMatchObject({ affectGeneralist: true, affectMasterCv: true });
+    expect(merged?.reason).toBe(`${volunteering?.reason} ${project?.reason}`);
+    expect(merged?.sourceLabel).toBe(`${volunteering?.sourceLabel}, ${project?.sourceLabel}`);
   });
 });

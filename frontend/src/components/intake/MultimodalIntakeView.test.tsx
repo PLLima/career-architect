@@ -5,12 +5,12 @@ import type { StudioApiClient } from '../../api/client';
 import type {
   IntakeCommitResponse,
   IntakeDraftResponse,
+  IntakeEntryDraft,
   ProfessionalProfile,
   ProfileSectionCounts,
 } from '../../api/profileTypes';
 import type { HealthResponse } from '../../api/types';
 import { MultimodalIntakeView } from './MultimodalIntakeView';
-import { chooseOption } from '../../test/selectMenu';
 import { FileDropLayer } from '../ui/FileDropLayer';
 
 const BASE_PROFILE: ProfessionalProfile = {
@@ -60,7 +60,7 @@ const BASE_COUNTS: ProfileSectionCounts = {
   coverLetters: 0,
 };
 
-const SAMPLE_DRAFT: IntakeDraftResponse = {
+const SAMPLE_ENTRY: IntakeEntryDraft = {
   section: 'projects',
   item: {
     url: 'https://github.com/PLLima/orderbook',
@@ -99,10 +99,22 @@ const SAMPLE_DRAFT: IntakeDraftResponse = {
     },
   ],
   rationale: 'Detected quantitative C++/Python project.',
-  provider_used: 'gemini',
-  model_used: 'gemini-4-hydrogen',
-  extracted_attachments_count: 0,
 };
+
+/** A draft response holding `SAMPLE_ENTRY` with `overrides` (one entry unless `more`). */
+function draftResponse(
+  overrides: Partial<IntakeEntryDraft> = {},
+  more: IntakeEntryDraft[] = [],
+): IntakeDraftResponse {
+  return {
+    drafts: [{ ...SAMPLE_ENTRY, ...overrides }, ...more],
+    provider_used: 'gemini',
+    model_used: 'gemini-4-hydrogen',
+    extracted_attachments_count: 0,
+  };
+}
+
+const SAMPLE_DRAFT = draftResponse();
 
 const SAMPLE_HEALTH: HealthResponse = {
   status: 'ok',
@@ -157,7 +169,7 @@ async function draftWithNotes(notes = 'Won Paris hackathon.') {
   });
   fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
   await waitFor(() =>
-    expect(screen.getByTestId('intake-draft-review')).toBeInTheDocument(),
+    expect(screen.getAllByTestId('intake-draft-review').length).toBeGreaterThan(0),
   );
 }
 
@@ -166,7 +178,7 @@ describe('MultimodalIntakeView', () => {
     const commitResp: IntakeCommitResponse = {
       section: 'projects',
       item_id: 'proj-99',
-      item: SAMPLE_DRAFT.item,
+      item: SAMPLE_ENTRY.item,
       created_skill_ids: ['skill-rust'],
       profile: BASE_PROFILE,
       counts: BASE_COUNTS,
@@ -274,10 +286,10 @@ describe('MultimodalIntakeView', () => {
     expect(commitCareerIntake).toHaveBeenCalledWith(
       expect.objectContaining({
         section: 'projects',
-        new_skills: [SAMPLE_DRAFT.suggested_new_skills[0]],
+        new_skills: [SAMPLE_ENTRY.suggested_new_skills[0]],
         item: expect.objectContaining({
           name: expect.objectContaining({ fr: 'Simulateur Haute Fréquence' }),
-          detailedDescription: SAMPLE_DRAFT.item.detailedDescription,
+          detailedDescription: SAMPLE_ENTRY.item.detailedDescription,
           timeline: expect.objectContaining({ startDate: '2026-04' }),
         }),
       }),
@@ -637,7 +649,7 @@ describe('MultimodalIntakeView', () => {
     const commitCareerIntake = vi.fn().mockResolvedValue({
       section: 'projects',
       item_id: 'proj-99',
-      item: SAMPLE_DRAFT.item,
+      item: SAMPLE_ENTRY.item,
       created_skill_ids: [],
       profile: BASE_PROFILE,
       counts: BASE_COUNTS,
@@ -717,7 +729,7 @@ describe('MultimodalIntakeView', () => {
     fireEvent.change(jsonBox, { target: { value: '[1, 2]' } });
     expect(screen.getByText('JSON root must be an object.')).toBeInTheDocument();
     fireEvent.change(jsonBox, {
-      target: { value: JSON.stringify(SAMPLE_DRAFT.item) },
+      target: { value: JSON.stringify(SAMPLE_ENTRY.item) },
     });
     expect(screen.queryByText('JSON root must be an object.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Hide JSON/i }));
@@ -740,8 +752,7 @@ describe('MultimodalIntakeView', () => {
   });
 
   it('renders section-specific summary fields and navigates to the database', async () => {
-    const achievementDraft: IntakeDraftResponse = {
-      ...SAMPLE_DRAFT,
+    const achievementDraft = draftResponse({
       section: 'achievements',
       item: {
         link: '',
@@ -753,11 +764,11 @@ describe('MultimodalIntakeView', () => {
       },
       matched_skill_ids: ['skill-py', 'skill-ghost'],
       suggested_new_skills: [],
-    };
+    });
     const commitCareerIntake = vi.fn().mockResolvedValue({
       section: 'achievements',
       item_id: 'ach-1',
-      item: achievementDraft.item,
+      item: achievementDraft.drafts[0].item,
       created_skill_ids: [],
       profile: BASE_PROFILE,
       counts: BASE_COUNTS,
@@ -770,7 +781,15 @@ describe('MultimodalIntakeView', () => {
     fireEvent.click(screen.getByRole('button', { name: /Open Career Database/i }));
     expect(onOpenDatabase).toHaveBeenCalledWith('core');
 
-    chooseOption(screen.getByLabelText(/Target section/i), 'Achievements');
+    const targets = screen.getByRole('group', { name: 'Target section(s):' });
+    const autoDetect = within(targets).getByRole('button', { name: 'Auto-detect' });
+    expect(autoDetect).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(targets).getByRole('button', { name: 'Achievements' }));
+    expect(within(targets).getByRole('button', { name: 'Achievements' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(autoDetect).toHaveAttribute('aria-pressed', 'false');
     await draftWithNotes('Won 2nd place at the Paris Quant Hackathon.');
     expect(screen.getByLabelText(/Event \/ Award Name/i)).toHaveValue(
       'Paris Quant Hackathon',
@@ -826,11 +845,12 @@ describe('MultimodalIntakeView', () => {
   it('asks STAR follow-up questions and adds them to the notes for a richer redraft', async () => {
     const draftCareerIntake = vi
       .fn()
-      .mockResolvedValueOnce({
-        ...SAMPLE_DRAFT,
-        star_gaps: ['How much faster was it than before?', 'How many users relied on it?'],
-      })
-      .mockResolvedValueOnce({ ...SAMPLE_DRAFT, star_gaps: [] });
+      .mockResolvedValueOnce(
+        draftResponse({
+          star_gaps: ['How much faster was it than before?', 'How many users relied on it?'],
+        }),
+      )
+      .mockResolvedValueOnce(draftResponse({ star_gaps: [] }));
     renderIntake({ draftCareerIntake });
 
     await draftWithNotes('Built an order-book simulator.');
@@ -872,7 +892,7 @@ describe('MultimodalIntakeView', () => {
 
   it('drafts languages, interests, focus areas, education, volunteering, and experiences with their primary fields', async () => {
     const cases: Array<
-      [IntakeDraftResponse['section'], Record<string, unknown>, RegExp, string]
+      [IntakeEntryDraft['section'], Record<string, unknown>, RegExp, string]
     > = [
       ['languages', { language: { en: 'Italian' }, level: { en: 'B2' } }, /^Language/, 'Italian'],
       ['interests', { title: { en: 'Chess' }, description: { en: 'Club' } }, /Interest Title/, 'Chess'],
@@ -883,13 +903,9 @@ describe('MultimodalIntakeView', () => {
     ];
     for (const [section, item, label, expectedTitle] of cases) {
       const { unmount } = renderIntake({
-        draftCareerIntake: vi.fn().mockResolvedValue({
-          ...SAMPLE_DRAFT,
-          section,
-          item,
-          matched_skill_ids: [],
-          suggested_new_skills: [],
-        }),
+        draftCareerIntake: vi.fn().mockResolvedValue(
+          draftResponse({ section, item, matched_skill_ids: [], suggested_new_skills: [] }),
+        ),
       });
       await draftWithNotes(`Notes for ${section}`);
       expect(screen.getByLabelText(label)).toHaveValue(expectedTitle);
@@ -936,7 +952,7 @@ describe('MultimodalIntakeView', () => {
     await draftWithNotes();
     fireEvent.click(commitButton());
     let dialog = await screen.findByTestId('duplicate-entry-dialog');
-    expect(findSimilarEntries).toHaveBeenCalledWith('projects', SAMPLE_DRAFT.item);
+    expect(findSimilarEntries).toHaveBeenCalledWith('projects', SAMPLE_ENTRY.item);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Review & update it' }));
     const target = screen.getByTestId('intake-update-target');
     expect(target).toHaveTextContent('Updating “Order Book Sim”');
@@ -960,7 +976,7 @@ describe('MultimodalIntakeView', () => {
       _id: 'proj-7',
       url: 'https://github.com/PLLima/orderbook',
       metadata: { showOnWebsite: false, priorityScore: 3 },
-      name: SAMPLE_DRAFT.item.name,
+      name: SAMPLE_ENTRY.item.name,
       techStackRefs: ['skill-c', 'skill-py'],
     });
     expect(await screen.findByTestId('intake-commit-banner')).toHaveTextContent(
@@ -989,5 +1005,103 @@ describe('MultimodalIntakeView', () => {
     expect(await screen.findByTestId('intake-commit-banner')).toHaveTextContent(
       'Saved a new entry to Projects',
     );
+  });
+
+  it('drafts several entries into their own cards and saves or discards each one', async () => {
+    const award: IntakeEntryDraft = {
+      section: 'achievements',
+      item: {
+        link: '',
+        dateIssued: ['2026-05'],
+        event: { en: 'Paris Quant Hackathon' },
+        awardOrRole: { en: '2nd Place' },
+        issuer: { en: 'Quant Society' },
+        eventType: { en: 'Hackathon' },
+      },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'The project won an award.',
+    };
+    const draftCareerIntake = vi.fn().mockResolvedValue(draftResponse({}, [award]));
+    const commitCareerIntake = vi.fn().mockImplementation(async (req) => ({
+      section: req.section,
+      item_id: `${req.section}-1`,
+      item: req.item,
+      created_skill_ids: req.new_skills.length > 0 ? ['skill-rust'] : [],
+      profile: BASE_PROFILE,
+      counts: BASE_COUNTS,
+    }));
+    const findSimilarEntries = vi
+      .fn()
+      .mockImplementation(async (section) => ({ section, matches: [] }));
+    const { onProfileSynced } = renderIntake({
+      draftCareerIntake,
+      commitCareerIntake,
+      findSimilarEntries,
+    });
+
+    // Targets are sent in the section order, whatever order they were picked in.
+    const targets = screen.getByRole('group', { name: 'Target section(s):' });
+    fireEvent.click(within(targets).getByRole('button', { name: 'Achievements' }));
+    fireEvent.click(within(targets).getByRole('button', { name: 'Interests' }));
+    fireEvent.click(within(targets).getByRole('button', { name: 'Interests' }));
+    fireEvent.click(within(targets).getByRole('button', { name: 'Projects' }));
+    await draftWithNotes('My order-book simulator won 2nd place.');
+    expect(draftCareerIntake).toHaveBeenCalledWith(
+      expect.objectContaining({ target_sections: ['projects', 'achievements'] }),
+    );
+    expect(screen.getByText(/The assistant drafted 2 entries/)).toBeInTheDocument();
+    let cards = screen.getAllByTestId('intake-draft-review');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent('1 of 2');
+    expect(cards[1]).toHaveTextContent('2 of 2');
+    expect(cards[1]).toHaveTextContent('The project won an award.');
+
+    // Saving one card keeps the other and the notes.
+    fireEvent.click(
+      within(cards[1]).getByRole('button', { name: /Commit to Career Database/i }),
+    );
+    await waitFor(() => expect(commitCareerIntake).toHaveBeenCalledTimes(1));
+    expect(commitCareerIntake.mock.calls[0][0].section).toBe('achievements');
+    expect(onProfileSynced).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('intake-commit-banner')).toHaveTextContent(
+      'Saved a new entry to Achievements in your Career Database.',
+    );
+    cards = screen.getAllByTestId('intake-draft-review');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).not.toHaveTextContent('1 of 1');
+    expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue(
+      'My order-book simulator won 2nd place.',
+    );
+
+    // Saving the last card lists both changes and clears the notes.
+    fireEvent.click(
+      within(cards[0]).getByRole('button', { name: /Commit to Career Database/i }),
+    );
+    await waitFor(() => expect(commitCareerIntake).toHaveBeenCalledTimes(2));
+    const banner = await screen.findByTestId('intake-commit-banner');
+    await waitFor(() =>
+      expect(banner).toHaveTextContent('Saved 2 changes to your Career Database:'),
+    );
+    expect(within(banner).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'New entry in Achievements',
+      'New entry in Projects and linked 1 new skill',
+    ]);
+    expect(within(banner).getByRole('button', { name: /Recreate Generalist Resume/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('intake-draft-review')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('');
+
+    // Discarding every card of a round that saved nothing keeps the notes.
+    fireEvent.click(within(targets).getByRole('button', { name: 'Auto-detect' }));
+    await draftWithNotes('Another idea.');
+    expect(draftCareerIntake).toHaveBeenLastCalledWith(
+      expect.objectContaining({ target_sections: [] }),
+    );
+    expect(screen.queryByTestId('intake-commit-banner')).not.toBeInTheDocument();
+    for (const card of screen.getAllByTestId('intake-draft-review')) {
+      fireEvent.click(within(card).getByRole('button', { name: /Discard Draft/i }));
+    }
+    expect(screen.queryByTestId('intake-draft-review')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('Another idea.');
   });
 });

@@ -8,28 +8,47 @@
  */
 import { getTauriInvoke } from './tauriBridge';
 
+/** How the file is processed: vision/OCR, PDF text extraction, or UTF-8 text. */
 export type AttachmentKind = 'image' | 'pdf' | 'text';
+/** How the file is shown to the user (icon, badge, preview). */
+export type AttachmentCategory = 'image' | 'pdf' | 'markdown' | 'code' | 'text';
 
-const EXTENSION_INFO: Record<string, { kind: AttachmentKind; mime: string }> = {
-  png: { kind: 'image', mime: 'image/png' },
-  jpg: { kind: 'image', mime: 'image/jpeg' },
-  jpeg: { kind: 'image', mime: 'image/jpeg' },
-  webp: { kind: 'image', mime: 'image/webp' },
-  pdf: { kind: 'pdf', mime: 'application/pdf' },
-  txt: { kind: 'text', mime: 'text/plain' },
-  md: { kind: 'text', mime: 'text/markdown' },
-  markdown: { kind: 'text', mime: 'text/markdown' },
+const IMAGE_MIMES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
+const MARKDOWN_EXTENSIONS = ['md', 'markdown'];
+const TEXT_EXTENSIONS = ['txt', 'rst', 'csv', 'log'];
+// Mirrors the sidecar's `_ALLOWED_TEXT_EXTENSIONS` and the desktop
+// `LOCAL_ATTACHMENT_EXTENSIONS`.
+const CODE_EXTENSIONS = [
+  'json', 'yaml', 'yml', 'toml', 'xml', 'html', 'css', 'tex', 'py', 'js', 'jsx', 'ts',
+  'tsx', 'java', 'kt', 'c', 'h', 'cpp', 'cc', 'hpp', 'cs', 'go', 'rs', 'rb', 'php',
+  'swift', 'scala', 'sh', 'sql', 'r', 'lua', 'dart', 'vue', 'svelte',
+];
+
+const EXTENSION_CATEGORIES: Record<string, AttachmentCategory> = {
+  ...Object.fromEntries(Object.keys(IMAGE_MIMES).map((ext) => [ext, 'image'])),
+  pdf: 'pdf',
+  ...Object.fromEntries(MARKDOWN_EXTENSIONS.map((ext) => [ext, 'markdown'])),
+  ...Object.fromEntries(TEXT_EXTENSIONS.map((ext) => [ext, 'text'])),
+  ...Object.fromEntries(CODE_EXTENSIONS.map((ext) => [ext, 'code'])),
 };
 
-const MIME_KINDS: Record<string, AttachmentKind> = {
+const MIME_CATEGORIES: Record<string, AttachmentCategory> = {
   'image/png': 'image',
   'image/jpeg': 'image',
   'image/webp': 'image',
   'application/pdf': 'pdf',
+  'text/markdown': 'markdown',
+  'text/plain': 'text',
 };
 
 /** Human-readable list of supported attachment types for error messages. */
-export const SUPPORTED_ATTACHMENTS_HINT = 'PNG, JPEG or WebP images, PDFs, and .txt/.md files';
+export const SUPPORTED_ATTACHMENTS_HINT =
+  'images (PNG, JPEG, WebP), PDFs, Markdown/text, or code files';
 
 const FILE_MANAGER_HEADER_RE = /^x-special\/(?:nautilus|gnome)-(?:clipboard|copied-files)$/i;
 const ABSOLUTE_PATH_RE = /^(?:\/|~[\\/]|[A-Za-z]:[\\/])/;
@@ -44,13 +63,35 @@ export function basenameFromPath(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
-/** Classify a file by its MIME type, falling back to the file extension. */
+/** Display category from the file extension, falling back to the MIME type. */
+export function getAttachmentCategory(name: string, mime = ''): AttachmentCategory | null {
+  return (
+    EXTENSION_CATEGORIES[getFileExtension(name)] ?? MIME_CATEGORIES[mime.toLowerCase()] ?? null
+  );
+}
+
+/** Processing kind; `null` for unsupported files. */
 export function getAttachmentKind(name: string, mime = ''): AttachmentKind | null {
-  return MIME_KINDS[mime.toLowerCase()] ?? EXTENSION_INFO[getFileExtension(name)]?.kind ?? null;
+  const category = getAttachmentCategory(name, mime);
+  if (category === 'image' || category === 'pdf') {
+    return category;
+  }
+  return category ? 'text' : null;
 }
 
 export function getAttachmentMime(name: string): string {
-  return EXTENSION_INFO[getFileExtension(name)]?.mime ?? 'application/octet-stream';
+  const ext = getFileExtension(name);
+  if (IMAGE_MIMES[ext]) {
+    return IMAGE_MIMES[ext];
+  }
+  const category = EXTENSION_CATEGORIES[ext];
+  if (category === 'pdf') {
+    return 'application/pdf';
+  }
+  if (category === 'markdown') {
+    return 'text/markdown';
+  }
+  return category ? 'text/plain' : 'application/octet-stream';
 }
 
 function fileUriToPath(uri: string): string | null {

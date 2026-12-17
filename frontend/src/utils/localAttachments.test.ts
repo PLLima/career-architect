@@ -3,6 +3,7 @@ import {
   basenameFromPath,
   canReadLocalPaths,
   extractLocalFilePaths,
+  getAttachmentCategory,
   getAttachmentKind,
   getAttachmentMime,
   getTransferAttachments,
@@ -45,6 +46,20 @@ describe('attachment classification', () => {
     expect(getAttachmentMime('README.md')).toBe('text/markdown');
     expect(getAttachmentMime('photo.jpg')).toBe('image/jpeg');
     expect(getAttachmentMime('blob')).toBe('application/octet-stream');
+  });
+
+  it('separates Markdown, plain text and code for display while processing them as text', () => {
+    expect(getAttachmentCategory('README.md')).toBe('markdown');
+    expect(getAttachmentCategory('results.csv')).toBe('text');
+    expect(getAttachmentCategory('notes', 'text/plain')).toBe('text');
+    expect(getAttachmentCategory('draft', 'text/markdown')).toBe('markdown');
+    // Browsers label .ts as an MPEG transport stream; the extension wins.
+    expect(getAttachmentCategory('engine.ts', 'video/mp2t')).toBe('code');
+    expect(getAttachmentCategory('config.YAML')).toBe('code');
+    expect(getAttachmentKind('engine.ts', 'video/mp2t')).toBe('text');
+    expect(getAttachmentKind('main.rs')).toBe('text');
+    expect(getAttachmentMime('main.rs')).toBe('text/plain');
+    expect(getAttachmentMime('cv.pdf')).toBe('application/pdf');
   });
 
   it('extracts basenames from POSIX and Windows paths', () => {

@@ -64,9 +64,14 @@ pub fn validate_local_folder_path(raw: &str) -> Result<PathBuf, String> {
 /// sidecar's 10 MiB upload cap).
 pub const MAX_LOCAL_ATTACHMENT_BYTES: u64 = 10 * 1024 * 1024;
 
-/// File extensions Career Intake and the job sidebar accept as attachments.
-pub const LOCAL_ATTACHMENT_EXTENSIONS: &[&str] =
-    &["png", "jpg", "jpeg", "webp", "pdf", "txt", "md", "markdown"];
+/// File extensions Career Intake and the job sidebar accept as attachments: images,
+/// PDFs, and the text/code types the sidecar decodes (`networking_context.py`).
+pub const LOCAL_ATTACHMENT_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "webp", "pdf", "txt", "md", "markdown", "rst", "csv", "log", "json",
+    "yaml", "yml", "toml", "xml", "html", "css", "tex", "py", "js", "jsx", "ts", "tsx", "java",
+    "kt", "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "rb", "php", "swift", "scala", "sh",
+    "sql", "r", "lua", "dart", "vue", "svelte",
+];
 
 fn home_dir() -> Option<PathBuf> {
     std::env::var_os("HOME")
@@ -105,7 +110,7 @@ pub fn validate_local_attachment_path(raw: &str) -> Result<PathBuf, String> {
         .unwrap_or_default();
     if !LOCAL_ATTACHMENT_EXTENSIONS.contains(&extension.as_str()) {
         return Err(format!(
-            "Unsupported attachment type '.{extension}'. Use images, PDFs, or .txt/.md files."
+            "Unsupported attachment type '.{extension}'. Use images, PDFs, text or code files."
         ));
     }
     let resolved = expanded
@@ -372,8 +377,10 @@ mod tests {
         std::fs::write(&notes, b"# Hackathon").unwrap();
         let empty = dir.join("empty.pdf");
         std::fs::write(&empty, b"").unwrap();
-        let script = dir.join("run.sh");
-        std::fs::write(&script, b"echo hi").unwrap();
+        let script = dir.join("setup.exe");
+        std::fs::write(&script, b"MZ").unwrap();
+        let code = dir.join("ranker.py");
+        std::fs::write(&code, b"print(1)").unwrap();
         let big = dir.join("big.png");
         let file = std::fs::File::create(&big).unwrap();
         file.set_len(MAX_LOCAL_ATTACHMENT_BYTES + 1).unwrap();
@@ -386,6 +393,7 @@ mod tests {
         assert!(validate_local_attachment_path("relative/notes.md").is_err());
         assert!(validate_local_attachment_path("/tmp/notes.md\nrm").is_err());
         assert!(validate_local_attachment_path(&script.display().to_string()).is_err());
+        assert!(validate_local_attachment_path(&code.display().to_string()).is_ok());
         assert!(validate_local_attachment_path(&empty.display().to_string()).is_err());
         assert!(validate_local_attachment_path(&big.display().to_string()).is_err());
         assert!(validate_local_attachment_path(&folder.display().to_string()).is_err());

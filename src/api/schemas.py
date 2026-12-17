@@ -264,7 +264,7 @@ class ExtractJdImageResponse(BaseModel):
 
 
 class ExtractFileRequest(BaseModel):
-    """Base64-encoded `.pdf`, `.txt`, or `.md` file for server-side text extraction."""
+    """Base64-encoded PDF, Markdown/text, or source-code file for text extraction."""
 
     filename: str = Field(..., min_length=1, max_length=255)
     content_base64: str = Field(..., min_length=1)

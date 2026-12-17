@@ -1,8 +1,8 @@
 """
 Multimodal Career Intake assistant.
 
-Transforms freeform notes, pasted screenshots/certificates, and uploaded `.pdf`,
-`.txt`, or `.md` files into schema-validated, trilingual (`en`, `fr`, `pt-br`)
+Transforms freeform notes, pasted screenshots/certificates, and uploaded PDF,
+Markdown/text, or source-code files into schema-validated, trilingual (`en`, `fr`, `pt-br`)
 Career Database drafts ready for human review and MongoDB commit.
 """
 

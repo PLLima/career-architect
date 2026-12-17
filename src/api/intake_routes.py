@@ -20,7 +20,7 @@ from src.utils.career_intake import commit_intake_draft, draft_career_intake
 
 
 class IntakeUploadedFile(BaseModel):
-    """Base64-encoded `.pdf`, `.txt`, or `.md` document attached to an intake turn."""
+    """Base64-encoded PDF, Markdown/text, or source-code file attached to an intake turn."""
 
     filename: str = Field(..., min_length=1, max_length=260)
     content_base64: str = Field(..., min_length=1)

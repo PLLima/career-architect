@@ -30,6 +30,15 @@ from src.utils.pdf_compiler import PDFCompiler
 class TestNetworkingContext(unittest.TestCase):
     """Test cases for PDF/text upload extraction, SSRF guards, and networking research."""
 
+    def test_extract_text_from_uploaded_code_and_config_files(self) -> None:
+        """Verify source code and config uploads decode as text and unknown types are rejected."""
+        code = base64.b64encode(b"def rank(xs):\n    return sorted(xs)\n").decode("ascii")
+        self.assertIn("return sorted(xs)", extract_text_from_uploaded_file("ranker.PY", code))
+        config = base64.b64encode(b'{"latencyMs": 40}').decode("ascii")
+        self.assertIn("latencyMs", extract_text_from_uploaded_file("bench.json", config))
+        with self.assertRaisesRegex(ValueError, "source code or config files"):
+            extract_text_from_uploaded_file("setup.exe", code)
+
     def test_extract_text_from_uploaded_pdf_and_markdown_files(self) -> None:
         """Verify `.pdf` (via real pdftotext) and `.md`/`.txt` uploads extract clean UTF-8."""
         md_bytes = b"# Career Fair Notes\nTarget team: Distributed Systems."

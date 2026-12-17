@@ -26,7 +26,20 @@ MAX_EXTRACTED_CHARS = 16_000
 MAX_URL_EXCERPT_CHARS = 2_400
 MAX_EVENT_URLS = 5
 
-_ALLOWED_TEXT_EXTENSIONS: frozenset[str] = frozenset({".txt", ".md"})
+# Plain-text documents and source code decoded as UTF-8. Mirrored by the
+# desktop `read_local_attachment` command and `frontend/src/utils/localAttachments.ts`.
+_ALLOWED_TEXT_EXTENSIONS: frozenset[str] = frozenset(
+    {
+        # Text and Markdown
+        ".txt", ".md", ".markdown", ".rst", ".csv", ".log",
+        # Data, markup and config
+        ".json", ".yaml", ".yml", ".toml", ".xml", ".html", ".css", ".tex",
+        # Source code
+        ".py", ".js", ".jsx", ".ts", ".tsx", ".java", ".kt", ".c", ".h",
+        ".cpp", ".cc", ".hpp", ".cs", ".go", ".rs", ".rb", ".php", ".swift",
+        ".scala", ".sh", ".sql", ".r", ".lua", ".dart", ".vue", ".svelte",
+    }
+)
 _ALLOWED_PDF_EXTENSIONS: frozenset[str] = frozenset({".pdf"})
 _BLOCKED_HOST_SUFFIXES: tuple[str, ...] = (".local", ".internal", ".localhost")
 _USER_AGENT = (
@@ -123,8 +136,8 @@ def _extract_pdf_bytes_text(raw_bytes: bytes) -> str:
 
 def extract_text_from_uploaded_file(filename: str, content_base64: str) -> str:
     """
-    Decode and extract clean UTF-8 text from an uploaded `.pdf`, `.txt`, or `.md`
-    file provided as base64 or a data URL.
+    Decode and extract clean UTF-8 text from an uploaded PDF, Markdown/text, or
+    source-code file provided as base64 or a data URL.
     """
     safe_name = os.path.basename((filename or "").strip())
     if not safe_name:
@@ -135,7 +148,8 @@ def extract_text_from_uploaded_file(filename: str, content_base64: str) -> str:
     if ext_lower not in (_ALLOWED_TEXT_EXTENSIONS | _ALLOWED_PDF_EXTENSIONS):
         raise ValueError(
             f"Unsupported document type '{ext_lower or 'unknown'}'. "
-            "Supported file types: .pdf, .txt, .md."
+            "Supported file types: PDF, Markdown/text (.md, .txt, .csv), "
+            "and source code or config files (.py, .ts, .json, ...)."
         )
 
     payload = (content_base64 or "").strip()

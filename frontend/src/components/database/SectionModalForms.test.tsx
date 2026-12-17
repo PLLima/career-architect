@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProfileLocale, ProfileSectionName } from '../../api/profileTypes';
 import { ReferenceLocaleContext } from './referenceLocaleContext';
@@ -53,5 +53,41 @@ describe('SectionFormFields layout', () => {
     const checkboxLabel = screen.getByLabelText(/Show on website/i).closest('label');
     expect(checkboxLabel).toHaveClass('h-8', 'sm:mt-6');
     expect(checkboxLabel?.closest('.grid')).toHaveClass('items-start');
+  });
+
+  it('shows the formatting hint and language pills on bullet editors', () => {
+    renderForm('education', {
+      institution: { en: 'Polytechnique' },
+      highlights: { en: ['Top 5%'], fr: ['', ' '] },
+      detailedDescription: {},
+      metadata: {},
+    });
+    const header = screen.getByText('Highlights').parentElement as HTMLElement;
+    const hint = within(header).getByText('*bold* • **italic**');
+    expect(hint).toHaveAttribute('title', expect.stringMatching(/highlight text to format/));
+    expect(within(header).getByTitle('EN: filled')).toHaveAttribute('data-filled', 'true');
+    expect(within(header).getByTitle('FR: empty')).toHaveAttribute('data-filled', 'false');
+    expect(within(header).getByTitle('PT-BR: empty')).toBeInTheDocument();
+    // Hint and pills sit between the title and the Add bullet button.
+    const addButton = within(header).getByRole('button', { name: /Add bullet/i });
+    expect(hint.compareDocumentPosition(addButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const coursework = screen.getByText('Detailed Coursework & Projects').parentElement as HTMLElement;
+    expect(within(coursework).getByTitle('EN: empty')).toBeInTheDocument();
+  });
+
+  it('keeps website-only copy inside the Portfolio Website panel', () => {
+    const { onSetField } = renderForm('education', {
+      briefDescription: { fr: 'Ingénieur' },
+      metadata: { showOnWebsite: true },
+    });
+    expect(screen.queryByLabelText(/Brief Website Description/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Portfolio Website (pllima.com)' }));
+    const panel = screen.getByTestId('modal-website-metadata');
+    expect(within(panel).getByLabelText(/Show on website/)).toBeChecked();
+    const brief = within(panel).getByRole('textbox', { name: /Brief Website Description \(FR\)/ });
+    expect(brief).toHaveTextContent('Ingénieur');
+    expect(onSetField).not.toHaveBeenCalled();
   });
 });

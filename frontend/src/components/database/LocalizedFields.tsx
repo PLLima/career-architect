@@ -63,6 +63,45 @@ export function LocaleToggleGroup({
   );
 }
 
+const FORMATTING_HINT_TITLE = 'Type *bold* or **italic**, or highlight text to format';
+
+/** Reminder of the rich-text notation, with the full explanation as a tooltip. */
+function FormattingHint() {
+  return (
+    <span
+      title={FORMATTING_HINT_TITLE}
+      className="mr-0.5 hidden cursor-help select-none font-mono text-[9px] text-text-muted sm:inline"
+    >
+      *bold* • **italic**
+    </span>
+  );
+}
+
+/** One pill per language, green once that language has content. */
+function LocaleFillPills({ isFilled }: { isFilled: (locale: ProfileLocale) => boolean }) {
+  return (
+    <>
+      {PROFILE_LOCALES.map((loc) => {
+        const filled = isFilled(loc);
+        return (
+          <span
+            key={loc}
+            title={`${LOCALE_LABELS[loc]}: ${filled ? 'filled' : 'empty'}`}
+            data-filled={filled}
+            className={`cursor-default select-none rounded px-1 py-0.5 font-mono text-[9px] leading-none ${
+              filled
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : 'bg-surface-elevated text-text-muted'
+            }`}
+          >
+            {LOCALE_LABELS[loc]}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 const REFERENCE_CLASS =
   'cursor-text select-text whitespace-pre-line rounded-md border border-border-subtle/70 bg-surface-elevated/60 px-2.5 py-1.5 text-[11px] leading-relaxed text-text-muted';
 
@@ -145,29 +184,8 @@ export function LocalizedStringInput({
           </span>
         </label>
         <div className="flex items-center gap-1">
-          {richText && !disabled && (
-            <span
-              title="Type *bold* or **italic**, or highlight text to format"
-              className="mr-0.5 hidden cursor-default select-none font-mono text-[9px] text-text-muted sm:inline"
-            >
-              *bold* • **italic**
-            </span>
-          )}
-          {PROFILE_LOCALES.map((loc) => {
-            const filled = Boolean(value[loc]?.trim());
-            return (
-              <span
-                key={loc}
-                className={`cursor-default select-none rounded px-1 py-0.2 font-mono text-[9px] ${
-                  filled
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-surface-elevated text-text-muted'
-                }`}
-              >
-                {LOCALE_LABELS[loc]}
-              </span>
-            );
-          })}
+          {richText && !disabled && <FormattingHint />}
+          <LocaleFillPills isFilled={(loc) => hasText(value[loc])} />
         </div>
       </div>
       {richText ? (
@@ -268,14 +286,18 @@ export function LocalizedArrayEditor({
             ({LOCALE_LABELS[activeLocale]} • {bullets.length})
           </span>
         </span>
-        <button
-          type="button"
-          onClick={addBullet}
-          className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-primary transition hover:border-accent hover:text-accent"
-        >
-          <Plus className="h-3 w-3" />
-          Add bullet
-        </button>
+        <div className="flex items-center gap-1">
+          <FormattingHint />
+          <LocaleFillPills isFilled={(loc) => hasBullets(value[loc])} />
+          <button
+            type="button"
+            onClick={addBullet}
+            className="ml-1 inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-primary transition hover:border-accent hover:text-accent"
+          >
+            <Plus className="h-3 w-3" />
+            Add bullet
+          </button>
+        </div>
       </div>
       {bullets.length === 0 ? (
         <p className="cursor-text select-text rounded-lg border border-dashed border-border-subtle px-2.5 py-2 text-[11px] text-text-muted">

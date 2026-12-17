@@ -338,14 +338,6 @@ export function SectionFormFields({
             richText
             onChange={(v) => onSetField('resumeDescription', v)}
           />
-          <LocalizedStringInput
-            label="Brief Website Description"
-            value={asLocalizedStr(draft.briefDescription)}
-            activeLocale={activeLocale}
-            multiline
-            richText
-            onChange={(v) => onSetField('briefDescription', v)}
-          />
           <LocalizedArrayEditor
             label="Highlights"
             value={asLocalizedArr(draft.highlights)}
@@ -362,6 +354,14 @@ export function SectionFormFields({
             <ShowOnWebsiteCheckbox
               checked={Boolean(metadata.showOnWebsite)}
               onChange={(v) => onSetNested('metadata', 'showOnWebsite', v)}
+            />
+            <LocalizedStringInput
+              label="Brief Website Description"
+              value={asLocalizedStr(draft.briefDescription)}
+              activeLocale={activeLocale}
+              multiline
+              richText
+              onChange={(v) => onSetField('briefDescription', v)}
             />
           </WebsiteMetadataSection>
         </>

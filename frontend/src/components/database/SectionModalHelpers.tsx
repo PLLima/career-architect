@@ -344,6 +344,10 @@ export function LanguageModalFields({
   );
 }
 
+/**
+ * Collapsible panel for everything that only affects the portfolio website:
+ * visibility, ordering and website-only copy such as a brief description.
+ */
 export function WebsiteMetadataSection({
   children,
 }: {
@@ -364,7 +368,7 @@ export function WebsiteMetadataSection({
       >
         <span className="inline-flex items-center gap-1.5">
           <Globe className="h-3.5 w-3.5 text-text-muted" />
-          Website &amp; Display Metadata (pllima.com)
+          Portfolio Website (pllima.com)
         </span>
         {open ? (
           <ChevronDown className="h-3.5 w-3.5 text-text-muted" />

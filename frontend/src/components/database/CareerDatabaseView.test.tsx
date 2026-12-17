@@ -462,7 +462,7 @@ describe('CareerDatabaseView', () => {
     });
     expect(createSpy).toHaveBeenCalledWith('skills', expect.any(Object));
     await user.click(
-      screen.getByRole('button', { name: /Website & Display Metadata/i }),
+      screen.getByRole('button', { name: /Portfolio Website/i }),
     );
     await user.click(screen.getByRole('button', { name: /Save Changes/i }));
     await screen.findByText(/Updated entry in experiences/i);

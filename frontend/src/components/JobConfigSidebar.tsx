@@ -11,6 +11,7 @@ import { useRef } from 'react';
 import type { LanguageCode } from '../api/types';
 import { type AttachmentList, toAttachmentChip } from '../hooks/useAttachmentList';
 import { useFileDropTarget } from '../hooks/useFileDropTarget';
+import { submitShortcutLabel, useTextHistory } from '../hooks/useTextHistory';
 import { extractLocalImagePathsFromText } from '../utils/fileEncoding';
 import {
   ALL_BASELINE_LANGUAGES,
@@ -128,6 +129,15 @@ export function JobConfigSidebar({
     (missingFields.length === 0 || fieldsFromScreenshots) &&
     !attaching &&
     !isProcessingAttachments;
+  const jdInput = useTextHistory<HTMLTextAreaElement>({
+    value: form.jobDescription,
+    onChange: (jobDescription) => onChange({ jobDescription }),
+    onSubmit: () => {
+      if (canGenerate && !isBusy) {
+        onRunFullPipeline();
+      }
+    },
+  });
   const resumeLocked = form.includeResume && !form.includeCoverLetter;
   const coverLetterLocked = form.includeCoverLetter && !form.includeResume;
 
@@ -569,8 +579,7 @@ export function JobConfigSidebar({
                 aria-labelledby="jd-textarea-label"
                 rows={8}
                 disabled={isBusy}
-                value={form.jobDescription}
-                onChange={(e) => onChange({ jobDescription: e.target.value })}
+                {...jdInput}
                 onPaste={handleJdPaste}
                 placeholder={
                   networking
@@ -649,6 +658,7 @@ export function JobConfigSidebar({
               type="button"
               disabled={!canGenerate}
               onClick={onRunFullPipeline}
+              title={`${getGenerateButtonLabel(form)} (${submitShortcutLabel()})`}
               className="flex w-full cursor-pointer select-none items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
             >
               <Sparkles className="h-3.5 w-3.5" />

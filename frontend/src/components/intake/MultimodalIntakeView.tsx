@@ -47,6 +47,7 @@ import { AttachmentChips } from '../AttachmentChips';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
 import { SelectMenu } from '../ui/SelectMenu';
 import { useFileDropTarget } from '../../hooks/useFileDropTarget';
+import { submitShortcutLabel, useTextHistory } from '../../hooks/useTextHistory';
 import { toAttachmentChip, useAttachmentList } from '../../hooks/useAttachmentList';
 import {
   type BaselineRebuildRecommendation,
@@ -279,6 +280,18 @@ export function MultimodalIntakeView({
       setDrafting(false);
     }
   };
+
+  const canDraft =
+    !drafting && !attaching && (notes.trim() !== '' || attachments.some((item) => item.file));
+  const notesInput = useTextHistory<HTMLTextAreaElement>({
+    value: notes,
+    onChange: setNotes,
+    onSubmit: () => {
+      if (canDraft) {
+        void executeDraft();
+      }
+    },
+  });
 
   const updateDraftItem = (nextItem: Record<string, unknown>) => {
     setDraftItem(nextItem);
@@ -535,8 +548,7 @@ export function MultimodalIntakeView({
               ref={notesRef}
               id="intake-notes-input"
               rows={5}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              {...notesInput}
               onPaste={handlePaste}
               placeholder="Example: Just won 2nd place at the Paris Quant Hackathon (2026-05) with a C++ and Python order-book simulator achieving 120k ticks/sec... (Paste screenshots with Ctrl+V or drop PDFs/certificates here)"
               className="w-full resize-y rounded-xl border border-border-subtle bg-surface-base px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
@@ -579,12 +591,12 @@ export function MultimodalIntakeView({
 
               <button
                 type="button"
-                disabled={
-                  drafting ||
-                  attaching ||
-                  (!notes.trim() && !attachments.some((item) => item.file))
+                disabled={!canDraft}
+                title={
+                  attaching
+                    ? 'Waiting for attachments to finish attaching…'
+                    : `Draft Entry (${submitShortcutLabel()})`
                 }
-                title={attaching ? 'Waiting for attachments to finish attaching…' : undefined}
                 onClick={() => void executeDraft()}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >

@@ -445,16 +445,33 @@ describe('Studio UI Components', () => {
             suggested_default: '',
             multiline: true,
           },
+          {
+            id: 'team',
+            label: 'Team',
+            question: 'Which team?',
+            placeholder: 'e.g. Quant',
+            suggested_default: '',
+            multiline: false,
+          },
         ]}
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Connection'), {
-      target: { value: 'Met recruiter at booth' },
-    });
+    const connection = screen.getByLabelText('Connection');
+    fireEvent.change(connection, { target: { value: 'Met recruiter at booth' } });
     fireEvent.click(screen.getByRole('button', { name: /Apply & Generate/i }));
     expect(onConfirm).toHaveBeenCalledWith(
       '[Candidate Clarifications]\n- Connection: Met recruiter at booth',
+    );
+    // Ctrl+Z / Ctrl+Y and Ctrl+Enter work in the answer boxes too.
+    fireEvent.change(connection, { target: { value: 'Met recruiter at booth B12' } });
+    fireEvent.keyDown(connection, { key: 'z', ctrlKey: true });
+    expect(connection).toHaveValue('Met recruiter at booth');
+    fireEvent.keyDown(connection, { key: 'y', ctrlKey: true });
+    fireEvent.change(screen.getByLabelText('Team'), { target: { value: 'Quant' } });
+    fireEvent.keyDown(screen.getByLabelText('Team'), { key: 'Enter', ctrlKey: true });
+    expect(onConfirm).toHaveBeenLastCalledWith(
+      '[Candidate Clarifications]\n- Connection: Met recruiter at booth B12\n- Team: Quant',
     );
     fireEvent.click(screen.getByRole('button', { name: /Skip & Generate/i }));
     expect(onSkip).toHaveBeenCalledTimes(1);
@@ -592,6 +609,13 @@ describe('Studio UI Components', () => {
     expect(onChange).toHaveBeenCalledWith({
       jobDescription: 'C++ RTOS role.\n\nhttps://acme.example/jobs/42',
     });
+    // Ctrl+Enter generates from the context box.
+    expect(screen.getByRole('button', { name: 'Generate Resume' })).toHaveAttribute(
+      'title',
+      'Generate Resume (Ctrl+Enter)',
+    );
+    fireEvent.keyDown(jdTextarea, { key: 'Enter', ctrlKey: true });
+    expect(onRun).toHaveBeenCalledTimes(1);
     onChange.mockClear();
     fireEvent.drop(aside, { dataTransfer: { types: ['text/uri-list'], files: [], getData: () => ' ' } });
     expect(onChange).not.toHaveBeenCalled();
@@ -701,6 +725,12 @@ describe('Studio UI Components', () => {
     expect(screen.getByTestId('missing-fields-hint')).toHaveTextContent(
       'Fill required fields: Job Description & Context.',
     );
+    // Ctrl+Enter does nothing while Generate is unavailable.
+    fireEvent.keyDown(screen.getByLabelText(/Job Description & Context/i), {
+      key: 'Enter',
+      ctrlKey: true,
+    });
+    expect(onRun).not.toHaveBeenCalled();
 
     // An attached PDF stands in for the job description.
     fireEvent.drop(aside, {

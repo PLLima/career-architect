@@ -743,6 +743,20 @@ describe('MultimodalIntakeView', () => {
     expect(screen.queryByTestId('intake-commit-banner')).not.toBeInTheDocument();
   });
 
+  it('drafts with Ctrl+Enter only when there is something to draft', async () => {
+    const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
+    renderIntake({ draftCareerIntake });
+    const notes = screen.getByLabelText(/Career Update Notes/i);
+    expect(notes).toHaveAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+    fireEvent.keyDown(notes, { key: 'Enter', ctrlKey: true });
+    expect(draftCareerIntake).not.toHaveBeenCalled();
+
+    fireEvent.change(notes, { target: { value: 'Won Paris hackathon.' } });
+    fireEvent.keyDown(notes, { key: 'Enter', metaKey: true });
+    await waitFor(() => expect(screen.getByTestId('intake-draft-review')).toBeInTheDocument());
+    expect(draftCareerIntake).toHaveBeenCalledTimes(1);
+  });
+
   it('asks STAR follow-up questions and adds them to the notes for a richer redraft', async () => {
     const draftCareerIntake = vi
       .fn()
@@ -770,8 +784,18 @@ describe('MultimodalIntakeView', () => {
     await waitFor(() => expect(notes).toHaveFocus());
     expect(notes.value.slice(0, notes.selectionStart)).toMatch(/before\?\nA: $/);
 
-    // Drafting again with the answers clears the questions once complete.
-    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    // The inserted template is one undo step; redo brings it back.
+    fireEvent.keyDown(notes, { key: 'z', ctrlKey: true });
+    expect(notes).toHaveValue('Built an order-book simulator.');
+    fireEvent.keyDown(notes, { key: 'z', ctrlKey: true, shiftKey: true });
+    expect(notes.value).toContain('Follow-up details:');
+
+    // Drafting again (Ctrl+Enter) with the answers clears the questions once complete.
+    expect(screen.getByRole('button', { name: /Draft Entry/i })).toHaveAttribute(
+      'title',
+      'Draft Entry (Ctrl+Enter)',
+    );
+    fireEvent.keyDown(notes, { key: 'Enter', ctrlKey: true });
     await waitFor(() =>
       expect(screen.queryByTestId('intake-star-gaps')).not.toBeInTheDocument(),
     );

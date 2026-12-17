@@ -1,6 +1,7 @@
 import { HelpCircle, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ClarificationQuestion } from '../api/types';
+import { submitShortcutLabel, useTextHistory } from '../hooks/useTextHistory';
 import { formatClarificationBlock } from '../utils/clarification';
 
 interface ClarificationDialogProps {
@@ -19,6 +20,41 @@ function buildInitialAnswers(
     initial[q.id] = q.suggested_default || '';
   }
   return initial;
+}
+
+const ANSWER_FIELD_CLASS =
+  'w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none';
+
+/** One answer box, with undo/redo and Ctrl/Cmd+Enter to apply. */
+function ClarificationAnswer({
+  question,
+  labelId,
+  value,
+  onChange,
+  onSubmit,
+}: {
+  question: ClarificationQuestion;
+  labelId: string;
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+}) {
+  const bindings = useTextHistory({ value, onChange, onSubmit });
+  const common = {
+    id: `clarify-${question.id}`,
+    'aria-labelledby': labelId,
+    placeholder: question.placeholder,
+    ...bindings,
+  };
+  return question.multiline ? (
+    <textarea
+      rows={3}
+      {...common}
+      className={`${ANSWER_FIELD_CLASS} resize-y p-2.5 font-sans`}
+    />
+  ) : (
+    <input type="text" {...common} className={`${ANSWER_FIELD_CLASS} px-3 py-2`} />
+  );
 }
 
 export function ClarificationDialog({
@@ -42,9 +78,10 @@ export function ClarificationDialog({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onCancel]);
 
+  const confirm = () => onConfirm(formatClarificationBlock(questions, answers));
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    onConfirm(formatClarificationBlock(questions, answers));
+    confirm();
   };
 
   return (
@@ -90,7 +127,6 @@ export function ClarificationDialog({
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {questions.map((q) => {
-              const inputId = `clarify-${q.id}`;
               const labelId = `clarify-label-${q.id}`;
               return (
                 <div key={q.id} className="space-y-1.5">
@@ -103,37 +139,13 @@ export function ClarificationDialog({
                   <p className="cursor-text select-text text-xs leading-relaxed text-text-secondary">
                     {q.question}
                   </p>
-                  {q.multiline ? (
-                    <textarea
-                      id={inputId}
-                      aria-labelledby={labelId}
-                      rows={3}
-                      value={answers[q.id] ?? ''}
-                      onChange={(e) =>
-                        setAnswers((prev) => ({
-                          ...prev,
-                          [q.id]: e.target.value,
-                        }))
-                      }
-                      placeholder={q.placeholder}
-                      className="w-full cursor-text resize-y rounded-lg border border-border-subtle bg-surface-elevated p-2.5 font-sans text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-                    />
-                  ) : (
-                    <input
-                      id={inputId}
-                      aria-labelledby={labelId}
-                      type="text"
-                      value={answers[q.id] ?? ''}
-                      onChange={(e) =>
-                        setAnswers((prev) => ({
-                          ...prev,
-                          [q.id]: e.target.value,
-                        }))
-                      }
-                      placeholder={q.placeholder}
-                      className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-                    />
-                  )}
+                  <ClarificationAnswer
+                    question={q}
+                    labelId={labelId}
+                    value={answers[q.id] ?? ''}
+                    onChange={(value) => setAnswers((prev) => ({ ...prev, [q.id]: value }))}
+                    onSubmit={confirm}
+                  />
                 </div>
               );
             })}
@@ -149,6 +161,7 @@ export function ClarificationDialog({
             </button>
             <button
               type="submit"
+              title={`Apply & ${actionLabel} (${submitShortcutLabel()})`}
               className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
             >
               <Sparkles className="h-3.5 w-3.5" />

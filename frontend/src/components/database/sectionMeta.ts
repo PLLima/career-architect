@@ -17,7 +17,13 @@ import {
 } from '../../utils/careerRichText';
 
 /** Career Database views: Profile Core, media, each section, documents and external profiles. */
-export type DatabaseNavKey = 'core' | 'media' | ProfileSectionName | 'documents' | 'github';
+export type DatabaseNavKey =
+  | 'core'
+  | 'media'
+  | ProfileSectionName
+  | 'documents'
+  | 'github'
+  | 'linkedin';
 
 export interface SectionConfig {
   key: ProfileSectionName;

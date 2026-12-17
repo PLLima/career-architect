@@ -1,6 +1,7 @@
 import {
   Archive,
   ArrowRight,
+  BriefcaseBusiness,
   Database,
   FolderGit2,
   Image as ImageIcon,
@@ -57,6 +58,7 @@ import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import { WebsiteSlotDialog } from './WebsiteSlotDialog';
 import { GitHubSyncView } from '../sync/GitHubSyncView';
+import { LinkedInExportView } from '../sync/LinkedInExportView';
 import { DuplicateEntryDialog } from './DuplicateEntryDialog';
 import { lookupSimilarEntries, mergeEntries } from '../../utils/similarEntries';
 import {
@@ -644,6 +646,24 @@ export function CareerDatabaseView({
                 GitHub
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav('linkedin');
+                setConfirmDeleteId(null);
+              }}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                activeNav === 'linkedin'
+                  ? 'bg-accent text-white'
+                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <BriefcaseBusiness className="h-3.5 w-3.5" />
+                LinkedIn
+              </span>
+            </button>
           </nav>
 
           <div className="space-y-1.5 border-t border-border-subtle p-2.5">
@@ -843,6 +863,8 @@ export function CareerDatabaseView({
               />
             ) : activeNav === 'github' ? (
               <GitHubSyncView api={api} profile={profile} />
+            ) : activeNav === 'linkedin' ? (
+              <LinkedInExportView profile={profile} />
             ) : activeNav === 'documents' ? (
               <ArchivedDocumentsView
                 resumes={archivedResumes}

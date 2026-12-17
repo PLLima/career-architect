@@ -388,7 +388,7 @@ function setupDatabaseMockApi(
 }
 
 describe('CareerDatabaseView', () => {
-  it('opens the GitHub export from the External Profiles group', async () => {
+  it('opens the GitHub and LinkedIn exports from the External Profiles group', async () => {
     const { api } = setupDatabaseMockApi();
     const statusSpy = vi
       .spyOn(api, 'fetchGitHubStatus')
@@ -401,6 +401,10 @@ describe('CareerDatabaseView', () => {
     expect(await screen.findByText(/No GitHub account is set/)).toBeInTheDocument();
     expect(statusSpy).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'GitHub' })).toHaveClass('bg-accent');
+
+    fireEvent.click(screen.getByRole('button', { name: 'LinkedIn' }));
+    expect(await screen.findByTestId('linkedin-export-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('github-sync-view')).not.toBeInTheDocument();
   });
 
   it('locks Profile Core by default, renders rich text & skill colors, and links new skills from Experiences', async () => {

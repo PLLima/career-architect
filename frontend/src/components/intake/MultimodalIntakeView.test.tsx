@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   IntakeCommitResponse,
@@ -11,6 +11,7 @@ import type {
 import type { HealthResponse } from '../../api/types';
 import { MultimodalIntakeView } from './MultimodalIntakeView';
 import { chooseOption } from '../../test/selectMenu';
+import { FileDropLayer } from '../ui/FileDropLayer';
 
 const BASE_PROFILE: ProfessionalProfile = {
   _id: 'prof-1',
@@ -121,6 +122,10 @@ const SAMPLE_HEALTH: HealthResponse = {
   gemini_free_model: 'gemini-3.5-flash-lite',
 };
 
+function IntakeDropLayer({ children }: { children: ReactNode }) {
+  return <FileDropLayer activeTarget="intake">{children}</FileDropLayer>;
+}
+
 function renderIntake(
   apiOverrides: Partial<Record<keyof StudioApiClient, unknown>>,
   props: Partial<ComponentProps<typeof MultimodalIntakeView>> = {},
@@ -141,6 +146,7 @@ function renderIntake(
       {...handlers}
       {...props}
     />,
+    { wrapper: IntakeDropLayer },
   );
   return { ...utils, ...handlers };
 }
@@ -468,8 +474,13 @@ describe('MultimodalIntakeView', () => {
       expect(screen.getByText(/Could not read 'missing.pdf': File not found/)).toBeInTheDocument();
 
       // Dropping a file path from a file manager (text/uri-list only).
+      fireEvent.dragEnter(textarea, { dataTransfer: { types: ['text/uri-list'] } });
+      expect(screen.getByTestId('file-drop-overlay')).toHaveTextContent(
+        /Drop files here.*attached to your notes/,
+      );
       fireEvent.drop(textarea, {
         dataTransfer: {
+          types: ['text/uri-list'],
           files: [],
           items: [],
           getData: (type: string) => (type === 'text/uri-list' ? 'file:///tmp/cert.png' : ''),
@@ -483,8 +494,25 @@ describe('MultimodalIntakeView', () => {
       });
       expect(textPaste).toBe(true);
 
+      expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
+
+      // A dropped web link is not a file: it is added to the notes as text.
+      fireEvent.change(textarea, { target: { value: 'Award page:' } });
+      fireEvent.drop(textarea, {
+        dataTransfer: {
+          types: ['text/uri-list', 'text/plain'],
+          files: [],
+          items: [],
+          getData: (type: string) => (type === 'text/plain' ? 'https://example.com/award' : ''),
+        },
+      });
+      expect(textarea).toHaveValue('Award page:\nhttps://example.com/award');
+
       // An empty drop does nothing.
-      fireEvent.drop(textarea, { dataTransfer: { files: [], items: [], getData: () => '' } });
+      fireEvent.drop(textarea, {
+        dataTransfer: { types: ['Files'], files: [], items: [], getData: () => '' },
+      });
+      expect(textarea).toHaveValue('Award page:\nhttps://example.com/award');
       expect(invoke).toHaveBeenCalledTimes(3);
     } finally {
       delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;

@@ -6,10 +6,9 @@ import {
   Loader2,
   Sparkles,
   Square,
-  Upload,
   Users,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { LanguageCode } from '../api/types';
 import {
   type ImportRetryReporter,
@@ -32,6 +31,7 @@ import {
 } from '../utils/formValidation';
 import { AttachmentChips } from './AttachmentChips';
 import { SelectMenu } from './ui/SelectMenu';
+import { useFileDropTarget } from '../hooks/useFileDropTarget';
 
 interface JobConfigSidebarProps {
   form: StudioFormState;
@@ -120,7 +120,6 @@ export function JobConfigSidebar({
   onCancel,
 }: JobConfigSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const importQueue = useContextImportQueue({
     importImages: onImportImages,
     importPdfFile: onImportPdfFile,
@@ -227,57 +226,29 @@ export function JobConfigSidebar({
     }
   };
 
-  const handleDragOver = (event: React.DragEvent<HTMLElement>) => {
-    if (isBaseline || isBusy) {
-      return;
-    }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-    if (!isDraggingFiles) {
-      setIsDraggingFiles(true);
-    }
-  };
-
-  const handleDragLeave = (event: React.DragEvent<HTMLElement>) => {
-    if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      return;
-    }
-    setIsDraggingFiles(false);
-  };
-
-  const handleDrop = (event: React.DragEvent<HTMLElement>) => {
-    if (isBaseline || isBusy) {
-      return;
-    }
-    event.preventDefault();
-    setIsDraggingFiles(false);
-    routeTransfer(event.dataTransfer);
-  };
+  useFileDropTarget(
+    'studio',
+    isBaseline
+      ? { hint: 'Switch to Job Application to attach job postings or brochures.' }
+      : isBusy
+        ? { hint: 'Wait for the current generation to finish.' }
+        : {
+            hint: 'Job postings, brochures and company pages are added to the job context.',
+            onDrop: (data) => {
+              if (!routeTransfer(data)) {
+                const text = data.getData('text/plain').trim();
+                if (text) {
+                  onAppendContext(text);
+                }
+              }
+            },
+          },
+  );
 
   return (
     <aside
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      className={`relative min-h-0 w-full shrink-0 flex-col bg-surface-panel lg:w-[340px] lg:border-r lg:border-border-subtle xl:w-[370px] ${
-        isDraggingFiles ? 'cursor-copy' : ''
-      } ${className}`}
+      className={`relative min-h-0 w-full shrink-0 flex-col bg-surface-panel lg:w-[340px] lg:border-r lg:border-border-subtle xl:w-[370px] ${className}`}
     >
-      {isDraggingFiles && !isBaseline && (
-        <div
-          data-testid="sidebar-drop-overlay"
-          className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accent bg-surface-panel/95 p-6 text-center backdrop-blur-xs"
-        >
-          <Upload className="h-7 w-7 text-accent" />
-          <p className="text-xs font-semibold text-text-primary">
-            Drop files or screenshots here
-          </p>
-          <p className="text-[11px] text-text-muted">
-            Job postings, event brochures, company pages (.pdf, .png, .jpg, .webp, .txt, .md)
-          </p>
-        </div>
-      )}
-
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div className="space-y-1.5">
           <span className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted">

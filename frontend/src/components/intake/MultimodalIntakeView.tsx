@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import {
   type ClipboardEvent,
-  type DragEvent,
   useMemo,
   useRef,
   useState,
@@ -49,6 +48,7 @@ import {
 import { AttachmentChips, type AttachmentStatus } from '../AttachmentChips';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
 import { SelectMenu } from '../ui/SelectMenu';
+import { useFileDropTarget } from '../../hooks/useFileDropTarget';
 import {
   type BaselineRebuildRecommendation,
   type BaselineRebuildStrategy,
@@ -269,13 +269,25 @@ export function MultimodalIntakeView({
     void attachTransfer(files, paths);
   };
 
-  const handleDrop = (event: DragEvent<HTMLElement>) => {
-    event.preventDefault();
-    const { files, paths } = getTransferAttachments(event.dataTransfer);
-    if (files.length > 0 || paths.length > 0) {
-      void attachTransfer(files, paths);
-    }
-  };
+  useFileDropTarget(
+    'intake',
+    drafting || committing
+      ? { hint: 'Wait for the current draft to finish.' }
+      : {
+          hint: 'Screenshots, certificates and documents are attached to your notes.',
+          onDrop: (data) => {
+            const { files, paths } = getTransferAttachments(data);
+            if (files.length > 0 || paths.length > 0) {
+              void attachTransfer(files, paths);
+              return;
+            }
+            const text = data.getData('text/plain').trim();
+            if (text) {
+              setNotes((prev) => (prev.trim() ? `${prev.trimEnd()}\n${text}` : text));
+            }
+          },
+        },
+  );
 
   const executeDraft = async (override?: {
     provider?: LLMProvider;
@@ -551,8 +563,6 @@ export function MultimodalIntakeView({
           )}
 
           <section
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={handleDrop}
             className="rounded-2xl border border-border-subtle bg-surface-panel p-5 shadow-xs"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

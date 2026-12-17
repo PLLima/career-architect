@@ -33,6 +33,7 @@ import {
 } from './components/StrategyBanner';
 import { type AppView, StudioHeader } from './components/StudioHeader';
 import { WorkspaceBanners } from './components/WorkspaceBanners';
+import { FileDropLayer } from './components/ui/FileDropLayer';
 import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import type { ImportRetryReporter } from './hooks/useContextImportQueue';
@@ -1712,297 +1713,303 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   );
 
   return (
-    <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-surface-base text-text-primary">
-      <StudioHeader
-        health={health}
-        healthError={healthError}
-        checkingHealth={checkingHealth}
-        provider={provider}
-        onProviderChange={handleStudioProviderChange}
-        providerDisabled={isBusy || isImportingImages}
-        showProviderSwitcher={AI_ENABLED_VIEWS.has(activeView)}
-        onRefreshHealth={() => void loadHealth()}
-        activeView={activeView}
-        onViewChange={setActiveView}
-      />
-
-      {activeView === 'home' && (
-        <MainMenuHome
-          profile={profileSummary}
-          counts={profileCounts}
-          studioBusy={isBusy || isImportingImages}
-          onOpenStudio={() => setActiveView('studio')}
-          onOpenDatabase={handleOpenDatabase}
-          onOpenIntake={() => setActiveView('intake')}
-        />
-      )}
-
-      {activeView === 'database' && (
-        <CareerDatabaseView
-          api={api}
-          initialSection={databaseSection}
-          githubDeployConfigured={Boolean(health?.github_deploy_configured)}
-          onOpenStudio={() => setActiveView('studio')}
-          onRequestBaselineRebuild={handleRequestBaselineRebuild}
-          onProfileSynced={handleProfileSynced}
-        />
-      )}
-
-      {/*
-        Career Intake stays mounted (hidden) like the Studio, so drafted notes,
-        queued attachments, in-flight drafts and reviews survive switching to
-        the Studio, Career Database or Main Menu and back.
-      */}
-      <div
-        data-testid="intake-view-container"
-        hidden={activeView !== 'intake'}
-        className={
-          activeView === 'intake'
-            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
-            : 'hidden'
-        }
-      >
-        <MultimodalIntakeView
-          api={api}
-          profile={profileSummary}
-          provider={provider}
+    <FileDropLayer
+      activeTarget={
+        activeView === 'studio' || activeView === 'intake' ? activeView : null
+      }
+    >
+      <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-surface-base text-text-primary">
+        <StudioHeader
           health={health}
+          healthError={healthError}
+          checkingHealth={checkingHealth}
+          provider={provider}
           onProviderChange={handleStudioProviderChange}
-          onProfileSynced={handleProfileSynced}
-          onRequestBaselineRebuild={handleRequestBaselineRebuild}
-          onOpenDatabase={handleOpenDatabase}
-        />
-      </div>
-
-      <div
-        className={
-          activeView === 'studio'
-            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
-            : 'hidden'
-        }
-      >
-      <div
-        role="tablist"
-        aria-label="Compact window pane switcher"
-        className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-border-subtle bg-surface-panel p-2 lg:hidden"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={compactPane === 'config'}
-          onClick={() => setCompactPane('config')}
-          className={`inline-flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-            compactPane === 'config'
-              ? 'bg-accent text-white shadow-sm'
-              : 'bg-surface-elevated text-text-secondary hover:text-text-primary'
-          }`}
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          Configure
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={compactPane === 'workspace'}
-          onClick={() => setCompactPane('workspace')}
-          className={`inline-flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-            compactPane === 'workspace'
-              ? 'bg-accent text-white shadow-sm'
-              : 'bg-surface-elevated text-text-secondary hover:text-text-primary'
-          }`}
-        >
-          {isBusy ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <FileText className="h-3.5 w-3.5" />
-          )}
-          Workspace
-          {currentDoc.compileResult?.artifact_id && !isBusy && (
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                compactPane === 'workspace' ? 'bg-white' : 'bg-emerald-500'
-              }`}
-            />
-          )}
-        </button>
-      </div>
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
-        <JobConfigSidebar
-          form={form}
-          isBusy={isBusy}
-          isImportingImages={isImportingImages}
-          className={compactPane === 'config' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}
-          onChange={handleFormChange}
-          onImportImages={(files, report) =>
-            handleImportImages(files, undefined, report)
-          }
-          onImportPdfFile={handleImportPdfFile}
-          onImportLocalImagePaths={(paths, report) =>
-            handleImportLocalImagePaths(paths, undefined, report)
-          }
-          onAppendContext={appendJobContext}
-          onImportError={setErrorBanner}
-          onRunFullPipeline={() => void handleRunFullPipeline()}
-          onCancel={handleCancel}
+          providerDisabled={isBusy || isImportingImages}
+          showProviderSwitcher={AI_ENABLED_VIEWS.has(activeView)}
+          onRefreshHealth={() => void loadHealth()}
+          activeView={activeView}
+          onViewChange={setActiveView}
         />
 
-        <main
-          className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
-            compactPane === 'workspace' ? 'flex' : 'hidden lg:flex'
-          }`}
-        >
-          {showWorkspaceToolbar && (
-            <WorkspaceToolbar
-              isBusy={isBusy}
-              isImportingImages={isImportingImages}
-              isInspectingCompletedDuringRun={isInspectingCompletedDuringRun}
-              workflowMode={form.workflowMode}
-              activeSlot={activeSlot}
-              activeRunningSlot={activeRunningSlot}
-              activeTab={activeTab}
-              splitMode={splitMode}
-              statusMessage={statusMessage}
-              docs={docs}
-              currentDoc={currentDoc}
-              switcherSlots={switcherSlots}
-              readyBatchSlots={readyBatchSlots}
-              needsFixBatchSlots={needsFixBatchSlots}
-              batchFixLabel={batchFixLabel}
-              hasAnyCategoryOutput={hasAnyCategoryOutput}
-              hasLatexOutput={hasLatexOutput}
-              anySlotHasLatex={anySlotHasLatex}
-              onSelectSlot={setActiveSlot}
-              onSelectTab={setActiveTab}
-              onChangeSplitMode={setSplitMode}
-              onFollowLive={handleFollowLive}
-              onCancel={handleCancel}
-              onCompile={() => void handleCompile()}
-              onFixBatchWithAi={(slots) => void handleFixBatchWithAi(slots)}
-              onExportLocalPdfs={(slots) => void handleSaveLocalPdfs(slots)}
-              onSaveBatch={(slots) => void handleSaveBatch(slots)}
-              onSaveActive={() => void handleSaveActive()}
-            />
-          )}
+        {activeView === 'home' && (
+          <MainMenuHome
+            profile={profileSummary}
+            counts={profileCounts}
+            studioBusy={isBusy || isImportingImages}
+            onOpenStudio={() => setActiveView('studio')}
+            onOpenDatabase={handleOpenDatabase}
+            onOpenIntake={() => setActiveView('intake')}
+          />
+        )}
 
-          {(isBusy || hasAnyCategoryOutput) &&
-            (activeSlotResolution || batchProcessItems.length > 1) && (
-              <StrategyBanner
-                resolution={activeSlotResolution}
-                documentType={activeDocType}
-                activeLabel={getSlotDisplayLabel(activeSlot)}
-                processItems={batchProcessItems}
-                isRunning={isBusy}
-                activeKey={activeSlot}
-                onSelectProcessItem={handleSelectProcessItem}
+        {activeView === 'database' && (
+          <CareerDatabaseView
+            api={api}
+            initialSection={databaseSection}
+            githubDeployConfigured={Boolean(health?.github_deploy_configured)}
+            onOpenStudio={() => setActiveView('studio')}
+            onRequestBaselineRebuild={handleRequestBaselineRebuild}
+            onProfileSynced={handleProfileSynced}
+          />
+        )}
+
+        {/*
+          Career Intake stays mounted (hidden) like the Studio, so drafted notes,
+          queued attachments, in-flight drafts and reviews survive switching to
+          the Studio, Career Database or Main Menu and back.
+        */}
+        <div
+          data-testid="intake-view-container"
+          hidden={activeView !== 'intake'}
+          className={
+            activeView === 'intake'
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+              : 'hidden'
+          }
+        >
+          <MultimodalIntakeView
+            api={api}
+            profile={profileSummary}
+            provider={provider}
+            health={health}
+            onProviderChange={handleStudioProviderChange}
+            onProfileSynced={handleProfileSynced}
+            onRequestBaselineRebuild={handleRequestBaselineRebuild}
+            onOpenDatabase={handleOpenDatabase}
+          />
+        </div>
+
+        <div
+          className={
+            activeView === 'studio'
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+              : 'hidden'
+          }
+        >
+        <div
+          role="tablist"
+          aria-label="Compact window pane switcher"
+          className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-border-subtle bg-surface-panel p-2 lg:hidden"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={compactPane === 'config'}
+            onClick={() => setCompactPane('config')}
+            className={`inline-flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              compactPane === 'config'
+                ? 'bg-accent text-white shadow-sm'
+                : 'bg-surface-elevated text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Configure
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={compactPane === 'workspace'}
+            onClick={() => setCompactPane('workspace')}
+            className={`inline-flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              compactPane === 'workspace'
+                ? 'bg-accent text-white shadow-sm'
+                : 'bg-surface-elevated text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            {isBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileText className="h-3.5 w-3.5" />
+            )}
+            Workspace
+            {currentDoc.compileResult?.artifact_id && !isBusy && (
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  compactPane === 'workspace' ? 'bg-white' : 'bg-emerald-500'
+                }`}
+              />
+            )}
+          </button>
+        </div>
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
+          <JobConfigSidebar
+            form={form}
+            isBusy={isBusy}
+            isImportingImages={isImportingImages}
+            className={compactPane === 'config' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}
+            onChange={handleFormChange}
+            onImportImages={(files, report) =>
+              handleImportImages(files, undefined, report)
+            }
+            onImportPdfFile={handleImportPdfFile}
+            onImportLocalImagePaths={(paths, report) =>
+              handleImportLocalImagePaths(paths, undefined, report)
+            }
+            onAppendContext={appendJobContext}
+            onImportError={setErrorBanner}
+            onRunFullPipeline={() => void handleRunFullPipeline()}
+            onCancel={handleCancel}
+          />
+
+          <main
+            className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
+              compactPane === 'workspace' ? 'flex' : 'hidden lg:flex'
+            }`}
+          >
+            {showWorkspaceToolbar && (
+              <WorkspaceToolbar
+                isBusy={isBusy}
+                isImportingImages={isImportingImages}
+                isInspectingCompletedDuringRun={isInspectingCompletedDuringRun}
+                workflowMode={form.workflowMode}
+                activeSlot={activeSlot}
+                activeRunningSlot={activeRunningSlot}
+                activeTab={activeTab}
+                splitMode={splitMode}
+                statusMessage={statusMessage}
+                docs={docs}
+                currentDoc={currentDoc}
+                switcherSlots={switcherSlots}
+                readyBatchSlots={readyBatchSlots}
+                needsFixBatchSlots={needsFixBatchSlots}
+                batchFixLabel={batchFixLabel}
+                hasAnyCategoryOutput={hasAnyCategoryOutput}
+                hasLatexOutput={hasLatexOutput}
+                anySlotHasLatex={anySlotHasLatex}
+                onSelectSlot={setActiveSlot}
+                onSelectTab={setActiveTab}
+                onChangeSplitMode={setSplitMode}
+                onFollowLive={handleFollowLive}
+                onCancel={handleCancel}
+                onCompile={() => void handleCompile()}
+                onFixBatchWithAi={(slots) => void handleFixBatchWithAi(slots)}
+                onExportLocalPdfs={(slots) => void handleSaveLocalPdfs(slots)}
+                onSaveBatch={(slots) => void handleSaveBatch(slots)}
+                onSaveActive={() => void handleSaveActive()}
               />
             )}
 
-          {errorBanner && (
-            <ErrorAlertBanner
-              message={errorBanner}
-              provider={provider}
-              geminiConfigured={health?.gemini_configured !== false}
-              geminiFreeConfigured={health?.gemini_free_configured === true}
-              geminiFreeModel={health?.gemini_free_model ?? null}
-              failedGeminiTier={errorGeminiTier}
-              canRetryAction={hasRetryAction}
-              providerDisabled={isBusy || isImportingImages}
-              onRetryWithFreeTier={() => {
-                const retry = failedRetryMapRef.current[activeCategory];
-                if (!retry || isBusy || isImportingImages) {
-                  return;
-                }
-                setWorkspaceGeminiTier('free');
-                setErrorBanner(null);
-                retry({ provider: 'gemini', geminiTier: 'free' });
-              }}
-              onRetryInLocalMode={() => {
-                const retry = failedRetryMapRef.current[activeCategory];
-                handleStudioProviderChange('ollama');
-                setErrorBanner(null);
-                if (retry && !isBusy && !isImportingImages) {
-                  retry({ provider: 'ollama' });
-                }
-              }}
-              onSwitchProvider={handleStudioProviderChange}
-              onDismiss={() => setErrorBanner(null)}
+            {(isBusy || hasAnyCategoryOutput) &&
+              (activeSlotResolution || batchProcessItems.length > 1) && (
+                <StrategyBanner
+                  resolution={activeSlotResolution}
+                  documentType={activeDocType}
+                  activeLabel={getSlotDisplayLabel(activeSlot)}
+                  processItems={batchProcessItems}
+                  isRunning={isBusy}
+                  activeKey={activeSlot}
+                  onSelectProcessItem={handleSelectProcessItem}
+                />
+              )}
+
+            {errorBanner && (
+              <ErrorAlertBanner
+                message={errorBanner}
+                provider={provider}
+                geminiConfigured={health?.gemini_configured !== false}
+                geminiFreeConfigured={health?.gemini_free_configured === true}
+                geminiFreeModel={health?.gemini_free_model ?? null}
+                failedGeminiTier={errorGeminiTier}
+                canRetryAction={hasRetryAction}
+                providerDisabled={isBusy || isImportingImages}
+                onRetryWithFreeTier={() => {
+                  const retry = failedRetryMapRef.current[activeCategory];
+                  if (!retry || isBusy || isImportingImages) {
+                    return;
+                  }
+                  setWorkspaceGeminiTier('free');
+                  setErrorBanner(null);
+                  retry({ provider: 'gemini', geminiTier: 'free' });
+                }}
+                onRetryInLocalMode={() => {
+                  const retry = failedRetryMapRef.current[activeCategory];
+                  handleStudioProviderChange('ollama');
+                  setErrorBanner(null);
+                  if (retry && !isBusy && !isImportingImages) {
+                    retry({ provider: 'ollama' });
+                  }
+                }}
+                onSwitchProvider={handleStudioProviderChange}
+                onDismiss={() => setErrorBanner(null)}
+              />
+            )}
+
+            <WorkspaceBanners
+              activeSlot={activeSlot}
+              batchSaveSummary={batchSaveSummary}
+              singleSaveResult={currentDoc.saveResult}
+              localExportSummary={localExportSummary}
+              onDismissLocalExport={() => setLocalExportSummary(null)}
             />
-          )}
 
-          <WorkspaceBanners
-            activeSlot={activeSlot}
-            batchSaveSummary={batchSaveSummary}
-            singleSaveResult={currentDoc.saveResult}
-            localExportSummary={localExportSummary}
-            onDismissLocalExport={() => setLocalExportSummary(null)}
+            <WorkspaceContent
+              activeTab={activeTab}
+              activeSlot={activeSlot}
+              activeDocType={activeDocType}
+              activeSlotLanguage={activeSlotLanguage}
+              workflowMode={form.workflowMode}
+              splitMode={splitMode}
+              isDark={isDark}
+              isBusy={isBusy}
+              isSinglePageStrategy={isSinglePageStrategy}
+              hasBlueprintOutput={hasBlueprintOutput}
+              hasLatexOutput={hasLatexOutput}
+              statusMessage={statusMessage}
+              categoryEmptyCopy={categoryEmptyCopy}
+              currentDoc={currentDoc}
+              pdfPreviewUrl={pdfPreviewUrl}
+              readyBlueprintSlots={readyBlueprintSlots}
+              needsFixBatchSlots={needsFixBatchSlots}
+              batchFixLabel={batchFixLabel}
+              onChangeBlueprint={(nextValue) =>
+                updateDoc(activeSlot, (prev) => ({ ...prev, blueprint: nextValue }))
+              }
+              onChangeLatex={(value) =>
+                updateDoc(activeSlot, (prev) => ({ ...prev, latexCode: value }))
+              }
+              onChangeFixFeedback={(value) =>
+                updateDoc(activeSlot, (prev) => ({ ...prev, fixFeedback: value }))
+              }
+              onJumpToLine={(line) =>
+                updateDoc(activeSlot, (prev) => ({
+                  ...prev,
+                  focusRequest: {
+                    line,
+                    seq: (prev.focusRequest?.seq ?? 0) + 1,
+                  },
+                }))
+              }
+              onCompileShortcut={() => void handleCompile()}
+              onGenerateLatexSingle={() => void handleGenerateLatexFromBlueprint()}
+              onGenerateLatexAll={(slots) =>
+                void handleGenerateAllLatexFromBlueprints(slots)
+              }
+              onRunFix={() => void handleFixWithAi()}
+              onRunBatchFix={(slots) => void handleFixBatchWithAi(slots)}
+            />
+          </main>
+        </div>
+        </div>
+
+        {pendingClarification && (
+          <ClarificationDialog
+            questions={pendingClarification}
+            actionLabel="Generate"
+            onConfirm={(clarificationBlock) => {
+              setPendingClarification(null);
+              void executeFullPipeline(clarificationBlock);
+            }}
+            onSkip={() => {
+              setPendingClarification(null);
+              void executeFullPipeline();
+            }}
+            onCancel={() => setPendingClarification(null)}
           />
-
-          <WorkspaceContent
-            activeTab={activeTab}
-            activeSlot={activeSlot}
-            activeDocType={activeDocType}
-            activeSlotLanguage={activeSlotLanguage}
-            workflowMode={form.workflowMode}
-            splitMode={splitMode}
-            isDark={isDark}
-            isBusy={isBusy}
-            isSinglePageStrategy={isSinglePageStrategy}
-            hasBlueprintOutput={hasBlueprintOutput}
-            hasLatexOutput={hasLatexOutput}
-            statusMessage={statusMessage}
-            categoryEmptyCopy={categoryEmptyCopy}
-            currentDoc={currentDoc}
-            pdfPreviewUrl={pdfPreviewUrl}
-            readyBlueprintSlots={readyBlueprintSlots}
-            needsFixBatchSlots={needsFixBatchSlots}
-            batchFixLabel={batchFixLabel}
-            onChangeBlueprint={(nextValue) =>
-              updateDoc(activeSlot, (prev) => ({ ...prev, blueprint: nextValue }))
-            }
-            onChangeLatex={(value) =>
-              updateDoc(activeSlot, (prev) => ({ ...prev, latexCode: value }))
-            }
-            onChangeFixFeedback={(value) =>
-              updateDoc(activeSlot, (prev) => ({ ...prev, fixFeedback: value }))
-            }
-            onJumpToLine={(line) =>
-              updateDoc(activeSlot, (prev) => ({
-                ...prev,
-                focusRequest: {
-                  line,
-                  seq: (prev.focusRequest?.seq ?? 0) + 1,
-                },
-              }))
-            }
-            onCompileShortcut={() => void handleCompile()}
-            onGenerateLatexSingle={() => void handleGenerateLatexFromBlueprint()}
-            onGenerateLatexAll={(slots) =>
-              void handleGenerateAllLatexFromBlueprints(slots)
-            }
-            onRunFix={() => void handleFixWithAi()}
-            onRunBatchFix={(slots) => void handleFixBatchWithAi(slots)}
-          />
-        </main>
+        )}
       </div>
-      </div>
-
-      {pendingClarification && (
-        <ClarificationDialog
-          questions={pendingClarification}
-          actionLabel="Generate"
-          onConfirm={(clarificationBlock) => {
-            setPendingClarification(null);
-            void executeFullPipeline(clarificationBlock);
-          }}
-          onSkip={() => {
-            setPendingClarification(null);
-            void executeFullPipeline();
-          }}
-          onCancel={() => setPendingClarification(null)}
-        />
-      )}
-    </div>
+    </FileDropLayer>
   );
 }
 

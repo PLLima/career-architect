@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import type { HealthResponse, StrategyResolution } from '../api/types';
 import {
   ALL_BASELINE_LANGUAGES,
@@ -13,6 +14,11 @@ import { JobConfigSidebar } from './JobConfigSidebar';
 import { LatexEditor } from './LatexEditor';
 import { StrategyBanner } from './StrategyBanner';
 import { StudioHeader } from './StudioHeader';
+import { FileDropLayer } from './ui/FileDropLayer';
+
+function StudioDropLayer({ children }: { children: ReactNode }) {
+  return <FileDropLayer activeTarget="studio">{children}</FileDropLayer>;
+}
 
 function makeForm(patch: Partial<StudioFormState> = {}): StudioFormState {
   return {
@@ -495,6 +501,7 @@ describe('Studio UI Components', () => {
         onRunFullPipeline={onRun}
         onCancel={onCancel}
       />,
+      { wrapper: StudioDropLayer },
     );
 
     const aside = screen.getByText('Workflow').closest('aside')!;
@@ -529,9 +536,14 @@ describe('Studio UI Components', () => {
       expect(onImportPaths).toHaveBeenCalledWith(['/tmp/offer.png'], expect.any(Function)),
     );
 
-    // Drag over -> shows drop overlay -> drop mixed text + pdf + image files
-    fireEvent.dragOver(aside, { dataTransfer: { dropEffect: 'copy' } });
-    expect(screen.getByTestId('sidebar-drop-overlay')).toBeInTheDocument();
+    // Dragging files anywhere shows the window overlay -> drop mixed text + pdf + image files
+    fireEvent.dragEnter(aside, { dataTransfer: { types: ['Files'] } });
+    const dragOver = { types: ['Files'], dropEffect: 'move' };
+    fireEvent.dragOver(aside, { dataTransfer: dragOver });
+    expect(dragOver.dropEffect).toBe('copy');
+    expect(screen.getByTestId('file-drop-overlay')).toHaveTextContent(
+      /Drop files here.*added to the job context/,
+    );
 
     const txtFile = new File(['Extra role notes'], 'notes.txt', { type: 'text/plain' });
     Object.defineProperty(txtFile, 'text', { value: async () => 'Extra role notes' });
@@ -550,11 +562,13 @@ describe('Studio UI Components', () => {
     expect(onAppendContext).toHaveBeenCalledWith('Extra role notes');
 
     // Drop local path string (no files) & dragLeave
-    fireEvent.dragOver(aside, { dataTransfer: { dropEffect: 'copy' } });
-    fireEvent.dragLeave(aside, { relatedTarget: document.body });
-    expect(screen.queryByTestId('sidebar-drop-overlay')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
+    fireEvent.dragEnter(aside, { dataTransfer: { types: ['text/uri-list'] } });
+    fireEvent.dragLeave(aside, { dataTransfer: { types: ['text/uri-list'] } });
+    expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
     fireEvent.drop(aside, {
       dataTransfer: {
+        types: ['text/uri-list'],
         files: [],
         getData: (type: string) =>
           type === 'text/uri-list' ? 'file:///tmp/screen.webp' : '',
@@ -676,6 +690,7 @@ describe('Studio UI Components', () => {
         onRunFullPipeline={onRun}
         onCancel={vi.fn()}
       />,
+      { wrapper: StudioDropLayer },
     );
     const aside = screen.getByText('Workflow').closest('aside')!;
     const generate = screen.getByRole('button', { name: 'Generate Resume' });

@@ -6,6 +6,7 @@ import {
   LucideIconPicker,
 } from './LucideIconPicker';
 import { FormattedCareerText, RichTextEditor } from './RichTextEditor';
+import { CAREER_RICH_MIME } from '../../utils/richClipboard';
 import {
   findFrameworkSpec,
   isNativeLanguageLevel,
@@ -154,7 +155,7 @@ describe('FormattedCareerText & RichTextEditor', () => {
     );
   });
 
-  it('strips pasted formatting to plain text, blocks Enter in single-line mode, and hides toolbar when disabled or blurred', () => {
+  it('pastes plain text, blocks Enter in single-line mode, and hides toolbar when disabled or blurred', () => {
     const onChange = vi.fn();
     const { rerender } = render(
       <RichTextEditor
@@ -425,6 +426,146 @@ describe('RichTextEditor undo/redo history', () => {
     fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
     expect(onChange).not.toHaveBeenCalled();
     expect(textbox.textContent).toBe('Locked');
+  });
+});
+
+function selectPlainRange(textbox: HTMLElement, start: number, end: number) {
+  const walker = document.createTreeWalker(textbox, NodeFilter.SHOW_TEXT);
+  let offset = 0;
+  let startNode: Text | null = null;
+  let endNode: Text | null = null;
+  let startOffset = 0;
+  let endOffset = 0;
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const length = node.data.replace(/\u200B/g, '').length;
+    if (!startNode && start <= offset + length) {
+      startNode = node;
+      startOffset = start - offset;
+    }
+    if (!endNode && end <= offset + length) {
+      endNode = node;
+      endOffset = end - offset;
+    }
+    offset += length;
+  }
+  const range = document.createRange();
+  range.setStart(startNode!, startOffset);
+  range.setEnd(endNode!, endOffset);
+  const sel = window.getSelection()!;
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function fakeClipboard(data: Record<string, string> = {}) {
+  const store: Record<string, string> = { ...data };
+  return {
+    store,
+    getData: (type: string) => store[type] ?? '',
+    setData: (type: string, value: string) => {
+      store[type] = value;
+    },
+  };
+}
+
+describe('RichTextEditor formatting-preserving clipboard', () => {
+  it('copies a partly bold/italic selection as plain text, HTML and exact notation', () => {
+    const onChange = vi.fn();
+    render(
+      <RichTextEditor
+        ariaLabel="Copy source"
+        value="Built *Kafka* and **Rust** tools"
+        onChange={onChange}
+      />,
+    );
+    const textbox = screen.getByRole('textbox', { name: 'Copy source' });
+    selectPlainRange(textbox, 6, 20); // "Kafka and Rust"
+    const clipboard = fakeClipboard();
+    fireEvent.copy(textbox, { clipboardData: clipboard });
+
+    expect(clipboard.store['text/plain']).toBe('Kafka and Rust');
+    expect(clipboard.store['text/html']).toBe('<strong>Kafka</strong> and <em>Rust</em>');
+    expect(clipboard.store[CAREER_RICH_MIME]).toBe('*Kafka* and **Rust**');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('leaves collapsed-caret copies to the browser', () => {
+    render(<RichTextEditor ariaLabel="Caret" value="Text" onChange={vi.fn()} />);
+    const textbox = screen.getByRole('textbox', { name: 'Caret' });
+    placeCaret(textbox.firstChild!, 2);
+    const clipboard = fakeClipboard();
+    fireEvent.copy(textbox, { clipboardData: clipboard });
+    expect(clipboard.store).toEqual({});
+  });
+
+  it('cuts with formatting, removes the selection and undoes the cut', () => {
+    const onChange = vi.fn();
+    render(<ControlledEditor initial="Built *Kafka* tools" onChange={onChange} />);
+    const textbox = screen.getByRole('textbox', { name: 'History editor' });
+    selectPlainRange(textbox, 5, 11); // " Kafka"
+    const clipboard = fakeClipboard();
+    fireEvent.cut(textbox, { clipboardData: clipboard });
+
+    expect(clipboard.store[CAREER_RICH_MIME]).toBe(' *Kafka*');
+    expect(onChange).toHaveBeenLastCalledWith('Built tools');
+    expect(textbox.querySelector('strong')).toBeNull();
+
+    fireEvent.keyDown(textbox, { key: 'z', ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith('Built *Kafka* tools');
+    expect(textbox.querySelector('strong')?.textContent).toBe('Kafka');
+  });
+
+  it('copies but never cuts while disabled', () => {
+    const onChange = vi.fn();
+    render(<RichTextEditor ariaLabel="Locked" value="*Locked* text" onChange={onChange} disabled />);
+    const textbox = screen.getByRole('textbox', { name: 'Locked' });
+    selectPlainRange(textbox, 0, 6);
+    const clipboard = fakeClipboard();
+    fireEvent.cut(textbox, { clipboardData: clipboard });
+    expect(clipboard.store[CAREER_RICH_MIME]).toBe('*Locked*');
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.paste(textbox, { clipboardData: fakeClipboard({ 'text/plain': 'nope' }) });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('pastes formatted HTML into a selection, keeping the surrounding formatting', () => {
+    const onChange = vi.fn();
+    render(<ControlledEditor initial="Led *teams* across X regions" onChange={onChange} />);
+    const textbox = screen.getByRole('textbox', { name: 'History editor' });
+    selectPlainRange(textbox, 17, 18); // "X"
+    fireEvent.paste(textbox, {
+      clipboardData: fakeClipboard({
+        'text/html': '<span style="font-weight:700">three</span> <i>EU</i>',
+        'text/plain': 'three EU',
+      }),
+    });
+    expect(onChange).toHaveBeenLastCalledWith('Led *teams* across *three* **EU** regions');
+    expect(textbox.querySelectorAll('strong')).toHaveLength(2);
+    expect(textbox.querySelector('em')?.textContent).toBe('EU');
+    expect(caretOffset()).toBeGreaterThan(0);
+  });
+
+  it('pastes exact in-app notation and flattens line breaks in single-line fields', () => {
+    const onChange = vi.fn();
+    render(
+      <RichTextEditor ariaLabel="Title" value="" onChange={onChange} multiline={false} />,
+    );
+    const textbox = screen.getByRole('textbox', { name: 'Title' });
+    textbox.focus();
+    placeCaret(textbox, 0);
+    fireEvent.paste(textbox, {
+      clipboardData: fakeClipboard({ [CAREER_RICH_MIME]: '*Lead*\n**Engineer**' }),
+    });
+    expect(onChange).toHaveBeenLastCalledWith('*Lead* **Engineer**');
+  });
+
+  it('ignores empty clipboard payloads', () => {
+    const onChange = vi.fn();
+    render(<RichTextEditor ariaLabel="Empty" value="Keep" onChange={onChange} />);
+    const textbox = screen.getByRole('textbox', { name: 'Empty' });
+    placeCaret(textbox.firstChild!, 4);
+    fireEvent.paste(textbox, { clipboardData: fakeClipboard() });
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 

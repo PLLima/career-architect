@@ -18,6 +18,11 @@ import {
   classifyInputType,
   getHistoryShortcut,
 } from '../../utils/editHistory';
+import {
+  readClipboardRuns,
+  sliceRichRuns,
+  writeClipboardRuns,
+} from '../../utils/richClipboard';
 
 interface FormattedCareerTextProps {
   text: string;
@@ -305,7 +310,8 @@ interface PendingEdit {
  * (`*text*` = bold, `**text**` = italic). Uses a flat mutually-exclusive run
  * model (`plain | bold | italic`, never bold+italic) with live delimiter
  * auto-formatting, WebKitGTK boundary isolation, an active-state floating
- * selection toolbar, and its own undo/redo history (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z,
+ * selection toolbar, formatting-preserving copy/cut/paste (see
+ * `utils/richClipboard`), and its own undo/redo history (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z,
  * Ctrl+Y, and native `historyUndo` / `historyRedo` from OS Edit menus), because
  * DOM rewrites on every formatting pass invalidate the browser's native stack.
  */
@@ -586,79 +592,70 @@ export function RichTextEditor({
     }
   };
 
-  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const el = editorRef.current;
-    const plain = e.clipboardData.getData('text/plain');
-    if (!el || !plain) {
-      return;
-    }
-    const offsets = getDomSelectionOffsets(el);
-    if (!offsets) {
-      return;
-    }
+  /**
+   * Replace plain-text range `[start, end)` with `inserted` runs, keeping the
+   * formatting around it, and record one undo step of `kind`.
+   */
+  const replaceRange = (
+    el: HTMLElement,
+    start: number,
+    end: number,
+    inserted: RichRun[],
+    kind: EditKind,
+  ) => {
     const currentRuns = domToRichRuns(el);
-    const fullText = currentRuns.map((r) => r.text).join('');
-    const mergedPlain = `${fullText.slice(0, offsets.start)}${plain}${fullText.slice(offsets.end)}`;
-    // Keep existing formatting outside pasted range; pasted text arrives plain.
-    const nextRuns: RichRun[] = [];
-    let cursor = 0;
-    for (const run of currentRuns) {
-      const runEnd = cursor + run.text.length;
-      if (runEnd <= offsets.start || cursor >= offsets.end) {
-        nextRuns.push({ ...run });
-      } else {
-        if (cursor < offsets.start) {
-          nextRuns.push({
-            text: run.text.slice(0, offsets.start - cursor),
-            style: run.style,
-          });
-        }
-        if (runEnd > offsets.end) {
-          nextRuns.push({
-            text: run.text.slice(offsets.end - cursor),
-            style: run.style,
-          });
-        }
-      }
-      cursor = runEnd;
-    }
-    const beforeRuns: RichRun[] = [];
-    const afterRuns: RichRun[] = [];
-    let pos = 0;
-    for (const r of nextRuns) {
-      if (pos < offsets.start) {
-        beforeRuns.push(r);
-      } else {
-        afterRuns.push(r);
-      }
-      pos += r.text.length;
-    }
-    const sanitizedPaste = multiline ? plain : plain.replace(/\r?\n/g, ' ');
-    const combined =
-      mergedPlain.length > 0
-        ? [
-            ...beforeRuns,
-            { text: sanitizedPaste, style: 'plain' as const },
-            ...afterRuns,
-          ]
-        : [];
-    const nextCaret = offsets.start + sanitizedPaste.length;
+    const total = plainLength(currentRuns);
+    // Round-trip through notation so the editor shows exactly what is stored.
+    const nextValue = serializeRichRuns([
+      ...sliceRichRuns(currentRuns, 0, start),
+      ...inserted,
+      ...sliceRichRuns(currentRuns, end, total),
+    ]);
+    const nextRuns = toRichRuns(nextValue);
+    const nextCaret = Math.min(start + plainLength(inserted), plainLength(nextRuns));
     recordEdit(
-      {
-        value: lastSerializedRef.current,
-        selectionStart: offsets.start,
-        selectionEnd: offsets.end,
-      },
-      serializeRichRuns(combined),
-      'paste',
+      { value: lastSerializedRef.current, selectionStart: start, selectionEnd: end },
+      nextValue,
+      kind,
       true,
     );
     pendingEditRef.current = null;
-    renderRunsToDom(el, combined, false);
+    renderRunsToDom(el, nextRuns, false);
     setDomSelectionOffsets(el, nextCaret, nextCaret, false);
     plainExitOffsetRef.current = null;
-    emitRuns(combined);
+    emitRuns(nextRuns);
+    setToolbar(null);
+  };
+
+  const handleCopyOrCut = (e: React.ClipboardEvent<HTMLDivElement>, cut: boolean) => {
+    const el = editorRef.current;
+    const offsets = el ? getDomSelectionOffsets(el) : null;
+    if (!el || !offsets || offsets.end <= offsets.start) {
+      return;
+    }
+    e.preventDefault();
+    const selected = sliceRichRuns(domToRichRuns(el), offsets.start, offsets.end);
+    writeClipboardRuns(e.clipboardData, selected);
+    if (cut && !disabled) {
+      replaceRange(el, offsets.start, offsets.end, [], 'cut');
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const el = editorRef.current;
+    const offsets = el ? getDomSelectionOffsets(el) : null;
+    if (!el || !offsets || disabled) {
+      return;
+    }
+    let pasted = readClipboardRuns(e.clipboardData);
+    if (!multiline) {
+      pasted = pasted.map((run) => ({ ...run, text: run.text.replace(/\n+/g, ' ') }));
+    }
+    if (plainLength(pasted) === 0) {
+      return;
+    }
+    replaceRange(el, offsets.start, offsets.end, pasted, 'paste');
   };
 
   const isEmpty = !value.trim();
@@ -728,6 +725,8 @@ export function RichTextEditor({
         onInput={handleInput}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
+        onCopy={(e) => handleCopyOrCut(e, false)}
+        onCut={(e) => handleCopyOrCut(e, true)}
         onMouseUp={updateToolbarPosition}
         onKeyUp={updateToolbarPosition}
         onBlur={() => setToolbar(null)}

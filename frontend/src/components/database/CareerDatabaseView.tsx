@@ -33,6 +33,8 @@ import {
 } from './baselineImpact';
 import { LocaleToggleGroup } from './LocalizedFields';
 import { MediaManagerView } from './MediaManagerView';
+import { resolveProfileLocale } from '../../utils/translationReference';
+import { ReferenceLocaleContext } from './referenceLocaleContext';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
@@ -353,415 +355,419 @@ export function CareerDatabaseView({
 
   const totalDocsCount = (counts?.resumes ?? 0) + (counts?.coverLetters ?? 0);
 
+  const referenceLocale = resolveProfileLocale(profile?.metadata?.defaultLanguage);
+
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-border-subtle bg-surface-panel">
-        <div className="border-b border-border-subtle px-3.5 py-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-            <Database className="h-4 w-4 shrink-0 text-accent" />
-            <span
-              data-testid="career-database-title"
-              className="cursor-text select-text"
-            >
-              Career Database
-            </span>
-          </div>
-          <p className="mt-0.5 cursor-text select-text truncate text-[11px] text-text-muted">
-            {profile?.name ?? 'Career portfolio'}
-          </p>
-        </div>
-
-        <nav
-          className="flex-1 space-y-0.5 overflow-y-auto p-2"
-          aria-label="Database sections"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setActiveNav('core');
-              setConfirmDeleteId(null);
-            }}
-            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-              activeNav === 'core'
-                ? 'bg-accent text-white'
-                : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-            }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              <User className="h-3.5 w-3.5" />
-              Profile Core
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveNav('media');
-              setConfirmDeleteId(null);
-            }}
-            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-              activeNav === 'media'
-                ? 'bg-accent text-white'
-                : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-            }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              <ImageIcon className="h-3.5 w-3.5" />
-              Visual Media
-            </span>
-          </button>
-
-          <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-            Career Sections
-          </div>
-
-          {PROFILE_SECTIONS.map((sec) => {
-            const count = counts?.[sec.key] ?? 0;
-            const active = activeNav === sec.key;
-            return (
-              <button
-                key={sec.key}
-                type="button"
-                onClick={() => {
-                  setActiveNav(sec.key);
-                  setSearchQuery('');
-                  setConfirmDeleteId(null);
-                }}
-                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition ${
-                  active
-                    ? 'bg-accent text-white'
-                    : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-                }`}
+    <ReferenceLocaleContext.Provider value={referenceLocale}>
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <aside className="flex w-60 shrink-0 flex-col border-r border-border-subtle bg-surface-panel">
+          <div className="border-b border-border-subtle px-3.5 py-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
+              <Database className="h-4 w-4 shrink-0 text-accent" />
+              <span
+                data-testid="career-database-title"
+                className="cursor-text select-text"
               >
-                <span className="truncate">{sec.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                    active
-                      ? 'bg-white/20 text-white'
-                      : 'bg-surface-elevated text-text-muted'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-
-          <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-            Generated History
+                Career Database
+              </span>
+            </div>
+            <p className="mt-0.5 cursor-text select-text truncate text-[11px] text-text-muted">
+              {profile?.name ?? 'Career portfolio'}
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveNav('documents');
-              setConfirmDeleteId(null);
-            }}
-            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-              activeNav === 'documents'
-                ? 'bg-accent text-white'
-                : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-            }`}
+          <nav
+            className="flex-1 space-y-0.5 overflow-y-auto p-2"
+            aria-label="Database sections"
           >
-            <span className="inline-flex items-center gap-2">
-              <Archive className="h-3.5 w-3.5" />
-              Saved Documents
-            </span>
-            <span
-              className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                activeNav === 'documents'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-surface-elevated text-text-muted'
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav('core');
+                setConfirmDeleteId(null);
+              }}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                activeNav === 'core'
+                  ? 'bg-accent text-white'
+                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
               }`}
             >
-              {totalDocsCount}
-            </span>
-          </button>
-        </nav>
+              <span className="inline-flex items-center gap-2">
+                <User className="h-3.5 w-3.5" />
+                Profile Core
+              </span>
+            </button>
 
-        <div className="space-y-1.5 border-t border-border-subtle p-2.5">
-          {githubDeployConfigured && (
             <button
               type="button"
-              disabled={deploying}
-              onClick={() => void handleDeployPortfolio()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-[11px] font-semibold text-text-primary transition hover:border-accent hover:text-accent disabled:opacity-50"
+              onClick={() => {
+                setActiveNav('media');
+                setConfirmDeleteId(null);
+              }}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                activeNav === 'media'
+                  ? 'bg-accent text-white'
+                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+              }`}
             >
-              <Rocket className="h-3.5 w-3.5" />
-              {deploying ? 'Deploying...' : 'Deploy pllima.com'}
+              <span className="inline-flex items-center gap-2">
+                <ImageIcon className="h-3.5 w-3.5" />
+                Visual Media
+              </span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onOpenStudio}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent/10 px-2.5 py-1.5 text-[11px] font-semibold text-accent transition hover:bg-accent hover:text-white"
-          >
-            <span>Open Document Studio</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-surface-base">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-5 py-2.5">
-          <div className="flex items-center gap-2">
+            <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+              Career Sections
+            </div>
+
+            {PROFILE_SECTIONS.map((sec) => {
+              const count = counts?.[sec.key] ?? 0;
+              const active = activeNav === sec.key;
+              return (
+                <button
+                  key={sec.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveNav(sec.key);
+                    setSearchQuery('');
+                    setConfirmDeleteId(null);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                    active
+                      ? 'bg-accent text-white'
+                      : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+                  }`}
+                >
+                  <span className="truncate">{sec.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-surface-elevated text-text-muted'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+
+            <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+              Generated History
+            </div>
+
             <button
               type="button"
-              onClick={() => void loadProfile()}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
+              onClick={() => {
+                setActiveNav('documents');
+                setConfirmDeleteId(null);
+              }}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                activeNav === 'documents'
+                  ? 'bg-accent text-white'
+                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+              }`}
             >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
-              />
-              Refresh
+              <span className="inline-flex items-center gap-2">
+                <Archive className="h-3.5 w-3.5" />
+                Saved Documents
+              </span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
+                  activeNav === 'documents'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-surface-elevated text-text-muted'
+                }`}
+              >
+                {totalDocsCount}
+              </span>
             </button>
+          </nav>
+
+          <div className="space-y-1.5 border-t border-border-subtle p-2.5">
+            {githubDeployConfigured && (
+              <button
+                type="button"
+                disabled={deploying}
+                onClick={() => void handleDeployPortfolio()}
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-[11px] font-semibold text-text-primary transition hover:border-accent hover:text-accent disabled:opacity-50"
+              >
+                <Rocket className="h-3.5 w-3.5" />
+                {deploying ? 'Deploying...' : 'Deploy pllima.com'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenStudio}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent/10 px-2.5 py-1.5 text-[11px] font-semibold text-accent transition hover:bg-accent hover:text-white"
+            >
+              <span>Open Document Studio</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </aside>
+
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-surface-base">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-5 py-2.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void loadProfile()}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+                />
+                Refresh
+              </button>
+              {activeSectionConfig && (
+                <LocaleToggleGroup
+                  value={viewLocale}
+                  onChange={setViewLocale}
+                  ariaLabel="Preview language"
+                  compact
+                />
+              )}
+            </div>
+
             {activeSectionConfig && (
-              <LocaleToggleGroup
-                value={viewLocale}
-                onChange={setViewLocale}
-                ariaLabel="Preview language"
-                compact
-              />
+              <div className="flex items-center gap-2">
+                <div className="relative w-56">
+                  <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-text-muted" />
+                  <input
+                    type="search"
+                    aria-label={`Search ${activeSectionConfig.label}`}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={`Search ${activeSectionConfig.label.toLowerCase()}...`}
+                    className="w-full rounded-lg border border-border-subtle bg-surface-base py-1.5 pr-2.5 pl-8 text-xs text-text-primary outline-none focus:border-accent"
+                  />
+                </div>
+                {activeSectionConfig.key === 'skills' ? (
+                  <span className="cursor-text select-text inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-[11px] text-text-muted">
+                    <Link2 className="h-3 w-3 text-accent" />
+                    Add skills via Experiences or Projects
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalError(null);
+                      setModalState({
+                        section: activeSectionConfig.key,
+                        itemId: null,
+                        initialItem: createEmptySectionItem(
+                          activeSectionConfig.key,
+                        ),
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add {activeSectionConfig.singular}
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
-          {activeSectionConfig && (
-            <div className="flex items-center gap-2">
-              <div className="relative w-56">
-                <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-text-muted" />
-                <input
-                  type="search"
-                  aria-label={`Search ${activeSectionConfig.label}`}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={`Search ${activeSectionConfig.label.toLowerCase()}...`}
-                  className="w-full rounded-lg border border-border-subtle bg-surface-base py-1.5 pr-2.5 pl-8 text-xs text-text-primary outline-none focus:border-accent"
-                />
+          <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            {error && (
+              <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
+                {error}
               </div>
-              {activeSectionConfig.key === 'skills' ? (
-                <span className="cursor-text select-text inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-[11px] text-text-muted">
-                  <Link2 className="h-3 w-3 text-accent" />
-                  Add skills via Experiences or Projects
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModalError(null);
-                    setModalState({
-                      section: activeSectionConfig.key,
-                      itemId: null,
-                      initialItem: createEmptySectionItem(
+            )}
+            {notice && (
+              <div className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+                {notice}
+              </div>
+            )}
+
+            {rebuildPrompt && (
+              <div
+                role="region"
+                aria-label="Baseline CV rebuild suggestion"
+                data-testid="baseline-rebuild-prompt"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/35 bg-accent/5 px-4 py-3"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="cursor-text select-text text-xs font-semibold text-text-primary">
+                      Recreate updated baseline resume(s)?
+                    </p>
+                    <p className="cursor-text select-text text-[11px] text-text-secondary">
+                      {rebuildPrompt.reason}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {rebuildPrompt.affectGeneralist && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRebuildPrompt(null);
+                        if (onRequestBaselineRebuild) {
+                          onRequestBaselineRebuild('generalist_online_resume');
+                        } else {
+                          onOpenStudio();
+                        }
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-hover"
+                    >
+                      Recreate Generalist Resume
+                    </button>
+                  )}
+                  {rebuildPrompt.affectMasterCv && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRebuildPrompt(null);
+                        if (onRequestBaselineRebuild) {
+                          onRequestBaselineRebuild('master_cv');
+                        } else {
+                          onOpenStudio();
+                        }
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-surface-panel px-2.5 py-1.5 text-[11px] font-semibold text-accent hover:bg-accent hover:text-white"
+                    >
+                      Recreate Master CV
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Dismiss rebuild prompt"
+                    onClick={() => setRebuildPrompt(null)}
+                    className="rounded-lg p-1 text-text-muted hover:bg-surface-elevated hover:text-text-primary"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {loading && !profile ? (
+              <p className="text-xs text-text-muted">
+                Loading your career profile...
+              </p>
+            ) : !profile ? (
+              <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
+                No career profile loaded. Check the database connection settings in
+                your .env file, then click Refresh.
+              </div>
+            ) : activeNav === 'core' ? (
+              <ProfileCoreEditor
+                profile={profile}
+                saving={savingCore}
+                onSave={handleSaveCore}
+              />
+            ) : activeNav === 'media' ? (
+              <MediaManagerView
+                api={api}
+                onProfilePhotoUpdated={() => {
+                  void loadProfile();
+                  setRebuildPrompt({
+                    sourceLabel: 'Profile Photo',
+                    affectGeneralist: true,
+                    affectMasterCv: true,
+                    reason:
+                      'Your profile photo changed — recreate Continental Generalist Resumes and Master CVs to embed the new photo.',
+                  });
+                }}
+              />
+            ) : activeNav === 'documents' ? (
+              <ArchivedDocumentsView
+                resumes={archivedResumes}
+                coverLetters={archivedLetters}
+                loading={loadingDocs}
+                getPreviewUrl={(collection, docId) =>
+                  api.getArchivedDocumentPreviewUrl(collection, docId)
+                }
+                getPdfUrl={(collection, docId) =>
+                  api.getArchivedDocumentPdfUrl(collection, docId)
+                }
+                onDelete={handleDeleteArchiveDoc}
+              />
+            ) : activeSectionConfig ? (
+              <div className="space-y-4">
+                <div className="border-b border-border-subtle pb-3">
+                  <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
+                    {activeSectionConfig.label} ({activeItems.length})
+                  </h2>
+                  <p className="cursor-text select-text text-xs text-text-muted">
+                    {activeSectionConfig.description}
+                  </p>
+                </div>
+
+                {activeItems.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
+                    No matching entries in {activeSectionConfig.label}.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {activeItems.map((rawItem) => {
+                      const id = String(rawItem._id ?? '');
+                      const summary = summarizeSectionItem(
                         activeSectionConfig.key,
-                      ),
-                    });
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add {activeSectionConfig.singular}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          {error && (
-            <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
-              {error}
-            </div>
-          )}
-          {notice && (
-            <div className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-              {notice}
-            </div>
-          )}
-
-          {rebuildPrompt && (
-            <div
-              role="region"
-              aria-label="Baseline CV rebuild suggestion"
-              data-testid="baseline-rebuild-prompt"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/35 bg-accent/5 px-4 py-3"
-            >
-              <div className="flex min-w-0 items-start gap-2.5">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                <div className="min-w-0 space-y-0.5">
-                  <p className="cursor-text select-text text-xs font-semibold text-text-primary">
-                    Recreate updated baseline resume(s)?
-                  </p>
-                  <p className="cursor-text select-text text-[11px] text-text-secondary">
-                    {rebuildPrompt.reason}
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {rebuildPrompt.affectGeneralist && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRebuildPrompt(null);
-                      if (onRequestBaselineRebuild) {
-                        onRequestBaselineRebuild('generalist_online_resume');
-                      } else {
-                        onOpenStudio();
-                      }
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-hover"
-                  >
-                    Recreate Generalist Resume
-                  </button>
+                        rawItem,
+                        viewLocale,
+                      );
+                      return (
+                        <SectionItemCard
+                          key={id}
+                          id={id}
+                          summary={summary}
+                          skillById={skillById}
+                          skillNameById={skillNameById}
+                          skillUsageCount={
+                            activeSectionConfig.key === 'skills'
+                              ? (skillUsageCountById.get(id) ?? 0)
+                              : null
+                          }
+                          websiteOpen={expandedWebsiteIds.has(id)}
+                          isConfirmingDelete={confirmDeleteId === id}
+                          onToggleWebsite={() => toggleWebsiteDetails(id)}
+                          onEdit={() => {
+                            setModalError(null);
+                            setModalState({
+                              section: activeSectionConfig.key,
+                              itemId: id,
+                              initialItem: rawItem,
+                            });
+                          }}
+                          onRequestDelete={() => setConfirmDeleteId(id)}
+                          onConfirmDelete={() =>
+                            void handleDeleteSectionItem(
+                              activeSectionConfig.key,
+                              id,
+                            )
+                          }
+                          onCancelDelete={() => setConfirmDeleteId(null)}
+                        />
+                      );
+                    })}
+                  </div>
                 )}
-                {rebuildPrompt.affectMasterCv && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRebuildPrompt(null);
-                      if (onRequestBaselineRebuild) {
-                        onRequestBaselineRebuild('master_cv');
-                      } else {
-                        onOpenStudio();
-                      }
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-surface-panel px-2.5 py-1.5 text-[11px] font-semibold text-accent hover:bg-accent hover:text-white"
-                  >
-                    Recreate Master CV
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-label="Dismiss rebuild prompt"
-                  onClick={() => setRebuildPrompt(null)}
-                  className="rounded-lg p-1 text-text-muted hover:bg-surface-elevated hover:text-text-primary"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
               </div>
-            </div>
-          )}
+            ) : null}
+          </div>
+        </main>
 
-          {loading && !profile ? (
-            <p className="text-xs text-text-muted">
-              Loading your career profile...
-            </p>
-          ) : !profile ? (
-            <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
-              No career profile loaded. Check the database connection settings in
-              your .env file, then click Refresh.
-            </div>
-          ) : activeNav === 'core' ? (
-            <ProfileCoreEditor
-              profile={profile}
-              saving={savingCore}
-              onSave={handleSaveCore}
-            />
-          ) : activeNav === 'media' ? (
-            <MediaManagerView
-              api={api}
-              onProfilePhotoUpdated={() => {
-                void loadProfile();
-                setRebuildPrompt({
-                  sourceLabel: 'Profile Photo',
-                  affectGeneralist: true,
-                  affectMasterCv: true,
-                  reason:
-                    'Your profile photo changed — recreate Continental Generalist Resumes and Master CVs to embed the new photo.',
-                });
-              }}
-            />
-          ) : activeNav === 'documents' ? (
-            <ArchivedDocumentsView
-              resumes={archivedResumes}
-              coverLetters={archivedLetters}
-              loading={loadingDocs}
-              getPreviewUrl={(collection, docId) =>
-                api.getArchivedDocumentPreviewUrl(collection, docId)
-              }
-              getPdfUrl={(collection, docId) =>
-                api.getArchivedDocumentPdfUrl(collection, docId)
-              }
-              onDelete={handleDeleteArchiveDoc}
-            />
-          ) : activeSectionConfig ? (
-            <div className="space-y-4">
-              <div className="border-b border-border-subtle pb-3">
-                <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
-                  {activeSectionConfig.label} ({activeItems.length})
-                </h2>
-                <p className="cursor-text select-text text-xs text-text-muted">
-                  {activeSectionConfig.description}
-                </p>
-              </div>
-
-              {activeItems.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
-                  No matching entries in {activeSectionConfig.label}.
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {activeItems.map((rawItem) => {
-                    const id = String(rawItem._id ?? '');
-                    const summary = summarizeSectionItem(
-                      activeSectionConfig.key,
-                      rawItem,
-                      viewLocale,
-                    );
-                    return (
-                      <SectionItemCard
-                        key={id}
-                        id={id}
-                        summary={summary}
-                        skillById={skillById}
-                        skillNameById={skillNameById}
-                        skillUsageCount={
-                          activeSectionConfig.key === 'skills'
-                            ? (skillUsageCountById.get(id) ?? 0)
-                            : null
-                        }
-                        websiteOpen={expandedWebsiteIds.has(id)}
-                        isConfirmingDelete={confirmDeleteId === id}
-                        onToggleWebsite={() => toggleWebsiteDetails(id)}
-                        onEdit={() => {
-                          setModalError(null);
-                          setModalState({
-                            section: activeSectionConfig.key,
-                            itemId: id,
-                            initialItem: rawItem,
-                          });
-                        }}
-                        onRequestDelete={() => setConfirmDeleteId(id)}
-                        onConfirmDelete={() =>
-                          void handleDeleteSectionItem(
-                            activeSectionConfig.key,
-                            id,
-                          )
-                        }
-                        onCancelDelete={() => setConfirmDeleteId(null)}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ) : null}
-        </div>
-      </main>
-
-      {modalState && (
-        <SectionItemModal
-          section={modalState.section}
-          initialItem={modalState.initialItem}
-          isEditing={Boolean(modalState.itemId)}
-          skills={profile?.skills ?? []}
-          saving={modalSaving}
-          error={modalError}
-          onSave={handleSaveModalItem}
-          onCreateSkill={handleCreateLinkedSkill}
-          onClose={() => setModalState(null)}
-        />
-      )}
-    </div>
+        {modalState && (
+          <SectionItemModal
+            section={modalState.section}
+            initialItem={modalState.initialItem}
+            isEditing={Boolean(modalState.itemId)}
+            skills={profile?.skills ?? []}
+            saving={modalSaving}
+            error={modalError}
+            onSave={handleSaveModalItem}
+            onCreateSkill={handleCreateLinkedSkill}
+            onClose={() => setModalState(null)}
+          />
+        )}
+      </div>
+    </ReferenceLocaleContext.Provider>
   );
 }

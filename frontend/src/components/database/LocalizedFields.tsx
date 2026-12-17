@@ -8,7 +8,13 @@ import {
   type SkillItem,
 } from '../../api/profileTypes';
 import { isSoftSkillCategory } from '../../utils/careerRichText';
-import { RichTextEditor } from './RichTextEditor';
+import {
+  hasBullets,
+  hasText,
+  pickReferenceLocale,
+} from '../../utils/translationReference';
+import { useReferenceLocale } from './referenceLocaleContext';
+import { FormattedCareerText, RichTextEditor } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
 
 const LOCALE_LABELS: Record<ProfileLocale, string> = {
@@ -57,6 +63,43 @@ export function LocaleToggleGroup({
   );
 }
 
+const REFERENCE_CLASS =
+  'cursor-text select-text whitespace-pre-line rounded-md border border-border-subtle/70 bg-surface-elevated/60 px-2.5 py-1.5 text-[11px] leading-relaxed text-text-muted';
+
+/**
+ * Read-only text in another language shown under a field being translated,
+ * tagged with `lang` so screen readers and spell-checkers treat it correctly.
+ */
+function TranslationReference({
+  locale,
+  text,
+  richText,
+  testId,
+  ordinal,
+}: {
+  locale: ProfileLocale;
+  text: string;
+  richText: boolean;
+  testId: string;
+  ordinal?: number;
+}) {
+  return (
+    <p data-testid={testId} lang={locale} className={REFERENCE_CLASS}>
+      <span className="sr-only">
+        {`Translation reference in ${LOCALE_LABELS[locale]}${ordinal ? `, bullet ${ordinal}` : ''}: `}
+      </span>
+      <span
+        aria-hidden="true"
+        className="mr-1.5 select-none rounded bg-surface-panel px-1 py-0.2 font-mono text-[9px] font-semibold text-text-secondary"
+      >
+        {LOCALE_LABELS[locale]}
+        {ordinal ? ` #${ordinal}` : ''}
+      </span>
+      {richText ? <FormattedCareerText text={text} /> : text}
+    </p>
+  );
+}
+
 interface LocalizedStringInputProps {
   label: string;
   value: LocalizedString;
@@ -80,6 +123,10 @@ export function LocalizedStringInput({
 }: LocalizedStringInputProps) {
   const current = value[activeLocale] ?? '';
   const fieldId = `loc-str-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${activeLocale}`;
+  const defaultLocale = useReferenceLocale();
+  const referenceLocale = disabled
+    ? null
+    : pickReferenceLocale(value, activeLocale, defaultLocale, hasText);
 
   const handleChange = (nextText: string) => {
     onChange({ ...value, [activeLocale]: nextText });
@@ -154,6 +201,14 @@ export function LocalizedStringInput({
           className="h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none transition focus:border-accent disabled:opacity-60"
         />
       )}
+      {referenceLocale && (
+        <TranslationReference
+          locale={referenceLocale}
+          text={(value[referenceLocale] ?? '').trim()}
+          richText={richText}
+          testId={`translation-ref-${fieldId}`}
+        />
+      )}
     </div>
   );
 }
@@ -174,6 +229,18 @@ export function LocalizedArrayEditor({
   placeholder = 'Bullet point text (*bold*, **italic**)...',
 }: LocalizedArrayEditorProps) {
   const bullets = value[activeLocale] ?? [];
+  const defaultLocale = useReferenceLocale();
+  const referenceLocale = pickReferenceLocale(
+    value,
+    activeLocale,
+    defaultLocale,
+    hasBullets,
+  );
+  const referenceBullets = referenceLocale ? (value[referenceLocale] ?? []) : [];
+  const remainingReferences = referenceBullets
+    .slice(bullets.length)
+    .map((line, offset) => ({ line: line.trim(), ordinal: bullets.length + offset + 1 }))
+    .filter((entry) => entry.line);
 
   const updateBullet = (idx: number, nextText: string) => {
     const next = [...bullets];
@@ -216,29 +283,59 @@ export function LocalizedArrayEditor({
         </p>
       ) : (
         <div className="space-y-1.5">
-          {bullets.map((line, idx) => (
-            <div
-              key={`${activeLocale}-${idx}`}
-              className="flex items-start gap-1.5"
-            >
-              <div className="min-w-0 flex-1">
-                <RichTextEditor
-                  ariaLabel={`${label} bullet ${idx + 1} (${LOCALE_LABELS[activeLocale]})`}
-                  value={line}
-                  onChange={(nextText) => updateBullet(idx, nextText)}
-                  placeholder={placeholder}
-                  minHeightClass="min-h-[46px]"
-                />
+          {bullets.map((line, idx) => {
+            const reference = (referenceBullets[idx] ?? '').trim();
+            return (
+              <div key={`${activeLocale}-${idx}`} className="flex items-start gap-1.5">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <RichTextEditor
+                    ariaLabel={`${label} bullet ${idx + 1} (${LOCALE_LABELS[activeLocale]})`}
+                    value={line}
+                    onChange={(nextText) => updateBullet(idx, nextText)}
+                    placeholder={placeholder}
+                    minHeightClass="min-h-[46px]"
+                  />
+                  {referenceLocale && reference && (
+                    <TranslationReference
+                      locale={referenceLocale}
+                      text={reference}
+                      richText
+                      ordinal={idx + 1}
+                      testId={`translation-ref-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${idx + 1}`}
+                    />
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Remove ${label} bullet ${idx + 1}`}
+                  onClick={() => removeBullet(idx)}
+                  className="mt-1 rounded-md border border-border-subtle bg-surface-elevated p-1.5 text-text-muted transition hover:border-red-500/40 hover:text-red-500"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                aria-label={`Remove ${label} bullet ${idx + 1}`}
-                onClick={() => removeBullet(idx)}
-                className="mt-1 rounded-md border border-border-subtle bg-surface-elevated p-1.5 text-text-muted transition hover:border-red-500/40 hover:text-red-500"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            );
+          })}
+        </div>
+      )}
+      {referenceLocale && remainingReferences.length > 0 && (
+        <div
+          data-testid="translation-ref-remaining"
+          className="space-y-1 rounded-lg border border-dashed border-border-subtle p-2"
+        >
+          <p className="cursor-text select-text text-[10px] font-medium text-text-muted">
+            Still to translate from {LOCALE_LABELS[referenceLocale]} — add a
+            bullet for each:
+          </p>
+          {remainingReferences.map(({ line, ordinal }) => (
+            <TranslationReference
+              key={ordinal}
+              locale={referenceLocale}
+              text={line}
+              richText
+              ordinal={ordinal}
+              testId={`translation-ref-remaining-${ordinal}`}
+            />
           ))}
         </div>
       )}

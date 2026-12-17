@@ -33,6 +33,7 @@ import { SectionFormFields } from '../database/SectionModalForms';
 import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
 import { StarGapsPanel } from './StarGapsPanel';
 import { type DatabaseNavKey, getSectionLabel, pickLocalized } from '../database/sectionMeta';
+import { errorMessage } from '../../utils/errorMessage';
 
 interface IntakeDraftCardProps {
   api: StudioApiClient;
@@ -135,7 +136,7 @@ export function IntakeDraftCard({
         setRawJsonError('JSON root must be an object.');
       }
     } catch (err) {
-      setRawJsonError(err instanceof Error ? err.message : 'Invalid JSON syntax.');
+      setRawJsonError(errorMessage(err, 'Invalid JSON syntax.'));
     }
   };
 
@@ -196,7 +197,7 @@ export function IntakeDraftCard({
       });
       onCommitted(res);
     } catch (err) {
-      setCommitError(err instanceof Error ? err.message : 'Failed to save the entry.');
+      setCommitError(errorMessage(err, 'Failed to save the entry.'));
       setCommitting(false);
     }
   };

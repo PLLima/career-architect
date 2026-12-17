@@ -1,6 +1,7 @@
 import { CopyCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { SimilarEntry } from '../../api/profileTypes';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface DuplicateEntryDialogProps {
   /** Section name for the text, e.g. "Projects". */
@@ -38,16 +39,7 @@ export function DuplicateEntryDialog({
   const [chosenId, setChosenId] = useState(matches[0]?.item_id ?? '');
   const chosen = matches.find((match) => match.item_id === chosenId) ?? matches[0];
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [onClose]);
+  useEscapeKey(onClose);
 
   return (
     <div

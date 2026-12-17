@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import type { ReactNode } from 'react';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface ConfirmDialogProps {
   title: string;
@@ -19,16 +20,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) {
-        event.stopPropagation();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [busy, onCancel]);
+  useEscapeKey(onCancel, !busy);
 
   return (
     <div

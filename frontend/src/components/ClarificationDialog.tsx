@@ -1,8 +1,9 @@
 import { HelpCircle, Sparkles, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ClarificationQuestion } from '../api/types';
 import { submitShortcutLabel, useTextHistory } from '../hooks/useTextHistory';
 import { formatClarificationBlock } from '../utils/clarification';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface ClarificationDialogProps {
   questions: ClarificationQuestion[];
@@ -68,15 +69,7 @@ export function ClarificationDialog({
     buildInitialAnswers(questions),
   );
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onCancel]);
+  useEscapeKey(onCancel);
 
   const confirm = () => onConfirm(formatClarificationBlock(questions, answers));
   const handleSubmit = (event: React.FormEvent) => {

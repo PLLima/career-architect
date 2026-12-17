@@ -15,6 +15,7 @@ import {
 } from '../database/baselineImpact';
 import { LocaleToggleGroup, LocalizedStringInput } from '../database/LocalizedFields';
 import { StarGapsPanel } from './StarGapsPanel';
+import { errorMessage } from '../../utils/errorMessage';
 
 interface IntakeCoreCardProps {
   api: StudioApiClient;
@@ -65,7 +66,7 @@ export function IntakeCoreCard({
       const res = await api.updateProfileCore(payload);
       onSaved(res, evaluateCoreBaselineImpact(profile, payload));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save the tagline and about.');
+      setError(errorMessage(err, 'Failed to save the tagline and about.'));
       setSaving(false);
     }
   };

@@ -85,6 +85,14 @@ class GitHubRepository:  # pylint: disable=too-many-instance-attributes
         )
 
 
+def github_api_headers(token: str, accept: str = _JSON) -> dict[str, str]:
+    """Headers for a GitHub REST call (versioned; authenticated when `token` is set)."""
+    headers = {"Accept": accept, "X-GitHub-Api-Version": _API_VERSION}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
 def github_username_from_link(raw: str | None) -> str:
     """The username in a GitHub profile link (`github.com/<user>`) or a bare username."""
     value = (raw or "").strip()
@@ -151,9 +159,7 @@ class GitHubProfileClient:
         json: dict[str, Any] | None = None,
     ) -> httpx.Response:
         """Send one API request; network failures become a 502 `GitHubError`."""
-        headers = {"Accept": accept, "X-GitHub-Api-Version": _API_VERSION}
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
+        headers = github_api_headers(self.token, accept)
         url = f"{GITHUB_API}{path}"
         try:
             if self._http_client is not None:

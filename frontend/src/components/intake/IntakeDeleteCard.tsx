@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { EmbeddedItemDeleteResponse, IntakeEntryDraft } from '../../api/profileTypes';
 import { getSectionLabel, summarizeSectionItem } from '../database/sectionMeta';
+import { errorMessage } from '../../utils/errorMessage';
 
 interface IntakeDeleteCardProps {
   api: StudioApiClient;
@@ -40,7 +41,7 @@ export function IntakeDeleteCard({
     try {
       onDeleted(await api.deleteProfileSectionItem(draft.section, draft.item_id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete the entry.');
+      setError(errorMessage(err, 'Failed to delete the entry.'));
       setDeleting(false);
     }
   };

@@ -81,6 +81,7 @@ import {
   isBaselineSlot,
   workspaceHasOutput,
 } from './utils/workspaceState';
+import { errorMessage } from './utils/errorMessage';
 
 interface AppProps {
   api?: StudioApiClient;
@@ -871,7 +872,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         markActiveBatchFailed('Pipeline failed.');
-        setErrorBanner(err instanceof Error ? err.message : 'Pipeline failed.');
+        setErrorBanner(errorMessage(err, 'Pipeline failed.'));
         void loadHealth();
       }
     } finally {
@@ -1026,7 +1027,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         updateDoc(targetSlot, (prev) => ({ ...prev, status: 'error' }));
         setStatusMessage('LaTeX generation failed.');
         setErrorBanner(
-          err instanceof Error ? err.message : 'LaTeX generation failed.',
+          errorMessage(err, 'LaTeX generation failed.'),
         );
         void loadHealth();
       }
@@ -1097,7 +1098,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       if ((err as Error).name !== 'AbortError') {
         markActiveBatchFailed('LaTeX generation failed.');
         setErrorBanner(
-          err instanceof Error ? err.message : 'LaTeX generation failed.',
+          errorMessage(err, 'LaTeX generation failed.'),
         );
         void loadHealth();
       }
@@ -1138,7 +1139,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       if ((err as Error).name !== 'AbortError') {
         setStatusMessage('Compilation failed.');
         setErrorBanner(
-          err instanceof Error ? err.message : 'Compilation failed.',
+          errorMessage(err, 'Compilation failed.'),
         );
         void loadHealth();
       }
@@ -1231,7 +1232,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         updateDoc(targetSlot, (prev) => ({ ...prev, status: 'error' }));
         setStatusMessage('AI repair failed.');
         setErrorBanner(
-          err instanceof Error ? err.message : 'AI repair failed.',
+          errorMessage(err, 'AI repair failed.'),
         );
         void loadHealth();
       }
@@ -1315,7 +1316,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       if ((err as Error).name !== 'AbortError') {
         markActiveBatchFailed('Batch AI repair failed.');
         setErrorBanner(
-          err instanceof Error ? err.message : 'Batch AI repair failed.',
+          errorMessage(err, 'Batch AI repair failed.'),
         );
         void loadHealth();
       }
@@ -1374,7 +1375,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         setStatusMessage('Save failed.');
-        setErrorBanner(err instanceof Error ? err.message : 'Save failed.');
+        setErrorBanner(errorMessage(err, 'Save failed.'));
         void loadHealth();
       }
     } finally {
@@ -1452,7 +1453,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         setStatusMessage('Save failed.');
-        setErrorBanner(err instanceof Error ? err.message : 'Save failed.');
+        setErrorBanner(errorMessage(err, 'Save failed.'));
         void loadHealth();
       }
     } finally {
@@ -1509,7 +1510,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     } catch (err) {
       setStatusMessage('Local PDF export failed.');
       setErrorBanner(
-        err instanceof Error ? err.message : 'Unable to save PDF locally.',
+        errorMessage(err, 'Unable to save PDF locally.'),
       );
     }
   };

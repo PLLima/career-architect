@@ -38,6 +38,8 @@ import { GitHubImportDialog } from './GitHubImportDialog';
 import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { IntakeSavedBanner, type SavedIntakeChange } from './IntakeSavedBanner';
+import { errorMessage as describeError } from '../../utils/errorMessage';
+import { togglePillClass } from '../ui/togglePill';
 
 const INTAKE_SECTIONS: ReadonlyArray<{
   value: IntakeTarget;
@@ -65,13 +67,6 @@ interface DraftRound {
   modelUsed: string;
   drafts: { key: number; draft: IntakeDraft }[];
 }
-
-const targetPillClass = (active: boolean) =>
-  `cursor-pointer select-none rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-    active
-      ? 'border-accent bg-accent/15 text-accent'
-      : 'border-border-subtle bg-surface-elevated text-text-secondary hover:border-accent/50 hover:text-text-primary'
-  }`;
 
 interface MultimodalIntakeViewProps {
   api: StudioApiClient;
@@ -268,7 +263,7 @@ export function MultimodalIntakeView({
       attachmentList.patch(sendingIds, { phase: 'attached' });
       setFailedGeminiTier(activeTier);
       setErrorMessage(
-        err instanceof Error ? err.message : 'Unable to draft career entry.',
+        describeError(err, 'Unable to draft career entry.'),
       );
     } finally {
       setDrafting(false);
@@ -457,7 +452,7 @@ export function MultimodalIntakeView({
                 aria-pressed={targetSections.length === 0}
                 title="Let the assistant choose; it can draft one record into several sections"
                 onClick={() => setTargetSections([])}
-                className={targetPillClass(targetSections.length === 0)}
+                className={togglePillClass(targetSections.length === 0)}
               >
                 Auto-detect
               </button>
@@ -467,7 +462,7 @@ export function MultimodalIntakeView({
                   type="button"
                   aria-pressed={targetSections.includes(value)}
                   onClick={() => toggleTargetSection(value)}
-                  className={targetPillClass(targetSections.includes(value))}
+                  className={togglePillClass(targetSections.includes(value))}
                 >
                   {label}
                 </button>

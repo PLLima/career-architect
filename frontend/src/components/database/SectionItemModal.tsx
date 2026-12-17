@@ -8,6 +8,7 @@ import type {
 import { LocaleToggleGroup } from './LocalizedFields';
 import { SectionFormFields } from './SectionModalForms';
 import { PROFILE_SECTIONS, createEmptySectionItem } from './sectionMeta';
+import { errorMessage } from '../../utils/errorMessage';
 
 interface SectionItemModalProps {
   section: ProfileSectionName;
@@ -84,7 +85,7 @@ export function SectionItemModal({
       setNestedSkillOpen(false);
     } catch (err) {
       setNestedSkillError(
-        err instanceof Error ? err.message : 'Failed to create skill.',
+        errorMessage(err, 'Failed to create skill.'),
       );
     } finally {
       setNestedSkillSaving(false);

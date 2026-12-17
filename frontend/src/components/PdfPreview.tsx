@@ -13,6 +13,7 @@ import {
   extractSafePdfLinks,
   openViaTauriIfAvailable,
 } from '../utils/pdfLinks';
+import { errorMessage } from '../utils/errorMessage';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -221,7 +222,7 @@ export function PdfPreview({
       } catch (err) {
         if (!cancelled && (err as Error).name !== 'AbortError') {
           setRenderError(
-            err instanceof Error ? err.message : 'PDF preview failed to render.',
+            errorMessage(err, 'PDF preview failed to render.'),
           );
         }
       } finally {

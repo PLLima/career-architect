@@ -8,6 +8,7 @@ import logging
 import httpx
 
 from src.config import Config
+from src.utils.github_profile import github_api_headers
 
 logger = logging.getLogger(__name__)
 
@@ -46,11 +47,7 @@ class GitHubDeployClient:
         endpoint = (
             f"https://api.github.com/repos/{self.repo}/actions/workflows/{self.workflow}"
         )
-        headers = {
-            "Authorization": f"Bearer {self.token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        }
+        headers = github_api_headers(self.token)
         try:
             if self._http_client is not None:
                 response = self._http_client.get(endpoint, headers=headers)
@@ -84,11 +81,7 @@ class GitHubDeployClient:
             f"https://api.github.com/repos/{self.repo}/actions/workflows/"
             f"{self.workflow}/dispatches"
         )
-        headers = {
-            "Authorization": f"Bearer {self.token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        }
+        headers = github_api_headers(self.token)
         payload = {"ref": self.ref}
 
         if self._http_client is not None:

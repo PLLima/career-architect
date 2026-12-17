@@ -1,7 +1,8 @@
 import { Globe2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { WebsiteSlotConflict } from '../../utils/websiteSlots';
 import { pickLocalized } from './sectionMeta';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface WebsiteSlotDialogProps {
   conflict: WebsiteSlotConflict;
@@ -38,16 +39,7 @@ export function WebsiteSlotDialog({
   const { limit, shown, required } = conflict;
   const name = projectName.trim() || 'This project';
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [onCancel]);
+  useEscapeKey(onCancel);
 
   const toggle = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));

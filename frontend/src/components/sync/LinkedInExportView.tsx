@@ -25,19 +25,13 @@ import { diffWords } from '../../utils/wordDiff';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { getSectionLabel } from '../database/sectionMeta';
 import { SelectMenu } from '../ui/SelectMenu';
+import { togglePillClass } from '../ui/togglePill';
 
 interface LinkedInExportViewProps {
   profile: ProfessionalProfile;
 }
 
 type GroupFilter = LinkedInGroupKey | 'all' | 'posts';
-
-const pillClass = (active: boolean) =>
-  `cursor-pointer select-none rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-    active
-      ? 'border-accent bg-accent/15 text-accent'
-      : 'border-border-subtle bg-surface-elevated text-text-secondary hover:border-accent/50 hover:text-text-primary'
-  }`;
 
 const copyButtonClass =
   'inline-flex shrink-0 cursor-pointer select-none items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition hover:border-accent hover:text-text-primary';
@@ -239,7 +233,7 @@ export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
             type="button"
             aria-pressed={filter === 'all'}
             onClick={() => setFilter('all')}
-            className={pillClass(filter === 'all')}
+            className={togglePillClass(filter === 'all')}
           >
             All sections
           </button>
@@ -249,7 +243,7 @@ export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
               type="button"
               aria-pressed={filter === group.key}
               onClick={() => setFilter(group.key)}
-              className={pillClass(filter === group.key)}
+              className={togglePillClass(filter === group.key)}
             >
               {group.label}
             </button>
@@ -258,7 +252,7 @@ export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
             type="button"
             aria-pressed={filter === 'posts'}
             onClick={() => setFilter('posts')}
-            className={pillClass(filter === 'posts')}
+            className={togglePillClass(filter === 'posts')}
           >
             Announcement post
           </button>

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
 import { describeAssetSizes, formatByteSize } from '../../utils/byteSize';
+import { errorMessage } from '../../utils/errorMessage';
 
 interface MediaManagerViewProps {
   api: StudioApiClient;
@@ -104,7 +105,7 @@ export function MediaManagerView({
       onProfilePhotoUpdated?.();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Profile photo upload failed.',
+        errorMessage(err, 'Profile photo upload failed.'),
       );
     } finally {
       setBusyAction(null);
@@ -128,7 +129,7 @@ export function MediaManagerView({
         `Saved Signature.pdf (${formatByteSize(resp.bytes_written)})${resp.uploaded_to_cloudinary ? ' and synced to Cloudinary.' : ' locally.'}`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Signature upload failed.');
+      setError(errorMessage(err, 'Signature upload failed.'));
     } finally {
       setBusyAction(null);
     }

@@ -1,17 +1,12 @@
 import {
-  Archive,
   ArrowRight,
-  BriefcaseBusiness,
   Database,
-  FolderGit2,
-  Image as ImageIcon,
   Link2,
   Plus,
   RefreshCw,
   Rocket,
   Search,
   Sparkles,
-  User,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -57,6 +52,7 @@ import {
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import { WebsiteSlotDialog } from './WebsiteSlotDialog';
+import { DatabaseSidebarNav } from './DatabaseSidebarNav';
 import { GitHubSyncView } from '../sync/GitHubSyncView';
 import { LinkedInExportView } from '../sync/LinkedInExportView';
 import { DuplicateEntryDialog } from './DuplicateEntryDialog';
@@ -77,6 +73,7 @@ import {
   summarizeSectionItem,
   type DatabaseNavKey,
 } from './sectionMeta';
+import { errorMessage } from '../../utils/errorMessage';
 
 interface CareerDatabaseViewProps {
   api: StudioApiClient;
@@ -277,7 +274,7 @@ export function CareerDatabaseView({
       return true;
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to update profile core.',
+        errorMessage(err, 'Failed to update profile core.'),
       );
       return false;
     } finally {
@@ -367,7 +364,7 @@ export function CareerDatabaseView({
       }
     } catch (err) {
       setModalError(
-        err instanceof Error ? err.message : 'Validation or save failed.',
+        errorMessage(err, 'Validation or save failed.'),
       );
     } finally {
       setModalSaving(false);
@@ -390,7 +387,7 @@ export function CareerDatabaseView({
           : '';
       setNotice(`Removed entry from ${section}.${refNote}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete entry.');
+      setError(errorMessage(err, 'Failed to delete entry.'));
     }
   };
 
@@ -433,6 +430,16 @@ export function CareerDatabaseView({
   };
 
   const activeSectionConfig = PROFILE_SECTIONS.find((s) => s.key === activeNav) ?? null;
+
+  /** Open a sidebar view; a career section starts unfiltered on its first page. */
+  const selectNav = (key: DatabaseNavKey) => {
+    setActiveNav(key);
+    setConfirmDeleteId(null);
+    if (PROFILE_SECTIONS.some((section) => section.key === key)) {
+      setSearchQuery('');
+      setSectionPage(1);
+    }
+  };
 
   const sectionItems = useMemo(() => {
     if (!profile || !activeSectionConfig) {
@@ -494,7 +501,6 @@ export function CareerDatabaseView({
     sectionTopRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   };
 
-  const totalDocsCount = (counts?.resumes ?? 0) + (counts?.coverLetters ?? 0);
 
   const referenceLocale = resolveProfileLocale(profile?.metadata?.defaultLanguage);
 
@@ -517,154 +523,7 @@ export function CareerDatabaseView({
             </p>
           </div>
 
-          <nav
-            className="flex-1 space-y-0.5 overflow-y-auto p-2"
-            aria-label="Database sections"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNav('core');
-                setConfirmDeleteId(null);
-              }}
-              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-                activeNav === 'core'
-                  ? 'bg-accent text-white'
-                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <User className="h-3.5 w-3.5" />
-                Profile Core
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNav('media');
-                setConfirmDeleteId(null);
-              }}
-              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-                activeNav === 'media'
-                  ? 'bg-accent text-white'
-                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <ImageIcon className="h-3.5 w-3.5" />
-                Visual Media
-              </span>
-            </button>
-
-            <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              Career Sections
-            </div>
-
-            {PROFILE_SECTIONS.map((sec) => {
-              const count = counts?.[sec.key] ?? 0;
-              const active = activeNav === sec.key;
-              return (
-                <button
-                  key={sec.key}
-                  type="button"
-                  onClick={() => {
-                    setActiveNav(sec.key);
-                    setSearchQuery('');
-                    setSectionPage(1);
-                    setConfirmDeleteId(null);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition ${
-                    active
-                      ? 'bg-accent text-white'
-                      : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-                  }`}
-                >
-                  <span className="truncate">{sec.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                      active
-                        ? 'bg-white/20 text-white'
-                        : 'bg-surface-elevated text-text-muted'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-
-            <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              Generated History
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNav('documents');
-                setConfirmDeleteId(null);
-              }}
-              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-                activeNav === 'documents'
-                  ? 'bg-accent text-white'
-                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Archive className="h-3.5 w-3.5" />
-                Saved Documents
-              </span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                  activeNav === 'documents'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-surface-elevated text-text-muted'
-                }`}
-              >
-                {totalDocsCount}
-              </span>
-            </button>
-
-            <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              External Profiles
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNav('github');
-                setConfirmDeleteId(null);
-              }}
-              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-                activeNav === 'github'
-                  ? 'bg-accent text-white'
-                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <FolderGit2 className="h-3.5 w-3.5" />
-                GitHub
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNav('linkedin');
-                setConfirmDeleteId(null);
-              }}
-              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-                activeNav === 'linkedin'
-                  ? 'bg-accent text-white'
-                  : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <BriefcaseBusiness className="h-3.5 w-3.5" />
-                LinkedIn
-              </span>
-            </button>
-          </nav>
+          <DatabaseSidebarNav activeNav={activeNav} counts={counts} onSelect={selectNav} />
 
           <div className="space-y-1.5 border-t border-border-subtle p-2.5">
             {githubDeployConfigured && (

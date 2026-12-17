@@ -19,6 +19,8 @@ import { localized } from '../../utils/profileExport';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { errorMessage } from '../../utils/errorMessage';
+import { togglePillClass } from '../ui/togglePill';
 
 interface GitHubSyncViewProps {
   api: StudioApiClient;
@@ -28,16 +30,6 @@ interface GitHubSyncViewProps {
 type PendingAction =
   | { kind: 'readme' }
   | { kind: 'description'; repo: GitHubRepository; description: string };
-
-const errorText = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback;
-
-const pillClass = (active: boolean) =>
-  `cursor-pointer select-none rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-    active
-      ? 'border-accent bg-accent/15 text-accent'
-      : 'border-border-subtle bg-surface-elevated text-text-secondary hover:border-accent/50 hover:text-text-primary'
-  }`;
 
 const secondaryButton =
   'inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50';
@@ -92,7 +84,7 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
     };
     load().catch((err: unknown) => {
       if (!signal.aborted) {
-        setLoadError(errorText(err, 'Could not reach GitHub.'));
+        setLoadError(errorMessage(err, 'Could not reach GitHub.'));
       }
     });
     return () => controller.abort();
@@ -159,7 +151,7 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
         setNotice({ text: `Updated the description of ${pending.repo.name}.` });
       }
     } catch (err) {
-      setActionError(errorText(err, 'GitHub refused the change.'));
+      setActionError(errorMessage(err, 'GitHub refused the change.'));
     } finally {
       setBusy(false);
       setPending(null);
@@ -258,7 +250,7 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
                   type="button"
                   aria-pressed={sections.has(key)}
                   onClick={() => toggleSection(key)}
-                  className={pillClass(sections.has(key))}
+                  className={togglePillClass(sections.has(key))}
                 >
                   {label}
                 </button>
@@ -278,7 +270,7 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
                   role="tab"
                   aria-selected={tab === value}
                   onClick={() => setTab(value)}
-                  className={pillClass(tab === value)}
+                  className={togglePillClass(tab === value)}
                 >
                   {label}
                 </button>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioApiClient } from '../api/client';
 import type { HealthResponse, LLMProvider } from '../api/types';
+import { errorMessage } from '../utils/errorMessage';
 
 export interface StudioHealthState {
   health: HealthResponse | null;
@@ -36,7 +37,7 @@ export function useStudioHealth(api: StudioApiClient): StudioHealthState {
     } catch (err) {
       setHealth(null);
       setHealthError(
-        err instanceof Error ? err.message : 'Unable to reach FastAPI',
+        errorMessage(err, 'Unable to reach FastAPI'),
       );
     } finally {
       setCheckingHealth(false);

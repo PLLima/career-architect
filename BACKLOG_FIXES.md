@@ -6,11 +6,17 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ## 1. Open Backlog (Post-`v1.1.0`)
 
-### ⏳ Manual QA Gate — Career Intake Before LinkedIn Import / GitHub Export
-- **Status:** ⏳ Pending manual verification — complete **before** starting the LinkedIn import / GitHub export features.
+### ✅ Manual QA Gate — Career Intake Before LinkedIn / GitHub Sync (Passed December 17, 2026)
+- **Status:** ✅ Run by the user on December 17, 2026; its findings became the second QA round below (section 3), after which GitHub sync and the LinkedIn export assistant shipped.
 - **Commit a Career Intake entry end-to-end:** Draft an entry, commit it with **Commit to Career Database**, then confirm it in the Career Database (card, edit modal, linked/new skills, translation references, website settings) and in a regenerated Master CV and Generalist Resume (accept or decline the rebuild prompt).
 - **Exercise more drafting cases:** Every target section (projects, experiences, education, achievements, volunteering, languages, interests, focus areas) plus auto-detect; notes-only vs. screenshots vs. PDFs vs. Markdown/code attachments; Cloud Gemini (PIIShield masking + native vision) vs. Local Ollama (CPU-only Tesseract OCR, `keep_alive=0`); and the STAR loop (**Answer in notes** → **Draft Entry** again) to confirm results are never invented and bullets follow Situation/Task → Action → Result.
 - **Job Description import queue:** Mixed drops of more than 5 screenshots, text PDFs and scanned PDFs (expect the "No text could be extracted" message), Markdown/code files, and a **Retry with Gemini Free Tier** while other files are queued.
+
+### ⏳ Manual Follow-Up — Second QA Round Features on Real Data
+- **Career Intake:** several target sections at once and auto-detect splitting one record (an award-winning project → project + achievement); notes asking to update or delete a stored entry; the **Tagline & About** target; the similar/identical entry prompt when committing.
+- **GitHub:** **Import from GitHub** with a real account (forks, archived repositories, long READMEs); publish the profile README with `GITHUB_PROFILE_TOKEN` (first publish replacing a README without markers, then a republish keeping text outside them); update one repository description.
+- **LinkedIn:** paste each block into LinkedIn and confirm the limits still match its editor; check the "Changed since last copy" flags after editing an entry.
+- **Desktop input on real WebKitGTK:** `Ctrl+V` of copied files and screenshots and drag-and-drop from the file manager (automated tests only simulate the webview events).
 
 ### Cloudinary Profile Photo Originals (Observation, Not Implemented)
 - **Context:** Visual Media now reports real sizes (`6770330`): Cloudinary keeps the original upload (e.g. a **9.82 MB** profile photo) while the local LaTeX cache is **~136 kB**.
@@ -88,6 +94,33 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Attachment Previews & Queue** | Imports gave no feedback; now AI-chat-style chips (image thumbnails; PDF/Markdown/code/text cards) with a sequential queue in Career Intake and the Job Description sidebar (screenshot batches of 5, Free Tier retry updates the chip, empty PDFs reported) | `c14e2e9`, `ebe704d` | `AttachmentChips.test.tsx`, `useContextImportQueue.test.ts`, `MultimodalIntakeView.test.tsx`, `StudioComponents.test.tsx`, `App.test.tsx` |
 | **Intake Review Editor** | Lowercase `projects • gemini` badges; single "one bullet per line" textarea showing raw `*asterisks*`; now the Career Database form with one rich editor per bullet | `5d7fb50`, `269110a` | `providerLabel.test.ts`, `MultimodalIntakeView.test.tsx` |
 | **STAR Drafting** | Intake bullets were not structured as STAR and lacked results; now STAR rules, no invented numbers, `star_gaps` follow-up questions and Markdown backticks removed | `6781ad8` | `test_career_intake.py`, `starFollowUps.test.ts`, `MultimodalIntakeView.test.tsx` |
+
+
+### Summary Index (December 17, 2026 Second QA Round — Database, Intake & Profile Sync)
+
+| Area | Issue Resolved | Commit(s) | Automated Regression Guard |
+| :--- | :--- | :---: | :--- |
+| **Header Centering** | View switcher (with or without `Cloud \| Local`) not centered in the window | `493a6c4` | `App.test.tsx` |
+| **Dropdowns & Cursors** | Native selects with inconsistent cursors; labels showing the I-beam | `54a3d01` | `SelectMenu.test.tsx` |
+| **Translation Alignment** | Side-by-side fields (company/location, ...) misaligned when only one showed a default-language reference | `c678d7d` | `SectionModalForms.test.tsx` |
+| **Bullet Editors & Website Panel** | Bullet editors lacked the bold/italic hint, tooltip and language pills; Brief Website Description outside the website panel | `0957698` | `SectionModalForms.test.tsx`, `CareerDatabaseView.test.tsx` |
+| **Section Browsing** | No filters, sorting or pagination in the nine Career Database sections | `5afaf12` | `sectionBrowse.test.ts`, `CareerDatabaseView.test.tsx` |
+| **Studio Clean-Up** | Obsolete "Stage 1 Only: Draft Blueprint" shortcut | `33ca853` | `App.test.tsx`, `StudioComponents.test.tsx` |
+| **File Drops** | Dropping a file navigated the whole app to it; now a full-window overlay routes drops to the active view | `8d92fd9` | `FileDropLayer.test.tsx`, `MultimodalIntakeView.test.tsx` |
+| **Paste** | `Ctrl+V` pasted file paths or nothing instead of attaching copied files and screenshots | `b28d984` | `localAttachments.test.ts`, `MultimodalIntakeView.test.tsx` |
+| **Attachment Speed** | Markdown/text files were read on attach (slow); now attached instantly and read at Draft/Generate, with Retry; job context no longer copied into the text box or counted | `6f443b4` | `useAttachmentList.test.ts`, `jobContextAttachments.test.ts`, `App.test.tsx` |
+| **Chat Box Shortcuts** | No undo/redo or `Ctrl+Enter` send in the chat-style boxes | `950c4fc` | `useTextHistory.test.tsx` |
+| **Website Project Cap** | No limit on projects shown on the website; the (n+1)th now asks which to hide (API `409` otherwise) | `c6a55dc` | `test_website_slots.py`, `websiteSlots.test.ts` |
+| **Duplicate Entries** | Identical or similar entries could be added again from the database or Career Intake | `de9366b` | `test_entry_similarity.py`, `similarEntries.test.ts`, `DuplicateEntryDialog.test.tsx` |
+| **Multi-Section Intake** | One target section per draft; now "Target section(s)" multi-select and auto-detect splitting one record | `7c46f17` | `test_career_intake.py`, `MultimodalIntakeView.test.tsx` |
+| **STAR Scope** | STAR enforced everywhere; now required for projects/experiences/education/volunteering, optional for achievements and the tagline/about | `14cc618` | `test_career_intake.py` |
+| **Intake Updates & Deletes** | Notes could not change or remove stored entries | `3600516` | `test_intake_changes.py`, `MultimodalIntakeView.test.tsx` |
+| **Tagline & About** | Tagline and about/summary seed could not be rewritten by the Career Intake | `832db3f` | `test_career_intake.py`, `MultimodalIntakeView.test.tsx` |
+| **User Settings Plan** | Fixed `EN \| FR \| PT-BR`; roadmap now plans first-run working-language questions and a Settings view | `f71e2f6` | *Docs* |
+| **GitHub Import** | Repositories had to be described by hand; **Import from GitHub** attaches metadata + README briefs to the Career Intake | `dcea036` | `test_github_profile.py`, `GitHubImportDialog.test.tsx` |
+| **GitHub Export** | No profile README or repository description sync; marked-block README publishing and description updates after confirmation | `2d72248` | `test_github_profile.py`, `githubReadme.test.ts`, `GitHubSyncView.test.tsx` |
+| **LinkedIn Export** | No LinkedIn assistant; copy-only, limit-checked blocks with change diffs and post drafts | `699dc7b` | `linkedinExport.test.ts`, `wordDiff.test.ts`, `LinkedInExportView.test.tsx` |
+| **Release Polish** | Shared `useEscapeKey`, `errorMessage`, `togglePillClass` and GitHub API headers; Career Database sidebar extracted to `DatabaseSidebarNav` | *This round's final refactor commit* | Full suites (Python ≥ 95%, frontend ≥ 95% lines) |
 
 ---
 

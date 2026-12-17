@@ -2,6 +2,8 @@ import { FolderGit2, Loader2, Search, Star } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { GitHubRepository } from '../../api/githubTypes';
+import { errorMessage } from '../../utils/errorMessage';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface GitHubImportDialogProps {
   api: StudioApiClient;
@@ -11,9 +13,6 @@ interface GitHubImportDialogProps {
   onAttach: (files: File[]) => void;
   onClose: () => void;
 }
-
-const errorText = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback;
 
 /** Whether `repo` matches the search text (name, description, language or topics). */
 function repositoryMatches(repo: GitHubRepository, query: string): boolean {
@@ -51,22 +50,13 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setLoadError(errorText(err, 'Could not load your GitHub repositories.'));
+          setLoadError(errorMessage(err, 'Could not load your GitHub repositories.'));
         }
       });
     return () => controller.abort();
   }, [api]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !attaching) {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [attaching, onClose]);
+  useEscapeKey(onClose, !attaching);
 
   const forkCount = repositories?.filter((repo) => repo.fork).length ?? 0;
   const visible = useMemo(
@@ -96,7 +86,7 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
             file: new File([brief.markdown], brief.filename, { type: 'text/markdown' }),
           };
         } catch (err) {
-          return { fullName, error: `${fullName}: ${errorText(err, 'could not be read')}` };
+          return { fullName, error: `${fullName}: ${errorMessage(err, 'could not be read')}` };
         }
       }),
     );

@@ -23,6 +23,8 @@ from src.api.app import create_app
 from src.api.service import DocumentStudioService
 from src.db.professional_crud import ProfessionalRepository
 from src.utils.career_intake import (
+    MAX_STAR_GAPS,
+    build_intake_prompt,
     commit_intake_draft,
     draft_career_intake,
     parse_and_normalize_intake_draft,
@@ -319,13 +321,88 @@ class TestCareerIntakeLogic(unittest.TestCase):
                 },
             }
         )
-        section, item, _, _, _ = parse_and_normalize_intake_draft(
+        parsed = parse_and_normalize_intake_draft(
             raw, existing_skills=[], target_section="education"
         )
-        self.assertEqual(section, "education")
+        item = parsed.item
+        self.assertEqual(parsed.section, "education")
         self.assertEqual(item["timeline"]["startDate"], "2024-09")
         self.assertEqual(item["timeline"]["courseworkEndDate"], "2026-06")
         self.assertEqual(item["highlights"]["en"], ["Top 5%"])
+        # Missing STAR follow-ups default to an empty list.
+        self.assertEqual(parsed.star_gaps, [])
+
+    def test_prompt_requires_star_bullets_without_invented_results(self) -> None:
+        """The intake prompt should demand STAR bullets and ask instead of inventing numbers."""
+        prompt = build_intake_prompt(
+            context_text="Built a trading simulator.",
+            existing_skills=[],
+            target_section="projects",
+        )
+        self.assertIn("STAR method", prompt)
+        self.assertIn("Situation/Task", prompt)
+        self.assertIn("NEVER estimate or round up numbers", prompt)
+        self.assertIn('"star_gaps"', prompt)
+        self.assertIn(f"at most {MAX_STAR_GAPS} questions", prompt)
+        self.assertIn("no Markdown headings, lists, links, or backticks", prompt)
+
+    def test_parse_keeps_star_gaps_and_unwraps_inline_code(self) -> None:
+        """STAR follow-ups are cleaned and capped; Markdown backticks are dropped."""
+        raw = json.dumps(
+            {
+                "section": "projects",
+                "item": {
+                    "timeline": {"startDate": "2026-01", "endDate": None},
+                    "name": {"en": "Doc Studio"},
+                    "briefDescription": {"en": "Compiles with `pdflatex`."},
+                    "detailedDescription": {
+                        "en": ["Automated `pdflatex` builds with ``latexmk``."],
+                        "fr": "Compilation `pdflatex` automatisée.",
+                    },
+                },
+                "star_gaps": [
+                    " How many documents were generated? ",
+                    "how many documents were generated?",
+                    "",
+                    42,
+                    "What was the build time before and after?",
+                    "How many users relied on it?",
+                    "Which team adopted it?",
+                    "One question too many?",
+                ],
+            }
+        )
+        parsed = parse_and_normalize_intake_draft(raw, existing_skills=[])
+        self.assertEqual(
+            parsed.item["briefDescription"]["en"], "Compiles with pdflatex."
+        )
+        self.assertEqual(
+            parsed.item["detailedDescription"]["en"],
+            ["Automated pdflatex builds with latexmk."],
+        )
+        self.assertEqual(
+            parsed.item["detailedDescription"]["fr"],
+            ["Compilation pdflatex automatisée."],
+        )
+        self.assertEqual(
+            parsed.star_gaps,
+            [
+                "How many documents were generated?",
+                "What was the build time before and after?",
+                "How many users relied on it?",
+                "Which team adopted it?",
+            ],
+        )
+        single = parse_and_normalize_intake_draft(
+            json.dumps({"item": {"name": {"en": "X"}}, "star_gaps": "Any numbers?"}),
+            existing_skills=[],
+        )
+        self.assertEqual(single.star_gaps, ["Any numbers?"])
+        odd = parse_and_normalize_intake_draft(
+            json.dumps({"item": {"name": {"en": "X"}}, "star_gaps": {"q": 1}}),
+            existing_skills=[],
+        )
+        self.assertEqual(odd.star_gaps, [])
 
     def test_commit_intake_draft_creates_and_links_skills(self) -> None:
         """Committing a project draft should create new skills, skip duplicates, and link refs."""
@@ -393,6 +470,7 @@ class TestIntakeApiRoutes(unittest.TestCase):
                     },
                 },
                 "rationale": "Personal hobby detected.",
+                "star_gaps": ["How long have you been playing?"],
             }
         )
         with patch(
@@ -407,6 +485,7 @@ class TestIntakeApiRoutes(unittest.TestCase):
         draft_data = draft_resp.json()
         self.assertEqual(draft_data["section"], "interests")
         self.assertEqual(draft_data["item"]["title"]["pt-br"], "Xadrez")
+        self.assertEqual(draft_data["star_gaps"], ["How long have you been playing?"])
 
         commit_resp = client.post(
             "/api/intake/commit",

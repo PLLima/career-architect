@@ -49,6 +49,9 @@ class IntakeDraftResponse(BaseModel):
     provider_used: str = ""
     model_used: str = ""
     extracted_attachments_count: int = 0
+    # STAR follow-up questions (e.g. a missing measurable result) the user can
+    # answer in their notes before drafting again.
+    star_gaps: list[str] = Field(default_factory=list)
 
 
 class IntakeCommitRequest(BaseModel):
@@ -108,6 +111,7 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
             provider_used=draft.provider_used,
             model_used=draft.model_used,
             extracted_attachments_count=draft.extracted_attachments_count,
+            star_gaps=draft.star_gaps,
         )
 
     @api.post("/api/intake/commit", response_model=IntakeCommitResponse)

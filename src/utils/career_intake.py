@@ -36,6 +36,7 @@ from src.utils.pii_shield import PIIShield
 
 MAX_INTAKE_FILES = 5
 MAX_COMBINED_CONTEXT_CHARS = 18_000
+MAX_STAR_GAPS = 4
 LOCALES: tuple[str, str, str] = ("en", "fr", "pt-br")
 
 _JSON_FENCE_RE = re.compile(
@@ -43,6 +44,9 @@ _JSON_FENCE_RE = re.compile(
 )
 _YEAR_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _YEAR_ONLY_RE = re.compile(r"^(\d{4})$")
+# Markdown inline code (`pdflatex`) is not part of the Career Database
+# notation (*bold*, **italic**), so the backticks are dropped from drafts.
+_INLINE_CODE_RE = re.compile(r"`+([^`]*)`+")
 
 _SECTION_SCHEMAS_HINT: dict[str, str] = {
     "projects": (
@@ -120,6 +124,18 @@ _SECTION_SCHEMAS_HINT: dict[str, str] = {
 
 
 @dataclass(frozen=True)
+class ParsedIntakeDraft:
+    """Schema-validated draft parsed from the assistant's raw JSON output."""
+
+    section: ProfileSectionName
+    item: dict[str, Any]
+    matched_skill_ids: list[str]
+    suggested_new_skills: list[dict[str, Any]]
+    rationale: str
+    star_gaps: list[str]
+
+
+@dataclass(frozen=True)
 class IntakeDraftResult:  # pylint: disable=too-many-instance-attributes
     """Validated trilingual draft produced by the Multimodal Career Intake assistant."""
 
@@ -131,6 +147,8 @@ class IntakeDraftResult:  # pylint: disable=too-many-instance-attributes
     provider_used: str
     model_used: str
     extracted_attachments_count: int
+    # Follow-up questions for missing STAR details (mainly measurable results).
+    star_gaps: list[str]
 
 
 @dataclass(frozen=True)
@@ -165,15 +183,20 @@ def _coerce_year_month(raw: Any, *, allow_none: bool) -> str | None:
     return None if allow_none else _current_year_month()
 
 
+def _clean_draft_text(value: Any) -> str:
+    """Trim drafted text and unwrap Markdown inline code the notation lacks."""
+    return _INLINE_CODE_RE.sub(r"\1", str(value)).strip()
+
+
 def _fill_localized_str(raw: Any, fallback: str = "") -> dict[str, str]:
     result: dict[str, str] = {}
     if isinstance(raw, Mapping):
         for k, v in raw.items():
             key = str(k).strip().lower()
             if key and v is not None:
-                result[key] = str(v).strip()
+                result[key] = _clean_draft_text(v)
     elif isinstance(raw, str) and raw.strip():
-        result["en"] = raw.strip()
+        result["en"] = _clean_draft_text(raw)
 
     seed = next((v for v in result.values() if v), fallback)
     for locale in LOCALES:
@@ -190,11 +213,13 @@ def _fill_localized_list(raw: Any) -> dict[str, list[str]]:
             if not key:
                 continue
             if isinstance(v, list):
-                result[key] = [str(item).strip() for item in v if str(item).strip()]
+                result[key] = [
+                    _clean_draft_text(item) for item in v if str(item).strip()
+                ]
             elif isinstance(v, str) and v.strip():
-                result[key] = [v.strip()]
+                result[key] = [_clean_draft_text(v)]
     elif isinstance(raw, list):
-        cleaned = [str(item).strip() for item in raw if str(item).strip()]
+        cleaned = [_clean_draft_text(item) for item in raw if str(item).strip()]
         if cleaned:
             result["en"] = cleaned
 
@@ -382,11 +407,26 @@ def build_intake_prompt(
         "   - PT-BR: natural Brazilian Portuguese with 1st-person past active "
         "verbs and localized decimals.\n"
         "3. Use raw database emphasis notation ONLY: *term* for bold key technologies/metrics, "
-        "**term** for italic emphasis. Never nest bold and italic.\n"
+        "**term** for italic emphasis. Never nest bold and italic. Plain text otherwise: "
+        "no Markdown headings, lists, links, or backticks.\n"
         "4. Dates MUST use YYYY-MM (or null for ongoing endDate).\n"
         "5. For experiences/projects, reuse existing skill _ids from the catalog below inside "
         "`matched_skill_ids` and `item.techStackRefs`. Put genuinely new skills NOT in the "
         "catalog inside `suggested_new_skills`.\n"
+        "6. STAR method for every `detailedDescription` and `highlights` bullet (2-5 bullets, "
+        "one achievement each, at most ~30 words, no first-person pronoun):\n"
+        "   - Situation/Task: a short clause with the context, problem, or goal.\n"
+        "   - Action: open with a strong past-tense verb and name the concrete methods and "
+        "*technologies* the candidate used.\n"
+        "   - Result: end with the measurable outcome from the input (%, time or cost saved, "
+        "throughput, scale, users, ranking, grade) in *bold*.\n"
+        "   `briefDescription` is ONE sentence: what was built or done, the key technologies, "
+        "and the headline result.\n"
+        "7. Results MUST come from the input; NEVER estimate or round up numbers. When a bullet "
+        "has no measurable result, state the strongest factual outcome instead and add a short "
+        "English question to `star_gaps` asking for the missing detail (e.g. 'How much faster "
+        "was the new pipeline than the old one?'). Ask at most "
+        f"{MAX_STAR_GAPS} questions; use [] when every bullet is complete.\n"
         f"{image_note}\n"
         f"{schema_block}\n\n"
         f"EXISTING SKILLS CATALOG:\n{skills_catalog}\n\n"
@@ -399,7 +439,8 @@ def build_intake_prompt(
         '    {"category": "hard_skill", "subCategory": "Tools & Environments", '
         '"name": {"en": "", "fr": "", "pt-br": ""}, "proficiencyLevel": 4}\n'
         "  ],\n"
-        '  "rationale": "1-2 sentences explaining classification and extracted facts."\n'
+        '  "rationale": "1-2 sentences explaining classification and extracted facts.",\n'
+        '  "star_gaps": ["Question about a missing STAR detail, usually a measurable result"]\n'
         "}\n\n"
         f"CANDIDATE INPUT:\n{context_text[:MAX_COMBINED_CONTEXT_CHARS]}"
     )
@@ -482,12 +523,28 @@ def _normalize_suggested_skills(
     return normalized
 
 
+def _normalize_star_gaps(raw: Any) -> list[str]:
+    """Keep up to MAX_STAR_GAPS distinct, non-empty follow-up questions."""
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, list):
+        return []
+    gaps: list[str] = []
+    seen: set[str] = set()
+    for entry in raw:
+        question = _clean_draft_text(entry) if isinstance(entry, str) else ""
+        if question and question.lower() not in seen:
+            seen.add(question.lower())
+            gaps.append(question)
+    return gaps[:MAX_STAR_GAPS]
+
+
 def parse_and_normalize_intake_draft(
     raw_output: str,
     *,
     existing_skills: Sequence[Mapping[str, Any]],
     target_section: ProfileSectionName | None = None,
-) -> tuple[ProfileSectionName, dict[str, Any], list[str], list[dict[str, Any]], str]:
+) -> ParsedIntakeDraft:
     """Parse raw LLM JSON output into a schema-validated Career Database draft."""
     parsed = _extract_json_object(raw_output)
 
@@ -530,12 +587,13 @@ def parse_and_normalize_intake_draft(
     rationale = str(parsed.get("rationale") or "").strip() or (
         f"Drafted {resolved_section} entry from supplied career notes."
     )
-    return (
-        resolved_section,
-        normalized_item,
-        matched_ids,
-        suggested_skills,
-        rationale,
+    return ParsedIntakeDraft(
+        section=resolved_section,
+        item=normalized_item,
+        matched_skill_ids=matched_ids,
+        suggested_new_skills=suggested_skills,
+        rationale=rationale,
+        star_gaps=_normalize_star_gaps(parsed.get("star_gaps")),
     )
 
 
@@ -657,22 +715,21 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     if shield is not None:
         raw_output = shield.restore_text(raw_output)
 
-    section, item, matched_ids, suggested_skills, rationale = (
-        parse_and_normalize_intake_draft(
-            raw_output,
-            existing_skills=existing_skills,
-            target_section=target_section,
-        )
+    parsed = parse_and_normalize_intake_draft(
+        raw_output,
+        existing_skills=existing_skills,
+        target_section=target_section,
     )
     return IntakeDraftResult(
-        section=section,
-        item=item,
-        matched_skill_ids=matched_ids,
-        suggested_new_skills=suggested_skills,
-        rationale=rationale,
+        section=parsed.section,
+        item=parsed.item,
+        matched_skill_ids=parsed.matched_skill_ids,
+        suggested_new_skills=parsed.suggested_new_skills,
+        rationale=parsed.rationale,
         provider_used=active_provider,
         model_used=model_name,
         extracted_attachments_count=attachments_count,
+        star_gaps=parsed.star_gaps,
     )
 
 

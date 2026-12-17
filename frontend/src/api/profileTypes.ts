@@ -315,6 +315,8 @@ export interface IntakeDraftResponse {
   provider_used: string;
   model_used: string;
   extracted_attachments_count: number;
+  /** STAR follow-up questions about missing details (usually measurable results). */
+  star_gaps?: string[];
 }
 
 export interface IntakeCommitRequest {

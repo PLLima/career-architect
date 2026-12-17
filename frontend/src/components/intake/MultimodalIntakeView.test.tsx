@@ -651,6 +651,43 @@ describe('MultimodalIntakeView', () => {
     expect(screen.queryByTestId('intake-commit-banner')).not.toBeInTheDocument();
   });
 
+  it('asks STAR follow-up questions and adds them to the notes for a richer redraft', async () => {
+    const draftCareerIntake = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ...SAMPLE_DRAFT,
+        star_gaps: ['How much faster was it than before?', 'How many users relied on it?'],
+      })
+      .mockResolvedValueOnce({ ...SAMPLE_DRAFT, star_gaps: [] });
+    renderIntake({ draftCareerIntake });
+
+    await draftWithNotes('Built an order-book simulator.');
+    const panel = screen.getByTestId('intake-star-gaps');
+    expect(within(panel).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'How much faster was it than before?',
+      'How many users relied on it?',
+    ]);
+
+    fireEvent.click(within(panel).getByRole('button', { name: /Answer in notes/i }));
+    const notes = screen.getByLabelText(/Career Update Notes/i) as HTMLTextAreaElement;
+    expect(notes.value).toBe(
+      'Built an order-book simulator.\n\nFollow-up details:\n' +
+        'Q: How much faster was it than before?\nA: \n' +
+        'Q: How many users relied on it?\nA: ',
+    );
+    await waitFor(() => expect(notes).toHaveFocus());
+    expect(notes.value.slice(0, notes.selectionStart)).toMatch(/before\?\nA: $/);
+
+    // Drafting again with the answers clears the questions once complete.
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    await waitFor(() =>
+      expect(screen.queryByTestId('intake-star-gaps')).not.toBeInTheDocument(),
+    );
+    expect(draftCareerIntake).toHaveBeenLastCalledWith(
+      expect.objectContaining({ notes: expect.stringContaining('Follow-up details:') }),
+    );
+  });
+
   it('drafts languages, interests, focus areas, education, volunteering, and experiences with their primary fields', async () => {
     const cases: Array<
       [IntakeDraftResponse['section'], Record<string, unknown>, RegExp, string]

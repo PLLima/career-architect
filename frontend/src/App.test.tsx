@@ -2863,6 +2863,16 @@ describe('App Studio Workspace', () => {
     expect(
       screen.queryByRole('group', { name: /Execution mode/i }),
     ).not.toBeInTheDocument();
+    // The view switcher sits in the centered middle column of a 1fr|auto|1fr
+    // grid, so it stays centered with or without the Cloud | Local switcher.
+    expect(screen.getByTestId('studio-header')).toHaveClass(
+      'grid',
+      'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
+    );
+    expect(screen.getByRole('navigation', { name: /Primary app navigation/i })).toHaveClass(
+      'col-start-2',
+      'justify-self-center',
+    );
 
     // Launch Document Studio -> Cloud | Local switcher becomes visible, type into Job Title
     await user.click(screen.getByRole('button', { name: /Launch Document Studio/i }));

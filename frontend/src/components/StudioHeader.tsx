@@ -216,8 +216,13 @@ export function StudioHeader({
     : activeIssues;
 
   return (
-    <header className="relative flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 sm:px-4">
-      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+    // Three columns (1fr | auto | 1fr) keep the view switcher centered in the
+    // window whatever the widths of the brand block and the right-hand controls.
+    <header
+      data-testid="studio-header"
+      className="relative grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-border-subtle bg-surface-panel px-3 sm:px-4"
+    >
+      <div className="flex min-w-0 items-center gap-2.5 justify-self-start sm:gap-3">
         <StudioBrandIcon />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
@@ -250,7 +255,7 @@ export function StudioHeader({
       {activeView && onViewChange && (
         <nav
           aria-label="Primary app navigation"
-          className="inline-flex shrink-0 items-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
+          className="col-start-2 inline-flex shrink-0 items-center justify-self-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
         >
           {(
             [
@@ -282,7 +287,10 @@ export function StudioHeader({
         </nav>
       )}
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2" ref={popoverRef}>
+      <div
+        className="col-start-3 flex min-w-0 items-center gap-1.5 justify-self-end sm:gap-2"
+        ref={popoverRef}
+      >
         {aiControlsVisible && (
           <div
             role="group"

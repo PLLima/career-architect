@@ -209,11 +209,16 @@ describe('MultimodalIntakeView', () => {
     const firstBullet = screen.getByRole('textbox', {
       name: 'Detailed Bullets bullet 1 (EN)',
     });
+    // Rich editors fill their DOM in an effect, so wait for the content.
+    await waitFor(() =>
+      expect(firstBullet.querySelector('strong')).toHaveTextContent('120k ticks/sec'),
+    );
     expect(firstBullet).toHaveTextContent('Processed 120k ticks/sec.');
-    expect(firstBullet.querySelector('strong')).toHaveTextContent('120k ticks/sec');
-    expect(
-      screen.getByRole('textbox', { name: 'Brief Description (EN)' }).querySelectorAll('strong'),
-    ).toHaveLength(2);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Brief Description (EN)' }).querySelectorAll('strong'),
+      ).toHaveLength(2),
+    );
     expect(screen.getByLabelText(/Project \/ Repository URL/i)).toHaveValue(
       'https://github.com/PLLima/orderbook',
     );

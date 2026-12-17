@@ -19,7 +19,6 @@ import type {
   SignatureUploadResponse,
 } from './profileTypes';
 import type {
-  BlueprintResponse,
   ClarificationCheckRequest,
   ClarificationCheckResponse,
   CompileLatexRequest,
@@ -334,19 +333,6 @@ export class StudioApiClient {
       signal,
     });
     return parseJsonResponse<ExtractFileResponse>(response);
-  }
-
-  public async generateBlueprint(
-    payload: GenerateRequest,
-    signal?: AbortSignal,
-  ): Promise<BlueprintResponse> {
-    const response = await this.performFetch('/api/pipeline/blueprint', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal,
-    });
-    return parseJsonResponse<BlueprintResponse>(response);
   }
 
   public async generateLatex(

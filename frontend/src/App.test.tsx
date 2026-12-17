@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { StudioApiClient } from './api/client';
-import type { HealthResponse, StreamEvent } from './api/types';
+import type { BlueprintResponse, HealthResponse, StreamEvent } from './api/types';
 import { chooseOption, selectedValue } from './test/selectMenu';
 
 vi.mock('pdfjs-dist', () => ({
@@ -94,6 +94,19 @@ function createMockApi(overrides?: Partial<HealthResponse>): StudioApiClient {
     },
   });
   return api;
+}
+
+/**
+ * Pipeline stream that drafts the given Stage 1 blueprints and then fails in
+ * Stage 2, leaving the blueprints to review and convert with "Generate LaTeX".
+ */
+function streamBlueprintsThenFail(api: StudioApiClient, ...blueprints: BlueprintResponse[]) {
+  return vi.spyOn(api, 'streamPipeline').mockImplementation(async (_payload, onEvent) => {
+    for (const data of blueprints) {
+      onEvent({ event: 'blueprint', data });
+    }
+    onEvent({ event: 'error', data: { message: 'Stage 2 writer timed out.' } });
+  });
 }
 
 function stubPdfFetch() {
@@ -218,11 +231,8 @@ describe('App Studio Workspace', () => {
     ).not.toBeInTheDocument();
 
     const generateBtn = screen.getByRole('button', { name: /^Generate Resume$/i });
-    const stage1Btn = screen.getByRole('button', {
-      name: /Stage 1 Only: Draft Blueprint/i,
-    });
     expect(generateBtn).toBeDisabled();
-    expect(stage1Btn).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Stage 1 Only/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('missing-fields-hint')).toHaveTextContent(
       /Job Title, Company, Country, Job Description & Context/i,
     );
@@ -237,7 +247,6 @@ describe('App Studio Workspace', () => {
       'Seeking embedded Linux systems engineer.',
     );
     expect(generateBtn).toBeEnabled();
-    expect(stage1Btn).toBeEnabled();
 
     await user.click(generateBtn);
 
@@ -883,7 +892,7 @@ describe('App Studio Workspace', () => {
   it('renders Stage 1 Markdown blueprints with hoverable rationale tooltips and Edit Raw toggle', async () => {
     const user = userEvent.setup();
     const api = createMockApi();
-    vi.spyOn(api, 'generateBlueprint').mockResolvedValue({
+    streamBlueprintsThenFail(api, {
       professional_id: 'prof-1',
       blueprint: [
         '### 1. Education',
@@ -903,9 +912,7 @@ describe('App Studio Workspace', () => {
     // Deselect FR and PT-BR so only EN drafts
     await user.click(screen.getByRole('button', { name: /^FR$/i }));
     await user.click(screen.getByRole('button', { name: /^PT-BR$/i }));
-    await user.click(
-      screen.getByRole('button', { name: /Stage 1 Only: Draft Blueprint/i }),
-    );
+    await user.click(screen.getByRole('button', { name: /^Generate Generalist Resume \(EN\)$/i }));
 
     const preview = await screen.findByTestId('blueprint-markdown-preview');
     expect(preview).toHaveTextContent(/Master of Engineering/i);
@@ -928,7 +935,7 @@ describe('App Studio Workspace', () => {
   it('displays cover-letter-specific blueprint heading, subtitle, and register banner without resume photo/tag copy', async () => {
     const user = userEvent.setup();
     const api = createMockApi();
-    vi.spyOn(api, 'generateBlueprint').mockResolvedValue({
+    streamBlueprintsThenFail(api, {
       professional_id: 'prof-1',
       blueprint: [
         '### Paragraph 1 — Opening Hook',
@@ -965,9 +972,7 @@ describe('App Studio Workspace', () => {
       'Quantitative risk modeling in Python and C++.',
     );
 
-    await user.click(
-      screen.getByRole('button', { name: /Stage 1 Only: Draft Blueprint/i }),
-    );
+    await user.click(screen.getByRole('button', { name: /^Generate Cover Letter$/i }));
 
     await screen.findByText(/^Stage 1 Cover Letter Blueprint$/i);
     expect(
@@ -1055,8 +1060,9 @@ describe('App Studio Workspace', () => {
     const api = createMockApi();
     stubPdfFetch();
 
-    vi.spyOn(api, 'generateBlueprint')
-      .mockResolvedValueOnce({
+    streamBlueprintsThenFail(
+      api,
+      {
         professional_id: 'prof-1',
         blueprint: '### Resume Blueprint\n- **Python** & **C++**',
         resolved_role: 'Quant Analyst',
@@ -1064,8 +1070,8 @@ describe('App Studio Workspace', () => {
         language: 'en',
         strategy: 'targeted_resume',
         document_type: 'resume',
-      })
-      .mockResolvedValueOnce({
+      },
+      {
         professional_id: 'prof-1',
         blueprint: '### Cover Letter Blueprint\n- Opening hook',
         resolved_role: 'Quant Analyst',
@@ -1073,7 +1079,8 @@ describe('App Studio Workspace', () => {
         language: 'en',
         strategy: 'targeted_resume',
         document_type: 'cover_letter',
-      });
+      },
+    );
 
     const streamLatexSpy = vi
       .spyOn(api, 'streamGenerateLatex')
@@ -1124,15 +1131,15 @@ describe('App Studio Workspace', () => {
       'Quantitative risk modeling.',
     );
 
-    await user.click(
-      screen.getByRole('button', { name: /Stage 1 Only: Draft Blueprints/i }),
-    );
+    await user.click(screen.getByRole('button', { name: /^Generate Resume \+ Cover Letter$/i }));
+    await screen.findByText(/Stage 2 writer timed out/i);
 
     const generateBothBtn = await screen.findByRole('button', {
       name: /Generate Both LaTeX/i,
     });
+    // The failed run leaves focus on the last drafted slot (the cover letter).
     expect(
-      screen.getByRole('button', { name: /Generate LaTeX \(Resume\)/i }),
+      screen.getByRole('button', { name: /Generate LaTeX \(Cover Letter\)/i }),
     ).toBeInTheDocument();
 
     await user.click(generateBothBtn);
@@ -2319,7 +2326,7 @@ describe('App Studio Workspace', () => {
       ],
     });
 
-    vi.spyOn(api, 'generateBlueprint').mockResolvedValue({
+    streamBlueprintsThenFail(api, {
       professional_id: 'prof-1',
       blueprint: '# Summary\n- **[TARGET MATCH]** Systems work',
       resolved_role: 'systems-engineer',
@@ -2423,12 +2430,10 @@ describe('App Studio Workspace', () => {
       'Build distributed C++ services.',
     );
 
-    // Trigger Stage 1 with clarification -> click Skip & Draft Blueprint
+    // Run with clarification -> Skip & Generate; Stage 2 fails, leaving the blueprint
+    await user.click(screen.getByRole('button', { name: /^Generate Resume$/i }));
     await user.click(
-      screen.getByRole('button', { name: /Stage 1 Only: Draft Blueprint/i }),
-    );
-    await user.click(
-      await screen.findByRole('button', { name: /Skip & Draft Blueprint/i }),
+      await screen.findByRole('button', { name: /Skip & Generate/i }),
     );
 
     // Edit raw blueprint then generate LaTeX (fails first on paid, succeeds on Free Tier retry)
@@ -2598,32 +2603,34 @@ describe('App Studio Workspace', () => {
       gemini_free_model: 'gemini-3.5-flash-lite',
     });
 
-    const bpSpy = vi
-      .spyOn(api, 'generateBlueprint')
+    const blueprintFor = (lang: 'en' | 'fr'): BlueprintResponse => ({
+      professional_id: 'prof-1',
+      blueprint: `Blueprint ${lang}`,
+      resolved_role: 'generalist-online-resume',
+      job_description_used: '',
+      language: lang,
+      strategy: 'generalist_online_resume',
+      document_type: 'resume',
+      strategy_resolution: {
+        strategy: 'generalist_online_resume',
+        cultural_standard: lang === 'en' ? 'anglo_saxon' : 'continental',
+        resolved_language: lang,
+        company_type: 'unknown',
+        origin_country: '',
+        rationale: `Baseline ${lang}`,
+        company_summary: '',
+        engineering_focus: '',
+        sources: [],
+        corpus_precedent: '',
+      },
+    });
+    const pipelineSpy = vi
+      .spyOn(api, 'streamPipeline')
       .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
-      .mockImplementation(async (req) => {
-        const lang = req.language === 'fr' ? 'fr' : 'en';
-        return {
-          professional_id: 'prof-1',
-          blueprint: `Blueprint ${lang}`,
-          resolved_role: 'generalist-online-resume',
-          job_description_used: '',
-          language: lang,
-          strategy: 'generalist_online_resume',
-          document_type: 'resume',
-          strategy_resolution: {
-            strategy: 'generalist_online_resume',
-            cultural_standard: lang === 'en' ? 'anglo_saxon' : 'continental',
-            resolved_language: lang,
-            company_type: 'unknown',
-            origin_country: '',
-            rationale: `Baseline ${lang}`,
-            company_summary: '',
-            engineering_focus: '',
-            sources: [],
-            corpus_precedent: '',
-          },
-        };
+      .mockImplementationOnce(async (_payload, onEvent) => {
+        onEvent({ event: 'blueprint', data: blueprintFor('en') });
+        onEvent({ event: 'blueprint', data: blueprintFor('fr') });
+        onEvent({ event: 'error', data: { message: 'Stage 2 writer timed out.' } });
       });
 
     const streamLatexSpy = vi
@@ -2688,17 +2695,20 @@ describe('App Studio Workspace', () => {
     // Unselect PT-BR so only EN + FR remain
     await user.click(screen.getByRole('button', { name: 'PT-BR' }));
 
-    // Draft baseline blueprints -> fails on paid -> Free Tier retry succeeds for EN + FR
+    // Pipeline fails on paid -> Free Tier retry drafts EN + FR blueprints, then Stage 2 fails
     await user.click(
-      screen.getByRole('button', { name: /Stage 1 Only: Draft Blueprints/i }),
+      screen.getByRole('button', { name: /^Generate Generalist Resumes \(EN, FR\)$/i }),
     );
     await user.click(
       await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i }),
     );
     await waitFor(() => {
-      expect(bpSpy).toHaveBeenCalledTimes(3);
+      expect(pipelineSpy).toHaveBeenCalledTimes(2);
     });
-    expect(await screen.findByText(/All selected baseline blueprints are ready/i)).toBeInTheDocument();
+    expect(pipelineSpy.mock.calls[1][0]).toEqual(
+      expect.objectContaining({ provider: 'gemini', gemini_tier: 'free' }),
+    );
+    expect(await screen.findByText(/Stage 2 writer timed out/i)).toBeInTheDocument();
 
     // Generate All LaTeX inherits sticky Gemini Free Tier automatically without snapping back to Paid
     await user.click(

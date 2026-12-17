@@ -6,7 +6,6 @@ import type {
   ProfileSectionCounts,
 } from './api/profileTypes';
 import type {
-  BlueprintResponse,
   ClarificationQuestion,
   CompileResponse,
   DocumentMode,
@@ -39,7 +38,6 @@ import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import type { ImportRetryReporter } from './hooks/useContextImportQueue';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useSystemTheme } from './hooks/useSystemTheme';
-import { mergeClarificationsIntoJd } from './utils/clarification';
 import { fileToDataUrl } from './utils/fileEncoding';
 import {
   ALL_BASELINE_LANGUAGES,
@@ -58,7 +56,6 @@ import {
   type RetryExecutor,
   appendContextBlock,
   buildGenerateRequest as buildStudioGenerateRequest,
-  deriveDocumentMode,
   mergeExtractedContextIntoForm,
   resolveTargetSlotsForForm,
 } from './utils/studioRequests';
@@ -174,10 +171,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setActiveImportCount((count) => Math.max(0, count - 1));
 
   const [professionalId, setProfessionalId] = useState<string | null>(null);
-  const [pendingClarification, setPendingClarification] = useState<{
-    mode: 'full' | 'blueprint';
-    questions: ClarificationQuestion[];
-  } | null>(null);
+  const [pendingClarification, setPendingClarification] = useState<
+    ClarificationQuestion[] | null
+  >(null);
 
   const activeWs = workspaces[activeCategory];
   const {
@@ -935,31 +931,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     });
   };
 
-  const commitBlueprintResult = (
-    slot: WorkspaceSlotKey,
-    res: BlueprintResponse,
-    options?: {
-      updateGlobals?: boolean;
-      fallbackResolution?: StrategyResolution | null;
-    },
-  ) => {
-    if (options?.updateGlobals !== false) {
-      setProfessionalId(res.professional_id);
-      setResolvedRole(res.resolved_role);
-      if (res.strategy_resolution) {
-        setStrategyResolution(res.strategy_resolution);
-      }
-    }
-    updateDoc(slot, (prev) => ({
-      ...prev,
-      status: 'ready',
-      strategyResolution:
-        res.strategy_resolution ?? options?.fallbackResolution ?? null,
-      blueprint: res.blueprint,
-      saveResult: null,
-    }));
-  };
-
   const executeFullPipeline = async (
     clarificationBlock = '',
     execOverride?: ExecutionOverride,
@@ -1004,151 +975,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
-  const executeDraftBlueprint = async (
-    clarificationBlock = '',
-    execOverride?: ExecutionOverride,
-  ) => {
-    if (getMissingRequiredFields(form).length > 0) {
-      return;
-    }
-    const controller = startOperation();
-    setWorkspaceGeminiTier(execOverride?.geminiTier === 'free' ? 'free' : 'paid');
-    const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
-      void executeDraftBlueprint(clarificationBlock, nextOverride);
-    });
-    setActiveTab('blueprint');
-    setCompactPane('workspace');
-    setStrategyResolution(null);
-
-    const targetSlots = resolveTargetSlotsForForm(form);
-    queueBatchSlots(targetSlots);
-
-    try {
-      if (form.workflowMode === 'baseline') {
-        for (const lang of form.baselineLanguages) {
-          const slot = baselineSlotKey(lang);
-          focusSlot(slot);
-          updateDoc(slot, (prev) => ({ ...prev, status: 'running' }));
-          setStatusMessage(
-            activeTier === 'free'
-              ? `Retrying Stage 1 blueprint (${lang.toUpperCase()}) with Gemini Free Tier...`
-              : `Drafting Stage 1 blueprint (${lang.toUpperCase()})...`,
-          );
-          const res = await api.generateBlueprint(
-            buildGenerateRequest(
-              'resume',
-              form.baselineStrategy,
-              lang,
-              '',
-              execOverride,
-            ),
-            controller.signal,
-          );
-          commitBlueprintResult(slot, res);
-        }
-        if (!userPinnedSlotRef.current) {
-          setActiveSlot(targetSlots[0]);
-        }
-        setStatusMessage(
-          form.baselineLanguages.length > 1
-            ? 'All selected baseline blueprints are ready.'
-            : 'Stage 1 blueprint ready. Review or edit, then run Stage 2.',
-        );
-        return;
-      }
-
-      const mode = deriveDocumentMode(form);
-      if (mode === 'both') {
-        focusSlot('resume');
-        updateDoc('resume', (prev) => ({ ...prev, status: 'running' }));
-        setStatusMessage(
-          activeTier === 'free'
-            ? 'Retrying Stage 1 blueprint for Resume with Gemini Free Tier...'
-            : 'Drafting Stage 1 blueprint for Resume...',
-        );
-        const resumeRes = await api.generateBlueprint(
-          buildGenerateRequest(
-            'resume',
-            undefined,
-            undefined,
-            clarificationBlock,
-            execOverride,
-          ),
-          controller.signal,
-        );
-        commitBlueprintResult('resume', resumeRes);
-
-        focusSlot('cover_letter');
-        updateDoc('cover_letter', (prev) => ({ ...prev, status: 'running' }));
-        setStatusMessage(
-          activeTier === 'free'
-            ? 'Retrying aligned Stage 1 blueprint for Cover Letter with Gemini Free Tier...'
-            : 'Drafting aligned Stage 1 blueprint for Cover Letter...',
-        );
-        const clReq = buildGenerateRequest(
-          'cover_letter',
-          resumeRes.strategy,
-          undefined,
-          clarificationBlock,
-          execOverride,
-        );
-        clReq.language = resumeRes.language;
-        clReq.job_description = [
-          mergeClarificationsIntoJd(form.jobDescription, clarificationBlock).trim(),
-          `Reference Resume Blueprint (do NOT copy its resume structure — use strictly to keep project names, dates, and metrics consistent in your Cover Letter narrative):\n${resumeRes.blueprint}`,
-        ]
-          .filter(Boolean)
-          .join('\n\n');
-        const clRes = await api.generateBlueprint(clReq, controller.signal);
-        commitBlueprintResult('cover_letter', clRes, {
-          updateGlobals: false,
-          fallbackResolution: resumeRes.strategy_resolution ?? null,
-        });
-        if (!userPinnedSlotRef.current) {
-          setActiveSlot('resume');
-        }
-        setStatusMessage(
-          'Resume and Cover Letter blueprints ready. Review or switch tabs, then generate LaTeX.',
-        );
-      } else {
-        const targetSlot: WorkspaceSlotKey =
-          mode === 'cover_letter' ? 'cover_letter' : 'resume';
-        setActiveSlot(targetSlot);
-        updateDoc(targetSlot, (prev) => ({ ...prev, status: 'running' }));
-        setStatusMessage(
-          activeTier === 'free'
-            ? `Retrying Stage 1 (Reasoner) for ${getSlotDisplayLabel(targetSlot)} with Gemini Free Tier...`
-            : `Running Stage 1 (Reasoner) for ${getSlotDisplayLabel(targetSlot)}...`,
-        );
-        const res = await api.generateBlueprint(
-          buildGenerateRequest(
-            targetSlot,
-            undefined,
-            undefined,
-            clarificationBlock,
-            execOverride,
-          ),
-          controller.signal,
-        );
-        commitBlueprintResult(targetSlot, res);
-        setStatusMessage(
-          'Stage 1 blueprint ready. Review or edit, then run Stage 2.',
-        );
-      }
-    } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
-        markActiveBatchFailed('Blueprint draft failed.');
-        setErrorBanner(
-          err instanceof Error ? err.message : 'Blueprint draft failed.',
-        );
-        void loadHealth();
-      }
-    } finally {
-      finishOperation(true);
-    }
-  };
-
-  const runWithClarificationCheck = async (runMode: 'full' | 'blueprint') => {
+  /** Ask the clarification questions (if any) before running the pipeline. */
+  const handleRunFullPipeline = async () => {
     if (getMissingRequiredFields(form).length > 0) {
       return;
     }
@@ -1167,19 +995,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         professional_id: professionalId,
       });
       if (check.questions.length > 0) {
-        setPendingClarification({ mode: runMode, questions: check.questions });
+        setPendingClarification(check.questions);
         return;
       }
     }
-    if (runMode === 'full') {
-      await executeFullPipeline();
-    } else {
-      await executeDraftBlueprint();
-    }
+    await executeFullPipeline();
   };
-
-  const handleRunFullPipeline = () => runWithClarificationCheck('full');
-  const handleDraftBlueprint = () => runWithClarificationCheck('blueprint');
 
   const currentDoc = docs[activeSlot];
 
@@ -2023,7 +1844,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           onAppendContext={appendJobContext}
           onImportError={setErrorBanner}
           onRunFullPipeline={() => void handleRunFullPipeline()}
-          onDraftBlueprint={() => void handleDraftBlueprint()}
           onCancel={handleCancel}
         />
 
@@ -2169,27 +1989,15 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
 
       {pendingClarification && (
         <ClarificationDialog
-          questions={pendingClarification.questions}
-          actionLabel={
-            pendingClarification.mode === 'full' ? 'Generate' : 'Draft Blueprint'
-          }
+          questions={pendingClarification}
+          actionLabel="Generate"
           onConfirm={(clarificationBlock) => {
-            const nextMode = pendingClarification.mode;
             setPendingClarification(null);
-            if (nextMode === 'full') {
-              void executeFullPipeline(clarificationBlock);
-            } else {
-              void executeDraftBlueprint(clarificationBlock);
-            }
+            void executeFullPipeline(clarificationBlock);
           }}
           onSkip={() => {
-            const nextMode = pendingClarification.mode;
             setPendingClarification(null);
-            if (nextMode === 'full') {
-              void executeFullPipeline();
-            } else {
-              void executeDraftBlueprint();
-            }
+            void executeFullPipeline();
           }}
           onCancel={() => setPendingClarification(null)}
         />

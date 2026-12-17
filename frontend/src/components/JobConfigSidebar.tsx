@@ -3,9 +3,7 @@ import {
   Check,
   FileStack,
   FileUp,
-  Layers,
   Loader2,
-  Play,
   Sparkles,
   Square,
   Upload,
@@ -55,7 +53,6 @@ interface JobConfigSidebarProps {
   /** Report files that cannot be attached (unsupported, unreadable). */
   onImportError?: (message: string) => void;
   onRunFullPipeline: () => void;
-  onDraftBlueprint: () => void;
   onCancel: () => void;
 }
 
@@ -120,7 +117,6 @@ export function JobConfigSidebar({
   onAppendContext,
   onImportError,
   onRunFullPipeline,
-  onDraftBlueprint,
   onCancel,
 }: JobConfigSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -719,20 +715,6 @@ export function JobConfigSidebar({
             >
               <Sparkles className="h-3.5 w-3.5" />
               {getGenerateButtonLabel(form)}
-            </button>
-            <button
-              type="button"
-              disabled={!canGenerate}
-              onClick={onDraftBlueprint}
-              className="flex w-full cursor-pointer select-none items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-4 py-2 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <Layers className="h-3.5 w-3.5 text-text-secondary" />
-              {(isBaseline
-                ? form.baselineLanguages.length > 1
-                : !networking && form.includeResume && form.includeCoverLetter)
-                ? 'Stage 1 Only: Draft Blueprints'
-                : 'Stage 1 Only: Draft Blueprint'}
-              <Play className="ml-auto h-3 w-3 text-text-muted" />
             </button>
           </>
         )}

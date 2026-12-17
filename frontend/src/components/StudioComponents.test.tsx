@@ -101,7 +101,7 @@ describe('Studio UI Components', () => {
 
     // Empty placeholder state
     rerender(<BlueprintViewer value="   " onChange={onChange} />);
-    expect(screen.getByText(/Run Stage 1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Run the pipeline to generate/i)).toBeInTheDocument();
   });
 
   it('renders ErrorAlertBanner actions, copy details, cloud/local fallbacks, and dismiss', async () => {
@@ -479,7 +479,6 @@ describe('Studio UI Components', () => {
     const onAppendContext = vi.fn();
     const onImportError = vi.fn();
     const onRun = vi.fn();
-    const onDraft = vi.fn();
     const onCancel = vi.fn();
 
     const { rerender } = render(
@@ -494,7 +493,6 @@ describe('Studio UI Components', () => {
         onAppendContext={onAppendContext}
         onImportError={onImportError}
         onRunFullPipeline={onRun}
-        onDraftBlueprint={onDraft}
         onCancel={onCancel}
       />,
     );
@@ -625,7 +623,6 @@ describe('Studio UI Components', () => {
         onImportLocalImagePaths={onImportPaths}
         onAppendContext={onAppendContext}
         onRunFullPipeline={onRun}
-        onDraftBlueprint={onDraft}
         onCancel={onCancel}
       />,
     );
@@ -647,7 +644,6 @@ describe('Studio UI Components', () => {
         onImportLocalImagePaths={onImportPaths}
         onAppendContext={onAppendContext}
         onRunFullPipeline={onRun}
-        onDraftBlueprint={onDraft}
         onCancel={onCancel}
       />,
     );
@@ -678,7 +674,6 @@ describe('Studio UI Components', () => {
         onImportLocalImagePaths={vi.fn(async () => true)}
         onAppendContext={vi.fn()}
         onRunFullPipeline={onRun}
-        onDraftBlueprint={vi.fn()}
         onCancel={vi.fn()}
       />,
     );

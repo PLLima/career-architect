@@ -65,14 +65,15 @@ describe('StudioApiClient', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(
-      client.generateBlueprint({
+      client.generateLatex({
+        blueprint: '# Blueprint',
         document_type: 'resume',
-        document_mode: 'resume',
         language: 'en',
-        strategy: 'auto',
+        strategy: 'targeted_resume',
+        role: 'Engineer',
         company: 'acme',
         country: 'france',
-        job_description: 'Embedded role',
+        compile_pdf: false,
       }),
     ).rejects.toMatchObject({
       name: ApiError.name,
@@ -167,13 +168,15 @@ describe('StudioApiClient', () => {
 
     const client = new StudioApiClient('http://127.0.0.1:8000');
     await expect(
-      client.generateBlueprint({
+      client.generateLatex({
+        blueprint: '# Blueprint',
         document_type: 'resume',
-        language: 'auto',
-        strategy: 'auto',
+        language: 'en',
+        strategy: 'targeted_resume',
+        role: 'Engineer',
         company: 'Acme',
         country: 'France',
-        job_description: 'Test',
+        compile_pdf: false,
       }),
     ).rejects.toThrow(/body\.strategy: Input should be targeted_resume/);
 

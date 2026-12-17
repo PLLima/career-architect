@@ -212,7 +212,7 @@ export function WorkspaceContent({
           No LaTeX generated for {getSlotDisplayLabel(activeSlot)} yet
         </p>
         <p className="max-w-sm cursor-text select-text text-xs leading-relaxed">
-          Generate LaTeX from the Stage 1 blueprint or run the full pipeline to
+          Run the pipeline, or generate LaTeX from an edited blueprint, to
           inspect the source code and compiled PDF preview.
         </p>
       </div>

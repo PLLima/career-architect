@@ -262,7 +262,7 @@ export function BlueprintViewer({
   value,
   onChange,
   readOnly = false,
-  placeholder = "Run Stage 1 or the full streaming pipeline to generate the Reasoner's tagged blueprint...",
+  placeholder = "Run the pipeline to generate the Reasoner's tagged blueprint...",
 }: BlueprintViewerProps) {
   const [mode, setMode] = useState<'rendered' | 'raw'>('rendered');
   const blocks = useMemo(() => parseBlueprintMarkdown(value), [value]);

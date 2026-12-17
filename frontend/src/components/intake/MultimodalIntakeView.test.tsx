@@ -203,16 +203,48 @@ describe('MultimodalIntakeView', () => {
       }),
     );
 
-    // Switch locale tab to FR and inspect localized title
+    // The review reuses the Career Database editor: one rich-text box per
+    // bullet with formatting rendered (no raw asterisks), plus the URL,
+    // timeline and skill picker fields.
+    const firstBullet = screen.getByRole('textbox', {
+      name: 'Detailed Bullets bullet 1 (EN)',
+    });
+    expect(firstBullet).toHaveTextContent('Processed 120k ticks/sec.');
+    expect(firstBullet.querySelector('strong')).toHaveTextContent('120k ticks/sec');
+    expect(
+      screen.getByRole('textbox', { name: 'Brief Description (EN)' }).querySelectorAll('strong'),
+    ).toHaveLength(2);
+    expect(screen.getByLabelText(/Project \/ Repository URL/i)).toHaveValue(
+      'https://github.com/PLLima/orderbook',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Add bullet/i }));
+    expect(
+      screen.getByRole('textbox', { name: 'Detailed Bullets bullet 2 (EN)' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Detailed Bullets bullet 2' }));
+    // Linked skills are edited in the picker, not shown as a separate list.
+    expect(screen.queryByText('Linked Existing Skills')).not.toBeInTheDocument();
+
+    // Switch locale tab to FR: the default-language text is shown as a
+    // translation reference under each field, like the manual editor.
     fireEvent.click(screen.getByRole('tab', { name: 'fr' }));
-    const titleInput = screen.getByLabelText(/Title \/ Primary Heading/i);
+    const titleInput = screen.getByLabelText(/Project Name/i);
     expect(titleInput).toHaveValue('Simulateur de carnet d’ordres');
+    expect(screen.getByTestId('translation-ref-detailed-bullets-1')).toHaveTextContent(
+      /Processed 120k ticks\/sec\./,
+    );
     fireEvent.change(titleInput, {
       target: { value: 'Simulateur Haute Fréquence' },
     });
+    fireEvent.change(screen.getByLabelText(/Start Date/i), {
+      target: { value: '2026-04' },
+    });
 
     // Uncheck the second suggested skill ("ZeroMQ"), keeping only "Rust"
-    const checkboxes = screen.getAllByRole('checkbox');
+    const suggestions = screen
+      .getByText(/Suggested New Skills to Create/i)
+      .closest('div') as HTMLElement;
+    const checkboxes = within(suggestions).getAllByRole('checkbox');
     expect(checkboxes).toHaveLength(2);
     fireEvent.click(checkboxes[1]);
 
@@ -231,6 +263,11 @@ describe('MultimodalIntakeView', () => {
       expect.objectContaining({
         section: 'projects',
         new_skills: [SAMPLE_DRAFT.suggested_new_skills[0]],
+        item: expect.objectContaining({
+          name: expect.objectContaining({ fr: 'Simulateur Haute Fréquence' }),
+          detailedDescription: SAMPLE_DRAFT.item.detailedDescription,
+          timeline: expect.objectContaining({ startDate: '2026-04' }),
+        }),
       }),
     );
     expect(onProfileSynced).toHaveBeenCalledWith(BASE_PROFILE, BASE_COUNTS);
@@ -577,10 +614,10 @@ describe('MultimodalIntakeView', () => {
       target: { value: 'achievements' },
     });
     await draftWithNotes('Won 2nd place at the Paris Quant Hackathon.');
-    expect(screen.getByLabelText(/Title \/ Primary Heading/i)).toHaveValue(
+    expect(screen.getByLabelText(/Event \/ Award Name/i)).toHaveValue(
       'Paris Quant Hackathon',
     );
-    expect(screen.getByText('2nd Place')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Award or Role/i)).toHaveValue('*2nd Place*');
     expect(screen.getByText('Python')).toBeInTheDocument();
     expect(screen.getByText('skill-ghost')).toBeInTheDocument();
     // Badges and skill pills are selectable text with the I-beam cursor.
@@ -615,15 +652,17 @@ describe('MultimodalIntakeView', () => {
   });
 
   it('drafts languages, interests, focus areas, education, volunteering, and experiences with their primary fields', async () => {
-    const cases: Array<[IntakeDraftResponse['section'], Record<string, unknown>, string]> = [
-      ['languages', { language: { en: 'Italian' }, level: { en: 'B2' } }, 'Italian'],
-      ['interests', { title: { en: 'Chess' }, description: { en: 'Club' } }, 'Chess'],
-      ['focusAreas', { title: { en: 'Quant' }, description: { en: 'Risk' } }, 'Quant'],
-      ['education', { degree: { en: 'MEng' }, detailedDescription: { en: ['Thesis'] } }, 'MEng'],
-      ['volunteering', { roleTitle: { en: 'Mentor' }, detailedDescription: { en: [] } }, 'Mentor'],
-      ['experiences', { title: { en: 'Intern' }, detailedDescription: { en: ['Shipped'] } }, 'Intern'],
+    const cases: Array<
+      [IntakeDraftResponse['section'], Record<string, unknown>, RegExp, string]
+    > = [
+      ['languages', { language: { en: 'Italian' }, level: { en: 'B2' } }, /^Language/, 'Italian'],
+      ['interests', { title: { en: 'Chess' }, description: { en: 'Club' } }, /Interest Title/, 'Chess'],
+      ['focusAreas', { title: { en: 'Quant' }, description: { en: 'Risk' } }, /^Title/, 'Quant'],
+      ['education', { degree: { en: 'MEng' }, detailedDescription: { en: ['Thesis'] } }, /Degree \/ Program/, 'MEng'],
+      ['volunteering', { roleTitle: { en: 'Mentor' }, detailedDescription: { en: [] } }, /Role Title/, 'Mentor'],
+      ['experiences', { title: { en: 'Intern' }, detailedDescription: { en: ['Shipped'] } }, /Role Title/, 'Intern'],
     ];
-    for (const [section, item, expectedTitle] of cases) {
+    for (const [section, item, label, expectedTitle] of cases) {
       const { unmount } = renderIntake({
         draftCareerIntake: vi.fn().mockResolvedValue({
           ...SAMPLE_DRAFT,
@@ -634,9 +673,7 @@ describe('MultimodalIntakeView', () => {
         }),
       });
       await draftWithNotes(`Notes for ${section}`);
-      expect(screen.getByLabelText(/Title \/ Primary Heading/i)).toHaveValue(
-        expectedTitle,
-      );
+      expect(screen.getByLabelText(label)).toHaveValue(expectedTitle);
       unmount();
     }
   });

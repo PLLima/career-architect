@@ -8,12 +8,18 @@ import {
   Mail,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type {
   ArchivedDocument,
   DocumentArchiveCollection,
 } from '../../api/profileTypes';
+import {
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  paginate,
+} from '../../utils/pagination';
 import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
+import { PaginationControls } from '../PaginationControls';
 import { ArchiveDocumentCard } from './ArchiveDocumentCard';
 import { ArchiveFilterBar } from './ArchiveFilterBar';
 import {
@@ -79,12 +85,16 @@ export function ArchivedDocumentsView({
   });
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const resultsTopRef = useRef<HTMLDivElement | null>(null);
 
   const isResumeTab = activeCollection === 'resumes';
   const sourceDocs = isResumeTab ? resumes : coverLetters;
   const activeFilters = filtersByTab[activeCollection];
 
   const updateFilter = (patch: Partial<ArchiveFilterState>) => {
+    setPage(1);
     setFiltersByTab((prev) => ({
       ...prev,
       [activeCollection]: { ...prev[activeCollection], ...patch },
@@ -92,6 +102,7 @@ export function ArchivedDocumentsView({
   };
 
   const resetFilters = () => {
+    setPage(1);
     setFiltersByTab((prev) => ({
       ...prev,
       [activeCollection]: {
@@ -142,6 +153,24 @@ export function ArchivedDocumentsView({
   );
 
   const filtersActive = hasActiveArchiveFilters(activeFilters, isResumeTab);
+
+  // Only one page of rows/cards (and their preview PNGs) is rendered at once.
+  const pageSlice = useMemo(
+    () => paginate(visibleDocs, page, pageSize),
+    [visibleDocs, page, pageSize],
+  );
+
+  const switchCollection = (collection: DocumentArchiveCollection) => {
+    setActiveCollection(collection);
+    setConfirmKey(null);
+    setPage(1);
+  };
+
+  const goToPage = (nextPage: number) => {
+    setPage(nextPage);
+    setConfirmKey(null);
+    resultsTopRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  };
 
   const handleConfirmDelete = async (doc: ArchivedDocument) => {
     const key = `${doc.collection}:${doc.id}`;
@@ -255,10 +284,7 @@ export function ArchivedDocumentsView({
             type="button"
             role="tab"
             aria-selected={isResumeTab}
-            onClick={() => {
-              setActiveCollection('resumes');
-              setConfirmKey(null);
-            }}
+            onClick={() => switchCollection('resumes')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               isResumeTab
                 ? 'bg-accent text-white shadow-xs'
@@ -281,10 +307,7 @@ export function ArchivedDocumentsView({
             type="button"
             role="tab"
             aria-selected={!isResumeTab}
-            onClick={() => {
-              setActiveCollection('coverLetters');
-              setConfirmKey(null);
-            }}
+            onClick={() => switchCollection('coverLetters')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               !isResumeTab
                 ? 'bg-accent text-white shadow-xs'
@@ -356,6 +379,7 @@ export function ArchivedDocumentsView({
         </div>
       </div>
 
+      <div ref={resultsTopRef} aria-hidden="true" />
       <ArchiveFilterBar
         isResumeTab={isResumeTab}
         filters={activeFilters}
@@ -382,7 +406,7 @@ export function ArchivedDocumentsView({
         </p>
       ) : viewMode === 'list' ? (
         <div className="space-y-2" data-testid="archive-list-view">
-          {visibleDocs.map((doc) => {
+          {pageSlice.items.map((doc) => {
             const key = `${doc.collection}:${doc.id}`;
             const typeLabel = getDocumentTypeLabel(doc);
             const metaLine = buildMetadataLine(doc);
@@ -442,7 +466,7 @@ export function ArchivedDocumentsView({
           data-testid="archive-cards-view"
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
-          {visibleDocs.map((doc) => {
+          {pageSlice.items.map((doc) => {
             const key = `${doc.collection}:${doc.id}`;
             const canPreview = Boolean(doc.pdf_url || doc.has_latex);
             const previewUrl =
@@ -462,6 +486,24 @@ export function ArchivedDocumentsView({
             );
           })}
         </div>
+      )}
+
+      {!loading && visibleDocs.length > PAGE_SIZE_OPTIONS[0] && (
+        <PaginationControls
+          label={isResumeTab ? 'Resumes pages' : 'Cover letters pages'}
+          page={pageSlice.page}
+          pageCount={pageSlice.pageCount}
+          pageSize={pageSize}
+          firstIndex={pageSlice.firstIndex}
+          lastIndex={pageSlice.lastIndex}
+          total={pageSlice.total}
+          itemNoun={isResumeTab ? 'resumes' : 'cover letters'}
+          onPageChange={goToPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       )}
     </div>
   );

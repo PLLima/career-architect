@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ArchivedDocument } from '../../api/profileTypes';
@@ -246,6 +246,81 @@ describe('ArchivedDocumentsView', () => {
     await waitFor(() => {
       expect(onDelete).toHaveBeenCalledWith('coverLetters', 'cl-airbus');
     });
+  });
+
+  it('paginates large archives with a per-page selector and resets on tab or filter changes', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+    const getPreviewUrl = vi.fn((col: string, id: string) => `http://127.0.0.1:8000/${col}/${id}.png`);
+    const manyResumes: ArchivedDocument[] = Array.from({ length: 30 }, (_, index) => ({
+      ...SAMPLE_RESUMES[2],
+      id: `bulk-${index}`,
+      target_role: `Bulk Role ${String(index).padStart(2, '0')}`,
+      target_language: index % 2 === 0 ? 'en' : 'fr',
+      generated_at: new Date(Date.UTC(2026, 0, 1, index)).toISOString(),
+    }));
+    const { rerender } = render(
+      <ArchivedDocumentsView
+        resumes={manyResumes}
+        coverLetters={SAMPLE_LETTERS}
+        loading={false}
+        getPreviewUrl={getPreviewUrl}
+        onDelete={onDelete}
+      />,
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Resumes pages' });
+    expect(within(nav).getByText('1–24 of 30 resumes')).toBeInTheDocument();
+    // Newest first: page 1 renders only the 24 most recent rows.
+    expect(screen.getByText('Bulk Role 29')).toBeInTheDocument();
+    expect(screen.queryByText('Bulk Role 05')).not.toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    expect(within(nav).getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
+
+    await user.click(within(nav).getByRole('button', { name: 'Next page' }));
+    expect(within(nav).getByText('25–30 of 30 resumes')).toBeInTheDocument();
+    expect(screen.getByText('Bulk Role 05')).toBeInTheDocument();
+    expect(screen.queryByText('Bulk Role 29')).not.toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Next page' })).toBeDisabled();
+
+    // Cards view only requests previews for the current page.
+    await user.click(screen.getByRole('button', { name: /Cards/i }));
+    expect(screen.getByTestId('archive-cards-view').children).toHaveLength(6);
+
+    await user.click(within(nav).getByRole('button', { name: 'Previous page' }));
+    expect(screen.getByTestId('archive-cards-view').children).toHaveLength(24);
+    await user.selectOptions(within(nav).getByLabelText('Per page'), '12');
+    expect(screen.getByTestId('archive-cards-view').children).toHaveLength(12);
+    await user.click(within(nav).getByRole('button', { name: 'Page 3' }));
+    expect(within(nav).getByText('25–30 of 30 resumes')).toBeInTheDocument();
+
+    // Filters jump back to page 1 and the bar disappears when one page suffices.
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'en' } });
+    const filteredNav = screen.getByRole('navigation', { name: 'Resumes pages' });
+    expect(within(filteredNav).getByText('1–12 of 15 resumes')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: '' } });
+
+    await user.click(screen.getByRole('tab', { name: /Cover Letters/i }));
+    expect(screen.queryByRole('navigation', { name: /pages/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Resumes/i }));
+    expect(
+      within(screen.getByRole('navigation', { name: 'Resumes pages' })).getByText('1–12 of 30 resumes'),
+    ).toBeInTheDocument();
+
+    // A page emptied by deletions is clamped to the last remaining page.
+    await user.click(screen.getByRole('button', { name: 'Page 3' }));
+    rerender(
+      <ArchivedDocumentsView
+        resumes={manyResumes.slice(0, 20)}
+        coverLetters={SAMPLE_LETTERS}
+        loading={false}
+        getPreviewUrl={getPreviewUrl}
+        onDelete={onDelete}
+      />,
+    );
+    expect(
+      within(screen.getByRole('navigation', { name: 'Resumes pages' })).getByText('13–20 of 20 resumes'),
+    ).toBeInTheDocument();
   });
 
   it('renders loading and empty states cleanly', async () => {

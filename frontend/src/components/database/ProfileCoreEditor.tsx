@@ -1,6 +1,7 @@
 import { ExternalLink, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SelectMenu } from '../ui/SelectMenu';
+import { FORM_GRID_2_CLASS, FORM_GRID_3_CLASS } from './SectionModalHelpers';
 import {
   type ProfessionalCoreUpdateRequest,
   type ProfessionalProfile,
@@ -313,7 +314,7 @@ export function ProfileCoreEditor({
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+            <div className={FORM_GRID_2_CLASS}>
               <div className="space-y-1">
                 <label
                   htmlFor="core-email"
@@ -376,7 +377,7 @@ export function ProfileCoreEditor({
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+            <div className={FORM_GRID_2_CLASS}>
               <div className="space-y-1">
                 <label
                   htmlFor="core-linkedin"
@@ -455,7 +456,7 @@ export function ProfileCoreEditor({
                 })
               }
             />
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+            <div className={FORM_GRID_3_CLASS}>
               <div className="space-y-1 sm:col-span-2">
                 <label
                   htmlFor="core-photo"

@@ -18,6 +18,18 @@ export const MODAL_INPUT_CLASS =
 export const MODAL_LABEL_CLASS =
   'cursor-text select-text block leading-5 text-xs font-medium text-text-secondary';
 
+/**
+ * Form rows align to the top: every label row is 20px tall, so the inputs
+ * line up, and a translation reference under one field only grows that
+ * field instead of pushing its neighbours down.
+ */
+export const FORM_GRID_2_CLASS = 'grid grid-cols-1 items-start gap-3 sm:grid-cols-2';
+export const FORM_GRID_3_CLASS = 'grid grid-cols-1 items-start gap-3 sm:grid-cols-3';
+
+/** A checkbox inside a form row, level with the inputs beside it (20px label row + 4px gap). */
+export const ALIGNED_CHECKBOX_CLASS =
+  'inline-flex h-8 items-center gap-2 text-xs text-text-secondary sm:mt-6';
+
 const EDUCATION_TYPE_OPTIONS = [
   { value: 'degree', label: 'Degree' },
   { value: 'language_course', label: 'Language Course' },
@@ -54,9 +66,7 @@ export function TimelineFields({
 
   return (
     <div
-      className={`grid grid-cols-1 items-end gap-3 ${
-        includeCourseworkEnd ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-      }`}
+      className={includeCourseworkEnd ? FORM_GRID_3_CLASS : FORM_GRID_2_CLASS}
     >
       <div className="space-y-1">
         <label htmlFor="field-start-date" className={MODAL_LABEL_CLASS}>
@@ -262,7 +272,7 @@ export function LanguageModalFields({
         </span>
       </label>
 
-      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+      <div className={FORM_GRID_2_CLASS}>
         <div className="space-y-1">
           <label htmlFor="lang-fw-select" className={MODAL_LABEL_CLASS}>
             Framework / Standard
@@ -382,9 +392,11 @@ export function ShowOnWebsiteCheckbox({
 }) {
   return (
     <label
-      className={`inline-flex ${
-        alignedRow ? 'h-8' : ''
-      } items-center gap-2 text-xs text-text-secondary`}
+      className={
+        alignedRow
+          ? ALIGNED_CHECKBOX_CLASS
+          : 'inline-flex items-center gap-2 text-xs text-text-secondary'
+      }
     >
       <input
         type="checkbox"

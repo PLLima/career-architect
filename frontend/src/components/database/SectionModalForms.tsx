@@ -13,8 +13,11 @@ import {
 } from './LocalizedFields';
 import { LucideIconPicker } from './LucideIconPicker';
 import {
+  ALIGNED_CHECKBOX_CLASS,
   DisplayOrderInput,
   EducationTypeSelect,
+  FORM_GRID_2_CLASS,
+  FORM_GRID_3_CLASS,
   LanguageModalFields,
   MODAL_INPUT_CLASS,
   MODAL_LABEL_CLASS,
@@ -86,13 +89,13 @@ export function SectionFormFields({
             onChange={(v) => onSetField('description', v)}
           />
           <WebsiteMetadataSection>
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+            <div className={FORM_GRID_2_CLASS}>
               <DisplayOrderInput
                 id="fa-order"
                 value={Number(metadata.displayOrder ?? 0)}
                 onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
               />
-              <label className="inline-flex h-8 items-center gap-2 text-xs text-text-secondary">
+              <label className={ALIGNED_CHECKBOX_CLASS}>
                 <input
                   type="checkbox"
                   checked={Boolean(metadata.isActive)}
@@ -110,7 +113,7 @@ export function SectionFormFields({
     case 'skills':
       return (
         <>
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+          <div className={FORM_GRID_2_CLASS}>
             <SkillCategorySelect
               value={String(draft.category ?? 'hard_skill')}
               onChange={(next) => onSetField('category', next)}
@@ -211,7 +214,7 @@ export function SectionFormFields({
             activeLocale={activeLocale}
             onChange={(v) => onSetField('title', v)}
           />
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+          <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Company"
               value={asLocalizedStr(draft.company)}
@@ -274,7 +277,7 @@ export function SectionFormFields({
     case 'education':
       return (
         <>
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+          <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Institution"
               value={asLocalizedStr(draft.institution)}
@@ -288,7 +291,7 @@ export function SectionFormFields({
               onChange={(v) => onSetField('degree', v)}
             />
           </div>
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+          <div className={FORM_GRID_3_CLASS}>
             <LocalizedStringInput
               label="Country"
               value={asLocalizedStr(draft.country)}
@@ -411,7 +414,7 @@ export function SectionFormFields({
             onCreateNewSkill={onOpenCreateSkill}
           />
           <WebsiteMetadataSection>
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+            <div className={FORM_GRID_2_CLASS}>
               <div className="space-y-1">
                 <label htmlFor="proj-prio" className={MODAL_LABEL_CLASS}>
                   Priority Score
@@ -449,7 +452,7 @@ export function SectionFormFields({
             activeLocale={activeLocale}
             onChange={(v) => onSetField('roleTitle', v)}
           />
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+          <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Organization"
               value={asLocalizedStr(draft.organization)}
@@ -505,7 +508,7 @@ export function SectionFormFields({
     case 'achievements':
       return (
         <>
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+          <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Event / Award Name"
               value={asLocalizedStr(draft.event)}
@@ -519,7 +522,7 @@ export function SectionFormFields({
               onChange={(v) => onSetField('awardOrRole', v)}
             />
           </div>
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+          <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Issuer"
               value={asLocalizedStr(draft.issuer)}
@@ -558,7 +561,7 @@ export function SectionFormFields({
               checked={Boolean(metadata.showOnWebsite)}
               onChange={(v) => onSetNested('metadata', 'showOnWebsite', v)}
             />
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+            <div className={FORM_GRID_2_CLASS}>
               <LocalizedStringInput
                 label="Website Display Title"
                 value={asLocalizedStr(metadata.displayTitle)}
@@ -594,7 +597,7 @@ export function SectionFormFields({
             onChange={(v) => onSetField('description', v)}
           />
           <WebsiteMetadataSection>
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+            <div className={FORM_GRID_2_CLASS}>
               <DisplayOrderInput
                 id="int-order"
                 value={Number(metadata.displayOrder ?? 0)}

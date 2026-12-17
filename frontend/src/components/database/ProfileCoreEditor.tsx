@@ -29,6 +29,13 @@ const INPUT_CLASS =
  * content is centered vertically to avoid a block of empty space at the bottom
  * of the shorter card.
  */
+/** Mirrors `SENIOR_RESUME_YOE_THRESHOLD` in `src/utils/pdf_compiler.py`. */
+const AUTO_TWO_PAGE_MIN_YEARS = 8;
+const AUTO_PAGE_CAP_LABEL = 'Auto (by years of experience)';
+const AUTO_PAGE_CAP_HINT =
+  `Auto keeps Targeted Resumes to 1 page and allows 2 pages from ${AUTO_TWO_PAGE_MIN_YEARS}+ ` +
+  "years of full-time experience (internships, tutoring and volunteering don't count).";
+
 const CORE_CARD_CLASS =
   'flex flex-col justify-center gap-3 rounded-xl border border-border-subtle bg-surface-panel p-4';
 
@@ -135,7 +142,7 @@ export function ProfileCoreEditor({
       ? '1 page'
       : profile.metadata?.resumeMaxPages === 2
         ? '2 pages'
-        : 'Auto (based on YoE)';
+        : AUTO_PAGE_CAP_LABEL;
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
@@ -507,6 +514,7 @@ export function ProfileCoreEditor({
               </label>
               <select
                 id="core-max-pages"
+                aria-describedby="core-max-pages-hint"
                 value={draft.metadata.resumeMaxPages ?? ''}
                 onChange={(e) =>
                   setDraft({
@@ -519,12 +527,18 @@ export function ProfileCoreEditor({
                     },
                   })
                 }
-                className={`${INPUT_CLASS} sm:w-56`}
+                className={`${INPUT_CLASS} sm:w-64`}
               >
-                <option value="">Auto (based on YoE)</option>
+                <option value="">{AUTO_PAGE_CAP_LABEL}</option>
                 <option value="1">1 page</option>
                 <option value="2">2 pages</option>
               </select>
+              <p
+                id="core-max-pages-hint"
+                className="cursor-text select-text text-[11px] leading-4 text-text-muted"
+              >
+                {AUTO_PAGE_CAP_HINT}
+              </p>
             </div>
           </div>
         </div>

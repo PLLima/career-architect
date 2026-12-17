@@ -197,6 +197,22 @@ describe('ProfileCoreEditor', () => {
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
   });
 
+  it('spells out the automatic page cap rule instead of the YoE abbreviation', async () => {
+    const user = userEvent.setup();
+    render(<ProfileCoreEditor profile={buildProfile()} saving={false} onSave={vi.fn()} />);
+    expect(screen.getByText('Auto (by years of experience)')).toBeInTheDocument();
+    expect(screen.queryByText(/YoE/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
+    const select = screen.getByLabelText(/Page Cap Override/i);
+    expect(select).toHaveAccessibleDescription(
+      /allows 2 pages from 8\+ years of full-time experience/,
+    );
+    expect(
+      screen.getByRole('option', { name: 'Auto (by years of experience)' }),
+    ).toBeInTheDocument();
+  });
+
   it('switches read-only locale and shows placeholders for missing values', async () => {
     const user = userEvent.setup();
     render(

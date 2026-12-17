@@ -613,7 +613,7 @@ describe('App Studio Workspace', () => {
     );
   });
 
-  it('supports drag-and-drop image import and file-explorer Ctrl+V path paste for general context', async () => {
+  it('attaches dropped screenshots and pasted image paths, and reads them once when Generate is clicked', async () => {
     const api = createMockApi();
     const extractSpy = vi
       .spyOn(api, 'extractJdFromImages')
@@ -631,31 +631,19 @@ describe('App Studio Workspace', () => {
         country: 'France',
         content_type: 'company_info',
       });
+    const streamSpy = vi.spyOn(api, 'streamPipeline').mockResolvedValue(undefined);
 
     render(<App api={api} initialView="studio" />);
 
-    // 1. Drag-and-drop PNG file onto the sidebar
-    const sidebar = screen.getByLabelText(/Job Description & Context/i).closest('aside')!;
+    // 1. Drop a PNG on the sidebar and paste a path copied in a file manager.
+    const textarea = screen.getByLabelText(/Job Description & Context/i);
+    const sidebar = textarea.closest('aside')!;
     const pngFile = new File(
       [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
       'job-print.png',
       { type: 'image/png' },
     );
-    fireEvent.drop(sidebar, {
-      dataTransfer: {
-        files: [pngFile],
-        getData: () => '',
-      },
-    });
-
-    await waitFor(() => {
-      expect(extractSpy).toHaveBeenCalledTimes(1);
-    });
-    expect(screen.getByLabelText(/Job Title/i)).toHaveValue('Robotics Software Intern');
-    expect(screen.getByLabelText(/Company/i)).toHaveValue('Exotec');
-
-    // 2. Paste file path copied from Linux File Explorer (Ctrl+C -> Ctrl+V)
-    const textarea = screen.getByLabelText(/Job Description & Context/i);
+    fireEvent.drop(sidebar, { dataTransfer: { files: [pngFile], getData: () => '' } });
     fireEvent.paste(textarea, {
       clipboardData: {
         files: [],
@@ -664,17 +652,49 @@ describe('App Studio Workspace', () => {
           type === 'text/plain' ? '/home/user/Pictures/exotec_about.png' : '',
       },
     });
+    const chips = screen.getByRole('list', { name: 'Attachments' });
+    expect(within(chips).getByRole('img', { name: 'job-print.png' })).toBeInTheDocument();
+    expect(within(chips).getByRole('img', { name: 'exotec_about.png' })).toBeInTheDocument();
+    expect(extractSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('missing-fields-hint')).toHaveTextContent(
+      'Job Title, Company, Country will be read from the attached screenshots when you generate',
+    );
 
-    await waitFor(() => {
-      expect(extractSpy).toHaveBeenCalledTimes(2);
+    // 2. Generate reads both, fills the empty fields, and sends the text along.
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Resume' }));
+    await waitFor(() => expect(streamSpy).toHaveBeenCalledTimes(1));
+    expect(extractSpy).toHaveBeenNthCalledWith(1, {
+      images: [expect.stringMatching(/^data:image\/png;base64,/)],
+      provider: 'gemini',
     });
     expect(extractSpy).toHaveBeenNthCalledWith(2, {
       local_paths: ['/home/user/Pictures/exotec_about.png'],
       provider: 'gemini',
     });
-    expect(textarea).toHaveValue(
-      'Build autonomous robotics software in C++ and ROS.\n\n[Company Info]\nSkypod robots operate across 100+ warehouses worldwide.',
+    expect(screen.getByLabelText(/Job Title/i)).toHaveValue('Robotics Software Intern');
+    expect(screen.getByLabelText(/Company/i)).toHaveValue('Exotec');
+    const jobContext =
+      'Build autonomous robotics software in C++ and ROS.\n\n[Company Info]\nSkypod robots operate across 100+ warehouses worldwide.';
+    expect(streamSpy.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        role: 'Robotics Software Intern',
+        company: 'Exotec',
+        country: 'France',
+        job_description: jobContext,
+      }),
     );
+    // Nothing is transcribed into the text box; the chips say they were used.
+    expect(textarea).toHaveValue('');
+    expect(screen.getByTitle('job-print.png — Added to context')).toBeInTheDocument();
+    expect(screen.getByTitle('exotec_about.png — Added to context')).toBeInTheDocument();
+
+    // 3. A second run reuses what was already read.
+    const generate = screen.getByRole('button', { name: 'Generate Resume' });
+    await waitFor(() => expect(generate).toBeEnabled());
+    fireEvent.click(generate);
+    await waitFor(() => expect(streamSpy).toHaveBeenCalledTimes(2));
+    expect(extractSpy).toHaveBeenCalledTimes(2);
+    expect(streamSpy.mock.calls[1][0].job_description).toBe(jobContext);
   });
 
   it('applies semantic cursor classes across interactive, locked, disabled, and zoom controls', async () => {
@@ -2007,28 +2027,34 @@ describe('App Studio Workspace', () => {
       'Careers page: https://squarepoint-capital.com/careers',
     );
 
-    // Upload a PDF brochure into the same unified optional context box
+    // Attach a PDF brochure to the same unified optional context box: it is
+    // read when Generate is clicked, not copied into the box.
     const fileInput = screen.getByLabelText(
-      /Import job description file, PDF, or screenshot/i,
+      /Attach job description files, PDFs, or screenshots/i,
     ) as HTMLInputElement;
     const pdfFile = new File(['%PDF-1.4 brochure'], 'forum_brochure.pdf', {
       type: 'application/pdf',
     });
     await user.upload(fileInput, pdfFile);
-
-    await waitFor(() => {
-      expect(extractFileSpy).toHaveBeenCalledTimes(1);
-    });
-    expect(contextBox).toHaveValue(
-      'Careers page: https://squarepoint-capital.com/careers\n\n[PDF: forum_brochure.pdf]\nSquarepoint Capital booth B12 — recruiting Quant & SWE interns.',
+    expect(screen.getByRole('list', { name: 'Attachments' })).toHaveTextContent(
+      'forum_brochure.pdf',
     );
+    expect(extractFileSpy).not.toHaveBeenCalled();
+    expect(contextBox).toHaveValue('Careers page: https://squarepoint-capital.com/careers');
 
     await user.click(genBtn);
     await waitFor(() => {
       expect(streamSpy).toHaveBeenCalledTimes(1);
     });
+    expect(extractFileSpy).toHaveBeenCalledWith({
+      filename: 'forum_brochure.pdf',
+      content_base64: expect.stringMatching(/^data:application\/pdf;base64,/),
+    });
+    expect(contextBox).toHaveValue('Careers page: https://squarepoint-capital.com/careers');
     expect(streamSpy.mock.calls[0][0]).toEqual(
       expect.objectContaining({
+        job_description:
+          'Careers page: https://squarepoint-capital.com/careers\n\n[PDF: forum_brochure.pdf]\nSquarepoint Capital booth B12 — recruiting Quant & SWE interns.',
         document_mode: 'resume',
         document_type: 'resume',
         strategy: 'networking_resume',
@@ -2503,7 +2529,7 @@ describe('App Studio Workspace', () => {
     }
   });
 
-  it('covers image/local-path/PDF extraction failures, Free-Tier retries, and offline health errors', async () => {
+  it('covers attachment extraction failures at Generate, chip retries, Free-Tier retries, and offline health errors', async () => {
     const user = userEvent.setup();
     const api = createMockApi({
       gemini_free_configured: true,
@@ -2519,80 +2545,69 @@ describe('App Studio Workspace', () => {
         company: 'Safran',
         country: 'France',
         content_type: 'company_info',
-      })
-      .mockRejectedValueOnce(new Error('429 monthly spending cap exceeded'))
-      .mockResolvedValueOnce({
-        job_description: 'Local path JD body',
-        role: '',
-        company: '',
-        country: '',
-        content_type: 'recruiter_message',
       });
-
-    vi.spyOn(api, 'extractTextFromFile')
+    const extractPdfSpy = vi
+      .spyOn(api, 'extractTextFromFile')
       .mockRejectedValueOnce(new Error('Corrupt PDF'))
-      .mockResolvedValueOnce({ filename: 'scan.pdf', text: '  ', char_count: 0 });
+      .mockResolvedValueOnce({ filename: 'bad.pdf', text: '  ', char_count: 0 });
+    const streamSpy = vi.spyOn(api, 'streamPipeline').mockResolvedValue(undefined);
 
     render(<App api={api} initialView="studio" />);
+    const fileInput = screen.getByLabelText(/Attach job description files, PDFs, or screenshots/i);
+    const generate = () => screen.getByRole('button', { name: 'Generate Resume' });
 
-    // 1. Upload screenshot image -> paid cap fail -> Retry with Free Tier
-    const fileInput = screen.getByLabelText(
-      /Import job description file, PDF, or screenshot/i,
-    );
-    const png = new File(['png'], 'offer.png', { type: 'image/png' });
-    fireEvent.change(fileInput, { target: { files: [png] } });
-    const retryImg = await screen.findByRole('button', {
-      name: /Retry with Gemini Free Tier/i,
+    // 1. A screenshot fails on the paid tier at Generate -> Retry with Free Tier
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['png'], 'offer.png', { type: 'image/png' })] },
     });
-    expect(screen.getByTitle('offer.png — Failed')).toBeInTheDocument();
-    await user.click(retryImg);
-    await waitFor(() => {
-      expect(extractImgSpy).toHaveBeenCalledTimes(2);
-    });
+    expect(extractImgSpy).not.toHaveBeenCalled();
+    await user.click(generate());
+    const retryFree = await screen.findByRole('button', { name: /Retry with Gemini Free Tier/i });
+    expect(screen.getByTitle('offer.png — 429 monthly spending cap exceeded')).toBeInTheDocument();
+    expect(streamSpy).not.toHaveBeenCalled();
+    await user.click(retryFree);
+    await waitFor(() => expect(streamSpy).toHaveBeenCalledTimes(1));
     expect(extractImgSpy.mock.calls[1][0].gemini_tier).toBe('free');
-    expect(screen.getByLabelText(/Job Description & Context/i)).toHaveValue(
-      '[Company Info]\nScreenshot JD body',
+    expect(screen.getByLabelText(/Job Title/i)).toHaveValue('Firmware Engineer');
+    expect(screen.getByLabelText(/Job Description & Context/i)).toHaveValue('');
+    expect(streamSpy.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        job_description: '[Company Info]\nScreenshot JD body',
+        gemini_tier: 'free',
+      }),
     );
-    // The out-of-queue retry updates the screenshot's chip as well.
+    expect(screen.getByTitle('offer.png — Added to context')).toBeInTheDocument();
+
+    // 2. A PDF that cannot be read stops the run; its chip offers Retry.
+    await waitFor(() => expect(generate()).toBeEnabled());
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['%PDF-1.4'], 'bad.pdf', { type: 'application/pdf' })] },
+    });
+    await user.click(generate());
     expect(
-      await screen.findByTitle('offer.png — Added to context'),
+      await screen.findByText(/Could not read 'bad.pdf': Corrupt PDF Retry or remove them/),
     ).toBeInTheDocument();
+    expect(extractImgSpy).toHaveBeenCalledTimes(2);
+    expect(streamSpy).toHaveBeenCalledTimes(1);
 
-    // 2. Paste local image path -> paid cap fail -> Retry with Free Tier
-    const jdArea = screen.getByLabelText(/Job Description & Context/i);
-    fireEvent.paste(jdArea, {
-      clipboardData: {
-        files: [],
-        items: [],
-        getData: (t: string) => (t === 'text/plain' ? '/tmp/recruiter.png' : ''),
-      },
-    });
-    const retryLocalPath = await screen.findByRole('button', {
-      name: /Retry with Gemini Free Tier/i,
-    });
-    await user.click(retryLocalPath);
-    await waitFor(() => {
-      expect(extractImgSpy).toHaveBeenCalledTimes(4);
-    });
-    expect(extractImgSpy.mock.calls[3][0].gemini_tier).toBe('free');
+    // 2b. Retrying finds no selectable text, which is reported as well.
+    await user.click(screen.getByRole('button', { name: 'Retry bad.pdf' }));
+    expect(screen.getByTitle(/^bad.pdf — PDF/)).toHaveAttribute('data-status', 'attached');
+    await user.click(generate());
+    expect(await screen.findByTitle('bad.pdf — No text found')).toBeInTheDocument();
+    expect(extractPdfSpy).toHaveBeenCalledTimes(2);
 
-    // 3. Upload PDF file -> error banner
-    const pdf = new File(['%PDF-1.4'], 'bad.pdf', { type: 'application/pdf' });
-    fireEvent.change(fileInput, { target: { files: [pdf] } });
-    await screen.findByText(/Corrupt PDF/i);
-
-    // 3b. A PDF without selectable text is reported instead of silently skipped
-    const scan = new File(['%PDF-1.4'], 'scan.pdf', { type: 'application/pdf' });
-    fireEvent.change(fileInput, { target: { files: [scan] } });
-    await screen.findByText(/No text could be extracted from 'scan.pdf'/i);
-    expect(screen.getByTitle('scan.pdf — Failed')).toBeInTheDocument();
+    // 3. Dismissing it lets the run go ahead with the context already read.
+    await user.click(screen.getByRole('button', { name: 'Dismiss bad.pdf' }));
+    await user.click(generate());
+    await waitFor(() => expect(streamSpy).toHaveBeenCalledTimes(2));
+    expect(streamSpy.mock.calls[1][0].job_description).toBe('[Company Info]\nScreenshot JD body');
 
     // 4. Offline health check branch
     vi.spyOn(api, 'fetchHealth').mockRejectedValueOnce(new Error('Backend down'));
-    await user.click(screen.getByRole('button', { name: /Dismiss error alert/i }));
-    // Trigger health refresh via failed save/draft or direct provider switch
-    vi.spyOn(api, 'streamPipeline').mockRejectedValueOnce(new Error('Network dropped'));
-    await user.click(screen.getByRole('button', { name: /Generate Resume/i }));
+    streamSpy.mockRejectedValueOnce(new Error('Network dropped'));
+    await waitFor(() => expect(generate()).toBeEnabled());
+    await user.click(generate());
     await screen.findByText(/Network dropped/i);
   });
 

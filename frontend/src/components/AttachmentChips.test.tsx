@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { AttachmentChips, type AttachmentChipItem } from './AttachmentChips';
 
 const ITEMS: AttachmentChipItem[] = [
-  { id: 'a', name: 'offer.png', category: 'image', status: 'ready', previewUrl: 'data:image/png;base64,AA' },
+  { id: 'a', name: 'offer.png', category: 'image', status: 'attached', previewUrl: 'data:image/png;base64,AA' },
   { id: 'b', name: 'scan.jpg', category: 'image', status: 'processing' },
-  { id: 'c', name: 'cv.pdf', category: 'pdf', status: 'ready', size: 98_400 },
+  { id: 'c', name: 'cv.pdf', category: 'pdf', status: 'attached', size: 98_400 },
   { id: 'd', name: 'README.md', category: 'markdown', status: 'queued', size: 27_700 },
-  { id: 'e', name: 'engine.ts', category: 'code', status: 'done', detail: 'Added to description' },
+  { id: 'e', name: 'engine.ts', category: 'code', status: 'processed', detail: 'Added to context' },
   { id: 'f', name: 'results.csv', category: 'text', status: 'error', detail: 'Could not read file' },
-  { id: 'g', name: 'notes', category: 'text', status: 'ready' },
+  { id: 'g', name: 'notes', category: 'text', status: 'attached' },
   { id: 'h', name: 'blob', category: 'image', status: 'error' },
 ];
 
@@ -30,7 +30,7 @@ describe('AttachmentChips', () => {
     expect(screen.getByTestId('attachment-chip-c')).toHaveTextContent('PDF • 98.4 kB');
     expect(screen.getByTestId('attachment-chip-d')).toHaveTextContent('Queued');
     expect(screen.getByTestId('attachment-chip-d')).toHaveTextContent('MD');
-    expect(screen.getByTestId('attachment-chip-e')).toHaveTextContent('Added to description');
+    expect(screen.getByTestId('attachment-chip-e')).toHaveTextContent('Added to context');
     expect(screen.getByTestId('attachment-chip-e')).toHaveTextContent('TS');
     expect(screen.getByTestId('attachment-chip-f')).toHaveTextContent('Could not read file');
     expect(screen.getByTestId('attachment-chip-f')).toHaveClass('border-red-500/60');
@@ -53,15 +53,17 @@ describe('AttachmentChips', () => {
       <AttachmentChips
         items={[
           { id: 'x', name: 'job.pdf', category: 'pdf', status: 'processing' },
-          { id: 'y', name: 'done.pdf', category: 'pdf', status: 'done' },
-          { id: 'z', name: 'IMG', category: 'image', status: 'ready' },
+          { id: 'y', name: 'done.pdf', category: 'pdf', status: 'processed' },
+          { id: 'w', name: 'slow.md', category: 'markdown', status: 'attaching' },
+          { id: 'z', name: 'IMG', category: 'image', status: 'attached' },
         ]}
         label="Attachments"
         onRemove={vi.fn()}
       />,
     );
     expect(screen.getByTestId('attachment-chip-x')).toHaveTextContent('Processing…');
-    expect(screen.getByTestId('attachment-chip-y')).toHaveTextContent('Added');
+    expect(screen.getByTestId('attachment-chip-y')).toHaveTextContent('Ready');
+    expect(screen.getByTestId('attachment-chip-w')).toHaveTextContent('Attaching…');
     expect(screen.getByTestId('attachment-chip-z')).toHaveAttribute('title', 'IMG — IMAGE');
   });
 
@@ -79,5 +81,26 @@ describe('AttachmentChips', () => {
     );
     expect(screen.queryByRole('button', { name: /busy/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove next.png' })).toBeInTheDocument();
+  });
+
+  it('offers Retry on failed items when a retry handler is given', () => {
+    const onRetry = vi.fn();
+    const failed: AttachmentChipItem[] = [
+      { id: 'i', name: 'shot.png', category: 'image', status: 'error', detail: 'Quota exceeded' },
+      { id: 'j', name: 'notes.md', category: 'markdown', status: 'error' },
+      { id: 'k', name: 'ok.md', category: 'markdown', status: 'attached' },
+    ];
+    const { rerender } = render(
+      <AttachmentChips items={failed} label="Attachments" onRemove={vi.fn()} onRetry={onRetry} />,
+    );
+    expect(screen.getByTestId('attachment-chip-i')).toHaveTextContent('Failed');
+    expect(screen.getByTestId('attachment-chip-i')).toHaveAttribute('title', 'shot.png — Quota exceeded');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry shot.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry notes.md' }));
+    expect(onRetry.mock.calls).toEqual([['i'], ['j']]);
+    expect(screen.queryByRole('button', { name: 'Retry ok.md' })).not.toBeInTheDocument();
+
+    rerender(<AttachmentChips items={failed} label="Attachments" onRemove={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /^Retry/ })).not.toBeInTheDocument();
   });
 });

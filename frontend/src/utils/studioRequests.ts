@@ -23,14 +23,6 @@ export interface ExecutionOverride {
 
 export type RetryExecutor = (override: ExecutionOverride) => void;
 
-export interface ExtractedImageContext {
-  job_description: string;
-  role: string;
-  company: string;
-  country: string;
-  content_type?: string;
-}
-
 export interface BuildGenerateRequestOptions {
   overrideMode?: DocumentMode;
   overrideStrategy?: RequestedStrategyType;
@@ -53,7 +45,7 @@ export const INITIAL_FORM: StudioFormState = {
   jobDescription: '',
 };
 
-const CONTENT_TAG_MAP: Record<string, string> = {
+export const CONTENT_TAG_MAP: Record<string, string> = {
   company_info: '[Company Info]',
   recruiter_message: '[Recruiter Message]',
   event_notes: '[Event / Fair Notes]',
@@ -157,24 +149,4 @@ export function buildGenerateRequest(
 export function appendContextBlock(existing: string, block: string): string {
   const trimmed = existing.trim();
   return trimmed ? `${trimmed}\n\n${block}` : block;
-}
-
-export function mergeExtractedContextIntoForm(
-  prev: StudioFormState,
-  extracted: ExtractedImageContext,
-): StudioFormState {
-  const tag = extracted.content_type
-    ? CONTENT_TAG_MAP[extracted.content_type]
-    : undefined;
-  const block = tag
-    ? `${tag}\n${extracted.job_description}`
-    : extracted.job_description;
-
-  return {
-    ...prev,
-    jobDescription: appendContextBlock(prev.jobDescription, block),
-    role: prev.role.trim() ? prev.role : extracted.role,
-    company: prev.company.trim() ? prev.company : extracted.company,
-    country: prev.country.trim() ? prev.country : extracted.country,
-  };
 }

@@ -7,14 +7,16 @@ import {
   FileType2,
   ImageIcon,
   Loader2,
+  RotateCw,
   X,
   type LucideIcon,
 } from 'lucide-react';
+import type { AttachmentPhase } from '../hooks/useAttachmentList';
 import { formatByteSize } from '../utils/byteSize';
 import { getFileExtension, type AttachmentCategory } from '../utils/localAttachments';
 
-/** Lifecycle of an attachment in a processing queue. */
-export type AttachmentStatus = 'queued' | 'processing' | 'ready' | 'done' | 'error';
+/** Lifecycle of an attachment: see {@link AttachmentPhase}. */
+export type AttachmentStatus = AttachmentPhase;
 
 export interface AttachmentChipItem {
   id: string;
@@ -24,7 +26,7 @@ export interface AttachmentChipItem {
   size?: number;
   /** Thumbnail source for images (data or object URL). */
   previewUrl?: string;
-  /** Error message (status `error`) or result summary (status `done`). */
+  /** Error message (status `error`) or result summary (status `processed`). */
   detail?: string;
   /** Hide the remove button (e.g. while a request for it is in flight). */
   removable?: boolean;
@@ -35,6 +37,8 @@ interface AttachmentChipsProps {
   /** Accessible name of the list, e.g. "Attachments". */
   label: string;
   onRemove: (id: string) => void;
+  /** Offer "Retry" on failed items. */
+  onRetry?: (id: string) => void;
   /** Status text while an item is being processed, e.g. "Extracting…". */
   processingLabel?: string;
 }
@@ -73,14 +77,16 @@ function badgeFor(item: AttachmentChipItem): string {
 
 function statusText(item: AttachmentChipItem, processingLabel: string): string {
   switch (item.status) {
+    case 'attaching':
+      return 'Attaching…';
     case 'queued':
       return 'Queued';
     case 'processing':
       return processingLabel;
     case 'error':
       return item.detail || 'Failed';
-    case 'done':
-      return item.detail || 'Added';
+    case 'processed':
+      return item.detail || 'Ready';
     default:
       return [badgeFor(item), item.size ? formatByteSize(item.size) : '']
         .filter(Boolean)
@@ -89,7 +95,7 @@ function statusText(item: AttachmentChipItem, processingLabel: string): string {
 }
 
 function RemoveButton({ item, onRemove }: { item: AttachmentChipItem; onRemove: (id: string) => void }) {
-  const verb = item.status === 'done' || item.status === 'error' ? 'Dismiss' : 'Remove';
+  const verb = item.status === 'error' ? 'Dismiss' : 'Remove';
   return (
     <button
       type="button"
@@ -103,14 +109,41 @@ function RemoveButton({ item, onRemove }: { item: AttachmentChipItem; onRemove: 
   );
 }
 
+function RetryButton({
+  item,
+  onRetry,
+  compact,
+}: {
+  item: AttachmentChipItem;
+  onRetry: (id: string) => void;
+  compact: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Retry ${item.name}`}
+      title={`Retry ${item.name}`}
+      onClick={() => onRetry(item.id)}
+      className={
+        compact
+          ? 'absolute -top-1.5 -left-1.5 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border-subtle bg-surface-panel text-text-muted shadow-xs transition hover:border-accent hover:text-accent'
+          : 'inline-flex shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-surface-panel px-1.5 py-0.5 text-[10px] font-medium text-text-secondary transition hover:border-accent hover:text-accent'
+      }
+    >
+      <RotateCw className="h-3 w-3" />
+      {!compact && 'Retry'}
+    </button>
+  );
+}
+
 function StatusIcon({ status }: { status: AttachmentStatus }) {
-  if (status === 'processing') {
+  if (status === 'processing' || status === 'attaching') {
     return <Loader2 aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin" />;
   }
   if (status === 'error') {
     return <AlertCircle aria-hidden="true" className="h-3 w-3 shrink-0 text-red-500" />;
   }
-  if (status === 'done') {
+  if (status === 'processed') {
     return <CheckCircle2 aria-hidden="true" className="h-3 w-3 shrink-0 text-emerald-500" />;
   }
   return null;
@@ -124,6 +157,7 @@ export function AttachmentChips({
   items,
   label,
   onRemove,
+  onRetry,
   processingLabel = 'Processing…',
 }: AttachmentChipsProps) {
   if (items.length === 0) {
@@ -151,12 +185,15 @@ export function AttachmentChips({
                   className="h-full w-full rounded-xl object-cover"
                 />
               ) : (
-                <span className="flex h-full w-full items-center justify-center text-text-muted">
+                <span
+                  role="img"
+                  aria-label={item.name}
+                  className="flex h-full w-full items-center justify-center text-text-muted"
+                >
                   <ImageIcon aria-hidden="true" className="h-5 w-5" />
-                  <span className="sr-only">{item.name}</span>
                 </span>
               )}
-              {item.status !== 'ready' && (
+              {item.status !== 'attached' && (
                 <span
                   className={`absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 truncate rounded-b-xl px-1 py-0.5 text-[9px] font-medium text-white ${
                     failed ? 'bg-red-600/85' : 'bg-black/60'
@@ -166,6 +203,7 @@ export function AttachmentChips({
                   <span className="truncate">{failed ? 'Failed' : status}</span>
                 </span>
               )}
+              {failed && onRetry && <RetryButton item={item} onRetry={onRetry} compact />}
               {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
             </li>
           );
@@ -206,6 +244,7 @@ export function AttachmentChips({
                 <span className="truncate">{status}</span>
               </span>
             </span>
+            {failed && onRetry && <RetryButton item={item} onRetry={onRetry} compact={false} />}
             {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
           </li>
         );

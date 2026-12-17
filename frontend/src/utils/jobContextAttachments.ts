@@ -1,0 +1,181 @@
+/**
+ * Turn the Studio's "Job Description & Context" attachments into context for
+ * the pipeline when the user clicks Generate: screenshots go to the vision
+ * model in batches, PDFs to the text extractor one at a time, and text/code
+ * files are read locally. Results are cached on each attachment, so later
+ * runs only process what is new, and nothing is copied into the text box.
+ */
+import type { ExtractJdImageResponse } from '../api/types';
+import {
+  type Attachment,
+  type AttachmentList,
+  needsProcessing,
+} from '../hooks/useAttachmentList';
+import { fileToDataUrl } from './fileEncoding';
+import type { StudioFormState } from './formValidation';
+import { CONTENT_TAG_MAP } from './studioRequests';
+
+/** The sidecar's vision endpoint accepts at most this many images per call. */
+export const MAX_CONTEXT_IMAGES_PER_REQUEST = 5;
+
+export const CONTEXT_DONE_DETAIL = 'Added to context';
+export const CONTEXT_EMPTY_ERROR = 'No text found';
+
+export interface JobContextExtractors {
+  /** Vision extraction for up to 5 images (data URLs or sidecar-readable paths). */
+  extractImages: (request: {
+    images?: string[];
+    local_paths?: string[];
+  }) => Promise<ExtractJdImageResponse>;
+  /** Text of one PDF. */
+  extractPdfText: (file: File) => Promise<string>;
+}
+
+export interface JobContextOutcome {
+  /** Role/company/country read from screenshots, in attachment order. */
+  fields: Pick<ExtractJdImageResponse, 'role' | 'company' | 'country'>[];
+  /** One message per failed attachment or batch. */
+  failures: string[];
+}
+
+function chunk<T>(values: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < values.length; index += size) {
+    chunks.push(values.slice(index, index + size));
+  }
+  return chunks;
+}
+
+function errorText(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : typeof err === 'string' ? err : fallback;
+}
+
+/** Context block for an image extraction, tagged with its content type. */
+export function imageContextBlock(extracted: ExtractJdImageResponse): string {
+  const tag = extracted.content_type ? CONTENT_TAG_MAP[extracted.content_type] : undefined;
+  const text = extracted.job_description.trim();
+  return tag && text ? `${tag}\n${text}` : text;
+}
+
+/**
+ * Process every attachment that still needs it, updating each chip as it
+ * goes. Never throws: failures are reported in the outcome.
+ */
+export async function processJobContextAttachments(
+  list: AttachmentList,
+  extractors: JobContextExtractors,
+): Promise<JobContextOutcome> {
+  const pending = list.getItems().filter(needsProcessing);
+  const outcome: JobContextOutcome = { fields: [], failures: [] };
+  const fail = (items: Attachment[], err: unknown, fallback: string) => {
+    const message = errorText(err, fallback);
+    list.patch(
+      items.map((item) => item.id),
+      { phase: 'error', attachFailed: false, error: message },
+    );
+    outcome.failures.push(
+      `Could not read ${items.map((item) => `'${item.name}'`).join(', ')}: ${message}`,
+    );
+  };
+
+  list.patch(
+    pending.map((item) => item.id),
+    { phase: 'queued', error: undefined },
+  );
+
+  const images = pending.filter((item) => item.kind === 'image' && item.file);
+  const sidecarImages = pending.filter((item) => item.kind === 'image' && !item.file);
+  const jobs: { items: Attachment[]; run: () => Promise<string> }[] = [
+    ...chunk(images, MAX_CONTEXT_IMAGES_PER_REQUEST).map((batch) => ({
+      items: batch,
+      run: async () => {
+        const encoded = await Promise.all(batch.map((item) => fileToDataUrl(item.file as File)));
+        const extracted = await extractors.extractImages({ images: encoded });
+        outcome.fields.push(extracted);
+        return imageContextBlock(extracted);
+      },
+    })),
+    ...chunk(sidecarImages, MAX_CONTEXT_IMAGES_PER_REQUEST).map((batch) => ({
+      items: batch,
+      run: async () => {
+        const extracted = await extractors.extractImages({
+          local_paths: batch.map((item) => item.sidecarPath as string),
+        });
+        outcome.fields.push(extracted);
+        return imageContextBlock(extracted);
+      },
+    })),
+    ...pending
+      .filter((item) => item.kind !== 'image')
+      .map((item) => ({
+        items: [item],
+        run: async () => {
+          const file = item.file as File;
+          const text =
+            item.kind === 'pdf' ? await extractors.extractPdfText(file) : await file.text();
+          const trimmed = text.trim();
+          if (!trimmed) {
+            return '';
+          }
+          return `[${item.kind === 'pdf' ? 'PDF' : 'File'}: ${item.name}]\n${trimmed}`;
+        },
+      })),
+  ];
+
+  // One request at a time, so a local Ollama model never gets parallel calls.
+  for (const job of jobs) {
+    const ids = job.items.map((item) => item.id);
+    list.patch(ids, { phase: 'processing' });
+    try {
+      const block = await job.run();
+      if (!block) {
+        fail(job.items, CONTEXT_EMPTY_ERROR, CONTEXT_EMPTY_ERROR);
+        continue;
+      }
+      const batchId = job.items.length > 1 ? ids[0] : undefined;
+      const [first, ...rest] = ids;
+      list.patch([first], { phase: 'processed', result: block, batchId, detail: CONTEXT_DONE_DETAIL });
+      list.patch(rest, { phase: 'processed', result: '', batchId, detail: CONTEXT_DONE_DETAIL });
+    } catch (err) {
+      fail(job.items, err, 'Extraction failed');
+    }
+  }
+  return outcome;
+}
+
+/** Typed context plus the processed attachments' text, in attachment order. */
+export function composeJobContext(typed: string, items: readonly Attachment[]): string {
+  return [
+    typed.trim(),
+    ...items
+      .filter((item) => item.phase === 'processed' && item.result)
+      .map((item) => item.result as string),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** Fill empty Job Title / Company / Country from screenshot extractions. */
+export function fillMissingJobFields(
+  form: StudioFormState,
+  fields: JobContextOutcome['fields'],
+): StudioFormState {
+  const pick = (current: string, key: 'role' | 'company' | 'country') =>
+    current.trim() || fields.map((entry) => entry[key]?.trim() ?? '').find(Boolean) || current;
+  const role = pick(form.role, 'role');
+  const company = pick(form.company, 'company');
+  const country = pick(form.country, 'country');
+  return role === form.role && company === form.company && country === form.country
+    ? form
+    : { ...form, role, company, country };
+}
+
+/** Whether unprocessed screenshots could still fill Job Title / Company / Country. */
+export function screenshotsMayFillFields(items: readonly Attachment[]): boolean {
+  return items.some((item) => item.kind === 'image' && needsProcessing(item));
+}
+
+/** Whether the job context has attachments that will be sent (or already were). */
+export function hasContextAttachments(items: readonly Attachment[]): boolean {
+  return items.some((item) => !item.attachFailed);
+}

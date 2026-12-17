@@ -63,13 +63,16 @@ export function extractUrlsFromText(raw: string): string[] {
 }
 
 /**
- * Return the list of required fields missing before generation or Stage 1
- * blueprint drafting can start. Baseline CVs require at least one language;
- * Networking Handouts are resume-only and strictly require Company +
- * Event Location / Country (Event/Occasion, Target Role Focus, and the
- * unified Context/Links/Notes box are all optional).
+ * Return the list of required fields missing before generation can start.
+ * Baseline CVs require at least one language; Networking Handouts are
+ * resume-only and strictly require Company + Event Location / Country
+ * (Event/Occasion, Target Role Focus, and the unified Context/Links/Notes box
+ * are all optional). Attached files count as job context.
  */
-export function getMissingRequiredFields(form: StudioFormState): string[] {
+export function getMissingRequiredFields(
+  form: StudioFormState,
+  options: { contextAttached?: boolean } = {},
+): string[] {
   if (form.workflowMode === 'baseline') {
     return form.baselineLanguages.length === 0 ? ['Target Languages'] : [];
   }
@@ -85,7 +88,7 @@ export function getMissingRequiredFields(form: StudioFormState): string[] {
   if (!form.country.trim()) {
     missing.push(networking ? 'Event Location / Country' : 'Country');
   }
-  if (!isContextOptional(form) && !form.jobDescription.trim()) {
+  if (!isContextOptional(form) && !form.jobDescription.trim() && !options.contextAttached) {
     missing.push('Job Description & Context');
   }
   return missing;

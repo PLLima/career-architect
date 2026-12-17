@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { HealthResponse, StrategyResolution } from '../api/types';
 import {
   ALL_BASELINE_LANGUAGES,
@@ -15,9 +15,27 @@ import { LatexEditor } from './LatexEditor';
 import { StrategyBanner } from './StrategyBanner';
 import { StudioHeader } from './StudioHeader';
 import { FileDropLayer } from './ui/FileDropLayer';
+import { useAttachmentList } from '../hooks/useAttachmentList';
 
 function StudioDropLayer({ children }: { children: ReactNode }) {
   return <FileDropLayer activeTarget="studio">{children}</FileDropLayer>;
+}
+
+type SidebarHarnessProps = Omit<
+  ComponentProps<typeof JobConfigSidebar>,
+  'attachments' | 'isProcessingAttachments'
+> & { isProcessingAttachments?: boolean };
+
+/** The sidebar with its own attachment list, as App provides it. */
+function SidebarHarness({ isProcessingAttachments = false, ...props }: SidebarHarnessProps) {
+  const attachments = useAttachmentList();
+  return (
+    <JobConfigSidebar
+      {...props}
+      isProcessingAttachments={isProcessingAttachments}
+      attachments={attachments}
+    />
+  );
 }
 
 function makeForm(patch: Partial<StudioFormState> = {}): StudioFormState {
@@ -477,54 +495,36 @@ describe('Studio UI Components', () => {
     );
   });
 
-  it('covers JobConfigSidebar drag-drop, paste images/paths, text file upload, baseline languages, and clear', async () => {
+  it('attaches JobConfigSidebar drops, pastes and uploads as chips without copying their text', async () => {
     const onChange = vi.fn();
-    const onImportImages = vi.fn(async () => true);
-    const onImportPdf = vi.fn(async () => true);
-    const onImportPaths = vi.fn(async () => true);
-    const onAppendContext = vi.fn();
     const onImportError = vi.fn();
     const onRun = vi.fn();
     const onCancel = vi.fn();
+    const props = { isBusy: false, onChange, onImportError, onRunFullPipeline: onRun, onCancel };
 
-    const { rerender } = render(
-      <JobConfigSidebar
-        form={makeForm()}
-        isBusy={false}
-        isImportingImages={false}
-        onChange={onChange}
-        onImportImages={onImportImages}
-        onImportPdfFile={onImportPdf}
-        onImportLocalImagePaths={onImportPaths}
-        onAppendContext={onAppendContext}
-        onImportError={onImportError}
-        onRunFullPipeline={onRun}
-        onCancel={onCancel}
-      />,
-      { wrapper: StudioDropLayer },
-    );
+    const { rerender } = render(<SidebarHarness form={makeForm()} {...props} />, {
+      wrapper: StudioDropLayer,
+    });
 
     const aside = screen.getByText('Workflow').closest('aside')!;
     const jdTextarea = screen.getByLabelText(/Job Description & Context/i);
+    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/characters/i)).not.toBeInTheDocument();
 
-    // Clear JD button
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
-    expect(onChange).toHaveBeenCalledWith({ jobDescription: '' });
-
-    // Paste image via clipboard.items
+    // Paste an image via clipboard.items
     const pastedImg = new File(['png'], 'clip.png', { type: 'image/png' });
-    fireEvent.paste(jdTextarea, {
+    const pasted = fireEvent.paste(jdTextarea, {
       clipboardData: {
         files: [],
         items: [{ kind: 'file', type: 'image/png', getAsFile: () => pastedImg }],
         getData: () => '',
       },
     });
-    await waitFor(() =>
-      expect(onImportImages).toHaveBeenCalledWith([pastedImg], expect.any(Function)),
-    );
+    expect(pasted).toBe(false);
+    const chips = screen.getByRole('list', { name: 'Attachments' });
+    expect(within(chips).getByRole('img', { name: 'clip.png' })).toBeInTheDocument();
 
-    // Paste local file path via text/plain
+    // A pasted image path is left for the sidecar to read (browser tab).
     fireEvent.paste(jdTextarea, {
       clipboardData: {
         files: [],
@@ -532,11 +532,9 @@ describe('Studio UI Components', () => {
         getData: (type: string) => (type === 'text/plain' ? '/tmp/offer.png' : ''),
       },
     });
-    await waitFor(() =>
-      expect(onImportPaths).toHaveBeenCalledWith(['/tmp/offer.png'], expect.any(Function)),
-    );
+    expect(within(chips).getByRole('img', { name: 'offer.png' })).toBeInTheDocument();
 
-    // Dragging files anywhere shows the window overlay -> drop mixed text + pdf + image files
+    // Dragging files anywhere shows the window overlay -> drop text + pdf + image files
     fireEvent.dragEnter(aside, { dataTransfer: { types: ['Files'] } });
     const dragOver = { types: ['Files'], dropEffect: 'move' };
     fireEvent.dragOver(aside, { dataTransfer: dragOver });
@@ -544,25 +542,32 @@ describe('Studio UI Components', () => {
     expect(screen.getByTestId('file-drop-overlay')).toHaveTextContent(
       /Drop files here.*added to the job context/,
     );
-
-    const txtFile = new File(['Extra role notes'], 'notes.txt', { type: 'text/plain' });
-    Object.defineProperty(txtFile, 'text', { value: async () => 'Extra role notes' });
-    const pdfFile = new File(['%PDF-1.4'], 'spec.pdf', { type: 'application/pdf' });
-    const imgFile = new File(['img'], 'shot.jpg', { type: 'image/jpeg' });
     fireEvent.drop(aside, {
       dataTransfer: {
-        files: [txtFile, pdfFile, imgFile],
+        files: [
+          new File(['Extra role notes'], 'notes.txt', { type: 'text/plain' }),
+          new File(['%PDF-1.4'], 'spec.pdf', { type: 'application/pdf' }),
+          new File(['img'], 'shot.jpg', { type: 'image/jpeg' }),
+        ],
         getData: () => '',
       },
     });
-    await waitFor(() =>
-      expect(onImportImages).toHaveBeenCalledWith([imgFile], expect.any(Function)),
-    );
-    expect(onImportPdf).toHaveBeenCalledWith(pdfFile);
-    expect(onAppendContext).toHaveBeenCalledWith('Extra role notes');
-
-    // Drop local path string (no files) & dragLeave
     expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
+    expect(chips).toHaveTextContent('notes.txt');
+    expect(chips).toHaveTextContent('spec.pdfPDF • 8 B');
+    expect(within(chips).getByRole('img', { name: 'shot.jpg' })).toBeInTheDocument();
+    // Nothing is transcribed into the text box.
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Remove one attachment; upload another through the file picker.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove spec.pdf' }));
+    expect(chips).not.toHaveTextContent('spec.pdf');
+    fireEvent.change(screen.getByLabelText('Attach job description files, PDFs, or screenshots'), {
+      target: { files: [new File(['# Team'], 'team.md', { type: 'text/markdown' })] },
+    });
+    expect(chips).toHaveTextContent('team.md');
+
+    // A dropped file URI (no files), and a dragLeave that hides the overlay.
     fireEvent.dragEnter(aside, { dataTransfer: { types: ['text/uri-list'] } });
     fireEvent.dragLeave(aside, { dataTransfer: { types: ['text/uri-list'] } });
     expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
@@ -570,13 +575,26 @@ describe('Studio UI Components', () => {
       dataTransfer: {
         types: ['text/uri-list'],
         files: [],
-        getData: (type: string) =>
-          type === 'text/uri-list' ? 'file:///tmp/screen.webp' : '',
+        getData: (type: string) => (type === 'text/uri-list' ? 'file:///tmp/screen.webp' : ''),
       },
     });
-    await waitFor(() =>
-      expect(onImportPaths).toHaveBeenCalledWith(['/tmp/screen.webp'], expect.any(Function)),
-    );
+    expect(within(chips).getByRole('img', { name: 'screen.webp' })).toBeInTheDocument();
+
+    // A dropped web link joins the context as text.
+    fireEvent.drop(aside, {
+      dataTransfer: {
+        types: ['text/uri-list', 'text/plain'],
+        files: [],
+        getData: (type: string) =>
+          type === 'text/plain' || type === 'text/uri-list' ? ' https://acme.example/jobs/42 ' : '',
+      },
+    });
+    expect(onChange).toHaveBeenCalledWith({
+      jobDescription: 'C++ RTOS role.\n\nhttps://acme.example/jobs/42',
+    });
+    onChange.mockClear();
+    fireEvent.drop(aside, { dataTransfer: { types: ['text/uri-list'], files: [], getData: () => ' ' } });
+    expect(onChange).not.toHaveBeenCalled();
 
     // Prose pastes stay text; unsupported drops are reported.
     const proseEvent = fireEvent.paste(jdTextarea, {
@@ -585,10 +603,8 @@ describe('Studio UI Components', () => {
     expect(proseEvent).toBe(true);
     const zip = new File(['zip'], 'bundle.zip', { type: 'application/zip' });
     fireEvent.drop(aside, { dataTransfer: { files: [zip], getData: () => '' } });
-    await waitFor(() =>
-      expect(onImportError).toHaveBeenCalledWith(
-        expect.stringMatching(/Unsupported file 'bundle.zip'/),
-      ),
+    expect(onImportError).toHaveBeenCalledWith(
+      expect.stringMatching(/Unsupported file 'bundle.zip'/),
     );
 
     // Desktop app: pasted file-manager paths are read natively (PDFs too).
@@ -611,11 +627,8 @@ describe('Studio UI Components', () => {
             type === 'text/uri-list' ? 'file:///home/pedro/Job%20Offer.pdf' : '',
         },
       });
-      await waitFor(() =>
-        expect(onImportPdf).toHaveBeenCalledWith(
-          expect.objectContaining({ name: 'Job Offer.pdf', type: 'application/pdf' }),
-        ),
-      );
+      expect(chips).toHaveTextContent('Job Offer.pdfAttaching…');
+      await waitFor(() => expect(chips).toHaveTextContent('Job Offer.pdfPDF • 8 B'));
       expect(invoke).toHaveBeenCalledWith('read_local_attachment', {
         path: '/home/pedro/Job Offer.pdf',
       });
@@ -625,139 +638,142 @@ describe('Studio UI Components', () => {
         clipboardData: { files: [], items: [], getData: () => '' },
       });
       expect(opaque).toBe(false);
-      await waitFor(() =>
-        expect(onImportImages).toHaveBeenCalledWith(
-          [expect.objectContaining({ type: 'image/png', name: expect.stringMatching(/^pasted-image-/) })],
-          expect.any(Function),
-        ),
-      );
+      expect(await within(chips).findByRole('img', { name: /^pasted-image-/ })).toBeInTheDocument();
     } finally {
       delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     }
 
-    // Non-image paths cannot be imported by the browser fallback.
+    // Non-image paths cannot be attached by the browser fallback.
     const unhandled = fireEvent.paste(jdTextarea, {
       clipboardData: { files: [], items: [], getData: () => '/tmp/notes.md' },
     });
     expect(unhandled).toBe(true);
 
-    // Baseline mode: toggle language off/on, master_cv label, and busy Stop Active Run button
+    // Baseline mode: toggle language off/on, master_cv label; drops are refused.
     rerender(
-      <JobConfigSidebar
+      <SidebarHarness
         form={makeForm({
           workflowMode: 'baseline',
           baselineStrategy: 'master_cv',
           baselineLanguages: ['en'],
         })}
-        isBusy={false}
-        isImportingImages={false}
-        onChange={onChange}
-        onImportImages={onImportImages}
-        onImportPdfFile={onImportPdf}
-        onImportLocalImagePaths={onImportPaths}
-        onAppendContext={onAppendContext}
-        onRunFullPipeline={onRun}
-        onCancel={onCancel}
+        {...props}
       />,
     );
     expect(screen.getByRole('button', { name: /Generate Master CV \(EN\)/i })).toBeInTheDocument();
-    // Clicking last remaining language is a no-op; clicking FR adds it
     fireEvent.click(screen.getByRole('button', { name: 'EN' }));
     fireEvent.click(screen.getByRole('button', { name: 'FR' }));
     expect(onChange).toHaveBeenCalledWith({ baselineLanguages: ['en', 'fr'] });
+    fireEvent.dragEnter(aside, { dataTransfer: { types: ['Files'] } });
+    expect(screen.getByTestId('file-drop-overlay')).toHaveTextContent(/Switch to Job Application/);
+    fireEvent.drop(aside, { dataTransfer: { files: [], getData: () => '' } });
 
     // Busy state renders Stop Active Run
     rerender(
-      <JobConfigSidebar
+      <SidebarHarness
         form={makeForm({ includeResume: false, includeCoverLetter: true })}
+        {...props}
         isBusy={true}
-        isImportingImages={false}
-        onChange={onChange}
-        onImportImages={onImportImages}
-        onImportPdfFile={onImportPdf}
-        onImportLocalImagePaths={onImportPaths}
-        onAppendContext={onAppendContext}
-        onRunFullPipeline={onRun}
-        onCancel={onCancel}
       />,
     );
+    fireEvent.dragEnter(aside, { dataTransfer: { types: ['Files'] } });
+    expect(screen.getByTestId('file-drop-overlay')).toHaveTextContent(/Wait for the current generation/);
+    fireEvent.drop(aside, { dataTransfer: { files: [], getData: () => '' } });
     fireEvent.click(screen.getByRole('button', { name: /Stop Active Run/i }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it('shows JobConfigSidebar imports as a queue of chips and waits for them before generating', async () => {
-    let finishScreenshot: (ok: boolean) => void = () => undefined;
-    const onImportImages = vi.fn(
-      () =>
-        new Promise<boolean>((resolve) => {
-          finishScreenshot = resolve;
-        }),
-    );
-    const onImportPdf = vi.fn(async () => false);
-    const onChange = vi.fn();
+  it('lets JobConfigSidebar generate from attachments alone and waits while they attach', async () => {
     const onRun = vi.fn();
-
-    render(
-      <JobConfigSidebar
-        form={makeForm()}
-        isBusy={false}
-        isImportingImages={false}
-        onChange={onChange}
-        onImportImages={onImportImages}
-        onImportPdfFile={onImportPdf}
-        onImportLocalImagePaths={vi.fn(async () => true)}
-        onAppendContext={vi.fn()}
-        onRunFullPipeline={onRun}
-        onCancel={vi.fn()}
-      />,
+    const props = {
+      isBusy: false,
+      onChange: vi.fn(),
+      onRunFullPipeline: onRun,
+      onCancel: vi.fn(),
+    };
+    const { rerender } = render(
+      <SidebarHarness form={makeForm({ jobDescription: '' })} {...props} />,
       { wrapper: StudioDropLayer },
     );
     const aside = screen.getByText('Workflow').closest('aside')!;
     const generate = screen.getByRole('button', { name: 'Generate Resume' });
-    expect(generate).toBeEnabled();
-
-    fireEvent.drop(aside, {
-      dataTransfer: {
-        files: [new File(['img'], 'posting.png', { type: 'image/png' })],
-        getData: () => '',
-      },
-    });
-    const queue = await screen.findByRole('list', { name: 'Imported files' });
-    expect(queue).toHaveTextContent('Extracting…');
     expect(generate).toBeDisabled();
-    expect(screen.getByTestId('imports-pending-hint')).toHaveTextContent(
-      /Waiting for imported files/,
+    expect(screen.getByTestId('missing-fields-hint')).toHaveTextContent(
+      'Fill required fields: Job Description & Context.',
     );
-    expect(screen.getByTestId('jd-import-spinner')).toBeInTheDocument();
-    // The running batch cannot be removed, but typing and attaching stay open.
-    expect(screen.queryByRole('button', { name: 'Remove posting.png' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Job Description & Context/i)).toBeEnabled();
-    const importButton = screen.getByRole('button', { name: /Import file \/ image/ });
-    expect(importButton).toBeEnabled();
-    expect(importButton).toHaveAttribute('title', 'Files you add now join the import queue');
 
+    // An attached PDF stands in for the job description.
     fireEvent.drop(aside, {
       dataTransfer: {
         files: [new File(['%PDF-1.4'], 'brochure.pdf', { type: 'application/pdf' })],
         getData: () => '',
       },
     });
-    expect(await screen.findByText('Queued')).toBeInTheDocument();
-    expect(onImportPdf).not.toHaveBeenCalled();
+    expect(generate).toBeEnabled();
+    expect(screen.queryByTestId('missing-fields-hint')).not.toBeInTheDocument();
+    fireEvent.click(generate);
+    expect(onRun).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
-      finishScreenshot(true);
+    // Screenshots may still fill an empty Job Title, so Generate stays available.
+    rerender(<SidebarHarness form={makeForm({ jobDescription: '', role: '' })} {...props} />);
+    expect(generate).toBeDisabled();
+    fireEvent.drop(aside, {
+      dataTransfer: {
+        files: [new File(['img'], 'posting.png', { type: 'image/png' })],
+        getData: () => '',
+      },
     });
-    await waitFor(() => expect(generate).toBeEnabled());
-    expect(screen.getByTitle('posting.png — Added to context')).toBeInTheDocument();
-    expect(screen.getByTitle('brochure.pdf — Failed')).toBeInTheDocument();
-    expect(screen.queryByTestId('imports-pending-hint')).not.toBeInTheDocument();
+    expect(generate).toBeEnabled();
+    expect(screen.getByTestId('missing-fields-hint')).toHaveTextContent(
+      'Job Title will be read from the attached screenshots when you generate, if they show it.',
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss brochure.pdf' }));
-    expect(screen.queryByTitle('brochure.pdf — Failed')).not.toBeInTheDocument();
+    // While the app reads attachments for a run, Generate waits.
+    rerender(<SidebarHarness form={makeForm()} {...props} isProcessingAttachments />);
+    expect(generate).toBeDisabled();
+    expect(screen.getByTestId('imports-pending-hint')).toHaveTextContent('Reading attachments…');
+    rerender(<SidebarHarness form={makeForm()} {...props} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
-    expect(onChange).toHaveBeenCalledWith({ jobDescription: '' });
-    expect(screen.queryByRole('list', { name: 'Imported files' })).not.toBeInTheDocument();
+    // Desktop paths are read in the background; failures offer Retry.
+    let readCount = 0;
+    let finishRead: () => void = () => undefined;
+    const invoke = vi.fn(
+      () =>
+        new Promise<ArrayBuffer>((resolve, reject) => {
+          readCount += 1;
+          if (readCount === 1) {
+            reject('Permission denied');
+            return;
+          }
+          finishRead = () => resolve(new TextEncoder().encode('# Notes').buffer);
+        }),
+    );
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+    try {
+      fireEvent.drop(aside, {
+        dataTransfer: {
+          types: ['text/uri-list'],
+          files: [],
+          getData: (type: string) => (type === 'text/uri-list' ? 'file:///home/pedro/notes.md' : ''),
+        },
+      });
+      expect(await screen.findByTitle("notes.md — Could not read 'notes.md': Permission denied")).toBeInTheDocument();
+      expect(generate).toBeEnabled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Retry notes.md' }));
+      expect(screen.getByTitle('notes.md — Attaching…')).toBeInTheDocument();
+      expect(generate).toBeDisabled();
+      expect(screen.getByTestId('imports-pending-hint')).toHaveTextContent(
+        'Waiting for attachments to finish attaching…',
+      );
+      await act(async () => {
+        finishRead();
+      });
+      expect(screen.getByTitle('notes.md — MD • 7 B')).toBeInTheDocument();
+      expect(generate).toBeEnabled();
+      expect(screen.queryByTestId('imports-pending-hint')).not.toBeInTheDocument();
+    } finally {
+      delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    }
   });
 });

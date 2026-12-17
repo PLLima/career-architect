@@ -8,12 +8,10 @@ import type {
 import type {
   ClarificationQuestion,
   CompileResponse,
-  DocumentMode,
   DocumentType,
   GeminiTier,
   LLMProvider,
   LanguageCode,
-  RequestedStrategyType,
   SaveDocumentResponse,
   StrategyResolution,
   StrategyType,
@@ -36,10 +34,15 @@ import { WorkspaceBanners } from './components/WorkspaceBanners';
 import { FileDropLayer } from './components/ui/FileDropLayer';
 import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
-import type { ImportRetryReporter } from './hooks/useContextImportQueue';
+import { needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useSystemTheme } from './hooks/useSystemTheme';
 import { fileToDataUrl } from './utils/fileEncoding';
+import {
+  composeJobContext,
+  fillMissingJobFields,
+  processJobContextAttachments,
+} from './utils/jobContextAttachments';
 import {
   ALL_BASELINE_LANGUAGES,
   type StudioFormState,
@@ -55,9 +58,7 @@ import {
   type ExecutionOverride,
   INITIAL_FORM,
   type RetryExecutor,
-  appendContextBlock,
   buildGenerateRequest as buildStudioGenerateRequest,
-  mergeExtractedContextIntoForm,
   resolveTargetSlotsForForm,
 } from './utils/studioRequests';
 import {
@@ -166,15 +167,19 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   // Count (not flag) of running context imports, so a Free Tier retry and the
   // sidebar's import queue never clear each other's "importing" state.
   const [activeImportCount, setActiveImportCount] = useState(0);
-  const isImportingImages = activeImportCount > 0;
+  const isProcessingAttachments = activeImportCount > 0;
+  // Job Description & Context attachments, read when Generate is clicked.
+  const jdAttachments = useAttachmentList();
   const beginContextImport = () => setActiveImportCount((count) => count + 1);
   const endContextImport = () =>
     setActiveImportCount((count) => Math.max(0, count - 1));
 
   const [professionalId, setProfessionalId] = useState<string | null>(null);
-  const [pendingClarification, setPendingClarification] = useState<
-    ClarificationQuestion[] | null
-  >(null);
+  const [pendingClarification, setPendingClarification] = useState<{
+    questions: ClarificationQuestion[];
+    /** The form (with attachment context) the questions were asked for. */
+    form: StudioFormState;
+  } | null>(null);
 
   const activeWs = workspaces[activeCategory];
   const {
@@ -521,16 +526,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   );
 
   const buildGenerateRequest = (
-    overrideMode?: DocumentMode,
-    overrideStrategy?: RequestedStrategyType,
-    overrideBaselineLang?: LanguageCode,
+    sourceForm: StudioFormState,
     clarificationBlock = '',
     execOverride?: ExecutionOverride,
   ) =>
-    buildStudioGenerateRequest(form, provider, {
-      overrideMode,
-      overrideStrategy,
-      overrideBaselineLang,
+    buildStudioGenerateRequest(sourceForm, provider, {
       clarificationBlock,
       execOverride,
     });
@@ -641,160 +641,68 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   };
 
   /**
-   * Run one screenshot extraction for the sidebar's import queue. Resolves to
-   * whether it succeeded; a later "Retry with Gemini Free Tier" reports its
-   * own progress through `report` so the import chips stay accurate.
+   * Read the job context attachments that are new since the last run (one
+   * request at a time), fill an empty Job Title / Company / Country from
+   * screenshots, and return the form to generate from: the typed context
+   * plus every attachment's text. Returns `null` when an attachment failed;
+   * its chip then offers Retry, and a quota error offers the Free Tier.
    */
-  const runImageContextImport = async (options: {
-    execOverride?: ExecutionOverride;
-    retry: RetryExecutor;
-    freeStatus: string;
-    defaultStatus: string;
-    successStatus: string;
-    fallbackError: string;
-    extract: (
-      activeProvider: LLMProvider,
-      freeTierPatch: { gemini_tier?: 'free' },
-    ) => ReturnType<StudioApiClient['extractJdFromImages']>;
-  }): Promise<boolean> => {
-    const { activeProvider, activeTier } = beginExecTracking(
-      options.execOverride,
-      options.retry,
-    );
-    const freeTierPatch: { gemini_tier?: 'free' } =
-      activeProvider === 'gemini' && activeTier === 'free'
-        ? { gemini_tier: 'free' }
-        : {};
-    beginContextImport();
-    setErrorBanner(null);
-    setStatusMessage(
-      activeTier === 'free' ? options.freeStatus : options.defaultStatus,
-    );
-    try {
-      const extracted = await options.extract(activeProvider, freeTierPatch);
-      setForm((prev) => mergeExtractedContextIntoForm(prev, extracted));
-      setStatusMessage(options.successStatus);
-      return true;
-    } catch (err) {
-      setStatusMessage('Image extraction failed.');
-      setErrorBanner(
-        err instanceof Error ? err.message : options.fallbackError,
-      );
-      void loadHealth();
-      return false;
-    } finally {
-      endContextImport();
-    }
-  };
-
-  /** Re-run a failed import with another provider/tier, updating its chips. */
-  const retryWithReport =
-    (
-      rerun: (
-        override: ExecutionOverride,
-        report?: ImportRetryReporter,
-      ) => Promise<boolean>,
-      report?: ImportRetryReporter,
-    ): RetryExecutor =>
-    (nextOverride) => {
-      report?.('processing');
-      void rerun(nextOverride, report).then((ok) =>
-        report?.(ok ? 'done' : 'error'),
-      );
-    };
-
-  const handleImportImages = async (
-    files: File[],
+  const prepareJobContext = async (
     execOverride?: ExecutionOverride,
-    report?: ImportRetryReporter,
-  ): Promise<boolean> => {
-    const suffix = files.length === 1 ? '' : 's';
-    return runImageContextImport({
-      execOverride,
-      retry: retryWithReport(
-        (override, nextReport) => handleImportImages(files, override, nextReport),
-        report,
-      ),
-      freeStatus: `Retrying image extraction with Gemini Free Tier (${files.length} image${suffix})...`,
-      defaultStatus: `Extracting context from ${files.length} image${suffix}...`,
-      successStatus: `Extracted context from ${files.length} image${suffix}.`,
-      fallbackError: 'Unable to extract text from image.',
-      extract: async (activeProvider, freeTierPatch) => {
-        const encoded = await Promise.all(files.map(fileToDataUrl));
-        return api.extractJdFromImages({
-          images: encoded,
-          provider: activeProvider,
-          ...freeTierPatch,
-        });
-      },
-    });
-  };
-
-  const appendJobContext = (block: string) => {
-    setForm((prev) => ({
-      ...prev,
-      jobDescription: appendContextBlock(prev.jobDescription, block),
-    }));
-  };
-
-  const handleImportPdfFile = async (file: File): Promise<boolean> => {
-    beginContextImport();
-    setErrorBanner(null);
-    setStatusMessage(`Extracting text from ${file.name}...`);
-    try {
-      const extracted = await api.extractTextFromFile({
-        filename: file.name,
-        content_base64: await fileToDataUrl(file),
+  ): Promise<StudioFormState | null> => {
+    if (form.workflowMode === 'baseline') {
+      return form;
+    }
+    if (jdAttachments.getItems().some((item) => item.phase === 'attaching')) {
+      setErrorBanner('Wait for the attachments to finish attaching, then generate again.');
+      return null;
+    }
+    let prepared = form;
+    if (jdAttachments.getItems().some(needsProcessing)) {
+      const { activeProvider, activeTier } = beginExecTracking(execOverride, (nextOverride) => {
+        void handleRunFullPipeline(nextOverride);
       });
-      const text = extracted.text.trim();
-      if (!text) {
-        setStatusMessage('PDF extraction found no text.');
-        setErrorBanner(
-          `No text could be extracted from '${file.name}'. If it is a scanned document, attach screenshots of it instead.`,
-        );
-        return false;
-      }
-      appendJobContext(`[PDF: ${file.name}]\n${text}`);
-      setStatusMessage(`Imported text from ${file.name}.`);
-      return true;
-    } catch (err) {
-      setStatusMessage('PDF extraction failed.');
-      setErrorBanner(
-        err instanceof Error
-          ? err.message
-          : 'Unable to extract text from PDF file.',
+      const freeTierPatch: { gemini_tier?: 'free' } =
+        activeTier === 'free' ? { gemini_tier: 'free' } : {};
+      beginContextImport();
+      setErrorBanner(null);
+      setStatusMessage(
+        activeTier === 'free'
+          ? 'Retrying attachment extraction with Gemini Free Tier...'
+          : 'Reading attachments...',
       );
-      void loadHealth();
-      return false;
-    } finally {
-      endContextImport();
+      try {
+        const outcome = await processJobContextAttachments(jdAttachments, {
+          extractImages: (request) =>
+            api.extractJdFromImages({ ...request, provider: activeProvider, ...freeTierPatch }),
+          extractPdfText: async (file) =>
+            (
+              await api.extractTextFromFile({
+                filename: file.name,
+                content_base64: await fileToDataUrl(file),
+              })
+            ).text,
+        });
+        prepared = fillMissingJobFields(form, outcome.fields);
+        if (prepared !== form) {
+          setForm(prepared);
+        }
+        if (outcome.failures.length > 0) {
+          setStatusMessage('Some attachments could not be read.');
+          setErrorBanner(
+            `${outcome.failures.join(' ')} Retry or remove them, then generate again.`,
+          );
+          void loadHealth();
+          return null;
+        }
+      } finally {
+        endContextImport();
+      }
     }
-  };
-
-  const handleImportLocalImagePaths = async (
-    paths: string[],
-    execOverride?: ExecutionOverride,
-    report?: ImportRetryReporter,
-  ): Promise<boolean> => {
-    const suffix = paths.length === 1 ? '' : 's';
-    return runImageContextImport({
-      execOverride,
-      retry: retryWithReport(
-        (override, nextReport) =>
-          handleImportLocalImagePaths(paths, override, nextReport),
-        report,
-      ),
-      freeStatus: `Retrying pasted image extraction with Gemini Free Tier (${paths.length})...`,
-      defaultStatus: `Extracting context from ${paths.length} pasted image${suffix}...`,
-      successStatus: `Extracted context from ${paths.length} pasted image${suffix}.`,
-      fallbackError: 'Unable to extract text from pasted image file.',
-      extract: (activeProvider, freeTierPatch) =>
-        api.extractJdFromImages({
-          local_paths: paths,
-          provider: activeProvider,
-          ...freeTierPatch,
-        }),
-    });
+    return {
+      ...prepared,
+      jobDescription: composeJobContext(prepared.jobDescription, jdAttachments.getItems()),
+    };
   };
 
   const resolveEventSlot = (
@@ -933,33 +841,28 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   };
 
   const executeFullPipeline = async (
+    sourceForm: StudioFormState,
     clarificationBlock = '',
     execOverride?: ExecutionOverride,
   ) => {
-    if (getMissingRequiredFields(form).length > 0) {
+    if (getMissingRequiredFields(sourceForm).length > 0) {
       return;
     }
     const controller = startOperation();
     setWorkspaceGeminiTier(execOverride?.geminiTier === 'free' ? 'free' : 'paid');
     const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
-      void executeFullPipeline(clarificationBlock, nextOverride);
+      void executeFullPipeline(sourceForm, clarificationBlock, nextOverride);
     });
-    const request = buildGenerateRequest(
-      undefined,
-      undefined,
-      undefined,
-      clarificationBlock,
-      execOverride,
-    );
-    const targetSlots = resolveTargetSlotsForForm(form, request.document_mode);
+    const request = buildGenerateRequest(sourceForm, clarificationBlock, execOverride);
+    const targetSlots = resolveTargetSlotsForForm(sourceForm, request.document_mode);
     queueBatchSlots(targetSlots);
     setCompactPane('workspace');
     setStrategyResolution(null);
     setStatusMessage(
       activeTier === 'free'
         ? 'Retrying full pipeline with Gemini Free Tier...'
-        : form.workflowMode === 'baseline'
-          ? `Starting baseline pipeline (${form.baselineLanguages.map((l) => l.toUpperCase()).join(', ')})...`
+        : sourceForm.workflowMode === 'baseline'
+          ? `Starting baseline pipeline (${sourceForm.baselineLanguages.map((l) => l.toUpperCase()).join(', ')})...`
           : 'Researching company profile and starting pipeline...',
     );
 
@@ -976,13 +879,22 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
-  /** Ask the clarification questions (if any) before running the pipeline. */
-  const handleRunFullPipeline = async () => {
-    if (getMissingRequiredFields(form).length > 0) {
+  /**
+   * Read new attachments, check the required fields, ask the clarification
+   * questions (if any), then run the pipeline.
+   */
+  async function handleRunFullPipeline(execOverride?: ExecutionOverride) {
+    const prepared = await prepareJobContext(execOverride);
+    if (!prepared) {
       return;
     }
-    if (form.workflowMode === 'application') {
-      const previewReq = buildGenerateRequest();
+    const missing = getMissingRequiredFields(prepared);
+    if (missing.length > 0) {
+      setErrorBanner(`Fill required fields: ${missing.join(', ')}.`);
+      return;
+    }
+    if (prepared.workflowMode === 'application') {
+      const previewReq = buildGenerateRequest(prepared);
       const check = await api.checkClarifications({
         document_type: previewReq.document_type,
         document_mode: previewReq.document_mode,
@@ -996,12 +908,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         professional_id: professionalId,
       });
       if (check.questions.length > 0) {
-        setPendingClarification(check.questions);
+        setPendingClarification({ questions: check.questions, form: prepared });
         return;
       }
     }
-    await executeFullPipeline();
-  };
+    await executeFullPipeline(prepared, '', execOverride);
+  }
 
   const currentDoc = docs[activeSlot];
 
@@ -1671,7 +1583,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   );
   const categoryEmptyCopy = getCategoryEmptyCopy(activeCategory);
   const showWorkspaceToolbar =
-    isBusy || hasAnyCategoryOutput || Boolean(statusMessage) || isImportingImages;
+    isBusy || hasAnyCategoryOutput || Boolean(statusMessage) || isProcessingAttachments;
   const isInspectingCompletedDuringRun = isBusy && isSlotCompleted(activeSlot);
   const activeRunningSlot: WorkspaceSlotKey | null =
     relevantBatchKeys.find((key) => docs[key].status === 'running') ??
@@ -1725,7 +1637,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           checkingHealth={checkingHealth}
           provider={provider}
           onProviderChange={handleStudioProviderChange}
-          providerDisabled={isBusy || isImportingImages}
+          providerDisabled={isBusy || isProcessingAttachments}
           showProviderSwitcher={AI_ENABLED_VIEWS.has(activeView)}
           onRefreshHealth={() => void loadHealth()}
           activeView={activeView}
@@ -1736,7 +1648,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           <MainMenuHome
             profile={profileSummary}
             counts={profileCounts}
-            studioBusy={isBusy || isImportingImages}
+            studioBusy={isBusy || isProcessingAttachments}
             onOpenStudio={() => setActiveView('studio')}
             onOpenDatabase={handleOpenDatabase}
             onOpenIntake={() => setActiveView('intake')}
@@ -1837,17 +1749,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           <JobConfigSidebar
             form={form}
             isBusy={isBusy}
-            isImportingImages={isImportingImages}
+            isProcessingAttachments={isProcessingAttachments}
             className={compactPane === 'config' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}
             onChange={handleFormChange}
-            onImportImages={(files, report) =>
-              handleImportImages(files, undefined, report)
-            }
-            onImportPdfFile={handleImportPdfFile}
-            onImportLocalImagePaths={(paths, report) =>
-              handleImportLocalImagePaths(paths, undefined, report)
-            }
-            onAppendContext={appendJobContext}
+            attachments={jdAttachments}
             onImportError={setErrorBanner}
             onRunFullPipeline={() => void handleRunFullPipeline()}
             onCancel={handleCancel}
@@ -1861,7 +1766,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             {showWorkspaceToolbar && (
               <WorkspaceToolbar
                 isBusy={isBusy}
-                isImportingImages={isImportingImages}
+                isProcessingAttachments={isProcessingAttachments}
                 isInspectingCompletedDuringRun={isInspectingCompletedDuringRun}
                 workflowMode={form.workflowMode}
                 activeSlot={activeSlot}
@@ -1913,10 +1818,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
                 geminiFreeModel={health?.gemini_free_model ?? null}
                 failedGeminiTier={errorGeminiTier}
                 canRetryAction={hasRetryAction}
-                providerDisabled={isBusy || isImportingImages}
+                providerDisabled={isBusy || isProcessingAttachments}
                 onRetryWithFreeTier={() => {
                   const retry = failedRetryMapRef.current[activeCategory];
-                  if (!retry || isBusy || isImportingImages) {
+                  if (!retry || isBusy || isProcessingAttachments) {
                     return;
                   }
                   setWorkspaceGeminiTier('free');
@@ -1927,7 +1832,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
                   const retry = failedRetryMapRef.current[activeCategory];
                   handleStudioProviderChange('ollama');
                   setErrorBanner(null);
-                  if (retry && !isBusy && !isImportingImages) {
+                  if (retry && !isBusy && !isProcessingAttachments) {
                     retry({ provider: 'ollama' });
                   }
                 }}
@@ -1995,15 +1900,15 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
 
         {pendingClarification && (
           <ClarificationDialog
-            questions={pendingClarification}
+            questions={pendingClarification.questions}
             actionLabel="Generate"
             onConfirm={(clarificationBlock) => {
               setPendingClarification(null);
-              void executeFullPipeline(clarificationBlock);
+              void executeFullPipeline(pendingClarification.form, clarificationBlock);
             }}
             onSkip={() => {
               setPendingClarification(null);
-              void executeFullPipeline();
+              void executeFullPipeline(pendingClarification.form);
             }}
             onCancel={() => setPendingClarification(null)}
           />

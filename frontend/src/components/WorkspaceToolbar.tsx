@@ -119,7 +119,7 @@ function SplitModeToggle({
 
 export interface WorkspaceToolbarProps {
   isBusy: boolean;
-  isImportingImages: boolean;
+  isProcessingAttachments: boolean;
   isInspectingCompletedDuringRun: boolean;
   workflowMode: WorkflowMode;
   activeSlot: WorkspaceSlotKey;
@@ -150,7 +150,7 @@ export interface WorkspaceToolbarProps {
 
 export function WorkspaceToolbar({
   isBusy,
-  isImportingImages,
+  isProcessingAttachments,
   isInspectingCompletedDuringRun,
   workflowMode,
   activeSlot,
@@ -307,12 +307,12 @@ export function WorkspaceToolbar({
               <span
                 role="status"
                 className={`inline-flex items-center gap-1.5 text-xs text-text-secondary ${
-                  isImportingImages
+                  isProcessingAttachments
                     ? 'cursor-progress'
                     : 'cursor-text select-text'
                 }`}
               >
-                {isImportingImages && (
+                {isProcessingAttachments && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
                 )}
                 {statusMessage}

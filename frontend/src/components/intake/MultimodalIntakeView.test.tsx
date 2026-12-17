@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ComponentProps, ReactNode } from 'react';
 import type { StudioApiClient } from '../../api/client';
@@ -399,15 +399,12 @@ describe('MultimodalIntakeView', () => {
     const zip = new File(['zip'], 'archive.zip', { type: 'application/zip' });
     fireEvent.change(fileInput, { target: { files: [png, pdf, zip] } });
 
-    // Chips appear at once, then turn ready one by one.
+    // Chips are ready at once: files are only read when the draft is requested.
     expect(screen.getByText('transcript.pdf')).toBeInTheDocument();
     expect(screen.getByText(/Unsupported file 'archive.zip'/i)).toBeInTheDocument();
     const draftButton = screen.getByRole('button', { name: /Draft Entry/i });
-    await waitFor(() => expect(draftButton).toBeEnabled());
-    expect(screen.getByRole('img', { name: 'certificate.png' })).toHaveAttribute(
-      'src',
-      expect.stringMatching(/^data:image\/png;base64,/),
-    );
+    expect(draftButton).toBeEnabled();
+    expect(screen.getByRole('img', { name: 'certificate.png' })).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Attachments' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(within(list).getByText(/PDF • 8 B/)).toBeInTheDocument();
@@ -420,6 +417,7 @@ describe('MultimodalIntakeView', () => {
     expect(payload.files).toEqual([
       expect.objectContaining({ filename: 'transcript.pdf' }),
     ]);
+    expect(within(list).getByTitle('transcript.pdf — Read for the draft')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Remove transcript.pdf/i }));
     expect(screen.queryByText('transcript.pdf')).not.toBeInTheDocument();
@@ -477,7 +475,10 @@ describe('MultimodalIntakeView', () => {
       expect(invoke).toHaveBeenCalledWith('read_local_attachment', {
         path: '/home/pedro/Downloads/README.md',
       });
-      expect(screen.getByText(/Could not read 'missing.pdf': File not found/)).toBeInTheDocument();
+      expect(
+        await screen.findByText("Could not read 'missing.pdf': File not found"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Retry missing.pdf' })).toBeInTheDocument();
 
       // Dropping a file path from a file manager (text/uri-list only).
       fireEvent.dragEnter(textarea, { dataTransfer: { types: ['text/uri-list'] } });
@@ -534,7 +535,7 @@ describe('MultimodalIntakeView', () => {
     }
   });
 
-  it('queues attachments, enforces per-draft limits, and reports read failures', async () => {
+  it('reads attachments only at draft time, enforces per-draft limits, and offers Retry', async () => {
     const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
     const { container } = renderIntake({ draftCareerIntake });
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -542,50 +543,94 @@ describe('MultimodalIntakeView', () => {
       new File(['img'], `shot-${i + 1}.png`, { type: 'image/png' }),
     );
     const code = new File(['print(1)'], 'ranker.py', { type: 'text/x-python' });
+    const readAsDataURL = FileReader.prototype.readAsDataURL;
+    const readSpy = vi.spyOn(FileReader.prototype, 'readAsDataURL');
     fireEvent.change(fileInput, { target: { files: [...images, code] } });
 
     expect(
-      screen.getByText(/Skipped 'shot-6.png': each draft takes up to 5 images and 5 documents/),
+      screen.getByText("Skipped 'shot-6.png': attach up to 5 images and 5 documents."),
     ).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Attachments' });
     const statuses = within(list)
       .getAllByRole('listitem')
       .map((item) => item.getAttribute('data-status'));
-    expect(statuses).toHaveLength(6);
-    expect(statuses.every((status) => status === 'queued' || status === 'processing')).toBe(true);
-    expect(screen.getByRole('button', { name: /Draft Entry/i })).toBeDisabled();
-    expect(within(list).getByText('ranker.py')).toBeInTheDocument();
-
-    await waitFor(() =>
-      expect(
-        within(list)
-          .getAllByRole('listitem')
-          .every((item) => item.getAttribute('data-status') === 'ready'),
-      ).toBe(true),
-    );
+    expect(statuses).toEqual(Array(6).fill('attached'));
     expect(within(list).getByText(/PY • 8 B/)).toBeInTheDocument();
+    // Nothing is read until Draft Entry is clicked.
+    expect(readSpy).not.toHaveBeenCalled();
 
-    // Removing a chip frees a slot; a failed read is shown on its chip and skipped.
+    // Removing a chip frees a slot; a file that cannot be read stops the draft.
     fireEvent.click(screen.getByRole('button', { name: 'Remove shot-1.png' }));
-    const failing = new File(['img'], 'broken.png', { type: 'image/png' });
-    const readSpy = vi
-      .spyOn(FileReader.prototype, 'readAsDataURL')
-      .mockImplementationOnce(function (this: FileReader) {
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['img'], 'broken.png', { type: 'image/png' })] },
+    });
+    readSpy.mockImplementation(function (this: FileReader, blob: Blob) {
+      if ((blob as File).name === 'broken.png') {
         this.onerror?.(new ProgressEvent('error') as ProgressEvent<FileReader>);
-      });
-    fireEvent.change(fileInput, { target: { files: [failing] } });
+        return;
+      }
+      readAsDataURL.call(this, blob);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
     const brokenChip = await screen.findByTitle(/broken.png — Failed to read/);
     expect(brokenChip).toHaveAttribute('data-status', 'error');
-    readSpy.mockRestore();
+    expect(
+      screen.getByText(/Failed to read file "broken.png". Retry or remove the file, then draft again./),
+    ).toBeInTheDocument();
+    expect(draftCareerIntake).not.toHaveBeenCalled();
+    expect(within(list).getByTitle('ranker.py — PY • 8 B')).toHaveAttribute('data-status', 'attached');
 
+    readSpy.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry broken.png' }));
+    expect(brokenChip).toHaveAttribute('data-status', 'attached');
     fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
     await waitFor(() => expect(draftCareerIntake).toHaveBeenCalledTimes(1));
     const payload = draftCareerIntake.mock.calls[0][0];
-    expect(payload.images).toHaveLength(4);
+    expect(payload.images).toHaveLength(5);
     expect(payload.files).toEqual([expect.objectContaining({ filename: 'ranker.py' })]);
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .every((item) => item.getAttribute('data-status') === 'processed'),
+    ).toBe(true);
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss broken.png' }));
-    expect(screen.queryByTitle(/broken.png/)).not.toBeInTheDocument();
+  it('keeps attachments when a draft fails and waits for desktop reads to finish', async () => {
+    let finishRead: () => void = () => undefined;
+    const invoke = vi.fn(
+      () =>
+        new Promise<ArrayBuffer>((resolve) => {
+          finishRead = () => resolve(new TextEncoder().encode('# Notes').buffer);
+        }),
+    );
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+    try {
+      const draftCareerIntake = vi.fn().mockRejectedValue(new Error('Model offline'));
+      renderIntake({ draftCareerIntake });
+      const textarea = screen.getByLabelText(/Career Update Notes/i);
+      fireEvent.change(textarea, { target: { value: 'Shipped v2.' } });
+      fireEvent.drop(textarea, {
+        dataTransfer: {
+          types: ['text/uri-list'],
+          files: [],
+          getData: (type: string) => (type === 'text/uri-list' ? 'file:///home/pedro/notes.md' : ''),
+        },
+      });
+      const draftButton = screen.getByRole('button', { name: /Draft Entry/i });
+      expect(screen.getByTitle('notes.md — Attaching…')).toBeInTheDocument();
+      expect(draftButton).toBeDisabled();
+      expect(draftButton).toHaveAttribute('title', 'Waiting for attachments to finish attaching…');
+
+      await act(async () => {
+        finishRead();
+      });
+      expect(draftButton).toBeEnabled();
+      fireEvent.click(draftButton);
+      expect(await screen.findByText('Model offline')).toBeInTheDocument();
+      expect(screen.getByTitle('notes.md — MD • 7 B')).toHaveAttribute('data-status', 'attached');
+    } finally {
+      delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    }
   });
 
   it('validates raw JSON edits, discards drafts, and reports commit failures', async () => {

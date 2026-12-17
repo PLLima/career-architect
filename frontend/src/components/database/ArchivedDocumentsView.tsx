@@ -1,6 +1,4 @@
 import {
-  ArrowDown,
-  ArrowUp,
   ExternalLink,
   FileText,
   LayoutGrid,
@@ -10,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { SelectMenu } from '../ui/SelectMenu';
+import { SortDirectionButton } from '../ui/SortDirectionButton';
 import type {
   ArchivedDocument,
   DocumentArchiveCollection,
@@ -351,32 +350,12 @@ export function ArchivedDocumentsView({
               { value: 'country', label: 'Country' },
             ]}
           />
-          <button
-            type="button"
-            aria-label={
-              activeFilters.sortDir === 'asc'
-                ? 'Sort ascending (switch to descending)'
-                : 'Sort descending (switch to ascending)'
+          <SortDirectionButton
+            direction={activeFilters.sortDir}
+            onToggle={() =>
+              updateFilter({ sortDir: activeFilters.sortDir === 'asc' ? 'desc' : 'asc' })
             }
-            onClick={() =>
-              updateFilter({
-                sortDir: activeFilters.sortDir === 'asc' ? 'desc' : 'asc',
-              })
-            }
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-subtle bg-surface-panel px-2.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary"
-          >
-            {activeFilters.sortDir === 'asc' ? (
-              <>
-                <ArrowUp className="h-3.5 w-3.5" />
-                Asc
-              </>
-            ) : (
-              <>
-                <ArrowDown className="h-3.5 w-3.5" />
-                Desc
-              </>
-            )}
-          </button>
+          />
         </div>
       </div>
 

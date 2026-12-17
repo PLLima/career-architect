@@ -706,3 +706,82 @@ describe('CareerDatabaseView', () => {
     );
   });
 });
+
+describe('CareerDatabaseView section browsing', () => {
+  function makeProjects(count: number): ProfessionalProfile['projects'] {
+    return Array.from({ length: count }, (_, index) => ({
+      _id: `proj-${index + 1}`,
+      url: '',
+      timeline: { startDate: `20${10 + (index % 10)}-01`, endDate: index === 0 ? null : '2025-01' },
+      metadata: { showOnWebsite: index % 2 === 0, priorityScore: index + 1 },
+      name: { en: `Project ${String(index + 1).padStart(2, '0')}` },
+      briefDescription: {},
+      detailedDescription: {},
+      techStackRefs: index === 3 ? ['skill-py'] : index === 6 ? ['skill-comm'] : [],
+    }));
+  }
+
+  it('filters, sorts and paginates a section list, keeping the state per section', async () => {
+    const user = userEvent.setup();
+    const profile = { ...makeSeedProfile(), projects: makeProjects(15) };
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    vi.spyOn(api, 'fetchProfile').mockResolvedValue({
+      profile,
+      counts: countsFromProfile(profile),
+    });
+
+    render(
+      <CareerDatabaseView
+        api={api}
+        initialSection="projects"
+        githubDeployConfigured={false}
+        onOpenStudio={() => {}}
+      />,
+    );
+
+    const bar = await screen.findByTestId('section-browse-bar');
+    expect(within(bar).getByText('Showing 15 of 15 projects')).toBeInTheDocument();
+    // Default order: highest priority first, 24 cards per page.
+    const titles = () =>
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    expect(titles()[0]).toBe('Project 15');
+    expect(titles()).toHaveLength(15);
+    const nav = screen.getByRole('navigation', { name: 'Projects pages' });
+    chooseOption(within(nav).getByLabelText('Per page'), '12');
+    expect(titles()).toHaveLength(12);
+    expect(within(nav).getByText('1–12 of 15 projects')).toBeInTheDocument();
+    await user.click(within(nav).getByRole('button', { name: 'Page 2' }));
+    expect(titles()).toEqual(['Project 03', 'Project 02', 'Project 01']);
+
+    // Changing the sort applies its natural direction and goes back to page 1.
+    chooseOption(within(bar).getByLabelText('Sort by'), 'Name');
+    expect(titles()[0]).toBe('Project 01');
+    await user.click(within(bar).getByRole('button', { name: /Sort ascending/i }));
+    expect(titles()[0]).toBe('Project 15');
+
+    chooseOption(within(bar).getByLabelText('Website'), 'Hidden from website');
+    expect(within(bar).getByText('Showing 7 of 15 projects')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Projects pages' })).not.toBeInTheDocument();
+    chooseOption(within(bar).getByLabelText('Linked skill'), 'Python');
+    expect(titles()).toEqual(['Project 04']);
+    chooseOption(within(bar).getByLabelText('Status'), 'Ongoing');
+    expect(screen.getByText(/No matching entries in Projects/)).toBeInTheDocument();
+
+    // Filters are kept per section while browsing elsewhere.
+    await user.click(screen.getByRole('button', { name: /^Interests/ }));
+    expect(screen.queryByTestId('section-browse-bar')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Projects/ }));
+    expect(
+      within(screen.getByTestId('section-browse-bar')).getByText('Showing 0 of 15 projects'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Clear filters/i }));
+    expect(screen.getByText('Showing 15 of 15 projects')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Clear filters/i })).not.toBeInTheDocument();
+    expect(titles()[0]).toBe('Project 15');
+
+    // Searching narrows the list before the filters and resets the page.
+    await user.type(screen.getByRole('searchbox', { name: 'Search Projects' }), 'Project 1');
+    expect(screen.getByText('Showing 6 of 15 projects')).toBeInTheDocument();
+  });
+});

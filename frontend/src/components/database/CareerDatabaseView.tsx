@@ -12,7 +12,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   ArchivedDocument,
@@ -24,6 +24,12 @@ import type {
   ProfileSectionName,
   SkillItem,
 } from '../../api/profileTypes';
+import {
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  paginate,
+} from '../../utils/pagination';
+import { PaginationControls } from '../PaginationControls';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
 import {
   evaluateCoreBaselineImpact,
@@ -36,6 +42,14 @@ import { MediaManagerView } from './MediaManagerView';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { ReferenceLocaleContext } from './referenceLocaleContext';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
+import { SectionBrowseBar } from './SectionBrowseBar';
+import {
+  browseSectionItems,
+  defaultBrowseState,
+  getAvailableFilters,
+  hasActiveBrowseFilters,
+  type SectionBrowseState,
+} from './sectionBrowse';
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import {
@@ -77,6 +91,12 @@ export function CareerDatabaseView({
   const [rebuildPrompt, setRebuildPrompt] =
     useState<BaselineRebuildRecommendation | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [browseBySection, setBrowseBySection] = useState<
+    Partial<Record<ProfileSectionName, SectionBrowseState>>
+  >({});
+  const [sectionPage, setSectionPage] = useState(1);
+  const [sectionPageSize, setSectionPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const sectionTopRef = useRef<HTMLDivElement>(null);
   const [savingCore, setSavingCore] = useState(false);
   const [deploying, setDeploying] = useState(false);
   const [expandedWebsiteIds, setExpandedWebsiteIds] = useState<Set<string>>(
@@ -340,18 +360,65 @@ export function CareerDatabaseView({
       ? (PROFILE_SECTIONS.find((s) => s.key === activeNav) ?? null)
       : null;
 
-  const activeItems = useMemo(() => {
+  const sectionItems = useMemo(() => {
     if (!profile || !activeSectionConfig) {
       return [];
     }
-    const rawList = profile[activeSectionConfig.key] as unknown as Record<
-      string,
-      unknown
-    >[];
-    return rawList.filter((item) =>
+    return profile[activeSectionConfig.key] as unknown as Record<string, unknown>[];
+  }, [profile, activeSectionConfig]);
+
+  const browseState = useMemo(
+    () =>
+      activeSectionConfig
+        ? (browseBySection[activeSectionConfig.key] ??
+          defaultBrowseState(activeSectionConfig.key))
+        : null,
+    [activeSectionConfig, browseBySection],
+  );
+
+  const browseContext = useMemo(
+    () => ({ locale: viewLocale, skillNameById, skillUsageCountById }),
+    [viewLocale, skillNameById, skillUsageCountById],
+  );
+
+  const availableFilters = useMemo(
+    () =>
+      activeSectionConfig && browseState
+        ? getAvailableFilters(activeSectionConfig.key, sectionItems, browseState, browseContext)
+        : [],
+    [activeSectionConfig, sectionItems, browseState, browseContext],
+  );
+
+  const activeItems = useMemo(() => {
+    if (!activeSectionConfig || !browseState) {
+      return [];
+    }
+    const searched = sectionItems.filter((item) =>
       itemMatchesSearch(item, searchQuery, skillNameById),
     );
-  }, [profile, activeSectionConfig, searchQuery, skillNameById]);
+    return browseSectionItems(activeSectionConfig.key, searched, browseState, browseContext);
+  }, [activeSectionConfig, sectionItems, searchQuery, skillNameById, browseState, browseContext]);
+
+  // Only one page of cards is rendered at a time.
+  const sectionSlice = useMemo(
+    () => paginate(activeItems, sectionPage, sectionPageSize),
+    [activeItems, sectionPage, sectionPageSize],
+  );
+
+  const updateBrowseState = (next: SectionBrowseState) => {
+    if (!activeSectionConfig) {
+      return;
+    }
+    setSectionPage(1);
+    setConfirmDeleteId(null);
+    setBrowseBySection((prev) => ({ ...prev, [activeSectionConfig.key]: next }));
+  };
+
+  const goToSectionPage = (nextPage: number) => {
+    setSectionPage(nextPage);
+    setConfirmDeleteId(null);
+    sectionTopRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  };
 
   const totalDocsCount = (counts?.resumes ?? 0) + (counts?.coverLetters ?? 0);
 
@@ -430,6 +497,7 @@ export function CareerDatabaseView({
                   onClick={() => {
                     setActiveNav(sec.key);
                     setSearchQuery('');
+                    setSectionPage(1);
                     setConfirmDeleteId(null);
                   }}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition ${
@@ -539,7 +607,10 @@ export function CareerDatabaseView({
                     type="search"
                     aria-label={`Search ${activeSectionConfig.label}`}
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setSectionPage(1);
+                    }}
                     placeholder={`Search ${activeSectionConfig.label.toLowerCase()}...`}
                     className="w-full rounded-lg border border-border-subtle bg-surface-base py-1.5 pr-2.5 pl-8 text-xs text-text-primary outline-none focus:border-accent"
                   />
@@ -689,9 +760,9 @@ export function CareerDatabaseView({
                 }
                 onDelete={handleDeleteArchiveDoc}
               />
-            ) : activeSectionConfig ? (
+            ) : activeSectionConfig && browseState ? (
               <div className="space-y-4">
-                <div className="border-b border-border-subtle pb-3">
+                <div ref={sectionTopRef} className="border-b border-border-subtle pb-3">
                   <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
                     {activeSectionConfig.label} ({activeItems.length})
                   </h2>
@@ -700,13 +771,26 @@ export function CareerDatabaseView({
                   </p>
                 </div>
 
+                {(sectionItems.length > 1 || hasActiveBrowseFilters(browseState)) && (
+                  <SectionBrowseBar
+                    section={activeSectionConfig.key}
+                    itemNoun={activeSectionConfig.label.toLowerCase()}
+                    filters={availableFilters}
+                    state={browseState}
+                    visibleCount={activeItems.length}
+                    totalCount={sectionItems.length}
+                    onChange={updateBrowseState}
+                    onReset={() => updateBrowseState({ ...browseState, filters: {} })}
+                  />
+                )}
+
                 {activeItems.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
                     No matching entries in {activeSectionConfig.label}.
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {activeItems.map((rawItem) => {
+                    {sectionSlice.items.map((rawItem) => {
                       const id = String(rawItem._id ?? '');
                       const summary = summarizeSectionItem(
                         activeSectionConfig.key,
@@ -748,6 +832,24 @@ export function CareerDatabaseView({
                       );
                     })}
                   </div>
+                )}
+
+                {activeItems.length > PAGE_SIZE_OPTIONS[0] && (
+                  <PaginationControls
+                    label={`${activeSectionConfig.label} pages`}
+                    page={sectionSlice.page}
+                    pageCount={sectionSlice.pageCount}
+                    pageSize={sectionPageSize}
+                    firstIndex={sectionSlice.firstIndex}
+                    lastIndex={sectionSlice.lastIndex}
+                    total={sectionSlice.total}
+                    itemNoun={activeSectionConfig.label.toLowerCase()}
+                    onPageChange={goToSectionPage}
+                    onPageSizeChange={(size) => {
+                      setSectionPageSize(size);
+                      setSectionPage(1);
+                    }}
+                  />
                 )}
               </div>
             ) : null}

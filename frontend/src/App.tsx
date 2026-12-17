@@ -1908,7 +1908,20 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         />
       )}
 
-      {activeView === 'intake' && (
+      {/*
+        Career Intake stays mounted (hidden) like the Studio, so drafted notes,
+        queued attachments, in-flight drafts and reviews survive switching to
+        the Studio, Career Database or Main Menu and back.
+      */}
+      <div
+        data-testid="intake-view-container"
+        hidden={activeView !== 'intake'}
+        className={
+          activeView === 'intake'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            : 'hidden'
+        }
+      >
         <MultimodalIntakeView
           api={api}
           profile={profileSummary}
@@ -1919,7 +1932,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           onRequestBaselineRebuild={handleRequestBaselineRebuild}
           onOpenDatabase={handleOpenDatabase}
         />
-      )}
+      </div>
 
       <div
         className={

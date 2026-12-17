@@ -2881,6 +2881,31 @@ describe('App Studio Workspace', () => {
     );
   });
 
+  it('keeps drafted Career Intake notes when switching to the Studio or Career Database and back', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    render(<App api={api} />);
+    await screen.findByTestId('main-menu-home');
+
+    // The hidden intake view is mounted but out of the accessibility tree.
+    expect(screen.getByTestId('intake-view-container')).not.toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: /^Career Intake$/i }));
+    expect(screen.getByTestId('intake-view-container')).toBeVisible();
+    const notes = screen.getByLabelText(/Career Update Notes/i);
+    await user.type(notes, 'Won 2nd place at the Paris Quant Hackathon.');
+
+    await user.click(screen.getByRole('button', { name: /Document Studio/i }));
+    expect(screen.getByLabelText(/Career Update Notes/i)).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: /^Career Database$/i }));
+    await screen.findByText(/Profile Core & Identity/i);
+
+    await user.click(screen.getByRole('button', { name: /^Career Intake$/i }));
+    expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue(
+      'Won 2nd place at the Paris Quant Hackathon.',
+    );
+  });
+
   it('jumps from Career Database baseline rebuild prompt directly into preconfigured Studio Baseline mode', async () => {
     const user = userEvent.setup();
     const api = createMockApi();

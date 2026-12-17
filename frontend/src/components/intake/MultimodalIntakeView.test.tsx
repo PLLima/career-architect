@@ -550,6 +550,65 @@ describe('MultimodalIntakeView', () => {
     }
   });
 
+  it('imports GitHub repositories as Markdown attachments for the draft', async () => {
+    const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
+    const fetchGitHubRepositories = vi.fn().mockResolvedValue({
+      username: 'PLLima',
+      repositories: [
+        {
+          name: 'orderbook',
+          full_name: 'PLLima/orderbook',
+          description: 'Order book simulator',
+          html_url: 'https://github.com/PLLima/orderbook',
+          homepage: '',
+          language: 'C++',
+          topics: [],
+          stars: 0,
+          fork: false,
+          archived: false,
+          created_at: '',
+          pushed_at: '',
+          project_id: null,
+          project_label: '',
+        },
+      ],
+    });
+    const fetchGitHubRepositoryBrief = vi
+      .fn()
+      .mockResolvedValue({ filename: 'github-orderbook.md', markdown: '# PLLima/orderbook' });
+    const { container } = renderIntake({
+      draftCareerIntake,
+      fetchGitHubRepositories,
+      fetchGitHubRepositoryBrief,
+    });
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' })] },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import from GitHub' }));
+    const dialog = await screen.findByTestId('github-import-dialog');
+    expect(within(dialog).getByText('0 of up to 4 selected')).toBeInTheDocument();
+    fireEvent.click(await within(dialog).findByRole('checkbox', { name: /orderbook/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Attach repository' }));
+    await waitFor(() =>
+      expect(screen.queryByTestId('github-import-dialog')).not.toBeInTheDocument(),
+    );
+    expect(fetchGitHubRepositoryBrief).toHaveBeenCalledWith('PLLima', 'orderbook');
+    const list = screen.getByRole('list', { name: 'Attachments' });
+    expect(within(list).getByTitle(/^github-orderbook.md/)).toHaveAttribute(
+      'data-status',
+      'attached',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    await waitFor(() => expect(draftCareerIntake).toHaveBeenCalledTimes(1));
+    expect(draftCareerIntake.mock.calls[0][0].files).toEqual([
+      expect.objectContaining({ filename: 'cv.pdf' }),
+      expect.objectContaining({ filename: 'github-orderbook.md' }),
+    ]);
+  });
+
   it('reads attachments only at draft time, enforces per-draft limits, and offers Retry', async () => {
     const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
     const { container } = renderIntake({ draftCareerIntake });

@@ -128,6 +128,12 @@ class Config:
     GITHUB_PORTFOLIO_REF = os.getenv("GITHUB_PORTFOLIO_REF", "main")
     GITHUB_API_TIMEOUT = float(os.getenv("GITHUB_API_TIMEOUT", "30.0"))
 
+    # GitHub profile sync (optional). The username defaults to the profile's
+    # GitHub link; a token raises the API rate limit and is needed to publish
+    # the profile README or repository descriptions.
+    GITHUB_USERNAME = os.getenv("GITHUB_USERNAME", "")
+    GITHUB_PROFILE_TOKEN = os.getenv("GITHUB_PROFILE_TOKEN", "")
+
     @classmethod
     def is_gemini_configured(cls) -> bool:
         """Return True when a non-empty GEMINI_API_KEY is available."""

@@ -1,4 +1,4 @@
-import { Database, Loader2, MessageSquarePlus, Paperclip, Send } from 'lucide-react';
+import { Database, FolderGit2, Loader2, MessageSquarePlus, Paperclip, Send } from 'lucide-react';
 import { type ClipboardEvent, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
@@ -34,6 +34,7 @@ import {
 import { ReferenceLocaleContext } from '../database/referenceLocaleContext';
 import type { DatabaseNavKey } from '../database/sectionMeta';
 import { IntakeCoreCard } from './IntakeCoreCard';
+import { GitHubImportDialog } from './GitHubImportDialog';
 import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { IntakeSavedBanner, type SavedIntakeChange } from './IntakeSavedBanner';
@@ -134,9 +135,13 @@ export function MultimodalIntakeView({
   };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [githubOpen, setGithubOpen] = useState(false);
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
 
   const attaching = attachments.some((item) => item.phase === 'attaching');
+  const documentSlots =
+    MAX_INTAKE_DOCUMENTS -
+    attachments.filter((item) => item.kind !== 'image' && !item.attachFailed).length;
 
   const reportAttachErrors = (errors: string[]) => {
     setErrorMessage(errors.length > 0 ? errors.join(' ') : null);
@@ -509,6 +514,16 @@ export function MultimodalIntakeView({
                   <Paperclip className="h-3.5 w-3.5" />
                   Attach Image / PDF / Notes
                 </button>
+                <button
+                  type="button"
+                  disabled={drafting}
+                  title="Attach public repositories (README and metadata) to draft projects from"
+                  onClick={() => setGithubOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary disabled:opacity-50"
+                >
+                  <FolderGit2 className="h-3.5 w-3.5" />
+                  Import from GitHub
+                </button>
                 <span className="text-[11px] text-text-muted">
                   PNG, JPEG, WebP, PDF, TXT, MD, code
                 </span>
@@ -539,6 +554,15 @@ export function MultimodalIntakeView({
               </button>
             </div>
           </section>
+
+          {githubOpen && (
+            <GitHubImportDialog
+              api={api}
+              slots={documentSlots}
+              onAttach={(files) => reportAttachErrors(attachmentList.addFiles(files))}
+              onClose={() => setGithubOpen(false)}
+            />
+          )}
 
           {draftRound && (
             <div className="space-y-4">

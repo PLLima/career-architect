@@ -832,6 +832,29 @@ describe('StudioApiClient', () => {
     vi.unstubAllGlobals();
   });
 
+  it('calls the GitHub profile sync endpoints', async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', mockFetch);
+
+    const client = new StudioApiClient('http://127.0.0.1:8000');
+    await client.fetchGitHubStatus();
+    await client.fetchGitHubRepositories();
+    await client.fetchGitHubRepositoryBrief('PLLima', 'my repo');
+
+    expect(mockFetch.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([
+      ['http://127.0.0.1:8000/api/github/status', 'GET'],
+      ['http://127.0.0.1:8000/api/github/repos', 'GET'],
+      ['http://127.0.0.1:8000/api/github/repos/PLLima/my%20repo/brief', 'GET'],
+    ]);
+
+    vi.unstubAllGlobals();
+  });
+
   it('surfaces JSON errors returned by a failed SSE stream request', async () => {
     vi.stubGlobal(
       'fetch',

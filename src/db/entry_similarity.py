@@ -87,7 +87,8 @@ def _field_similarity(new_value: Any, stored_value: Any) -> float | None:
     )
 
 
-def _normalize_link(raw: Any) -> str:
+def normalize_link(raw: Any) -> str:
+    """Comparable link: no scheme, `www.` or trailing slash, case-folded."""
     if not isinstance(raw, str):
         return ""
     link = re.sub(r"^[a-z]+://", "", raw.strip().casefold())
@@ -108,8 +109,8 @@ def label_similarity(section: str, new_item: Mapping[str, Any], stored: Mapping[
     ]
     score = min(scores) if scores else 0.0
     if link_field:
-        link = _normalize_link(new_item.get(link_field))
-        if link and link == _normalize_link(stored.get(link_field)):
+        link = normalize_link(new_item.get(link_field))
+        if link and link == normalize_link(stored.get(link_field)):
             score = max(score, _LINK_MATCH_SCORE)
     return score
 

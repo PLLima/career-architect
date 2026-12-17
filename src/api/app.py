@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from src.api.deterministic_pipeline import register_deterministic_latex_routes
+from src.api.github_routes import register_github_routes
 from src.api.http_errors import call_with_upstream_error_mapping
 from src.api.intake_routes import register_intake_routes
 from src.api.media_routes import register_media_manager_routes
@@ -45,6 +46,7 @@ from src.api.service import (
     ProfessionalNotFoundError,
 )
 from src.utils.clarification_detector import detect_clarification_questions
+from src.utils.github_profile import GitHubProfileClient
 from src.utils.networking_context import extract_text_from_uploaded_file
 from src.utils.pdf_compiler import render_pdf_page_png
 
@@ -160,7 +162,10 @@ def _register_media_and_save_routes(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-def create_app(service: DocumentStudioService | None = None) -> FastAPI:
+def create_app(
+    service: DocumentStudioService | None = None,
+    github_client: GitHubProfileClient | None = None,
+) -> FastAPI:
     """Create and configure a FastAPI instance wired to DocumentStudioService."""
     studio = service if service is not None else DocumentStudioService()
 
@@ -301,6 +306,7 @@ def create_app(service: DocumentStudioService | None = None) -> FastAPI:
     register_deterministic_latex_routes(api, studio)
     register_media_manager_routes(api, studio)
     register_intake_routes(api, studio)
+    register_github_routes(api, studio, github_client)
 
     return api
 

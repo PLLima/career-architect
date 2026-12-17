@@ -1,4 +1,9 @@
 import type {
+  GitHubRepositoriesResponse,
+  GitHubRepositoryBrief,
+  GitHubStatusResponse,
+} from './githubTypes';
+import type {
   ArchivedDocumentsResponse,
   DeleteArchivedDocumentResponse,
   DeployPortfolioResponse,
@@ -652,6 +657,32 @@ export class StudioApiClient {
       signal,
     });
     return parseJsonResponse<MediaSyncResponse>(response);
+  }
+
+  public async fetchGitHubStatus(signal?: AbortSignal): Promise<GitHubStatusResponse> {
+    const response = await this.performFetch('/api/github/status', { signal });
+    return parseJsonResponse<GitHubStatusResponse>(response);
+  }
+
+  /** The user's public repositories, each linked to the project that holds it. */
+  public async fetchGitHubRepositories(
+    signal?: AbortSignal,
+  ): Promise<GitHubRepositoriesResponse> {
+    const response = await this.performFetch('/api/github/repos', { signal });
+    return parseJsonResponse<GitHubRepositoriesResponse>(response);
+  }
+
+  /** A repository's metadata and README as Markdown for the Career Intake. */
+  public async fetchGitHubRepositoryBrief(
+    owner: string,
+    repo: string,
+    signal?: AbortSignal,
+  ): Promise<GitHubRepositoryBrief> {
+    const response = await this.performFetch(
+      `/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/brief`,
+      { signal },
+    );
+    return parseJsonResponse<GitHubRepositoryBrief>(response);
   }
 
   public async draftCareerIntake(

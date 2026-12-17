@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { StudioApiClient } from '../../api/client';
@@ -15,6 +15,7 @@ import {
   pickLocalized,
   summarizeSectionItem,
 } from './sectionMeta';
+import { chooseOption } from '../../test/selectMenu';
 
 function makeSeedProfile(): ProfessionalProfile {
   return {
@@ -503,13 +504,11 @@ describe('CareerDatabaseView', () => {
       within(langModal).getByLabelText(/Proficiency Level/i),
     ).toBeDisabled();
     await user.click(nativeBox);
-    fireEvent.change(
-      within(langModal).getByLabelText(/Framework \/ Standard/i),
-      { target: { value: 'JLPT' } },
+    chooseOption(within(langModal).getByLabelText(/Framework \/ Standard/i), 'JLPT (Japanese)');
+    chooseOption(
+      within(langModal).getByLabelText(/Proficiency Level/i),
+      'Upper Intermediate – JLPT N2',
     );
-    fireEvent.change(within(langModal).getByLabelText(/Proficiency Level/i), {
-      target: { value: 'N2' },
-    });
     await user.click(
       within(langModal).getByRole('button', { name: /Create Entry/i }),
     );

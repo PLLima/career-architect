@@ -9,6 +9,7 @@ import {
   filterAndSortArchivedDocuments,
   getDocumentTypeLabel,
 } from './archivedDocumentsFilter';
+import { chooseOption, selectedValue } from '../../test/selectMenu';
 
 const SAMPLE_RESUMES: ArchivedDocument[] = [
   {
@@ -171,22 +172,14 @@ describe('ArchivedDocumentsView', () => {
     expect(screen.queryByText(/^none$/i)).not.toBeInTheDocument();
 
     // Filter resumes by Language, Type, Enterprise, Country, and Date interval
-    fireEvent.change(screen.getByLabelText('Language'), {
-      target: { value: 'en' },
-    });
+    chooseOption(screen.getByLabelText('Language'), 'EN');
     expect(screen.getByText(/Showing 2 of 4 resume/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Type'), {
-      target: { value: 'targeted_resume' },
-    });
+    chooseOption(screen.getByLabelText('Type'), 'Targeted ATS Resume');
     expect(screen.getByText(/Showing 1 of 4 resume/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Enterprise'), {
-      target: { value: 'JPMorganChase' },
-    });
-    fireEvent.change(screen.getByLabelText('Country'), {
-      target: { value: 'France' },
-    });
+    chooseOption(screen.getByLabelText('Enterprise'), 'JPMorganChase');
+    chooseOption(screen.getByLabelText('Country'), 'France');
     fireEvent.change(screen.getByLabelText('From Date'), {
       target: { value: '2026-12-14' },
     });
@@ -207,9 +200,8 @@ describe('ArchivedDocumentsView', () => {
     expect(screen.getByText(/Showing 4 of 4 resume/i)).toBeInTheDocument();
 
     // Toggle sort direction and criterion
-    fireEvent.change(screen.getByLabelText('Sort documents by'), {
-      target: { value: 'type' },
-    });
+    chooseOption(screen.getByLabelText('Sort documents by'), 'Type');
+    expect(selectedValue(screen.getByLabelText('Sort documents by'))).toBe('type');
     await user.click(
       screen.getByRole('button', { name: /Sort descending/i }),
     );
@@ -289,16 +281,16 @@ describe('ArchivedDocumentsView', () => {
 
     await user.click(within(nav).getByRole('button', { name: 'Previous page' }));
     expect(screen.getByTestId('archive-cards-view').children).toHaveLength(24);
-    await user.selectOptions(within(nav).getByLabelText('Per page'), '12');
+    chooseOption(within(nav).getByLabelText('Per page'), '12');
     expect(screen.getByTestId('archive-cards-view').children).toHaveLength(12);
     await user.click(within(nav).getByRole('button', { name: 'Page 3' }));
     expect(within(nav).getByText('25–30 of 30 resumes')).toBeInTheDocument();
 
     // Filters jump back to page 1 and the bar disappears when one page suffices.
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'en' } });
+    chooseOption(screen.getByLabelText('Language'), 'EN');
     const filteredNav = screen.getByRole('navigation', { name: 'Resumes pages' });
     expect(within(filteredNav).getByText('1–12 of 15 resumes')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: '' } });
+    chooseOption(screen.getByLabelText('Language'), 'All languages');
 
     await user.click(screen.getByRole('tab', { name: /Cover Letters/i }));
     expect(screen.queryByRole('navigation', { name: /pages/i })).not.toBeInTheDocument();

@@ -1,5 +1,6 @@
 import { ExternalLink, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { SelectMenu } from '../ui/SelectMenu';
 import {
   type ProfessionalCoreUpdateRequest,
   type ProfessionalProfile,
@@ -485,24 +486,21 @@ export function ProfileCoreEditor({
                 >
                   Default Lang
                 </label>
-                <select
+                <SelectMenu
                   id="core-default-lang"
                   value={draft.metadata.defaultLanguage}
-                  onChange={(e) =>
+                  onChange={(defaultLanguage) =>
                     setDraft({
                       ...draft,
-                      metadata: {
-                        ...draft.metadata,
-                        defaultLanguage: e.target.value,
-                      },
+                      metadata: { ...draft.metadata, defaultLanguage },
                     })
                   }
-                  className={INPUT_CLASS}
-                >
-                  <option value="en">EN</option>
-                  <option value="fr">FR</option>
-                  <option value="pt-br">PT-BR</option>
-                </select>
+                  options={[
+                    { value: 'en', label: 'EN' },
+                    { value: 'fr', label: 'FR' },
+                    { value: 'pt-br', label: 'PT-BR' },
+                  ]}
+                />
               </div>
             </div>
             <div className="space-y-1">
@@ -512,27 +510,26 @@ export function ProfileCoreEditor({
               >
                 Targeted Resume Page Cap Override
               </label>
-              <select
+              <SelectMenu
                 id="core-max-pages"
-                aria-describedby="core-max-pages-hint"
-                value={draft.metadata.resumeMaxPages ?? ''}
-                onChange={(e) =>
+                ariaDescribedBy="core-max-pages-hint"
+                className="h-8 w-full sm:w-64"
+                value={String(draft.metadata.resumeMaxPages ?? '')}
+                onChange={(next) =>
                   setDraft({
                     ...draft,
                     metadata: {
                       ...draft.metadata,
-                      resumeMaxPages: e.target.value
-                        ? Number(e.target.value)
-                        : null,
+                      resumeMaxPages: next ? Number(next) : null,
                     },
                   })
                 }
-                className={`${INPUT_CLASS} sm:w-64`}
-              >
-                <option value="">{AUTO_PAGE_CAP_LABEL}</option>
-                <option value="1">1 page</option>
-                <option value="2">2 pages</option>
-              </select>
+                options={[
+                  { value: '', label: AUTO_PAGE_CAP_LABEL },
+                  { value: '1', label: '1 page' },
+                  { value: '2', label: '2 pages' },
+                ]}
+              />
               <p
                 id="core-max-pages-hint"
                 className="cursor-text select-text text-[11px] leading-4 text-text-muted"

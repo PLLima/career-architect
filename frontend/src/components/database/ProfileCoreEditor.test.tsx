@@ -6,6 +6,7 @@ import type {
   ProfessionalProfile,
 } from '../../api/profileTypes';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
+import { chooseOption } from '../../test/selectMenu';
 
 function buildProfile(
   overrides: Partial<ProfessionalProfile> = {},
@@ -128,12 +129,8 @@ describe('ProfileCoreEditor', () => {
     setInput(/^LinkedIn/i, 'linkedin.com/in/ada-king');
     setInput(/^GitHub/i, 'github.com/ada-king');
     setInput(/Profile Picture Path/i, 'ProfilePhoto_light.jpg');
-    fireEvent.change(screen.getByLabelText(/Default Lang/i), {
-      target: { value: 'fr' },
-    });
-    fireEvent.change(screen.getByLabelText(/Page Cap Override/i), {
-      target: { value: '2' },
-    });
+    chooseOption(screen.getByLabelText(/Default Lang/i), 'FR');
+    chooseOption(screen.getByLabelText(/Page Cap Override/i), '2 pages');
     setInput(/^Location/i, 'London, UK');
     setInput(/^Tagline/i, 'Platform Engineer');
 
@@ -183,9 +180,7 @@ describe('ProfileCoreEditor', () => {
     fireEvent.change(screen.getByLabelText(/Full Name/i), {
       target: { value: 'Temporary' },
     });
-    fireEvent.change(screen.getByLabelText(/Page Cap Override/i), {
-      target: { value: '' },
-    });
+    chooseOption(screen.getByLabelText(/Page Cap Override/i), 'Auto (by years of experience)');
     await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0].metadata.resumeMaxPages).toBeNull();
@@ -208,9 +203,11 @@ describe('ProfileCoreEditor', () => {
     expect(select).toHaveAccessibleDescription(
       /allows 2 pages from 8\+ years of full-time experience/,
     );
+    expect(select).toHaveTextContent('Auto (by years of experience)');
+    fireEvent.click(select);
     expect(
       screen.getByRole('option', { name: 'Auto (by years of experience)' }),
-    ).toBeInTheDocument();
+    ).toHaveAttribute('aria-selected', 'true');
   });
 
   it('describes Profile Core in plain language instead of database field names', () => {

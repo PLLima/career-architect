@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { SelectMenu } from '../ui/SelectMenu';
 import type {
   ArchivedDocument,
   DocumentArchiveCollection,
@@ -331,25 +332,25 @@ export function ArchivedDocumentsView({
         <div className="flex items-center gap-2">
           <label
             htmlFor="archive-sort-by"
-            className="text-xs font-medium text-text-muted"
+            className="cursor-text select-text text-xs font-medium text-text-muted"
           >
             Sort by
           </label>
-          <select
+          <SelectMenu<ArchiveSortField>
             id="archive-sort-by"
-            aria-label="Sort documents by"
+            ariaLabel="Sort documents by"
+            variant="toolbar"
+            className="h-8 w-36"
             value={activeFilters.sortBy}
-            onChange={(e) =>
-              updateFilter({ sortBy: e.target.value as ArchiveSortField })
-            }
-            className="h-8 rounded-lg border border-border-subtle bg-surface-panel px-2 text-xs text-text-primary outline-none focus:border-accent"
-          >
-            <option value="date">Date</option>
-            <option value="language">Language</option>
-            {isResumeTab && <option value="type">Type</option>}
-            <option value="company">Enterprise</option>
-            <option value="country">Country</option>
-          </select>
+            onChange={(sortBy) => updateFilter({ sortBy })}
+            options={[
+              { value: 'date', label: 'Date' },
+              { value: 'language', label: 'Language' },
+              ...(isResumeTab ? [{ value: 'type' as const, label: 'Type' }] : []),
+              { value: 'company', label: 'Enterprise' },
+              { value: 'country', label: 'Country' },
+            ]}
+          />
           <button
             type="button"
             aria-label={

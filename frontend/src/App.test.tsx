@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { StudioApiClient } from './api/client';
 import type { HealthResponse, StreamEvent } from './api/types';
+import { chooseOption, selectedValue } from './test/selectMenu';
 
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
@@ -519,11 +520,14 @@ describe('App Studio Workspace', () => {
     render(<App api={api} initialView="studio" />);
 
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
-    const select = screen.getByLabelText(/Baseline Document/i) as HTMLSelectElement;
-    expect(Array.from(select.options).map((o) => o.value)).toEqual([
-      'generalist_online_resume',
-      'master_cv',
+    const select = screen.getByLabelText(/Baseline Document/i);
+    expect(selectedValue(select)).toBe('generalist_online_resume');
+    await user.click(select);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Generalist Online Resume',
+      'Master Reference CV',
     ]);
+    await user.keyboard('{Escape}');
     expect(screen.queryByLabelText(/Job Title/i)).not.toBeInTheDocument();
 
     const enBtn = screen.getByRole('button', { name: /^EN$/i });
@@ -1856,10 +1860,7 @@ describe('App Studio Workspace', () => {
     await screen.findByRole('button', { name: /Save All \(3\)/i });
 
     // 4. Switch Baseline selector to Master Reference CV -> clean Master empty state
-    await user.selectOptions(
-      screen.getByLabelText(/Baseline Document/i),
-      'master_cv',
-    );
+    chooseOption(screen.getByLabelText(/Baseline Document/i), 'Master Reference CV');
     expect(
       screen.getByText(/No Master Reference CVs generated yet/i),
     ).toBeInTheDocument();
@@ -1868,10 +1869,7 @@ describe('App Studio Workspace', () => {
     ).not.toBeInTheDocument();
 
     // 5. Switch back to Generalist Online Resume -> all 3 generated resumes preserved!
-    await user.selectOptions(
-      screen.getByLabelText(/Baseline Document/i),
-      'generalist_online_resume',
-    );
+    chooseOption(screen.getByLabelText(/Baseline Document/i), 'Generalist Online Resume');
     expect(
       screen.getByRole('button', { name: /Save All \(3\)/i }),
     ).toBeInTheDocument();
@@ -2998,9 +2996,7 @@ describe('App Studio Workspace', () => {
       within(prompt).getByRole('button', { name: /Recreate Master CV/i }),
     );
 
-    const baselineSelect = (await screen.findByLabelText(
-      /Baseline Document/i,
-    )) as HTMLSelectElement;
-    expect(baselineSelect.value).toBe('master_cv');
+    const baselineSelect = await screen.findByLabelText(/Baseline Document/i);
+    expect(selectedValue(baselineSelect)).toBe('master_cv');
   });
 });

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PAGE_GAP, PAGE_SIZE_OPTIONS, buildPageWindow } from '../utils/pagination';
+import { SelectMenu } from './ui/SelectMenu';
 
 interface PaginationControlsProps {
   /** Accessible name of the navigation landmark, e.g. "Resumes pages". */
@@ -46,21 +47,23 @@ export function PaginationControls({
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1.5">
-          <label htmlFor={selectId} className="text-xs font-medium text-text-muted">
+          <label
+            htmlFor={selectId}
+            className="cursor-text select-text text-xs font-medium text-text-muted"
+          >
             Per page
           </label>
-          <select
+          <SelectMenu
             id={selectId}
-            value={pageSize}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="h-7 cursor-pointer rounded-md border border-border-subtle bg-surface-panel px-1.5 text-xs text-text-primary outline-none focus:border-accent"
-          >
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+            variant="toolbar"
+            className="h-7 w-16"
+            value={String(pageSize)}
+            onChange={(next) => onPageSizeChange(Number(next))}
+            options={PAGE_SIZE_OPTIONS.map((size) => ({
+              value: String(size),
+              label: String(size),
+            }))}
+          />
         </div>
 
         <div className="flex items-center gap-1">

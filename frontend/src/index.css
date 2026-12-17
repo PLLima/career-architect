@@ -82,6 +82,24 @@ body,
     cursor: pointer;
   }
 
+  /*
+   * WebKit shows the arrow over <label> text because labels are clickable.
+   * Field captions are text to read and select (I-beam); labels that wrap a
+   * checkbox or radio toggle it, so they get the pointer and no accidental
+   * text selection on click.
+   */
+  label {
+    cursor: text;
+  }
+
+  label:has(input[type="checkbox"]:not(:disabled)),
+  label:has(input[type="radio"]:not(:disabled)),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+    user-select: none;
+  }
+
   button:disabled,
   select:disabled,
   input:disabled,

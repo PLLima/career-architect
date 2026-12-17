@@ -10,6 +10,7 @@ import type {
 } from '../../api/profileTypes';
 import type { HealthResponse } from '../../api/types';
 import { MultimodalIntakeView } from './MultimodalIntakeView';
+import { chooseOption } from '../../test/selectMenu';
 
 const BASE_PROFILE: ProfessionalProfile = {
   _id: 'prof-1',
@@ -615,9 +616,7 @@ describe('MultimodalIntakeView', () => {
     fireEvent.click(screen.getByRole('button', { name: /Open Career Database/i }));
     expect(onOpenDatabase).toHaveBeenCalledWith('core');
 
-    fireEvent.change(screen.getByLabelText(/Target section/i), {
-      target: { value: 'achievements' },
-    });
+    chooseOption(screen.getByLabelText(/Target section/i), 'Achievements');
     await draftWithNotes('Won 2nd place at the Paris Quant Hackathon.');
     expect(screen.getByLabelText(/Event \/ Award Name/i)).toHaveValue(
       'Paris Quant Hackathon',

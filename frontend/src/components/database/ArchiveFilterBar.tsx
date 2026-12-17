@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import type { ArchiveFilterState } from './archivedDocumentsFilter';
+import { SelectMenu } from '../ui/SelectMenu';
 
 const FILTER_CONTROL_CLASS =
   'h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2 text-xs text-text-primary outline-none focus:border-accent';
@@ -45,19 +46,15 @@ export function ArchiveFilterBar({
           >
             Language
           </label>
-          <select
+          <SelectMenu
             id="archive-filter-lang"
             value={filters.language}
-            onChange={(e) => onUpdate({ language: e.target.value })}
-            className={FILTER_CONTROL_CLASS}
-          >
-            <option value="">All languages</option>
-            {languageOptions.map((lang) => (
-              <option key={lang} value={lang}>
-                {lang.toUpperCase()}
-              </option>
-            ))}
-          </select>
+            onChange={(language) => onUpdate({ language })}
+            options={[
+              { value: '', label: 'All languages' },
+              ...languageOptions.map((lang) => ({ value: lang, label: lang.toUpperCase() })),
+            ]}
+          />
         </div>
 
         {isResumeTab && (
@@ -68,19 +65,12 @@ export function ArchiveFilterBar({
             >
               Type
             </label>
-            <select
+            <SelectMenu
               id="archive-filter-type"
               value={filters.templateType}
-              onChange={(e) => onUpdate({ templateType: e.target.value })}
-              className={FILTER_CONTROL_CLASS}
-            >
-              <option value="">All types</option>
-              {typeOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              onChange={(templateType) => onUpdate({ templateType })}
+              options={[{ value: '', label: 'All types' }, ...typeOptions]}
+            />
           </div>
         )}
 
@@ -91,19 +81,15 @@ export function ArchiveFilterBar({
           >
             Enterprise
           </label>
-          <select
+          <SelectMenu
             id="archive-filter-company"
             value={filters.company}
-            onChange={(e) => onUpdate({ company: e.target.value })}
-            className={FILTER_CONTROL_CLASS}
-          >
-            <option value="">All enterprises</option>
-            {companyOptions.map((company) => (
-              <option key={company} value={company}>
-                {company}
-              </option>
-            ))}
-          </select>
+            onChange={(company) => onUpdate({ company })}
+            options={[
+              { value: '', label: 'All enterprises' },
+              ...companyOptions.map((company) => ({ value: company, label: company })),
+            ]}
+          />
         </div>
 
         <div className="space-y-1">
@@ -113,19 +99,15 @@ export function ArchiveFilterBar({
           >
             Country
           </label>
-          <select
+          <SelectMenu
             id="archive-filter-country"
             value={filters.country}
-            onChange={(e) => onUpdate({ country: e.target.value })}
-            className={FILTER_CONTROL_CLASS}
-          >
-            <option value="">All countries</option>
-            {countryOptions.map((country) => (
-              <option key={country} value={country}>
-                {country}
-              </option>
-            ))}
-          </select>
+            onChange={(country) => onUpdate({ country })}
+            options={[
+              { value: '', label: 'All countries' },
+              ...countryOptions.map((country) => ({ value: country, label: country })),
+            ]}
+          />
         </div>
 
         <div className="space-y-1">

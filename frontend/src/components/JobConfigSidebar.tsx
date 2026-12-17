@@ -33,6 +33,7 @@ import {
   isNetworkingMode,
 } from '../utils/formValidation';
 import { AttachmentChips } from './AttachmentChips';
+import { SelectMenu } from './ui/SelectMenu';
 
 interface JobConfigSidebarProps {
   form: StudioFormState;
@@ -325,24 +326,16 @@ export function JobConfigSidebar({
               >
                 Baseline Document
               </span>
-              <select
+              <SelectMenu<BaselineStrategyType>
                 id="baseline-strategy-select"
-                aria-labelledby="baseline-strategy-label"
+                ariaLabelledBy="baseline-strategy-label"
+                variant="toolbar"
+                className="h-9 w-full"
                 value={form.baselineStrategy}
                 disabled={isBusy}
-                onChange={(e) =>
-                  onChange({
-                    baselineStrategy: e.target.value as BaselineStrategyType,
-                  })
-                }
-                className="w-full cursor-pointer rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2 text-xs font-medium text-text-primary focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {BASELINE_STRATEGIES.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(baselineStrategy) => onChange({ baselineStrategy })}
+                options={BASELINE_STRATEGIES}
+              />
               {selectedBaseline && (
                 <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">
                   {selectedBaseline.hint}

@@ -48,6 +48,7 @@ import {
 } from '../../utils/localAttachments';
 import { AttachmentChips, type AttachmentStatus } from '../AttachmentChips';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
+import { SelectMenu } from '../ui/SelectMenu';
 import {
   type BaselineRebuildRecommendation,
   type BaselineRebuildStrategy,
@@ -569,21 +570,14 @@ export function MultimodalIntakeView({
                 >
                   Target section:
                 </label>
-                <select
+                <SelectMenu<ProfileSectionName | ''>
                   id="intake-target-section"
+                  variant="toolbar"
+                  className="h-7 w-48"
                   value={targetSection}
-                  onChange={(e) =>
-                    setTargetSection(e.target.value as ProfileSectionName | '')
-                  }
-                  className="rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-text-primary focus:border-accent focus:outline-none"
-                >
-                  <option value="">Auto-detect section</option>
-                  {INTAKE_SECTIONS.map((sec) => (
-                    <option key={sec.value} value={sec.value}>
-                      {sec.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setTargetSection}
+                  options={[{ value: '', label: 'Auto-detect section' }, ...INTAKE_SECTIONS]}
+                />
               </div>
             </div>
 

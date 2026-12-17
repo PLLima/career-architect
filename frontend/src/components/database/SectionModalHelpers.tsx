@@ -10,6 +10,7 @@ import {
   isNativeLanguageLevel,
   matchFrameworkLevelCode,
 } from './languageFrameworks';
+import { SelectMenu } from '../ui/SelectMenu';
 
 export const MODAL_INPUT_CLASS =
   'h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none focus:border-accent disabled:opacity-50';
@@ -137,21 +138,15 @@ export function EducationTypeSelect({
       <label htmlFor="edu-type" className={MODAL_LABEL_CLASS}>
         Education Type
       </label>
-      <select
+      <SelectMenu
         id="edu-type"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={MODAL_INPUT_CLASS}
-      >
-        {!known && value && (
-          <option value={value}>{formatEnumLabel(value)}</option>
-        )}
-        {EDUCATION_TYPE_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+        onChange={onChange}
+        options={[
+          ...(!known && value ? [{ value, label: formatEnumLabel(value) }] : []),
+          ...EDUCATION_TYPE_OPTIONS,
+        ]}
+      />
     </div>
   );
 }
@@ -169,22 +164,15 @@ export function SkillCategorySelect({
       <label htmlFor="skill-cat" className={MODAL_LABEL_CLASS}>
         Category *
       </label>
-      <select
+      <SelectMenu
         id="skill-cat"
-        required
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={MODAL_INPUT_CLASS}
-      >
-        {!known && value && (
-          <option value={value}>{formatEnumLabel(value)}</option>
-        )}
-        {SKILL_CATEGORY_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+        onChange={onChange}
+        options={[
+          ...(!known && value ? [{ value, label: formatEnumLabel(value) }] : []),
+          ...SKILL_CATEGORY_OPTIONS,
+        ]}
+      />
     </div>
   );
 }
@@ -279,49 +267,42 @@ export function LanguageModalFields({
           <label htmlFor="lang-fw-select" className={MODAL_LABEL_CLASS}>
             Framework / Standard
           </label>
-          <select
+          <SelectMenu
             id="lang-fw-select"
             disabled={isNative}
             value={isNative ? '' : selectedFrameworkValue}
-            onChange={(e) => handleSelectFramework(e.target.value)}
-            className={MODAL_INPUT_CLASS}
-          >
-            <option value="">None / Select framework...</option>
-            {LANGUAGE_FRAMEWORKS.map((fw) => (
-              <option key={fw.id} value={fw.id}>
-                {fw.label}
-              </option>
-            ))}
-            <option value="__custom__">Custom Framework</option>
-          </select>
+            onChange={handleSelectFramework}
+            options={[
+              { value: '', label: 'None / Select framework...' },
+              ...LANGUAGE_FRAMEWORKS.map((fw) => ({ value: fw.id, label: fw.label })),
+              { value: '__custom__', label: 'Custom Framework' },
+            ]}
+          />
         </div>
 
         <div className="space-y-1">
           <label htmlFor="lang-level-select" className={MODAL_LABEL_CLASS}>
             Proficiency Level ({activeLocale.toUpperCase()})
           </label>
-          <select
+          <SelectMenu
             id="lang-level-select"
             disabled={isNative || !spec}
             value={isNative ? '' : matchedLevelCode}
-            onChange={(e) => handleSelectPresetLevel(e.target.value)}
-            className={MODAL_INPUT_CLASS}
-          >
-            {isNative ? (
-              <option value="">{NATIVE_LEVEL_LABELS[activeLocale]}</option>
-            ) : !spec ? (
-              <option value="">Select a standard first</option>
-            ) : (
-              <>
-                <option value="">Select proficiency...</option>
-                {spec.levels.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.labels[activeLocale] ?? opt.labels.en}
-                  </option>
-                ))}
-              </>
-            )}
-          </select>
+            onChange={handleSelectPresetLevel}
+            options={
+              isNative
+                ? [{ value: '', label: NATIVE_LEVEL_LABELS[activeLocale] }]
+                : !spec
+                  ? [{ value: '', label: 'Select a standard first' }]
+                  : [
+                      { value: '', label: 'Select proficiency...' },
+                      ...spec.levels.map((opt) => ({
+                        value: opt.code,
+                        label: opt.labels[activeLocale] ?? opt.labels.en,
+                      })),
+                    ]
+            }
+          />
         </div>
       </div>
 

@@ -36,6 +36,7 @@ import { type AppView, StudioHeader } from './components/StudioHeader';
 import { WorkspaceBanners } from './components/WorkspaceBanners';
 import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
+import type { ImportRetryReporter } from './hooks/useContextImportQueue';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useSystemTheme } from './hooks/useSystemTheme';
 import { mergeClarificationsIntoJd } from './utils/clarification';
@@ -55,6 +56,7 @@ import {
   type ExecutionOverride,
   INITIAL_FORM,
   type RetryExecutor,
+  appendContextBlock,
   buildGenerateRequest as buildStudioGenerateRequest,
   deriveDocumentMode,
   mergeExtractedContextIntoForm,
@@ -163,7 +165,13 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const [splitMode, setSplitMode] = useState<SplitMode>('split');
   const [compactPane, setCompactPane] = useState<CompactPane>('config');
   const [isBusy, setIsBusy] = useState(false);
-  const [isImportingImages, setIsImportingImages] = useState(false);
+  // Count (not flag) of running context imports, so a Free Tier retry and the
+  // sidebar's import queue never clear each other's "importing" state.
+  const [activeImportCount, setActiveImportCount] = useState(0);
+  const isImportingImages = activeImportCount > 0;
+  const beginContextImport = () => setActiveImportCount((count) => count + 1);
+  const endContextImport = () =>
+    setActiveImportCount((count) => Math.max(0, count - 1));
 
   const [professionalId, setProfessionalId] = useState<string | null>(null);
   const [pendingClarification, setPendingClarification] = useState<{
@@ -596,7 +604,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     });
     setStatusMessage('Operation aborted.');
     finishOperation(true);
-    setIsImportingImages(false);
+    setActiveImportCount(0);
   };
 
   const markActiveBatchFailed = (
@@ -635,8 +643,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setStatusMessage(fallbackStatus);
   };
 
+  /**
+   * Run one screenshot extraction for the sidebar's import queue. Resolves to
+   * whether it succeeded; a later "Retry with Gemini Free Tier" reports its
+   * own progress through `report` so the import chips stay accurate.
+   */
   const runImageContextImport = async (options: {
-    count: number;
     execOverride?: ExecutionOverride;
     retry: RetryExecutor;
     freeStatus: string;
@@ -647,7 +659,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       activeProvider: LLMProvider,
       freeTierPatch: { gemini_tier?: 'free' },
     ) => ReturnType<StudioApiClient['extractJdFromImages']>;
-  }) => {
+  }): Promise<boolean> => {
     const { activeProvider, activeTier } = beginExecTracking(
       options.execOverride,
       options.retry,
@@ -656,7 +668,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       activeProvider === 'gemini' && activeTier === 'free'
         ? { gemini_tier: 'free' }
         : {};
-    setIsImportingImages(true);
+    beginContextImport();
     setErrorBanner(null);
     setStatusMessage(
       activeTier === 'free' ? options.freeStatus : options.defaultStatus,
@@ -665,38 +677,53 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       const extracted = await options.extract(activeProvider, freeTierPatch);
       setForm((prev) => mergeExtractedContextIntoForm(prev, extracted));
       setStatusMessage(options.successStatus);
+      return true;
     } catch (err) {
       setStatusMessage('Image extraction failed.');
       setErrorBanner(
         err instanceof Error ? err.message : options.fallbackError,
       );
       void loadHealth();
+      return false;
     } finally {
-      setIsImportingImages(false);
+      endContextImport();
     }
   };
+
+  /** Re-run a failed import with another provider/tier, updating its chips. */
+  const retryWithReport =
+    (
+      rerun: (
+        override: ExecutionOverride,
+        report?: ImportRetryReporter,
+      ) => Promise<boolean>,
+      report?: ImportRetryReporter,
+    ): RetryExecutor =>
+    (nextOverride) => {
+      report?.('processing');
+      void rerun(nextOverride, report).then((ok) =>
+        report?.(ok ? 'done' : 'error'),
+      );
+    };
 
   const handleImportImages = async (
     files: File[],
     execOverride?: ExecutionOverride,
-  ) => {
-    if (files.length === 0) {
-      return;
-    }
-    const capped = files.slice(0, 5);
-    const suffix = capped.length === 1 ? '' : 's';
-    await runImageContextImport({
-      count: capped.length,
+    report?: ImportRetryReporter,
+  ): Promise<boolean> => {
+    const suffix = files.length === 1 ? '' : 's';
+    return runImageContextImport({
       execOverride,
-      retry: (nextOverride) => {
-        void handleImportImages(capped, nextOverride);
-      },
-      freeStatus: `Retrying image extraction with Gemini Free Tier (${capped.length} image${suffix})...`,
-      defaultStatus: `Extracting context from ${capped.length} image${suffix}...`,
-      successStatus: 'Extracted context from image.',
+      retry: retryWithReport(
+        (override, nextReport) => handleImportImages(files, override, nextReport),
+        report,
+      ),
+      freeStatus: `Retrying image extraction with Gemini Free Tier (${files.length} image${suffix})...`,
+      defaultStatus: `Extracting context from ${files.length} image${suffix}...`,
+      successStatus: `Extracted context from ${files.length} image${suffix}.`,
       fallbackError: 'Unable to extract text from image.',
       extract: async (activeProvider, freeTierPatch) => {
-        const encoded = await Promise.all(capped.map(fileToDataUrl));
+        const encoded = await Promise.all(files.map(fileToDataUrl));
         return api.extractJdFromImages({
           images: encoded,
           provider: activeProvider,
@@ -706,40 +733,33 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     });
   };
 
-  const handleImportPdfFiles = async (files: File[]) => {
-    if (files.length === 0) {
-      return;
-    }
-    const capped = files.slice(0, 5);
-    setIsImportingImages(true);
+  const appendJobContext = (block: string) => {
+    setForm((prev) => ({
+      ...prev,
+      jobDescription: appendContextBlock(prev.jobDescription, block),
+    }));
+  };
+
+  const handleImportPdfFile = async (file: File): Promise<boolean> => {
+    beginContextImport();
     setErrorBanner(null);
-    setStatusMessage(
-      `Extracting text from ${capped.length} PDF file${capped.length === 1 ? '' : 's'}...`,
-    );
+    setStatusMessage(`Extracting text from ${file.name}...`);
     try {
-      const blocks: string[] = [];
-      for (const file of capped) {
-        const dataUrl = await fileToDataUrl(file);
-        const extracted = await api.extractTextFromFile({
-          filename: file.name,
-          content_base64: dataUrl,
-        });
-        if (extracted.text.trim()) {
-          blocks.push(`[PDF: ${file.name}]\n${extracted.text.trim()}`);
-        }
-      }
-      if (blocks.length > 0) {
-        const merged = blocks.join('\n\n');
-        setForm((prev) => ({
-          ...prev,
-          jobDescription: prev.jobDescription.trim()
-            ? `${prev.jobDescription.trim()}\n\n${merged}`
-            : merged,
-        }));
-        setStatusMessage(
-          `Imported text from ${blocks.length} PDF file${blocks.length === 1 ? '' : 's'}.`,
+      const extracted = await api.extractTextFromFile({
+        filename: file.name,
+        content_base64: await fileToDataUrl(file),
+      });
+      const text = extracted.text.trim();
+      if (!text) {
+        setStatusMessage('PDF extraction found no text.');
+        setErrorBanner(
+          `No text could be extracted from '${file.name}'. If it is a scanned document, attach screenshots of it instead.`,
         );
+        return false;
       }
+      appendJobContext(`[PDF: ${file.name}]\n${text}`);
+      setStatusMessage(`Imported text from ${file.name}.`);
+      return true;
     } catch (err) {
       setStatusMessage('PDF extraction failed.');
       setErrorBanner(
@@ -748,33 +768,32 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           : 'Unable to extract text from PDF file.',
       );
       void loadHealth();
+      return false;
     } finally {
-      setIsImportingImages(false);
+      endContextImport();
     }
   };
 
   const handleImportLocalImagePaths = async (
     paths: string[],
     execOverride?: ExecutionOverride,
-  ) => {
-    if (paths.length === 0) {
-      return;
-    }
-    const capped = paths.slice(0, 5);
-    const suffix = capped.length === 1 ? '' : 's';
-    await runImageContextImport({
-      count: capped.length,
+    report?: ImportRetryReporter,
+  ): Promise<boolean> => {
+    const suffix = paths.length === 1 ? '' : 's';
+    return runImageContextImport({
       execOverride,
-      retry: (nextOverride) => {
-        void handleImportLocalImagePaths(capped, nextOverride);
-      },
-      freeStatus: `Retrying pasted image extraction with Gemini Free Tier (${capped.length})...`,
-      defaultStatus: `Extracting context from ${capped.length} pasted image${suffix}...`,
-      successStatus: 'Extracted context from pasted image file.',
+      retry: retryWithReport(
+        (override, nextReport) =>
+          handleImportLocalImagePaths(paths, override, nextReport),
+        report,
+      ),
+      freeStatus: `Retrying pasted image extraction with Gemini Free Tier (${paths.length})...`,
+      defaultStatus: `Extracting context from ${paths.length} pasted image${suffix}...`,
+      successStatus: `Extracted context from ${paths.length} pasted image${suffix}.`,
       fallbackError: 'Unable to extract text from pasted image file.',
       extract: (activeProvider, freeTierPatch) =>
         api.extractJdFromImages({
-          local_paths: capped,
+          local_paths: paths,
           provider: activeProvider,
           ...freeTierPatch,
         }),
@@ -1994,11 +2013,14 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           isImportingImages={isImportingImages}
           className={compactPane === 'config' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}
           onChange={handleFormChange}
-          onImportImages={(files) => void handleImportImages(files)}
-          onImportPdfFiles={(files) => void handleImportPdfFiles(files)}
-          onImportLocalImagePaths={(paths) =>
-            void handleImportLocalImagePaths(paths)
+          onImportImages={(files, report) =>
+            handleImportImages(files, undefined, report)
           }
+          onImportPdfFile={handleImportPdfFile}
+          onImportLocalImagePaths={(paths, report) =>
+            handleImportLocalImagePaths(paths, undefined, report)
+          }
+          onAppendContext={appendJobContext}
           onImportError={setErrorBanner}
           onRunFullPipeline={() => void handleRunFullPipeline()}
           onDraftBlueprint={() => void handleDraftBlueprint()}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HealthResponse, StrategyResolution } from '../api/types';
 import {
@@ -473,9 +473,10 @@ describe('Studio UI Components', () => {
 
   it('covers JobConfigSidebar drag-drop, paste images/paths, text file upload, baseline languages, and clear', async () => {
     const onChange = vi.fn();
-    const onImportImages = vi.fn();
-    const onImportPdfs = vi.fn();
-    const onImportPaths = vi.fn();
+    const onImportImages = vi.fn(async () => true);
+    const onImportPdf = vi.fn(async () => true);
+    const onImportPaths = vi.fn(async () => true);
+    const onAppendContext = vi.fn();
     const onImportError = vi.fn();
     const onRun = vi.fn();
     const onDraft = vi.fn();
@@ -488,8 +489,9 @@ describe('Studio UI Components', () => {
         isImportingImages={false}
         onChange={onChange}
         onImportImages={onImportImages}
-        onImportPdfFiles={onImportPdfs}
+        onImportPdfFile={onImportPdf}
         onImportLocalImagePaths={onImportPaths}
+        onAppendContext={onAppendContext}
         onImportError={onImportError}
         onRunFullPipeline={onRun}
         onDraftBlueprint={onDraft}
@@ -513,7 +515,9 @@ describe('Studio UI Components', () => {
         getData: () => '',
       },
     });
-    expect(onImportImages).toHaveBeenCalledWith([pastedImg]);
+    await waitFor(() =>
+      expect(onImportImages).toHaveBeenCalledWith([pastedImg], expect.any(Function)),
+    );
 
     // Paste local file path via text/plain
     fireEvent.paste(jdTextarea, {
@@ -523,7 +527,9 @@ describe('Studio UI Components', () => {
         getData: (type: string) => (type === 'text/plain' ? '/tmp/offer.png' : ''),
       },
     });
-    expect(onImportPaths).toHaveBeenCalledWith(['/tmp/offer.png']);
+    await waitFor(() =>
+      expect(onImportPaths).toHaveBeenCalledWith(['/tmp/offer.png'], expect.any(Function)),
+    );
 
     // Drag over -> shows drop overlay -> drop mixed text + pdf + image files
     fireEvent.dragOver(aside, { dataTransfer: { dropEffect: 'copy' } });
@@ -539,13 +545,11 @@ describe('Studio UI Components', () => {
         getData: () => '',
       },
     });
-    await waitFor(() => {
-      expect(onImportPdfs).toHaveBeenCalledWith([pdfFile]);
-    });
-    expect(onImportImages).toHaveBeenCalledWith([imgFile]);
-    expect(onChange).toHaveBeenCalledWith({
-      jobDescription: 'C++ RTOS role.\n\nExtra role notes',
-    });
+    await waitFor(() =>
+      expect(onImportImages).toHaveBeenCalledWith([imgFile], expect.any(Function)),
+    );
+    expect(onImportPdf).toHaveBeenCalledWith(pdfFile);
+    expect(onAppendContext).toHaveBeenCalledWith('Extra role notes');
 
     // Drop local path string (no files) & dragLeave
     fireEvent.dragOver(aside, { dataTransfer: { dropEffect: 'copy' } });
@@ -558,7 +562,9 @@ describe('Studio UI Components', () => {
           type === 'text/uri-list' ? 'file:///tmp/screen.webp' : '',
       },
     });
-    expect(onImportPaths).toHaveBeenCalledWith(['/tmp/screen.webp']);
+    await waitFor(() =>
+      expect(onImportPaths).toHaveBeenCalledWith(['/tmp/screen.webp'], expect.any(Function)),
+    );
 
     // Prose pastes stay text; unsupported drops are reported.
     const proseEvent = fireEvent.paste(jdTextarea, {
@@ -586,9 +592,9 @@ describe('Studio UI Components', () => {
         },
       });
       await waitFor(() =>
-        expect(onImportPdfs).toHaveBeenCalledWith([
+        expect(onImportPdf).toHaveBeenCalledWith(
           expect.objectContaining({ name: 'Job Offer.pdf', type: 'application/pdf' }),
-        ]),
+        ),
       );
       expect(invoke).toHaveBeenCalledWith('read_local_attachment', {
         path: '/home/pedro/Job Offer.pdf',
@@ -615,7 +621,9 @@ describe('Studio UI Components', () => {
         isImportingImages={false}
         onChange={onChange}
         onImportImages={onImportImages}
+        onImportPdfFile={onImportPdf}
         onImportLocalImagePaths={onImportPaths}
+        onAppendContext={onAppendContext}
         onRunFullPipeline={onRun}
         onDraftBlueprint={onDraft}
         onCancel={onCancel}
@@ -635,7 +643,9 @@ describe('Studio UI Components', () => {
         isImportingImages={false}
         onChange={onChange}
         onImportImages={onImportImages}
+        onImportPdfFile={onImportPdf}
         onImportLocalImagePaths={onImportPaths}
+        onAppendContext={onAppendContext}
         onRunFullPipeline={onRun}
         onDraftBlueprint={onDraft}
         onCancel={onCancel}
@@ -643,5 +653,81 @@ describe('Studio UI Components', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Stop Active Run/i }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows JobConfigSidebar imports as a queue of chips and waits for them before generating', async () => {
+    let finishScreenshot: (ok: boolean) => void = () => undefined;
+    const onImportImages = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishScreenshot = resolve;
+        }),
+    );
+    const onImportPdf = vi.fn(async () => false);
+    const onChange = vi.fn();
+    const onRun = vi.fn();
+
+    render(
+      <JobConfigSidebar
+        form={makeForm()}
+        isBusy={false}
+        isImportingImages={false}
+        onChange={onChange}
+        onImportImages={onImportImages}
+        onImportPdfFile={onImportPdf}
+        onImportLocalImagePaths={vi.fn(async () => true)}
+        onAppendContext={vi.fn()}
+        onRunFullPipeline={onRun}
+        onDraftBlueprint={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const aside = screen.getByText('Workflow').closest('aside')!;
+    const generate = screen.getByRole('button', { name: 'Generate Resume' });
+    expect(generate).toBeEnabled();
+
+    fireEvent.drop(aside, {
+      dataTransfer: {
+        files: [new File(['img'], 'posting.png', { type: 'image/png' })],
+        getData: () => '',
+      },
+    });
+    const queue = await screen.findByRole('list', { name: 'Imported files' });
+    expect(queue).toHaveTextContent('Extracting…');
+    expect(generate).toBeDisabled();
+    expect(screen.getByTestId('imports-pending-hint')).toHaveTextContent(
+      /Waiting for imported files/,
+    );
+    expect(screen.getByTestId('jd-import-spinner')).toBeInTheDocument();
+    // The running batch cannot be removed, but typing and attaching stay open.
+    expect(screen.queryByRole('button', { name: 'Remove posting.png' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Job Description & Context/i)).toBeEnabled();
+    const importButton = screen.getByRole('button', { name: /Import file \/ image/ });
+    expect(importButton).toBeEnabled();
+    expect(importButton).toHaveAttribute('title', 'Files you add now join the import queue');
+
+    fireEvent.drop(aside, {
+      dataTransfer: {
+        files: [new File(['%PDF-1.4'], 'brochure.pdf', { type: 'application/pdf' })],
+        getData: () => '',
+      },
+    });
+    expect(await screen.findByText('Queued')).toBeInTheDocument();
+    expect(onImportPdf).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishScreenshot(true);
+    });
+    await waitFor(() => expect(generate).toBeEnabled());
+    expect(screen.getByTitle('posting.png — Added to context')).toBeInTheDocument();
+    expect(screen.getByTitle('brochure.pdf — Failed')).toBeInTheDocument();
+    expect(screen.queryByTestId('imports-pending-hint')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss brochure.pdf' }));
+    expect(screen.queryByTitle('brochure.pdf — Failed')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(onChange).toHaveBeenCalledWith({ jobDescription: '' });
+    expect(screen.queryByRole('list', { name: 'Imported files' })).not.toBeInTheDocument();
   });
 });

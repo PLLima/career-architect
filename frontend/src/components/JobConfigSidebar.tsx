@@ -14,14 +14,13 @@ import {
 import { useRef, useState } from 'react';
 import type { LanguageCode } from '../api/types';
 import {
-  extractLocalImagePathsFromText,
-  isImageFile,
-  isPdfFile,
-} from '../utils/fileEncoding';
+  type ImportRetryReporter,
+  useContextImportQueue,
+} from '../hooks/useContextImportQueue';
+import { extractLocalImagePathsFromText } from '../utils/fileEncoding';
 import {
   SUPPORTED_ATTACHMENTS_HINT,
   canReadLocalPaths,
-  getAttachmentKind,
   getTransferAttachments,
   readLocalAttachmentPaths,
 } from '../utils/localAttachments';
@@ -33,6 +32,7 @@ import {
   isContextOptional,
   isNetworkingMode,
 } from '../utils/formValidation';
+import { AttachmentChips } from './AttachmentChips';
 
 interface JobConfigSidebarProps {
   form: StudioFormState;
@@ -40,9 +40,17 @@ interface JobConfigSidebarProps {
   isImportingImages: boolean;
   className?: string;
   onChange: (patch: Partial<StudioFormState>) => void;
-  onImportImages: (files: File[]) => void;
-  onImportPdfFiles?: (files: File[]) => void;
-  onImportLocalImagePaths: (paths: string[]) => void;
+  /** Extract context from up to 5 screenshots; resolves to success. */
+  onImportImages: (files: File[], report: ImportRetryReporter) => Promise<boolean>;
+  /** Extract the text of one PDF into the context; resolves to success. */
+  onImportPdfFile: (file: File) => Promise<boolean>;
+  /** Browser-tab fallback for pasted image paths; resolves to success. */
+  onImportLocalImagePaths: (
+    paths: string[],
+    report: ImportRetryReporter,
+  ) => Promise<boolean>;
+  /** Append imported text (Markdown, code, notes) to the context. */
+  onAppendContext: (text: string) => void;
   /** Report files that cannot be attached (unsupported, unreadable). */
   onImportError?: (message: string) => void;
   onRunFullPipeline: () => void;
@@ -106,8 +114,9 @@ export function JobConfigSidebar({
   className = '',
   onChange,
   onImportImages,
-  onImportPdfFiles,
+  onImportPdfFile,
   onImportLocalImagePaths,
+  onAppendContext,
   onImportError,
   onRunFullPipeline,
   onDraftBlueprint,
@@ -115,6 +124,13 @@ export function JobConfigSidebar({
 }: JobConfigSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const importQueue = useContextImportQueue({
+    importImages: onImportImages,
+    importPdfFile: onImportPdfFile,
+    importLocalImagePaths: onImportLocalImagePaths,
+    appendText: onAppendContext,
+  });
+  const importsPending = importQueue.pending || isImportingImages;
 
   const selectedBaseline = BASELINE_STRATEGIES.find(
     (s) => s.value === form.baselineStrategy,
@@ -123,7 +139,7 @@ export function JobConfigSidebar({
   const networking = isNetworkingMode(form);
   const contextOptional = isContextOptional(form);
   const missingFields = getMissingRequiredFields(form);
-  const canGenerate = missingFields.length === 0 && !isImportingImages;
+  const canGenerate = missingFields.length === 0 && !importsPending;
   const resumeLocked = form.includeResume && !form.includeCoverLetter;
   const coverLetterLocked = form.includeCoverLetter && !form.includeResume;
 
@@ -158,69 +174,37 @@ export function JobConfigSidebar({
     onChange({ includeCoverLetter: !form.includeCoverLetter });
   };
 
-  const processIncomingFiles = async (
-    incoming: File[],
-    extraErrors: string[] = [],
-  ) => {
-    const errors = [...extraErrors];
-    const files = incoming.filter((file) => {
-      if (getAttachmentKind(file.name, file.type)) {
-        return true;
-      }
-      errors.push(
-        `Unsupported file '${file.name}'. Attach ${SUPPORTED_ATTACHMENTS_HINT}.`,
-      );
-      return false;
-    });
+  /** Queue supported files and report the rest (unsupported, unreadable). */
+  const queueFiles = (incoming: File[], extraErrors: string[] = []) => {
+    const rejected = importQueue.enqueueFiles(incoming);
+    const errors = [
+      ...extraErrors,
+      ...rejected.map(
+        (file) =>
+          `Unsupported file '${file.name}'. Attach ${SUPPORTED_ATTACHMENTS_HINT}.`,
+      ),
+    ];
     if (errors.length > 0) {
       onImportError?.(errors.join(' '));
     }
-    if (files.length === 0) {
-      return;
-    }
-    const imageFiles = files.filter(isImageFile);
-    const pdfFiles = files.filter(isPdfFile);
-    const textFiles = files.filter(
-      (file) => !isImageFile(file) && !isPdfFile(file),
-    );
-
-    if (textFiles.length > 0) {
-      const contents = await Promise.all(textFiles.map((file) => file.text()));
-      const mergedText = contents.join('\n\n').trim();
-      if (mergedText) {
-        onChange({
-          jobDescription: form.jobDescription.trim()
-            ? `${form.jobDescription.trim()}\n\n${mergedText}`
-            : mergedText,
-        });
-      }
-    }
-    if (pdfFiles.length > 0) {
-      onImportPdfFiles?.(pdfFiles);
-    }
-    if (imageFiles.length > 0) {
-      onImportImages(imageFiles);
-    }
   };
 
-  const handleJdFileUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleJdFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(event.target.files ?? []);
     event.target.value = '';
-    await processIncomingFiles(selectedFiles);
+    queueFiles(selectedFiles);
   };
 
   /**
-   * Route pasted/dropped content: real files are processed directly; file
-   * paths are read through the desktop app, or (in a plain browser tab) image
-   * paths fall back to the sidecar's local-image import. Returns whether the
-   * payload was handled as attachments (so the caller can preventDefault).
+   * Route pasted/dropped content into the import queue: real files directly;
+   * file paths are read through the desktop app, or (in a plain browser tab)
+   * image paths fall back to the sidecar's local-image import. Returns whether
+   * the payload was handled as attachments (so the caller can preventDefault).
    */
   const routeTransfer = (data: DataTransfer | null): boolean => {
     const { files, paths } = getTransferAttachments(data);
     if (files.length > 0) {
-      void processIncomingFiles(files);
+      queueFiles(files);
       return true;
     }
     if (paths.length === 0) {
@@ -228,13 +212,13 @@ export function JobConfigSidebar({
     }
     if (canReadLocalPaths()) {
       void readLocalAttachmentPaths(paths).then((result) =>
-        processIncomingFiles(result.files, result.errors),
+        queueFiles(result.files, result.errors),
       );
       return true;
     }
     const imagePaths = extractLocalImagePathsFromText(paths.join('\n'));
     if (imagePaths.length > 0) {
-      onImportLocalImagePaths(imagePaths);
+      importQueue.enqueueImagePaths(imagePaths);
       return true;
     }
     return false;
@@ -247,7 +231,7 @@ export function JobConfigSidebar({
   };
 
   const handleDragOver = (event: React.DragEvent<HTMLElement>) => {
-    if (isBaseline || isBusy || isImportingImages) {
+    if (isBaseline || isBusy) {
       return;
     }
     event.preventDefault();
@@ -265,7 +249,7 @@ export function JobConfigSidebar({
   };
 
   const handleDrop = (event: React.DragEvent<HTMLElement>) => {
-    if (isBaseline || isBusy || isImportingImages) {
+    if (isBaseline || isBusy) {
       return;
     }
     event.preventDefault();
@@ -633,20 +617,24 @@ export function JobConfigSidebar({
                 </span>
                 <button
                   type="button"
-                  disabled={isBusy || isImportingImages}
+                  disabled={isBusy}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`inline-flex cursor-pointer select-none items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-text-secondary transition-colors enabled:hover:bg-surface-elevated enabled:hover:text-text-primary disabled:opacity-45 ${
-                    isImportingImages
-                      ? 'disabled:cursor-progress'
-                      : 'disabled:cursor-not-allowed'
-                  }`}
+                  title={
+                    importsPending
+                      ? 'Files you add now join the import queue'
+                      : undefined
+                  }
+                  className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-text-secondary transition-colors enabled:hover:bg-surface-elevated enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {isImportingImages ? (
-                    <Loader2 className="h-3 w-3 animate-spin text-accent" />
+                  {importsPending ? (
+                    <Loader2
+                      data-testid="jd-import-spinner"
+                      className="h-3 w-3 animate-spin text-accent"
+                    />
                   ) : (
                     <FileUp className="h-3 w-3" />
                   )}
-                  {isImportingImages ? 'Extracting...' : 'Import file / image'}
+                  Import file / image
                 </button>
                 <input
                   ref={fileInputRef}
@@ -661,7 +649,7 @@ export function JobConfigSidebar({
                 id="jd-textarea"
                 aria-labelledby="jd-textarea-label"
                 rows={8}
-                disabled={isBusy || isImportingImages}
+                disabled={isBusy}
                 value={form.jobDescription}
                 onChange={(e) => onChange({ jobDescription: e.target.value })}
                 onPaste={handleJdPaste}
@@ -670,25 +658,32 @@ export function JobConfigSidebar({
                     ? 'Optional: paste career page or event URLs, company notes, Ctrl+V screenshots, or import PDF/text files...'
                     : 'Paste text, Ctrl+V a screenshot or image file, drag & drop files here, or use Import...'
                 }
-                className={`min-h-[140px] w-full resize-y rounded-lg border border-border-subtle bg-surface-elevated p-2.5 font-sans text-xs leading-relaxed text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:opacity-50 ${
-                  isImportingImages
-                    ? 'cursor-progress'
-                    : 'cursor-text disabled:cursor-not-allowed'
-                }`}
+                className="min-h-[140px] w-full cursor-text resize-y rounded-lg border border-border-subtle bg-surface-elevated p-2.5 font-sans text-xs leading-relaxed text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+              />
+              <AttachmentChips
+                label="Imported files"
+                processingLabel="Extracting…"
+                items={importQueue.items}
+                onRemove={importQueue.remove}
               />
               <div className="flex items-center justify-between text-[11px] text-text-muted">
                 <span className="cursor-text select-text">
                   {form.jobDescription.trim().length} chars
                 </span>
-                {form.jobDescription.length > 0 && !isBusy && (
-                  <button
-                    type="button"
-                    onClick={() => onChange({ jobDescription: '' })}
-                    className="cursor-pointer select-none hover:text-text-primary"
-                  >
-                    Clear
-                  </button>
-                )}
+                {(form.jobDescription.length > 0 || importQueue.items.length > 0) &&
+                  !isBusy && (
+                    <button
+                      type="button"
+                      title="Clear the text and dismiss finished imports"
+                      onClick={() => {
+                        onChange({ jobDescription: '' });
+                        importQueue.clearFinished();
+                      }}
+                      className="cursor-pointer select-none hover:text-text-primary"
+                    >
+                      Clear
+                    </button>
+                  )}
               </div>
             </div>
           </>
@@ -713,6 +708,14 @@ export function JobConfigSidebar({
                 className="cursor-text select-text text-[11px] leading-snug text-text-muted"
               >
                 Fill required fields: {missingFields.join(', ')}.
+              </p>
+            )}
+            {importsPending && (
+              <p
+                data-testid="imports-pending-hint"
+                className="cursor-text select-text text-[11px] leading-snug text-text-muted"
+              >
+                Waiting for imported files to finish extracting...
               </p>
             )}
             <button

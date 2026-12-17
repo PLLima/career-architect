@@ -1,22 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  extractLocalImagePathsFromText,
-  fileToDataUrl,
-  isImageFile,
-  isPdfFile,
-} from './fileEncoding';
+import { extractLocalImagePathsFromText, fileToDataUrl } from './fileEncoding';
 
 describe('fileEncoding utilities', () => {
-  it('detects image and PDF files by MIME type or extension', () => {
-    expect(isImageFile(new File(['x'], 'shot.bin', { type: 'image/png' }))).toBe(true);
-    expect(isImageFile(new File(['x'], 'shot.webp', { type: '' }))).toBe(true);
-    expect(isImageFile(new File(['x'], 'notes.txt', { type: 'text/plain' }))).toBe(false);
-
-    expect(isPdfFile(new File(['x'], 'doc.bin', { type: 'application/pdf' }))).toBe(true);
-    expect(isPdfFile(new File(['x'], 'brochure.PDF', { type: '' }))).toBe(true);
-    expect(isPdfFile(new File(['x'], 'notes.md', { type: 'text/markdown' }))).toBe(false);
-  });
-
   it('extracts valid local image paths and rejects prose or unsupported extensions', () => {
     expect(extractLocalImagePathsFromText('   \n# comment\n')).toEqual([]);
     expect(

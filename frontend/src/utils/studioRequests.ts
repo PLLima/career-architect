@@ -153,6 +153,12 @@ export function buildGenerateRequest(
   };
 }
 
+/** Append an imported block to the context, separated by a blank line. */
+export function appendContextBlock(existing: string, block: string): string {
+  const trimmed = existing.trim();
+  return trimmed ? `${trimmed}\n\n${block}` : block;
+}
+
 export function mergeExtractedContextIntoForm(
   prev: StudioFormState,
   extracted: ExtractedImageContext,
@@ -166,9 +172,7 @@ export function mergeExtractedContextIntoForm(
 
   return {
     ...prev,
-    jobDescription: prev.jobDescription.trim()
-      ? `${prev.jobDescription.trim()}\n\n${block}`
-      : block,
+    jobDescription: appendContextBlock(prev.jobDescription, block),
     role: prev.role.trim() ? prev.role : extracted.role,
     company: prev.company.trim() ? prev.company : extracted.company,
     country: prev.country.trim() ? prev.country : extracted.country,

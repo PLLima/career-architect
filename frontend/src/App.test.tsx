@@ -2526,9 +2526,9 @@ describe('App Studio Workspace', () => {
         content_type: 'recruiter_message',
       });
 
-    vi.spyOn(api, 'extractTextFromFile').mockRejectedValueOnce(
-      new Error('Corrupt PDF'),
-    );
+    vi.spyOn(api, 'extractTextFromFile')
+      .mockRejectedValueOnce(new Error('Corrupt PDF'))
+      .mockResolvedValueOnce({ filename: 'scan.pdf', text: '  ', char_count: 0 });
 
     render(<App api={api} initialView="studio" />);
 
@@ -2541,6 +2541,7 @@ describe('App Studio Workspace', () => {
     const retryImg = await screen.findByRole('button', {
       name: /Retry with Gemini Free Tier/i,
     });
+    expect(screen.getByTitle('offer.png — Failed')).toBeInTheDocument();
     await user.click(retryImg);
     await waitFor(() => {
       expect(extractImgSpy).toHaveBeenCalledTimes(2);
@@ -2549,6 +2550,10 @@ describe('App Studio Workspace', () => {
     expect(screen.getByLabelText(/Job Description & Context/i)).toHaveValue(
       '[Company Info]\nScreenshot JD body',
     );
+    // The out-of-queue retry updates the screenshot's chip as well.
+    expect(
+      await screen.findByTitle('offer.png — Added to context'),
+    ).toBeInTheDocument();
 
     // 2. Paste local image path -> paid cap fail -> Retry with Free Tier
     const jdArea = screen.getByLabelText(/Job Description & Context/i);
@@ -2572,6 +2577,12 @@ describe('App Studio Workspace', () => {
     const pdf = new File(['%PDF-1.4'], 'bad.pdf', { type: 'application/pdf' });
     fireEvent.change(fileInput, { target: { files: [pdf] } });
     await screen.findByText(/Corrupt PDF/i);
+
+    // 3b. A PDF without selectable text is reported instead of silently skipped
+    const scan = new File(['%PDF-1.4'], 'scan.pdf', { type: 'application/pdf' });
+    fireEvent.change(fileInput, { target: { files: [scan] } });
+    await screen.findByText(/No text could be extracted from 'scan.pdf'/i);
+    expect(screen.getByTitle('scan.pdf — Failed')).toBeInTheDocument();
 
     // 4. Offline health check branch
     vi.spyOn(api, 'fetchHealth').mockRejectedValueOnce(new Error('Backend down'));

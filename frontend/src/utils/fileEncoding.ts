@@ -1,20 +1,5 @@
 const IMAGE_EXTENSION_RE = /\.(png|jpe?g|webp)$/i;
-const PDF_EXTENSION_RE = /\.pdf$/i;
 const LOCAL_PATH_PREFIX_RE = /^(?:file:\/\/|\/|~\/|[A-Za-z]:[\\/])/;
-
-export function isImageFile(file: File): boolean {
-  if (file.type.startsWith('image/')) {
-    return true;
-  }
-  return IMAGE_EXTENSION_RE.test(file.name);
-}
-
-export function isPdfFile(file: File): boolean {
-  if (file.type.toLowerCase() === 'application/pdf') {
-    return true;
-  }
-  return PDF_EXTENSION_RE.test(file.name);
-}
 
 export function extractLocalImagePathsFromText(rawText: string): string[] {
   const lines = rawText

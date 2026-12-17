@@ -64,4 +64,20 @@ describe('AttachmentChips', () => {
     expect(screen.getByTestId('attachment-chip-y')).toHaveTextContent('Added');
     expect(screen.getByTestId('attachment-chip-z')).toHaveAttribute('title', 'IMG — IMAGE');
   });
+
+  it('hides the remove button of items marked as not removable', () => {
+    render(
+      <AttachmentChips
+        items={[
+          { id: 'p', name: 'busy.pdf', category: 'pdf', status: 'processing', removable: false },
+          { id: 'q', name: 'busy.png', category: 'image', status: 'processing', removable: false },
+          { id: 'r', name: 'next.png', category: 'image', status: 'queued' },
+        ]}
+        label="Attachments"
+        onRemove={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /busy/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove next.png' })).toBeInTheDocument();
+  });
 });

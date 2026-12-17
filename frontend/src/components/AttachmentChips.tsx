@@ -26,6 +26,8 @@ export interface AttachmentChipItem {
   previewUrl?: string;
   /** Error message (status `error`) or result summary (status `done`). */
   detail?: string;
+  /** Hide the remove button (e.g. while a request for it is in flight). */
+  removable?: boolean;
 }
 
 interface AttachmentChipsProps {
@@ -164,7 +166,7 @@ export function AttachmentChips({
                   <span className="truncate">{failed ? 'Failed' : status}</span>
                 </span>
               )}
-              <RemoveButton item={item} onRemove={onRemove} />
+              {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
             </li>
           );
         }
@@ -204,7 +206,7 @@ export function AttachmentChips({
                 <span className="truncate">{status}</span>
               </span>
             </span>
-            <RemoveButton item={item} onRemove={onRemove} />
+            {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
           </li>
         );
       })}

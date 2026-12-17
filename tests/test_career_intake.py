@@ -353,7 +353,10 @@ class TestCareerIntakeLogic(unittest.TestCase):
             target_sections=["projects"],
         )
         self.assertIn("STAR method", prompt)
+        self.assertIn("REQUIRED for projects:", prompt)
         self.assertIn("Situation/Task", prompt)
+        self.assertNotIn("OPTIONAL for", prompt)
+        self.assertNotIn("NOT used for", prompt)
         self.assertIn("NEVER estimate or round up numbers", prompt)
         self.assertIn('"star_gaps"', prompt)
         self.assertIn(f"at most {MAX_STAR_GAPS} questions", prompt)
@@ -420,6 +423,34 @@ class TestCareerIntakeLogic(unittest.TestCase):
             )
         )
         self.assertEqual(odd.star_gaps, [])
+
+    def test_star_applies_only_to_the_sections_that_use_it(self) -> None:
+        """STAR is required for records with bullets, optional for achievements, else off."""
+        everything = build_intake_prompt(context_text="Notes.", existing_skills=[])
+        self.assertIn(
+            "REQUIRED for projects, experiences, education, volunteering:", everything
+        )
+        self.assertIn("OPTIONAL for achievements:", everything)
+        self.assertIn("NOT used for languages, interests, focusAreas:", everything)
+        plain = build_intake_prompt(
+            context_text="I speak Italian.", existing_skills=[], target_sections=["languages"]
+        )
+        self.assertNotIn("REQUIRED for", plain)
+        self.assertIn("NOT used for languages:", plain)
+
+        raw = json.dumps(
+            {
+                "entries": [
+                    {"section": "volunteering", "item": {}, "star_gaps": ["How many?"]},
+                    {"section": "achievements", "item": {}, "star_gaps": ["Out of how many?"]},
+                    {"section": "focusAreas", "item": {}, "star_gaps": ["Why?"]},
+                ]
+            }
+        )
+        gaps = [
+            draft.star_gaps for draft in parse_and_normalize_intake_draft(raw, existing_skills=[])
+        ]
+        self.assertEqual(gaps, [["How many?"], ["Out of how many?"], []])
 
     def test_parse_drafts_several_entries_and_shares_skill_suggestions(self) -> None:
         """An award-winning project drafts a project and an achievement."""
@@ -623,7 +654,8 @@ class TestIntakeApiRoutes(unittest.TestCase):
         [draft_data] = draft_resp.json()["drafts"]
         self.assertEqual(draft_data["section"], "interests")
         self.assertEqual(draft_data["item"]["title"]["pt-br"], "Xadrez")
-        self.assertEqual(draft_data["star_gaps"], ["How long have you been playing?"])
+        # Interests don't follow STAR, so their follow-up questions are dropped.
+        self.assertEqual(draft_data["star_gaps"], [])
 
         commit_resp = client.post(
             "/api/intake/commit",

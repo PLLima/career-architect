@@ -41,6 +41,12 @@ MAX_COMBINED_CONTEXT_CHARS = 18_000
 MAX_STAR_GAPS = 4
 # Most entries one intake request may draft.
 MAX_INTAKE_DRAFTS = 4
+# STAR (Situation/Task, Action, Result) is required for the record sections with
+# bullets, optional for achievements, and not used for the others.
+STAR_REQUIRED_SECTIONS: frozenset[str] = frozenset(
+    {"projects", "experiences", "education", "volunteering"}
+)
+STAR_OPTIONAL_SECTIONS: frozenset[str] = frozenset({"achievements"})
 # Sections the intake drafts entries for (skills come in as suggestions).
 INTAKE_SECTIONS: tuple[ProfileSectionName, ...] = (
     "projects",
@@ -383,6 +389,50 @@ def _schema_block(target_sections: Sequence[ProfileSectionName]) -> str:
     )
 
 
+def _star_rules(sections: Sequence[ProfileSectionName]) -> str:
+    """Rules 6-7: STAR where it applies to the sections in play, plain text elsewhere."""
+    required = [sec for sec in sections if sec in STAR_REQUIRED_SECTIONS]
+    optional = [sec for sec in sections if sec in STAR_OPTIONAL_SECTIONS]
+    plain = [
+        sec
+        for sec in sections
+        if sec not in STAR_REQUIRED_SECTIONS and sec not in STAR_OPTIONAL_SECTIONS
+    ]
+    rules = ["6. STAR method (Situation/Task, Action, Result), only where it applies:\n"]
+    if required:
+        rules.append(
+            f"   - REQUIRED for {', '.join(required)}: every `detailedDescription` and "
+            "`highlights` bullet (2-5 bullets, one achievement each, at most ~30 words, no "
+            "first-person pronoun) follows STAR:\n"
+            "     - Situation/Task: a short clause with the context, problem, or goal.\n"
+            "     - Action: open with a strong past-tense verb and name the concrete methods "
+            "and *technologies* the candidate used.\n"
+            "     - Result: end with the measurable outcome from the input (%, time or cost "
+            "saved, throughput, scale, users, ranking, grade) in *bold*.\n"
+            "     `briefDescription` is ONE sentence: what was built or done, the key "
+            "technologies, and the headline result.\n"
+        )
+    if optional:
+        rules.append(
+            f"   - OPTIONAL for {', '.join(optional)}: when the input gives a result or "
+            "ranking (e.g. *2nd of 40 teams*), state it; otherwise keep the facts plain.\n"
+        )
+    if plain:
+        rules.append(
+            f"   - NOT used for {', '.join(plain)}: write short, plain descriptions without "
+            "metrics or results framing, and never ask follow-up questions for them.\n"
+        )
+    rules.append(
+        "7. Results MUST come from the input; NEVER estimate or round up numbers. When a "
+        "STAR bullet or result has no measurable outcome, state the strongest factual "
+        "outcome instead and add a short English question to that entry's `star_gaps` "
+        "asking for the missing detail (e.g. 'How much faster was the new pipeline than the "
+        f"old one?'). Ask at most {MAX_STAR_GAPS} questions per entry; use [] when it is "
+        "complete or STAR does not apply.\n"
+    )
+    return "".join(rules)
+
+
 def build_intake_prompt(
     *,
     context_text: str,
@@ -422,20 +472,7 @@ def build_intake_prompt(
         "5. For experiences/projects, reuse existing skill _ids from the catalog below inside "
         "`matched_skill_ids` and `item.techStackRefs`. Put genuinely new skills NOT in the "
         "catalog inside `suggested_new_skills`.\n"
-        "6. STAR method for every `detailedDescription` and `highlights` bullet (2-5 bullets, "
-        "one achievement each, at most ~30 words, no first-person pronoun):\n"
-        "   - Situation/Task: a short clause with the context, problem, or goal.\n"
-        "   - Action: open with a strong past-tense verb and name the concrete methods and "
-        "*technologies* the candidate used.\n"
-        "   - Result: end with the measurable outcome from the input (%, time or cost saved, "
-        "throughput, scale, users, ranking, grade) in *bold*.\n"
-        "   `briefDescription` is ONE sentence: what was built or done, the key technologies, "
-        "and the headline result.\n"
-        "7. Results MUST come from the input; NEVER estimate or round up numbers. When a bullet "
-        "has no measurable result, state the strongest factual outcome instead and add a short "
-        "English question to `star_gaps` asking for the missing detail (e.g. 'How much faster "
-        "was the new pipeline than the old one?'). Ask at most "
-        f"{MAX_STAR_GAPS} questions; use [] when every bullet is complete.\n"
+        f"{_star_rules(target_sections or INTAKE_SECTIONS)}"
         f"{image_note}\n"
         f"{schema_block}\n\n"
         f"EXISTING SKILLS CATALOG:\n{skills_catalog}\n\n"
@@ -645,7 +682,11 @@ def parse_and_normalize_intake_draft(
                 matched_skill_ids=matched_ids,
                 suggested_new_skills=_normalize_suggested_skills(suggestions, existing_skills),
                 rationale=rationale or f"Drafted {section} entry from supplied career notes.",
-                star_gaps=_normalize_star_gaps(entry.get("star_gaps")),
+                star_gaps=(
+                    _normalize_star_gaps(entry.get("star_gaps"))
+                    if section in STAR_REQUIRED_SECTIONS or section in STAR_OPTIONAL_SECTIONS
+                    else []
+                ),
             )
         )
     return drafts

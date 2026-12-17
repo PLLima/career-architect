@@ -318,6 +318,13 @@ export interface IntakeEntryDraft {
   rationale: string;
   /** STAR follow-up questions about missing details (usually measurable results). */
   star_gaps?: string[];
+  /**
+   * "update"/"delete" change the stored entry `item_id` (labelled `item_label`);
+   * an update's `item` is that entry with the requested changes. Default "create".
+   */
+  action?: 'create' | 'update' | 'delete';
+  item_id?: string | null;
+  item_label?: string;
 }
 
 export interface IntakeDraftResponse {

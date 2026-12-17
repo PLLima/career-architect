@@ -10,7 +10,6 @@ import copy
 import io
 import json
 import unittest
-from collections.abc import Sequence
 from typing import Any, cast
 from unittest.mock import patch
 
@@ -18,7 +17,6 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from src.agents.base import BaseAgent
 from src.api.app import create_app
 from src.api.service import DocumentStudioService
 from src.db.professional_crud import ProfessionalRepository
@@ -33,7 +31,7 @@ from src.utils.career_intake import (
     parse_and_normalize_intake_draft,
 )
 from src.utils.jd_image_extractor import ExtractedJobPosting
-from tests.shared_fixtures import python_skill
+from tests.shared_fixtures import StubAgent, python_skill
 
 
 def _only(drafts: list[IntakeEntryDraft]) -> IntakeEntryDraft:
@@ -139,34 +137,6 @@ class _FakeDbClient:
         return self.db.professionals.find_one({})
 
 
-class _StubAgent(BaseAgent):
-    def __init__(self, response: str) -> None:
-        self.response = response
-        self.calls: list[dict[str, Any]] = []
-
-    def generate(
-        self,
-        prompt: str,
-        model_name: str,
-        *,
-        think: bool | None = None,
-        thinking_level: str | None = None,
-        keep_alive: float | str | None = None,
-        images: Sequence[str | bytes] | None = None,
-    ) -> str:
-        self.calls.append(
-            {
-                "prompt": prompt,
-                "model_name": model_name,
-                "think": think,
-                "thinking_level": thinking_level,
-                "keep_alive": keep_alive,
-                "images": images,
-            }
-        )
-        return self.response
-
-
 class TestCareerIntakeLogic(unittest.TestCase):
     """Tests for multimodal drafting, normalization, PII shielding, and MongoDB commit."""
 
@@ -219,7 +189,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
                 "rationale": "Detected technical project with verified Rust speedup.",
             }
         )
-        agent = _StubAgent(f"<think>internal</think>\n```json\n{canned}\n```")
+        agent = StubAgent(f"<think>internal</think>\n```json\n{canned}\n```")
         txt_b64 = base64.b64encode(b"Benchmarks: 45% speedup").decode("ascii")
 
         result = draft_career_intake(
@@ -269,7 +239,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
                 "rationale": "Certificate OCR detected hackathon award.",
             }
         )
-        agent = _StubAgent(canned)
+        agent = StubAgent(canned)
         with patch(
             "src.utils.career_intake.extract_text_with_tesseract",
             return_value=ExtractedJobPosting(job_description="Airbus Top 10 Finalist 2026"),
@@ -527,8 +497,9 @@ class TestCareerIntakeLogic(unittest.TestCase):
         drafts = parse_and_normalize_intake_draft(
             raw, existing_skills=[], target_sections=["projects", "achievements"]
         )
-        self.assertEqual([d.section for d in drafts], ["projects", "achievements"])
-        self.assertEqual(drafts[1].item["event"]["en"], "Paris Hackathon")
+        # Drafts keep the assistant's order.
+        self.assertEqual([d.section for d in drafts], ["achievements", "projects"])
+        self.assertEqual(drafts[0].item["event"]["en"], "Paris Hackathon")
 
     def test_prompt_drafts_each_target_section_or_lets_the_assistant_choose(self) -> None:
         """Fixed targets get one entry each; auto-detect may split one record."""
@@ -644,7 +615,7 @@ class TestIntakeApiRoutes(unittest.TestCase):
         )
         with patch(
             "src.utils.career_intake.AgentFactory.create_agent",
-            return_value=_StubAgent(canned),
+            return_value=StubAgent(canned),
         ):
             draft_resp = client.post(
                 "/api/intake/draft",
@@ -695,7 +666,7 @@ class TestIntakeApiRoutes(unittest.TestCase):
         def _raise_429(*_args: Any, **_kwargs: Any) -> Any:
             raise _RateLimitError("RESOURCE_EXHAUSTED")
 
-        stub = _StubAgent('{"entries": [{"section": "projects", "item": {"name": {"en": "X"}}}]}')
+        stub = StubAgent('{"entries": [{"section": "projects", "item": {"name": {"en": "X"}}}]}')
         with patch("src.utils.career_intake.AgentFactory.create_agent", return_value=stub):
             resp_targets = client.post(
                 "/api/intake/draft",

@@ -2,6 +2,7 @@ import { Database, Loader2, MessageSquarePlus, Paperclip, Send } from 'lucide-re
 import { type ClipboardEvent, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
+  EmbeddedItemDeleteResponse,
   IntakeCommitResponse,
   IntakeEntryDraft,
   ProfessionalProfile,
@@ -29,6 +30,7 @@ import {
 } from '../database/baselineImpact';
 import { ReferenceLocaleContext } from '../database/referenceLocaleContext';
 import type { DatabaseNavKey } from '../database/sectionMeta';
+import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { IntakeSavedBanner, type SavedIntakeChange } from './IntakeSavedBanner';
 
@@ -305,23 +307,42 @@ export function MultimodalIntakeView({
     }
   };
 
-  const handleCommitted = (key: number, res: IntakeCommitResponse) => {
-    onProfileSynced(res.profile, res.counts);
-    const updated = Boolean(res.updated);
+  const recordChange = (
+    key: number,
+    change: Omit<SavedIntakeChange, 'rebuild'>,
+    item: Record<string, unknown>,
+  ) => {
     setSavedChanges((prev) => [
       ...prev,
-      {
-        section: res.section,
-        updated,
-        createdSkillsCount: res.created_skill_ids.length,
-        rebuild: evaluateSectionBaselineImpact(
-          res.section,
-          res.item,
-          updated ? 'updated' : 'added',
-        ),
-      },
+      { ...change, rebuild: evaluateSectionBaselineImpact(change.section, item, change.action) },
     ]);
     removeDraft(key, true);
+  };
+
+  const handleCommitted = (key: number, res: IntakeCommitResponse) => {
+    onProfileSynced(res.profile, res.counts);
+    recordChange(
+      key,
+      {
+        section: res.section,
+        action: res.updated ? 'updated' : 'added',
+        createdSkillsCount: res.created_skill_ids.length,
+      },
+      res.item,
+    );
+  };
+
+  const handleDeleted = (
+    key: number,
+    draft: IntakeEntryDraft,
+    res: EmbeddedItemDeleteResponse,
+  ) => {
+    onProfileSynced(res.profile, res.counts);
+    recordChange(
+      key,
+      { section: res.section, action: 'removed', createdSkillsCount: 0 },
+      draft.item,
+    );
   };
 
   const referenceLocale = resolveProfileLocale(profile?.metadata?.defaultLanguage);
@@ -516,21 +537,34 @@ export function MultimodalIntakeView({
                   each one on its own.
                 </p>
               )}
-              {draftRound.drafts.map(({ key, draft }, index) => (
-                <IntakeDraftCard
-                  key={`${draftRound.id}-${key}`}
-                  api={api}
-                  profile={profile}
-                  draft={draft}
-                  providerUsed={draftRound.providerUsed}
-                  modelUsed={draftRound.modelUsed}
-                  positionLabel={draftCount > 1 ? `${index + 1} of ${draftCount}` : undefined}
-                  onCommitted={(res) => handleCommitted(key, res)}
-                  onDiscard={() => removeDraft(key, false)}
-                  onAnswerStarGaps={handleAnswerStarGaps}
-                  onOpenDatabase={onOpenDatabase}
-                />
-              ))}
+              {draftRound.drafts.map(({ key, draft }, index) => {
+                const positionLabel =
+                  draftCount > 1 ? `${index + 1} of ${draftCount}` : undefined;
+                return draft.action === 'delete' ? (
+                  <IntakeDeleteCard
+                    key={`${draftRound.id}-${key}`}
+                    api={api}
+                    draft={draft}
+                    positionLabel={positionLabel}
+                    onDeleted={(res) => handleDeleted(key, draft, res)}
+                    onDiscard={() => removeDraft(key, false)}
+                  />
+                ) : (
+                  <IntakeDraftCard
+                    key={`${draftRound.id}-${key}`}
+                    api={api}
+                    profile={profile}
+                    draft={draft}
+                    providerUsed={draftRound.providerUsed}
+                    modelUsed={draftRound.modelUsed}
+                    positionLabel={positionLabel}
+                    onCommitted={(res) => handleCommitted(key, res)}
+                    onDiscard={() => removeDraft(key, false)}
+                    onAnswerStarGaps={handleAnswerStarGaps}
+                    onOpenDatabase={onOpenDatabase}
+                  />
+                );
+              })}
             </div>
           )}
         </div>

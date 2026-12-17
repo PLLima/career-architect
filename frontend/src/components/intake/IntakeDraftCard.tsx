@@ -88,11 +88,24 @@ export function IntakeDraftCard({
   const [slotConflict, setSlotConflict] = useState<WebsiteSlotConflict | null>(null);
   // Stored entries resembling the draft, awaiting the user's choice.
   const [duplicateMatches, setDuplicateMatches] = useState<SimilarEntry[] | null>(null);
-  // The stored entry this draft will update (merged into it) instead of adding.
+  // The stored entry this draft updates: one the notes asked to change, or a
+  // similar one the user chose (with the draft merged in, which can be undone).
   const [updateTarget, setUpdateTarget] = useState<{
     match: SimilarEntry;
-    draftBeforeMerge: Record<string, unknown>;
-  } | null>(null);
+    draftBeforeMerge: Record<string, unknown> | null;
+  } | null>(() =>
+    draft.action === 'update' && draft.item_id
+      ? {
+          match: {
+            item_id: draft.item_id,
+            label: draft.item_label || draft.item_id,
+            score: 1,
+            identical: false,
+          },
+          draftBeforeMerge: null,
+        }
+      : null,
+  );
 
   const skillById = useMemo(() => {
     const map = new Map<string, { name: string; isSoft: boolean }>();
@@ -207,6 +220,11 @@ export function IntakeDraftCard({
               >
                 {getSectionLabel(draft.section)}
               </span>
+              {draft.action === 'update' && (
+                <span className="cursor-text select-text rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">
+                  Update
+                </span>
+              )}
               {positionLabel && (
                 <span className="cursor-text select-text text-[11px] font-medium text-text-muted">
                   {positionLabel}
@@ -413,21 +431,27 @@ export function IntakeDraftCard({
             <p className="flex min-w-0 items-center gap-2 text-text-primary">
               <CopyCheck className="h-3.5 w-3.5 shrink-0 text-accent" />
               <span className="cursor-text select-text">
-                Updating <strong>“{updateTarget.match.label}”</strong>: the draft was
-                merged into it, so review the fields before saving.
+                Updating <strong>“{updateTarget.match.label}”</strong>
+                {updateTarget.draftBeforeMerge
+                  ? ': the draft was merged into it, so review the fields before saving.'
+                  : ' as your notes asked: review the changes before saving.'}
               </span>
             </p>
-            <button
-              type="button"
-              disabled={committing}
-              onClick={() => {
-                updateDraftItem(updateTarget.draftBeforeMerge);
-                setUpdateTarget(null);
-              }}
-              className="cursor-pointer rounded-md px-2 py-1 font-medium text-accent hover:bg-accent/15 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Save as a new entry instead
-            </button>
+            {updateTarget.draftBeforeMerge && (
+              <button
+                type="button"
+                disabled={committing}
+                onClick={() => {
+                  if (updateTarget.draftBeforeMerge) {
+                    updateDraftItem(updateTarget.draftBeforeMerge);
+                  }
+                  setUpdateTarget(null);
+                }}
+                className="cursor-pointer rounded-md px-2 py-1 font-medium text-accent hover:bg-accent/15 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Save as a new entry instead
+              </button>
+            )}
           </div>
         )}
 

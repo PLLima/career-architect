@@ -53,7 +53,7 @@ class SimilarEntry:
     identical: bool
 
 
-def _fold(text: str) -> str:
+def fold_text(text: str) -> str:
     """Lowercase, strip accents and collapse punctuation/whitespace."""
     decomposed = unicodedata.normalize("NFKD", text)
     no_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
@@ -67,7 +67,13 @@ def _localized_values(value: Any) -> list[str]:
         values = [value]
     else:
         values = []
-    return [folded for folded in (_fold(v) for v in values) if folded]
+    return [folded for folded in (fold_text(v) for v in values) if folded]
+
+
+def identity_texts(section: str, item: Mapping[str, Any]) -> list[str]:
+    """The entry's identifying values (e.g. a project's name), folded, in every language."""
+    fields, _ = SECTION_IDENTITY.get(section, ((), None))
+    return [text for field in fields for text in _localized_values(item.get(field))]
 
 
 def _field_similarity(new_value: Any, stored_value: Any) -> float | None:

@@ -7,9 +7,12 @@ prevents pylint `R0801 duplicate-code` violations from copy-pasted test data.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import httpx
+
+from src.agents.base import BaseAgent
 
 
 def paris_trilingual_location() -> dict[str, str]:
@@ -54,3 +57,33 @@ def cloudinary_folder_response(resources: list[Any]) -> httpx.Response:
     `resources` is typed loosely so tests can inject malformed entries.
     """
     return httpx.Response(200, json={"resources": resources})
+
+
+class StubAgent(BaseAgent):
+    """An LLM agent that records each call and answers with a fixed response."""
+
+    def __init__(self, response: str) -> None:
+        self.response = response
+        self.calls: list[dict[str, Any]] = []
+
+    def generate(
+        self,
+        prompt: str,
+        model_name: str,
+        *,
+        think: bool | None = None,
+        thinking_level: str | None = None,
+        keep_alive: float | str | None = None,
+        images: Sequence[str | bytes] | None = None,
+    ) -> str:
+        self.calls.append(
+            {
+                "prompt": prompt,
+                "model_name": model_name,
+                "think": think,
+                "thinking_level": thinking_level,
+                "keep_alive": keep_alive,
+                "images": images,
+            }
+        )
+        return self.response

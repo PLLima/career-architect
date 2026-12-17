@@ -36,7 +36,7 @@ const GENERALIST_SECTIONS = new Set<ProfileSectionName>([
 export function evaluateSectionBaselineImpact(
   section: ProfileSectionName,
   payload: Record<string, unknown>,
-  action: 'added' | 'updated',
+  action: 'added' | 'updated' | 'removed',
 ): BaselineRebuildRecommendation | null {
   if (section === 'focusAreas') {
     return null;

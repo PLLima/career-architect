@@ -7,14 +7,25 @@ import {
 } from '../database/baselineImpact';
 import { type DatabaseNavKey, getSectionLabel } from '../database/sectionMeta';
 
-/** One entry saved from the Career Intake's current round of drafts. */
+/** One change saved from the Career Intake's current round of drafts. */
 export interface SavedIntakeChange {
   section: ProfileSectionName;
-  /** An existing entry was updated instead of a new one added. */
-  updated: boolean;
+  action: 'added' | 'updated' | 'removed';
   createdSkillsCount: number;
   rebuild: BaselineRebuildRecommendation | null;
 }
+
+const SINGLE_CHANGE_TEXT: Record<SavedIntakeChange['action'], string> = {
+  added: 'Saved a new entry to',
+  updated: 'Updated an entry in',
+  removed: 'Deleted an entry from',
+};
+
+const LIST_CHANGE_TEXT: Record<SavedIntakeChange['action'], string> = {
+  added: 'New entry in',
+  updated: 'Updated an entry in',
+  removed: 'Deleted an entry from',
+};
 
 interface IntakeSavedBannerProps {
   changes: readonly SavedIntakeChange[];
@@ -53,7 +64,7 @@ export function IntakeSavedBanner({
           <div className="cursor-text select-text space-y-1">
             {changes.length === 1 ? (
               <p className="font-semibold text-emerald-900 dark:text-emerald-200">
-                {last.updated ? 'Updated an entry in' : 'Saved a new entry to'}{' '}
+                {SINGLE_CHANGE_TEXT[last.action]}{' '}
                 <strong>{getSectionLabel(last.section)}</strong> in your Career Database
                 {linkedSkillsText(last.createdSkillsCount)}.
               </p>
@@ -65,7 +76,7 @@ export function IntakeSavedBanner({
                 <ul className="list-disc space-y-0.5 pl-4 text-emerald-900 dark:text-emerald-200">
                   {changes.map((change, index) => (
                     <li key={index}>
-                      {change.updated ? 'Updated an entry in' : 'New entry in'}{' '}
+                      {LIST_CHANGE_TEXT[change.action]}{' '}
                       <strong>{getSectionLabel(change.section)}</strong>
                       {linkedSkillsText(change.createdSkillsCount)}
                     </li>

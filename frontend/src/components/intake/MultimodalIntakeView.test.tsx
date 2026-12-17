@@ -169,7 +169,9 @@ async function draftWithNotes(notes = 'Won Paris hackathon.') {
   });
   fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
   await waitFor(() =>
-    expect(screen.getAllByTestId('intake-draft-review').length).toBeGreaterThan(0),
+    expect(
+      screen.getAllByTestId(/^intake-(draft|delete)-review$/).length,
+    ).toBeGreaterThan(0),
   );
 }
 
@@ -1103,5 +1105,123 @@ describe('MultimodalIntakeView', () => {
     }
     expect(screen.queryByTestId('intake-draft-review')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('Another idea.');
+  });
+
+  it('updates or deletes stored entries when the notes ask for it', async () => {
+    const chess = {
+      _id: 'int-1',
+      title: { en: 'Chess' },
+      description: { en: 'Blitz.' },
+      metadata: { showOnWebsite: true, displayOrder: 1 },
+    };
+    const update: IntakeEntryDraft = {
+      section: 'interests',
+      action: 'update',
+      item_id: 'int-1',
+      item_label: 'Chess',
+      item: { ...chess, description: { en: 'Rapid and blitz.' } },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'You play rapid chess too.',
+    };
+    const removal: IntakeEntryDraft = {
+      section: 'experiences',
+      action: 'delete',
+      item_id: 'exp-1',
+      item_label: 'Intern · Acme',
+      item: {
+        _id: 'exp-1',
+        title: { en: 'Intern' },
+        company: { en: 'Acme' },
+        timeline: { startDate: '2024-01', endDate: '2024-06' },
+      },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'You asked to remove the Acme internship.',
+    };
+    const findSimilarEntries = vi.fn();
+    const commitCareerIntake = vi.fn().mockImplementation(async (req) => ({
+      section: req.section,
+      item_id: req.item_id,
+      item: req.item,
+      created_skill_ids: [],
+      profile: BASE_PROFILE,
+      counts: BASE_COUNTS,
+      updated: true,
+    }));
+    const deleteProfileSectionItem = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Item not found'))
+      .mockResolvedValue({
+        section: 'experiences',
+        item_id: 'exp-1',
+        deleted: true,
+        cleaned_skill_refs: 0,
+        profile: BASE_PROFILE,
+        counts: BASE_COUNTS,
+      });
+    renderIntake({
+      draftCareerIntake: vi
+        .fn()
+        .mockResolvedValueOnce({ ...draftResponse(update, [removal]) })
+        .mockResolvedValueOnce(draftResponse(removal)),
+      findSimilarEntries,
+      commitCareerIntake,
+      deleteProfileSectionItem,
+    });
+
+    await draftWithNotes('I play rapid chess too. Remove the Acme internship.');
+    const updateCard = screen.getByTestId('intake-draft-review');
+    expect(updateCard).toHaveTextContent('Update');
+    expect(within(updateCard).getByTestId('intake-update-target')).toHaveTextContent(
+      'Updating “Chess” as your notes asked: review the changes before saving.',
+    );
+    expect(
+      within(updateCard).queryByRole('button', { name: 'Save as a new entry instead' }),
+    ).not.toBeInTheDocument();
+    const deleteCard = screen.getByTestId('intake-delete-review');
+    expect(deleteCard).toHaveTextContent('Remove “Intern · Acme” from Experiences?');
+    expect(deleteCard).toHaveTextContent('Acme');
+    expect(deleteCard).toHaveTextContent('You asked to remove the Acme internship.');
+    expect(deleteCard).toHaveTextContent('2 of 2');
+
+    // The update goes to the stored entry without a duplicate check.
+    fireEvent.click(
+      within(updateCard).getByRole('button', { name: /Update in Career Database/i }),
+    );
+    await waitFor(() => expect(commitCareerIntake).toHaveBeenCalledTimes(1));
+    expect(findSimilarEntries).not.toHaveBeenCalled();
+    expect(commitCareerIntake.mock.calls[0][0]).toMatchObject({
+      section: 'interests',
+      item_id: 'int-1',
+      item: { description: { en: 'Rapid and blitz.' } },
+    });
+
+    // A failed delete keeps the card; confirming again removes the entry.
+    const deleteButton = within(deleteCard).getByRole('button', {
+      name: /Delete from Career Database/i,
+    });
+    fireEvent.click(deleteButton);
+    expect(await within(deleteCard).findByRole('alert')).toHaveTextContent('Item not found');
+    fireEvent.click(deleteButton);
+    await waitFor(() => expect(deleteProfileSectionItem).toHaveBeenCalledTimes(2));
+    expect(deleteProfileSectionItem).toHaveBeenLastCalledWith('experiences', 'exp-1');
+    const banner = await screen.findByTestId('intake-commit-banner');
+    expect(within(banner).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Updated an entry in Interests',
+      'Deleted an entry from Experiences',
+    ]);
+    expect(screen.queryByTestId('intake-delete-review')).not.toBeInTheDocument();
+
+    // "Keep it" closes a delete without removing anything.
+    await draftWithNotes('Remove the Acme internship.');
+    expect(screen.getByTestId('intake-delete-review')).toHaveTextContent(
+      'Remove “Intern · Acme” from Experiences?',
+    );
+    expect(screen.getByTestId('intake-delete-review')).not.toHaveTextContent('1 of 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByTestId('intake-delete-review')).not.toBeInTheDocument();
+    expect(deleteProfileSectionItem).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('Remove the Acme internship.');
   });
 });

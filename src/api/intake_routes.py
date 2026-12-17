@@ -4,7 +4,7 @@ FastAPI routes for the Multimodal Chat-Based Career Intake assistant.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -48,6 +48,11 @@ class IntakeEntryDraftModel(BaseModel):
     # STAR follow-up questions (e.g. a missing measurable result) the user can
     # answer in their notes before drafting again.
     star_gaps: list[str] = Field(default_factory=list)
+    # "update"/"delete" change the stored entry `item_id` (labelled `item_label`);
+    # an update's `item` is that entry with the requested changes.
+    action: Literal["create", "update", "delete"] = "create"
+    item_id: str | None = None
+    item_label: str = ""
 
 
 class IntakeDraftResponse(BaseModel):
@@ -122,6 +127,9 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
                     suggested_new_skills=entry.suggested_new_skills,
                     rationale=entry.rationale,
                     star_gaps=entry.star_gaps,
+                    action=entry.action,
+                    item_id=entry.item_id,
+                    item_label=entry.item_label,
                 )
                 for entry in draft.entries
             ],

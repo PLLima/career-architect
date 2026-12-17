@@ -4,10 +4,12 @@ import type { StudioApiClient } from '../../api/client';
 import type {
   EmbeddedItemDeleteResponse,
   IntakeCommitResponse,
+  IntakeDraft,
   IntakeEntryDraft,
+  IntakeTarget,
   ProfessionalProfile,
+  ProfessionalProfileResponse,
   ProfileSectionCounts,
-  ProfileSectionName,
 } from '../../api/profileTypes';
 import type { GeminiTier, HealthResponse, LLMProvider } from '../../api/types';
 import { fileToDataUrl } from '../../utils/fileEncoding';
@@ -25,17 +27,19 @@ import { useFileDropTarget } from '../../hooks/useFileDropTarget';
 import { submitShortcutLabel, useTextHistory } from '../../hooks/useTextHistory';
 import { toAttachmentChip, useAttachmentList } from '../../hooks/useAttachmentList';
 import {
+  type BaselineRebuildRecommendation,
   type BaselineRebuildStrategy,
   evaluateSectionBaselineImpact,
 } from '../database/baselineImpact';
 import { ReferenceLocaleContext } from '../database/referenceLocaleContext';
 import type { DatabaseNavKey } from '../database/sectionMeta';
+import { IntakeCoreCard } from './IntakeCoreCard';
 import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { IntakeSavedBanner, type SavedIntakeChange } from './IntakeSavedBanner';
 
 const INTAKE_SECTIONS: ReadonlyArray<{
-  value: ProfileSectionName;
+  value: IntakeTarget;
   label: string;
 }> = [
   { value: 'projects', label: 'Projects' },
@@ -46,6 +50,7 @@ const INTAKE_SECTIONS: ReadonlyArray<{
   { value: 'languages', label: 'Languages' },
   { value: 'interests', label: 'Interests' },
   { value: 'focusAreas', label: 'Focus Areas' },
+  { value: 'profileCore', label: 'Tagline & About' },
 ];
 
 /** Mirrors the sidecar's per-draft limits (`MAX_IMAGES_PER_REQUEST`, `MAX_INTAKE_FILES`). */
@@ -57,7 +62,7 @@ interface DraftRound {
   id: number;
   providerUsed: string;
   modelUsed: string;
-  drafts: { key: number; draft: IntakeEntryDraft }[];
+  drafts: { key: number; draft: IntakeDraft }[];
 }
 
 const targetPillClass = (active: boolean) =>
@@ -93,7 +98,7 @@ export function MultimodalIntakeView({
 }: MultimodalIntakeViewProps) {
   const [notes, setNotes] = useState('');
   // Draft one entry for each chosen section; none lets the assistant choose.
-  const [targetSections, setTargetSections] = useState<ProfileSectionName[]>([]);
+  const [targetSections, setTargetSections] = useState<IntakeTarget[]>([]);
   const attachmentList = useAttachmentList({
     maxImages: MAX_INTAKE_IMAGES,
     maxDocuments: MAX_INTAKE_DOCUMENTS,
@@ -118,7 +123,7 @@ export function MultimodalIntakeView({
     setDraftRoundState(next);
   };
 
-  const toggleTargetSection = (section: ProfileSectionName) => {
+  const toggleTargetSection = (section: IntakeTarget) => {
     setTargetSections((prev) =>
       prev.includes(section)
         ? prev.filter((value) => value !== section)
@@ -307,29 +312,20 @@ export function MultimodalIntakeView({
     }
   };
 
-  const recordChange = (
-    key: number,
-    change: Omit<SavedIntakeChange, 'rebuild'>,
-    item: Record<string, unknown>,
-  ) => {
-    setSavedChanges((prev) => [
-      ...prev,
-      { ...change, rebuild: evaluateSectionBaselineImpact(change.section, item, change.action) },
-    ]);
+  const recordChange = (key: number, change: SavedIntakeChange) => {
+    setSavedChanges((prev) => [...prev, change]);
     removeDraft(key, true);
   };
 
   const handleCommitted = (key: number, res: IntakeCommitResponse) => {
     onProfileSynced(res.profile, res.counts);
-    recordChange(
-      key,
-      {
-        section: res.section,
-        action: res.updated ? 'updated' : 'added',
-        createdSkillsCount: res.created_skill_ids.length,
-      },
-      res.item,
-    );
+    const action = res.updated ? 'updated' : 'added';
+    recordChange(key, {
+      section: res.section,
+      action,
+      createdSkillsCount: res.created_skill_ids.length,
+      rebuild: evaluateSectionBaselineImpact(res.section, res.item, action),
+    });
   };
 
   const handleDeleted = (
@@ -338,11 +334,26 @@ export function MultimodalIntakeView({
     res: EmbeddedItemDeleteResponse,
   ) => {
     onProfileSynced(res.profile, res.counts);
-    recordChange(
-      key,
-      { section: res.section, action: 'removed', createdSkillsCount: 0 },
-      draft.item,
-    );
+    recordChange(key, {
+      section: res.section,
+      action: 'removed',
+      createdSkillsCount: 0,
+      rebuild: evaluateSectionBaselineImpact(res.section, draft.item, 'removed'),
+    });
+  };
+
+  const handleCoreSaved = (
+    key: number,
+    res: ProfessionalProfileResponse,
+    rebuild: BaselineRebuildRecommendation | null,
+  ) => {
+    onProfileSynced(res.profile, res.counts);
+    recordChange(key, {
+      section: 'profileCore',
+      action: 'updated',
+      createdSkillsCount: 0,
+      rebuild,
+    });
   };
 
   const referenceLocale = resolveProfileLocale(profile?.metadata?.defaultLanguage);
@@ -540,6 +551,22 @@ export function MultimodalIntakeView({
               {draftRound.drafts.map(({ key, draft }, index) => {
                 const positionLabel =
                   draftCount > 1 ? `${index + 1} of ${draftCount}` : undefined;
+                if (draft.section === 'profileCore') {
+                  return (
+                    <IntakeCoreCard
+                      key={`${draftRound.id}-${key}`}
+                      api={api}
+                      profile={profile}
+                      draft={draft}
+                      providerUsed={draftRound.providerUsed}
+                      modelUsed={draftRound.modelUsed}
+                      positionLabel={positionLabel}
+                      onSaved={(res, rebuild) => handleCoreSaved(key, res, rebuild)}
+                      onDiscard={() => removeDraft(key, false)}
+                      onAnswerStarGaps={handleAnswerStarGaps}
+                    />
+                  );
+                }
                 return draft.action === 'delete' ? (
                   <IntakeDeleteCard
                     key={`${draftRound.id}-${key}`}

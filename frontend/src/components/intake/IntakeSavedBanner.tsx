@@ -1,5 +1,5 @@
 import { CheckCircle2, RefreshCw, Sparkles, X } from 'lucide-react';
-import type { ProfileSectionName } from '../../api/profileTypes';
+import type { IntakeTarget } from '../../api/profileTypes';
 import {
   type BaselineRebuildRecommendation,
   type BaselineRebuildStrategy,
@@ -9,7 +9,8 @@ import { type DatabaseNavKey, getSectionLabel } from '../database/sectionMeta';
 
 /** One change saved from the Career Intake's current round of drafts. */
 export interface SavedIntakeChange {
-  section: ProfileSectionName;
+  /** `profileCore`: the tagline and about. */
+  section: IntakeTarget;
   action: 'added' | 'updated' | 'removed';
   createdSkillsCount: number;
   rebuild: BaselineRebuildRecommendation | null;
@@ -32,6 +33,19 @@ interface IntakeSavedBannerProps {
   onDismiss: () => void;
   onRequestBaselineRebuild: (strategy: BaselineRebuildStrategy) => void;
   onOpenDatabase: (section?: DatabaseNavKey) => void;
+}
+
+/** "Updated an entry in Projects" / "Updated your tagline and about". */
+function ChangeText({ change, single }: { change: SavedIntakeChange; single: boolean }) {
+  if (change.section === 'profileCore') {
+    return <>Updated your tagline and about</>;
+  }
+  const verb = (single ? SINGLE_CHANGE_TEXT : LIST_CHANGE_TEXT)[change.action];
+  return (
+    <>
+      {verb} <strong>{getSectionLabel(change.section)}</strong>
+    </>
+  );
 }
 
 const linkedSkillsText = (count: number) =>
@@ -64,8 +78,7 @@ export function IntakeSavedBanner({
           <div className="cursor-text select-text space-y-1">
             {changes.length === 1 ? (
               <p className="font-semibold text-emerald-900 dark:text-emerald-200">
-                {SINGLE_CHANGE_TEXT[last.action]}{' '}
-                <strong>{getSectionLabel(last.section)}</strong> in your Career Database
+                <ChangeText change={last} single /> in your Career Database
                 {linkedSkillsText(last.createdSkillsCount)}.
               </p>
             ) : (
@@ -76,8 +89,7 @@ export function IntakeSavedBanner({
                 <ul className="list-disc space-y-0.5 pl-4 text-emerald-900 dark:text-emerald-200">
                   {changes.map((change, index) => (
                     <li key={index}>
-                      {LIST_CHANGE_TEXT[change.action]}{' '}
-                      <strong>{getSectionLabel(change.section)}</strong>
+                      <ChangeText change={change} single={false} />
                       {linkedSkillsText(change.createdSkillsCount)}
                     </li>
                   ))}
@@ -121,7 +133,7 @@ export function IntakeSavedBanner({
         )}
         <button
           type="button"
-          onClick={() => onOpenDatabase(last.section)}
+          onClick={() => onOpenDatabase(last.section === 'profileCore' ? 'core' : last.section)}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-panel px-3 py-1.5 text-xs font-medium text-text-primary hover:border-accent"
         >
           View in Career Database

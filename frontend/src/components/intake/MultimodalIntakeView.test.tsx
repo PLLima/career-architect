@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   IntakeCommitResponse,
+  IntakeCoreDraft,
   IntakeDraftResponse,
   IntakeEntryDraft,
   ProfessionalProfile,
@@ -1223,5 +1224,104 @@ describe('MultimodalIntakeView', () => {
     expect(screen.queryByTestId('intake-delete-review')).not.toBeInTheDocument();
     expect(deleteProfileSectionItem).toHaveBeenCalledTimes(2);
     expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('Remove the Acme internship.');
+  });
+
+  it('rewrites the tagline and about and saves them to Profile Core', async () => {
+    const coreDraft: IntakeCoreDraft = {
+      section: 'profileCore',
+      action: 'update',
+      item: {
+        tagline: { en: 'Quant engineer', fr: 'Ingénieur quant', 'pt-br': 'Engenheiro quant' },
+        about: { en: 'Bio', fr: 'Bio', 'pt-br': 'Bio' },
+      },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'Leads with your quant focus.',
+      star_gaps: ['Which result should the about lead with?'],
+      item_label: 'Tagline & About',
+    };
+    const draftCareerIntake = vi.fn().mockResolvedValue({
+      ...draftResponse(),
+      drafts: [coreDraft],
+    });
+    const updateProfileCore = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Profile Core validation failed'))
+      .mockResolvedValue({ profile: BASE_PROFILE, counts: BASE_COUNTS });
+    const { onOpenDatabase, onProfileSynced } = renderIntake({
+      draftCareerIntake,
+      updateProfileCore,
+    });
+
+    const targets = screen.getByRole('group', { name: 'Target section(s):' });
+    fireEvent.click(within(targets).getByRole('button', { name: 'Tagline & About' }));
+    fireEvent.change(screen.getByLabelText(/Career Update Notes/i), {
+      target: { value: 'Make my tagline about quant work.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    const card = await screen.findByTestId('intake-core-review');
+    expect(draftCareerIntake).toHaveBeenCalledWith(
+      expect.objectContaining({ target_sections: ['profileCore'] }),
+    );
+    expect(card).toHaveTextContent('Tagline & About');
+    expect(card).toHaveTextContent('Leads with your quant focus.');
+    expect(within(card).getByTestId('intake-star-gaps')).toHaveTextContent(
+      'Which result should the about lead with?',
+    );
+    const tagline = within(card).getByLabelText(/^Tagline/);
+    expect(tagline).toHaveValue('Quant engineer');
+    fireEvent.change(tagline, { target: { value: 'Quant engineer & builder' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'fr' }));
+    expect(within(card).getByLabelText(/^Tagline/)).toHaveValue('Ingénieur quant');
+
+    const save = within(card).getByRole('button', { name: /Update Tagline & About/i });
+    fireEvent.click(save);
+    expect(await within(card).findByRole('alert')).toHaveTextContent(
+      'Profile Core validation failed',
+    );
+    fireEvent.click(save);
+    await waitFor(() => expect(updateProfileCore).toHaveBeenCalledTimes(2));
+    expect(updateProfileCore).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        name: BASE_PROFILE.name,
+        contact: expect.objectContaining({ email: BASE_PROFILE.contact?.email }),
+        i18n_strings: {
+          tagline: { ...coreDraft.item.tagline, en: 'Quant engineer & builder' },
+          about: coreDraft.item.about,
+        },
+      }),
+    );
+    expect(onProfileSynced).toHaveBeenCalledWith(BASE_PROFILE, BASE_COUNTS);
+    const banner = await screen.findByTestId('intake-commit-banner');
+    expect(banner).toHaveTextContent('Updated your tagline and about in your Career Database.');
+    expect(within(banner).getByRole('button', { name: /Recreate Master CV/i })).toBeInTheDocument();
+    fireEvent.click(within(banner).getByRole('button', { name: /View in Career Database/i }));
+    expect(onOpenDatabase).toHaveBeenLastCalledWith('core');
+    expect(screen.queryByTestId('intake-core-review')).not.toBeInTheDocument();
+  });
+
+  it('needs a loaded profile to save the tagline and about', async () => {
+    const coreDraft: IntakeCoreDraft = {
+      section: 'profileCore',
+      item: { tagline: { en: 'Quant engineer' }, about: { en: 'Bio' } },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'Shorter tagline.',
+    };
+    renderIntake(
+      { draftCareerIntake: vi.fn().mockResolvedValue({ ...draftResponse(), drafts: [coreDraft] }) },
+      { profile: null },
+    );
+    fireEvent.change(screen.getByLabelText(/Career Update Notes/i), {
+      target: { value: 'Shorter tagline please.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    const card = await screen.findByTestId('intake-core-review');
+    expect(within(card).queryByTestId('intake-star-gaps')).not.toBeInTheDocument();
+    const save = within(card).getByRole('button', { name: /Update Tagline & About/i });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute('title', 'Load your Career Database profile first');
+    fireEvent.click(within(card).getByRole('button', { name: /Discard Draft/i }));
+    expect(screen.queryByTestId('intake-core-review')).not.toBeInTheDocument();
   });
 });

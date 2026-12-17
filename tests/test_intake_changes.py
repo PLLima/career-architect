@@ -112,7 +112,7 @@ class TestChangeRequests(unittest.TestCase):
             {"section": "interests", "item": {"title": {"en": "Go"}}},
             {"action": "delete", "item_id": CHESS_ID},
         ]
-        changes, creates = split_change_requests(answers, _profile(), [])
+        changes, creates = split_change_requests(list(enumerate(answers)), _profile(), [])
         self.assertEqual(
             [(i, c.action, c.section, c.item_id) for i, c in changes],
             [(0, "update", "experiences", ACME_ID), (4, "delete", "interests", CHESS_ID)],
@@ -120,7 +120,9 @@ class TestChangeRequests(unittest.TestCase):
         self.assertEqual(changes[0][1].stored["company"], {"en": "Acme Corp"})
         self.assertEqual([i for i, _ in creates], [2, 3])
 
-        changes, _ = split_change_requests(answers, _profile(), ["experiences"])
+        changes, _ = split_change_requests(
+            list(enumerate(answers)), _profile(), ["experiences"]
+        )
         self.assertEqual([c.section for _, c in changes], ["experiences"])
 
     def test_merge_update_changes_only_the_given_fields(self) -> None:
@@ -210,6 +212,86 @@ class TestDraftingChanges(unittest.TestCase):
         self.assertEqual([d.action for d in result.entries], ["delete"])
 
 
+class TestTaglineAndAbout(unittest.TestCase):
+    """Rewrites of the profile's tagline and about/summary seed (`profileCore`)."""
+
+    def _profile_with_core(self) -> dict[str, Any]:
+        profile = _profile()
+        profile["i18n_strings"] = {
+            "tagline": {"en": "Engineer", "fr": "Ingénieur"},
+            "about": {"en": "Builds things."},
+        }
+        return profile
+
+    def test_catalog_shows_the_current_tagline_and_about(self) -> None:
+        """The assistant sees the texts it is asked to improve."""
+        text = format_existing_entries(self._profile_with_core(), ["profileCore"], "")
+        self.assertIn("profileCore (current tagline and about):", text)
+        self.assertIn('"tagline": {"en": "Engineer", "fr": "Ingénieur"}', text)
+        self.assertIn('"about": {"en": "Builds things."}', text)
+        self.assertIn('"tagline": {}', format_existing_entries({}, ["profileCore"], ""))
+
+    def test_parse_drafts_a_tagline_rewrite_merged_into_the_current_texts(self) -> None:
+        """Only the requested field changes; missing languages are filled in."""
+        raw = json.dumps(
+            {
+                "entries": [
+                    {
+                        "action": "update",
+                        "section": "profileCore",
+                        "item": {
+                            "tagline": {"en": "Quant engineer shipping *risk models*"},
+                            "headline": {"en": "ignored"},
+                        },
+                        "star_gaps": ["Which result should lead?"],
+                        "suggested_new_skills": [{"name": {"en": "Rust"}}],
+                    },
+                    {"section": "profileCore", "item": {"about": {"en": ""}}},
+                    {"section": "interests", "item": {"title": {"en": "Go"}}},
+                ]
+            }
+        )
+        drafts = parse_and_normalize_intake_draft(
+            raw, existing_skills=[], profile=self._profile_with_core()
+        )
+        self.assertEqual([d.section for d in drafts], ["profileCore", "interests"])
+        core = drafts[0]
+        self.assertEqual((core.action, core.item_id), ("update", None))
+        self.assertEqual(core.item_label, "Tagline & About")
+        self.assertEqual(
+            core.item["tagline"],
+            {
+                "en": "Quant engineer shipping *risk models*",
+                "fr": "Ingénieur",
+                "pt-br": "Quant engineer shipping *risk models*",
+            },
+        )
+        self.assertEqual(core.item["about"]["en"], "Builds things.")
+        self.assertEqual(core.star_gaps, ["Which result should lead?"])
+        self.assertEqual(core.suggested_new_skills, [])
+        self.assertEqual(core.rationale, "Updates your tagline and about summary.")
+
+    def test_target_sections_decide_whether_core_and_entries_are_drafted(self) -> None:
+        """Only the picked targets are drafted, the tagline and about included."""
+        raw = json.dumps(
+            {
+                "entries": [
+                    {"section": "profileCore", "item": {"about": {"en": "New bio."}}},
+                    {"section": "interests", "item": {"title": {"en": "Go"}}},
+                    {"action": "delete", "item_id": CHESS_ID},
+                ]
+            }
+        )
+        only_core = parse_and_normalize_intake_draft(
+            raw, existing_skills=[], target_sections=["profileCore"], profile=_profile()
+        )
+        self.assertEqual([d.section for d in only_core], ["profileCore"])
+        no_core = parse_and_normalize_intake_draft(
+            raw, existing_skills=[], target_sections=["interests"], profile=_profile()
+        )
+        self.assertEqual([(d.section, d.action) for d in no_core], [("interests", "delete")])
+
+
 class TestIntakeChangesApi(unittest.TestCase):
     """`POST /api/intake/draft` returns updates and deletes for the review cards."""
 
@@ -243,6 +325,26 @@ class TestIntakeChangesApi(unittest.TestCase):
         self.assertEqual(draft["item_label"], "Chess")
         self.assertEqual(draft["item"]["description"]["en"], "Rapid and blitz.")
         self.assertEqual(draft["item"]["title"]["en"], "Chess")
+
+        core_answer = json.dumps(
+            {"entries": [{"section": "profileCore", "item": {"tagline": {"en": "Quant dev"}}}]}
+        )
+        with patch(
+            "src.utils.career_intake.AgentFactory.create_agent",
+            return_value=StubAgent(core_answer),
+        ):
+            resp = client.post(
+                "/api/intake/draft",
+                json={
+                    "notes": "Make my tagline about quant work.",
+                    "provider": "ollama",
+                    "target_sections": ["profileCore"],
+                },
+            )
+        self.assertEqual(resp.status_code, 200)
+        [core] = resp.json()["drafts"]
+        self.assertEqual((core["section"], core["action"]), ("profileCore", "update"))
+        self.assertEqual(core["item"]["tagline"]["fr"], "Quant dev")
 
 
 if __name__ == "__main__":

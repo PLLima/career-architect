@@ -21,6 +21,7 @@ import {
   getShownWebsiteProjects,
   getWebsiteMaxProjects,
 } from '../../utils/websiteSlots';
+import { buildCoreDraft } from '../../utils/profileCore';
 
 interface ProfileCoreEditorProps {
   profile: ProfessionalProfile;
@@ -45,33 +46,6 @@ const AUTO_PAGE_CAP_HINT =
 
 const CORE_CARD_CLASS =
   'flex flex-col justify-center gap-3 rounded-xl border border-border-subtle bg-surface-panel p-4';
-
-function buildCoreDraft(
-  profile: ProfessionalProfile,
-): ProfessionalCoreUpdateRequest {
-  return {
-    name: profile.name ?? '',
-    contact: {
-      email: profile.contact?.email ?? '',
-      phone: profile.contact?.phone ?? '',
-      website: profile.contact?.website ?? '',
-      linkedin: profile.contact?.linkedin ?? '',
-      github: profile.contact?.github ?? '',
-    },
-    location: { ...(profile.location ?? {}) },
-    metadata: {
-      ...(profile.metadata ?? {}),
-      profilePicturePath: profile.metadata?.profilePicturePath ?? '',
-      defaultLanguage: profile.metadata?.defaultLanguage ?? 'en',
-      resumeMaxPages: profile.metadata?.resumeMaxPages ?? null,
-      websiteMaxProjects: getWebsiteMaxProjects(profile),
-    },
-    i18n_strings: {
-      tagline: { ...(profile.i18n_strings?.tagline ?? {}) },
-      about: { ...(profile.i18n_strings?.about ?? {}) },
-    },
-  };
-}
 
 function ReadOnlyField({
   label,

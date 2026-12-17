@@ -14,6 +14,7 @@ from typing import Any, Literal, cast
 
 from src.api.profile_schemas import EMBEDDED_SECTION_NAMES, ProfileSectionName
 from src.db.entry_similarity import entry_label, fold_text, identity_texts
+from src.utils.intake_prompt import CORE_FIELDS, CORE_TARGET
 
 # Most stored entries listed per section, and how much of the entries the
 # input mentions is shown in full.
@@ -54,20 +55,39 @@ def _mentioned(section: str, entry: Mapping[str, Any], folded_context: str) -> b
     )
 
 
+def current_core_texts(profile: Mapping[str, Any]) -> dict[str, dict[str, str]]:
+    """The profile's stored tagline and about, per language."""
+    stored = profile.get("i18n_strings")
+    texts: dict[str, dict[str, str]] = {}
+    for field in CORE_FIELDS:
+        value = stored.get(field) if isinstance(stored, Mapping) else None
+        texts[field] = (
+            {str(k): str(v) for k, v in value.items() if isinstance(v, str)}
+            if isinstance(value, Mapping)
+            else {}
+        )
+    return texts
+
+
 def format_existing_entries(
     profile: Mapping[str, Any],
-    sections: Sequence[ProfileSectionName],
+    sections: Sequence[str],
     context_text: str,
 ) -> str:
     """
     The stored entries the assistant may update or delete (id and label per
-    section), plus the full content of the few the input mentions by name.
+    section), the full content of the few the input mentions by name, and the
+    current tagline and about when `profileCore` is in play.
     """
     lines = ["EXISTING ENTRIES (id | label; use these ids to update or delete):"]
     folded_context = fold_text(context_text)
     referenced: list[str] = []
     budget = MAX_REFERENCED_CHARS
     for section in sections:
+        if section == CORE_TARGET:
+            lines.append(f"{CORE_TARGET} (current tagline and about):")
+            lines.append(json.dumps(current_core_texts(profile), ensure_ascii=False))
+            continue
         entries = stored_entries(profile, section)[:MAX_LISTED_ENTRIES]
         lines.append(f"{section}:")
         lines.extend(f"- {entry['_id']} | {entry_label(section, entry)}" for entry in entries)
@@ -91,15 +111,15 @@ def format_existing_entries(
 
 
 def split_change_requests(
-    answers: Sequence[Mapping[str, Any]],
+    answers: Sequence[tuple[int, Mapping[str, Any]]],
     profile: Mapping[str, Any],
     target_sections: Sequence[str],
 ) -> tuple[list[tuple[int, ChangeRequest]], list[tuple[int, Mapping[str, Any]]]]:
     """
-    Separate the assistant's answers into changes to stored entries and new
-    entries, each with its position. An update or delete naming an unknown
-    id is a new entry when it has an `item`, else dropped; one outside the
-    target sections is dropped.
+    Separate the assistant's (position, answer) pairs into changes to stored
+    entries and new entries. An update or delete naming an unknown id is a
+    new entry when it has an `item`, else dropped; one outside the target
+    sections is dropped.
     """
     sections_by_id = {
         str(entry["_id"]): section
@@ -108,7 +128,7 @@ def split_change_requests(
     }
     changes: list[tuple[int, ChangeRequest]] = []
     creates: list[tuple[int, Mapping[str, Any]]] = []
-    for index, answer in enumerate(answers):
+    for index, answer in answers:
         action = str(answer.get("action") or "create").strip().lower()
         item_id = str(answer.get("item_id") or "").strip()
         section = sections_by_id.get(item_id)

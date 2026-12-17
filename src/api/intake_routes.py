@@ -15,6 +15,7 @@ from src.api.profile_schemas import ProfileSectionCounts, ProfileSectionName
 from src.api.schemas import GeminiTierType, LLMProviderType
 from src.db.professional_crud import ProfessionalRepository, ProfileNotFoundError
 from src.utils.career_intake import commit_intake_draft, draft_career_intake
+from src.utils.intake_prompt import IntakeTargetName
 
 
 class IntakeUploadedFile(BaseModel):
@@ -28,8 +29,9 @@ class IntakeDraftRequest(BaseModel):
     """Payload for drafting structured trilingual Career Database records."""
 
     notes: str = ""
-    # Draft one entry for each of these sections; empty lets the assistant choose.
-    target_sections: list[ProfileSectionName] = Field(default_factory=list, max_length=8)
+    # Draft one entry for each of these sections ("profileCore": the tagline and
+    # about); empty lets the assistant choose.
+    target_sections: list[IntakeTargetName] = Field(default_factory=list, max_length=9)
     images: list[str] = Field(default_factory=list)
     files: list[IntakeUploadedFile] = Field(default_factory=list)
     provider: LLMProviderType | None = None
@@ -40,7 +42,8 @@ class IntakeDraftRequest(BaseModel):
 class IntakeEntryDraftModel(BaseModel):
     """One schema-validated Career Database entry awaiting user confirmation."""
 
-    section: ProfileSectionName
+    # "profileCore" is the profile's tagline and about (`item` holds both).
+    section: IntakeTargetName
     item: dict[str, Any]
     matched_skill_ids: list[str] = Field(default_factory=list)
     suggested_new_skills: list[dict[str, Any]] = Field(default_factory=list)

@@ -7,7 +7,7 @@ skills and entries it can link, update, or delete.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Literal
 
 from src.api.profile_schemas import ProfileSectionName
 
@@ -20,7 +20,11 @@ MAX_INTAKE_DRAFTS = 4
 STAR_REQUIRED_SECTIONS: frozenset[str] = frozenset(
     {"projects", "experiences", "education", "volunteering"}
 )
-STAR_OPTIONAL_SECTIONS: frozenset[str] = frozenset({"achievements"})
+STAR_OPTIONAL_SECTIONS: frozenset[str] = frozenset({"achievements", "profileCore"})
+# The profile's tagline and about/summary seed, drafted like a section.
+CORE_TARGET: Literal["profileCore"] = "profileCore"
+CORE_FIELDS: tuple[str, str] = ("tagline", "about")
+type IntakeTargetName = ProfileSectionName | Literal["profileCore"]
 # Sections the intake drafts entries for (skills come in as suggestions).
 INTAKE_SECTIONS: tuple[ProfileSectionName, ...] = (
     "projects",
@@ -32,9 +36,18 @@ INTAKE_SECTIONS: tuple[ProfileSectionName, ...] = (
     "interests",
     "focusAreas",
 )
+# What auto-detect may draft: every section plus the tagline and about.
+INTAKE_TARGETS: tuple[IntakeTargetName, ...] = (*INTAKE_SECTIONS, CORE_TARGET)
 
 
 _SECTION_SCHEMAS_HINT: dict[str, str] = {
+    CORE_TARGET: (
+        '{"tagline": {"en": "", "fr": "", "pt-br": ""}, '
+        '"about": {"en": "", "fr": "", "pt-br": ""}} (the profile\'s one-line tagline, at '
+        "most ~12 words, and its 2-4 sentence about/summary seed; ONLY when the input asks "
+        'to write or improve them: "action": "update", "item_id": null, and `item` holds '
+        "only the fields to change)"
+    ),
     "projects": (
         '{"url": "", "timeline": {"startDate": "YYYY-MM", "endDate": "YYYY-MM or null"}, '
         '"metadata": {"showOnWebsite": true, "priorityScore": 50}, '
@@ -129,9 +142,9 @@ def _format_existing_skills_catalog(skills: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(lines) if lines else "(none registered yet)"
 
 
-def _schema_block(target_sections: Sequence[ProfileSectionName]) -> str:
+def _schema_block(target_sections: Sequence[IntakeTargetName]) -> str:
     """Which sections to draft, with their exact item schemas."""
-    sections = target_sections or INTAKE_SECTIONS
+    sections = target_sections or INTAKE_TARGETS
     names = ", ".join(sections)
     schemas = "\n".join(f'- "{sec}": {_SECTION_SCHEMAS_HINT[sec]}' for sec in sections)
     if target_sections:
@@ -150,7 +163,7 @@ def _schema_block(target_sections: Sequence[ProfileSectionName]) -> str:
     )
 
 
-def _star_rules(sections: Sequence[ProfileSectionName]) -> str:
+def _star_rules(sections: Sequence[IntakeTargetName]) -> str:
     """Rules 6-7: STAR where it applies to the sections in play, plain text elsewhere."""
     required = [sec for sec in sections if sec in STAR_REQUIRED_SECTIONS]
     optional = [sec for sec in sections if sec in STAR_OPTIONAL_SECTIONS]
@@ -199,7 +212,7 @@ def build_intake_prompt(
     context_text: str,
     existing_skills: Sequence[Mapping[str, Any]],
     existing_entries: str = "",
-    target_sections: Sequence[ProfileSectionName] = (),
+    target_sections: Sequence[IntakeTargetName] = (),
     has_attached_images: bool = False,
 ) -> str:
     """
@@ -238,7 +251,7 @@ def build_intake_prompt(
         "5. For experiences/projects, reuse existing skill _ids from the catalog below inside "
         "`matched_skill_ids` and `item.techStackRefs`. Put genuinely new skills NOT in the "
         "catalog inside `suggested_new_skills`.\n"
-        f"{_star_rules(target_sections or INTAKE_SECTIONS)}"
+        f"{_star_rules(target_sections or INTAKE_TARGETS)}"
         "8. To change or remove an entry that is already stored, ONLY when the input asks "
         "for it (e.g. 'update my Acme internship\'s end date', 'delete my chess interest'), "
         'answer with "action": "update" or "delete" and that entry\'s "item_id" from '

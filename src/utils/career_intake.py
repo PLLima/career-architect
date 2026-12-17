@@ -31,16 +31,20 @@ from src.db.entry_similarity import entry_label
 from src.db.professional_crud import ProfessionalRepository, ProfileItemNotFoundError
 from src.utils.intake_changes import (
     ChangeRequest,
+    current_core_texts,
     format_existing_entries,
     merge_update,
     split_change_requests,
 )
 from src.utils.intake_prompt import (
-    INTAKE_SECTIONS,
+    CORE_FIELDS,
+    CORE_TARGET,
+    INTAKE_TARGETS,
     MAX_INTAKE_DRAFTS,
     MAX_STAR_GAPS,
     STAR_OPTIONAL_SECTIONS,
     STAR_REQUIRED_SECTIONS,
+    IntakeTargetName,
     build_intake_prompt,
 )
 from src.utils.jd_image_extractor import (
@@ -66,9 +70,12 @@ _INLINE_CODE_RE = re.compile(r"`+([^`]*)`+")
 
 @dataclass(frozen=True)
 class IntakeEntryDraft:
-    """One schema-validated entry drafted by the Career Intake assistant."""
+    """
+    One schema-validated entry drafted by the Career Intake assistant; section
+    `profileCore` holds the profile's `tagline` and `about`.
+    """
 
-    section: ProfileSectionName
+    section: IntakeTargetName
     item: dict[str, Any]
     matched_skill_ids: list[str]
     suggested_new_skills: list[dict[str, Any]]
@@ -500,21 +507,55 @@ def _create_draft(
     )
 
 
+def _core_draft(answer: Mapping[str, Any], profile: Mapping[str, Any]) -> IntakeEntryDraft | None:
+    """The tagline/about rewrite the input asked for, merged into the current texts."""
+    changes = answer.get("item")
+    requested = (
+        {key: value for key, value in changes.items() if key in CORE_FIELDS}
+        if isinstance(changes, Mapping)
+        else {}
+    )
+    current = current_core_texts(profile)
+    merged = merge_update(current, requested)
+    if merged == current:
+        return None
+    rationale = str(answer.get("rationale") or "").strip()
+    return IntakeEntryDraft(
+        section=CORE_TARGET,
+        item={key: _fill_localized_str(merged.get(key)) for key in CORE_FIELDS},
+        matched_skill_ids=[],
+        suggested_new_skills=[],
+        rationale=rationale or "Updates your tagline and about summary.",
+        star_gaps=_star_gaps_for(CORE_TARGET, answer),
+        action="update",
+        item_label="Tagline & About",
+    )
+
+
 def parse_and_normalize_intake_draft(
     raw_output: str,
     *,
     existing_skills: Sequence[Mapping[str, Any]],
-    target_sections: Sequence[ProfileSectionName] = (),
+    target_sections: Sequence[IntakeTargetName] = (),
     profile: Mapping[str, Any] | None = None,
 ) -> list[IntakeEntryDraft]:
     """
     Parse raw LLM JSON output into schema-validated Career Database drafts: new
-    entries, and updates or deletes of the stored entries in `profile`.
+    entries, updates or deletes of the stored entries in `profile`, and a
+    rewrite of its tagline and about (`profileCore`).
     """
     parsed = _extract_json_object(raw_output)
-    changes, creates = split_change_requests(
-        _raw_entries(parsed), profile or {}, target_sections
-    )
+    stored = profile or {}
+    answers = list(enumerate(_raw_entries(parsed)))
+    is_core = [str(answer.get("section") or "").strip() == CORE_TARGET for _, answer in answers]
+    core_allowed = not target_sections or CORE_TARGET in target_sections
+    section_targets: list[ProfileSectionName] = [
+        cast(ProfileSectionName, sec) for sec in target_sections if sec != CORE_TARGET
+    ]
+    entry_answers = [pair for pair, core in zip(answers, is_core, strict=True) if not core]
+    if target_sections and not section_targets:
+        entry_answers = []
+    changes, creates = split_change_requests(entry_answers, stored, section_targets)
     valid_skill_ids = {
         str(skill.get("_id")).strip()
         for skill in existing_skills
@@ -522,7 +563,7 @@ def parse_and_normalize_intake_draft(
     }
     # A target section an update or delete already covers gets no new entry.
     open_targets: list[ProfileSectionName] = [
-        sec for sec in target_sections if sec not in {change.section for _, change in changes}
+        sec for sec in section_targets if sec not in {change.section for _, change in changes}
     ]
     assigned = (
         _assign_sections(creates, open_targets) if open_targets or not target_sections else []
@@ -530,6 +571,11 @@ def parse_and_normalize_intake_draft(
     ordered: list[tuple[int, IntakeEntryDraft, Mapping[str, Any]]] = [
         (index, *_change_draft(change, valid_skill_ids)) for index, change in changes
     ]
+    if core_allowed:
+        for (index, answer), core in zip(answers, is_core, strict=True):
+            core_draft = _core_draft(answer, stored) if core else None
+            if core_draft is not None:
+                ordered.append((index, core_draft, answer))
     ordered.extend(
         (index, _create_draft(section, answer, valid_skill_ids), answer)
         for index, section, answer in assigned
@@ -548,7 +594,8 @@ def parse_and_normalize_intake_draft(
     )
     drafts: list[IntakeEntryDraft] = []
     for pos, (_, draft, answer) in enumerate(ordered):
-        suggestions = answer.get("suggested_new_skills") if draft.action != "delete" else None
+        links_skills = draft.action != "delete" and draft.section != CORE_TARGET
+        suggestions = answer.get("suggested_new_skills") if links_skills else None
         if pos == linking and isinstance(shared, list):
             suggestions = [*(suggestions or []), *shared]
         drafts.append(
@@ -612,7 +659,7 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     *,
     notes: str,
     professional_data: Mapping[str, Any],
-    target_sections: Sequence[ProfileSectionName] = (),
+    target_sections: Sequence[IntakeTargetName] = (),
     encoded_images: Sequence[str] = (),
     uploaded_files: Sequence[tuple[str, str]] = (),
     provider: str | None = None,
@@ -653,7 +700,7 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         shield.mask_text(combined_context) if shield is not None else combined_context
     )
     existing_entries = format_existing_entries(
-        professional_data, target_sections or INTAKE_SECTIONS, combined_context
+        professional_data, target_sections or INTAKE_TARGETS, combined_context
     )
     prompt = build_intake_prompt(
         context_text=prompt_context,

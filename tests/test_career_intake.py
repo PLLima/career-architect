@@ -400,7 +400,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
         self.assertIn(
             "REQUIRED for projects, experiences, education, volunteering:", everything
         )
-        self.assertIn("OPTIONAL for achievements:", everything)
+        self.assertIn("OPTIONAL for achievements, profileCore:", everything)
         self.assertIn("NOT used for languages, interests, focusAreas:", everything)
         plain = build_intake_prompt(
             context_text="I speak Italian.", existing_skills=[], target_sections=["languages"]

@@ -299,10 +299,13 @@ export interface SuggestedSkillDraft {
   metadata?: { displayOrder: number };
 }
 
+/** What the Career Intake can draft: a section, or the profile's tagline and about. */
+export type IntakeTarget = ProfileSectionName | 'profileCore';
+
 export interface IntakeDraftRequest {
   notes: string;
-  /** Draft one entry for each of these sections; empty lets the assistant choose. */
-  target_sections?: ProfileSectionName[];
+  /** Draft one entry for each of these targets; empty lets the assistant choose. */
+  target_sections?: IntakeTarget[];
   images?: string[];
   files?: IntakeUploadedFile[];
   provider?: 'gemini' | 'ollama';
@@ -327,9 +330,24 @@ export interface IntakeEntryDraft {
   item_label?: string;
 }
 
+/** A rewrite of the profile's tagline and about/summary seed. */
+export interface IntakeCoreDraft {
+  section: 'profileCore';
+  action?: 'update';
+  item: { tagline: LocalizedString; about: LocalizedString };
+  matched_skill_ids: string[];
+  suggested_new_skills: SuggestedSkillDraft[];
+  rationale: string;
+  star_gaps?: string[];
+  item_id?: null;
+  item_label?: string;
+}
+
+export type IntakeDraft = IntakeEntryDraft | IntakeCoreDraft;
+
 export interface IntakeDraftResponse {
   /** Usually one entry; e.g. an award-winning project drafts a project and an achievement. */
-  drafts: IntakeEntryDraft[];
+  drafts: IntakeDraft[];
   provider_used: string;
   model_used: string;
   extracted_attachments_count: number;

@@ -22,7 +22,7 @@ from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient, CloudinaryUploadResult
 from src.utils.pdf_compiler import PDFCompiler
-from tests.test_profile_crud import _FakeDB
+from tests.fake_mongo import FakeDB
 
 _MINIMAL_LATEX = r"""\documentclass[10pt,a4paper]{article}
 \usepackage[T1]{fontenc}
@@ -38,7 +38,7 @@ def _build_e2e_client(
 ) -> tuple[TestClient, ObjectId, ObjectId, list[str], list[str]]:
     prof_oid = ObjectId()
     skill_oid = ObjectId()
-    fake_db = _FakeDB(
+    fake_db = FakeDB(
         professionals=[
             {
                 "_id": prof_oid,

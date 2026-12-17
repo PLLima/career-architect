@@ -7,12 +7,10 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
-from src.api.http_errors import (
-    call_with_upstream_error_mapping,
-    format_validation_error,
-)
+from src.api.http_errors import call_with_upstream_error_mapping
+from src.api.profile_routes import profile_mutation_errors
 from src.api.profile_schemas import ProfileSectionCounts, ProfileSectionName
 from src.api.schemas import GeminiTierType, LLMProviderType
 from src.db.professional_crud import ProfessionalRepository, ProfileNotFoundError
@@ -61,6 +59,8 @@ class IntakeCommitRequest(BaseModel):
     item: dict[str, Any]
     new_skills: list[dict[str, Any]] = Field(default_factory=list)
     professional_id: str | None = None
+    # Shown projects to hide when this one would exceed the website's cap.
+    hide_on_website: list[str] = Field(default_factory=list)
 
 
 class IntakeCommitResponse(BaseModel):
@@ -118,18 +118,17 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
     def commit_intake_entry(req: IntakeCommitRequest) -> IntakeCommitResponse:
         repo = ProfessionalRepository(studio.create_db_client())
         try:
-            result = commit_intake_draft(
-                repo,
-                section=req.section,
-                item=req.item,
-                new_skills=req.new_skills,
-                professional_id=req.professional_id,
-            )
-        except ProfileNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ValidationError as exc:
-            detail = format_validation_error(exc)
-            raise HTTPException(status_code=422, detail=detail) from exc
+            # Missing profile, full website and invalid entries map to
+            # 404/409/422; any other ValueError is a bad request.
+            with profile_mutation_errors():
+                result = commit_intake_draft(
+                    repo,
+                    section=req.section,
+                    item=req.item,
+                    new_skills=req.new_skills,
+                    professional_id=req.professional_id,
+                    hide_on_website=req.hide_on_website,
+                )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

@@ -56,6 +56,12 @@ import {
 } from '../database/baselineImpact';
 import { ReferenceLocaleContext } from '../database/referenceLocaleContext';
 import { SectionFormFields } from '../database/SectionModalForms';
+import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
+import {
+  type WebsiteSlotConflict,
+  findWebsiteSlotConflict,
+  withoutWebsite,
+} from '../../utils/websiteSlots';
 import {
   type DatabaseNavKey,
   getSectionLabel,
@@ -133,6 +139,8 @@ export function MultimodalIntakeView({
     createdSkillsCount: number;
     rebuild: BaselineRebuildRecommendation | null;
   } | null>(null);
+  // A drafted project that would exceed the website's project cap.
+  const [slotConflict, setSlotConflict] = useState<WebsiteSlotConflict | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
@@ -343,9 +351,23 @@ export function MultimodalIntakeView({
     });
   };
 
-  const handleCommit = async () => {
-    if (!draft || !draftItem || rawJsonError) {
+  /**
+   * Save the reviewed draft. A project that would exceed the website's project
+   * cap first asks which shown project to hide (`hideOnWebsite`).
+   */
+  const handleCommit = async (
+    hideOnWebsite?: string[],
+    item: Record<string, unknown> | null = draftItem,
+  ) => {
+    if (!draft || !item || rawJsonError) {
       return;
+    }
+    if (draft.section === 'projects' && hideOnWebsite === undefined) {
+      const conflict = findWebsiteSlotConflict(profile, item);
+      if (conflict) {
+        setSlotConflict(conflict);
+        return;
+      }
     }
     setCommitting(true);
     setErrorMessage(null);
@@ -356,8 +378,9 @@ export function MultimodalIntakeView({
         );
       const res = await api.commitCareerIntake({
         section: draft.section,
-        item: draftItem,
+        item,
         new_skills: approvedSkills,
+        ...(hideOnWebsite?.length ? { hide_on_website: hideOnWebsite } : {}),
       });
       onProfileSynced(res.profile, res.counts);
       const rebuild = evaluateSectionBaselineImpact(
@@ -850,6 +873,27 @@ export function MultimodalIntakeView({
           )}
         </div>
       </main>
+      {slotConflict && draftItem && (
+        <WebsiteSlotDialog
+          conflict={slotConflict}
+          projectName={pickLocalized(
+            draftItem.name as Record<string, string> | undefined,
+            activeLocale,
+          )}
+          locale={activeLocale}
+          onConfirm={(hideIds) => {
+            setSlotConflict(null);
+            void handleCommit(hideIds);
+          }}
+          onKeepOffWebsite={() => {
+            setSlotConflict(null);
+            const offWebsite = withoutWebsite(draftItem);
+            updateDraftItem(offWebsite);
+            void handleCommit([], offWebsite);
+          }}
+          onCancel={() => setSlotConflict(null)}
+        />
+      )}
     </ReferenceLocaleContext.Provider>
   );
 }

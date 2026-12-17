@@ -5,9 +5,7 @@ Manager CRUD repository, Pydantic schemas, and REST endpoints.
 
 from __future__ import annotations
 
-import copy
 import datetime
-import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,152 +29,12 @@ from src.db.professional_crud import (
     serialize_bson_value,
     serialize_professional_doc,
 )
+from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import (
     double_degree_timeline,
     paris_trilingual_location,
     python_skill,
 )
-
-
-def _matches_val(actual: Any, expected: Any) -> bool:
-    if isinstance(expected, dict) and "$in" in expected:
-        return actual in expected["$in"]
-    if isinstance(expected, dict) and "$regex" in expected:
-        return isinstance(actual, str) and re.search(expected["$regex"], actual) is not None
-    return actual == expected
-
-
-class _FakeCollection:
-    """Minimal in-memory MongoDB collection supporting CRUD operators used by tests."""
-
-    def __init__(self, docs: list[dict[str, Any]] | None = None) -> None:
-        self.docs: list[dict[str, Any]] = [copy.deepcopy(d) for d in (docs or [])]
-        self.find_projections: list[dict[str, Any] | None] = []
-
-    def _matches(self, doc: dict[str, Any], filt: dict[str, Any]) -> bool:
-        for key, expected in filt.items():
-            if "." in key:
-                sec, field = key.split(".", 1)
-                arr = doc.get(sec)
-                if isinstance(arr, dict):
-                    if not _matches_val(arr.get(field), expected):
-                        return False
-                elif not isinstance(arr, list) or not any(
-                    isinstance(it, dict) and _matches_val(it.get(field), expected)
-                    for it in arr
-                ):
-                    return False
-            elif not _matches_val(doc.get(key), expected):
-                return False
-        return True
-
-    def find_one(
-        self,
-        filt: dict[str, Any] | None = None,
-        _projection: dict[str, Any] | None = None,
-    ) -> dict[str, Any] | None:
-        """Return first matching document copy or None."""
-        for doc in self.docs:
-            if not filt or self._matches(doc, filt):
-                return copy.deepcopy(doc)
-        return None
-
-    def find(
-        self,
-        filt: dict[str, Any] | None = None,
-        projection: dict[str, Any] | None = None,
-    ) -> list[dict[str, Any]]:
-        """Return all matching document copies (recording the requested projection)."""
-        self.find_projections.append(projection)
-        return [
-            copy.deepcopy(d)
-            for d in self.docs
-            if not filt or self._matches(d, filt)
-        ]
-
-    def count_documents(self, filt: dict[str, Any]) -> int:
-        """Count matching documents."""
-        return len(self.find(filt))
-
-    def distinct(self, key: str, filt: dict[str, Any] | None = None) -> list[Any]:
-        """Return distinct top-level `key` values among matching documents."""
-        values: list[Any] = []
-        for doc in self.docs:
-            if (not filt or self._matches(doc, filt)) and doc.get(key) not in values:
-                values.append(doc.get(key))
-        return values
-
-    @staticmethod
-    def _apply_set(
-        doc: dict[str, Any], filt: dict[str, Any], set_ops: dict[str, Any]
-    ) -> None:
-        for key, val in set_ops.items():
-            if not key.endswith(".$"):
-                doc[key] = copy.deepcopy(val)
-                continue
-            section = key[:-2]
-            target_id = filt.get(f"{section}._id")
-            arr = doc.get(section, [])
-            for idx, item in enumerate(arr):
-                if isinstance(item, dict) and _matches_val(item.get("_id"), target_id):
-                    arr[idx] = copy.deepcopy(val)
-                    break
-
-    def update_one(self, filt: dict[str, Any], update: dict[str, Any]) -> None:
-        """Apply `$set`, `$push`, and `$pull` updates to the first matching doc."""
-        for doc in self.docs:
-            if not self._matches(doc, filt):
-                continue
-            if "$set" in update:
-                self._apply_set(doc, filt, update["$set"])
-            for key, val in update.get("$push", {}).items():
-                doc.setdefault(key, []).append(copy.deepcopy(val))
-            for key, crit in update.get("$pull", {}).items():
-                id_crit = crit.get("_id")
-                doc[key] = [
-                    item
-                    for item in doc.get(key, [])
-                    if not (
-                        isinstance(item, dict) and _matches_val(item.get("_id"), id_crit)
-                    )
-                ]
-            return
-
-    def insert_one(self, doc: dict[str, Any]) -> Any:
-        """Insert a document copy and return an object with `inserted_id`."""
-        stored = copy.deepcopy(doc)
-        stored.setdefault("_id", ObjectId())
-        self.docs.append(stored)
-        return MagicMock(inserted_id=stored["_id"])
-
-    def delete_one(self, filt: dict[str, Any]) -> None:
-        """Delete the first matching document."""
-        for idx, doc in enumerate(self.docs):
-            if self._matches(doc, filt):
-                del self.docs[idx]
-                return
-
-    def delete_many(self, filt: dict[str, Any]) -> Any:
-        """Delete all matching documents and return an object with `deleted_count`."""
-        before = len(self.docs)
-        self.docs = [doc for doc in self.docs if not self._matches(doc, filt)]
-        return MagicMock(deleted_count=before - len(self.docs))
-
-
-class _FakeDB:
-    """In-memory MongoDB database container for `professionals`, `resumes`, `coverLetters`."""
-
-    def __init__(
-        self,
-        professionals: list[dict[str, Any]],
-        resumes: list[dict[str, Any]] | None = None,
-        cover_letters: list[dict[str, Any]] | None = None,
-    ) -> None:
-        self.professionals = _FakeCollection(professionals)
-        self.resumes = _FakeCollection(resumes)
-        self.coverLetters = _FakeCollection(  # pylint: disable=invalid-name
-            cover_letters
-        )
 
 
 class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instance-attributes
@@ -247,7 +105,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
             "interests": [],
         }
 
-        self.fake_db = _FakeDB(
+        self.fake_db = FakeDB(
             professionals=[self.seed_prof],
             resumes=[
                 {
@@ -704,7 +562,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
         )
 
         # Empty DB returns 404 across profile endpoints
-        empty_db = _FakeDB(professionals=[])
+        empty_db = FakeDB(professionals=[])
         empty_client = TestClient(
             create_app(
                 DocumentStudioService(

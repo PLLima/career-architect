@@ -84,6 +84,25 @@ describe('StudioApiClient', () => {
     vi.unstubAllGlobals();
   });
 
+  it('reports structured error details by their message', async () => {
+    const client = new StudioApiClient('http://127.0.0.1:8000');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            detail: { code: 'website_project_limit', message: 'The website shows at most 6 projects.' },
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    await expect(
+      client.createProfileSectionItem('projects', {}, { hideOnWebsite: [] }),
+    ).rejects.toMatchObject({ status: 409, message: 'The website shows at most 6 projects.' });
+    vi.unstubAllGlobals();
+  });
+
   it('calls POST /api/strategy/resolve and parses strategy resolution response', async () => {
     const mockResolution = {
       strategy: 'targeted_resume',
@@ -685,7 +704,9 @@ describe('StudioApiClient', () => {
       i18n_strings: { tagline: {}, about: {} },
     });
     await client.createProfileSectionItem('interests', { title: { en: 'Chess' } });
-    await client.updateProfileSectionItem('interests', 'id-1', { title: { en: 'Go' } });
+    await client.updateProfileSectionItem('interests', 'id-1', { title: { en: 'Go' } }, {
+      hideOnWebsite: ['p 1', 'p2'],
+    });
     await client.deleteProfileSectionItem('interests', 'id-1');
     await client.fetchArchivedDocuments();
     await client.deleteArchivedDocument('resumes', 'res-1');
@@ -698,7 +719,7 @@ describe('StudioApiClient', () => {
       'http://127.0.0.1:8000/api/profile/sections/interests',
     );
     expect(mockFetch.mock.calls[3][0]).toBe(
-      'http://127.0.0.1:8000/api/profile/sections/interests/id-1',
+      'http://127.0.0.1:8000/api/profile/sections/interests/id-1?hide_on_website=p+1&hide_on_website=p2',
     );
     expect(mockFetch.mock.calls[4][1]?.method).toBe('DELETE');
     expect(mockFetch.mock.calls[5][0]).toBe(

@@ -740,11 +740,17 @@ def commit_intake_draft(
     item: dict[str, Any],
     new_skills: Sequence[dict[str, Any]] = (),
     professional_id: str | None = None,
+    hide_on_website: Sequence[str] = (),
 ) -> IntakeCommitResult:
     """
     Commit approved new skills (deduplicated) and the drafted career record
     to MongoDB, automatically linking newly created skill IDs into `techStackRefs`.
+    The website's project cap is checked first, so a refused project creates
+    no skills.
     """
+    repo.check_website_slots(
+        section, dict(item), hide_on_website=hide_on_website, professional_id=professional_id
+    )
     profile_snapshot, _ = repo.get_profile_snapshot(professional_id)
     existing_by_name: dict[str, str] = {}
     for existing in profile_snapshot.get("skills", []):
@@ -790,7 +796,10 @@ def commit_intake_draft(
         payload_to_save["techStackRefs"] = refs
 
     item_id, saved_item, updated_profile, updated_counts = repo.create_section_item(
-        section, payload_to_save, professional_id=professional_id
+        section,
+        payload_to_save,
+        professional_id=professional_id,
+        hide_on_website=hide_on_website,
     )
     return IntakeCommitResult(
         section=section,

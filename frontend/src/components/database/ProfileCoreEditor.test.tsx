@@ -184,12 +184,39 @@ describe('ProfileCoreEditor', () => {
     await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0].metadata.resumeMaxPages).toBeNull();
+    expect(onSave.mock.calls[0][0].metadata.websiteMaxProjects).toBe(6);
     // A failed save keeps the editor open.
     expect(screen.getByTestId('profile-core-editable')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Cancel/i }));
     expect(screen.getByTestId('profile-core-readonly')).toBeInTheDocument();
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+  });
+
+  it('edits how many projects the website shows', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(true);
+    const profile = buildProfile({
+      metadata: { profilePicturePath: '', defaultLanguage: 'en', websiteMaxProjects: 4 },
+    });
+    render(<ProfileCoreEditor profile={profile} saving={false} onSave={onSave} />);
+    const shownNow = profile.projects.filter((project) => project.metadata.showOnWebsite).length;
+    expect(screen.getByText(`4 (${shownNow} shown now)`)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
+    const field = screen.getByLabelText('Projects Shown on Website (max)');
+    expect(field).toHaveValue(4);
+    expect(field).toHaveAccessibleDescription(/shown now. Showing one more project than this asks/);
+    fireEvent.change(field, { target: { value: '' } });
+    expect(field).toHaveValue(null);
+    fireEvent.change(field, { target: { value: '80' } });
+    expect(field).toHaveValue(50);
+    fireEvent.change(field, { target: { value: '0' } });
+    expect(field).toHaveValue(1);
+    fireEvent.change(field, { target: { value: '7' } });
+    await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].metadata.websiteMaxProjects).toBe(7);
   });
 
   it('spells out the automatic page cap rule instead of the YoE abbreviation', async () => {

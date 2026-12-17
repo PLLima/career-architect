@@ -16,6 +16,11 @@ import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
 import { LocaleToggleGroup, LocalizedStringInput } from './LocalizedFields';
 import { FormattedCareerText } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
+import {
+  WEBSITE_MAX_PROJECTS_LIMIT,
+  getShownWebsiteProjects,
+  getWebsiteMaxProjects,
+} from '../../utils/websiteSlots';
 
 interface ProfileCoreEditorProps {
   profile: ProfessionalProfile;
@@ -59,6 +64,7 @@ function buildCoreDraft(
       profilePicturePath: profile.metadata?.profilePicturePath ?? '',
       defaultLanguage: profile.metadata?.defaultLanguage ?? 'en',
       resumeMaxPages: profile.metadata?.resumeMaxPages ?? null,
+      websiteMaxProjects: getWebsiteMaxProjects(profile),
     },
     i18n_strings: {
       tagline: { ...(profile.i18n_strings?.tagline ?? {}) },
@@ -137,6 +143,21 @@ export function ProfileCoreEditor({
   const handleCancel = () => {
     setDraft(buildCoreDraft(profile));
     setIsEditing(false);
+  };
+
+  const shownProjectCount = getShownWebsiteProjects(profile).length;
+
+  const setWebsiteMaxProjects = (raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    setDraft({
+      ...draft,
+      metadata: {
+        ...draft.metadata,
+        websiteMaxProjects: Number.isNaN(parsed)
+          ? undefined
+          : Math.min(Math.max(parsed, 1), WEBSITE_MAX_PROJECTS_LIMIT),
+      },
+    });
   };
 
   const pageCapLabel =
@@ -283,10 +304,16 @@ export function ProfileCoreEditor({
                 value={(profile.metadata?.defaultLanguage ?? 'en').toUpperCase()}
               />
             </div>
-            <ReadOnlyField
-              label="Targeted Resume Page Cap Override"
-              value={pageCapLabel}
-            />
+            <div className={FORM_GRID_2_CLASS}>
+              <ReadOnlyField
+                label="Targeted Resume Page Cap Override"
+                value={pageCapLabel}
+              />
+              <ReadOnlyField
+                label="Projects Shown on Website (max)"
+                value={`${getWebsiteMaxProjects(profile)} (${shownProjectCount} shown now)`}
+              />
+            </div>
           </div>
         </div>
       ) : (
@@ -536,6 +563,32 @@ export function ProfileCoreEditor({
                 className="cursor-text select-text text-[11px] leading-4 text-text-muted"
               >
                 {AUTO_PAGE_CAP_HINT}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor="core-website-max-projects"
+                className="block leading-5 text-xs font-medium text-text-secondary"
+              >
+                Projects Shown on Website (max)
+              </label>
+              <input
+                id="core-website-max-projects"
+                type="number"
+                min={1}
+                max={WEBSITE_MAX_PROJECTS_LIMIT}
+                step={1}
+                aria-describedby="core-website-max-projects-hint"
+                value={draft.metadata.websiteMaxProjects ?? ''}
+                onChange={(e) => setWebsiteMaxProjects(e.target.value)}
+                className={`${INPUT_CLASS} sm:w-32`}
+              />
+              <p
+                id="core-website-max-projects-hint"
+                className="cursor-text select-text text-[11px] leading-4 text-text-muted"
+              >
+                {shownProjectCount} shown now. Showing one more project than this asks which
+                shown project to hide.
               </p>
             </div>
           </div>

@@ -5,9 +5,11 @@ profile document, embedded career sections, archived documents, and portfolio de
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import ValidationError
 
@@ -29,6 +31,28 @@ from src.db.professional_crud import (
     ProfileItemNotFoundError,
     ProfileNotFoundError,
 )
+from src.db.website_slots import WebsiteProjectLimitError
+
+# Repeatable `?hide_on_website=<project id>`: shown projects to hide when a save
+# would exceed the website's project cap (see `src/db/website_slots.py`).
+HideOnWebsiteQuery = Annotated[list[str] | None, Query()]
+
+
+@contextmanager
+def profile_mutation_errors() -> Iterator[None]:
+    """
+    Map profile write failures to HTTP errors: a missing profile or entry is a
+    404, a full website (project cap) a 409 with the shown projects, and an
+    invalid entry a 422.
+    """
+    try:
+        yield
+    except (ProfileNotFoundError, ProfileItemNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except WebsiteProjectLimitError as exc:
+        raise HTTPException(status_code=409, detail=exc.to_detail()) from exc
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=format_validation_error(exc)) from exc
 
 
 def _register_archive_and_deploy_routes(
@@ -175,17 +199,15 @@ def register_profile_routes(
         section: ProfileSectionName,
         payload: dict[str, Any],
         professional_id: str | None = None,
+        hide_on_website: HideOnWebsiteQuery = None,
     ) -> EmbeddedItemMutationResponse:
-        try:
+        with profile_mutation_errors():
             item_id, item, profile, counts = _repo().create_section_item(
-                section, payload, professional_id=professional_id
+                section,
+                payload,
+                professional_id=professional_id,
+                hide_on_website=hide_on_website or (),
             )
-        except ProfileNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ValidationError as exc:
-            raise HTTPException(
-                status_code=422, detail=format_validation_error(exc)
-            ) from exc
         return EmbeddedItemMutationResponse(
             section=section,
             item_id=item_id,
@@ -203,17 +225,16 @@ def register_profile_routes(
         item_id: str,
         payload: dict[str, Any],
         professional_id: str | None = None,
+        hide_on_website: HideOnWebsiteQuery = None,
     ) -> EmbeddedItemMutationResponse:
-        try:
+        with profile_mutation_errors():
             item, profile, counts = _repo().update_section_item(
-                section, item_id, payload, professional_id=professional_id
+                section,
+                item_id,
+                payload,
+                professional_id=professional_id,
+                hide_on_website=hide_on_website or (),
             )
-        except (ProfileNotFoundError, ProfileItemNotFoundError) as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ValidationError as exc:
-            raise HTTPException(
-                status_code=422, detail=format_validation_error(exc)
-            ) from exc
         return EmbeddedItemMutationResponse(
             section=section,
             item_id=item_id,
@@ -231,12 +252,10 @@ def register_profile_routes(
         item_id: str,
         professional_id: str | None = None,
     ) -> EmbeddedItemDeleteResponse:
-        try:
+        with profile_mutation_errors():
             cleaned_refs, profile, counts = _repo().delete_section_item(
                 section, item_id, professional_id=professional_id
             )
-        except (ProfileNotFoundError, ProfileItemNotFoundError) as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
         return EmbeddedItemDeleteResponse(
             section=section,
             item_id=item_id,

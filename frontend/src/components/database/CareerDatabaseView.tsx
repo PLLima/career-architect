@@ -13,10 +13,11 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { StudioApiClient } from '../../api/client';
+import type { SectionMutationOptions, StudioApiClient } from '../../api/client';
 import type {
   ArchivedDocument,
   DocumentArchiveCollection,
+  LocalizedString,
   ProfessionalCoreUpdateRequest,
   ProfessionalProfile,
   ProfileLocale,
@@ -52,6 +53,14 @@ import {
 } from './sectionBrowse';
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
+import { WebsiteSlotDialog } from './WebsiteSlotDialog';
+import {
+  type WebsiteSlotConflict,
+  findWebsiteSlotConflict,
+  getShownWebsiteProjects,
+  getWebsiteMaxProjects,
+  withoutWebsite,
+} from '../../utils/websiteSlots';
 import {
   PROFILE_SECTIONS,
   createEmptySectionItem,
@@ -110,6 +119,11 @@ export function CareerDatabaseView({
   } | null>(null);
   const [modalSaving, setModalSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  // A project that would exceed the website's project cap, awaiting a choice.
+  const [slotPrompt, setSlotPrompt] = useState<{
+    payload: Record<string, unknown>;
+    conflict: WebsiteSlotConflict;
+  } | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [archivedResumes, setArchivedResumes] = useState<ArchivedDocument[]>(
@@ -256,29 +270,52 @@ export function CareerDatabaseView({
     return resp.item_id ?? null;
   };
 
-  const handleSaveModalItem = async (payload: Record<string, unknown>) => {
+  /**
+   * Save the modal's entry. A project that would exceed the website's project
+   * cap first asks which shown project to hide (`hideOnWebsite`).
+   */
+  const handleSaveModalItem = async (
+    payload: Record<string, unknown>,
+    hideOnWebsite?: string[],
+  ) => {
     if (!modalState) {
       return;
+    }
+    if (modalState.section === 'projects' && hideOnWebsite === undefined) {
+      const conflict = findWebsiteSlotConflict(profile, payload, modalState.itemId);
+      if (conflict) {
+        setSlotPrompt({ payload, conflict });
+        return;
+      }
     }
     setModalSaving(true);
     setModalError(null);
     setNotice(null);
     try {
+      // Only a resolved website-cap question passes options along.
+      const options: [SectionMutationOptions] | [] = hideOnWebsite ? [{ hideOnWebsite }] : [];
       const resp = modalState.itemId
         ? await api.updateProfileSectionItem(
             modalState.section,
             modalState.itemId,
             payload,
+            ...options,
           )
-        : await api.createProfileSectionItem(modalState.section, payload);
+        : await api.createProfileSectionItem(modalState.section, payload, ...options);
       const wasEditing = Boolean(modalState.itemId);
       const sectionKey = modalState.section;
+      const hiddenNames = (profile?.projects ?? [])
+        .filter((project) => hideOnWebsite?.includes(project._id))
+        .map((project) => pickLocalized(project.name, viewLocale));
       applySyncedProfile(resp.profile, resp.counts);
       setModalState(null);
       setNotice(
-        wasEditing
+        (wasEditing
           ? `Updated entry in ${sectionKey}.`
-          : `Added new entry to ${sectionKey}.`,
+          : `Added new entry to ${sectionKey}.`) +
+          (hiddenNames.length > 0
+            ? ` Hidden from the website: ${hiddenNames.join(', ')}.`
+            : ''),
       );
       const impact = evaluateSectionBaselineImpact(
         sectionKey,
@@ -763,9 +800,21 @@ export function CareerDatabaseView({
             ) : activeSectionConfig && browseState ? (
               <div className="space-y-4">
                 <div ref={sectionTopRef} className="border-b border-border-subtle pb-3">
-                  <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
-                    {activeSectionConfig.label} ({activeItems.length})
-                  </h2>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
+                      {activeSectionConfig.label} ({activeItems.length})
+                    </h2>
+                    {activeSectionConfig.key === 'projects' && (
+                      <span
+                        data-testid="website-project-usage"
+                        title="Projects shown on the portfolio website / the most it shows (Profile Core)"
+                        className="cursor-text select-text text-[11px] text-text-muted"
+                      >
+                        On website: {getShownWebsiteProjects(profile).length} /{' '}
+                        {getWebsiteMaxProjects(profile)}
+                      </span>
+                    )}
+                  </div>
                   <p className="cursor-text select-text text-xs text-text-muted">
                     {activeSectionConfig.description}
                   </p>
@@ -864,9 +913,28 @@ export function CareerDatabaseView({
             skills={profile?.skills ?? []}
             saving={modalSaving}
             error={modalError}
-            onSave={handleSaveModalItem}
+            onSave={(payload) => handleSaveModalItem(payload)}
             onCreateSkill={handleCreateLinkedSkill}
             onClose={() => setModalState(null)}
+          />
+        )}
+        {slotPrompt && (
+          <WebsiteSlotDialog
+            conflict={slotPrompt.conflict}
+            projectName={pickLocalized(
+              slotPrompt.payload.name as LocalizedString | undefined,
+              viewLocale,
+            )}
+            locale={viewLocale}
+            onConfirm={(hideIds) => {
+              setSlotPrompt(null);
+              void handleSaveModalItem(slotPrompt.payload, hideIds);
+            }}
+            onKeepOffWebsite={() => {
+              setSlotPrompt(null);
+              void handleSaveModalItem(withoutWebsite(slotPrompt.payload), []);
+            }}
+            onCancel={() => setSlotPrompt(null)}
           />
         )}
       </div>

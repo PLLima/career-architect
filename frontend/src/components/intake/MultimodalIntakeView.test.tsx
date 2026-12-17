@@ -633,6 +633,72 @@ describe('MultimodalIntakeView', () => {
     }
   });
 
+  it('asks which shown project to hide before committing a project to a full website', async () => {
+    const commitCareerIntake = vi.fn().mockResolvedValue({
+      section: 'projects',
+      item_id: 'proj-99',
+      item: SAMPLE_DRAFT.item,
+      created_skill_ids: [],
+      profile: BASE_PROFILE,
+      counts: BASE_COUNTS,
+    });
+    const fullWebsite: ProfessionalProfile = {
+      ...BASE_PROFILE,
+      metadata: { ...BASE_PROFILE.metadata, websiteMaxProjects: 1 },
+      projects: [
+        {
+          _id: 'proj-1',
+          url: '',
+          timeline: { startDate: '2025-01', endDate: '2025-01' },
+          metadata: { showOnWebsite: true, priorityScore: 3 },
+          name: { en: 'Pricing Engine' },
+          briefDescription: {},
+          detailedDescription: {},
+          techStackRefs: [],
+        },
+      ],
+    };
+    renderIntake(
+      { draftCareerIntake: vi.fn().mockResolvedValue(SAMPLE_DRAFT), commitCareerIntake },
+      { profile: fullWebsite },
+    );
+    await draftWithNotes();
+
+    const commit = screen.getByRole('button', { name: /Commit to Career Database/i });
+    fireEvent.click(commit);
+    let dialog = await screen.findByTestId('website-slot-dialog');
+    expect(dialog).toHaveTextContent('To show “Order Book Simulator” on the website');
+    expect(within(dialog).getByRole('checkbox', { name: /Pricing Engine/ }).closest('label')).toHaveTextContent('2025');
+    expect(commitCareerIntake).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('website-slot-dialog')).not.toBeInTheDocument();
+
+    // Keep the drafted project off the website.
+    fireEvent.click(commit);
+    dialog = await screen.findByTestId('website-slot-dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save without showing it' }));
+    await waitFor(() => expect(commitCareerIntake).toHaveBeenCalledTimes(1));
+    const keptOff = commitCareerIntake.mock.calls[0][0];
+    expect(keptOff.item.metadata.showOnWebsite).toBe(false);
+    expect(keptOff).not.toHaveProperty('hide_on_website');
+
+    // Draft again and hide the shown project instead.
+    await draftWithNotes();
+    fireEvent.click(screen.getByRole('button', { name: /Commit to Career Database/i }));
+    dialog = await screen.findByTestId('website-slot-dialog');
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Pricing Engine/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hide & save' }));
+    await waitFor(() => expect(commitCareerIntake).toHaveBeenCalledTimes(2));
+    expect(commitCareerIntake.mock.calls[1][0]).toEqual(
+      expect.objectContaining({
+        hide_on_website: ['proj-1'],
+        item: expect.objectContaining({
+          metadata: expect.objectContaining({ showOnWebsite: true }),
+        }),
+      }),
+    );
+  });
+
   it('validates raw JSON edits, discards drafts, and reports commit failures', async () => {
     const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
     const commitCareerIntake = vi

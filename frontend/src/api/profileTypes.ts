@@ -29,6 +29,8 @@ export interface ProfessionalMetadata {
   profilePicturePath: string;
   defaultLanguage: string;
   resumeMaxPages?: number | null;
+  /** Most projects the portfolio website shows (default 6). */
+  websiteMaxProjects?: number;
   [key: string]: unknown;
 }
 
@@ -323,6 +325,8 @@ export interface IntakeCommitRequest {
   section: ProfileSectionName;
   item: Record<string, unknown>;
   new_skills?: SuggestedSkillDraft[];
+  /** Shown projects to hide when this one would exceed the website's cap. */
+  hide_on_website?: string[];
 }
 
 export interface IntakeCommitResponse {

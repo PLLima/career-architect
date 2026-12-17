@@ -10,6 +10,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from src.db.website_slots import (
+    DEFAULT_WEBSITE_MAX_PROJECTS,
+    WEBSITE_MAX_PROJECTS_LIMIT,
+)
+
 ProfileSectionName = Literal[
     "focusAreas",
     "skills",
@@ -132,6 +137,10 @@ class ProfessionalMetadataInput(BaseModel):
     profilePicturePath: str = Field(default="", max_length=512)
     defaultLanguage: str = Field(default="en", min_length=2, max_length=16)
     resumeMaxPages: int | None = Field(default=None, ge=1, le=2)
+    # Most projects the portfolio website shows (see `src/db/website_slots.py`).
+    websiteMaxProjects: int = Field(
+        default=DEFAULT_WEBSITE_MAX_PROJECTS, ge=1, le=WEBSITE_MAX_PROJECTS_LIMIT
+    )
 
 
 class I18nStringsInput(BaseModel):

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { StudioApiClient } from '../../api/client';
@@ -255,9 +255,11 @@ describe('sectionMeta helpers', () => {
   });
 });
 
-function setupDatabaseMockApi() {
+function setupDatabaseMockApi(
+  adjustProfile: (profile: ProfessionalProfile) => ProfessionalProfile = (profile) => profile,
+) {
   const api = new StudioApiClient('http://127.0.0.1:8000');
-  let currentProfile = makeSeedProfile();
+  let currentProfile = adjustProfile(makeSeedProfile());
 
   vi.spyOn(api, 'fetchProfile').mockImplementation(async () => ({
     profile: structuredClone(currentProfile),
@@ -703,6 +705,95 @@ describe('CareerDatabaseView', () => {
     );
     expect(onRequestBaselineRebuild).toHaveBeenCalledWith(
       'generalist_online_resume',
+    );
+  });
+});
+
+describe('CareerDatabaseView website project cap', () => {
+  it('asks which shown project to hide before showing one more on the website', async () => {
+    const user = userEvent.setup();
+    const { api, createSpy, updateSpy } = setupDatabaseMockApi((profile) => ({
+      ...profile,
+      metadata: { ...profile.metadata, websiteMaxProjects: 1 },
+      projects: [
+        ...profile.projects,
+        {
+          ...profile.projects[0],
+          _id: 'proj-2',
+          timeline: { startDate: '2024-02', endDate: '2025-03' },
+          metadata: { showOnWebsite: false, priorityScore: 1 },
+          name: { en: 'Hidden Sketch' },
+        },
+      ],
+    }));
+    render(
+      <CareerDatabaseView
+        api={api}
+        initialSection="projects"
+        githubDeployConfigured={false}
+        onOpenStudio={vi.fn()}
+        onRequestBaselineRebuild={vi.fn()}
+      />,
+    );
+    await screen.findByText('Corrosion Risk Model');
+    expect(screen.getByTestId('website-project-usage')).toHaveTextContent('On website: 1 / 1');
+
+    // 1. A new project is shown by default: ask which shown project to hide.
+    await user.click(screen.getByRole('button', { name: /Add Project/i }));
+    const modal = await screen.findByTestId('section-item-modal');
+    await user.click(within(modal).getByRole('button', { name: /Create Entry/i }));
+    let dialog = await screen.findByTestId('website-slot-dialog');
+    expect(dialog).toHaveTextContent('The website shows up to 1 project');
+    expect(createSpy).not.toHaveBeenCalled();
+    const hide = within(dialog).getByRole('button', { name: 'Hide & save' });
+    expect(hide).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('website-slot-dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('section-item-modal')).toBeInTheDocument();
+
+    await user.click(within(modal).getByRole('button', { name: /Create Entry/i }));
+    dialog = await screen.findByTestId('website-slot-dialog');
+    const choice = within(dialog).getByRole('checkbox', { name: /Corrosion Risk Model/ });
+    expect(choice.closest('label')).toHaveTextContent('2026');
+    await user.click(choice);
+    await user.click(choice);
+    await user.click(choice);
+    await user.click(within(dialog).getByRole('button', { name: 'Hide & save' }));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy).toHaveBeenCalledWith(
+      'projects',
+      expect.objectContaining({ metadata: expect.objectContaining({ showOnWebsite: true }) }),
+      { hideOnWebsite: ['proj-1'] },
+    );
+    expect(
+      await screen.findByText(/Added new entry to projects. Hidden from the website: Corrosion Risk Model./),
+    ).toBeInTheDocument();
+
+    // 2. Switching a hidden project on asks too; Escape closes only the question.
+    await user.click(screen.getByRole('button', { name: /Edit Hidden Sketch/i }));
+    const editModal = await screen.findByTestId('section-item-modal');
+    await user.click(within(editModal).getByRole('button', { name: /Portfolio Website/i }));
+    await user.click(within(editModal).getByRole('checkbox', { name: /Show on website/i }));
+    await user.click(within(editModal).getByRole('button', { name: /Save Changes/i }));
+    dialog = await screen.findByTestId('website-slot-dialog');
+    // The mock did not hide the first project, so two must go now.
+    expect(dialog).toHaveTextContent('choose 2 projects to hide');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Corrosion Risk Model/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /new-projects/ }));
+    expect(within(dialog).getByRole('button', { name: 'Hide 2 & save' })).toBeEnabled();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('website-slot-dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('section-item-modal')).toBeInTheDocument();
+
+    await user.click(within(editModal).getByRole('button', { name: /Save Changes/i }));
+    dialog = await screen.findByTestId('website-slot-dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Save without showing it' }));
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledTimes(1));
+    expect(updateSpy).toHaveBeenCalledWith(
+      'projects',
+      'proj-2',
+      expect.objectContaining({ metadata: expect.objectContaining({ showOnWebsite: false }) }),
+      { hideOnWebsite: [] },
     );
   });
 });

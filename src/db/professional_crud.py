@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ from src.db.archive_preview import (
     resolve_archived_pdf_bytes,
 )
 from src.db.client import DatabaseClient, build_professional_id_match
+from src.db.website_slots import hidden_copy, plan_project_visibility
 
 logger = logging.getLogger(__name__)
 
@@ -206,17 +208,67 @@ class ProfessionalRepository:
         )
         return self.get_profile_snapshot(str(prof_oid))
 
+    def _plan_website_hides(
+        self,
+        raw_doc: Mapping[str, Any],
+        section: ProfileSectionName,
+        validated_item: Mapping[str, Any],
+        *,
+        item_id: str | None,
+        hide_on_website: Iterable[str],
+    ) -> list[dict[str, Any]]:
+        """Projects to hide so the save keeps the website within its project cap."""
+        if section != "projects":
+            return []
+        return plan_project_visibility(
+            raw_doc, validated_item, item_id=item_id, hide_ids=hide_on_website
+        )
+
+    def _hide_on_website(self, prof_oid: Any, projects: list[dict[str, Any]]) -> None:
+        for project in projects:
+            self._db_client.db.professionals.update_one(
+                {"_id": prof_oid, "projects._id": project["_id"]},
+                {"$set": {"projects.$": hidden_copy(project)}},
+            )
+
+    def check_website_slots(
+        self,
+        section: ProfileSectionName,
+        raw_payload: dict[str, Any],
+        *,
+        hide_on_website: Iterable[str] = (),
+        professional_id: str | None = None,
+    ) -> None:
+        """
+        Raise `WebsiteProjectLimitError` if adding this item would exceed the
+        website's project cap (used before multi-step saves such as intake).
+        """
+        raw_doc = self._require_professional(professional_id)
+        validated_item = validate_section_item_payload(section, raw_payload)
+        self._plan_website_hides(
+            raw_doc, section, validated_item, item_id=None, hide_on_website=hide_on_website
+        )
+
     def create_section_item(
         self,
         section: ProfileSectionName,
         raw_payload: dict[str, Any],
         *,
         professional_id: str | None = None,
+        hide_on_website: Iterable[str] = (),
     ) -> tuple[str, dict[str, Any], dict[str, Any], ProfileSectionCounts]:
-        """Validate and append a new embedded item with a fresh BSON ObjectId."""
+        """
+        Validate and append a new embedded item with a fresh BSON ObjectId.
+        A project shown on a full website needs `hide_on_website` (see
+        `website_slots`), whose projects are then hidden.
+        """
         raw_doc = self._require_professional(professional_id)
         prof_oid = raw_doc["_id"]
         validated_item = validate_section_item_payload(section, raw_payload)
+        to_hide = self._plan_website_hides(
+            raw_doc, section, validated_item, item_id=None, hide_on_website=hide_on_website
+        )
+        self._hide_on_website(prof_oid, to_hide)
         new_oid = ObjectId()
         stored_item = {"_id": new_oid, **validated_item}
 
@@ -233,8 +285,12 @@ class ProfessionalRepository:
         raw_payload: dict[str, Any],
         *,
         professional_id: str | None = None,
+        hide_on_website: Iterable[str] = (),
     ) -> tuple[dict[str, Any], dict[str, Any], ProfileSectionCounts]:
-        """Validate and replace an existing embedded item in place while preserving `_id`."""
+        """
+        Validate and replace an existing embedded item in place while preserving
+        `_id`. Switching a project onto a full website needs `hide_on_website`.
+        """
         raw_doc = self._require_professional(professional_id)
         prof_oid = raw_doc["_id"]
         items = raw_doc.get(section)
@@ -258,6 +314,10 @@ class ProfessionalRepository:
             )
 
         validated_item = validate_section_item_payload(section, raw_payload)
+        to_hide = self._plan_website_hides(
+            raw_doc, section, validated_item, item_id=target_str, hide_on_website=hide_on_website
+        )
+        self._hide_on_website(prof_oid, to_hide)
         preserved_id = existing_entry["_id"]
         updated_entry = {"_id": preserved_id, **validated_item}
 

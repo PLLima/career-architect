@@ -22,6 +22,7 @@ from src.agents.base import BaseAgent
 from src.api.app import create_app
 from src.api.service import DocumentStudioService
 from src.db.professional_crud import ProfessionalRepository
+from src.db.website_slots import WebsiteProjectLimitError
 from src.utils.career_intake import (
     MAX_STAR_GAPS,
     build_intake_prompt,
@@ -441,6 +442,34 @@ class TestCareerIntakeLogic(unittest.TestCase):
         self.assertEqual(result.counts.projects, 1)
         self.assertIn("6a997dee4142bcbd49a90001", result.item["techStackRefs"])
         self.assertIn(result.created_skill_ids[0], result.item["techStackRefs"])
+
+    def test_commit_refuses_a_project_beyond_the_website_cap_before_creating_skills(self) -> None:
+        """A full website stops the commit before any suggested skill is created."""
+        doc = _sample_profile_doc()
+        doc["metadata"] = {"websiteMaxProjects": 1}
+        doc["projects"] = [
+            {
+                "_id": "6a997dee4142bcbd49a90009",
+                "name": {"en": "Shown"},
+                "metadata": {"showOnWebsite": True, "priorityScore": 1},
+            }
+        ]
+        db_client: Any = _FakeDbClient(doc)
+        repo = ProfessionalRepository(db_client)
+        with self.assertRaises(WebsiteProjectLimitError):
+            commit_intake_draft(
+                repo,
+                section="projects",
+                item={
+                    "timeline": {"startDate": "2026-04", "endDate": None},
+                    "metadata": {"showOnWebsite": True},
+                    "name": {"en": "Risk Engine"},
+                },
+                new_skills=[
+                    {"category": "hard_skill", "subCategory": "Languages", "name": {"en": "Rust"}}
+                ],
+            )
+        self.assertEqual(len(db_client.db.professionals.docs[0]["skills"]), 1)
 
 
 class TestIntakeApiRoutes(unittest.TestCase):

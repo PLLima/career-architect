@@ -54,9 +54,32 @@ export class ApiError extends Error {
   }
 }
 
+/** Options for creating or updating a Career Database entry. */
+export interface SectionMutationOptions {
+  /** Shown projects to hide when this one would exceed the website's cap. */
+  hideOnWebsite?: string[];
+  signal?: AbortSignal;
+}
+
+function sectionMutationQuery(options: SectionMutationOptions): string {
+  const params = new URLSearchParams();
+  for (const id of options.hideOnWebsite ?? []) {
+    params.append('hide_on_website', id);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
 function formatValidationDetail(detail: unknown): string | null {
   if (typeof detail === 'string') {
     return detail;
+  }
+  if (
+    detail &&
+    typeof detail === 'object' &&
+    typeof (detail as { message?: unknown }).message === 'string'
+  ) {
+    return (detail as { message: string }).message;
   }
   if (!Array.isArray(detail)) {
     return detail !== undefined ? JSON.stringify(detail) : null;
@@ -467,14 +490,17 @@ export class StudioApiClient {
   public async createProfileSectionItem(
     section: ProfileSectionName,
     payload: Record<string, unknown>,
-    signal?: AbortSignal,
+    options: SectionMutationOptions = {},
   ): Promise<EmbeddedItemMutationResponse> {
-    const response = await this.performFetch(`/api/profile/sections/${section}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal,
-    });
+    const response = await this.performFetch(
+      `/api/profile/sections/${section}${sectionMutationQuery(options)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: options.signal,
+      },
+    );
     return parseJsonResponse<EmbeddedItemMutationResponse>(response);
   }
 
@@ -482,15 +508,15 @@ export class StudioApiClient {
     section: ProfileSectionName,
     itemId: string,
     payload: Record<string, unknown>,
-    signal?: AbortSignal,
+    options: SectionMutationOptions = {},
   ): Promise<EmbeddedItemMutationResponse> {
     const response = await this.performFetch(
-      `/api/profile/sections/${section}/${encodeURIComponent(itemId)}`,
+      `/api/profile/sections/${section}/${encodeURIComponent(itemId)}${sectionMutationQuery(options)}`,
       {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-        signal,
+        signal: options.signal,
       },
     );
     return parseJsonResponse<EmbeddedItemMutationResponse>(response);

@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   Code2,
+  CopyCheck,
   Database,
   Loader2,
   MessageSquarePlus,
@@ -25,6 +26,7 @@ import {
   type ProfileLocale,
   type ProfileSectionCounts,
   type ProfileSectionName,
+  type SimilarEntry,
   type SuggestedSkillDraft,
 } from '../../api/profileTypes';
 import type { GeminiTier, HealthResponse, LLMProvider } from '../../api/types';
@@ -57,6 +59,8 @@ import {
 import { ReferenceLocaleContext } from '../database/referenceLocaleContext';
 import { SectionFormFields } from '../database/SectionModalForms';
 import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
+import { DuplicateEntryDialog } from '../database/DuplicateEntryDialog';
+import { lookupSimilarEntries, mergeEntries } from '../../utils/similarEntries';
 import {
   type WebsiteSlotConflict,
   findWebsiteSlotConflict,
@@ -137,10 +141,18 @@ export function MultimodalIntakeView({
   const [commitBanner, setCommitBanner] = useState<{
     section: ProfileSectionName;
     createdSkillsCount: number;
+    updated: boolean;
     rebuild: BaselineRebuildRecommendation | null;
   } | null>(null);
   // A drafted project that would exceed the website's project cap.
   const [slotConflict, setSlotConflict] = useState<WebsiteSlotConflict | null>(null);
+  // Stored entries resembling the draft, awaiting the user's choice.
+  const [duplicateMatches, setDuplicateMatches] = useState<SimilarEntry[] | null>(null);
+  // The stored entry this draft will update (merged into it) instead of adding.
+  const [updateTarget, setUpdateTarget] = useState<{
+    match: SimilarEntry;
+    draftBeforeMerge: Record<string, unknown>;
+  } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
@@ -271,6 +283,7 @@ export function MultimodalIntakeView({
       });
       attachmentList.patch(sendingIds, { phase: 'processed', detail: 'Read for the draft' });
       setDraft(response);
+      setUpdateTarget(null);
       setDraftItem(response.item);
       setRawJsonText(JSON.stringify(response.item, null, 2));
       setRawJsonError(null);
@@ -355,15 +368,31 @@ export function MultimodalIntakeView({
    * Save the reviewed draft. A project that would exceed the website's project
    * cap first asks which shown project to hide (`hideOnWebsite`).
    */
+  /**
+   * Save the draft, asking first when needed: a new entry resembling a stored
+   * one offers to update it instead, and a project beyond the website's cap
+   * asks which shown project to hide.
+   */
   const handleCommit = async (
-    hideOnWebsite?: string[],
+    decisions: { duplicatesChecked?: boolean; hideOnWebsite?: string[] } = {},
     item: Record<string, unknown> | null = draftItem,
   ) => {
     if (!draft || !item || rawJsonError) {
       return;
     }
+    const itemId = updateTarget?.match.item_id;
+    if (!itemId && !decisions.duplicatesChecked) {
+      setCommitting(true);
+      const matches = await lookupSimilarEntries(api, draft.section, item);
+      setCommitting(false);
+      if (matches.length > 0) {
+        setDuplicateMatches(matches);
+        return;
+      }
+    }
+    const { hideOnWebsite } = decisions;
     if (draft.section === 'projects' && hideOnWebsite === undefined) {
-      const conflict = findWebsiteSlotConflict(profile, item);
+      const conflict = findWebsiteSlotConflict(profile, item, itemId);
       if (conflict) {
         setSlotConflict(conflict);
         return;
@@ -381,19 +410,23 @@ export function MultimodalIntakeView({
         item,
         new_skills: approvedSkills,
         ...(hideOnWebsite?.length ? { hide_on_website: hideOnWebsite } : {}),
+        ...(itemId ? { item_id: itemId } : {}),
       });
       onProfileSynced(res.profile, res.counts);
+      const updated = Boolean(res.updated);
       const rebuild = evaluateSectionBaselineImpact(
         res.section,
         res.item,
-        'added',
+        updated ? 'updated' : 'added',
       );
       setCommitBanner({
         section: res.section,
         createdSkillsCount: res.created_skill_ids.length,
+        updated,
         rebuild,
       });
       setDraft(null);
+      setUpdateTarget(null);
       setDraftItem(null);
       setNotes('');
       attachmentList.clear();
@@ -481,7 +514,7 @@ export function MultimodalIntakeView({
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <div className="space-y-1">
                     <p className="font-semibold text-emerald-900 dark:text-emerald-200">
-                      Saved a new entry to{' '}
+                      {commitBanner.updated ? 'Updated an entry in' : 'Saved a new entry to'}{' '}
                       <strong>{getSectionLabel(commitBanner.section)}</strong>{' '}
                       in your Career Database
                       {commitBanner.createdSkillsCount > 0
@@ -836,6 +869,32 @@ export function MultimodalIntakeView({
                 </div>
               )}
 
+              {updateTarget && (
+                <div
+                  data-testid="intake-update-target"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs"
+                >
+                  <p className="flex min-w-0 items-center gap-2 text-text-primary">
+                    <CopyCheck className="h-3.5 w-3.5 shrink-0 text-accent" />
+                    <span className="cursor-text select-text">
+                      Updating <strong>“{updateTarget.match.label}”</strong>: the draft was
+                      merged into it, so review the fields before saving.
+                    </span>
+                  </p>
+                  <button
+                    type="button"
+                    disabled={committing}
+                    onClick={() => {
+                      updateDraftItem(updateTarget.draftBeforeMerge);
+                      setUpdateTarget(null);
+                    }}
+                    className="cursor-pointer rounded-md px-2 py-1 font-medium text-accent hover:bg-accent/15 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Save as a new entry instead
+                  </button>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-3">
                 <button
                   type="button"
@@ -843,6 +902,7 @@ export function MultimodalIntakeView({
                   onClick={() => {
                     setDraft(null);
                     setDraftItem(null);
+                    setUpdateTarget(null);
                     setRawJsonOpen(false);
                   }}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary"
@@ -864,7 +924,7 @@ export function MultimodalIntakeView({
                   ) : (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Commit to Career Database
+                      {updateTarget ? 'Update in Career Database' : 'Commit to Career Database'}
                     </>
                   )}
                 </button>
@@ -883,15 +943,38 @@ export function MultimodalIntakeView({
           locale={activeLocale}
           onConfirm={(hideIds) => {
             setSlotConflict(null);
-            void handleCommit(hideIds);
+            void handleCommit({ duplicatesChecked: true, hideOnWebsite: hideIds });
           }}
           onKeepOffWebsite={() => {
             setSlotConflict(null);
             const offWebsite = withoutWebsite(draftItem);
             updateDraftItem(offWebsite);
-            void handleCommit([], offWebsite);
+            void handleCommit({ duplicatesChecked: true, hideOnWebsite: [] }, offWebsite);
           }}
           onCancel={() => setSlotConflict(null)}
+        />
+      )}
+      {duplicateMatches && draft && draftItem && (
+        <DuplicateEntryDialog
+          sectionLabel={getSectionLabel(draft.section)}
+          matches={duplicateMatches}
+          onUpdate={(match) => {
+            const stored = (
+              (profile?.[draft.section] ?? []) as unknown as Record<string, unknown>[]
+            ).find((entry) => entry._id === match.item_id);
+            setDuplicateMatches(null);
+            setUpdateTarget({ match, draftBeforeMerge: draftItem });
+            updateDraftItem(mergeEntries(stored ?? {}, draftItem));
+          }}
+          onAddAnyway={() => {
+            setDuplicateMatches(null);
+            void handleCommit({ duplicatesChecked: true });
+          }}
+          onOpenExisting={() => {
+            setDuplicateMatches(null);
+            onOpenDatabase(draft.section);
+          }}
+          onClose={() => setDuplicateMatches(null)}
         />
       )}
     </ReferenceLocaleContext.Provider>

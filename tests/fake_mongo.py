@@ -15,6 +15,12 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from bson.objectid import ObjectId
+from fastapi.testclient import TestClient
+
+from src.api.app import create_app
+from src.api.service import DocumentStudioService
+from src.db.client import DatabaseClient
+from tests.shared_fixtures import python_skill
 
 
 def matches_value(actual: Any, expected: Any) -> bool:
@@ -157,3 +163,22 @@ class FakeDB:
         self.coverLetters = FakeCollection(  # pylint: disable=invalid-name
             cover_letters
         )
+
+
+def profile_test_client(**sections: Any) -> tuple[TestClient, FakeDB]:
+    """
+    A FastAPI client over one minimal profile (Ada Lovelace, with a Python
+    skill unless `skills` is given) plus the given embedded `sections`.
+    """
+    profile: dict[str, Any] = {
+        "_id": ObjectId(),
+        "name": "Ada Lovelace",
+        "contact": {"email": "ada@example.com", "website": "", "linkedin": "", "github": ""},
+        "metadata": {"profilePicturePath": "", "defaultLanguage": "en"},
+        "skills": [python_skill(ObjectId())],
+        **sections,
+    }
+    fake_db = FakeDB(professionals=[profile])
+    db_client = DatabaseClient(db=fake_db)
+    client = TestClient(create_app(DocumentStudioService(db_factory=lambda: db_client)))
+    return client, fake_db

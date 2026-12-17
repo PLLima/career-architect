@@ -17,6 +17,7 @@ import type {
   ProfilePhotoUploadResponse,
   ProfileSectionName,
   SignatureUploadResponse,
+  SimilarEntriesResponse,
 } from './profileTypes';
 import type {
   ClarificationCheckRequest,
@@ -520,6 +521,31 @@ export class StudioApiClient {
       },
     );
     return parseJsonResponse<EmbeddedItemMutationResponse>(response);
+  }
+
+  /**
+   * Stored entries identical or similar to `payload` (best first), so the user
+   * can update one instead of adding a duplicate. `excludeId` skips the entry
+   * being edited.
+   */
+  public async findSimilarEntries(
+    section: ProfileSectionName,
+    payload: Record<string, unknown>,
+    options: { excludeId?: string; signal?: AbortSignal } = {},
+  ): Promise<SimilarEntriesResponse> {
+    const query = options.excludeId
+      ? `?exclude_id=${encodeURIComponent(options.excludeId)}`
+      : '';
+    const response = await this.performFetch(
+      `/api/profile/sections/${section}/similar${query}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: options.signal,
+      },
+    );
+    return parseJsonResponse<SimilarEntriesResponse>(response);
   }
 
   public async deleteProfileSectionItem(

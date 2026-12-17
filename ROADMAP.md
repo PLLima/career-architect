@@ -86,6 +86,7 @@ This document defines the 4-phase product vision for **Career Architect** and es
   - **Same pipeline, now queued:** Cloud Gemini with PIIShield masking + native vision inputs, or Local Ollama with CPU-only Tesseract OCR (`keep_alive=0`, no vision-projector RAM spike). Attachments show as AI-chat-style chips (image thumbnails; PDF, Markdown, code, and text cards) and are read sequentially; the Job Description sidebar uses the same queue.
   - **STAR quality bar:** Bullets follow Situation/Task → Action → Result with *bold* technologies and measurable results taken only from the input; missing results come back as follow-up questions to answer in the notes before drafting again.
   - **Review like a manual edit:** The draft opens in the Career Database form (one rich-text editor per bullet, timeline, links, skill picker, default-language translation references).
+  - **No duplicate entries:** Before saving, a draft identical to a stored entry is explained and not saved; a similar one (same name fields in any language, accents and case ignored, or the same link) can be merged into that entry and saved as an update instead. Manual additions in the Career Database get the same check.
   - **Before LinkedIn import / GitHub export:** Commit Career Intake entries and test more drafting cases manually (checklist in `BACKLOG_FIXES.md`).
 - **External Profile Synchronization:**
   - **GitHub (Official REST/GraphQL API):** Import repositories/READMEs into draft `projects` and sync repository metadata or profile READMEs.

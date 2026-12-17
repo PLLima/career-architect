@@ -896,4 +896,98 @@ describe('MultimodalIntakeView', () => {
       unmount();
     }
   });
+
+  it('offers to update a similar stored entry instead of adding a duplicate', async () => {
+    const stored = {
+      _id: 'proj-7',
+      url: '',
+      timeline: { startDate: '2026-04', endDate: null },
+      metadata: { showOnWebsite: false, priorityScore: 3 },
+      name: { en: 'Order Book Sim' },
+      briefDescription: { en: 'Old pitch.' },
+      detailedDescription: {},
+      techStackRefs: ['skill-c'],
+    };
+    const similar = { item_id: 'proj-7', label: 'Order Book Sim', score: 0.88, identical: false };
+    const findSimilarEntries = vi
+      .fn()
+      .mockResolvedValue({ section: 'projects', matches: [similar] });
+    const commitCareerIntake = vi.fn().mockImplementation(async (req) => ({
+      section: 'projects',
+      item_id: req.item_id ?? 'proj-new',
+      item: req.item,
+      created_skill_ids: [],
+      profile: BASE_PROFILE,
+      counts: BASE_COUNTS,
+      updated: Boolean(req.item_id),
+    }));
+    const { onOpenDatabase } = renderIntake(
+      {
+        draftCareerIntake: vi.fn().mockResolvedValue(SAMPLE_DRAFT),
+        findSimilarEntries,
+        commitCareerIntake,
+      },
+      { profile: { ...BASE_PROFILE, projects: [stored] } },
+    );
+    const commitButton = () =>
+      screen.getByRole('button', { name: /(Commit to|Update in) Career Database/ });
+
+    // 1. Choosing the similar entry merges the draft into it for review.
+    await draftWithNotes();
+    fireEvent.click(commitButton());
+    let dialog = await screen.findByTestId('duplicate-entry-dialog');
+    expect(findSimilarEntries).toHaveBeenCalledWith('projects', SAMPLE_DRAFT.item);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Review & update it' }));
+    const target = screen.getByTestId('intake-update-target');
+    expect(target).toHaveTextContent('Updating “Order Book Sim”');
+    expect(commitButton()).toHaveTextContent('Update in Career Database');
+
+    // 2. ...and can be undone, restoring the draft as a new entry.
+    fireEvent.click(within(target).getByRole('button', { name: 'Save as a new entry instead' }));
+    expect(screen.queryByTestId('intake-update-target')).not.toBeInTheDocument();
+    expect(commitButton()).toHaveTextContent('Commit to Career Database');
+
+    // 3. Updating sends the merged entry with the stored entry's id, unchecked.
+    fireEvent.click(commitButton());
+    dialog = await screen.findByTestId('duplicate-entry-dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Review & update it' }));
+    fireEvent.click(commitButton());
+    await waitFor(() => expect(commitCareerIntake).toHaveBeenCalledTimes(1));
+    expect(findSimilarEntries).toHaveBeenCalledTimes(2);
+    const updateRequest = commitCareerIntake.mock.calls[0][0];
+    expect(updateRequest.item_id).toBe('proj-7');
+    expect(updateRequest.item).toMatchObject({
+      _id: 'proj-7',
+      url: 'https://github.com/PLLima/orderbook',
+      metadata: { showOnWebsite: false, priorityScore: 3 },
+      name: SAMPLE_DRAFT.item.name,
+      techStackRefs: ['skill-c', 'skill-py'],
+    });
+    expect(await screen.findByTestId('intake-commit-banner')).toHaveTextContent(
+      'Updated an entry in Projects in your Career Database.',
+    );
+
+    // 4. An identical entry is not saved; it can be opened in the database.
+    findSimilarEntries.mockResolvedValueOnce({
+      section: 'projects',
+      matches: [{ ...similar, score: 1, identical: true }],
+    });
+    await draftWithNotes();
+    fireEvent.click(commitButton());
+    dialog = await screen.findByTestId('duplicate-entry-dialog');
+    expect(dialog).toHaveTextContent('nothing was saved');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open existing entry' }));
+    expect(onOpenDatabase).toHaveBeenCalledWith('projects');
+    expect(commitCareerIntake).toHaveBeenCalledTimes(1);
+
+    // 5. "Add as new" saves the draft as a new entry.
+    fireEvent.click(commitButton());
+    dialog = await screen.findByTestId('duplicate-entry-dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add as new' }));
+    await waitFor(() => expect(commitCareerIntake).toHaveBeenCalledTimes(2));
+    expect(commitCareerIntake.mock.calls[1][0]).not.toHaveProperty('item_id');
+    expect(await screen.findByTestId('intake-commit-banner')).toHaveTextContent(
+      'Saved a new entry to Projects',
+    );
+  });
 });

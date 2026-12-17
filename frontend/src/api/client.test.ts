@@ -685,6 +685,38 @@ describe('StudioApiClient', () => {
     vi.unstubAllGlobals();
   });
 
+  it('looks up entries similar to a new one, optionally skipping the one being edited', async () => {
+    const matches = [{ item_id: 'int-1', label: 'Chess', score: 1, identical: true }];
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify({ section: 'interests', matches }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', mockFetch);
+
+    const client = new StudioApiClient('http://127.0.0.1:8000');
+    const payload = { title: { en: 'Chess' } };
+    await expect(client.findSimilarEntries('interests', payload)).resolves.toEqual({
+      section: 'interests',
+      matches,
+    });
+    await client.findSimilarEntries('interests', payload, { excludeId: 'int 1' });
+
+    expect(mockFetch.mock.calls[0][0]).toBe(
+      'http://127.0.0.1:8000/api/profile/sections/interests/similar',
+    );
+    expect(mockFetch.mock.calls[0][1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    expect(mockFetch.mock.calls[1][0]).toBe(
+      'http://127.0.0.1:8000/api/profile/sections/interests/similar?exclude_id=int%201',
+    );
+
+    vi.unstubAllGlobals();
+  });
+
   it('calls all Phase 2 profile CRUD, archive, and deploy endpoints', async () => {
     const mockFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
       new Response(JSON.stringify({ ok: true }), {

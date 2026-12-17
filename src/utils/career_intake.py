@@ -25,7 +25,7 @@ from src.api.profile_schemas import (
     validate_section_item_payload,
 )
 from src.config import Config
-from src.db.professional_crud import ProfessionalRepository
+from src.db.professional_crud import ProfessionalRepository, ProfileItemNotFoundError
 from src.utils.jd_image_extractor import (
     MAX_IMAGES_PER_REQUEST,
     decode_and_validate_image,
@@ -161,6 +161,8 @@ class IntakeCommitResult:
     created_skill_ids: list[str]
     profile: dict[str, Any]
     counts: ProfileSectionCounts
+    # True when an existing entry (`item_id`) was updated instead of added.
+    updated: bool = False
 
 
 def _current_year_month() -> str:
@@ -741,17 +743,29 @@ def commit_intake_draft(
     new_skills: Sequence[dict[str, Any]] = (),
     professional_id: str | None = None,
     hide_on_website: Sequence[str] = (),
+    item_id: str | None = None,
 ) -> IntakeCommitResult:
     """
     Commit approved new skills (deduplicated) and the drafted career record
     to MongoDB, automatically linking newly created skill IDs into `techStackRefs`.
-    The website's project cap is checked first, so a refused project creates
-    no skills.
+    With `item_id`, the record replaces that existing entry instead of being
+    added. The target entry and the website's project cap are checked first,
+    so a refused commit creates no skills.
     """
-    repo.check_website_slots(
-        section, dict(item), hide_on_website=hide_on_website, professional_id=professional_id
-    )
     profile_snapshot, _ = repo.get_profile_snapshot(professional_id)
+    target_id = (item_id or "").strip() or None
+    if target_id and not any(
+        isinstance(entry, Mapping) and str(entry.get("_id") or "") == target_id
+        for entry in profile_snapshot.get(section) or []
+    ):
+        raise ProfileItemNotFoundError(f"Item '{target_id}' not found in '{section}'.")
+    repo.check_website_slots(
+        section,
+        dict(item),
+        item_id=target_id,
+        hide_on_website=hide_on_website,
+        professional_id=professional_id,
+    )
     existing_by_name: dict[str, str] = {}
     for existing in profile_snapshot.get("skills", []):
         if not isinstance(existing, Mapping):
@@ -795,17 +809,28 @@ def commit_intake_draft(
                 refs.append(sid)
         payload_to_save["techStackRefs"] = refs
 
-    item_id, saved_item, updated_profile, updated_counts = repo.create_section_item(
-        section,
-        payload_to_save,
-        professional_id=professional_id,
-        hide_on_website=hide_on_website,
-    )
+    if target_id:
+        saved_item, updated_profile, updated_counts = repo.update_section_item(
+            section,
+            target_id,
+            payload_to_save,
+            professional_id=professional_id,
+            hide_on_website=hide_on_website,
+        )
+        saved_id = target_id
+    else:
+        saved_id, saved_item, updated_profile, updated_counts = repo.create_section_item(
+            section,
+            payload_to_save,
+            professional_id=professional_id,
+            hide_on_website=hide_on_website,
+        )
     return IntakeCommitResult(
         section=section,
-        item_id=item_id,
+        item_id=saved_id,
         item=saved_item,
         created_skill_ids=created_skill_ids,
         profile=updated_profile,
         counts=updated_counts,
+        updated=bool(target_id),
     )

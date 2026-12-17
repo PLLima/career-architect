@@ -536,6 +536,22 @@ class EmbeddedItemMutationResponse(BaseModel):
     counts: ProfileSectionCounts
 
 
+class SimilarEntryResponse(BaseModel):
+    """A stored entry resembling one being added (see `src/db/entry_similarity.py`)."""
+
+    item_id: str
+    label: str
+    score: float
+    identical: bool
+
+
+class SimilarEntriesResponse(BaseModel):
+    """Stored entries identical or similar to a candidate entry, best match first."""
+
+    section: ProfileSectionName
+    matches: list[SimilarEntryResponse] = Field(default_factory=list)
+
+
 class EmbeddedItemDeleteResponse(BaseModel):
     """Response after deleting an embedded profile section entry."""
 

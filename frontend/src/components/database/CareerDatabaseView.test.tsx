@@ -283,6 +283,10 @@ function setupDatabaseMockApi(
       };
     });
 
+  const similarSpy = vi
+    .spyOn(api, 'findSimilarEntries')
+    .mockImplementation(async (section) => ({ section, matches: [] }));
+
   const createSpy = vi
     .spyOn(api, 'createProfileSectionItem')
     .mockImplementation(async (section: ProfileSectionName, payload) => {
@@ -375,6 +379,7 @@ function setupDatabaseMockApi(
     api,
     updateCoreSpy,
     createSpy,
+    similarSpy,
     updateSpy,
     deleteSpy,
     delDocSpy,
@@ -795,6 +800,82 @@ describe('CareerDatabaseView website project cap', () => {
       expect.objectContaining({ metadata: expect.objectContaining({ showOnWebsite: false }) }),
       { hideOnWebsite: [] },
     );
+  });
+});
+
+describe('CareerDatabaseView duplicate entries', () => {
+  const CHESS_MATCH = { item_id: 'int-1', label: 'Chess', score: 0.9, identical: false };
+
+  it('offers to update a similar entry, explains an identical one, or adds a new one anyway', async () => {
+    const user = userEvent.setup();
+    const { api, createSpy, similarSpy, updateSpy } = setupDatabaseMockApi();
+    render(
+      <CareerDatabaseView
+        api={api}
+        initialSection="interests"
+        githubDeployConfigured={false}
+        onOpenStudio={vi.fn()}
+        onRequestBaselineRebuild={vi.fn()}
+      />,
+    );
+    await screen.findByText('Chess');
+    const addInterest = async () => {
+      await user.click(screen.getByRole('button', { name: /Add Interest/i }));
+      const modal = await screen.findByTestId('section-item-modal');
+      await user.click(within(modal).getByRole('button', { name: /Create Entry/i }));
+      return screen.findByTestId('duplicate-entry-dialog');
+    };
+
+    // 1. Identical: nothing is saved; the stored entry can be opened.
+    similarSpy.mockResolvedValueOnce({
+      section: 'interests',
+      matches: [{ ...CHESS_MATCH, score: 1, identical: true }],
+    });
+    let dialog = await addInterest();
+    expect(dialog).toHaveTextContent('nothing was saved');
+    expect(similarSpy).toHaveBeenCalledWith('interests', expect.any(Object));
+    await user.click(within(dialog).getByRole('button', { name: 'Open existing entry' }));
+    let modal = await screen.findByTestId('section-item-modal');
+    expect(within(modal).getByRole('button', { name: /Save Changes/i })).toBeInTheDocument();
+    await user.click(within(modal).getByRole('button', { name: /Cancel/i }));
+
+    // 2. Similar, cancelled: the form stays open and nothing is saved.
+    similarSpy.mockResolvedValueOnce({ section: 'interests', matches: [CHESS_MATCH] });
+    dialog = await addInterest();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('duplicate-entry-dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Entry/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Cancel/i }));
+
+    // 3. Similar, "Add as new": saved without asking again.
+    similarSpy.mockResolvedValueOnce({ section: 'interests', matches: [CHESS_MATCH] });
+    dialog = await addInterest();
+    await user.click(within(dialog).getByRole('button', { name: 'Add as new' }));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    expect(similarSpy).toHaveBeenCalledTimes(3);
+
+    // 4. Similar, "Review & update it": the stored entry opens with the new
+    // values merged in, keeping its own display settings, and saves as an update.
+    similarSpy.mockResolvedValueOnce({ section: 'interests', matches: [CHESS_MATCH] });
+    dialog = await addInterest();
+    await user.click(within(dialog).getByRole('button', { name: 'Review & update it' }));
+    expect(
+      await screen.findByText('Review “Chess” with your new details merged in, then save it.'),
+    ).toBeInTheDocument();
+    modal = await screen.findByTestId('section-item-modal');
+    await user.click(within(modal).getByRole('button', { name: /Save Changes/i }));
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledTimes(1));
+    expect(updateSpy).toHaveBeenCalledWith(
+      'interests',
+      'int-1',
+      expect.objectContaining({
+        title: { en: 'Chess' },
+        metadata: expect.objectContaining({ displayOrder: 1, showOnWebsite: true }),
+      }),
+    );
+    // Edits are never checked for duplicates.
+    expect(similarSpy).toHaveBeenCalledTimes(4);
+    expect(createSpy).toHaveBeenCalledTimes(1);
   });
 });
 

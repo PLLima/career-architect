@@ -24,6 +24,8 @@ from src.api.profile_schemas import (
     ProfessionalCoreUpdateRequest,
     ProfessionalProfileResponse,
     ProfileSectionName,
+    SimilarEntriesResponse,
+    SimilarEntryResponse,
 )
 from src.api.service import DocumentStudioService
 from src.db.professional_crud import (
@@ -214,6 +216,31 @@ def register_profile_routes(
             item=item,
             profile=profile,
             counts=counts,
+        )
+
+    @api.post(
+        "/api/profile/sections/{section}/similar",
+        response_model=SimilarEntriesResponse,
+    )
+    def find_similar_section_items(
+        section: ProfileSectionName,
+        payload: dict[str, Any],
+        professional_id: str | None = None,
+        exclude_id: str | None = None,
+    ) -> SimilarEntriesResponse:
+        """Entries identical or similar to `payload`, to offer an update instead."""
+        with profile_mutation_errors():
+            matches = _repo().find_similar_entries(
+                section, payload, exclude_id=exclude_id, professional_id=professional_id
+            )
+        return SimilarEntriesResponse(
+            section=section,
+            matches=[
+                SimilarEntryResponse(
+                    item_id=m.item_id, label=m.label, score=m.score, identical=m.identical
+                )
+                for m in matches
+            ],
         )
 
     @api.put(

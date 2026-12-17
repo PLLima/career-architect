@@ -23,6 +23,7 @@ import type {
   ProfileLocale,
   ProfileSectionCounts,
   ProfileSectionName,
+  SimilarEntry,
   SkillItem,
 } from '../../api/profileTypes';
 import {
@@ -54,6 +55,8 @@ import {
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import { WebsiteSlotDialog } from './WebsiteSlotDialog';
+import { DuplicateEntryDialog } from './DuplicateEntryDialog';
+import { lookupSimilarEntries, mergeEntries } from '../../utils/similarEntries';
 import {
   type WebsiteSlotConflict,
   findWebsiteSlotConflict,
@@ -64,6 +67,7 @@ import {
 import {
   PROFILE_SECTIONS,
   createEmptySectionItem,
+  getSectionLabel,
   itemMatchesSearch,
   pickLocalized,
   summarizeSectionItem,
@@ -80,6 +84,14 @@ interface CareerDatabaseViewProps {
     profile: ProfessionalProfile,
     counts: ProfileSectionCounts,
   ) => void;
+}
+
+/** Answers already given while saving an entry (see `handleSaveModalItem`). */
+interface SaveDecisions {
+  /** The user chose to add the entry even though a similar one exists. */
+  duplicatesChecked?: boolean;
+  /** Shown projects to hide so the website stays within its project cap. */
+  hideOnWebsite?: string[];
 }
 
 export function CareerDatabaseView({
@@ -123,6 +135,13 @@ export function CareerDatabaseView({
   const [slotPrompt, setSlotPrompt] = useState<{
     payload: Record<string, unknown>;
     conflict: WebsiteSlotConflict;
+    decisions: SaveDecisions;
+  } | null>(null);
+  // A new entry that is already (or nearly) in the database, awaiting a choice.
+  const [duplicatePrompt, setDuplicatePrompt] = useState<{
+    section: ProfileSectionName;
+    payload: Record<string, unknown>;
+    matches: SimilarEntry[];
   } | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -270,21 +289,38 @@ export function CareerDatabaseView({
     return resp.item_id ?? null;
   };
 
+  const findStoredItem = (section: ProfileSectionName, itemId: string) =>
+    ((profile?.[section] ?? []) as unknown as Record<string, unknown>[]).find(
+      (item) => item._id === itemId,
+    );
+
   /**
-   * Save the modal's entry. A project that would exceed the website's project
-   * cap first asks which shown project to hide (`hideOnWebsite`).
+   * Save the modal's entry, asking first when needed: a new entry that is
+   * already in the database offers to update the existing one, and a project
+   * that would exceed the website's project cap asks which shown project to
+   * hide. `decisions` carries the answers already given.
    */
   const handleSaveModalItem = async (
     payload: Record<string, unknown>,
-    hideOnWebsite?: string[],
+    decisions: SaveDecisions = {},
   ) => {
     if (!modalState) {
       return;
     }
+    if (!modalState.itemId && !decisions.duplicatesChecked) {
+      setModalSaving(true);
+      const matches = await lookupSimilarEntries(api, modalState.section, payload);
+      setModalSaving(false);
+      if (matches.length > 0) {
+        setDuplicatePrompt({ section: modalState.section, payload, matches });
+        return;
+      }
+    }
+    const { hideOnWebsite } = decisions;
     if (modalState.section === 'projects' && hideOnWebsite === undefined) {
       const conflict = findWebsiteSlotConflict(profile, payload, modalState.itemId);
       if (conflict) {
-        setSlotPrompt({ payload, conflict });
+        setSlotPrompt({ payload, conflict, decisions: { ...decisions, duplicatesChecked: true } });
         return;
       }
     }
@@ -907,6 +943,7 @@ export function CareerDatabaseView({
 
         {modalState && (
           <SectionItemModal
+            key={`${modalState.section}:${modalState.itemId ?? 'new'}`}
             section={modalState.section}
             initialItem={modalState.initialItem}
             isEditing={Boolean(modalState.itemId)}
@@ -928,13 +965,52 @@ export function CareerDatabaseView({
             locale={viewLocale}
             onConfirm={(hideIds) => {
               setSlotPrompt(null);
-              void handleSaveModalItem(slotPrompt.payload, hideIds);
+              void handleSaveModalItem(slotPrompt.payload, {
+                ...slotPrompt.decisions,
+                hideOnWebsite: hideIds,
+              });
             }}
             onKeepOffWebsite={() => {
               setSlotPrompt(null);
-              void handleSaveModalItem(withoutWebsite(slotPrompt.payload), []);
+              void handleSaveModalItem(withoutWebsite(slotPrompt.payload), {
+                ...slotPrompt.decisions,
+                hideOnWebsite: [],
+              });
             }}
             onCancel={() => setSlotPrompt(null)}
+          />
+        )}
+        {duplicatePrompt && (
+          <DuplicateEntryDialog
+            sectionLabel={getSectionLabel(duplicatePrompt.section)}
+            matches={duplicatePrompt.matches}
+            onUpdate={(match) => {
+              const stored = findStoredItem(duplicatePrompt.section, match.item_id) ?? {};
+              setDuplicatePrompt(null);
+              setModalError(null);
+              setModalState({
+                section: duplicatePrompt.section,
+                itemId: match.item_id,
+                initialItem: mergeEntries(stored, duplicatePrompt.payload),
+              });
+              setNotice(
+                `Review “${match.label}” with your new details merged in, then save it.`,
+              );
+            }}
+            onAddAnyway={() => {
+              setDuplicatePrompt(null);
+              void handleSaveModalItem(duplicatePrompt.payload, { duplicatesChecked: true });
+            }}
+            onOpenExisting={(match) => {
+              setDuplicatePrompt(null);
+              setModalError(null);
+              setModalState({
+                section: duplicatePrompt.section,
+                itemId: match.item_id,
+                initialItem: findStoredItem(duplicatePrompt.section, match.item_id) ?? {},
+              });
+            }}
+            onClose={() => setDuplicatePrompt(null)}
           />
         )}
       </div>

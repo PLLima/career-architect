@@ -327,6 +327,24 @@ export interface IntakeCommitRequest {
   new_skills?: SuggestedSkillDraft[];
   /** Shown projects to hide when this one would exceed the website's cap. */
   hide_on_website?: string[];
+  /** Update this existing entry instead of adding a new one. */
+  item_id?: string;
+}
+
+/** A stored entry resembling one being added. */
+export interface SimilarEntry {
+  item_id: string;
+  /** e.g. "Software Engineer · Acme". */
+  label: string;
+  /** 0-1 label similarity (1 when identical). */
+  score: number;
+  /** Same content, ignoring display-only metadata. */
+  identical: boolean;
+}
+
+export interface SimilarEntriesResponse {
+  section: ProfileSectionName;
+  matches: SimilarEntry[];
 }
 
 export interface IntakeCommitResponse {
@@ -336,4 +354,6 @@ export interface IntakeCommitResponse {
   created_skill_ids: string[];
   profile: ProfessionalProfile;
   counts: ProfileSectionCounts;
+  /** True when an existing entry was updated instead of added. */
+  updated?: boolean;
 }

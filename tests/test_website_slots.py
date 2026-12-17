@@ -6,11 +6,7 @@ import unittest
 from typing import Any
 
 from bson.objectid import ObjectId
-from fastapi.testclient import TestClient
 
-from src.api.app import create_app
-from src.api.service import DocumentStudioService
-from src.db.client import DatabaseClient
 from src.db.website_slots import (
     DEFAULT_WEBSITE_MAX_PROJECTS,
     WebsiteProjectLimitError,
@@ -19,8 +15,7 @@ from src.db.website_slots import (
     plan_project_visibility,
     website_max_projects,
 )
-from tests.fake_mongo import FakeDB
-from tests.shared_fixtures import python_skill
+from tests.fake_mongo import profile_test_client
 
 
 def _project(pid: str, *, shown: bool = True, name: Any = None) -> dict[str, Any]:
@@ -108,33 +103,15 @@ class TestWebsiteProjectCapApi(unittest.TestCase):
 
     def setUp(self) -> None:
         self.proj_oid = ObjectId()
-        self.fake_db = FakeDB(
-            professionals=[
+        self.client, self.fake_db = profile_test_client(
+            projects=[
                 {
-                    "_id": ObjectId(),
-                    "name": "Ada Lovelace",
-                    "contact": {
-                        "email": "ada@example.com",
-                        "website": "",
-                        "linkedin": "",
-                        "github": "",
-                    },
-                    "metadata": {"profilePicturePath": "", "defaultLanguage": "en"},
-                    "skills": [python_skill(ObjectId())],
-                    "projects": [
-                        {
-                            "_id": self.proj_oid,
-                            "timeline": {"startDate": "2025-05", "endDate": "2025-08"},
-                            "metadata": {"showOnWebsite": True, "priorityScore": 9},
-                            "name": {"en": "Analytical Engine"},
-                        }
-                    ],
+                    "_id": self.proj_oid,
+                    "timeline": {"startDate": "2025-05", "endDate": "2025-08"},
+                    "metadata": {"showOnWebsite": True, "priorityScore": 9},
+                    "name": {"en": "Analytical Engine"},
                 }
             ]
-        )
-        db_client = DatabaseClient(db=self.fake_db)
-        self.client = TestClient(
-            create_app(DocumentStudioService(db_factory=lambda: db_client))
         )
 
     def _project_payload(self, name: str, *, shown: bool = True) -> dict[str, Any]:

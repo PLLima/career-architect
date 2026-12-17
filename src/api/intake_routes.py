@@ -61,6 +61,8 @@ class IntakeCommitRequest(BaseModel):
     professional_id: str | None = None
     # Shown projects to hide when this one would exceed the website's cap.
     hide_on_website: list[str] = Field(default_factory=list)
+    # Update this existing entry instead of adding a new one.
+    item_id: str | None = None
 
 
 class IntakeCommitResponse(BaseModel):
@@ -72,6 +74,8 @@ class IntakeCommitResponse(BaseModel):
     created_skill_ids: list[str] = Field(default_factory=list)
     profile: dict[str, Any]
     counts: ProfileSectionCounts
+    # True when an existing entry was updated instead of added.
+    updated: bool = False
 
 
 def register_intake_routes(api: FastAPI, studio: Any) -> None:
@@ -128,6 +132,7 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
                     new_skills=req.new_skills,
                     professional_id=req.professional_id,
                     hide_on_website=req.hide_on_website,
+                    item_id=req.item_id,
                 )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -139,4 +144,5 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
             created_skill_ids=result.created_skill_ids,
             profile=result.profile,
             counts=result.counts,
+            updated=result.updated,
         )

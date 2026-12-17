@@ -28,6 +28,7 @@ from src.db.archive_preview import (
     resolve_archived_pdf_bytes,
 )
 from src.db.client import DatabaseClient, build_professional_id_match
+from src.db.entry_similarity import SimilarEntry, find_similar_entries
 from src.db.website_slots import hidden_copy, plan_project_visibility
 
 logger = logging.getLogger(__name__)
@@ -236,18 +237,34 @@ class ProfessionalRepository:
         section: ProfileSectionName,
         raw_payload: dict[str, Any],
         *,
+        item_id: str | None = None,
         hide_on_website: Iterable[str] = (),
         professional_id: str | None = None,
     ) -> None:
         """
-        Raise `WebsiteProjectLimitError` if adding this item would exceed the
-        website's project cap (used before multi-step saves such as intake).
+        Raise `WebsiteProjectLimitError` if saving this item (a new one, or
+        `item_id`) would exceed the website's project cap; used before
+        multi-step saves such as intake.
         """
         raw_doc = self._require_professional(professional_id)
         validated_item = validate_section_item_payload(section, raw_payload)
         self._plan_website_hides(
-            raw_doc, section, validated_item, item_id=None, hide_on_website=hide_on_website
+            raw_doc, section, validated_item, item_id=item_id, hide_on_website=hide_on_website
         )
+
+    def find_similar_entries(
+        self,
+        section: ProfileSectionName,
+        raw_payload: dict[str, Any],
+        *,
+        exclude_id: str | None = None,
+        professional_id: str | None = None,
+    ) -> list[SimilarEntry]:
+        """Stored entries identical or similar to a candidate entry, best first."""
+        raw_doc = self._require_professional(professional_id)
+        validated_item = validate_section_item_payload(section, raw_payload)
+        stored = serialize_bson_value(raw_doc.get(section) or [])
+        return find_similar_entries(section, validated_item, stored, exclude_id=exclude_id)
 
     def create_section_item(
         self,

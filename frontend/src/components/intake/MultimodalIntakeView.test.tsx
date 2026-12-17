@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { StudioApiClient } from '../../api/client';
@@ -350,13 +350,20 @@ describe('MultimodalIntakeView', () => {
     const zip = new File(['zip'], 'archive.zip', { type: 'application/zip' });
     fireEvent.change(fileInput, { target: { files: [png, pdf, zip] } });
 
-    await waitFor(() =>
-      expect(screen.getByText('transcript.pdf')).toBeInTheDocument(),
-    );
-    expect(screen.getByText('certificate.png')).toBeInTheDocument();
+    // Chips appear at once, then turn ready one by one.
+    expect(screen.getByText('transcript.pdf')).toBeInTheDocument();
     expect(screen.getByText(/Unsupported file 'archive.zip'/i)).toBeInTheDocument();
+    const draftButton = screen.getByRole('button', { name: /Draft Entry/i });
+    await waitFor(() => expect(draftButton).toBeEnabled());
+    expect(screen.getByRole('img', { name: 'certificate.png' })).toHaveAttribute(
+      'src',
+      expect.stringMatching(/^data:image\/png;base64,/),
+    );
+    const list = screen.getByRole('list', { name: 'Attachments' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByText(/PDF • 8 B/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    fireEvent.click(draftButton);
     await waitFor(() => expect(draftCareerIntake).toHaveBeenCalledTimes(1));
     const payload = draftCareerIntake.mock.calls[0][0];
     expect(payload.images).toHaveLength(1);
@@ -380,7 +387,7 @@ describe('MultimodalIntakeView', () => {
         getData: () => '',
       },
     });
-    await waitFor(() => expect(screen.getByText('shot.png')).toBeInTheDocument());
+    expect(await screen.findByRole('img', { name: 'shot.png' })).toBeInTheDocument();
 
     const dropped = new File(['# Notes'], 'notes.md', { type: 'text/markdown' });
     fireEvent.drop(textarea, { dataTransfer: { files: [dropped], getData: () => '' } });
@@ -425,7 +432,7 @@ describe('MultimodalIntakeView', () => {
           getData: (type: string) => (type === 'text/uri-list' ? 'file:///tmp/cert.png' : ''),
         },
       });
-      await waitFor(() => expect(screen.getByText('cert.png')).toBeInTheDocument());
+      expect(await screen.findByRole('img', { name: 'cert.png' })).toBeInTheDocument();
 
       // Regular prose is pasted as text.
       const textPaste = fireEvent.paste(textarea, {
@@ -439,6 +446,60 @@ describe('MultimodalIntakeView', () => {
     } finally {
       delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     }
+  });
+
+  it('queues attachments, enforces per-draft limits, and reports read failures', async () => {
+    const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
+    const { container } = renderIntake({ draftCareerIntake });
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const images = Array.from({ length: 6 }, (_, i) =>
+      new File(['img'], `shot-${i + 1}.png`, { type: 'image/png' }),
+    );
+    const code = new File(['print(1)'], 'ranker.py', { type: 'text/x-python' });
+    fireEvent.change(fileInput, { target: { files: [...images, code] } });
+
+    expect(
+      screen.getByText(/Skipped 'shot-6.png': each draft takes up to 5 images and 5 documents/),
+    ).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Attachments' });
+    const statuses = within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.getAttribute('data-status'));
+    expect(statuses).toHaveLength(6);
+    expect(statuses.every((status) => status === 'queued' || status === 'processing')).toBe(true);
+    expect(screen.getByRole('button', { name: /Draft Entry/i })).toBeDisabled();
+    expect(within(list).getByText('ranker.py')).toBeInTheDocument();
+
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByRole('listitem')
+          .every((item) => item.getAttribute('data-status') === 'ready'),
+      ).toBe(true),
+    );
+    expect(within(list).getByText(/PY • 8 B/)).toBeInTheDocument();
+
+    // Removing a chip frees a slot; a failed read is shown on its chip and skipped.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove shot-1.png' }));
+    const failing = new File(['img'], 'broken.png', { type: 'image/png' });
+    const readSpy = vi
+      .spyOn(FileReader.prototype, 'readAsDataURL')
+      .mockImplementationOnce(function (this: FileReader) {
+        this.onerror?.(new ProgressEvent('error') as ProgressEvent<FileReader>);
+      });
+    fireEvent.change(fileInput, { target: { files: [failing] } });
+    const brokenChip = await screen.findByTitle(/broken.png — Failed to read/);
+    expect(brokenChip).toHaveAttribute('data-status', 'error');
+    readSpy.mockRestore();
+
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    await waitFor(() => expect(draftCareerIntake).toHaveBeenCalledTimes(1));
+    const payload = draftCareerIntake.mock.calls[0][0];
+    expect(payload.images).toHaveLength(4);
+    expect(payload.files).toEqual([expect.objectContaining({ filename: 'ranker.py' })]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss broken.png' }));
+    expect(screen.queryByTitle(/broken.png/)).not.toBeInTheDocument();
   });
 
   it('validates raw JSON edits, discards drafts, and reports commit failures', async () => {

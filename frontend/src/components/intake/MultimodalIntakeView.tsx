@@ -2,8 +2,6 @@ import {
   CheckCircle2,
   Code2,
   Database,
-  FileText,
-  Image as ImageIcon,
   Loader2,
   MessageSquarePlus,
   Paperclip,
@@ -41,10 +39,13 @@ import {
 import { fileToDataUrl } from '../../utils/fileEncoding';
 import {
   SUPPORTED_ATTACHMENTS_HINT,
+  getAttachmentCategory,
   getAttachmentKind,
   getTransferAttachments,
   readLocalAttachmentPaths,
+  type AttachmentCategory,
 } from '../../utils/localAttachments';
+import { AttachmentChips, type AttachmentStatus } from '../AttachmentChips';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
 import {
   type BaselineRebuildRecommendation,
@@ -71,11 +72,19 @@ const INTAKE_SECTIONS: ReadonlyArray<{
   { value: 'focusAreas', label: 'Focus Areas' },
 ];
 
+/** Mirrors the sidecar's per-draft limits (`MAX_IMAGES_PER_REQUEST`, `MAX_INTAKE_FILES`). */
+const MAX_INTAKE_IMAGES = 5;
+const MAX_INTAKE_DOCUMENTS = 5;
+
 interface AttachedMedia {
   id: string;
   kind: 'image' | 'file';
+  category: AttachmentCategory;
   filename: string;
-  dataUrl: string;
+  size: number;
+  status: Exclude<AttachmentStatus, 'done'>;
+  dataUrl?: string;
+  error?: string;
 }
 
 interface MultimodalIntakeViewProps {
@@ -207,6 +216,9 @@ export function MultimodalIntakeView({
   const [notes, setNotes] = useState('');
   const [targetSection, setTargetSection] = useState<ProfileSectionName | ''>('');
   const [attachments, setAttachments] = useState<AttachedMedia[]>([]);
+  // Files waiting to be read, processed one at a time (see `pumpQueue`).
+  const queueRef = useRef<{ id: string; file: File }[]>([]);
+  const pumpingRef = useRef(false);
   const [drafting, setDrafting] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -243,29 +255,96 @@ export function MultimodalIntakeView({
     return map;
   }, [profile, activeLocale]);
 
+  const attachmentsPending = attachments.some(
+    (item) => item.status === 'queued' || item.status === 'processing',
+  );
+
+  const updateAttachment = (id: string, patch: Partial<AttachedMedia>) => {
+    setAttachments((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  };
+
+  /** Read queued files sequentially so large batches never block the UI. */
+  const pumpQueue = async () => {
+    if (pumpingRef.current) {
+      return;
+    }
+    pumpingRef.current = true;
+    try {
+      for (
+        let next = queueRef.current.shift();
+        next;
+        next = queueRef.current.shift()
+      ) {
+        updateAttachment(next.id, { status: 'processing' });
+        try {
+          const dataUrl = await fileToDataUrl(next.file);
+          updateAttachment(next.id, { status: 'ready', dataUrl });
+        } catch (err) {
+          updateAttachment(next.id, {
+            status: 'error',
+            error: err instanceof Error ? err.message : 'Could not read file',
+          });
+        }
+      }
+    } finally {
+      pumpingRef.current = false;
+    }
+  };
+
+  const removeAttachment = (id: string) => {
+    queueRef.current = queueRef.current.filter((entry) => entry.id !== id);
+    setAttachments((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const clearAttachments = () => {
+    queueRef.current = [];
+    setAttachments([]);
+  };
+
   const appendFiles = async (files: File[], extraErrors: string[] = []) => {
     const errors = [...extraErrors];
+    const active = attachments.filter((item) => item.status !== 'error');
+    let imageCount = active.filter((item) => item.kind === 'image').length;
+    let documentCount = active.length - imageCount;
     const nextItems: AttachedMedia[] = [];
     for (const file of files) {
       const kind = getAttachmentKind(file.name, file.type);
-      if (!kind) {
+      const category = getAttachmentCategory(file.name, file.type);
+      if (!kind || !category) {
         errors.push(
           `Unsupported file '${file.name}'. Attach ${SUPPORTED_ATTACHMENTS_HINT}.`,
         );
         continue;
       }
       const isImage = kind === 'image';
-      const dataUrl = await fileToDataUrl(file);
+      if (isImage ? imageCount >= MAX_INTAKE_IMAGES : documentCount >= MAX_INTAKE_DOCUMENTS) {
+        errors.push(
+          `Skipped '${file.name}': each draft takes up to ${MAX_INTAKE_IMAGES} images and ${MAX_INTAKE_DOCUMENTS} documents.`,
+        );
+        continue;
+      }
+      if (isImage) {
+        imageCount += 1;
+      } else {
+        documentCount += 1;
+      }
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       nextItems.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id,
         kind: isImage ? 'image' : 'file',
+        category,
         filename: file.name || (isImage ? 'pasted-image.png' : 'document.txt'),
-        dataUrl,
+        size: file.size,
+        status: 'queued',
       });
+      queueRef.current.push({ id, file });
     }
     setErrorMessage(errors.length > 0 ? errors.join(' ') : null);
     if (nextItems.length > 0) {
-      setAttachments((prev) => [...prev, ...nextItems].slice(0, 8));
+      setAttachments((prev) => [...prev, ...nextItems]);
+      await pumpQueue();
     }
   };
 
@@ -302,7 +381,8 @@ export function MultimodalIntakeView({
     const activeProvider = override?.provider ?? provider;
     const activeTier: GeminiTier | null =
       activeProvider === 'gemini' ? (override?.geminiTier ?? 'paid') : null;
-    if (!notes.trim() && attachments.length === 0) {
+    const readyAttachments = attachments.filter((a) => a.status === 'ready');
+    if (!notes.trim() && readyAttachments.length === 0) {
       setErrorMessage(
         'Enter career notes or attach at least one screenshot, certificate, or document.',
       );
@@ -313,12 +393,12 @@ export function MultimodalIntakeView({
     setErrorMessage(null);
     setCommitBanner(null);
     try {
-      const images = attachments
+      const images = readyAttachments
         .filter((a) => a.kind === 'image')
-        .map((a) => a.dataUrl);
-      const files = attachments
+        .map((a) => a.dataUrl ?? '');
+      const files = readyAttachments
         .filter((a) => a.kind === 'file')
-        .map((a) => ({ filename: a.filename, content_base64: a.dataUrl }));
+        .map((a) => ({ filename: a.filename, content_base64: a.dataUrl ?? '' }));
       const response = await api.draftCareerIntake({
         notes,
         target_section: targetSection || null,
@@ -410,7 +490,7 @@ export function MultimodalIntakeView({
       setDraft(null);
       setDraftItem(null);
       setNotes('');
-      setAttachments([]);
+      clearAttachments();
       setRawJsonOpen(false);
     } catch (err) {
       setErrorMessage(
@@ -597,35 +677,20 @@ export function MultimodalIntakeView({
             className="w-full resize-y rounded-xl border border-border-subtle bg-surface-base px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
 
-          {attachments.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {attachments.map((att) => (
-                <span
-                  key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-text-secondary"
-                >
-                  {att.kind === 'image' ? (
-                    <ImageIcon className="h-3.5 w-3.5 text-accent" />
-                  ) : (
-                    <FileText className="h-3.5 w-3.5 text-accent" />
-                  )}
-                  <span className="max-w-[12rem] truncate">{att.filename}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${att.filename}`}
-                    onClick={() =>
-                      setAttachments((prev) =>
-                        prev.filter((item) => item.id !== att.id),
-                      )
-                    }
-                    className="rounded p-0.5 text-text-muted hover:text-red-500"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
+          <AttachmentChips
+            label="Attachments"
+            processingLabel="Reading…"
+            onRemove={removeAttachment}
+            items={attachments.map((att) => ({
+              id: att.id,
+              name: att.filename,
+              category: att.category,
+              size: att.size,
+              status: att.status,
+              previewUrl: att.kind === 'image' ? att.dataUrl : undefined,
+              detail: att.error,
+            }))}
+          />
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -656,7 +721,12 @@ export function MultimodalIntakeView({
 
             <button
               type="button"
-              disabled={drafting || (!notes.trim() && attachments.length === 0)}
+              disabled={
+                drafting ||
+                attachmentsPending ||
+                (!notes.trim() && !attachments.some((a) => a.status === 'ready'))
+              }
+              title={attachmentsPending ? 'Waiting for attachments to finish reading…' : undefined}
               onClick={() => void executeDraft()}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >

@@ -49,7 +49,7 @@ describe('fileEncoding utilities', () => {
       }
     }
     vi.stubGlobal('FileReader', NonStringReader);
-    await expect(fileToDataUrl(file)).rejects.toThrow(/Unable to read image file/);
+    await expect(fileToDataUrl(file)).rejects.toThrow(/Unable to read file "/);
 
     // onerror branch
     class FailingReader {
@@ -61,7 +61,7 @@ describe('fileEncoding utilities', () => {
       }
     }
     vi.stubGlobal('FileReader', FailingReader);
-    await expect(fileToDataUrl(file)).rejects.toThrow(/Failed to read image file/);
+    await expect(fileToDataUrl(file)).rejects.toThrow(/Failed to read file "/);
 
     vi.stubGlobal('FileReader', OrigFileReader);
   });

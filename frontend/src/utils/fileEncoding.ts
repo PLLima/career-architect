@@ -47,11 +47,11 @@ export function fileToDataUrl(file: File): Promise<string> {
       if (typeof reader.result === 'string') {
         resolve(reader.result);
       } else {
-        reject(new Error(`Unable to read image file "${file.name}".`));
+        reject(new Error(`Unable to read file "${file.name}".`));
       }
     };
     reader.onerror = () => {
-      reject(new Error(`Failed to read image file "${file.name}".`));
+      reject(new Error(`Failed to read file "${file.name}".`));
     };
     reader.readAsDataURL(file);
   });

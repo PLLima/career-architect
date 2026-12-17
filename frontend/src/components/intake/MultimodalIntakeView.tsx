@@ -37,6 +37,7 @@ import {
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
 import { fileToDataUrl } from '../../utils/fileEncoding';
+import { formatProviderLabel } from '../../utils/providerLabel';
 import {
   SUPPORTED_ATTACHMENTS_HINT,
   getAttachmentCategory,
@@ -55,6 +56,7 @@ import {
 import { RichTextEditor } from '../database/RichTextEditor';
 import {
   type DatabaseNavKey,
+  getSectionLabel,
   pickLocalized,
 } from '../database/sectionMeta';
 
@@ -572,9 +574,9 @@ export function MultimodalIntakeView({
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <div className="space-y-1">
                   <p className="font-semibold text-emerald-900 dark:text-emerald-200">
-                    Saved new{' '}
-                    <span className="font-mono">{commitBanner.section}</span>{' '}
-                    entry to your Career Database
+                    Saved a new entry to{' '}
+                    <strong>{getSectionLabel(commitBanner.section)}</strong>{' '}
+                    in your Career Database
                     {commitBanner.createdSkillsCount > 0
                       ? ` and linked ${commitBanner.createdSkillsCount} new skill${commitBanner.createdSkillsCount === 1 ? '' : 's'}.`
                       : '.'}
@@ -755,15 +757,17 @@ export function MultimodalIntakeView({
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     data-testid="intake-draft-section-badge"
-                    className="cursor-text select-text rounded-full bg-accent/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-accent"
+                    className="cursor-text select-text rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-accent"
                   >
-                    {draft.section}
+                    {getSectionLabel(draft.section)}
                   </span>
                   <span
                     data-testid="intake-draft-provider-badge"
-                    className="cursor-text select-text rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted"
+                    title="AI provider and model that drafted this entry"
+                    className="cursor-text select-text rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[10px] text-text-muted"
                   >
-                    {draft.provider_used} • {draft.model_used}
+                    {formatProviderLabel(draft.provider_used)} •{' '}
+                    <span className="font-mono">{draft.model_used}</span>
                   </span>
                 </div>
                 <p className="cursor-text select-text text-xs text-text-secondary">

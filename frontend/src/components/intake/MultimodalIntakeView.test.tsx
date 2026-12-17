@@ -593,12 +593,20 @@ describe('MultimodalIntakeView', () => {
       expect(el).toHaveClass('cursor-text', 'select-text');
     }
     expect(screen.queryByText(/Detailed Bullets/i)).not.toBeInTheDocument();
+    // Section and provider read as display names; the model id stays verbatim.
+    expect(screen.getByTestId('intake-draft-section-badge')).toHaveTextContent(/^Achievements$/);
+    expect(screen.getByTestId('intake-draft-provider-badge')).toHaveTextContent(
+      /^Gemini • gemini-/,
+    );
 
     fireEvent.click(
       screen.getByRole('button', { name: /Commit to Career Database/i }),
     );
     await waitFor(() =>
       expect(screen.getByTestId('intake-commit-banner')).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('intake-commit-banner')).toHaveTextContent(
+      'Saved a new entry to Achievements in your Career Database',
     );
     fireEvent.click(screen.getByRole('button', { name: /View in Career Database/i }));
     expect(onOpenDatabase).toHaveBeenLastCalledWith('achievements');

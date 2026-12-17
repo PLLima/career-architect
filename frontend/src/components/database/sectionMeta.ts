@@ -90,6 +90,11 @@ export const PROFILE_SECTIONS: SectionConfig[] = [
   },
 ];
 
+/** Display name of a Career Database section ("projects" -> "Projects"). */
+export function getSectionLabel(section: string): string {
+  return PROFILE_SECTIONS.find((item) => item.key === section)?.label ?? section;
+}
+
 export function pickLocalized(
   value: LocalizedString | undefined,
   preferred: string = 'en',

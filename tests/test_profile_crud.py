@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import datetime
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,6 +41,8 @@ from tests.shared_fixtures import (
 def _matches_val(actual: Any, expected: Any) -> bool:
     if isinstance(expected, dict) and "$in" in expected:
         return actual in expected["$in"]
+    if isinstance(expected, dict) and "$regex" in expected:
+        return isinstance(actual, str) and re.search(expected["$regex"], actual) is not None
     return actual == expected
 
 
@@ -48,13 +51,17 @@ class _FakeCollection:
 
     def __init__(self, docs: list[dict[str, Any]] | None = None) -> None:
         self.docs: list[dict[str, Any]] = [copy.deepcopy(d) for d in (docs or [])]
+        self.find_projections: list[dict[str, Any] | None] = []
 
     def _matches(self, doc: dict[str, Any], filt: dict[str, Any]) -> bool:
         for key, expected in filt.items():
             if "." in key:
                 sec, field = key.split(".", 1)
                 arr = doc.get(sec)
-                if not isinstance(arr, list) or not any(
+                if isinstance(arr, dict):
+                    if not _matches_val(arr.get(field), expected):
+                        return False
+                elif not isinstance(arr, list) or not any(
                     isinstance(it, dict) and _matches_val(it.get(field), expected)
                     for it in arr
                 ):
@@ -77,9 +84,10 @@ class _FakeCollection:
     def find(
         self,
         filt: dict[str, Any] | None = None,
-        _projection: dict[str, Any] | None = None,
+        projection: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        """Return all matching document copies."""
+        """Return all matching document copies (recording the requested projection)."""
+        self.find_projections.append(projection)
         return [
             copy.deepcopy(d)
             for d in self.docs
@@ -89,6 +97,14 @@ class _FakeCollection:
     def count_documents(self, filt: dict[str, Any]) -> int:
         """Count matching documents."""
         return len(self.find(filt))
+
+    def distinct(self, key: str, filt: dict[str, Any] | None = None) -> list[Any]:
+        """Return distinct top-level `key` values among matching documents."""
+        values: list[Any] = []
+        for doc in self.docs:
+            if (not filt or self._matches(doc, filt)) and doc.get(key) not in values:
+                values.append(doc.get(key))
+        return values
 
     @staticmethod
     def _apply_set(
@@ -721,6 +737,37 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
         self.assertEqual(minimal["skills"], [])
         self.assertEqual(minimal["focusAreas"], [])
         self.assertIsInstance(ProfessionalRepository(self.db_client), ProfessionalRepository)
+
+    def test_archive_listing_returns_every_summary_without_latex_bodies(self) -> None:
+        """Listing is uncapped, newest-first, and never fetches `rawLatexCode` bodies."""
+        base = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
+        self.fake_db.resumes.docs = [
+            {
+                "_id": ObjectId(),
+                "professionalId": self.prof_oid,
+                "metadata": {
+                    "generatedAt": base + datetime.timedelta(hours=idx),
+                    "targetRole": f"Role {idx}",
+                },
+                "finalOutput": {
+                    "pdfUrl": "",
+                    # Even rows carry LaTeX; odd rows are blank or whitespace-only.
+                    "rawLatexCode": r"\documentclass{article}" if idx % 2 == 0 else " \n ",
+                },
+            }
+            for idx in range(130)
+        ]
+        resumes, _ = ProfessionalRepository(self.db_client).list_archived_documents()
+
+        self.assertEqual(len(resumes), 130)
+        self.assertEqual(resumes[0].target_role, "Role 129")
+        self.assertEqual(resumes[-1].target_role, "Role 0")
+        self.assertFalse(resumes[0].has_latex)
+        self.assertTrue(resumes[1].has_latex)
+        for projection in self.fake_db.resumes.find_projections:
+            self.assertIsNotNone(projection)
+            self.assertNotIn("finalOutput.rawLatexCode", projection or {})
+            self.assertNotIn("finalOutput", projection or {})
 
     def test_archived_document_preview_caching_and_local_pdf(self) -> None:
         """Verify Cloudinary fetch, disk PNG caching, local output PDF, and missing file guard."""

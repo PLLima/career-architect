@@ -77,8 +77,15 @@ def _build_id_match(item_id: str) -> Any:
     return cleaned
 
 
+_HAS_LATEX_FILTER: dict[str, Any] = {"finalOutput.rawLatexCode": {"$regex": r"\S"}}
+_ARCHIVE_SUMMARY_PROJECTION: dict[str, Any] = {"metadata": 1, "finalOutput.pdfUrl": 1}
+
+
 def _format_archived_doc(
-    doc: dict[str, Any], collection: DocumentArchiveCollection
+    doc: dict[str, Any],
+    collection: DocumentArchiveCollection,
+    *,
+    has_latex: bool,
 ) -> ArchivedDocumentSchema:
     raw_meta = doc.get("metadata")
     meta: dict[str, Any] = raw_meta if isinstance(raw_meta, dict) else {}
@@ -100,7 +107,7 @@ def _format_archived_doc(
         template_used=str(meta.get("templateUsed") or ""),
         generated_at=gen_str,
         pdf_url=str(final_out.get("pdfUrl") or "").strip(),
-        has_latex=bool(str(final_out.get("rawLatexCode") or "").strip()),
+        has_latex=has_latex,
     )
 
 
@@ -336,27 +343,36 @@ class ProfessionalRepository:
         return (cleaned_refs, profile, counts)
 
     def list_archived_documents(
-        self, *, professional_id: str | None = None, limit: int = 120
+        self, *, professional_id: str | None = None
     ) -> tuple[list[ArchivedDocumentSchema], list[ArchivedDocumentSchema]]:
-        """List saved `resumes` and `coverLetters` ordered newest-first."""
+        """
+        List every saved `resumes` / `coverLetters` summary, newest-first.
+
+        Only summary fields leave MongoDB: `has_latex` comes from a server-side
+        `distinct` over non-blank `finalOutput.rawLatexCode`, so LaTeX bodies are
+        never transferred, and the client paginates the lightweight summaries.
+        """
         raw_doc = self._require_professional(professional_id)
         prof_oid = raw_doc["_id"]
         results: dict[DocumentArchiveCollection, list[ArchivedDocumentSchema]] = {
             "resumes": [],
             "coverLetters": [],
         }
-        projection = {
-            "metadata": 1,
-            "finalOutput.pdfUrl": 1,
-            "finalOutput.rawLatexCode": 1,
-        }
         query = {"professionalId": build_professional_id_match(prof_oid)}
         for col_name in ("resumes", "coverLetters"):
             collection = self._archive_collection(col_name)
-            docs = list(collection.find(query, projection))
-            formatted = [_format_archived_doc(d, col_name) for d in docs]
+            latex_ids = {
+                str(doc_id)
+                for doc_id in collection.distinct("_id", {**query, **_HAS_LATEX_FILTER})
+            }
+            formatted = [
+                _format_archived_doc(
+                    doc, col_name, has_latex=str(doc.get("_id")) in latex_ids
+                )
+                for doc in collection.find(query, _ARCHIVE_SUMMARY_PROJECTION)
+            ]
             formatted.sort(key=lambda item: item.generated_at, reverse=True)
-            results[col_name] = formatted[:limit]
+            results[col_name] = formatted
         return (results["resumes"], results["coverLetters"])
 
     def delete_archived_document(

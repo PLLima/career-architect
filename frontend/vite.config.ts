@@ -42,6 +42,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Full-flow RTL tests (Career Database, Studio) take 2-4 s under V8
+    // coverage and parallel workers; 5 s defaults flake on shared CI runners.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary', 'html'],

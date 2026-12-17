@@ -213,6 +213,14 @@ describe('ProfileCoreEditor', () => {
     ).toBeInTheDocument();
   });
 
+  it('describes Profile Core in plain language instead of database field names', () => {
+    render(<ProfileCoreEditor profile={buildProfile()} saving={false} onSave={vi.fn()} />);
+    expect(
+      screen.getByText(/Your name, contact details, location, multilingual tagline and bio/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/MongoDB|i18n_strings/)).not.toBeInTheDocument();
+  });
+
   it('switches read-only locale and shows placeholders for missing values', async () => {
     const user = userEvent.setup();
     render(

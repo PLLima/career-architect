@@ -235,8 +235,8 @@ export function ArchivedDocumentsView({
             Saved Documents Archive
           </h2>
           <p className="cursor-text select-text text-xs text-text-muted">
-            Persisted MongoDB records in `resumes` and `coverLetters`. Deleting
-            a record also removes its Cloudinary PDF when configured.
+            Every resume and cover letter you have saved. Deleting one also
+            removes its published PDF.
           </p>
         </div>
 
@@ -400,8 +400,8 @@ export function ArchivedDocumentsView({
         <p className="cursor-text select-text rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
           {sourceDocs.length === 0
             ? isResumeTab
-              ? 'No saved resumes found in MongoDB.'
-              : 'No saved cover letters found in MongoDB.'
+              ? 'No saved resumes yet.'
+              : 'No saved cover letters yet.'
             : 'No documents match the current filters.'}
         </p>
       ) : viewMode === 'list' ? (

@@ -113,7 +113,7 @@ export function MainMenuHome({
                   Career Database &amp; Portfolio Manager
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-text-muted">
-                  Inspect, add, edit, and remove all registered MongoDB records across Profile Core, 9 multilingual career sections, and saved resume/cover-letter archives.
+                  Browse and edit your profile, 9 multilingual career sections, profile media, and every saved resume and cover letter.
                 </p>
               </div>
             </div>
@@ -143,7 +143,7 @@ export function MainMenuHome({
                     Multimodal Career Intake
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-text-muted">
-                    Chat naturally, paste screenshots or certificates, or drop PDFs/notes to draft schema-validated trilingual MongoDB entries with automatic skill linking.
+                    Describe new experiences in your own words, paste screenshots or drop certificates and notes, and get polished entries in English, French and Portuguese with skills linked automatically.
                   </p>
                 </div>
               </div>

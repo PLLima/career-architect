@@ -412,7 +412,7 @@ describe('CareerDatabaseView', () => {
     await user.type(nameInput, 'Ada Byron');
     await user.click(screen.getByRole('button', { name: 'fr' }));
     await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
-    await screen.findByText(/Profile core saved to MongoDB/i);
+    await screen.findByText(/Profile Core saved\./i);
     await screen.findByTestId('profile-core-readonly');
     expect(updateCoreSpy).toHaveBeenCalledTimes(1);
 

@@ -344,11 +344,11 @@ describe('ArchivedDocumentsView', () => {
       />,
     );
     expect(
-      screen.getByText(/No saved resumes found in MongoDB/i),
+      screen.getByText(/No saved resumes yet/i),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Cover Letters/i }));
     expect(
-      screen.getByText(/No saved cover letters found in MongoDB/i),
+      screen.getByText(/No saved cover letters yet/i),
     ).toBeInTheDocument();
   });
 });

@@ -77,6 +77,9 @@ describe('MediaManagerView', () => {
 
     await screen.findByText('Profile Photo (High-Res)');
     expect(screen.getByText('Not cached locally')).toBeInTheDocument();
+    // The subtitle explains the feature without storage folders or EXIF jargon.
+    expect(screen.getByText(/Your profile photo and handwritten signature/i)).toBeInTheDocument();
+    expect(screen.queryByText(/portfolio\/images\/profile|EXIF/)).not.toBeInTheDocument();
     // Cloud originals and optimized local caches are reported separately in SI units.
     const photoSize = screen.getByTestId('media-size-ProfilePhoto.jpg');
     expect(photoSize).toHaveTextContent(
@@ -100,7 +103,7 @@ describe('MediaManagerView', () => {
     });
     fireEvent.change(photoInput, { target: { files: [photoFile] } });
 
-    await screen.findByText(/Processed EXIF-free variants/i);
+    await screen.findByText(/Saved photo without camera\/location data/i);
     expect(photoSpy).toHaveBeenCalledTimes(1);
     expect(onPhotoUpdated).toHaveBeenCalledTimes(1);
 

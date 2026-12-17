@@ -218,7 +218,7 @@ describe('MultimodalIntakeView', () => {
 
     // Toggle Raw JSON view on and verify valid JSON editing
     fireEvent.click(screen.getByRole('button', { name: /Raw JSON/i }));
-    expect(screen.getByLabelText(/Full MongoDB Item JSON/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Raw Entry JSON/i)).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole('button', { name: /Commit to Career Database/i }),
@@ -397,7 +397,7 @@ describe('MultimodalIntakeView', () => {
     await draftWithNotes();
 
     fireEvent.click(screen.getByRole('button', { name: /Raw JSON/i }));
-    const jsonBox = screen.getByLabelText(/Item JSON/i);
+    const jsonBox = screen.getByLabelText(/Raw Entry JSON/i);
     fireEvent.change(jsonBox, { target: { value: '{ broken' } });
     expect(
       screen.getByRole('button', { name: /Commit to Career Database/i }),
@@ -420,7 +420,7 @@ describe('MultimodalIntakeView', () => {
       screen.getByRole('button', { name: /Commit to Career Database/i }),
     );
     await waitFor(() =>
-      expect(screen.getByText(/Failed to save entry/i)).toBeInTheDocument(),
+      expect(screen.getByText(/Failed to save the entry/i)).toBeInTheDocument(),
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Discard Draft/i }));

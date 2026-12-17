@@ -160,8 +160,8 @@ export function ProfileCoreEditor({
             )}
           </div>
           <p className="cursor-text select-text text-xs text-text-muted">
-            Top-level MongoDB fields: name, contact (5), location (3), metadata,
-            and i18n_strings.
+            Your name, contact details, location, multilingual tagline and bio,
+            and document defaults.
           </p>
         </div>
 

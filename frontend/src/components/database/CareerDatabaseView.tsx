@@ -121,7 +121,7 @@ export function CareerDatabaseView({
       setError(
         err instanceof Error
           ? err.message
-          : 'Failed to load profile from MongoDB.',
+          : 'Failed to load your career profile.',
       );
     } finally {
       setLoading(false);
@@ -208,7 +208,7 @@ export function CareerDatabaseView({
       const prevProfile = profile;
       const resp = await api.updateProfileCore(payload);
       applySyncedProfile(resp.profile, resp.counts);
-      setNotice('Profile core saved to MongoDB.');
+      setNotice('Profile Core saved.');
       if (prevProfile) {
         const impact = evaluateCoreBaselineImpact(prevProfile, payload);
         if (impact) {
@@ -367,7 +367,7 @@ export function CareerDatabaseView({
             </span>
           </div>
           <p className="mt-0.5 cursor-text select-text truncate text-[11px] text-text-muted">
-            {profile?.name ?? 'MongoDB portfolio'}
+            {profile?.name ?? 'Career portfolio'}
           </p>
         </div>
 
@@ -412,7 +412,7 @@ export function CareerDatabaseView({
           </button>
 
           <div className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-            Embedded Collections
+            Career Sections
           </div>
 
           {PROFILE_SECTIONS.map((sec) => {
@@ -644,12 +644,12 @@ export function CareerDatabaseView({
 
           {loading && !profile ? (
             <p className="text-xs text-text-muted">
-              Loading MongoDB profile...
+              Loading your career profile...
             </p>
           ) : !profile ? (
             <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
-              No professional record loaded. Check MongoDB connection in `.env`
-              and click Refresh.
+              No career profile loaded. Check the database connection settings in
+              your .env file, then click Refresh.
             </div>
           ) : activeNav === 'core' ? (
             <ProfileCoreEditor
@@ -667,7 +667,7 @@ export function CareerDatabaseView({
                   affectGeneralist: true,
                   affectMasterCv: true,
                   reason:
-                    'Your profile photo was updated across Cloudinary & local LaTeX cache — recreate Continental Generalist Resumes and Master CVs to embed the new photo.',
+                    'Your profile photo changed — recreate Continental Generalist Resumes and Master CVs to embed the new photo.',
                 });
               }}
             />

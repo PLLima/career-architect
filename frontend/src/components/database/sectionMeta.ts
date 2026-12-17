@@ -66,7 +66,7 @@ export const PROFILE_SECTIONS: SectionConfig[] = [
     label: 'Focus Areas',
     singular: 'Focus Area',
     description:
-      'Portfolio specialty pillars displayed on pllima.com with Lucide icons.',
+      'Specialty pillars shown on your portfolio website, each with an icon.',
   },
   {
     key: 'volunteering',

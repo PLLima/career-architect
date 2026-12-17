@@ -33,15 +33,15 @@ function readFileAsBase64(file: File): Promise<string> {
 const ASSET_DESCRIPTIONS: Record<string, { label: string; usage: string }> = {
   'ProfilePhoto.jpg': {
     label: 'Profile Photo (High-Res)',
-    usage: 'Master CV & Print (<= 1000 px, EXIF stripped)',
+    usage: 'Master CV & print (up to 1000 px)',
   },
   'ProfilePhoto_light.jpg': {
     label: 'Profile Photo (Light / ATS)',
-    usage: 'Continental 1-Page Resumes & Web (<= 600 px, EXIF stripped)',
+    usage: 'Continental 1-page resumes & web (up to 600 px)',
   },
   'Signature.pdf': {
     label: 'Handwritten Signature',
-    usage: 'Cover Letters (Vector/Single-Page PDF)',
+    usage: 'Cover letters (single-page vector PDF)',
   },
 };
 
@@ -99,7 +99,7 @@ export function MediaManagerView({
       setAssets(resp.assets);
       setCacheVersion((v) => v + 1);
       setNotice(
-        `Processed EXIF-free variants (${formatByteSize(resp.default_bytes)} high-res & ${formatByteSize(resp.light_bytes)} light)${resp.uploaded_to_cloudinary ? ' and synced to Cloudinary + MongoDB.' : ' and cached locally.'}`,
+        `Saved photo without camera/location data (${formatByteSize(resp.default_bytes)} high-res & ${formatByteSize(resp.light_bytes)} light)${resp.uploaded_to_cloudinary ? ' and synced it to the cloud.' : ' on this computer.'}`,
       );
       onProfilePhotoUpdated?.();
     } catch (err) {
@@ -173,12 +173,8 @@ export function MediaManagerView({
             Visual Media Manager
           </h2>
           <p className="cursor-text select-text text-xs text-text-muted">
-            Manage EXIF-stripped profile headshots and handwritten cover-letter
-            signatures synced with Cloudinary{' '}
-            <code className="font-mono text-[11px]">
-              portfolio/images/profile
-            </code>
-            .
+            Your profile photo and handwritten signature for resumes and cover
+            letters. Uploaded photos are cleaned of camera and location data.
           </p>
         </div>
 

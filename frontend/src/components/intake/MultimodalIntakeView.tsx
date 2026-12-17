@@ -415,7 +415,7 @@ export function MultimodalIntakeView({
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : 'Failed to save entry into MongoDB.',
+          : 'Failed to save the entry.',
       );
     } finally {
       setCommitting(false);
@@ -442,8 +442,9 @@ export function MultimodalIntakeView({
             </h2>
             <p className="mt-1 cursor-text select-text text-xs text-text-muted">
               Describe a new internship, project, award, or course — paste
-              screenshots or drop certificates/PDFs. PII is shielded before
-              Cloud Gemini calls; Local mode uses CPU Tesseract OCR.
+              screenshots or drop certificates and documents. Personal details
+              are masked before anything reaches the cloud, and Local Mode
+              keeps everything on this computer.
             </p>
           </div>
           <button
@@ -492,7 +493,7 @@ export function MultimodalIntakeView({
                   <p className="font-semibold text-emerald-900 dark:text-emerald-200">
                     Saved new{' '}
                     <span className="font-mono">{commitBanner.section}</span>{' '}
-                    record to MongoDB
+                    entry to your Career Database
                     {commitBanner.createdSkillsCount > 0
                       ? ` and linked ${commitBanner.createdSkillsCount} new skill${commitBanner.createdSkillsCount === 1 ? '' : 's'}.`
                       : '.'}
@@ -883,7 +884,7 @@ export function MultimodalIntakeView({
                   htmlFor="intake-raw-json"
                   className="block text-xs font-semibold text-text-primary"
                 >
-                  Full MongoDB Item JSON
+                  Raw Entry JSON (advanced)
                 </label>
                 <textarea
                   id="intake-raw-json"
@@ -921,7 +922,7 @@ export function MultimodalIntakeView({
                 {committing ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Saving to MongoDB...
+                    Saving...
                   </>
                 ) : (
                   <>

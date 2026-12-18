@@ -18,6 +18,12 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **LinkedIn:** paste each block into LinkedIn and confirm the limits still match its editor; check the "Changed since last copy" flags after editing an entry.
 - **Desktop input on real WebKitGTK:** `Ctrl+V` of copied files and screenshots and drag-and-drop from the file manager (automated tests only simulate the webview events).
 
+### 📌 Decision — GitHub Repository Settings Are Suggestions Only (Planned Rework)
+- **Owner's decision (December 18, 2026):** the system must **never write a project's `briefDescription` to a repository description automatically**. Today **External Profiles → GitHub → Repository descriptions** proposes that text and applies it after a confirmation; this should be reworked.
+- **Target behavior:** a per-repository *suggestion* panel that the user reviews and applies field by field. It may suggest: a **rename**, a **description**, a **website** link, **topics**, and which sidebar sections to **include** (Releases, Deployments, Packages).
+- **Suggestion style:** general and product-level, not the career-entry wording. Reference example (this repository): "Cross-platform, privacy-first career platform & desktop studio (Tauri 2, React, FastAPI, MongoDB, LaTeX) orchestrating hybrid Cloud/Local LLMs for tailored resumes, cover letters, and future career operations."
+- **Notes for the rework:** the description, topics and homepage go through `PATCH /repos/{owner}/{repo}` and topics through `PUT .../topics`; renaming also uses `PATCH` (it changes the URL, so linked projects must be re-matched); the Releases/Deployments/Packages sidebar toggles are not exposed by the public REST API, so those may stay advice only. Keep the confirmation dialog for every write.
+
 ### Cloudinary Profile Photo Originals (Observation, Not Implemented)
 - **Context:** Visual Media now reports real sizes (`6770330`): Cloudinary keeps the original upload (e.g. a **9.82 MB** profile photo) while the local LaTeX cache is **~136 kB**.
 - **Option:** Downscale/re-encode originals on upload (e.g. long edge ≤ 2000 px, quality ~85) to cut Cloudinary storage and bandwidth; the LaTeX pipeline already uses its own optimized cache. Awaiting a decision.

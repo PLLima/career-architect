@@ -143,6 +143,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Intake Reviews** | Asking whether sections are up to date returned nothing: the assistant saw only entry labels and an unchanged tagline was dropped silently. It now sees a digest of the whole profile and always replies | *pending* | `test_intake_changes.py`, `MultimodalIntakeView.test.tsx` |
 | **Intake Entry Limit** | Choosing more than 4 target sections drafted only the first 4 | *pending* | `test_intake_changes.py` |
 | **Saved Banner** | The dismiss X wrapped below long text; it stays at the top right corner | *pending* | `MultimodalIntakeView.test.tsx` |
+| **Commit All** | Several drafted entries, deletions included, had to be saved one by one; **Commit All to Database** saves them in order and stops at questions or errors | *pending* | `MultimodalIntakeView.test.tsx` |
 
 ---
 

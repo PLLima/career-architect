@@ -1167,6 +1167,138 @@ describe('MultimodalIntakeView', () => {
     expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('Another idea.');
   });
 
+  it('commits all drafted entries at once, confirming deletions and stopping at questions', async () => {
+    const entry = (title: string, extra: Partial<IntakeEntryDraft> = {}): IntakeEntryDraft => ({
+      section: 'interests',
+      item: { title: { en: title }, description: { en: 'x' } },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'r',
+      ...extra,
+    });
+    const core: IntakeCoreDraft = {
+      section: 'profileCore',
+      action: 'update',
+      item: { tagline: { en: 'Quant engineer' }, about: { en: 'Bio' } },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'r',
+    };
+    const saved: string[] = [];
+    const draftCareerIntake = vi.fn().mockResolvedValue({
+      ...draftResponse(),
+      drafts: [
+        entry('Chess', { action: 'delete', item_id: 'chess-1', item_label: 'Chess' }),
+        entry('Sailing'),
+        core,
+        entry('Piano'),
+      ],
+    });
+    const { onProfileSynced } = renderIntake({
+      draftCareerIntake,
+      commitCareerIntake: vi.fn().mockImplementation(async (req) => {
+        saved.push(req.item.title.en);
+        return {
+          section: req.section,
+          item_id: 'new',
+          item: req.item,
+          created_skill_ids: [],
+          profile: BASE_PROFILE,
+          counts: BASE_COUNTS,
+        };
+      }),
+      updateProfileCore: vi.fn().mockImplementation(async () => {
+        saved.push('core');
+        return { profile: BASE_PROFILE, counts: BASE_COUNTS };
+      }),
+      deleteProfileSectionItem: vi.fn().mockImplementation(async (section, id) => {
+        saved.push(`deleted ${id}`);
+        return { section, item_id: id, profile: BASE_PROFILE, counts: BASE_COUNTS };
+      }),
+      findSimilarEntries: vi.fn().mockImplementation(async (section, item) => ({
+        section,
+        matches:
+          item.title.en === 'Piano'
+            ? [{ item_id: 'p', label: 'Piano playing', score: 0.9, identical: false }]
+            : [],
+      })),
+    });
+    await draftWithNotes('Replace chess with sailing and piano.');
+
+    // Deletions are named and can be called off before anything is saved.
+    const commitAll = () => screen.getByRole('button', { name: /^Commit All to Database/ });
+    fireEvent.click(commitAll());
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Delete 1 entry and save the rest?',
+    });
+    expect(dialog).toHaveTextContent('Chess (Interests)');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(saved).toEqual([]);
+
+    fireEvent.click(commitAll());
+    fireEvent.click(screen.getByRole('button', { name: 'Commit All' }));
+    const question = await screen.findByTestId('duplicate-entry-dialog');
+    expect(saved).toEqual(['Sailing', 'core']);
+    expect(screen.getByText(/“Piano” needs your attention/)).toBeInTheDocument();
+    fireEvent.click(within(question).getByRole('button', { name: 'Add as new' }));
+    await waitFor(() => expect(saved).toEqual(['Sailing', 'core', 'Piano']));
+
+    // The last one is deleted from its own card.
+    fireEvent.click(await screen.findByRole('button', { name: /Delete from Career Database/ }));
+    await waitFor(() => expect(saved.at(-1)).toBe('deleted chess-1'));
+    expect(onProfileSynced).toHaveBeenCalledTimes(4);
+    expect(await screen.findByTestId('intake-commit-banner')).toHaveTextContent('Saved 4 changes');
+    expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('');
+  });
+
+  it('saves and deletes everything in one go when nothing needs an answer', async () => {
+    const stored: IntakeEntryDraft = {
+      section: 'interests',
+      item: { title: { en: 'Chess' } },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'r',
+      action: 'delete',
+      item_id: 'chess-1',
+    };
+    const deleteProfileSectionItem = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Database offline'))
+      .mockImplementation(async (section, id) => ({
+        section,
+        item_id: id,
+        profile: BASE_PROFILE,
+        counts: BASE_COUNTS,
+      }));
+    renderIntake({
+      draftCareerIntake: vi.fn().mockResolvedValue({
+        ...draftResponse(),
+        drafts: [stored, { ...stored, item_id: 'go-1', item: { title: { en: 'Go' } } }],
+      }),
+      deleteProfileSectionItem,
+    });
+    await draftWithNotes('Delete chess and go.');
+    const run = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Commit All to Database \(2\)/ }));
+      const dialog = screen.getByRole('alertdialog', {
+        name: 'Delete 2 entries?',
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Commit All' }));
+    };
+    run();
+    expect(await screen.findByText('Database offline')).toBeInTheDocument();
+    expect(screen.getAllByTestId('intake-delete-review')).toHaveLength(2);
+    run();
+    await waitFor(() =>
+      expect(screen.queryByTestId('intake-delete-review')).not.toBeInTheDocument(),
+    );
+    expect(deleteProfileSectionItem.mock.calls.map(([, id]) => id)).toEqual([
+      'chess-1',
+      'chess-1',
+      'go-1',
+    ]);
+  });
+
   it('answers a review request that changes nothing and marks suggested entries', async () => {
     const suggested: IntakeCoreDraft = {
       section: 'profileCore',

@@ -1,5 +1,5 @@
 import { CheckCircle2, Loader2, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { type Ref, useImperativeHandle, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   IntakeCoreDraft,
@@ -16,9 +16,11 @@ import {
 import { LocaleToggleGroup, LocalizedStringInput } from '../database/LocalizedFields';
 import { StarGapsPanel } from './StarGapsPanel';
 import { SuggestedBadge } from './SuggestedBadge';
+import type { IntakeCardHandle } from './useCommitAll';
 import { errorMessage } from '../../utils/errorMessage';
 
 interface IntakeCoreCardProps {
+  ref?: Ref<IntakeCardHandle>;
   api: StudioApiClient;
   /** The stored profile; the rest of Profile Core is saved unchanged. */
   profile: ProfessionalProfile | null;
@@ -40,6 +42,7 @@ interface IntakeCoreCardProps {
  * save them over the profile's current ones (Profile Core).
  */
 export function IntakeCoreCard({
+  ref,
   api,
   profile,
   draft,
@@ -56,9 +59,9 @@ export function IntakeCoreCard({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     if (!profile) {
-      return;
+      return false;
     }
     const payload = { ...buildCoreDraft(profile), i18n_strings: { tagline, about } };
     setSaving(true);
@@ -66,11 +69,14 @@ export function IntakeCoreCard({
     try {
       const res = await api.updateProfileCore(payload);
       onSaved(res, evaluateCoreBaselineImpact(profile, payload));
+      return true;
     } catch (err) {
       setError(errorMessage(err, 'Failed to save the tagline and about.'));
       setSaving(false);
+      return false;
     }
   };
+  useImperativeHandle(ref, () => ({ save: handleSave }));
 
   return (
     <section

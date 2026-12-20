@@ -1,11 +1,13 @@
 import { Loader2, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { type Ref, useImperativeHandle, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { EmbeddedItemDeleteResponse, IntakeEntryDraft } from '../../api/profileTypes';
 import { getSectionLabel, summarizeSectionItem } from '../database/sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
+import type { IntakeCardHandle } from './useCommitAll';
 
 interface IntakeDeleteCardProps {
+  ref?: Ref<IntakeCardHandle>;
   api: StudioApiClient;
   /** A draft with `action: 'delete'`: `item` is the stored entry. */
   draft: IntakeEntryDraft;
@@ -21,6 +23,7 @@ interface IntakeDeleteCardProps {
  * notes asked to delete. Nothing is removed until the user confirms.
  */
 export function IntakeDeleteCard({
+  ref,
   api,
   draft,
   positionLabel,
@@ -32,19 +35,22 @@ export function IntakeDeleteCard({
   const summary = summarizeSectionItem(draft.section, draft.item);
   const label = draft.item_label || summary.title;
 
-  const handleDelete = async () => {
+  const handleDelete = async (): Promise<boolean> => {
     if (!draft.item_id) {
-      return;
+      return false;
     }
     setDeleting(true);
     setError(null);
     try {
       onDeleted(await api.deleteProfileSectionItem(draft.section, draft.item_id));
+      return true;
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete the entry.'));
       setDeleting(false);
+      return false;
     }
   };
+  useImperativeHandle(ref, () => ({ save: handleDelete }));
 
   return (
     <section

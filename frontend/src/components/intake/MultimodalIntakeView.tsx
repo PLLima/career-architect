@@ -45,7 +45,9 @@ import { IntakeCoreCard } from './IntakeCoreCard';
 import { GitHubImportDialog } from './GitHubImportDialog';
 import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
+import { CommitAllBar } from './CommitAllBar';
 import { IntakeSavedBanner, type SavedIntakeChange } from './IntakeSavedBanner';
+import { useCommitAll } from './useCommitAll';
 import { errorMessage as describeError } from '../../utils/errorMessage';
 import { DismissButton } from '../ui/DismissButton';
 import { togglePillClass } from '../ui/togglePill';
@@ -123,6 +125,7 @@ export function MultimodalIntakeView({
   const [savedChanges, setSavedChanges] = useState<SavedIntakeChange[]>([]);
   const savedInRoundRef = useRef(false);
 
+  const { committingAll, stoppedAt, commitAll, registerCard } = useCommitAll();
   // The assistant's reply to the last request.
   const [assistantReply, setAssistantReply] = useState('');
 
@@ -285,7 +288,7 @@ export function MultimodalIntakeView({
   };
 
   const canDraft =
-    !drafting && !attaching && (notes.trim() !== '' || attachments.some((item) => item.file));
+    !drafting && !attaching && !committingAll && (notes.trim() !== '' || attachments.some((item) => item.file));
   const notesInput = useTextHistory<HTMLTextAreaElement>({
     value: notes,
     onChange: setNotes,
@@ -591,10 +594,12 @@ export function MultimodalIntakeView({
           {draftRound && (
             <div className="space-y-4">
               {draftCount > 1 && (
-                <p className="cursor-text select-text text-xs text-text-muted">
-                  The assistant drafted {draftCount} entries from your notes. Review and save
-                  each one on its own.
-                </p>
+                <CommitAllBar
+                  drafts={draftRound.drafts}
+                  committing={committingAll}
+                  stoppedAt={stoppedAt}
+                  onCommitAll={commitAll}
+                />
               )}
               {draftRound.drafts.map(({ key, draft }, index) => {
                 const positionLabel =
@@ -602,6 +607,7 @@ export function MultimodalIntakeView({
                 if (draft.section === 'profileCore') {
                   return (
                     <IntakeCoreCard
+                      ref={registerCard(key)}
                       key={`${draftRound.id}-${key}`}
                       api={api}
                       profile={profile}
@@ -617,6 +623,7 @@ export function MultimodalIntakeView({
                 }
                 return draft.action === 'delete' ? (
                   <IntakeDeleteCard
+                    ref={registerCard(key)}
                     key={`${draftRound.id}-${key}`}
                     api={api}
                     draft={draft}
@@ -626,6 +633,7 @@ export function MultimodalIntakeView({
                   />
                 ) : (
                   <IntakeDraftCard
+                    ref={registerCard(key)}
                     key={`${draftRound.id}-${key}`}
                     api={api}
                     profile={profile}

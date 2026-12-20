@@ -5,7 +5,7 @@ import {
   Loader2,
   Trash2,
 } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { type Ref, useId, useImperativeHandle, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import {
   PROFILE_LOCALES,
@@ -33,10 +33,12 @@ import { SectionFormFields } from '../database/SectionModalForms';
 import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
 import { StarGapsPanel } from './StarGapsPanel';
 import { SuggestedBadge } from './SuggestedBadge';
+import type { IntakeCardHandle } from './useCommitAll';
 import { type DatabaseNavKey, getSectionLabel, pickLocalized } from '../database/sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
 
 interface IntakeDraftCardProps {
+  ref?: Ref<IntakeCardHandle>;
   api: StudioApiClient;
   profile: ProfessionalProfile | null;
   draft: IntakeEntryDraft;
@@ -64,6 +66,7 @@ interface CommitDecisions {
  * before saving (similar stored entries, the website's project cap).
  */
 export function IntakeDraftCard({
+  ref,
   api,
   profile,
   draft,
@@ -156,14 +159,14 @@ export function IntakeDraftCard({
   /**
    * Save the draft, asking first when needed: a new entry resembling a stored
    * one offers to update it instead, and a project beyond the website's cap
-   * asks which shown project to hide.
+   * asks which shown project to hide. Returns whether it was saved.
    */
   const handleCommit = async (
     decisions: CommitDecisions = {},
     item: Record<string, unknown> = draftItem,
-  ) => {
+  ): Promise<boolean> => {
     if (rawJsonError) {
-      return;
+      return false;
     }
     const itemId = updateTarget?.match.item_id;
     if (!itemId && !decisions.duplicatesChecked) {
@@ -172,7 +175,7 @@ export function IntakeDraftCard({
       setCommitting(false);
       if (matches.length > 0) {
         setDuplicateMatches(matches);
-        return;
+        return false;
       }
     }
     const { hideOnWebsite } = decisions;
@@ -180,7 +183,7 @@ export function IntakeDraftCard({
       const conflict = findWebsiteSlotConflict(profile, item, itemId);
       if (conflict) {
         setSlotConflict(conflict);
-        return;
+        return false;
       }
     }
     setCommitting(true);
@@ -197,11 +200,14 @@ export function IntakeDraftCard({
         ...(itemId ? { item_id: itemId } : {}),
       });
       onCommitted(res);
+      return true;
     } catch (err) {
       setCommitError(errorMessage(err, 'Failed to save the entry.'));
       setCommitting(false);
+      return false;
     }
   };
+  useImperativeHandle(ref, () => ({ save: () => handleCommit() }));
 
   // Projects and experiences edit their linked skills in the form's picker.
   const hasSkillPicker = draft.section === 'projects' || draft.section === 'experiences';

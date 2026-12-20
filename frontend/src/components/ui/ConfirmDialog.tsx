@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useModalFocus } from '../../hooks/useModalFocus';
 
 interface ConfirmDialogProps {
   title: string;
@@ -20,7 +21,9 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEscapeKey(onCancel, !busy);
+  useModalFocus(dialogRef);
 
   return (
     <div
@@ -28,6 +31,7 @@ export function ConfirmDialog({
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4"
     >
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"

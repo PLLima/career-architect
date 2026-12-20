@@ -195,8 +195,7 @@ export function JobConfigSidebar({
    * for the sidecar to read. Returns whether the payload was handled as
    * attachments (so the caller can preventDefault).
    */
-  const routeTransfer = (data: DataTransfer | null): boolean => {
-    const { files, paths } = getTransferAttachments(data);
+  const routeTransfer = (files: File[], paths: string[]): boolean => {
     if (files.length > 0) {
       attachFiles(files);
       return true;
@@ -217,7 +216,8 @@ export function JobConfigSidebar({
   };
 
   const handleJdPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    if (routeTransfer(event.clipboardData)) {
+    const { files, paths } = getTransferAttachments(event.clipboardData);
+    if (routeTransfer(files, paths)) {
       event.preventDefault();
     } else if (canReadLocalPaths() && isOpaquePaste(event.clipboardData)) {
       // A screenshot or copied file the webview cannot see (Linux).
@@ -234,12 +234,9 @@ export function JobConfigSidebar({
         ? { hint: 'Wait for the current generation to finish.' }
         : {
             hint: 'Job postings, brochures and company pages are added to the job context.',
-            onDrop: (data) => {
-              if (!routeTransfer(data)) {
-                const text = data.getData('text/plain').trim();
-                if (text) {
-                  onChange({ jobDescription: appendContextBlock(form.jobDescription, text) });
-                }
+            onDrop: ({ files, paths, text }) => {
+              if (!routeTransfer(files, paths) && text) {
+                onChange({ jobDescription: appendContextBlock(form.jobDescription, text) });
               }
             },
           },

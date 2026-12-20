@@ -137,6 +137,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Enlarged View** | Clicking a saved document or media preview opened its link; it now enlarges in the app over a blurred background, page by page for documents (arrow keys, Home/End, Esc) | *pending* | `Lightbox.test.tsx`, `ArchivedDocumentsView.test.tsx`, `test_profile_crud.py` |
 | **Visual Media Manager** | Cached size and Copy URL box removed; cloud size, pixel size and upload date shown, with hover zoom, search, filters, sorting, pagination and an Open button | *pending* | `MediaManagerView.test.tsx`, `test_media_manager.py` |
 | **Shared Browsing** | Filters, sorting and pagination were tied to Career Database sections; one generic module now serves every list | *pending* | `sectionBrowse.test.ts`, `MediaManagerView.test.tsx` |
+| **Drag-and-Drop** | Drops showed the overlay but attached nothing on Linux: the webview does not hand the files to the page. The Linux window now reports the file paths itself; Windows and macOS keep page drops | *pending* | `FileDropLayer.test.tsx`, `test_tauri_config.py` |
 
 ---
 

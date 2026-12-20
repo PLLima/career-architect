@@ -167,14 +167,10 @@ export function MultimodalIntakeView({
       ? { hint: 'Wait for the current draft to finish.' }
       : {
           hint: 'Screenshots, certificates and documents are attached to your notes.',
-          onDrop: (data) => {
-            const { files, paths } = getTransferAttachments(data);
+          onDrop: ({ files, paths, text }) => {
             if (files.length > 0 || paths.length > 0) {
               attachTransfer(files, paths);
-              return;
-            }
-            const text = data.getData('text/plain').trim();
-            if (text) {
+            } else if (text) {
               setNotes((prev) => (prev.trim() ? `${prev.trimEnd()}\n${text}` : text));
             }
           },

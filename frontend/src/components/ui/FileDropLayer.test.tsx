@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type FileDropTarget,
@@ -13,8 +13,10 @@ function Target({ id, target }: { id: FileDropTargetId; target: FileDropTarget |
   return <p>{id} view</p>;
 }
 
+const PNG = new File(['x'], 'shot.png', { type: 'image/png' });
+
 const files = (extra: { dropEffect?: string } = {}) => ({
-  dataTransfer: { types: ['Files'], files: [], getData: () => '', dropEffect: '', ...extra },
+  dataTransfer: { types: ['Files'], files: [PNG], getData: () => '', dropEffect: '', ...extra },
 });
 
 describe('FileDropLayer', () => {
@@ -42,7 +44,7 @@ describe('FileDropLayer', () => {
     const drop = files();
     const notCancelled = fireEvent.drop(window, drop);
     expect(notCancelled).toBe(false);
-    expect(onStudio).toHaveBeenCalledWith(drop.dataTransfer);
+    expect(onStudio).toHaveBeenCalledWith({ files: [PNG], paths: [], text: '' });
     expect(onIntake).not.toHaveBeenCalled();
     expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
 
@@ -110,6 +112,75 @@ describe('FileDropLayer', () => {
     expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
     expect(fireEvent.drop(window, text)).toBe(true);
     expect(onDrop).not.toHaveBeenCalled();
+  });
+
+  it('attaches the paths the desktop window reports, once per drop', async () => {
+    const listeners = new Map<string, (event: { payload: unknown }) => void>();
+    const callbacks: ((event: { payload: unknown }) => void)[] = [];
+    const unregisterListener = vi.fn();
+    const invoke = vi.fn(async (cmd: string, args: { event: string; handler: number }) => {
+      if (cmd === 'plugin:event|listen') {
+        listeners.set(args.event, callbacks[args.handler]);
+        return callbacks.length;
+      }
+      return undefined;
+    });
+    const desktop = window as unknown as Record<string, unknown>;
+    desktop.__TAURI_INTERNALS__ = {
+      invoke,
+      transformCallback: (callback: (event: { payload: unknown }) => void) =>
+        callbacks.push(callback) - 1,
+    };
+    desktop.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener };
+    const emit = (event: string, payload: unknown = null) =>
+      act(() => listeners.get(`tauri://${event}`)?.({ payload }));
+
+    try {
+      const onDrop = vi.fn();
+      const { unmount } = render(
+        <FileDropLayer activeTarget="intake">
+          <Target id="intake" target={{ hint: 'Into your notes.', onDrop }} />
+        </FileDropLayer>,
+      );
+      emit('drag-enter', { paths: ['/home/ada/a.png'] });
+      expect(screen.getByTestId('file-drop-overlay')).toHaveTextContent('Drop files here');
+      emit('drag-leave');
+      expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
+
+      emit('drag-enter', { paths: [] });
+      emit('drag-drop', { paths: ['/home/ada/a.png', '/home/ada/my cv.pdf'] });
+      expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
+      expect(onDrop).toHaveBeenCalledWith({
+        files: [],
+        paths: ['/home/ada/a.png', '/home/ada/my cv.pdf'],
+        text: '',
+      });
+      // The page reporting the same drop must not attach the files twice.
+      fireEvent.drop(window, files());
+      expect(onDrop).toHaveBeenCalledTimes(1);
+
+      // A link dragged from a browser becomes text; an empty drop does nothing.
+      emit('drag-drop', { paths: ['https://jobs.example.com/42'] });
+      expect(onDrop).toHaveBeenLastCalledWith({
+        files: [],
+        paths: [],
+        text: 'https://jobs.example.com/42',
+      });
+      emit('drag-drop');
+      expect(onDrop).toHaveBeenCalledTimes(2);
+
+      unmount();
+      await waitFor(() => expect(unregisterListener).toHaveBeenCalledTimes(3));
+      expect(invoke).toHaveBeenCalledWith(
+        'plugin:event|unlisten',
+        expect.objectContaining({ event: 'tauri://drag-drop' }),
+      );
+      emit('drag-drop', { paths: ['/home/ada/late.png'] });
+      expect(onDrop).toHaveBeenCalledTimes(2);
+    } finally {
+      delete desktop.__TAURI_INTERNALS__;
+      delete desktop.__TAURI_EVENT_PLUGIN_INTERNALS__;
+    }
   });
 
   it('detects file drags from types or files', () => {

@@ -3,13 +3,20 @@ import { createContext, useContext, useEffect, useRef } from 'react';
 /** Views that can receive files dropped anywhere on the window. */
 export type FileDropTargetId = 'studio' | 'intake';
 
+/** What was dropped: real files, file paths the desktop app can read, or text. */
+export interface DroppedContent {
+  files: File[];
+  paths: string[];
+  text: string;
+}
+
 /**
  * What a view does with a window-wide drop. Without `onDrop` the view is
  * shown as unavailable and `hint` explains why (e.g. "busy generating").
  */
 export interface FileDropTarget {
   hint: string;
-  onDrop?: (data: DataTransfer) => void;
+  onDrop?: (dropped: DroppedContent) => void;
 }
 
 type TargetGetter = () => FileDropTarget | null;

@@ -3,10 +3,16 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileDropContext,
   dragCarriesFiles,
+  type DroppedContent,
   type FileDropRegistry,
   type FileDropTarget,
   type FileDropTargetId,
 } from '../../hooks/useFileDropTarget';
+import { extractLocalFilePaths, getTransferAttachments } from '../../utils/localAttachments';
+import { listenToNativeFileDrops } from '../../utils/nativeFileDrop';
+
+/** A drop the other channel reports this soon after the first is the same drop. */
+const SAME_DROP_MS = 500;
 
 const NO_TARGET: FileDropTarget = {
   hint: 'Open Career Intake or the Document Studio to attach files.',
@@ -16,7 +22,9 @@ const NO_TARGET: FileDropTarget = {
  * Window-wide file drop handling. Every file drag is intercepted, so a drop
  * can never navigate the app to the file; while one is in progress a
  * full-window overlay says where the files will go, and the drop is routed
- * to the active view's registered target.
+ * to the active view's registered target. Drops arrive from the page (files,
+ * on Windows, macOS and in a browser) or from the desktop window (paths, on
+ * Linux); should both report the same drop, only the first one counts.
  */
 export function FileDropLayer({
   activeTarget,
@@ -57,6 +65,18 @@ export function FileDropLayer({
       depthRef.current = 0;
       setDragTarget(null);
     };
+    let last: { channel: 'page' | 'window'; at: number } | null = null;
+    const route = (channel: 'page' | 'window', dropped: DroppedContent) => {
+      const now = performance.now();
+      const repeated = last !== null && last.channel !== channel && now - last.at < SAME_DROP_MS;
+      const { onDrop: accept } = currentTarget();
+      const isEmpty = dropped.files.length + dropped.paths.length === 0 && !dropped.text;
+      if (!accept || isEmpty || repeated) {
+        return;
+      }
+      last = { channel, at: now };
+      accept(dropped);
+    };
     const onDragEnter = (event: DragEvent) => {
       if (!dragCarriesFiles(event.dataTransfer)) {
         return;
@@ -89,17 +109,29 @@ export function FileDropLayer({
       }
       event.preventDefault();
       reset();
-      const { onDrop: route } = currentTarget();
-      if (route && event.dataTransfer) {
-        route(event.dataTransfer);
-      }
+      route('page', {
+        ...getTransferAttachments(event.dataTransfer),
+        text: event.dataTransfer?.getData('text/plain').trim() ?? '',
+      });
     };
+    const stopNativeDrops = listenToNativeFileDrops({
+      onEnter: () => setDragTarget(currentTarget()),
+      onLeave: reset,
+      onDrop: (dropped) => {
+        reset();
+        // A link dragged from a browser is reported like a path: keep it as text.
+        const paths = dropped.filter((path) => extractLocalFilePaths(path).length > 0);
+        const text = dropped.filter((path) => /^https?:/i.test(path)).join('\n');
+        route('window', { files: [], paths, text });
+      },
+    });
     window.addEventListener('dragenter', onDragEnter);
     window.addEventListener('dragover', onDragOver);
     window.addEventListener('dragleave', onDragLeave);
     window.addEventListener('drop', onDrop);
     window.addEventListener('dragend', reset);
     return () => {
+      stopNativeDrops();
       window.removeEventListener('dragenter', onDragEnter);
       window.removeEventListener('dragover', onDragOver);
       window.removeEventListener('dragleave', onDragLeave);

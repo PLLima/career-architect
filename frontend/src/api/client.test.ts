@@ -418,7 +418,7 @@ describe('StudioApiClient', () => {
     });
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(staleResp));
     await expect(client.extractJdFromImages({ images: ['x'] })).rejects.toThrow(
-      /plain error text.*Restart the local FastAPI backend/i,
+      /plain error text.*Restart Career Architect/i,
     );
 
     // Object detail & mixed array detail formatting

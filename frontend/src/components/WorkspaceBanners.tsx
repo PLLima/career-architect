@@ -4,7 +4,6 @@ import {
   type LocalExportResult,
   openLocalFolderViaTauri,
 } from '../utils/localExport';
-import { openViaTauriIfAvailable } from '../utils/pdfLinks';
 import {
   type BatchSaveSummary,
   type WorkspaceSlotKey,
@@ -39,8 +38,7 @@ export function WorkspaceBanners({
             Saved{' '}
             {batchSaveSummary.items.length === 2
               ? `${batchSaveSummary.items[0].label} & ${batchSaveSummary.items[1].label}`
-              : batchSaveSummary.items.map((item) => item.label).join(', ')}{' '}
-            to MongoDB &amp; Cloudinary
+              : batchSaveSummary.items.map((item) => item.label).join(', ')}
           </span>
           {batchSaveSummary.items.map((item) =>
             item.uploadedToCloudinary ? (
@@ -49,11 +47,6 @@ export function WorkspaceBanners({
                 href={item.pdfUrl}
                 target="_blank"
                 rel="noreferrer"
-                onClick={(event) => {
-                  if (openViaTauriIfAvailable(item.pdfUrl)) {
-                    event.preventDefault();
-                  }
-                }}
                 className="cursor-pointer underline hover:opacity-80"
               >
                 Open {item.label} PDF
@@ -63,13 +56,13 @@ export function WorkspaceBanners({
                 key={item.slotKey}
                 className="cursor-text select-text opacity-85"
               >
-                {item.label} ({item.recordId})
+                {item.label}: not published online
               </span>
             ),
           )}
           {batchSaveSummary.deployTriggered && (
             <span className="cursor-text select-text rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold">
-              pllima.com deploy triggered
+              Website update started
             </span>
           )}
         </div>
@@ -81,27 +74,21 @@ export function WorkspaceBanners({
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span className="cursor-text select-text">
-              {getSlotDisplayLabel(activeSlot)} saved to MongoDB (
-              {singleSaveResult.record_id})
+              {getSlotDisplayLabel(activeSlot)} saved
             </span>
             {singleSaveResult.uploaded_to_cloudinary && (
               <a
                 href={singleSaveResult.pdf_url}
                 target="_blank"
                 rel="noreferrer"
-                onClick={(event) => {
-                  if (openViaTauriIfAvailable(singleSaveResult.pdf_url)) {
-                    event.preventDefault();
-                  }
-                }}
                 className="cursor-pointer underline hover:opacity-80"
               >
-                Open Cloudinary PDF
+                Open PDF
               </a>
             )}
             {singleSaveResult.portfolio_deploy_triggered && (
               <span className="cursor-text select-text rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold">
-                pllima.com deploy triggered
+                Website update started
               </span>
             )}
           </div>

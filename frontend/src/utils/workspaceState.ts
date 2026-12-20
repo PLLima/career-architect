@@ -42,7 +42,6 @@ export interface BatchSaveSummary {
   items: Array<{
     slotKey: WorkspaceSlotKey;
     label: string;
-    recordId: string;
     pdfUrl: string;
     uploadedToCloudinary: boolean;
   }>;

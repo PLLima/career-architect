@@ -37,7 +37,7 @@ export function useStudioHealth(api: StudioApiClient): StudioHealthState {
     } catch (err) {
       setHealth(null);
       setHealthError(
-        errorMessage(err, 'Unable to reach FastAPI'),
+        errorMessage(err, 'The background service did not answer.'),
       );
     } finally {
       setCheckingHealth(false);

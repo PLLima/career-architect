@@ -152,7 +152,7 @@ describe('App Studio Workspace', () => {
     // Header stays quiet when all probed components are healthy
     expect(screen.queryByTestId('system-diagnostics-trigger')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Recheck backend diagnostics/i }),
+      screen.queryByRole('button', { name: /Check the connections again/i }),
     ).not.toBeInTheDocument();
 
     const generateBtn = screen.getByRole('button', { name: /^Generate Resume$/i });
@@ -207,7 +207,7 @@ describe('App Studio Workspace', () => {
     await user.click(screen.getByRole('button', { name: /Save & Publish/i }));
     await waitFor(() => {
       expect(
-        screen.getByText(/Resume saved to MongoDB \(res-99\)/i),
+        screen.getByText('Resume saved'),
       ).toBeInTheDocument();
     });
   });
@@ -1641,7 +1641,7 @@ describe('App Studio Workspace', () => {
       // First save only the active Resume via Save & Publish
       await user.click(screen.getByRole('button', { name: /Save & Publish/i }));
       const openSingle = await screen.findByRole('link', {
-        name: /Open Cloudinary PDF/i,
+        name: /Open PDF$/i,
       });
       await user.click(openSingle);
       expect(invoke).toHaveBeenCalledWith('open_external_url', {
@@ -1652,7 +1652,7 @@ describe('App Studio Workspace', () => {
       await user.click(screen.getByRole('button', { name: /Save Both/i }));
       const batchBanner = await screen.findByTestId('batch-save-banner');
       expect(batchBanner).toHaveTextContent(
-        /Saved Resume & Cover Letter to MongoDB & Cloudinary/i,
+        /Saved Resume & Cover Letter/i,
       );
       expect(saveSpy).toHaveBeenCalledTimes(2);
       expect(saveSpy.mock.calls[0][0].document_type).toBe('resume');
@@ -2674,7 +2674,7 @@ describe('App Studio Workspace', () => {
     await screen.findByText(/Save batch timeout/i);
     await user.click(screen.getByRole('button', { name: /Save All \(2\)/i }));
     const banner = await screen.findByTestId('batch-save-banner');
-    expect(banner).toHaveTextContent(/local-rec-1/);
+    expect(banner).toHaveTextContent(/not published online/);
   });
 
   it('keeps Gemini Free Tier active on Fix with AI and escalates Free Tier failure to Local Mode', async () => {

@@ -11,7 +11,6 @@ import {
   getSkillBadgeClasses,
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
-import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
 import { FocusAreaIconDisplay } from './LucideIconPicker';
 import { FormattedCareerText } from './RichTextEditor';
 import type { CardBadge, ItemCardSummary } from './sectionMeta';
@@ -140,10 +139,6 @@ export function SectionItemCard({
               target="_blank"
               rel="noreferrer"
               aria-label={`Open link for ${summary.title}`}
-              onClick={(e) => {
-                e.preventDefault();
-                void openViaTauriIfAvailable(summary.linkUrl);
-              }}
               className="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-accent hover:text-accent"
             >
               <ExternalLink className="h-3.5 w-3.5" />

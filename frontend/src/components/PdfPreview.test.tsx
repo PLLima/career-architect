@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useExternalLinks } from '../hooks/useExternalLinks';
 import { buildPopplerPageUrl } from '../utils/pdfLinks';
 import { PdfPreview } from './PdfPreview';
 
@@ -209,6 +210,7 @@ describe('PdfPreview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset PDF zoom' }));
     expect(screen.getByRole('button', { name: 'Reset PDF zoom' })).toHaveTextContent('100%');
 
+    renderHook(() => useExternalLinks());
     const invoke = vi.fn().mockResolvedValue(undefined);
     const win = window as unknown as { __TAURI_INTERNALS__?: { invoke?: typeof invoke } };
     const prev = win.__TAURI_INTERNALS__;

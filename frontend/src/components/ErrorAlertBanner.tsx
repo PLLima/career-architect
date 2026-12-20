@@ -14,7 +14,6 @@ import {
 import { useMemo, useState } from 'react';
 import type { GeminiTier, LLMProvider } from '../api/types';
 import { parseStudioError } from '../utils/errorDisplay';
-import { openViaTauriIfAvailable } from '../utils/pdfLinks';
 
 interface ErrorAlertBannerProps {
   message: string;
@@ -213,14 +212,6 @@ export function ErrorAlertBanner({
                   href={parsed.billingUrl}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={(event) => {
-                    if (
-                      parsed.billingUrl &&
-                      openViaTauriIfAvailable(parsed.billingUrl)
-                    ) {
-                      event.preventDefault();
-                    }
-                  }}
                   className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-current/25 px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
                 >
                   <ExternalLink className="h-3 w-3" />

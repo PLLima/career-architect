@@ -134,7 +134,7 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
           response.url.includes('/api/pipeline/latex/stream'))) ||
       (response.status === 422 && detail.includes('body.strategy'));
     if (maybeStaleBackend) {
-      detail = `${detail} (Restart the local FastAPI backend / Tauri window to load the latest backend routes.)`;
+      detail = `${detail} (Restart Career Architect to finish its update.)`;
     }
     throw new ApiError(detail, response.status);
   }
@@ -202,8 +202,8 @@ export class StudioApiClient {
       const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
       const rawMessage = err instanceof Error ? err.message : String(err);
       throw new ApiError(
-        `Request failed (${method} ${path} after ${elapsedSec}s): ${rawMessage}. ` +
-          'The local FastAPI backend may have restarted, timed out, or returned an unhandled error — check System Diagnostics or the terminal log.',
+        'Career Architect’s background service did not answer. It may have restarted or timed out: ' +
+          `check System Diagnostics, then try again. (${method} ${path} after ${elapsedSec}s: ${rawMessage})`,
         0,
       );
     }

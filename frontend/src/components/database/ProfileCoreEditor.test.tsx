@@ -78,11 +78,18 @@ describe('ProfileCoreEditor', () => {
     expect(link).toHaveAttribute('title', photoUrl);
   });
 
+  it('shows the tagline with its bold text instead of the marks around it', () => {
+    const profile = buildProfile();
+    profile.i18n_strings = { ...profile.i18n_strings, tagline: { en: 'Builds *fast* engines' } };
+    render(<ProfileCoreEditor profile={profile} saving={false} onSave={vi.fn()} />);
+    expect(screen.getByText('fast').tagName).toBe('STRONG');
+  });
+
   it('keeps a bare local profile picture filename as plain text', () => {
     render(
       <ProfileCoreEditor profile={buildProfile()} saving={false} onSave={vi.fn()} />,
     );
-    expect(screen.getByText('ProfilePhoto.jpg').tagName).toBe('P');
+    expect(screen.getByText('ProfilePhoto.jpg')).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /ProfilePhoto\.jpg/ }),
     ).not.toBeInTheDocument();

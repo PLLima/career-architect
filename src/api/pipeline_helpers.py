@@ -69,6 +69,8 @@ from src.utils.pii_shield import PIIShield
 
 logger = logging.getLogger(__name__)
 
+NO_PROFILE_MESSAGE = "No professional data found. Fill in your Career Database first."
+
 _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
     "networking_resume": "general-tech-in-person-networking",
     "master_cv": "master-cv",

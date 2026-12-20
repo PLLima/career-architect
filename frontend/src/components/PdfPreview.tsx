@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   buildPopplerPageUrl,
   extractSafePdfLinks,
-  openViaTauriIfAvailable,
 } from '../utils/pdfLinks';
 import { errorMessage } from '../utils/errorMessage';
 
@@ -199,11 +198,6 @@ export function PdfPreview({
                 anchor.style.height = `${link.height}px`;
                 anchor.className =
                   'cursor-pointer rounded-[2px] transition-colors hover:bg-accent/10 hover:ring-1 hover:ring-accent/40';
-                anchor.addEventListener('click', (event) => {
-                  if (openViaTauriIfAvailable(link.href)) {
-                    event.preventDefault();
-                  }
-                });
                 pageWrapper.appendChild(anchor);
               }
             }
@@ -320,11 +314,6 @@ export function PdfPreview({
               rel="noreferrer"
               aria-label="Open PDF in new tab"
               title="Open PDF in new tab"
-              onClick={(event) => {
-                if (openViaTauriIfAvailable(pdfUrl)) {
-                  event.preventDefault();
-                }
-              }}
               className="ml-1 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-secondary transition-colors hover:text-text-primary"
             >
               <ExternalLink className="h-3.5 w-3.5" />

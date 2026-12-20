@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps, ReactNode } from 'react';
 import type { HealthResponse, StrategyResolution } from '../api/types';
@@ -16,6 +16,7 @@ import { StrategyBanner } from './StrategyBanner';
 import { StudioHeader } from './StudioHeader';
 import { FileDropLayer } from './ui/FileDropLayer';
 import { useAttachmentList } from '../hooks/useAttachmentList';
+import { useExternalLinks } from '../hooks/useExternalLinks';
 
 function StudioDropLayer({ children }: { children: ReactNode }) {
   return <FileDropLayer activeTarget="studio">{children}</FileDropLayer>;
@@ -102,7 +103,8 @@ describe('Studio UI Components', () => {
     fireEvent.click(whyBtn);
     expect(screen.getByTestId('blueprint-rationale-tooltip')).toBeInTheDocument();
 
-    // Link click inside Tauri invokes open_external_url
+    // The app-wide link handler opens links in the system browser.
+    renderHook(() => useExternalLinks());
     const invoke = vi.fn().mockResolvedValue(undefined);
     const win = window as unknown as { __TAURI_INTERNALS__?: { invoke?: typeof invoke } };
     const prevTauri = win.__TAURI_INTERNALS__;
@@ -219,7 +221,7 @@ describe('Studio UI Components', () => {
     );
     fireEvent.click(screen.getByTestId('system-diagnostics-trigger'));
     expect(screen.getByTestId('system-diagnostics-popover')).toBeInTheDocument();
-    expect(screen.getByText(/FastAPI backend unreachable/i)).toBeInTheDocument();
+    expect(screen.getByText(/The background service is not running/i)).toBeInTheDocument();
 
     // Close via Escape
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -283,8 +285,8 @@ describe('Studio UI Components', () => {
     expect(screen.getByText('Tesseract OCR')).toBeInTheDocument();
     expect(screen.getByText('Cloudinary')).toBeInTheDocument();
 
-    // Re-run Live Checks button + click outside closes popover
-    fireEvent.click(screen.getByRole('button', { name: /Re-run Live Checks/i }));
+    // Check again button + click outside closes popover
+    fireEvent.click(screen.getByRole('button', { name: /Check again/i }));
     expect(onRefreshHealth).toHaveBeenCalledTimes(1);
     fireEvent.mouseDown(document.body);
     expect(screen.queryByTestId('system-diagnostics-popover')).not.toBeInTheDocument();

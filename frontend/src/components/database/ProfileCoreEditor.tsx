@@ -12,7 +12,6 @@ import {
   isHttpUrl,
   normalizeDisplayHref,
 } from '../../utils/displayLinks';
-import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
 import { LocaleToggleGroup, LocalizedStringInput } from './LocalizedFields';
 import { FormattedCareerText } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
@@ -72,10 +71,6 @@ function ReadOnlyField({
             target="_blank"
             rel="noreferrer"
             title={href}
-            onClick={(e) => {
-              e.preventDefault();
-              void openViaTauriIfAvailable(href);
-            }}
             className="inline-flex max-w-full items-center gap-1 truncate text-xs font-medium text-accent hover:underline"
           >
             <span className="truncate">{compactLinkLabel(display)}</span>
@@ -83,7 +78,7 @@ function ReadOnlyField({
           </a>
         ) : (
           <p lang={lang} className="cursor-text select-text break-words text-xs text-text-primary">
-            {display}
+            <FormattedCareerText text={display} />
           </p>
         )
       ) : (

@@ -17,6 +17,7 @@ from src.api.deterministic_pipeline import (
 )
 from src.api.http_errors import describe_error
 from src.api.pipeline_helpers import (
+    NO_PROFILE_MESSAGE,
     AutoRepairSpec,
     RepairPolicy,
     RepairTarget,
@@ -87,7 +88,10 @@ logger = logging.getLogger(__name__)
 
 
 class ProfessionalNotFoundError(LookupError):
-    """Raised when no matching professional document exists in MongoDB."""
+    """Raised when there is no career profile to work from."""
+
+    def __init__(self) -> None:
+        super().__init__(NO_PROFILE_MESSAGE)
 
 
 class ArtifactNotFoundError(LookupError):
@@ -356,9 +360,7 @@ class DocumentStudioService:
         db_client = self._db_factory()
         professional_data = db_client.get_professional_data(req.professional_id)
         if not professional_data:
-            raise ProfessionalNotFoundError(
-                "No professional data found in MongoDB."
-            )
+            raise ProfessionalNotFoundError()
 
         enriched_jd = enrich_networking_context(
             job_description=req.job_description,
@@ -875,10 +877,7 @@ class DocumentStudioService:
             db_client = self._db_factory()
             professional_data = db_client.get_professional_data(req.professional_id)
             if not professional_data:
-                yield format_sse_event(
-                    "error",
-                    {"message": "No professional data found in MongoDB."},
-                )
+                yield format_sse_event("error", {"message": NO_PROFILE_MESSAGE})
                 return
 
             raw_prof_id = professional_data.get("_id")

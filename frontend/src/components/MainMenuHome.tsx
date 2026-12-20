@@ -10,6 +10,7 @@ import type {
   ProfessionalProfile,
   ProfileSectionCounts,
 } from '../api/profileTypes';
+import { FormattedCareerText } from './database/RichTextEditor';
 import {
   PROFILE_SECTIONS,
   pickLocalized,
@@ -53,7 +54,7 @@ export function MainMenuHome({
             {displayName}
           </h2>
           <p className="cursor-text select-text max-w-2xl text-sm text-text-secondary">
-            {tagline}
+            <FormattedCareerText text={tagline} />
           </p>
         </header>
 

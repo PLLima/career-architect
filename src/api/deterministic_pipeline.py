@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from src.api.pipeline_helpers import (
+    NO_PROFILE_MESSAGE,
     StreamContext,
     StreamProgress,
     format_sse_event,
@@ -218,9 +219,7 @@ def register_deterministic_latex_routes(api: FastAPI, studio: Any) -> None:
         db_client = studio.create_db_client()
         professional_data = db_client.get_professional_data(req.professional_id)
         if not professional_data:
-            raise HTTPException(
-                status_code=404, detail="No professional data found in MongoDB."
-            )
+            raise HTTPException(status_code=404, detail=NO_PROFILE_MESSAGE)
         latex_code = render_deterministic_document(professional_data, req)
         compile_resp: CompileResponse | None = None
         if req.compile_pdf:

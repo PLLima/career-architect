@@ -207,7 +207,7 @@ export function StudioHeader({
   const localTitle = `Offline Local mode (${localModelSummary}, ${health?.ollama_num_ctx ?? 8192} ctx)`;
 
   const issueLabel = isOffline
-    ? 'Backend offline'
+    ? 'Offline'
     : activeIssues.length === 1
       ? `1 issue: ${activeIssues[0].name}`
       : `${activeIssues.length} system issues`;
@@ -347,8 +347,8 @@ export function StudioHeader({
               aria-label={`Inspect system diagnostics: ${issueLabel}`}
               title={
                 isOffline
-                  ? healthError ?? 'Backend offline — click to inspect'
-                  : 'Click to inspect failing backend components'
+                  ? 'See why the app is offline'
+                  : 'See what is not working'
               }
               onClick={() => setDiagnosticsOpen((prev) => !prev)}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -371,8 +371,8 @@ export function StudioHeader({
               type="button"
               onClick={onRefreshHealth}
               disabled={checkingHealth}
-              aria-label="Recheck backend diagnostics"
-              title="Run live probes across MongoDB, LLM provider, pdflatex, Cloudinary, and GitHub"
+              aria-label="Check the connections again"
+              title="Check the connections again"
               className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface-elevated text-text-secondary transition-colors enabled:hover:text-text-primary disabled:cursor-wait disabled:opacity-45"
             >
               <RefreshCw
@@ -407,7 +407,7 @@ export function StudioHeader({
                   System Diagnostics
                 </h2>
                 <p className="cursor-text select-text text-[11px] text-text-muted">
-                  Live probe results for active backend dependencies
+                  What the app needs, checked just now
                 </p>
               </div>
               <button
@@ -426,10 +426,10 @@ export function StudioHeader({
             {isOffline ? (
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-danger">
                 <p className="cursor-text select-text font-semibold">
-                  FastAPI backend unreachable
+                  The background service is not running
                 </p>
                 <p className="mt-1 cursor-text select-text text-[11px] opacity-90">
-                  {healthError ?? 'Unable to connect to http://127.0.0.1:8000/api/health.'}
+                  {healthError ?? 'Restart Career Architect, then check again.'}
                 </p>
               </div>
             ) : (
@@ -478,7 +478,7 @@ export function StudioHeader({
                 <RefreshCw
                   className={`h-3 w-3 ${checkingHealth ? 'animate-spin' : ''}`}
                 />
-                {checkingHealth ? 'Probing...' : 'Re-run Live Checks'}
+                {checkingHealth ? 'Checking...' : 'Check again'}
               </button>
             </div>
           </div>

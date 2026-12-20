@@ -1379,7 +1379,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     const targetSlot = activeSlot;
     const controller = startOperation();
     setStatusMessage(
-      `Publishing ${getSlotDisplayLabel(targetSlot)} to Cloudinary and MongoDB...`,
+      `Publishing ${getSlotDisplayLabel(targetSlot)}...`,
     );
     try {
       await persistSingleSlot(targetSlot, controller.signal, true);
@@ -1413,7 +1413,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     const controller = startOperation();
     const labelList = readySlots.map(getSlotDisplayLabel);
     setStatusMessage(
-      `Publishing ${labelList.join(', ')} to Cloudinary and MongoDB...`,
+      `Publishing ${labelList.join(', ')}...`,
     );
     try {
       const savedMap = new Map<WorkspaceSlotKey, SaveDocumentResponse>();
@@ -1443,7 +1443,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           return {
             slotKey,
             label: getSlotDisplayLabel(slotKey),
-            recordId: res.record_id,
             pdfUrl: res.pdf_url,
             uploadedToCloudinary: res.uploaded_to_cloudinary,
           };
@@ -1459,9 +1458,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         labelList.length === 2
           ? `${labelList[0]} & ${labelList[1]}`
           : labelList.join(', ');
-      setStatusMessage(
-        `Saved ${formattedLabels} to MongoDB and Cloudinary.`,
-      );
+      setStatusMessage(`Saved ${formattedLabels}.`);
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         setStatusMessage('Save failed.');

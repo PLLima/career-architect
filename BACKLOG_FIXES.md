@@ -156,6 +156,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Local API Access** | Any website open in a browser on the same computer could reach the local API: a domain pointed at 127.0.0.1 could read the whole profile (DNS rebinding), and a page could trigger actions that need no body. The API now answers only requests addressed to this computer and sent by the app, and no longer allows credentials across origins. | *pending* | `test_local_access.py` |
 | **LaTeX Confinement** | A LaTeX source could read any file of this computer into the PDF and run the few commands TeX allows, and an endless one blocked the app. LaTeX now reads only the document's folder, the managed images and the TeX installation, runs no commands, and stops after two minutes. | *pending* | `test_compiler.py` |
 | **Event Page Redirects** | When reading an event or company page, redirects were followed first and checked after, so a public page could make the app request a service of this computer or network. Each hop is now checked before it is followed, only public addresses are allowed, long pages are cut while downloading, and the request no longer names the owner's website. | *pending* | `test_networking_context.py` |
+| **Credentials in Errors** | An error from a service could repeat a connection string or key on screen and in the log of failed requests. Every configured credential is now blanked out of the error text. | *pending* | `test_http_errors.py` |
 
 ---
 

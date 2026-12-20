@@ -15,6 +15,7 @@ from src.api.deterministic_pipeline import (
     should_use_deterministic_master_cv,
     stream_deterministic_master_cv,
 )
+from src.api.http_errors import describe_error
 from src.api.pipeline_helpers import (
     AutoRepairSpec,
     RepairPolicy,
@@ -616,7 +617,7 @@ class DocumentStudioService:
         except Exception as exc:  # pylint: disable=broad-exception-caught
             logger.exception("Stage 2 LaTeX stream failed")
             yield format_sse_event(
-                "error", {"message": f"{type(exc).__name__}: {exc}"}
+                "error", {"message": describe_error(exc)}
             )
 
     def stream_stage2_latex(self, req: GenerateLatexRequest) -> Iterator[str]:
@@ -957,7 +958,7 @@ class DocumentStudioService:
         except Exception as exc:  # pylint: disable=broad-exception-caught
             logger.exception("Full pipeline stream failed")
             yield format_sse_event(
-                "error", {"message": f"{type(exc).__name__}: {exc}"}
+                "error", {"message": describe_error(exc)}
             )
 
     def stream_full_pipeline(self, req: GenerateRequest) -> Iterator[str]:

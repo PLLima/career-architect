@@ -10,9 +10,19 @@ from collections.abc import Callable
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from src.config import Config
+
 logger = logging.getLogger(__name__)
 
 UPSTREAM_HTTP_STATUS_CODES: frozenset[int] = frozenset({429, 502, 503, 504})
+
+
+def describe_error(exc: BaseException) -> str:
+    """The error as the app shows it, with any configured credential blanked out."""
+    text = f"{type(exc).__name__}: {exc}"
+    for secret in Config.secret_values():
+        text = text.replace(secret, "•••")
+    return text
 
 
 def format_validation_error(exc: ValidationError) -> str:
@@ -34,10 +44,9 @@ def call_with_upstream_error_mapping[T](
     except Exception as exc:  # pylint: disable=broad-exception-caught
         raw_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
         if isinstance(raw_code, int) and raw_code in UPSTREAM_HTTP_STATUS_CODES:
+            detail = describe_error(exc)
             logger.warning(
-                "Upstream provider error (%s) on %s: %s", raw_code, route_label, exc
+                "Upstream provider error (%s) on %s: %s", raw_code, route_label, detail
             )
-            raise HTTPException(
-                status_code=raw_code, detail=f"{type(exc).__name__}: {exc}"
-            ) from exc
+            raise HTTPException(status_code=raw_code, detail=detail) from exc
         raise

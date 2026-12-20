@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 
 from src.api.deterministic_pipeline import register_deterministic_latex_routes
 from src.api.github_routes import register_github_routes
-from src.api.http_errors import call_with_upstream_error_mapping
+from src.api.http_errors import call_with_upstream_error_mapping, describe_error
 from src.api.intake_routes import register_intake_routes
 from src.api.linkedin_routes import register_linkedin_routes
 from src.api.local_access import LOCAL_ALLOWED_ORIGINS, LocalAccessMiddleware
@@ -193,7 +193,7 @@ def create_app(
             headers["Vary"] = "Origin"
         return JSONResponse(
             status_code=500,
-            content={"detail": f"{type(exc).__name__}: {exc}"},
+            content={"detail": describe_error(exc)},
             headers=headers,
         )
 

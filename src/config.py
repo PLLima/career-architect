@@ -5,6 +5,7 @@ Configuration module for the AI Resume Agent.
 import os
 from pathlib import Path
 from typing import Literal
+from urllib.parse import unquote, urlparse
 
 from dotenv import load_dotenv
 
@@ -133,6 +134,24 @@ class Config:
     # the profile README or repository descriptions.
     GITHUB_USERNAME = os.getenv("GITHUB_USERNAME", "")
     GITHUB_PROFILE_TOKEN = os.getenv("GITHUB_PROFILE_TOKEN", "")
+
+    @classmethod
+    def secret_values(cls) -> tuple[str, ...]:
+        """Every configured credential, longest first, to keep them out of shown text."""
+        values = {
+            cls.MONGODB_URI if "@" in cls.MONGODB_URI else "",
+            unquote(urlparse(cls.MONGODB_URI).password or ""),
+            cls.GEMINI_API_KEY,
+            cls.GEMINI_FREE_API_KEY,
+            cls.CLOUDINARY_URL,
+            cls.CLOUDINARY_API_SECRET,
+            urlparse(cls.CLOUDINARY_URL).password or "",
+            cls.GITHUB_DEPLOY_TOKEN,
+            cls.GITHUB_PROFILE_TOKEN,
+        }
+        # Anything shorter would blank out ordinary words.
+        secrets = (value.strip() for value in values if len(value.strip()) >= 8)
+        return tuple(sorted(secrets, key=len, reverse=True))
 
     @classmethod
     def is_gemini_configured(cls) -> bool:

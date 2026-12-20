@@ -18,6 +18,7 @@ from typing import Any
 
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
+from src.api.http_errors import describe_error
 from src.api.schemas import (
     CompileResponse,
     ComponentHealthSchema,
@@ -181,7 +182,7 @@ def stream_with_keepalive(
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             event_queue.put(
                 format_sse_event(
-                    "error", {"message": f"{type(exc).__name__}: {exc}"}
+                    "error", {"message": describe_error(exc)}
                 )
             )
         finally:

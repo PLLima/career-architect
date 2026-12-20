@@ -230,7 +230,7 @@ export function StudioHeader({
       >
         Skip to main content
       </button>
-      <div className="flex min-w-0 items-center gap-2.5 justify-self-start sm:gap-3">
+      <div className="flex min-w-0 max-w-full items-center gap-2.5 justify-self-start sm:gap-3">
         <StudioBrandIcon />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">

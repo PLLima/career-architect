@@ -22,7 +22,7 @@ export function SortDirectionButton({
       className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-subtle bg-surface-panel px-2.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary"
     >
       {ascending ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
-      {ascending ? 'Asc' : 'Desc'}
+      {ascending ? 'Ascending' : 'Descending'}
     </button>
   );
 }

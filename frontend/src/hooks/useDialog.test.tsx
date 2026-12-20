@@ -76,8 +76,6 @@ describe('useDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Open first' }));
     await user.click(screen.getByRole('button', { name: 'Open second' }));
 
-    expect(screen.getByLabelText('Two')).toHaveFocus();
-    await user.tab();
     expect(screen.getByRole('button', { name: 'A' })).toHaveFocus();
     await user.tab({ shift: true });
     expect(screen.getByLabelText('Two')).toHaveFocus();

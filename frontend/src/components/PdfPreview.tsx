@@ -6,18 +6,13 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import * as pdfjsLib from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
 import {
   buildPopplerPageUrl,
   extractSafePdfLinks,
 } from '../utils/pdfLinks';
 import { errorMessage } from '../utils/errorMessage';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url,
-).toString();
+import { addPdfTextLayer, openPdf } from '../utils/pdfText';
 
 interface PdfPreviewProps {
   pdfUrl: string | null;
@@ -87,7 +82,7 @@ export function PdfPreview({
           return;
         }
 
-        const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(bytes) });
+        const loadingTask = openPdf(bytes);
         const pdfDoc = await loadingTask.promise;
         try {
           if (cancelled) {
@@ -176,6 +171,14 @@ export function PdfPreview({
                 transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
               }).promise;
               pageWrapper.appendChild(canvas);
+            }
+
+            // Selectable text over the picture, under the links. Without it the
+            // page still shows; only its text cannot be selected.
+            try {
+              await addPdfTextLayer(page, pageWrapper, renderScale).done;
+            } catch {
+              // Nothing to add.
             }
 
             if (typeof page.getAnnotations === 'function') {

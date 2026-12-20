@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight, ImageOff, Loader2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from '../../hooks/useDialog';
+import { PdfTextOverlay } from './PdfTextOverlay';
 
 interface LightboxProps {
   title: string;
@@ -9,6 +10,8 @@ interface LightboxProps {
   pageSrc: (page: number) => string;
   /** How many pages there are; single images leave it at 1. */
   pageCount?: number;
+  /** The PDF the pages come from: its text is laid over them, to select and copy. */
+  pdfUrl?: string;
   onClose: () => void;
 }
 
@@ -18,10 +21,12 @@ const BAR_BUTTON =
 /**
  * Shows an image, or the pages of a document, over most of the window with
  * the app blurred behind it. Escape or a click outside the image closes it;
- * arrow keys, Page Up/Down, Home and End turn the pages.
+ * arrow keys, Page Up/Down, Home and End turn the pages. With `pdfUrl`, the
+ * text of each page can be selected and copied.
  */
-export function Lightbox({ title, pageSrc, pageCount = 1, onClose }: LightboxProps) {
+export function Lightbox({ title, pageSrc, pageCount = 1, pdfUrl, onClose }: LightboxProps) {
   const dialogRef = useDialog(onClose);
+  const imageRef = useRef<HTMLImageElement>(null);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const src = pageSrc(page);
@@ -73,7 +78,8 @@ export function Lightbox({ title, pageSrc, pageCount = 1, onClose }: LightboxPro
         data-testid="lightbox-stage"
         className="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-4"
         onClick={(event) => {
-          if (event.target === event.currentTarget) {
+          // A text selection dragged past the page ends here too: keep it open then.
+          if (event.target === event.currentTarget && !window.getSelection()?.toString()) {
             onClose();
           }
         }}
@@ -92,6 +98,7 @@ export function Lightbox({ title, pageSrc, pageCount = 1, onClose }: LightboxPro
               />
             )}
             <img
+              ref={imageRef}
               key={src}
               src={src}
               alt={hasPages ? `${title}, page ${page} of ${pageCount}` : title}
@@ -101,6 +108,14 @@ export function Lightbox({ title, pageSrc, pageCount = 1, onClose }: LightboxPro
                 status === 'ready' ? 'opacity-100' : 'opacity-0'
               }`}
             />
+            {pdfUrl && (
+              <PdfTextOverlay
+                pdfUrl={pdfUrl}
+                page={page}
+                imageRef={imageRef}
+                imageReady={status === 'ready'}
+              />
+            )}
           </>
         )}
       </div>

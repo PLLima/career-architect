@@ -544,6 +544,11 @@ export function ArchivedDocumentsView({
         <Lightbox
           title={enlarged.doc.target_role || 'Untitled Document'}
           pageCount={enlarged.pageCount}
+          pdfUrl={
+            hasArchivedPdf(enlarged.doc)
+              ? getPdfUrl?.(enlarged.doc.collection, enlarged.doc.id)
+              : undefined
+          }
           pageSrc={(page) =>
             getPageUrl?.(enlarged.doc.collection, enlarged.doc.id, page) ??
             getPreviewUrl?.(enlarged.doc.collection, enlarged.doc.id) ??

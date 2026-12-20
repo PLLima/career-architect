@@ -6,9 +6,27 @@ import { PdfPreview } from './PdfPreview';
 
 const mockRender = vi.fn(() => ({ promise: Promise.resolve() }));
 const mockGetAnnotations = vi.fn(async () => [] as unknown[]);
+const textLayer = vi.hoisted(() => ({
+  render: vi.fn((container: HTMLElement) => {
+    const span = document.createElement('span');
+    span.textContent = 'Quant Research Analyst';
+    container.append(span);
+    return Promise.resolve();
+  }),
+}));
 
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
+  TextLayer: class {
+    private readonly container: HTMLElement;
+    constructor({ container }: { container: HTMLElement }) {
+      this.container = container;
+    }
+    render() {
+      return textLayer.render(this.container);
+    }
+    cancel() {}
+  },
   getDocument: vi.fn(() => ({
     destroy: vi.fn(async () => undefined),
     promise: Promise.resolve({
@@ -21,6 +39,7 @@ vi.mock('pdfjs-dist', () => ({
         }),
         render: mockRender,
         getAnnotations: mockGetAnnotations,
+        streamTextContent: () => ({ items: [] }),
       })),
     }),
   })),
@@ -106,6 +125,14 @@ describe('PdfPreview', () => {
         'https://github.com/PLLima',
       );
       expect(mockRender).not.toHaveBeenCalled();
+      // The page's text can be selected, under the links so they stay clickable.
+      const text = screen.getByTestId('pdf-text-layer');
+      expect(text).toHaveTextContent('Quant Research Analyst');
+      expect(text.style.getPropertyValue('--total-scale-factor')).toBe('1.15');
+      expect(
+        text.compareDocumentPosition(screen.getByTestId('pdf-link-overlay')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
 
       unmount();
       expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:mock-page-1');

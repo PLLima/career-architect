@@ -318,6 +318,9 @@ describe('ArchivedDocumentsView', () => {
 
   it('enlarges a saved document inside the app and pages through it', async () => {
     const user = userEvent.setup();
+    // The lightbox reads the PDF for its selectable text; here it is not found.
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
     const fetchPageCount = vi.fn().mockResolvedValueOnce(2).mockRejectedValueOnce(new Error('x'));
     render(
       <ArchivedDocumentsView
@@ -354,6 +357,8 @@ describe('ArchivedDocumentsView', () => {
     expect(
       screen.getByRole('link', { name: 'Open PDF: Quant Research Analyst' }),
     ).toHaveAttribute('href', 'http://127.0.0.1:8000/r-jp/pdf');
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:8000/r-jp/pdf', expect.anything());
+    vi.unstubAllGlobals();
   });
 
   it('downloads one document or every one the tab and filters show', async () => {

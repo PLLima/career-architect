@@ -173,6 +173,7 @@ export function GitHubReadmePanel({
       {tab === 'new' ? (
         <textarea
           aria-label="README to publish"
+          lang={locale}
           value={readme ? content : ''}
           readOnly={!readme}
           onChange={(event) => setDraft(event.target.value)}
@@ -182,6 +183,8 @@ export function GitHubReadmePanel({
         />
       ) : (
         <pre
+          role="region"
+          tabIndex={0}
           aria-label="Current README on GitHub"
           className="max-h-96 cursor-text select-text overflow-auto whitespace-pre-wrap rounded-xl border border-border-subtle bg-surface-base px-3 py-2 font-mono text-[11px] leading-relaxed text-text-secondary"
         >

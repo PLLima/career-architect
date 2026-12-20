@@ -78,7 +78,7 @@ describe('keyboard navigation', () => {
     const user = userEvent.setup();
     await renderApp();
     await user.tab();
-    const link = screen.getByRole('link', { name: 'Skip to main content' });
+    const link = screen.getByRole('button', { name: 'Skip to main content' });
     expect(link).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(screen.getByTestId('main-menu-home')).toHaveFocus();

@@ -34,6 +34,8 @@ export function CharacterCount({ length, limit }: { length: number; limit?: numb
 
 interface LinkedInFieldRowProps {
   field: LinkedInField;
+  /** Language of the text. */
+  locale: string;
   status: CopyStatus;
   previous: string | undefined;
   copied: boolean;
@@ -81,6 +83,7 @@ function PillList({
 /** One value to paste into LinkedIn, with its length, copy state and changes. */
 export function LinkedInFieldRow({
   field,
+  locale,
   status,
   previous,
   copied,
@@ -90,6 +93,7 @@ export function LinkedInFieldRow({
   onCopyPill,
   onDiscardDraft,
 }: LinkedInFieldRowProps) {
+  const textLanguage = field.info ? undefined : locale;
   const [showChanges, setShowChanges] = useState(false);
   const badge = field.info || status === 'copied' ? null : STATUS_BADGE[status];
   return (
@@ -153,6 +157,7 @@ export function LinkedInFieldRow({
       {showChanges && previous !== undefined ? (
         <p
           data-testid="linkedin-diff"
+          lang={textLanguage}
           className="cursor-text select-text whitespace-pre-wrap rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs leading-relaxed text-text-primary"
         >
           {diffWords(previous, field.text).map((segment, index) =>
@@ -176,6 +181,7 @@ export function LinkedInFieldRow({
         <PillList field={field} copiedPill={copiedPill} onCopyPill={onCopyPill} />
       ) : (
         <p
+          lang={textLanguage}
           className={`cursor-text select-text whitespace-pre-wrap text-xs leading-relaxed ${
             field.info
               ? 'text-text-muted'

@@ -270,7 +270,12 @@ export function ErrorAlertBanner({
                   )}
                 </button>
               </div>
-              <pre className="max-h-32 cursor-text select-text overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-text-primary">
+              <pre
+                role="region"
+                aria-label="Error details"
+                tabIndex={0}
+                className="max-h-32 cursor-text select-text overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-text-primary"
+              >
                 {parsed.rawDetails}
               </pre>
             </div>

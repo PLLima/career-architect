@@ -832,6 +832,7 @@ export function CareerDatabaseView({
                           key={id}
                           id={id}
                           summary={summary}
+                          locale={viewLocale}
                           skillById={skillById}
                           skillNameById={skillNameById}
                           skillUsageCount={

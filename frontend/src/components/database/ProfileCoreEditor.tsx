@@ -50,10 +50,12 @@ const CORE_CARD_CLASS =
 function ReadOnlyField({
   label,
   value,
+  lang,
   isLink = false,
 }: {
   label: string;
   value: string;
+  lang?: string;
   isLink?: boolean;
 }) {
   const display = value.trim();
@@ -80,7 +82,7 @@ function ReadOnlyField({
             <ExternalLink className="h-3 w-3 shrink-0" />
           </a>
         ) : (
-          <p className="cursor-text select-text break-words text-xs text-text-primary">
+          <p lang={lang} className="cursor-text select-text break-words text-xs text-text-primary">
             {display}
           </p>
         )
@@ -250,16 +252,21 @@ export function ProfileCoreEditor({
             <ReadOnlyField
               label={`Location (${activeLocale.toUpperCase()})`}
               value={pickLocalized(profile.location, activeLocale)}
+              lang={activeLocale}
             />
             <ReadOnlyField
               label={`Tagline (${activeLocale.toUpperCase()})`}
               value={pickLocalized(profile.i18n_strings?.tagline, activeLocale)}
+              lang={activeLocale}
             />
             <div className="space-y-0.5">
               <span className="block text-[11px] font-medium text-text-muted">
                 About / Summary Seed ({activeLocale.toUpperCase()})
               </span>
-              <p className="cursor-text select-text text-xs leading-relaxed text-text-secondary">
+              <p
+                lang={activeLocale}
+                className="cursor-text select-text text-xs leading-relaxed text-text-secondary"
+              >
                 <FormattedCareerText
                   text={pickLocalized(profile.i18n_strings?.about, activeLocale)}
                 />

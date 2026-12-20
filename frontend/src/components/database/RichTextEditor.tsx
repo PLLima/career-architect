@@ -69,6 +69,8 @@ interface FloatingToolbarState {
 interface RichTextEditorProps {
   id?: string;
   ariaLabel?: string;
+  /** Language of the text, for screen readers and spell-checkers. */
+  lang?: string;
   value: string;
   onChange: (next: string) => void;
   placeholder?: string;
@@ -318,6 +320,7 @@ interface PendingEdit {
 export function RichTextEditor({
   id,
   ariaLabel,
+  lang,
   value,
   onChange,
   placeholder,
@@ -722,6 +725,7 @@ export function RichTextEditor({
         role="textbox"
         aria-label={ariaLabel}
         aria-multiline={multiline}
+        lang={lang}
         contentEditable={!disabled}
         suppressContentEditableWarning
         onInput={handleInput}

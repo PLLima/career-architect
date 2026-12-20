@@ -98,6 +98,28 @@ flowchart LR
 > **Security & Release Isolation:** GitHub Releases bundle only the static React UI + Rust Tauri shell built on clean GitHub Actions runners with zero embedded credentials. Access to Gemini, MongoDB, Cloudinary, and GitHub Deploy always requires your own local `.env` alongside a local FastAPI backend.
 > **Free Tier Privacy Notice:** Unlike Paid Tier 1, Google's Gemini API Free Tier Terms of Service allow Google to use prompts and outputs to improve Google models. `GEMINI_FREE_API_KEY` must come from a separate unbilled Google AI Studio project and is only used when you explicitly click **`Retry with Gemini Free Tier`**.
 
+### Accessibility & Keyboard Navigation
+The Studio is built to **WCAG 2.1 AA** and works without a mouse.
+
+| Keys | Action |
+| :--- | :--- |
+| `Alt`+`1` … `Alt`+`4` | Open Main Menu, Document Studio, Career Database or Career Intake |
+| `/` | Go to the search box of the open view |
+| `?` | List every shortcut (also in the header); the two single-key shortcuts can be turned off there |
+| `←` `→` `Home` `End` | Move between tabs, or between the pages of an enlarged document |
+| `Esc` | Close the topmost dialog or list |
+
+- **Focus:** a "Skip to main content" button, one visible focus ring, and dialogs that keep the keyboard inside and give it back when they close.
+- **Color:** text reaches 4.5:1 and field borders 3:1 in both themes, which follow the system; `prefers-reduced-motion` is respected.
+- **Checked in the test suite:** [axe-core](https://github.com/dequelabs/axe-core) runs on every view, Career Database section and entry form, and the contrast of both themes is computed from the stylesheet.
+
+### Security & Privacy
+- **Only this computer:** the backend listens on `127.0.0.1` and refuses requests that name another host or come from another website.
+- **Untrusted input:** generated LaTeX is compiled without shell access and cannot read your other files; event pages are fetched from public addresses only, checked at every redirect; attachments are limited to known file types.
+- **Desktop window:** a strict content policy and a minimal set of permissions; links open in the system browser.
+- **Credentials** stay in the gitignored `.env` and are blanked out of error messages. A test scans every tracked file for credentials.
+- **Nothing is published silently:** every write to GitHub, Cloudinary or the website follows a click.
+
 ---
 
 ## Tech Stack

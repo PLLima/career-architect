@@ -85,8 +85,8 @@ import {
   isBaselineSlot,
   workspaceHasOutput,
 } from './utils/workspaceState';
+import { announcementRegion } from './utils/announce';
 import { errorMessage } from './utils/errorMessage';
-import { focusMainContent } from './utils/mainContent';
 import { handleTabListKeys } from './utils/tabListKeys';
 
 interface AppProps {
@@ -1644,16 +1644,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       }
     >
       <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-surface-base text-text-primary">
-        <a
-          href="#main"
-          onClick={(event) => {
-            event.preventDefault();
-            focusMainContent();
-          }}
-          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
-        >
-          Skip to main content
-        </a>
         <StudioHeader
           health={health}
           healthError={healthError}
@@ -1930,6 +1920,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           </section>
         </div>
         </main>
+
+        <div {...announcementRegion} />
 
         {shortcutsOpen && (
           <ShortcutsDialog

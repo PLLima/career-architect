@@ -17,6 +17,7 @@ import type {
   LLMProvider,
 } from '../api/types';
 import { APP_VIEWS, type AppView } from '../appViews';
+import { focusMainContent } from '../utils/mainContent';
 
 interface StudioHeaderProps {
   health: HealthResponse | null;
@@ -222,6 +223,13 @@ export function StudioHeader({
       data-testid="studio-header"
       className="relative grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-border-subtle bg-surface-panel px-3 sm:px-4"
     >
+      <button
+        type="button"
+        onClick={focusMainContent}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </button>
       <div className="flex min-w-0 items-center gap-2.5 justify-self-start sm:gap-3">
         <StudioBrandIcon />
         <div className="min-w-0">

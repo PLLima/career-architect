@@ -324,6 +324,9 @@ export function BlueprintViewer({
       ) : value.trim() ? (
         <div
           data-testid="blueprint-markdown-preview"
+          role="region"
+          aria-label="Blueprint"
+          tabIndex={0}
           className="flex-1 cursor-text select-text space-y-2.5 overflow-auto p-3 sm:p-4"
         >
           {blocks.map((block, index) => renderBlock(block, index))}

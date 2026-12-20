@@ -370,7 +370,9 @@ export function IntakeDraftCard({
               className="w-full rounded-lg border border-border-subtle bg-surface-base p-3 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
             />
             {rawJsonError && (
-              <p className="text-xs text-danger">{rawJsonError}</p>
+              <p role="alert" className="text-xs text-danger">
+                {rawJsonError}
+              </p>
             )}
           </div>
         )}

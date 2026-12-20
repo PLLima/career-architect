@@ -171,7 +171,12 @@ export function DiagnosticsDrawer({
                 </ul>
               )
             ) : (
-              <pre className="cursor-text select-text whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-text-secondary">
+              <pre
+                role="region"
+                aria-label="Raw pdflatex log"
+                tabIndex={0}
+                className="cursor-text select-text whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-text-secondary"
+              >
                 {compileResult?.log_output || 'No pdflatex output captured yet.'}
               </pre>
             )}

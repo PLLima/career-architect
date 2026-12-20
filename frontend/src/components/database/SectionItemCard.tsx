@@ -19,6 +19,8 @@ import type { CardBadge, ItemCardSummary } from './sectionMeta';
 interface SectionItemCardProps {
   id: string;
   summary: ItemCardSummary;
+  /** Language the entry's own text is shown in. */
+  locale: string;
   skillById: Map<string, SkillItem>;
   skillNameById: Map<string, string>;
   skillUsageCount: number | null;
@@ -44,6 +46,7 @@ function badgeClassFor(badge: CardBadge): string {
 export function SectionItemCard({
   id,
   summary,
+  locale,
   skillById,
   skillNameById,
   skillUsageCount,
@@ -73,7 +76,7 @@ export function SectionItemCard({
           )}
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
+              <h3 lang={locale} className="cursor-text select-text text-sm font-semibold text-text-primary">
                 {summary.title}
               </h3>
               {summary.period && (
@@ -100,12 +103,12 @@ export function SectionItemCard({
               )}
             </div>
             {summary.subtitle && (
-              <p className="cursor-text select-text text-xs text-text-secondary">
+              <p lang={locale} className="cursor-text select-text text-xs text-text-secondary">
                 {summary.subtitle}
               </p>
             )}
             {summary.description && (
-              <p className="cursor-text select-text text-xs leading-relaxed text-text-muted">
+              <p lang={locale} className="cursor-text select-text text-xs leading-relaxed text-text-muted">
                 <FormattedCareerText text={summary.description} />
               </p>
             )}

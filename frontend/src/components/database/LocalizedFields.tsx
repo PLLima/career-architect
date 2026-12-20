@@ -124,7 +124,7 @@ function TranslationReference({
 }) {
   return (
     <p data-testid={testId} lang={locale} className={REFERENCE_CLASS}>
-      <span className="sr-only">
+      <span lang="en" className="sr-only">
         {`Translation reference in ${LOCALE_LABELS[locale]}${ordinal ? `, bullet ${ordinal}` : ''}: `}
       </span>
       <span
@@ -192,6 +192,7 @@ export function LocalizedStringInput({
         <RichTextEditor
           id={fieldId}
           ariaLabel={`${label} (${LOCALE_LABELS[activeLocale]})`}
+          lang={activeLocale}
           value={current}
           onChange={handleChange}
           multiline={multiline}
@@ -201,6 +202,7 @@ export function LocalizedStringInput({
       ) : multiline ? (
         <textarea
           id={fieldId}
+          lang={activeLocale}
           rows={3}
           disabled={disabled}
           value={current}
@@ -211,6 +213,7 @@ export function LocalizedStringInput({
       ) : (
         <input
           id={fieldId}
+          lang={activeLocale}
           type="text"
           disabled={disabled}
           value={current}
@@ -312,6 +315,7 @@ export function LocalizedArrayEditor({
                 <div className="min-w-0 flex-1 space-y-1">
                   <RichTextEditor
                     ariaLabel={`${label} bullet ${idx + 1} (${LOCALE_LABELS[activeLocale]})`}
+                    lang={activeLocale}
                     value={line}
                     onChange={(nextText) => updateBullet(idx, nextText)}
                     placeholder={placeholder}

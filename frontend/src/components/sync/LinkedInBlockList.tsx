@@ -107,6 +107,7 @@ export function LinkedInBlockList({
               <LinkedInFieldRow
                 key={field.key}
                 field={field}
+                locale={locale}
                 status={copyStatus(snapshot, key, field.text)}
                 previous={snapshot[key]}
                 copied={clipboard.copiedKey === key}

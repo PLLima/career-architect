@@ -334,6 +334,9 @@ export function PdfPreview({
       </div>
 
       <div
+        role="region"
+        aria-label="PDF pages"
+        tabIndex={0}
         className={`relative flex-1 overflow-auto bg-surface-base/70 p-4 ${
           loading ? 'cursor-progress' : ''
         }`}

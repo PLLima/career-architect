@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { announce } from '../utils/announce';
 
 const FEEDBACK_MS = 2000;
 
@@ -47,11 +48,13 @@ export function useCopyFeedback() {
       await writeClipboard(text, html);
       setCopiedKey(key);
       setFailedKey(null);
+      announce('Copied');
       timerRef.current = setTimeout(() => setCopiedKey(null), FEEDBACK_MS);
       return true;
     } catch {
       setCopiedKey(null);
       setFailedKey(key);
+      announce('Copy failed');
       return false;
     }
   }, []);

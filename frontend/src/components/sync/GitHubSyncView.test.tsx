@@ -7,6 +7,7 @@ import type {
   RepositoryPatch,
   RepositorySuggestion,
 } from '../../api/githubTypes';
+import { accessibilityProblems } from '../../test/axe';
 import { EXPORT_PROFILE } from '../../test/exportProfile';
 import { README_MARKER_END, README_MARKER_START } from '../../utils/githubReadme';
 import { GitHubSyncView } from './GitHubSyncView';
@@ -135,9 +136,27 @@ describe('GitHubSyncView', () => {
     expect(readmeBox().value.startsWith(`Intro\n${README_MARKER_START}\n\n<div align="center">\n  <h1>Hi there, I'm Ada Lovelace`)).toBe(true);
     expect(readmeBox().value.endsWith(`${README_MARKER_END}\nOutro\n`)).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Current on GitHub' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Current on GitHub' }));
     expect(screen.getByLabelText('Current README on GitHub')).toHaveTextContent('old');
-    fireEvent.click(screen.getByRole('button', { name: 'README to publish' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    const preview = screen.getByRole('region', { name: 'README preview' });
+    expect(within(preview).getByRole('heading', { level: 1 })).toHaveTextContent(
+      "Hi there, I'm Ada Lovelace",
+    );
+    // Badges stay text until loaded, so no other site sees the preview.
+    expect(preview.querySelector('img')).toBeNull();
+    expect(screen.getByText(/Badges show as text: loading them lets img\.shields\.io see your address\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Load badges' }));
+    expect(screen.getByRole('button', { name: 'Load badges' })).toHaveAttribute('aria-pressed', 'true');
+    const badges = [...screen.getByRole('region', { name: 'README preview' }).querySelectorAll('img')];
+    expect(badges.length).toBeGreaterThan(0);
+    for (const badge of badges) {
+      expect(new URL(badge.getAttribute('src') ?? '').hostname).toBe('img.shields.io');
+      expect(badge).toHaveAttribute('referrerpolicy', 'no-referrer');
+    }
+    // The preview shows the README's own heading levels, as GitHub will (h1 greeting, h3 role).
+    expect(await accessibilityProblems(screen.getByRole('tabpanel'), ['heading-order'])).toEqual([]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Publish README.md to ada/ada?' });
@@ -210,7 +229,7 @@ describe('GitHubSyncView', () => {
     });
     renderView(api);
     expect(await screen.findByText('Publishing creates README.md in ada/ada.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Current on GitHub' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Current on GitHub' }));
     expect(screen.getByText('There is no profile README yet.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));

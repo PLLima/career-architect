@@ -42,7 +42,11 @@ class TestTauriWindowConfig(unittest.TestCase):
         for name in ("object-src", "base-uri", "form-action", "frame-ancestors"):
             self.assertEqual(policy[name], ["'none'"], name)
         remote = {v for values in policy.values() for v in values if v.startswith("https:")}
-        self.assertEqual(remote, {"https://res.cloudinary.com"})
+        self.assertEqual(remote, {"https://res.cloudinary.com", "https://img.shields.io"})
+        # README badges are images only, loaded after the user asks: never fetched or run.
+        for name, values in policy.items():
+            if name != "img-src":
+                self.assertNotIn("https://img.shields.io", values, name)
 
 
 if __name__ == "__main__":

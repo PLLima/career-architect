@@ -197,3 +197,108 @@ select,
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * The README preview, close to GitHub's own layout. Unlayered, so it wins over
+ * Tailwind's reset of headings, lists and images.
+ */
+.readme-preview {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.readme-preview > :first-child {
+  margin-top: 0;
+}
+.readme-preview :where(p, ul, ol, table, blockquote, pre, details, dl) {
+  margin: 0 0 0.75rem;
+}
+.readme-preview :where(h1, h2, h3, h4, h5, h6) {
+  margin: 1.25rem 0 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.readme-preview :where(h1, h2) {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.readme-preview h1 {
+  font-size: 1.6em;
+}
+.readme-preview h2 {
+  font-size: 1.3em;
+}
+.readme-preview h3 {
+  font-size: 1.1em;
+}
+.readme-preview :where(ul, ol) {
+  padding-left: 1.75em;
+}
+.readme-preview ul {
+  list-style: disc;
+}
+.readme-preview ol {
+  list-style: decimal;
+}
+.readme-preview a[href] {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+.readme-preview code {
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+  background: var(--surface-elevated);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+.readme-preview pre {
+  padding: 0.75rem;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface-elevated);
+}
+.readme-preview pre code {
+  padding: 0;
+  background: none;
+}
+.readme-preview blockquote {
+  padding: 0 1em;
+  border-left: 0.25em solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.readme-preview table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+}
+.readme-preview :where(th, td) {
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--border-subtle);
+}
+.readme-preview th {
+  font-weight: 600;
+}
+.readme-preview hr {
+  margin: 1.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.readme-preview img {
+  display: inline;
+  max-width: 100%;
+  vertical-align: middle;
+}
+/* An image that is not loaded: its text in a dashed box. */
+.readme-preview .readme-image {
+  display: inline-block;
+  margin: 0.1rem;
+  padding: 0 0.4rem;
+  border: 1px dashed var(--border-control);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-size: 0.85em;
+  vertical-align: middle;
+}

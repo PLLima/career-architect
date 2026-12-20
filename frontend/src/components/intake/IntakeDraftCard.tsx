@@ -8,7 +8,6 @@ import {
 import { type Ref, useId, useImperativeHandle, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import {
-  PROFILE_LOCALES,
   type IntakeCommitResponse,
   type IntakeEntryDraft,
   type ProfessionalProfile,
@@ -29,6 +28,7 @@ import {
   withoutWebsite,
 } from '../../utils/websiteSlots';
 import { DuplicateEntryDialog } from '../database/DuplicateEntryDialog';
+import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { SectionFormFields } from '../database/SectionModalForms';
 import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
 import { StarGapsPanel } from './StarGapsPanel';
@@ -253,28 +253,11 @@ export function IntakeDraftCard({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div
-              role="tablist"
-              aria-label="Draft locale tabs"
-              className="inline-flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
-            >
-              {PROFILE_LOCALES.map((loc) => (
-                <button
-                  key={loc}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeLocale === loc}
-                  onClick={() => setActiveLocale(loc)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold uppercase transition ${
-                    activeLocale === loc
-                      ? 'bg-accent text-white'
-                      : 'text-text-secondary hover:text-text-primary'
-                  }`}
-                >
-                  {loc}
-                </button>
-              ))}
-            </div>
+            <LocaleToggleGroup
+              value={activeLocale}
+              onChange={setActiveLocale}
+              ariaLabel="Draft language"
+            />
             <button
               type="button"
               onClick={() => setRawJsonOpen((prev) => !prev)}

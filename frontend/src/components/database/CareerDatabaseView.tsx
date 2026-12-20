@@ -528,7 +528,10 @@ export function CareerDatabaseView({
   return (
     <ReferenceLocaleContext.Provider value={referenceLocale}>
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <aside className="flex w-60 shrink-0 flex-col border-r border-border-subtle bg-surface-panel">
+        <aside
+          aria-label="Career Database sidebar"
+          className="flex w-60 shrink-0 flex-col border-r border-border-subtle bg-surface-panel"
+        >
           <div className="border-b border-border-subtle px-3.5 py-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
               <Database className="h-4 w-4 shrink-0 text-accent" />
@@ -639,12 +642,12 @@ export function CareerDatabaseView({
 
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
             {error && (
-              <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-danger">
+              <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-danger">
                 {error}
               </div>
             )}
             {notice && (
-              <div className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-success">
+              <div role="status" className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-success">
                 {notice}
               </div>
             )}

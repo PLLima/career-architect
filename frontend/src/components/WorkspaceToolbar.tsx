@@ -12,6 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { WorkflowMode } from '../utils/formValidation';
+import { handleTabListKeys } from '../utils/tabListKeys';
 import {
   type DocumentSlotState,
   type SplitMode,
@@ -44,9 +45,14 @@ function StageTabToggle({
   const wrapPad = compact ? 'p-0.5' : 'p-1';
 
   return (
-    <div className={`flex items-center gap-1 rounded-lg bg-surface-elevated ${wrapPad}`}>
+    <div
+      role="group"
+      aria-label="Document stage"
+      className={`flex items-center gap-1 rounded-lg bg-surface-elevated ${wrapPad}`}
+    >
       <button
         type="button"
+        aria-pressed={activeTab === 'blueprint'}
         onClick={() => onSelectTab('blueprint')}
         className={`inline-flex select-none items-center rounded-md font-medium transition-colors ${padClass} ${
           activeTab === 'blueprint'
@@ -60,6 +66,7 @@ function StageTabToggle({
       {showLatexTab && (
         <button
           type="button"
+          aria-pressed={activeTab === 'latex'}
           onClick={() => onSelectTab('latex')}
           className={`inline-flex select-none items-center rounded-md font-medium transition-colors ${padClass} ${
             activeTab === 'latex'
@@ -99,6 +106,7 @@ function SplitModeToggle({
           type="button"
           aria-label={label}
           title={label}
+          aria-pressed={splitMode === id}
           onClick={() => onChangeSplitMode(id)}
           className={`inline-flex items-center justify-center rounded-md transition-colors ${sizeClass} ${
             splitMode === id
@@ -249,6 +257,7 @@ export function WorkspaceToolbar({
               <div
                 role="tablist"
                 aria-label="Active document workspace"
+                onKeyDown={handleTabListKeys}
                 className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1"
               >
                 {switcherSlots.map((slotKey) => {
@@ -266,6 +275,7 @@ export function WorkspaceToolbar({
                       type="button"
                       role="tab"
                       aria-selected={activeSlot === slotKey}
+                      tabIndex={activeSlot === slotKey ? 0 : -1}
                       onClick={() => onSelectSlot(slotKey)}
                       className={`inline-flex select-none items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                         activeSlot === slotKey

@@ -3,10 +3,7 @@ import {
   CheckCircle2,
   Cloud,
   Cpu,
-  Database,
-  FileCode2,
-  Home,
-  MessageSquarePlus,
+  Keyboard,
   MinusCircle,
   RefreshCw,
   WifiOff,
@@ -19,8 +16,7 @@ import type {
   HealthResponse,
   LLMProvider,
 } from '../api/types';
-
-export type AppView = 'home' | 'studio' | 'database' | 'intake';
+import { APP_VIEWS, type AppView } from '../appViews';
 
 interface StudioHeaderProps {
   health: HealthResponse | null;
@@ -33,6 +29,7 @@ interface StudioHeaderProps {
   onRefreshHealth: () => void;
   activeView?: AppView;
   onViewChange?: (view: AppView) => void;
+  onOpenShortcuts?: () => void;
 }
 
 /**
@@ -141,6 +138,7 @@ export function StudioHeader({
   onRefreshHealth,
   activeView,
   onViewChange,
+  onOpenShortcuts,
 }: StudioHeaderProps) {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -259,21 +257,17 @@ export function StudioHeader({
           aria-label="Primary app navigation"
           className="col-start-2 inline-flex shrink-0 items-center justify-self-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
         >
-          {(
-            [
-              { id: 'home', label: 'Main Menu', icon: Home },
-              { id: 'studio', label: 'Document Studio', icon: FileCode2 },
-              { id: 'database', label: 'Career Database', icon: Database },
-              { id: 'intake', label: 'Career Intake', icon: MessageSquarePlus },
-            ] as const
-          ).map((item) => {
+          {APP_VIEWS.map((item, index) => {
             const Icon = item.icon;
             const isCurrent = activeView === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
+                aria-label={item.label}
                 aria-current={isCurrent ? 'page' : undefined}
+                aria-keyshortcuts={`Alt+${index + 1}`}
+                title={item.label}
                 onClick={() => onViewChange(item.id)}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   isCurrent
@@ -302,6 +296,7 @@ export function StudioHeader({
             <button
               type="button"
               disabled={cloudBtnDisabled}
+              aria-label="Cloud"
               aria-pressed={provider === 'gemini'}
               title={cloudTitle}
               onClick={() => onProviderChange('gemini')}
@@ -317,6 +312,7 @@ export function StudioHeader({
             <button
               type="button"
               disabled={providerDisabled}
+              aria-label="Local"
               aria-pressed={provider === 'ollama'}
               title={localTitle}
               onClick={() => onProviderChange('ollama')}
@@ -376,6 +372,18 @@ export function StudioHeader({
               />
             </button>
           </>
+        )}
+
+        {onOpenShortcuts && (
+          <button
+            type="button"
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts"
+            onClick={onOpenShortcuts}
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface-elevated text-text-secondary transition-colors hover:text-text-primary"
+          >
+            <Keyboard aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
         )}
 
         {diagnosticsOpen && hasProblem && (

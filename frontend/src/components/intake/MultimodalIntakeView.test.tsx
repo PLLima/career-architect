@@ -254,7 +254,7 @@ describe('MultimodalIntakeView', () => {
 
     // Switch locale tab to FR: the default-language text is shown as a
     // translation reference under each field, like the manual editor.
-    fireEvent.click(screen.getByRole('tab', { name: 'fr' }));
+    fireEvent.click(screen.getByRole('button', { name: 'fr' }));
     const titleInput = screen.getByLabelText(/Project Name/i);
     expect(titleInput).toHaveValue('Simulateur de carnet d’ordres');
     expect(screen.getByTestId('translation-ref-detailed-bullets-1')).toHaveTextContent(

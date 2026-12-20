@@ -243,18 +243,26 @@ export function JobConfigSidebar({
   );
 
   return (
-    <aside
+    <section
+      aria-label="Document settings"
       className={`relative min-h-0 w-full shrink-0 flex-col bg-surface-panel lg:w-[340px] lg:border-r lg:border-border-subtle xl:w-[370px] ${className}`}
     >
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div className="space-y-1.5">
-          <span className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          <span
+            id="workflow-label"
+            className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+          >
             Workflow
           </span>
-          <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-surface-elevated p-1">
+          <div
+            role="group"
+            aria-labelledby="workflow-label"
+            className="grid grid-cols-2 gap-1.5 rounded-lg bg-surface-elevated p-1">
             <button
               type="button"
               disabled={isBusy}
+              aria-pressed={!isBaseline}
               onClick={() => onChange({ workflowMode: 'application' })}
               className={`inline-flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
                 !isBaseline
@@ -268,6 +276,7 @@ export function JobConfigSidebar({
             <button
               type="button"
               disabled={isBusy}
+              aria-pressed={isBaseline}
               onClick={() => onChange({ workflowMode: 'baseline' })}
               className={`inline-flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${
                 isBaseline
@@ -664,6 +673,6 @@ export function JobConfigSidebar({
           </>
         )}
       </div>
-    </aside>
+    </section>
   );
 }

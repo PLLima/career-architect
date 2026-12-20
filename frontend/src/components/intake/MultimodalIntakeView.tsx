@@ -511,6 +511,7 @@ export function MultimodalIntakeView({
                   ref={fileInputRef}
                   type="file"
                   multiple
+                  aria-label="Attach images, PDFs or notes"
                   className="hidden"
                   onChange={(e) => {
                     const chosen = Array.from(e.target.files ?? []);

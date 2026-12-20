@@ -26,6 +26,7 @@ import {
   classifyInputType,
   getHistoryShortcut,
 } from '../utils/editHistory';
+import { isApplePlatform } from '../utils/platform';
 
 type TextControl = HTMLTextAreaElement | HTMLInputElement;
 
@@ -56,8 +57,8 @@ export function isSubmitShortcut(event: {
 }
 
 /** "⌘+Enter" on Apple platforms, "Ctrl+Enter" elsewhere, for button tooltips. */
-export function submitShortcutLabel(platform = globalThis.navigator?.platform ?? ''): string {
-  return /mac|iphone|ipad/i.test(platform) ? '⌘+Enter' : 'Ctrl+Enter';
+export function submitShortcutLabel(platform?: string): string {
+  return isApplePlatform(platform) ? '⌘+Enter' : 'Ctrl+Enter';
 }
 
 function snapshotOf(element: TextControl): EditSnapshot {

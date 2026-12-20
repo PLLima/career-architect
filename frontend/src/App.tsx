@@ -1,5 +1,6 @@
 import { FileText, Loader2, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AppView } from './appViews';
 import { StudioApiClient, studioApi } from './api/client';
 import type {
   ProfessionalProfile,
@@ -29,12 +30,14 @@ import {
   type ProcessItemSummary,
   StrategyBanner,
 } from './components/StrategyBanner';
-import { type AppView, StudioHeader } from './components/StudioHeader';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { StudioHeader } from './components/StudioHeader';
 import { WorkspaceBanners } from './components/WorkspaceBanners';
 import { FileDropLayer } from './components/ui/FileDropLayer';
 import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
+import { useAppNavigation } from './hooks/useAppNavigation';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useExternalLinks } from './hooks/useExternalLinks';
 import { useSystemTheme } from './hooks/useSystemTheme';
@@ -83,6 +86,8 @@ import {
   workspaceHasOutput,
 } from './utils/workspaceState';
 import { errorMessage } from './utils/errorMessage';
+import { focusMainContent } from './utils/mainContent';
+import { handleTabListKeys } from './utils/tabListKeys';
 
 interface AppProps {
   api?: StudioApiClient;
@@ -96,6 +101,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   useExternalLinks();
   const isDark = useSystemTheme();
   const [activeView, setActiveView] = useState<AppView>(initialView);
+  const { shortcutsOpen, openShortcuts, closeShortcuts, singleKeys, changeSingleKeys } =
+    useAppNavigation(activeView, setActiveView);
   // The Career Database section last open, reopened when the user comes back.
   const [databaseSection, setDatabaseSection] = useState<DatabaseNavKey>('core');
   const [profileSummary, setProfileSummary] =
@@ -1637,6 +1644,16 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       }
     >
       <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-surface-base text-text-primary">
+        <a
+          href="#main"
+          onClick={(event) => {
+            event.preventDefault();
+            focusMainContent();
+          }}
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        >
+          Skip to main content
+        </a>
         <StudioHeader
           health={health}
           healthError={healthError}
@@ -1648,6 +1665,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           onRefreshHealth={() => void loadHealth()}
           activeView={activeView}
           onViewChange={setActiveView}
+          onOpenShortcuts={openShortcuts}
         />
 
         {activeView === 'home' && (
@@ -1701,7 +1719,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           />
         </div>
 
-        <div
+        <main
+          aria-label="Document Studio"
+          hidden={activeView !== 'studio'}
           className={
             activeView === 'studio'
               ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
@@ -1711,12 +1731,14 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         <div
           role="tablist"
           aria-label="Compact window pane switcher"
+          onKeyDown={handleTabListKeys}
           className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-border-subtle bg-surface-panel p-2 lg:hidden"
         >
           <button
             type="button"
             role="tab"
             aria-selected={compactPane === 'config'}
+            tabIndex={compactPane === 'config' ? 0 : -1}
             onClick={() => setCompactPane('config')}
             className={`inline-flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               compactPane === 'config'
@@ -1731,6 +1753,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             type="button"
             role="tab"
             aria-selected={compactPane === 'workspace'}
+            tabIndex={compactPane === 'workspace' ? 0 : -1}
             onClick={() => setCompactPane('workspace')}
             className={`inline-flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               compactPane === 'workspace'
@@ -1767,7 +1790,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             onCancel={handleCancel}
           />
 
-          <main
+          <section
+            aria-label="Workspace"
             className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
               compactPane === 'workspace' ? 'flex' : 'hidden lg:flex'
             }`}
@@ -1903,9 +1927,17 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               onRunFix={() => void handleFixWithAi()}
               onRunBatchFix={(slots) => void handleFixBatchWithAi(slots)}
             />
-          </main>
+          </section>
         </div>
-        </div>
+        </main>
+
+        {shortcutsOpen && (
+          <ShortcutsDialog
+            singleKeys={singleKeys}
+            onSingleKeysChange={changeSingleKeys}
+            onClose={closeShortcuts}
+          />
+        )}
 
         {pendingClarification && (
           <ClarificationDialog

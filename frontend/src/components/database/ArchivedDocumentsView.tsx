@@ -19,6 +19,7 @@ import {
   PAGE_SIZE_OPTIONS,
   paginate,
 } from '../../utils/pagination';
+import { handleTabListKeys } from '../../utils/tabListKeys';
 import { PaginationControls } from '../PaginationControls';
 import { ArchiveDocumentCard } from './ArchiveDocumentCard';
 import { ArchiveFilterBar } from './ArchiveFilterBar';
@@ -296,12 +297,14 @@ export function ArchivedDocumentsView({
         <div
           role="tablist"
           aria-label="Document collection tabs"
+          onKeyDown={handleTabListKeys}
           className="inline-flex rounded-xl border border-border-subtle bg-surface-panel p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={isResumeTab}
+            tabIndex={isResumeTab ? 0 : -1}
             onClick={() => switchCollection('resumes')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               isResumeTab
@@ -325,6 +328,7 @@ export function ArchivedDocumentsView({
             type="button"
             role="tab"
             aria-selected={!isResumeTab}
+            tabIndex={isResumeTab ? -1 : 0}
             onClick={() => switchCollection('coverLetters')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               !isResumeTab

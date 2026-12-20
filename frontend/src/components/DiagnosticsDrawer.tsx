@@ -47,6 +47,7 @@ export function DiagnosticsDrawer({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
             className="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs font-semibold text-text-primary hover:text-accent"
           >
@@ -80,9 +81,14 @@ export function DiagnosticsDrawer({
           )}
 
           {expanded && (
-            <div className="ml-2 flex items-center gap-1 rounded-md bg-surface-elevated p-0.5 text-[11px]">
+            <div
+              role="group"
+              aria-label="Compiler details"
+              className="ml-2 flex items-center gap-1 rounded-md bg-surface-elevated p-0.5 text-[11px]"
+            >
               <button
                 type="button"
+                aria-pressed={drawerTab === 'diagnostics'}
                 onClick={() => setDrawerTab('diagnostics')}
                 className={`inline-flex cursor-pointer select-none items-center gap-1 rounded px-2 py-0.5 font-medium ${
                   drawerTab === 'diagnostics'
@@ -95,6 +101,7 @@ export function DiagnosticsDrawer({
               </button>
               <button
                 type="button"
+                aria-pressed={drawerTab === 'log'}
                 onClick={() => setDrawerTab('log')}
                 className={`inline-flex cursor-pointer select-none items-center gap-1 rounded px-2 py-0.5 font-medium ${
                   drawerTab === 'log'

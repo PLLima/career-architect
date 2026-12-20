@@ -675,6 +675,7 @@ export function RichTextEditor({
         >
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Format bold"
             aria-pressed={toolbar.activeFormat === 'bold'}
             title="Bold (*text*) • Ctrl+B"
@@ -692,6 +693,7 @@ export function RichTextEditor({
           </button>
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Format italic"
             aria-pressed={toolbar.activeFormat === 'italic'}
             title="Italic (**text**) • Ctrl+I"

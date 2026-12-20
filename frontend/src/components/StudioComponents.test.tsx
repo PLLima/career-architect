@@ -523,7 +523,7 @@ describe('Studio UI Components', () => {
       wrapper: StudioDropLayer,
     });
 
-    const aside = screen.getByText('Workflow').closest('aside')!;
+    const aside = screen.getByText('Workflow').closest('section')!;
     const jdTextarea = screen.getByLabelText(/Job Description & Context/i);
     expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
     expect(screen.queryByText(/characters/i)).not.toBeInTheDocument();
@@ -719,7 +719,7 @@ describe('Studio UI Components', () => {
       <SidebarHarness form={makeForm({ jobDescription: '' })} {...props} />,
       { wrapper: StudioDropLayer },
     );
-    const aside = screen.getByText('Workflow').closest('aside')!;
+    const aside = screen.getByText('Workflow').closest('section')!;
     const generate = screen.getByRole('button', { name: 'Generate Resume' });
     expect(generate).toBeDisabled();
     expect(screen.getByTestId('missing-fields-hint')).toHaveTextContent(

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]';
 const FIELD = 'input, select, textarea, [role="textbox"], [role="combobox"]';
 
 /** The open dialogs, the topmost last. Only that one reacts to the keyboard. */
@@ -28,7 +28,7 @@ function isSkippedRadio(element: HTMLElement, container: HTMLElement): boolean {
 function focusableElements(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (element) =>
-      element.tabIndex >= 0 &&
+      element.getAttribute('tabindex') !== '-1' &&
       !element.closest('[hidden], [inert]') &&
       (element.checkVisibility?.() ?? true) &&
       !isSkippedRadio(element, container),

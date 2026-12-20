@@ -11,6 +11,14 @@ The owner expects these steps every time, without having to ask:
 6. **When everything is done**, do one overhaul refactor of what changed, update the docs once more, and make one final commit.
 7. **Say when it is ready to test**, and list what could not be verified automatically. Releases (version bumps, tags, pushes) wait for the owner's go-ahead.
 
+## Never weaken security, privacy or accessibility
+Every feature, fix and refactor leaves all three at least as strong as before:
+- **Security**: new endpoints sit behind the local-access guard, validate every input (paths, names, sizes) and never expose secrets or stack traces.
+- **Privacy**: no new data leaves the computer, and no remote content (images, fonts, scripts) loads, without an explicit user action. Rendered HTML from Markdown or models is sanitized.
+- **Accessibility**: new UI meets the WCAG 2.1 AA rule below and is covered by the axe tests in `accessibility.test.tsx`.
+
+If a request can only be done by weakening one of them, say so and propose a safer way instead of doing it quietly.
+
 ## Checks that must pass before each commit
 ```bash
 .venv/bin/python -W error -m coverage run --source=src,scripts -m scripts.run_python_tests && .venv/bin/python -m coverage report

@@ -134,6 +134,9 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | :--- | :--- | :---: | :--- |
 | **Last Database Section** | Returning to the Career Database opened the section the Career Intake last linked to (e.g. Languages) instead of the last one open | *pending* | `App.test.tsx` |
 | **External Links** | Plain links (Open my LinkedIn profile, View on GitHub) did nothing in the desktop window; every external link now opens in the system browser | *pending* | `useExternalLinks.test.tsx` |
+| **Enlarged View** | Clicking a saved document or media preview opened its link; it now enlarges in the app over a blurred background, page by page for documents (arrow keys, Home/End, Esc) | *pending* | `Lightbox.test.tsx`, `ArchivedDocumentsView.test.tsx`, `test_profile_crud.py` |
+| **Visual Media Manager** | Cached size and Copy URL box removed; cloud size, pixel size and upload date shown, with hover zoom, search, filters, sorting, pagination and an Open button | *pending* | `MediaManagerView.test.tsx`, `test_media_manager.py` |
+| **Shared Browsing** | Filters, sorting and pagination were tied to Career Database sections; one generic module now serves every list | *pending* | `sectionBrowse.test.ts`, `MediaManagerView.test.tsx` |
 
 ---
 

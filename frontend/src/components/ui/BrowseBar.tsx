@@ -1,50 +1,75 @@
-import { RotateCcw } from 'lucide-react';
-import type { ProfileSectionName } from '../../api/profileTypes';
-import { SelectMenu } from '../ui/SelectMenu';
-import { SortDirectionButton } from '../ui/SortDirectionButton';
+import { RotateCcw, Search } from 'lucide-react';
+import { useId } from 'react';
 import {
-  SECTION_BROWSE_CONFIG,
+  hasActiveFilters,
   type AvailableFilter,
-  type SectionBrowseState,
-} from './sectionBrowse';
+  type BrowseState,
+  type SortDirection,
+} from '../../utils/browse';
+import { SelectMenu } from './SelectMenu';
+import { SortDirectionButton } from './SortDirectionButton';
 
-interface SectionBrowseBarProps {
-  section: ProfileSectionName;
+interface BrowseBarProps {
   /** Lower-case plural for the "Showing X of Y ..." line, e.g. "experiences". */
   itemNoun: string;
+  sorts: { key: string; label: string; defaultDir: SortDirection }[];
   filters: AvailableFilter[];
-  state: SectionBrowseState;
+  state: BrowseState;
   visibleCount: number;
   totalCount: number;
-  onChange: (next: SectionBrowseState) => void;
-  onReset: () => void;
+  onChange: (next: BrowseState) => void;
+  /** Search text; leave both out when the view has its own search box. */
+  query?: string;
+  onQueryChange?: (query: string) => void;
 }
 
 const LABEL_CLASS = 'block text-[11px] font-medium text-text-muted';
 
-/** Filter dropdowns, sort order and result count above a Career Database section list. */
-export function SectionBrowseBar({
-  section,
+/** Search, filter dropdowns, sort order and result count above a list. */
+export function BrowseBar({
   itemNoun,
+  sorts,
   filters,
   state,
   visibleCount,
   totalCount,
   onChange,
-  onReset,
-}: SectionBrowseBarProps) {
-  const { sorts } = SECTION_BROWSE_CONFIG[section];
-  const filtersActive = filters.some(({ def }) => Boolean(state.filters[def.key]));
-  const sortId = `section-sort-${section}`;
+  query,
+  onQueryChange,
+}: BrowseBarProps) {
+  const baseId = useId();
+  const filtersActive = hasActiveFilters(state) || Boolean(query);
+  const sortId = `${baseId}-sort`;
 
   return (
     <div
-      data-testid="section-browse-bar"
+      data-testid="browse-bar"
       className="rounded-xl border border-border-subtle bg-surface-panel p-3"
     >
       <div className="flex flex-wrap items-end gap-2.5">
+        {onQueryChange && (
+          <div className="w-full space-y-1 sm:w-56">
+            <label htmlFor={`${baseId}-search`} className={LABEL_CLASS}>
+              Search
+            </label>
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+              />
+              <input
+                id={`${baseId}-search`}
+                type="search"
+                value={query ?? ''}
+                placeholder={`Search ${itemNoun}`}
+                onChange={(event) => onQueryChange(event.target.value)}
+                className="h-8 w-full rounded-lg border border-border-subtle bg-surface-base pl-7 pr-2 text-xs text-text-primary outline-none placeholder:text-text-muted focus:border-accent"
+              />
+            </div>
+          </div>
+        )}
         {filters.map(({ def, options }) => {
-          const id = `section-filter-${section}-${def.key}`;
+          const id = `${baseId}-filter-${def.key}`;
           return (
             <div key={def.key} className="w-full space-y-1 sm:w-44">
               <label htmlFor={id} className={LABEL_CLASS}>
@@ -88,13 +113,16 @@ export function SectionBrowseBar({
       </div>
 
       <div className="mt-2.5 flex min-h-5 items-center justify-between gap-2 text-[11px] text-text-muted">
-        <span className="cursor-text select-text">
+        <span role="status" className="cursor-text select-text">
           Showing {visibleCount} of {totalCount} {itemNoun}
         </span>
         {filtersActive && (
           <button
             type="button"
-            onClick={onReset}
+            onClick={() => {
+              onChange({ ...state, filters: {} });
+              onQueryChange?.('');
+            }}
             className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-0.5 font-medium text-text-secondary hover:border-accent hover:text-accent"
           >
             <RotateCcw className="h-3 w-3" />

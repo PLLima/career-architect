@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileSectionName } from '../../api/profileTypes';
 import {
-  SECTION_BROWSE_CONFIG,
-  browseSectionItems,
-  defaultBrowseState,
-  getAvailableFilters,
-  hasActiveBrowseFilters,
-  type BrowseContext,
-  type SectionBrowseState,
-} from './sectionBrowse';
+  availableFilters,
+  browseItems,
+  defaultState,
+  hasActiveFilters,
+  type BrowseState,
+} from '../../utils/browse';
+import { SECTION_BROWSE_CONFIG, type BrowseContext } from './sectionBrowse';
 
 type Item = Record<string, unknown>;
 
@@ -26,14 +25,14 @@ const ids = (items: Item[]) => items.map((item) => item._id);
 function browse(
   section: ProfileSectionName,
   items: Item[],
-  patch: Partial<SectionBrowseState> = {},
+  patch: Partial<BrowseState> = {},
 ) {
-  return ids(browseSectionItems(section, items, { ...defaultBrowseState(section), ...patch }, ctx));
+  return ids(browseItems(SECTION_BROWSE_CONFIG[section], items, { ...defaultState(SECTION_BROWSE_CONFIG[section]), ...patch }, ctx));
 }
 
 function filterOptions(section: ProfileSectionName, items: Item[], key: string) {
-  const state = defaultBrowseState(section);
-  return getAvailableFilters(section, items, state, ctx)
+  const state = defaultState(SECTION_BROWSE_CONFIG[section]);
+  return availableFilters(SECTION_BROWSE_CONFIG[section], items, state, ctx)
     .find(({ def }) => def.key === key)
     ?.options.map((option) => option.label);
 }
@@ -68,12 +67,12 @@ const experiences: Item[] = [
 describe('sectionBrowse', () => {
   it('declares at least one sort for every section and starts from it', () => {
     for (const [section, config] of Object.entries(SECTION_BROWSE_CONFIG)) {
-      const state = defaultBrowseState(section as ProfileSectionName);
+      const state = defaultState(SECTION_BROWSE_CONFIG[section as ProfileSectionName]);
       expect(state.sortBy).toBe(config.sorts[0].key);
       expect(state.filters).toEqual({});
-      expect(hasActiveBrowseFilters(state)).toBe(false);
+      expect(hasActiveFilters(state)).toBe(false);
     }
-    expect(hasActiveBrowseFilters({ filters: { a: '', b: 'x' }, sortBy: '', sortDir: 'asc' })).toBe(
+    expect(hasActiveFilters({ filters: { a: '', b: 'x' }, sortBy: '', sortDir: 'asc' })).toBe(
       true,
     );
   });
@@ -114,11 +113,11 @@ describe('sectionBrowse', () => {
 
   it('hides filters that cannot narrow the list unless they are in use', () => {
     const allShown = experiences.map((item) => ({ ...item, metadata: { showOnWebsite: true } }));
-    const keys = (state: SectionBrowseState) =>
-      getAvailableFilters('experiences', allShown, state, ctx).map(({ def }) => def.key);
-    expect(keys(defaultBrowseState('experiences'))).toEqual(['status', 'company', 'skill']);
+    const keys = (state: BrowseState) =>
+      availableFilters(SECTION_BROWSE_CONFIG['experiences'], allShown, state, ctx).map(({ def }) => def.key);
+    expect(keys(defaultState(SECTION_BROWSE_CONFIG['experiences']))).toEqual(['status', 'company', 'skill']);
     expect(
-      keys({ ...defaultBrowseState('experiences'), filters: { website: 'no' } }),
+      keys({ ...defaultState(SECTION_BROWSE_CONFIG['experiences']), filters: { website: 'no' } }),
     ).toContain('website');
   });
 

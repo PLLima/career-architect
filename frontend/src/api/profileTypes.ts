@@ -252,6 +252,10 @@ export interface ManagedMediaAsset {
   /** Authoritative byte size of the Cloudinary original (null when unknown). */
   cloudinary_bytes?: number | null;
   cloudinary_url: string;
+  /** Pixel size and upload time of the Cloudinary original, when known. */
+  width?: number | null;
+  height?: number | null;
+  uploaded_at?: string;
 }
 
 export interface MediaAssetsResponse {

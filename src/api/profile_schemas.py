@@ -578,6 +578,12 @@ class ArchivedDocumentSchema(BaseModel):
     has_latex: bool = False
 
 
+class ArchivedDocumentPagesResponse(BaseModel):
+    """How many pages an archived document has."""
+
+    page_count: int = Field(ge=1)
+
+
 class ArchivedDocumentsResponse(BaseModel):
     """Archived generated resumes and cover letters linked to the active profile."""
 

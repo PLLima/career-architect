@@ -1,6 +1,6 @@
 """
 SSRF-hardened, disk-cached PDF download, local LaTeX fallback compilation, and
-Page-1 PNG rasterization for archived MongoDB `resumes` and `coverLetters`.
+per-page PNG rasterization for archived MongoDB `resumes` and `coverLetters`.
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ import logging
 import os
 import tempfile
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -19,6 +21,7 @@ import httpx
 from src.api.profile_schemas import DocumentArchiveCollection
 from src.utils.pdf_compiler import (
     PDFCompiler,
+    get_pdf_page_count,
     render_pdf_page_png,
     slugify_filename_segment,
 )
@@ -28,6 +31,9 @@ logger = logging.getLogger(__name__)
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _MAX_REMOTE_PDF_BYTES = 15 * 1024 * 1024
 _ALLOWED_PREVIEW_HOSTS = frozenset({"res.cloudinary.com"})
+# Card thumbnails (page 1) and full pages in the enlarged view.
+THUMBNAIL_DPI = 110
+FULL_PAGE_DPI = 160
 _PREVIEW_SEMAPHORE = threading.BoundedSemaphore(3)
 DEFAULT_PREVIEW_CACHE_DIR = (
     Path(tempfile.gettempdir()) / "career_architect_archive_previews"
@@ -164,6 +170,19 @@ def build_archived_pdf_filename(
     return f"{role}_{lang}_{suffix}.pdf"
 
 
+def _document_source(doc: dict[str, Any], doc_id: str) -> tuple[str, str]:
+    """The document's (PDF URL, LaTeX source); raises when it has neither."""
+    final_out = doc.get("finalOutput")
+    fields = final_out if isinstance(final_out, dict) else {}
+    pdf_url = str(fields.get("pdfUrl") or "").strip()
+    raw_latex = str(fields.get("rawLatexCode") or "").strip()
+    if not pdf_url and not raw_latex:
+        raise FileNotFoundError(
+            f"Archived document '{doc_id}' has no PDF URL or LaTeX source to preview."
+        )
+    return pdf_url, raw_latex
+
+
 def resolve_archived_pdf_bytes(
     doc: dict[str, Any],
     *,
@@ -173,22 +192,7 @@ def resolve_archived_pdf_bytes(
     output_root: Path | None = None,
 ) -> bytes:
     """Return validated PDF bytes via disk cache, Cloudinary/local file, or LaTeX fallback."""
-    final_out = doc.get("finalOutput")
-    pdf_url = (
-        str(final_out.get("pdfUrl") or "").strip()
-        if isinstance(final_out, dict)
-        else ""
-    )
-    raw_latex = (
-        str(final_out.get("rawLatexCode") or "").strip()
-        if isinstance(final_out, dict)
-        else ""
-    )
-    if not pdf_url and not raw_latex:
-        raise FileNotFoundError(
-            f"Archived document '{doc_id}' has neither a PDF URL nor LaTeX source."
-        )
-
+    pdf_url, raw_latex = _document_source(doc, doc_id)
     raw_meta = doc.get("metadata")
     language = (
         str(raw_meta.get("targetLanguage") or "en")
@@ -235,44 +239,72 @@ def resolve_archived_pdf_bytes(
     return pdf_bytes
 
 
-def render_archived_preview_png(
+@contextmanager
+def _pdf_on_disk(pdf_bytes: bytes) -> Iterator[str]:
+    """A temporary file holding `pdf_bytes`, for the Poppler command-line tools."""
+    with tempfile.TemporaryDirectory(prefix="ca_archive_page_") as tmp_dir:
+        path = os.path.join(tmp_dir, "document.pdf")
+        Path(path).write_bytes(pdf_bytes)
+        yield path
+
+
+def count_archived_pages(
     doc: dict[str, Any],
     *,
     collection_name: DocumentArchiveCollection,
     doc_id: str,
     cache_dir: Path | None = None,
     output_root: Path | None = None,
-) -> bytes:
-    """Return cached or freshly rasterized page-1 PNG bytes for an archived document."""
-    final_out = doc.get("finalOutput")
-    pdf_url = (
-        str(final_out.get("pdfUrl") or "").strip()
-        if isinstance(final_out, dict)
-        else ""
+) -> int:
+    """How many pages an archived document has (at least 1)."""
+    pdf_bytes = resolve_archived_pdf_bytes(
+        doc,
+        collection_name=collection_name,
+        doc_id=doc_id,
+        cache_dir=cache_dir,
+        output_root=output_root,
     )
-    raw_latex = (
-        str(final_out.get("rawLatexCode") or "").strip()
-        if isinstance(final_out, dict)
-        else ""
-    )
-    if not pdf_url and not raw_latex:
-        raise FileNotFoundError(
-            f"Archived document '{doc_id}' has no PDF URL or LaTeX source to preview."
-        )
+    with _pdf_on_disk(pdf_bytes) as path:
+        return get_pdf_page_count(path) or 1
 
+
+def _read_cached_png(path: Path) -> bytes | None:
+    if path.is_file():
+        cached = path.read_bytes()
+        if cached.startswith(_PNG_MAGIC):
+            return cached
+    return None
+
+
+def render_archived_page_png(  # pylint: disable=too-many-arguments
+    doc: dict[str, Any],
+    *,
+    collection_name: DocumentArchiveCollection,
+    doc_id: str,
+    page_number: int = 1,
+    dpi: int = THUMBNAIL_DPI,
+    cache_dir: Path | None = None,
+    output_root: Path | None = None,
+) -> bytes:
+    """
+    Cached or freshly rasterized PNG of one page of an archived document.
+    Raises IndexError when the document has fewer pages.
+    """
+    pdf_url, raw_latex = _document_source(doc, doc_id)
     target_cache = cache_dir or DEFAULT_PREVIEW_CACHE_DIR
     digest = _cache_digest(collection_name, doc_id, pdf_url, raw_latex)
-    png_cache_file = target_cache / f"{digest}.png"
-    if png_cache_file.is_file():
-        cached_png = png_cache_file.read_bytes()
-        if cached_png.startswith(_PNG_MAGIC):
-            return cached_png
+    is_thumbnail = page_number == 1 and dpi == THUMBNAIL_DPI
+    png_cache_file = target_cache / (
+        f"{digest}.png" if is_thumbnail else f"{digest}-p{page_number}-{dpi}.png"
+    )
+    cached = _read_cached_png(png_cache_file)
+    if cached is not None:
+        return cached
 
     with _PREVIEW_SEMAPHORE:
-        if png_cache_file.is_file():
-            cached_png = png_cache_file.read_bytes()
-            if cached_png.startswith(_PNG_MAGIC):
-                return cached_png
+        cached = _read_cached_png(png_cache_file)
+        if cached is not None:
+            return cached
 
         pdf_bytes = resolve_archived_pdf_bytes(
             doc,
@@ -281,15 +313,8 @@ def render_archived_preview_png(
             cache_dir=target_cache,
             output_root=output_root,
         )
-        tmp_path = ""
-        try:
-            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
-                tmp.write(pdf_bytes)
-                tmp_path = tmp.name
-            png_bytes = render_pdf_page_png(tmp_path, 1, dpi=110)
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                os.unlink(tmp_path)
+        with _pdf_on_disk(pdf_bytes) as path:
+            png_bytes = render_pdf_page_png(path, page_number, dpi=dpi)
 
         try:
             target_cache.mkdir(parents=True, exist_ok=True)

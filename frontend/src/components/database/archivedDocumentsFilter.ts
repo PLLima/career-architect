@@ -1,4 +1,5 @@
 import type { ArchivedDocument } from '../../api/profileTypes';
+import type { SortDirection } from '../../utils/browse';
 import {
   formatEnumLabel,
   normalizeTemplateKey,
@@ -10,8 +11,6 @@ export type ArchiveSortField =
   | 'type'
   | 'company'
   | 'country';
-
-export type SortDirection = 'asc' | 'desc';
 
 export interface ArchiveFilterState {
   language: string;

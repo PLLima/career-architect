@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import type { SortDirection } from '../database/archivedDocumentsFilter';
+import type { SortDirection } from '../../utils/browse';
 
 /** Toggle between ascending and descending order, labelled with its current state. */
 export function SortDirectionButton({

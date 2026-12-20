@@ -273,6 +273,26 @@ export class StudioApiClient {
     return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/preview.png`;
   }
 
+  public getArchivedDocumentPageUrl(
+    collection: DocumentArchiveCollection,
+    docId: string,
+    page: number,
+  ): string {
+    return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/pages/${page}.png`;
+  }
+
+  public async fetchArchivedDocumentPageCount(
+    collection: DocumentArchiveCollection,
+    docId: string,
+    signal?: AbortSignal,
+  ): Promise<number> {
+    const response = await this.performFetch(
+      `/api/profile/documents/${collection}/${encodeURIComponent(docId)}/pages`,
+      { signal },
+    );
+    return (await parseJsonResponse<{ page_count: number }>(response)).page_count;
+  }
+
   public getArchivedDocumentPdfUrl(
     collection: DocumentArchiveCollection,
     docId: string,

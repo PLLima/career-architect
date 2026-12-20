@@ -315,6 +315,46 @@ describe('ArchivedDocumentsView', () => {
     ).toBeInTheDocument();
   });
 
+  it('enlarges a saved document inside the app and pages through it', async () => {
+    const user = userEvent.setup();
+    const fetchPageCount = vi.fn().mockResolvedValueOnce(2).mockRejectedValueOnce(new Error('x'));
+    render(
+      <ArchivedDocumentsView
+        resumes={SAMPLE_RESUMES}
+        coverLetters={[]}
+        loading={false}
+        getPreviewUrl={(_col, id) => `http://127.0.0.1:8000/${id}/preview.png`}
+        getPdfUrl={(_col, id) => `http://127.0.0.1:8000/${id}/pdf`}
+        getPageUrl={(_col, id, page) => `http://127.0.0.1:8000/${id}/pages/${page}.png`}
+        fetchPageCount={fetchPageCount}
+        onDelete={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /^Cards$/i }));
+    const enlarge = screen.getByRole('button', { name: 'Enlarge Quant Research Analyst' });
+    await user.click(enlarge);
+
+    const dialog = screen.getByRole('dialog', { name: 'Quant Research Analyst' });
+    expect(await within(dialog).findByText('Page 1 of 2')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Next page' }));
+    expect(within(dialog).getByRole('img')).toHaveAttribute(
+      'src',
+      'http://127.0.0.1:8000/r-jp/pages/2.png',
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Without a page count the first page still shows.
+    await user.click(enlarge);
+    expect(screen.getByRole('dialog').querySelector('img')).toHaveAttribute(
+      'src',
+      'http://127.0.0.1:8000/r-jp/pages/1.png',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Open PDF: Quant Research Analyst' }),
+    ).toHaveAttribute('href', 'http://127.0.0.1:8000/r-jp/pdf');
+  });
+
   it('renders loading and empty states cleanly', async () => {
     const user = userEvent.setup();
     const { rerender } = render(

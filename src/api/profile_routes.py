@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from src.api.http_errors import format_validation_error
 from src.api.profile_schemas import (
+    ArchivedDocumentPagesResponse,
     ArchivedDocumentsResponse,
     DeleteArchivedDocumentResponse,
     DeployPortfolioResponse,
@@ -28,6 +29,7 @@ from src.api.profile_schemas import (
     SimilarEntryResponse,
 )
 from src.api.service import DocumentStudioService
+from src.db.archive_preview import FULL_PAGE_DPI
 from src.db.professional_crud import (
     ProfessionalRepository,
     ProfileItemNotFoundError,
@@ -57,6 +59,36 @@ def profile_mutation_errors() -> Iterator[None]:
         raise HTTPException(status_code=422, detail=format_validation_error(exc)) from exc
 
 
+@contextmanager
+def archived_document_errors() -> Iterator[None]:
+    """
+    Map failures to read an archived PDF to HTTP errors: a missing document or
+    page is a 404, a disallowed source a 400, and a failed download or render
+    a 502.
+    """
+    try:
+        yield
+    except (
+        ProfileNotFoundError,
+        ProfileItemNotFoundError,
+        FileNotFoundError,
+        IndexError,
+    ) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+def _private_png(content: bytes) -> Response:
+    return Response(
+        content=content,
+        media_type="image/png",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
+
+
 def _register_archive_and_deploy_routes(
     api: FastAPI,
     studio: DocumentStudioService,
@@ -76,31 +108,50 @@ def _register_archive_and_deploy_routes(
             resumes=resumes, cover_letters=cover_letters
         )
 
+    @api.get(
+        "/api/profile/documents/{collection}/{doc_id}/pages",
+        response_model=ArchivedDocumentPagesResponse,
+    )
+    def get_archived_document_pages(
+        collection: DocumentArchiveCollection,
+        doc_id: str,
+        professional_id: str | None = None,
+    ) -> ArchivedDocumentPagesResponse:
+        """The page count, for paging through a document in the enlarged view."""
+        with archived_document_errors():
+            page_count = repo_factory().count_archived_document_pages(
+                collection, doc_id, professional_id=professional_id
+            )
+        return ArchivedDocumentPagesResponse(page_count=page_count)
+
+    @api.get("/api/profile/documents/{collection}/{doc_id}/pages/{page_number}.png")
+    def get_archived_document_page(
+        collection: DocumentArchiveCollection,
+        doc_id: str,
+        page_number: int,
+        professional_id: str | None = None,
+    ) -> Response:
+        with archived_document_errors():
+            png_bytes = repo_factory().get_archived_document_page_png(
+                collection,
+                doc_id,
+                page_number=page_number,
+                dpi=FULL_PAGE_DPI,
+                professional_id=professional_id,
+            )
+        return _private_png(png_bytes)
+
     @api.get("/api/profile/documents/{collection}/{doc_id}/preview.png")
     def get_archived_document_preview(
         collection: DocumentArchiveCollection,
         doc_id: str,
         professional_id: str | None = None,
     ) -> Response:
-        try:
-            png_bytes = repo_factory().get_archived_document_preview_png(
+        with archived_document_errors():
+            png_bytes = repo_factory().get_archived_document_page_png(
                 collection, doc_id, professional_id=professional_id
             )
-        except (
-            ProfileNotFoundError,
-            ProfileItemNotFoundError,
-            FileNotFoundError,
-        ) as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except RuntimeError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
-        return Response(
-            content=png_bytes,
-            media_type="image/png",
-            headers={"Cache-Control": "private, max-age=3600"},
-        )
+        return _private_png(png_bytes)
 
     @api.get("/api/profile/documents/{collection}/{doc_id}/pdf")
     def get_archived_document_pdf(
@@ -108,20 +159,10 @@ def _register_archive_and_deploy_routes(
         doc_id: str,
         professional_id: str | None = None,
     ) -> Response:
-        try:
+        with archived_document_errors():
             pdf_bytes, filename = repo_factory().get_archived_document_pdf_bytes(
                 collection, doc_id, professional_id=professional_id
             )
-        except (
-            ProfileNotFoundError,
-            ProfileItemNotFoundError,
-            FileNotFoundError,
-        ) as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except RuntimeError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",

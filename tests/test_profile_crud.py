@@ -649,10 +649,10 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                     return_value=fake_png,
                 ) as mock_render,
             ):
-                first = repo.get_archived_document_preview_png(
+                first = repo.get_archived_document_page_png(
                     "resumes", str(self.resume_oid), cache_dir=cache_dir
                 )
-                second = repo.get_archived_document_preview_png(
+                second = repo.get_archived_document_page_png(
                     "resumes", str(self.resume_oid), cache_dir=cache_dir
                 )
                 pdf_bytes, filename = repo.get_archived_document_pdf_bytes(
@@ -676,7 +676,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                 "src.db.archive_preview.render_pdf_page_png",
                 return_value=fake_png,
             ):
-                local_bytes = repo.get_archived_document_preview_png(
+                local_bytes = repo.get_archived_document_page_png(
                     "resumes",
                     str(local_oid),
                     cache_dir=cache_dir,
@@ -712,7 +712,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                     return_value=fake_png,
                 ),
             ):
-                fb_png = repo.get_archived_document_preview_png(
+                fb_png = repo.get_archived_document_page_png(
                     "resumes",
                     str(latex_fallback_oid),
                     cache_dir=cache_dir,
@@ -729,18 +729,53 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                 }
             )
             with self.assertRaises(FileNotFoundError):
-                repo.get_archived_document_preview_png(
+                repo.get_archived_document_page_png(
                     "resumes",
                     str(missing_local_oid),
                     cache_dir=cache_dir,
                     output_root=out_root,
                 )
 
+    def test_archived_document_pages_are_counted_and_rendered_separately(self) -> None:
+        """Each page of a document has its own cached image; a page past the end is a 404."""
+        page_one = b"\x89PNG\r\n\x1a\npage-1"
+        page_two = b"\x89PNG\r\n\x1a\npage-2"
+        base = f"/api/profile/documents/resumes/{self.resume_oid}/pages"
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cache_dir = Path(tmp_dir)
+            repo = ProfessionalRepository(self.db_client)
+            with (
+                patch(
+                    "src.db.archive_preview._download_cloudinary_pdf",
+                    return_value=b"%PDF-1.4\nbody",
+                ),
+                patch("src.db.archive_preview.DEFAULT_PREVIEW_CACHE_DIR", cache_dir),
+                patch("src.db.archive_preview.get_pdf_page_count", return_value=2),
+                patch(
+                    "src.db.archive_preview.render_pdf_page_png",
+                    side_effect=[page_one, page_two, IndexError("no page 3")],
+                ) as mock_render,
+            ):
+                self.assertEqual(
+                    repo.count_archived_document_pages("resumes", str(self.resume_oid)),
+                    2,
+                )
+                self.assertEqual(self.client.get(base).json(), {"page_count": 2})
+                first = self.client.get(f"{base}/1.png")
+                second = self.client.get(f"{base}/2.png")
+                again = self.client.get(f"{base}/2.png")
+                missing = self.client.get(f"{base}/3.png")
+        self.assertEqual((first.content, second.content), (page_one, page_two))
+        self.assertEqual(again.content, page_two)
+        self.assertEqual(first.headers["content-type"], "image/png")
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(mock_render.call_count, 3)
+
     def test_archived_document_preview_http_errors_and_ssrf_guards(self) -> None:
         """Verify HTTP 200 PNG response, SSRF/path-traversal 400s, 404s, and upstream 502s."""
         fake_png = b"\x89PNG\r\n\x1a\nfake-preview-bytes"
         with patch(
-            "src.db.professional_crud.ProfessionalRepository.get_archived_document_preview_png",
+            "src.db.professional_crud.ProfessionalRepository.get_archived_document_page_png",
             return_value=fake_png,
         ):
             ok_resp = self.client.get(

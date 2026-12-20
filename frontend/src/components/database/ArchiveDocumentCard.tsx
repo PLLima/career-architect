@@ -1,7 +1,7 @@
-import { ExternalLink, FileText, RefreshCw } from 'lucide-react';
+import { FileText, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ArchivedDocument } from '../../api/profileTypes';
-import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
+import { OpenLinkButton } from '../ui/OpenLinkButton';
 
 interface ArchiveDocumentCardProps {
   doc: ArchivedDocument;
@@ -9,6 +9,7 @@ interface ArchiveDocumentCardProps {
   metaLine: string;
   previewUrl: string;
   pdfOpenUrl: string;
+  onEnlarge: () => void;
   deleteControls: ReactNode;
 }
 
@@ -18,6 +19,7 @@ export function ArchiveDocumentCard({
   metaLine,
   previewUrl,
   pdfOpenUrl,
+  onEnlarge,
   deleteControls,
 }: ArchiveDocumentCardProps) {
   const cardRef = useRef<HTMLElement | null>(null);
@@ -55,7 +57,6 @@ export function ArchiveDocumentCard({
         ? `${previewUrl}?r=${retryCount}`
         : previewUrl
       : '';
-  const hasPdfTarget = Boolean(pdfOpenUrl);
 
   const handleRetry = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -73,14 +74,9 @@ export function ArchiveDocumentCard({
         {effectivePreviewSrc && !failed ? (
           <button
             type="button"
-            disabled={!hasPdfTarget}
-            aria-label={`Open PDF preview for ${doc.target_role || doc.id}`}
-            onClick={() => {
-              if (pdfOpenUrl) {
-                void openViaTauriIfAvailable(pdfOpenUrl);
-              }
-            }}
-            className="relative h-full w-full cursor-pointer text-left disabled:cursor-default"
+            aria-label={`Enlarge ${doc.target_role || 'document'}`}
+            onClick={onEnlarge}
+            className="relative h-full w-full cursor-zoom-in text-left"
           >
             {!loaded && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-elevated p-4 text-center text-text-muted">
@@ -153,20 +149,12 @@ export function ArchiveDocumentCard({
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-border-subtle/70 pt-2.5">
-          {hasPdfTarget ? (
-            <a
+          {pdfOpenUrl ? (
+            <OpenLinkButton
               href={pdfOpenUrl}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => {
-                e.preventDefault();
-                void openViaTauriIfAvailable(pdfOpenUrl);
-              }}
-              className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
-            >
-              <ExternalLink className="h-3 w-3" />
-              Open PDF
-            </a>
+              label="Open PDF"
+              subject={doc.target_role || 'document'}
+            />
           ) : (
             <span className="cursor-text select-text text-[11px] text-text-muted">
               No PDF URL

@@ -109,6 +109,9 @@ class TestMediaManagerEndpoints(unittest.TestCase):
                             "public_id": "profile-photo-default",
                             "display_name": "profile-photo-default",
                             "bytes": 9_816_517,
+                            "width": 3000,
+                            "height": 4000,
+                            "created_at": "2026-12-01T10:00:00Z",
                             "secure_url": (
                                 "https://res.cloudinary.com/demo/image/upload/v10/"
                                 "profile-photo-default.jpg"

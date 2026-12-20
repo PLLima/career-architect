@@ -1,17 +1,16 @@
-import {
-  Check,
-  CloudDownload,
-  Copy,
-  FileSignature,
-  Image as ImageIcon,
-  ShieldCheck,
-  Upload,
-} from 'lucide-react';
+import { CloudDownload, FileSignature, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
-import { describeAssetSizes, formatByteSize } from '../../utils/byteSize';
+import { useBrowse } from '../../hooks/useBrowse';
+import { formatByteSize } from '../../utils/byteSize';
 import { errorMessage } from '../../utils/errorMessage';
+import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
+import { PaginationControls } from '../PaginationControls';
+import { BrowseBar } from '../ui/BrowseBar';
+import { Lightbox } from '../ui/Lightbox';
+import { MediaAssetCard } from './MediaAssetCard';
+import { MEDIA_BROWSE_CONFIG, describeAsset, isPdfAsset, mediaSearchText } from './mediaBrowse';
 
 interface MediaManagerViewProps {
   api: StudioApiClient;
@@ -31,21 +30,6 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
-const ASSET_DESCRIPTIONS: Record<string, { label: string; usage: string }> = {
-  'ProfilePhoto.jpg': {
-    label: 'Profile Photo (High-Res)',
-    usage: 'Master CV & print (up to 1000 px)',
-  },
-  'ProfilePhoto_light.jpg': {
-    label: 'Profile Photo (Light / ATS)',
-    usage: 'Continental 1-page resumes & web (up to 600 px)',
-  },
-  'Signature.pdf': {
-    label: 'Handwritten Signature',
-    usage: 'Cover letters (single-page vector PDF)',
-  },
-};
-
 export function MediaManagerView({
   api,
   onProfilePhotoUpdated,
@@ -59,7 +43,13 @@ export function MediaManagerView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [cacheVersion, setCacheVersion] = useState(1);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [enlarged, setEnlarged] = useState<ManagedMediaAsset | null>(null);
+  const browse = useBrowse({
+    items: assets,
+    config: MEDIA_BROWSE_CONFIG,
+    ctx: null,
+    searchText: mediaSearchText,
+  });
 
   const photoInputRef = useRef<HTMLInputElement>(null);
   const signatureInputRef = useRef<HTMLInputElement>(null);
@@ -73,9 +63,7 @@ export function MediaManagerView({
       setCloudinaryConfigured(resp.cloudinary_configured);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to inspect visual media assets.',
+        errorMessage(err, 'Could not load your media.'),
       );
     } finally {
       setLoading(false);
@@ -126,7 +114,7 @@ export function MediaManagerView({
       setAssets(resp.assets);
       setCacheVersion((v) => v + 1);
       setNotice(
-        `Saved Signature.pdf (${formatByteSize(resp.bytes_written)})${resp.uploaded_to_cloudinary ? ' and synced to Cloudinary.' : ' locally.'}`,
+        `Saved signature (${formatByteSize(resp.bytes_written)})${resp.uploaded_to_cloudinary ? ' and synced it to the cloud.' : ' on this computer.'}`,
       );
     } catch (err) {
       setError(errorMessage(err, 'Signature upload failed.'));
@@ -144,26 +132,25 @@ export function MediaManagerView({
       setAssets(resp.assets);
       setCacheVersion((v) => v + 1);
       setNotice(
-        `Synced ${resp.synced_files.length} asset(s) from Cloudinary (${resp.synced_files.join(', ') || 'none'}).`,
+        resp.synced_files.length === 0
+          ? 'Nothing to download from the cloud.'
+          : `Downloaded ${resp.synced_files.length} media file${resp.synced_files.length === 1 ? '' : 's'} from the cloud.`,
       );
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to sync media from Cloudinary.',
+        errorMessage(err, 'Could not download your media from the cloud.'),
       );
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleCopyUrl = async (key: string, url: string) => {
-    if (!url || typeof navigator === 'undefined' || !navigator.clipboard) {
-      return;
+  /** The local copy, or the cloud image before the first sync (PDFs need the local copy). */
+  const previewUrl = (asset: ManagedMediaAsset): string => {
+    if (asset.cached_locally) {
+      return api.getLocalMediaUrl(asset.local_filename, isPdfAsset(asset), cacheVersion);
     }
-    await navigator.clipboard.writeText(url);
-    setCopiedKey(key);
-    window.setTimeout(() => setCopiedKey(null), 1500);
+    return isPdfAsset(asset) || !asset.cloudinary_bytes ? '' : asset.cloudinary_url;
   };
 
   return (
@@ -234,19 +221,19 @@ export function MediaManagerView({
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-panel px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:border-accent hover:text-text-primary disabled:opacity-50"
             >
               <CloudDownload className="h-3.5 w-3.5" />
-              {busyAction === 'sync' ? 'Syncing...' : 'Sync from Cloudinary'}
+              {busyAction === 'sync' ? 'Syncing...' : 'Sync from Cloud'}
             </button>
           )}
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
+        <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
       {notice && (
-        <div className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+        <div role="status" className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
           {notice}
         </div>
       )}
@@ -254,104 +241,40 @@ export function MediaManagerView({
       {loading ? (
         <p className="text-xs text-text-muted">Loading visual assets...</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {assets.map((asset) => {
-            const meta = ASSET_DESCRIPTIONS[asset.local_filename] ?? {
-              label: asset.local_filename,
-              usage: asset.cloudinary_name,
-            };
-            const isPdf = asset.asset_format === 'pdf';
-            const sizes = describeAssetSizes(
-              asset.cloudinary_bytes,
-              asset.local_bytes,
-            );
-            const previewUrl = api.getLocalMediaUrl(
-              asset.local_filename,
-              isPdf,
-              cacheVersion,
-            );
-            return (
-              <article
-                key={asset.local_filename}
-                className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel"
-              >
-                <div className="flex h-44 items-center justify-center border-b border-border-subtle bg-surface-elevated/60 p-3">
-                  {asset.cached_locally ? (
-                    <img
-                      src={previewUrl}
-                      alt={meta.label}
-                      className={
-                        isPdf
-                          ? 'max-h-36 max-w-full rounded bg-white object-contain p-2 shadow-xs'
-                          : 'h-36 w-36 rounded-full border-2 border-accent object-cover shadow-xs'
-                      }
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center gap-1.5 text-text-muted">
-                      <ImageIcon className="h-7 w-7 opacity-40" />
-                      <span className="text-[11px]">Not cached locally</span>
-                    </div>
-                  )}
-                </div>
+        <>
+          <BrowseBar itemNoun="media files" {...browse.barProps} />
+          {browse.pageItems.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
+              No media files match the current filters.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {browse.pageItems.map((asset) => (
+                <MediaAssetCard
+                  key={asset.local_filename}
+                  asset={asset}
+                  previewUrl={previewUrl(asset)}
+                  onEnlarge={() => setEnlarged(asset)}
+                />
+              ))}
+            </div>
+          )}
+          {browse.visible.length > PAGE_SIZE_OPTIONS[0] && (
+            <PaginationControls
+              label="Media pages"
+              itemNoun="media files"
+              {...browse.paginationProps}
+            />
+          )}
+        </>
+      )}
 
-                <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="cursor-text select-text text-xs font-semibold text-text-primary">
-                        {meta.label}
-                      </h3>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                        <ShieldCheck className="h-2.5 w-2.5" />
-                        {asset.asset_format.toUpperCase()}
-                      </span>
-                    </div>
-                    <p className="cursor-text select-text text-[11px] text-text-muted">
-                      {meta.usage}
-                    </p>
-                    <p
-                      data-testid={`media-size-${asset.local_filename}`}
-                      title={sizes.title || undefined}
-                      className="cursor-text select-text font-mono text-[10px] text-text-secondary"
-                    >
-                      {asset.local_filename} • {sizes.label}
-                    </p>
-                  </div>
-
-                  {asset.cloudinary_url && (
-                    <div className="flex items-center justify-between gap-1.5 rounded-lg border border-border-subtle bg-surface-base px-2 py-1">
-                      <span className="cursor-text select-text truncate font-mono text-[10px] text-text-muted">
-                        {asset.cloudinary_name}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Copy ${meta.label} URL`}
-                        onClick={() =>
-                          void handleCopyUrl(
-                            asset.local_filename,
-                            asset.cloudinary_url,
-                          )
-                        }
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[10px] font-medium text-accent hover:underline"
-                      >
-                        {copiedKey === asset.local_filename ? (
-                          <>
-                            <Check className="h-3 w-3" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" />
-                            Copy URL
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
+      {enlarged && (
+        <Lightbox
+          title={describeAsset(enlarged).label}
+          pageSrc={() => previewUrl(enlarged)}
+          onClose={() => setEnlarged(null)}
+        />
       )}
     </div>
   );

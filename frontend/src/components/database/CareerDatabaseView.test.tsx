@@ -930,7 +930,7 @@ describe('CareerDatabaseView section browsing', () => {
       />,
     );
 
-    const bar = await screen.findByTestId('section-browse-bar');
+    const bar = await screen.findByTestId('browse-bar');
     expect(within(bar).getByText('Showing 15 of 15 projects')).toBeInTheDocument();
     // Default order: highest priority first, 24 cards per page.
     const titles = () =>
@@ -960,10 +960,10 @@ describe('CareerDatabaseView section browsing', () => {
 
     // Filters are kept per section while browsing elsewhere.
     await user.click(screen.getByRole('button', { name: /^Interests/ }));
-    expect(screen.queryByTestId('section-browse-bar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('browse-bar')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Projects/ }));
     expect(
-      within(screen.getByTestId('section-browse-bar')).getByText('Showing 0 of 15 projects'),
+      within(screen.getByTestId('browse-bar')).getByText('Showing 0 of 15 projects'),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Clear filters/i }));

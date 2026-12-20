@@ -1,5 +1,4 @@
 import {
-  ExternalLink,
   FileText,
   LayoutGrid,
   List,
@@ -7,6 +6,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { Lightbox } from '../ui/Lightbox';
+import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { SelectMenu } from '../ui/SelectMenu';
 import { SortDirectionButton } from '../ui/SortDirectionButton';
 import type {
@@ -18,7 +19,6 @@ import {
   PAGE_SIZE_OPTIONS,
   paginate,
 } from '../../utils/pagination';
-import { openViaTauriIfAvailable } from '../../utils/pdfLinks';
 import { PaginationControls } from '../PaginationControls';
 import { ArchiveDocumentCard } from './ArchiveDocumentCard';
 import { ArchiveFilterBar } from './ArchiveFilterBar';
@@ -50,6 +50,9 @@ interface ArchivedDocumentsViewProps {
     collection: DocumentArchiveCollection,
     docId: string,
   ) => string;
+  /** One page as an image, and how many there are, for the enlarged view. */
+  getPageUrl?: (collection: DocumentArchiveCollection, docId: string, page: number) => string;
+  fetchPageCount?: (collection: DocumentArchiveCollection, docId: string) => Promise<number>;
   onDelete: (
     collection: DocumentArchiveCollection,
     docId: string,
@@ -72,6 +75,8 @@ export function ArchivedDocumentsView({
   loading,
   getPreviewUrl,
   getPdfUrl,
+  getPageUrl,
+  fetchPageCount,
   onDelete,
 }: ArchivedDocumentsViewProps) {
   const [activeCollection, setActiveCollection] =
@@ -87,6 +92,9 @@ export function ArchivedDocumentsView({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [enlarged, setEnlarged] = useState<{ doc: ArchivedDocument; pageCount: number } | null>(
+    null,
+  );
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
 
   const isResumeTab = activeCollection === 'resumes';
@@ -188,6 +196,16 @@ export function ArchivedDocumentsView({
       return getPdfUrl(doc.collection, doc.id);
     }
     return doc.pdf_url || '';
+  };
+
+  const enlarge = async (doc: ArchivedDocument) => {
+    setEnlarged({ doc, pageCount: 1 });
+    try {
+      const pageCount = (await fetchPageCount?.(doc.collection, doc.id)) ?? 1;
+      setEnlarged((open) => (open?.doc === doc ? { doc, pageCount } : open));
+    } catch {
+      // Page 1 still shows; only the page buttons are missing.
+    }
   };
 
   const renderDeleteControls = (doc: ArchivedDocument) => {
@@ -421,19 +439,11 @@ export function ArchivedDocumentsView({
 
                 <div className="flex items-center gap-2">
                   {resolvePdfOpenUrl(doc) && (
-                    <a
+                    <OpenLinkButton
                       href={resolvePdfOpenUrl(doc)}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        void openViaTauriIfAvailable(resolvePdfOpenUrl(doc));
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      Open PDF
-                    </a>
+                      label="Open PDF"
+                      subject={doc.target_role || 'document'}
+                    />
                   )}
                   {renderDeleteControls(doc)}
                 </div>
@@ -461,6 +471,7 @@ export function ArchivedDocumentsView({
                 metaLine={buildMetadataLine(doc)}
                 previewUrl={previewUrl}
                 pdfOpenUrl={resolvePdfOpenUrl(doc)}
+                onEnlarge={() => void enlarge(doc)}
                 deleteControls={renderDeleteControls(doc)}
               />
             );
@@ -483,6 +494,19 @@ export function ArchivedDocumentsView({
             setPageSize(size);
             setPage(1);
           }}
+        />
+      )}
+
+      {enlarged && (
+        <Lightbox
+          title={enlarged.doc.target_role || 'Untitled Document'}
+          pageCount={enlarged.pageCount}
+          pageSrc={(page) =>
+            getPageUrl?.(enlarged.doc.collection, enlarged.doc.id, page) ??
+            getPreviewUrl?.(enlarged.doc.collection, enlarged.doc.id) ??
+            ''
+          }
+          onClose={() => setEnlarged(null)}
         />
       )}
     </div>

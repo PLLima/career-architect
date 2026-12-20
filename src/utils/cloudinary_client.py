@@ -647,7 +647,13 @@ class CloudinaryClient:
                     continue
                 raw_bytes = item.get("bytes")
                 byte_size = int(raw_bytes) if isinstance(raw_bytes, int) else None
-                entry = {"url": secure_url, "bytes": byte_size}
+                entry = {
+                    "url": secure_url,
+                    "bytes": byte_size,
+                    "width": item.get("width"),
+                    "height": item.get("height"),
+                    "uploaded_at": str(item.get("last_updated") or item.get("created_at") or ""),
+                }
                 for key_field in ("display_name", "public_id"):
                     key_val = str(item.get(key_field) or "").strip().lower()
                     if key_val:
@@ -802,6 +808,7 @@ class CloudinaryClient:
             local_bytes = os.path.getsize(local_path) if cached else None
             cloud_url = ""
             cloud_bytes: int | None = None
+            details: dict[str, Any] = {}
             if creds is not None:
                 entry = folder_meta.get(spec.cloudinary_name.lower())
                 raw_url = (
@@ -815,6 +822,8 @@ class CloudinaryClient:
                 cloud_url = strip_cloudinary_version(raw_url)
                 if entry and isinstance(entry.get("bytes"), int):
                     cloud_bytes = int(entry["bytes"])
+                details = entry or {}
+            width, height = details.get("width"), details.get("height")
             assets.append(
                 {
                     "local_filename": spec.local_filename,
@@ -824,6 +833,9 @@ class CloudinaryClient:
                     "local_bytes": local_bytes,
                     "cloudinary_bytes": cloud_bytes,
                     "cloudinary_url": cloud_url,
+                    "width": width if isinstance(width, int) else None,
+                    "height": height if isinstance(height, int) else None,
+                    "uploaded_at": str(details.get("uploaded_at") or ""),
                 }
             )
         return assets

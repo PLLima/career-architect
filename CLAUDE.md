@@ -14,7 +14,7 @@ The owner expects these steps every time, without having to ask:
 ## Checks that must pass before each commit
 ```bash
 .venv/bin/python -W error -m coverage run --source=src,scripts -m scripts.run_python_tests && .venv/bin/python -m coverage report
-.venv/bin/ruff check src tests scripts && .venv/bin/flake8 src tests scripts && .venv/bin/pylint src tests scripts && .venv/bin/mypy src tests scripts && .venv/bin/pyright src tests scripts
+.venv/bin/python -m ruff check src tests scripts && .venv/bin/python -m flake8 src tests scripts && .venv/bin/python -m pylint src tests scripts && .venv/bin/python -m mypy src tests scripts && .venv/bin/python -m pyright src tests scripts
 npm --prefix frontend run check
 cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```

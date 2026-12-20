@@ -24,11 +24,19 @@ import type {
   SkillItem,
 } from '../../api/profileTypes';
 import {
+  availableFilters as listAvailableFilters,
+  browseItems,
+  defaultState,
+  hasActiveFilters,
+  type BrowseState,
+} from '../../utils/browse';
+import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
   paginate,
 } from '../../utils/pagination';
 import { PaginationControls } from '../PaginationControls';
+import { BrowseBar } from '../ui/BrowseBar';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
 import {
   evaluateCoreBaselineImpact,
@@ -41,14 +49,7 @@ import { MediaManagerView } from './MediaManagerView';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { ReferenceLocaleContext } from './referenceLocaleContext';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
-import { SectionBrowseBar } from './SectionBrowseBar';
-import {
-  browseSectionItems,
-  defaultBrowseState,
-  getAvailableFilters,
-  hasActiveBrowseFilters,
-  type SectionBrowseState,
-} from './sectionBrowse';
+import { SECTION_BROWSE_CONFIG } from './sectionBrowse';
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import { WebsiteSlotDialog } from './WebsiteSlotDialog';
@@ -117,7 +118,7 @@ export function CareerDatabaseView({
     useState<BaselineRebuildRecommendation | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [browseBySection, setBrowseBySection] = useState<
-    Partial<Record<ProfileSectionName, SectionBrowseState>>
+    Partial<Record<ProfileSectionName, BrowseState>>
   >({});
   const [sectionPage, setSectionPage] = useState(1);
   const [sectionPageSize, setSectionPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
@@ -456,7 +457,7 @@ export function CareerDatabaseView({
     () =>
       activeSectionConfig
         ? (browseBySection[activeSectionConfig.key] ??
-          defaultBrowseState(activeSectionConfig.key))
+          defaultState(SECTION_BROWSE_CONFIG[activeSectionConfig.key]))
         : null,
     [activeSectionConfig, browseBySection],
   );
@@ -469,7 +470,12 @@ export function CareerDatabaseView({
   const availableFilters = useMemo(
     () =>
       activeSectionConfig && browseState
-        ? getAvailableFilters(activeSectionConfig.key, sectionItems, browseState, browseContext)
+        ? listAvailableFilters(
+            SECTION_BROWSE_CONFIG[activeSectionConfig.key],
+            sectionItems,
+            browseState,
+            browseContext,
+          )
         : [],
     [activeSectionConfig, sectionItems, browseState, browseContext],
   );
@@ -481,7 +487,12 @@ export function CareerDatabaseView({
     const searched = sectionItems.filter((item) =>
       itemMatchesSearch(item, searchQuery, skillNameById),
     );
-    return browseSectionItems(activeSectionConfig.key, searched, browseState, browseContext);
+    return browseItems(
+      SECTION_BROWSE_CONFIG[activeSectionConfig.key],
+      searched,
+      browseState,
+      browseContext,
+    );
   }, [activeSectionConfig, sectionItems, searchQuery, skillNameById, browseState, browseContext]);
 
   // Only one page of cards is rendered at a time.
@@ -490,7 +501,7 @@ export function CareerDatabaseView({
     [activeItems, sectionPage, sectionPageSize],
   );
 
-  const updateBrowseState = (next: SectionBrowseState) => {
+  const updateBrowseState = (next: BrowseState) => {
     if (!activeSectionConfig) {
       return;
     }
@@ -739,6 +750,12 @@ export function CareerDatabaseView({
                 getPdfUrl={(collection, docId) =>
                   api.getArchivedDocumentPdfUrl(collection, docId)
                 }
+                getPageUrl={(collection, docId, page) =>
+                  api.getArchivedDocumentPageUrl(collection, docId, page)
+                }
+                fetchPageCount={(collection, docId) =>
+                  api.fetchArchivedDocumentPageCount(collection, docId)
+                }
                 onDelete={handleDeleteArchiveDoc}
               />
             ) : activeSectionConfig && browseState ? (
@@ -764,16 +781,16 @@ export function CareerDatabaseView({
                   </p>
                 </div>
 
-                {(sectionItems.length > 1 || hasActiveBrowseFilters(browseState)) && (
-                  <SectionBrowseBar
-                    section={activeSectionConfig.key}
+                {(sectionItems.length > 1 || hasActiveFilters(browseState)) && (
+                  <BrowseBar
+                    key={activeSectionConfig.key}
+                    sorts={SECTION_BROWSE_CONFIG[activeSectionConfig.key].sorts}
                     itemNoun={activeSectionConfig.label.toLowerCase()}
                     filters={availableFilters}
                     state={browseState}
                     visibleCount={activeItems.length}
                     totalCount={sectionItems.length}
                     onChange={updateBrowseState}
-                    onReset={() => updateBrowseState({ ...browseState, filters: {} })}
                   />
                 )}
 

@@ -5,8 +5,15 @@
  * config change here.
  */
 import type { LocalizedString, ProfileSectionName } from '../../api/profileTypes';
+import {
+  distinctOptions,
+  yesNoFilter,
+  type BrowseConfig,
+  type FilterDef,
+  type SortDef,
+  type SortValue,
+} from '../../utils/browse';
 import { formatEnumLabel } from '../../utils/careerRichText';
-import type { SortDirection } from './archivedDocumentsFilter';
 import { findFrameworkSpec, isNativeLanguageLevel } from './languageFrameworks';
 import { pickLocalized } from './sectionMeta';
 
@@ -18,46 +25,9 @@ export interface BrowseContext {
   skillUsageCountById: Map<string, number>;
 }
 
-export interface BrowseOption {
-  value: string;
-  label: string;
-}
-
-export interface SectionFilterDef {
-  key: string;
-  label: string;
-  allLabel: string;
-  /** Every option; options no item matches are dropped by {@link getAvailableFilters}. */
-  options: (items: Item[], ctx: BrowseContext) => BrowseOption[];
-  matches: (item: Item, value: string, ctx: BrowseContext) => boolean;
-}
-
-/** A sortable value; `null` (missing) always sorts last, whatever the direction. */
-type SortValue = string | number | null;
-
-export interface SectionSortDef {
-  key: string;
-  label: string;
-  value: (item: Item, ctx: BrowseContext) => SortValue;
-  /** Direction applied when this sort is picked (newest first, A→Z, ...). */
-  defaultDir: SortDirection;
-}
-
-export interface SectionBrowseConfig {
-  filters: SectionFilterDef[];
-  sorts: SectionSortDef[];
-}
-
-export interface SectionBrowseState {
-  filters: Record<string, string>;
-  sortBy: string;
-  sortDir: SortDirection;
-}
-
-export interface AvailableFilter {
-  def: SectionFilterDef;
-  options: BrowseOption[];
-}
+type SectionFilterDef = FilterDef<Item, BrowseContext>;
+type SectionSortDef = SortDef<Item, BrowseContext>;
+type SectionBrowseConfig = BrowseConfig<Item, BrowseContext>;
 
 // ---------------------------------------------------------------------------
 // Field accessors
@@ -122,23 +92,6 @@ function displayOrder(item: Item): number {
 // ---------------------------------------------------------------------------
 // Reusable criteria
 
-function distinctOptions(
-  items: Item[],
-  pick: (item: Item) => BrowseOption[],
-): BrowseOption[] {
-  const byValue = new Map<string, string>();
-  for (const item of items) {
-    for (const option of pick(item)) {
-      if (option.value && !byValue.has(option.value)) {
-        byValue.set(option.value, option.label);
-      }
-    }
-  }
-  return [...byValue]
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => compareText(a.label, b.label));
-}
-
 function localizedFilter(key: string, label: string, allLabel: string): SectionFilterDef {
   return {
     key,
@@ -167,27 +120,7 @@ function statusFilter(ongoingFlag?: (item: Item) => unknown): SectionFilterDef {
   };
 }
 
-function booleanFilter(
-  key: string,
-  label: string,
-  allLabel: string,
-  read: (item: Item) => boolean,
-  yes: string,
-  no: string,
-): SectionFilterDef {
-  return {
-    key,
-    label,
-    allLabel,
-    options: () => [
-      { value: 'yes', label: yes },
-      { value: 'no', label: no },
-    ],
-    matches: (item, value) => read(item) === (value === 'yes'),
-  };
-}
-
-const websiteFilter = booleanFilter(
+const websiteFilter = yesNoFilter<Item, BrowseContext>(
   'website',
   'Website',
   'Any visibility',
@@ -446,7 +379,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
   },
   focusAreas: {
     filters: [
-      booleanFilter(
+      yesNoFilter(
         'active',
         'Portfolio',
         'Any status',
@@ -494,69 +427,3 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
     sorts: [displayOrderSort, localizedSort('title', 'Title')],
   },
 };
-
-// ---------------------------------------------------------------------------
-// Operations
-
-export function defaultBrowseState(section: ProfileSectionName): SectionBrowseState {
-  const [firstSort] = SECTION_BROWSE_CONFIG[section].sorts;
-  return { filters: {}, sortBy: firstSort.key, sortDir: firstSort.defaultDir };
-}
-
-export function hasActiveBrowseFilters(state: SectionBrowseState): boolean {
-  return Object.values(state.filters).some(Boolean);
-}
-
-/**
- * Filters worth showing for these items: options that match at least one
- * item, and only filters that can actually narrow the list (two or more
- * options) or are already in use.
- */
-export function getAvailableFilters(
-  section: ProfileSectionName,
-  items: Item[],
-  state: SectionBrowseState,
-  ctx: BrowseContext,
-): AvailableFilter[] {
-  return SECTION_BROWSE_CONFIG[section].filters.flatMap((def) => {
-    const options = def
-      .options(items, ctx)
-      .filter((option) => items.some((item) => def.matches(item, option.value, ctx)));
-    const active = Boolean(state.filters[def.key]);
-    return options.length >= 2 || active ? [{ def, options }] : [];
-  });
-}
-
-function compareText(a: string, b: string): number {
-  return a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
-}
-
-function compareValues(a: SortValue, b: SortValue, dir: SortDirection): number {
-  if (a === null || b === null) {
-    return a === b ? 0 : a === null ? 1 : -1;
-  }
-  const order =
-    typeof a === 'number' && typeof b === 'number' ? a - b : compareText(String(a), String(b));
-  return dir === 'asc' ? order : -order;
-}
-
-/** Apply the section's filters and sort; ties keep the stored order. */
-export function browseSectionItems(
-  section: ProfileSectionName,
-  items: Item[],
-  state: SectionBrowseState,
-  ctx: BrowseContext,
-): Item[] {
-  const config = SECTION_BROWSE_CONFIG[section];
-  const filtered = items.filter((item) =>
-    config.filters.every((def) => {
-      const value = state.filters[def.key];
-      return !value || def.matches(item, value, ctx);
-    }),
-  );
-  const sort = config.sorts.find((def) => def.key === state.sortBy) ?? config.sorts[0];
-  return filtered
-    .map((item) => ({ item, key: sort.value(item, ctx) }))
-    .sort((a, b) => compareValues(a.key, b.key, state.sortDir))
-    .map(({ item }) => item);
-}

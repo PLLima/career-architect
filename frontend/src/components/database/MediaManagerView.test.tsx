@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { StudioApiClient } from '../../api/client';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
+import { chooseOption } from '../../test/selectMenu';
 import { MediaManagerView } from './MediaManagerView';
 
 const SAMPLE_ASSETS: ManagedMediaAsset[] = [
@@ -13,6 +14,9 @@ const SAMPLE_ASSETS: ManagedMediaAsset[] = [
     cached_locally: true,
     local_bytes: 136_010,
     cloudinary_bytes: 9_816_517,
+    width: 3000,
+    height: 4000,
+    uploaded_at: '2026-12-01T10:00:00Z',
     cloudinary_url:
       'https://res.cloudinary.com/demo/image/upload/profile-photo-default.jpg',
   },
@@ -38,7 +42,7 @@ const SAMPLE_ASSETS: ManagedMediaAsset[] = [
 ];
 
 describe('MediaManagerView', () => {
-  it('displays managed assets, uploads dual profile photo & signature, copies URLs, and syncs Cloudinary', async () => {
+  it('displays managed assets, uploads dual profile photo & signature, and syncs from the cloud', async () => {
     const user = userEvent.setup();
     const api = new StudioApiClient('http://127.0.0.1:8000');
     vi.spyOn(api, 'fetchMediaAssets').mockResolvedValue({
@@ -76,25 +80,14 @@ describe('MediaManagerView', () => {
     );
 
     await screen.findByText('Profile Photo (High-Res)');
-    expect(screen.getByText('Not cached locally')).toBeInTheDocument();
+    expect(screen.getByText('No preview yet')).toBeInTheDocument();
     // The subtitle explains the feature without storage folders or EXIF jargon.
     expect(screen.getByText(/Your profile photo and handwritten signature/i)).toBeInTheDocument();
     expect(screen.queryByText(/portfolio\/images\/profile|EXIF/)).not.toBeInTheDocument();
-    // Cloud originals and optimized local caches are reported separately in SI units.
-    const photoSize = screen.getByTestId('media-size-ProfilePhoto.jpg');
-    expect(photoSize).toHaveTextContent(
-      'ProfilePhoto.jpg • Cloud 9.82 MB • Local cache 136.0 kB',
-    );
-    expect(photoSize).toHaveAttribute(
-      'title',
-      'Cloud: 9,816,517 bytes • Local cache: 136,010 bytes',
-    );
-    expect(screen.getByTestId('media-size-ProfilePhoto_light.jpg')).toHaveTextContent(
-      'ProfilePhoto_light.jpg • 34.0 kB',
-    );
-    expect(screen.getByTestId('media-size-Signature.pdf')).toHaveTextContent(
-      'Signature.pdf • Cloud 10.4 kB • Not cached',
-    );
+    // Only the cloud size is shown, never the local cache.
+    expect(screen.getByText('9.82 MB')).toHaveAttribute('title', '9,816,517 bytes');
+    expect(screen.getByText('3000 × 4000 px • Uploaded Dec 1, 2026')).toBeInTheDocument();
+    expect(screen.queryByText(/136\.0 kB|34\.0 kB|cache/i)).not.toBeInTheDocument();
 
     // Upload profile photo
     const photoInput = screen.getByLabelText(/Upload profile photo file/i);
@@ -114,32 +107,99 @@ describe('MediaManagerView', () => {
     });
     fireEvent.change(sigInput, { target: { files: [sigFile] } });
 
-    await screen.findByText(/Saved Signature\.pdf/i);
+    await screen.findByText(/Saved signature/i);
     expect(sigSpy).toHaveBeenCalledTimes(1);
 
-    // Sync from Cloudinary
+    // Sync from the cloud
     await user.click(
-      screen.getByRole('button', { name: /Sync from Cloudinary/i }),
+      screen.getByRole('button', { name: /Sync from Cloud/i }),
     );
-    await screen.findByText(/Synced 2 asset\(s\) from Cloudinary/i);
+    await screen.findByText(/Downloaded 2 media files from the cloud/i);
     expect(syncSpy).toHaveBeenCalledTimes(1);
+  });
 
-    // Copy Cloudinary URL
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
+  it('enlarges a picture in the app and links out only through its Open button', async () => {
+    const user = userEvent.setup();
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    vi.spyOn(api, 'fetchMediaAssets').mockResolvedValue({
+      cloudinary_configured: true,
+      assets: [
+        ...SAMPLE_ASSETS.slice(0, 2),
+        { ...SAMPLE_ASSETS[2], cached_locally: true },
+        {
+          ...SAMPLE_ASSETS[0],
+          local_filename: 'Banner.png',
+          cloudinary_name: 'banner',
+          asset_format: 'png',
+          cached_locally: false,
+          uploaded_at: 'unknown',
+          cloudinary_url: 'https://res.cloudinary.com/demo/image/upload/banner.png',
+        },
+        { ...SAMPLE_ASSETS[1], local_filename: 'New.png', cloudinary_name: 'new', cloudinary_url: '' },
+      ],
     });
+    render(<MediaManagerView api={api} />);
+
     await user.click(
-      screen.getByRole('button', {
-        name: /Copy Profile Photo \(High-Res\) URL/i,
-      }),
+      await screen.findByRole('button', { name: 'Enlarge Profile Photo (High-Res)' }),
     );
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(
-        'https://res.cloudinary.com/demo/image/upload/profile-photo-default.jpg',
-      );
+    const dialog = screen.getByRole('dialog', { name: 'Profile Photo (High-Res)' });
+    expect(within(dialog).getByAltText('Profile Photo (High-Res)')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/api/media/local/ProfilePhoto.jpg'),
+    );
+    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('link', { name: 'Open Image: Profile Photo (High-Res)' }),
+    ).toHaveAttribute('href', SAMPLE_ASSETS[0].cloudinary_url);
+    expect(screen.getByRole('link', { name: 'Open PDF: Handwritten Signature' })).toHaveAttribute(
+      'href',
+      SAMPLE_ASSETS[2].cloudinary_url,
+    );
+    expect(screen.queryByRole('button', { name: /Copy/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Not in the cloud')).toBeInTheDocument();
+    // Before the first sync, the cloud image is the preview.
+    expect(
+      screen.getByRole('button', { name: 'Enlarge banner' }).querySelector('img'),
+    ).toHaveAttribute('src', 'https://res.cloudinary.com/demo/image/upload/banner.png');
+  });
+
+  it('searches, filters and sorts the media files', async () => {
+    const user = userEvent.setup();
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    vi.spyOn(api, 'fetchMediaAssets').mockResolvedValue({
+      cloudinary_configured: false,
+      assets: SAMPLE_ASSETS,
     });
+    render(<MediaManagerView api={api} />);
+    const names = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+    await screen.findByText('Showing 3 of 3 media files');
+    expect(names()[0]).toBe('Handwritten Signature');
+    for (const [sort, first] of [
+      ['Cloud size', 'Profile Photo (High-Res)'],
+      ['Resolution', 'Profile Photo (High-Res)'],
+      ['Last uploaded', 'Profile Photo (High-Res)'],
+      ['Name', 'Handwritten Signature'],
+    ]) {
+      chooseOption(screen.getByLabelText('Sort by'), sort);
+      expect(names()[0]).toBe(first);
+    }
+
+    chooseOption(screen.getByLabelText('Type'), 'Photo');
+    expect(screen.getByText('Showing 2 of 3 media files')).toBeInTheDocument();
+    chooseOption(screen.getByLabelText('Cloud copy'), 'Not in the cloud');
+    expect(names()).toEqual(['Profile Photo (Light / ATS)']);
+    await user.type(screen.getByLabelText('Search'), 'cover');
+    expect(screen.getByText('No media files match the current filters.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(names()).toHaveLength(3);
+    chooseOption(screen.getByLabelText('Used in'), 'Cover letters');
+    chooseOption(screen.getByLabelText('Format'), 'PDF');
+    expect(names()).toEqual(['Handwritten Signature']);
   });
 
   it('surfaces fetch and upload errors cleanly', async () => {

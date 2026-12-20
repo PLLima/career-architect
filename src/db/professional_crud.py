@@ -23,8 +23,10 @@ from src.api.profile_schemas import (
     validate_section_item_payload,
 )
 from src.db.archive_preview import (
+    THUMBNAIL_DPI,
     build_archived_pdf_filename,
-    render_archived_preview_png,
+    count_archived_pages,
+    render_archived_page_png,
     resolve_archived_pdf_bytes,
 )
 from src.db.client import DatabaseClient, build_professional_id_match
@@ -522,7 +524,7 @@ class ProfessionalRepository:
             )
         return existing
 
-    def get_archived_document_preview_png(
+    def count_archived_document_pages(
         self,
         collection_name: DocumentArchiveCollection,
         doc_id: str,
@@ -530,15 +532,40 @@ class ProfessionalRepository:
         professional_id: str | None = None,
         cache_dir: Path | None = None,
         output_root: Path | None = None,
-    ) -> bytes:
-        """Return cached or freshly rasterized page-1 PNG bytes for an archived PDF."""
+    ) -> int:
+        """How many pages an archived PDF has."""
         existing = self._find_archived_doc(
             collection_name, doc_id, professional_id=professional_id
         )
-        return render_archived_preview_png(
+        return count_archived_pages(
             existing,
             collection_name=collection_name,
             doc_id=doc_id,
+            cache_dir=cache_dir,
+            output_root=output_root,
+        )
+
+    def get_archived_document_page_png(  # pylint: disable=too-many-arguments
+        self,
+        collection_name: DocumentArchiveCollection,
+        doc_id: str,
+        *,
+        page_number: int = 1,
+        dpi: int = THUMBNAIL_DPI,
+        professional_id: str | None = None,
+        cache_dir: Path | None = None,
+        output_root: Path | None = None,
+    ) -> bytes:
+        """Cached or freshly rasterized PNG bytes for one page of an archived PDF."""
+        existing = self._find_archived_doc(
+            collection_name, doc_id, professional_id=professional_id
+        )
+        return render_archived_page_png(
+            existing,
+            collection_name=collection_name,
+            doc_id=doc_id,
+            page_number=page_number,
+            dpi=dpi,
             cache_dir=cache_dir,
             output_root=output_root,
         )

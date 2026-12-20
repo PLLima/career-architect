@@ -33,6 +33,10 @@ class ManagedMediaAssetSchema(BaseModel):
     local_bytes: int | None = None
     cloudinary_bytes: int | None = None
     cloudinary_url: str = ""
+    # Of the cloud original; unknown while offline or before the first upload.
+    width: int | None = None
+    height: int | None = None
+    uploaded_at: str = ""
 
 
 class MediaAssetsResponse(BaseModel):
@@ -257,7 +261,7 @@ def _register_media_write_routes(api: FastAPI, studio: Any) -> None:
         if not cloud.is_configured():
             raise HTTPException(
                 status_code=400,
-                detail="Cloudinary is not configured in .env; cannot sync assets.",
+                detail="Cloud storage is not set up, so there is nothing to sync.",
             )
         synced = cloud.sync_latex_assets(_assets_dir_for(studio), force=True)
         return MediaSyncResponse(

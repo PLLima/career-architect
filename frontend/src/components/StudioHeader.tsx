@@ -67,7 +67,7 @@ function getActiveHealthIssues(
         id: 'gemini',
         name: 'Gemini API',
         status: 'error',
-        detail: 'GEMINI_API_KEY is not configured in .env.',
+        detail: 'Cloud Mode is not set up: the API key is missing.',
         required: true,
       });
     }
@@ -196,7 +196,7 @@ export function StudioHeader({
     providerDisabled || (health !== null && !geminiConfigured);
   const cloudTitle =
     health !== null && !geminiConfigured
-      ? 'Configure Cloud API credentials in .env to enable Cloud mode'
+      ? 'Cloud Mode is not set up yet. The README explains how.'
       : `Cloud AI mode (${health?.gemini_model ?? 'default cloud model'}) with local PII Shield and web grounding`;
   const localModelSummary =
     health?.ollama_coder_model &&

@@ -153,7 +153,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         with patch.object(Config, "GEMINI_FREE_API_KEY", ""):
             with self.assertRaises(ValueError) as ctx:
                 GeminiAgent(tier="free")
-            self.assertIn("GEMINI_FREE_API_KEY", str(ctx.exception))
+            self.assertIn("Free Tier is not set up", str(ctx.exception))
 
         with (
             patch.object(Config, "GEMINI_FREE_API_KEY", "free-project-key"),
@@ -720,7 +720,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
                 huge_prompt, "qwen3.5:4b", think=False, images=[b"img-bytes"]
             )
         self.assertEqual(out, "Extracted")
-        self.assertTrue(any("approaches OLLAMA_NUM_CTX" in msg for msg in logs.output))
+        self.assertTrue(any("approaches the context window" in msg for msg in logs.output))
         self.assertEqual(
             mock_client.generate.call_args.kwargs["images"], [b"img-bytes"]
         )

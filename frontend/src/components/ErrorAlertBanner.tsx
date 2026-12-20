@@ -154,7 +154,7 @@ export function ErrorAlertBanner({
                   }}
                   title={
                     geminiFreeModel
-                      ? `Retry this request once using your GEMINI_FREE_API_KEY (${geminiFreeModel})`
+                      ? `Retry this request once using your Gemini Free Tier key (${geminiFreeModel})`
                       : 'Retry this request once using your configured Gemini Free Tier key'
                   }
                   className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-amber-600/40 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"

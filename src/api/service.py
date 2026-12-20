@@ -979,7 +979,7 @@ class DocumentStudioService:
     def trigger_portfolio_deploy(self) -> tuple[bool, str]:
         """Trigger a PLL-Portfolio rebuild via GitHub Actions when configured."""
         if not self._integrations.github_deploy.is_configured():
-            return (False, "GitHub auto-deploy is not configured in .env.")
+            return (False, "Website updates are not set up. Follow the setup steps in the README.")
         triggered = bool(self._integrations.github_deploy.trigger_portfolio_deploy())
         return (triggered, "Triggered PLL-Portfolio rebuild workflow on GitHub Actions.")
 

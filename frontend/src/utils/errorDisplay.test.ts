@@ -30,7 +30,7 @@ describe('errorDisplay parser', () => {
     expect(quota.suggestLocalFallback).toBe(true);
 
     const ollama = parseStudioError(
-      "RuntimeError: Ollama model 'qwen3.5:4b' returned empty output. Shorten the prompt or increase OLLAMA_NUM_CTX (currently 4096).",
+      "RuntimeError: Ollama model 'qwen3.5:4b' returned empty output. Shorten the prompt or increase the model's context window (currently 4096).",
     );
     expect(ollama.category).toBe('local_model');
     expect(ollama.title).toBe('Local Model Error');
@@ -100,7 +100,7 @@ describe('errorDisplay parser', () => {
     );
     expect(freeAuth.category).toBe('auth');
     expect(freeAuth.title).toBe('Gemini Free Tier Authentication Failed');
-    expect(freeAuth.summary).toContain('GEMINI_FREE_API_KEY');
+    expect(freeAuth.summary).toContain('Free Tier API key');
 
     const quotaWithFreeRetry = parseStudioError('429 rate limit exceeded', {
       failedGeminiTier: 'paid',

@@ -1,7 +1,7 @@
 /** Which GitHub account the profile sync uses and whether it can publish. */
 export interface GitHubStatusResponse {
   username: string;
-  /** `settings`: GITHUB_USERNAME in .env; `profile`: the profile's GitHub link. */
+  /** `settings`: chosen at setup; `profile`: the profile's GitHub link. */
   username_source: 'settings' | 'profile' | '';
   can_publish: boolean;
 }

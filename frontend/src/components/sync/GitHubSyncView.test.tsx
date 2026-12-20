@@ -85,7 +85,7 @@ describe('GitHubSyncView', () => {
         'Only the Career Architect section of your README changes; the rest is kept.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Account: ada \(from your profile’s GitHub link\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Account: ada/)).toBeInTheDocument();
     expect(readmeBox().value.startsWith(`Intro\n${README_MARKER_START}\n# Ada Lovelace`)).toBe(true);
     expect(readmeBox().value.endsWith(`${README_MARKER_END}\nOutro\n`)).toBe(true);
 
@@ -248,7 +248,7 @@ describe('GitHubSyncView', () => {
       }),
     );
     expect(
-      await screen.findByText(/Account: grace \(from GITHUB_USERNAME\) · Publishing needs GITHUB_PROFILE_TOKEN/),
+      await screen.findByText(/Account: grace · Your account is not connected for publishing/),
     ).toBeInTheDocument();
     await screen.findByText(/Only the Career Architect section/);
     expect(screen.getByRole('button', { name: 'Publish to GitHub' })).toBeDisabled();

@@ -155,7 +155,7 @@ def register_github_routes(
                 status_code=409,
                 detail=(
                     "No GitHub account is set. Add your GitHub link in Profile Core "
-                    "(e.g. https://github.com/<username>) or set GITHUB_USERNAME in .env."
+                    "(e.g. https://github.com/<username>)."
                 ),
             )
         return username

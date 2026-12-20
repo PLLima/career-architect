@@ -415,8 +415,7 @@ class CloudinaryClient:
     def _require_credentials(self) -> CloudinaryCredentials:
         if self.credentials is None:
             raise RuntimeError(
-                "Cloudinary is not configured. Set CLOUDINARY_URL or "
-                "CLOUDINARY_CLOUD_NAME/CLOUDINARY_API_KEY/CLOUDINARY_API_SECRET."
+                "Cloudinary is not set up. Follow the setup steps in the README."
             )
         return self.credentials
 

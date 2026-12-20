@@ -38,7 +38,7 @@ const primaryButton =
   'inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50';
 
 const TOKEN_HINT =
-  'Publishing needs GITHUB_PROFILE_TOKEN in .env. You can still copy the Markdown.';
+  'Your account is not connected for publishing (the README explains how). You can still copy the Markdown.';
 
 /**
  * Exports the Career Database to GitHub: a profile README generated from it
@@ -180,12 +180,8 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
         {status && (
           <p className="mt-2 cursor-text select-text text-[11px] text-text-secondary">
             {status.username
-              ? `Account: ${status.username} (from ${
-                  status.username_source === 'settings'
-                    ? 'GITHUB_USERNAME'
-                    : 'your profile’s GitHub link'
-                })`
-              : 'No GitHub account is set. Add your GitHub link in Profile Core or set GITHUB_USERNAME in .env.'}
+              ? `Account: ${status.username}`
+              : 'No GitHub account is set. Add your GitHub link in Profile Core.'}
             {status.username && !canPublish ? ` · ${TOKEN_HINT}` : ''}
           </p>
         )}

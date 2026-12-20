@@ -141,7 +141,7 @@ class OllamaAgent(BaseAgent):
             estimated_tokens = len(prompt) // 3
             if estimated_tokens >= int(Config.OLLAMA_NUM_CTX * 0.85):
                 logger.warning(
-                    "Estimated prompt size (~%d tokens) approaches OLLAMA_NUM_CTX=%d "
+                    "Estimated prompt size (~%d tokens) approaches the context window (%d) "
                     "for local model '%s'; output may be constrained.",
                     estimated_tokens,
                     Config.OLLAMA_NUM_CTX,
@@ -191,7 +191,7 @@ class OllamaAgent(BaseAgent):
             if not cleaned:
                 raise RuntimeError(
                     f"Ollama model '{model_name}' returned empty output. "
-                    f"Shorten the prompt or increase OLLAMA_NUM_CTX "
+                    f"Shorten the prompt or increase the model's context window "
                     f"(currently {Config.OLLAMA_NUM_CTX})."
                 )
             return cleaned
@@ -224,13 +224,12 @@ class GeminiAgent(BaseAgent):
         if not resolved_key:
             if self.tier == "free":
                 raise ValueError(
-                    "GEMINI_FREE_API_KEY is not configured. Set GEMINI_FREE_API_KEY "
-                    "in .env from an unbilled Google AI Studio project, or switch to "
-                    "Local Mode."
+                    "The Gemini Free Tier is not set up. Follow the setup steps in the "
+                    "README, or switch to Local Mode."
                 )
             raise ValueError(
-                "GEMINI_API_KEY is not configured. Set GEMINI_API_KEY in .env "
-                "or switch provider to 'ollama'."
+                "Cloud Mode is not set up: the Gemini API key is missing. Follow the "
+                "setup steps in the README, or switch to Local Mode."
             )
         self.client = genai.Client(api_key=resolved_key)
 

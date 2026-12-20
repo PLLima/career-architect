@@ -147,7 +147,7 @@ export function parseStudioError(
         'Your Google Cloud project is temporarily paused to stay within its monthly spending cap.',
       hint: freeRetryEligible
         ? 'Retry this request with your configured Gemini Free Tier key first, raise your Google Cloud spend cap, or switch to Local Mode.'
-        : 'Configure GEMINI_FREE_API_KEY in .env for an opt-in Free Tier retry, raise your spend cap in Google Cloud Billing, or switch to Local Mode.',
+        : 'Raise your spend cap in Google Cloud Billing, switch to Local Mode, or set up the optional Free Tier retry (see the README).',
       privacyNote: freeRetryEligible ? FREE_TIER_PRIVACY_NOTE : null,
       billingUrl: 'https://console.cloud.google.com/billing',
       billingLabel: 'Manage Spend Cap',
@@ -168,7 +168,7 @@ export function parseStudioError(
         'The Cloud AI provider temporarily rate-limited this request due to quota limits.',
       hint: freeRetryEligible
         ? 'Retry this request with your Gemini Free Tier key first, wait a moment, or check your API usage.'
-        : 'Wait a moment before retrying, set GEMINI_FREE_API_KEY in .env for a Free Tier retry, or switch to Local Mode.',
+        : 'Wait a moment before retrying, switch to Local Mode, or set up the optional Free Tier retry (see the README).',
       privacyNote: freeRetryEligible ? FREE_TIER_PRIVACY_NOTE : null,
       billingUrl: 'https://aistudio.google.com/spend',
       billingLabel: 'Check API Usage',
@@ -196,11 +196,11 @@ export function parseStudioError(
       summary:
         inner ??
         (failedFreeTier
-          ? 'The configured GEMINI_FREE_API_KEY was rejected or lacks permission for the free-tier model.'
+          ? 'The Free Tier API key was rejected or lacks permission for the free-tier model.'
           : 'The configured Cloud API key was rejected or lacks permission for this model.'),
       hint: failedFreeTier
-        ? 'Verify GEMINI_FREE_API_KEY in .env or switch to Local Mode to continue offline.'
-        : 'Verify GEMINI_API_KEY in .env or switch to Local Mode.',
+        ? 'Check your Free Tier API key, or switch to Local Mode to continue offline.'
+        : 'Check your Cloud API key, or switch to Local Mode.',
       privacyNote: null,
       billingUrl: 'https://aistudio.google.com/apikey',
       billingLabel: 'API Keys',

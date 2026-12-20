@@ -48,7 +48,7 @@ def _probe_mongodb(live_probe: bool, timeout_ms: int = 2500) -> ComponentProbeRe
             detail=(
                 f"Configured for database '{Config.DB_NAME}' (live ping not requested)."
                 if configured
-                else "MONGODB_URI is not configured in .env."
+                else "The database connection is not set up."
             ),
             required=True,
         )
@@ -87,7 +87,7 @@ def _probe_gemini(live_probe: bool) -> ComponentProbeResult:
             component_id="gemini",
             name="Gemini API",
             status="unconfigured",
-            detail="GEMINI_API_KEY is not set in .env.",
+            detail="Not set up (Cloud Mode needs it).",
             required=False,
         )
     if not live_probe:
@@ -131,7 +131,7 @@ def _probe_gemini(live_probe: bool) -> ComponentProbeResult:
         detail=(
             f"Gemini API check failed for {Config.GEMINI_REASONER_MODEL} "
             f"({type(last_exc).__name__ if last_exc is not None else 'Error'}). "
-            "Verify GEMINI_API_KEY and network access."
+            "Verify the API key and network access."
         ),
         required=False,
     )
@@ -143,7 +143,7 @@ def _probe_gemini_free(live_probe: bool) -> ComponentProbeResult:
             component_id="gemini_free",
             name="Gemini Free Fallback",
             status="unconfigured",
-            detail="GEMINI_FREE_API_KEY not set (optional retry fallback).",
+            detail="Not set up (optional retry fallback).",
             required=False,
         )
     if not live_probe:
@@ -193,7 +193,7 @@ def _probe_gemini_free(live_probe: bool) -> ComponentProbeResult:
         detail=(
             f"Free Tier fallback check failed for {Config.GEMINI_FREE_REASONER_MODEL} "
             f"({type(last_exc).__name__ if last_exc is not None else 'Error'}). "
-            "Verify GEMINI_FREE_API_KEY."
+            "Verify the Free Tier API key."
         ),
         required=False,
     )

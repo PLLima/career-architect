@@ -28,11 +28,7 @@ MAX_LANGUAGES = 6
 # GitHub's limit for a repository description.
 MAX_DESCRIPTION_CHARS = 350
 PROFILE_README_PATH = "README.md"
-_TOKEN_HINT = (
-    "Set GITHUB_PROFILE_TOKEN in .env: a fine-grained token with Contents (profile "
-    "README) and Administration (descriptions) write access, or a classic token with "
-    "the public_repo scope."
-)
+_TOKEN_HINT = "The setup steps in the README explain how to connect your account."
 
 _USERNAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 _REPO_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
@@ -114,14 +110,15 @@ def _error_for(response: httpx.Response, subject: str) -> GitHubError:
         return GitHubError(f"GitHub could not find {subject}.", 404)
     if status == 403 and response.headers.get("x-ratelimit-remaining") == "0":
         return GitHubError(
-            "GitHub's API rate limit was reached. Try again later, or set "
-            "GITHUB_PROFILE_TOKEN in .env for a higher limit.",
+            "GitHub's rate limit was reached. Try again later, or connect your GitHub "
+            "account (see the setup steps in the README) for a higher limit.",
             429,
         )
     if status in (401, 403):
         return GitHubError(
             f"GitHub refused the request for {subject} (HTTP {status}). "
-            "Check GITHUB_PROFILE_TOKEN and its permissions.",
+            "Check that your GitHub access token is valid and has the permissions listed in "
+            "the README.",
             403,
         )
     return GitHubError(f"GitHub returned HTTP {status} for {subject}.", 502)
@@ -221,7 +218,7 @@ class GitHubProfileClient:
 
     def _require_token(self) -> None:
         if not self.can_publish():
-            raise GitHubError(f"Publishing to GitHub needs a token. {_TOKEN_HINT}", 409)
+            raise GitHubError(f"Your GitHub account is not connected for publishing. {_TOKEN_HINT}", 409)
 
     def get_profile_readme(self, username: str) -> tuple[str, str | None]:
         """The profile README (`<user>/<user>/README.md`) and its blob sha; ("", None) if absent."""

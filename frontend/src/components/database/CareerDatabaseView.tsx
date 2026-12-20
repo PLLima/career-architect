@@ -712,8 +712,8 @@ export function CareerDatabaseView({
               </p>
             ) : !profile ? (
               <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
-                No career profile loaded. Check the database connection settings in
-                your .env file, then click Refresh.
+                No career profile loaded. Check that your database is set up (see the
+                README) and online, then click Refresh.
               </div>
             ) : activeNav === 'core' ? (
               <ProfileCoreEditor

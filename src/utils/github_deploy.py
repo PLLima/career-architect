@@ -73,8 +73,7 @@ class GitHubDeployClient:
         """
         if not self.is_configured():
             raise RuntimeError(
-                "GitHub deploy client is not configured. Set GITHUB_DEPLOY_TOKEN, "
-                "GITHUB_PORTFOLIO_REPO, and GITHUB_PORTFOLIO_WORKFLOW in .env."
+                "Website updates are not set up. Follow the setup steps in the README."
             )
 
         endpoint = (

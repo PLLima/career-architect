@@ -148,6 +148,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Intake Entry Limit** | Choosing more than 4 target sections drafted only the first 4 | *pending* | `test_intake_changes.py` |
 | **Saved Banner** | The dismiss X wrapped below long text; it stays at the top right corner | *pending* | `MultimodalIntakeView.test.tsx` |
 | **Commit All** | Several drafted entries, deletions included, had to be saved one by one; **Commit All to Database** saves them in order and stops at questions or errors | *pending* | `MultimodalIntakeView.test.tsx` |
+| **Plain Setup Messages** | GitHub, Cloud Mode, Free Tier, database, Cloudinary and website-update messages named `.env` and its keys. They now say what is not set up and point to the README, where the setup steps are. | *pending* | `test_user_facing_texts.py` (scans every backend sentence and every interface line), `errorDisplay.test.ts`, `GitHubSyncView.test.tsx` |
 
 ---
 

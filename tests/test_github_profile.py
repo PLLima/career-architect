@@ -152,7 +152,7 @@ class GitHubProfileClientTest(unittest.TestCase):
         cases = [
             (httpx.Response(404), 404, "could not find the user 'ada'"),
             (httpx.Response(403, headers={"x-ratelimit-remaining": "0"}), 429, "rate limit"),
-            (httpx.Response(401), 403, "GITHUB_PROFILE_TOKEN"),
+            (httpx.Response(401), 403, "access token is valid"),
             (httpx.Response(500), 502, "HTTP 500"),
         ]
         for response, status, text in cases:
@@ -263,7 +263,7 @@ class GitHubWritesTest(unittest.TestCase):
             with self.assertRaises(GitHubError) as ctx:
                 call()
             self.assertEqual(ctx.exception.status_code, 409)
-            self.assertIn("GITHUB_PROFILE_TOKEN", str(ctx.exception))
+            self.assertIn("not connected for publishing", str(ctx.exception))
         self.assertEqual(seen, [])
 
     def test_publish_updates_an_existing_readme_with_its_sha(self) -> None:
@@ -418,7 +418,7 @@ class GitHubRoutesTest(unittest.TestCase):
         client, _ = _api(lambda request: httpx.Response(200), github_link="")
         response = client.get("/api/github/repos")
         self.assertEqual(response.status_code, 409)
-        self.assertIn("GITHUB_USERNAME", response.json()["detail"])
+        self.assertIn("Add your GitHub link", response.json()["detail"])
 
     def test_repository_errors_keep_their_status(self) -> None:
         """Repository errors keep their status."""

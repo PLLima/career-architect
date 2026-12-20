@@ -14,7 +14,6 @@ import {
   localized,
   richToMarkdown,
   richToPlain,
-  truncateText,
   yearRange,
 } from './profileExport';
 import { type BadgeGroup, type TechBadge, contactBadgeUrl, techBadges } from './techBadges';
@@ -55,9 +54,6 @@ export const README_STYLE = {
 /** Marks the generated part, so republishing keeps whatever else the README holds. */
 export const README_MARKER_START = '<!-- career-architect:start -->';
 export const README_MARKER_END = '<!-- career-architect:end -->';
-
-/** GitHub's limit for a repository description. */
-export const GITHUB_DESCRIPTION_MAX = 350;
 
 interface ReadmeTexts {
   greeting: (name: string) => string;
@@ -521,9 +517,4 @@ export function mergeProfileReadme(
     content: `${current.slice(0, start)}${block}${tail}`,
     mode: 'replace-block',
   };
-}
-
-/** A project's brief description as a plain GitHub repository description. */
-export function repositoryDescription(brief: string): string {
-  return truncateText(richToPlain(brief).replace(/\s+/g, ' ').trim(), GITHUB_DESCRIPTION_MAX);
 }

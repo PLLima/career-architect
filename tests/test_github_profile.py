@@ -16,7 +16,7 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 
 from src.api.app import create_app
-from src.api.github_routes import link_projects
+from src.api.github_common import link_projects
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.github_profile import (
@@ -25,10 +25,12 @@ from src.utils.github_profile import (
     GitHubError,
     GitHubProfileClient,
     GitHubRepository,
+    RepositoryChanges,
     format_repository_brief,
     github_username_from_link,
     validate_repository_path,
 )
+from src.utils.repository_suggestions import RepositorySuggestion
 from tests.fake_mongo import FakeDB
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -258,7 +260,7 @@ class GitHubWritesTest(unittest.TestCase):
         client = _client(_router({}, seen))
         for call in (
             lambda: client.publish_profile_readme("ada", "# Hi", "msg"),
-            lambda: client.update_repository_description("ada", "x", "New"),
+            lambda: client.update_repository("ada", "x", RepositoryChanges(description="New")),
         ):
             with self.assertRaises(GitHubError) as ctx:
                 call()
@@ -318,21 +320,63 @@ class GitHubWritesTest(unittest.TestCase):
             _client(handler, token="t").publish_profile_readme("ada", "# Hi", "m")
         self.assertEqual(ctx.exception.status_code, 403)
 
-    def test_update_repository_description(self) -> None:
-        """The description is patched and the updated repository returned."""
+    def test_update_repository_sends_only_the_chosen_changes(self) -> None:
+        """Topics go first with the current name, then the other chosen details."""
         seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return httpx.Response(200, json=_repo("y", description="New"))
+
+        client = _client(handler, token="t")
+        changes = RepositoryChanges(name="y", description="New", topics=["cli"])
+        self.assertEqual(client.update_repository("ada", "x", changes).name, "y")
+        self.assertEqual(
+            [(r.method, r.url.path, json.loads(r.content)) for r in seen],
+            [
+                ("PUT", "/repos/ada/x/topics", {"names": ["cli"]}),
+                ("PATCH", "/repos/ada/x", {"name": "y", "description": "New"}),
+            ],
+        )
+        seen.clear()
+        client.update_repository("ada", "x", RepositoryChanges(topics=[]))
+        self.assertEqual([r.method for r in seen], ["PUT", "GET"])
+        with self.assertRaises(GitHubError) as ctx:
+            client.update_repository("ada", "x", RepositoryChanges())
+        self.assertEqual(ctx.exception.status_code, 400)
+
+    def test_update_repository_says_what_was_applied_before_a_failure(self) -> None:
+        """A refused rename after the topics changed is reported as such."""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200 if request.method == "PUT" else 422, json={})
+
+        client = _client(handler, token="t")
+        with self.assertRaises(GitHubError) as ctx:
+            client.update_repository("ada", "x", RepositoryChanges(name="y", topics=["cli"]))
+        self.assertEqual(ctx.exception.status_code, 422)
+        self.assertIn("The topics were updated", str(ctx.exception))
+        self.assertIn("another of your repositories", str(ctx.exception))
+        with self.assertRaises(GitHubError) as ctx:
+            client.update_repository("ada", "x", RepositoryChanges(name="y"))
+        self.assertNotIn("topics were updated", str(ctx.exception))
+
+    def test_repository_sections_report_releases_and_deployments(self) -> None:
+        """Sections exist when GitHub lists anything for them."""
         client = _client(
             _router(
-                {"/repos/ada/x": httpx.Response(200, json=_repo("x", description="New"))}, seen
-            ),
-            token="t",
+                {
+                    "/repos/ada/x/releases": httpx.Response(200, json=[{"id": 1}]),
+                    "/repos/ada/x/deployments": httpx.Response(200, json=[]),
+                },
+                [],
+            )
         )
-        self.assertEqual(client.update_repository_description("ada", "x", "New").description, "New")
-        self.assertEqual(seen[0].method, "PATCH")
-        self.assertEqual(json.loads(seen[0].content), {"description": "New"})
-        with self.assertRaises(GitHubError) as ctx:
-            client.update_repository_description("ada", "x", "d" * (MAX_DESCRIPTION_CHARS + 1))
-        self.assertEqual(ctx.exception.status_code, 400)
+        sections = client.repository_sections("ada", "x")
+        self.assertEqual((sections.releases, sections.deployments), (True, False))
+        self.assertFalse(
+            _client(lambda request: httpx.Response(404)).repository_sections("ada", "x").releases
+        )
 
 
 def _api(
@@ -463,8 +507,8 @@ class GitHubRoutesTest(unittest.TestCase):
             client.put("/api/github/profile-readme", json={"content": "# New"}).status_code, 409
         )
 
-    def test_description_route_only_updates_own_repositories(self) -> None:
-        """Descriptions of other accounts' repositories are refused."""
+    def test_update_route_only_updates_own_repositories(self) -> None:
+        """Repositories of other accounts are refused, as are invalid values."""
         client, _ = _api(
             _router(
                 {"/repos/ada/career-architect": httpx.Response(200, json=_repo(description="New"))},
@@ -473,21 +517,102 @@ class GitHubRoutesTest(unittest.TestCase):
             token="t",
         )
         body = client.patch(
-            "/api/github/repos/Ada/career-architect", json={"description": "New"}
+            "/api/github/repos/Ada/career-architect", json={"description": " New \n"}
         ).json()
-        self.assertEqual((body["description"], body["project_label"]), ("New", "Career Architect"))
+        self.assertEqual(body["repository"]["description"], "New")
+        self.assertEqual(body["repository"]["project_label"], "Career Architect")
+        self.assertFalse(body["project_relinked"])
         refused = client.patch("/api/github/repos/grace/x", json={"description": "New"})
         self.assertEqual(refused.status_code, 403)
-        too_long = client.patch(
-            "/api/github/repos/ada/x", json={"description": "d" * (MAX_DESCRIPTION_CHARS + 1)}
-        )
-        self.assertEqual(too_long.status_code, 422)
+        for invalid in (
+            {"description": "d" * (MAX_DESCRIPTION_CHARS + 1)},
+            {"name": "two words"},
+            {"homepage": "javascript:alert(1)"},
+            {"topics": ["Not Valid"]},
+        ):
+            with self.subTest(invalid=invalid):
+                response = client.patch("/api/github/repos/ada/x", json=invalid)
+                self.assertEqual(response.status_code, 422)
 
-    def test_description_route_reports_github_errors(self) -> None:
-        """A failed description update keeps GitHub's status."""
+    def test_update_route_reports_github_errors(self) -> None:
+        """A failed update keeps GitHub's status."""
         client, _ = _api(lambda request: httpx.Response(404), token="t")
-        response = client.patch("/api/github/repos/ada/x", json={"description": "New"})
+        response = client.patch("/api/github/repos/ada/x", json={"homepage": " https://x.dev "})
         self.assertEqual(response.status_code, 404)
+
+    def test_a_rename_relinks_the_project(self) -> None:
+        """The stored project follows the repository to its new address."""
+        client, fake_db = _api(
+            lambda request: httpx.Response(200, json=_repo("career-studio")), token="t"
+        )
+        projects = fake_db.professionals.docs[0]["projects"]
+        projects[0].update({"timeline": {"startDate": "2025-01", "endDate": None}})
+        body = client.patch(
+            "/api/github/repos/ada/career-architect", json={"name": "career-studio"}
+        ).json()
+        self.assertTrue(body["project_relinked"])
+        self.assertEqual(body["repository"]["project_label"], "Career Architect")
+        self.assertEqual(
+            fake_db.professionals.docs[0]["projects"][0]["url"],
+            "https://github.com/ada/career-studio",
+        )
+
+    def test_a_rename_survives_a_project_that_cannot_be_saved(self) -> None:
+        """An invalid stored project keeps its old link, which GitHub redirects."""
+        client, fake_db = _api(
+            lambda request: httpx.Response(200, json=_repo("career-studio")), token="t"
+        )
+        fake_db.professionals.docs[0]["projects"][0]["timeline"] = "broken"
+        response = client.patch(
+            "/api/github/repos/ada/career-architect", json={"name": "career-studio"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["project_relinked"])
+
+    def test_repositories_the_app_depends_on_keep_their_name(self) -> None:
+        """The profile repository and the website's repository cannot be renamed."""
+        seen: list[httpx.Request] = []
+        client, _ = _api(_router({}, seen), token="t")
+        with patch("src.api.github_repository_routes.Config.GITHUB_PORTFOLIO_REPO", "ada/site"):
+            for name in ("ada", "Site"):
+                with self.subTest(name=name):
+                    response = client.patch(
+                        f"/api/github/repos/ada/{name}", json={"name": "renamed"}
+                    )
+                    self.assertEqual(response.status_code, 409)
+        self.assertEqual(seen, [])
+
+    def test_suggestions_route(self) -> None:
+        """Suggestions come from the repository and its linked project."""
+        handler = _router(
+            {
+                "/repos/ada/career-architect": httpx.Response(200, json=_repo()),
+                "/repos/ada/career-architect/releases": httpx.Response(200, json=[{"id": 1}]),
+            },
+            [],
+        )
+        client, _ = _api(handler)
+        target = "src.api.github_repository_routes.suggest_repository_details"
+        suggestion = RepositorySuggestion(description="A career platform.", topics=["resume"])
+        with patch(target, return_value=(suggestion, "some-model")) as suggest:
+            body = client.post(
+                "/api/github/repos/ada/career-architect/suggestions", json={"provider": "ollama"}
+            ).json()
+        self.assertEqual(body["description"], "A career platform.")
+        self.assertEqual(body["topics"], ["resume"])
+        self.assertTrue(body["has_releases"])
+        self.assertFalse(body["has_deployments"])
+        self.assertEqual(body["model_used"], "some-model")
+        self.assertEqual(suggest.call_args.kwargs["project"]["name"], {"en": "Career Architect"})
+        self.assertEqual(suggest.call_args.kwargs["provider"], "ollama")
+
+        with patch(target, side_effect=ValueError("The model returned an empty answer.")):
+            failed = client.post("/api/github/repos/ada/career-architect/suggestions", json={})
+        self.assertEqual(failed.status_code, 502)
+        missing = client.post("/api/github/repos/ada/gone/suggestions", json={})
+        self.assertEqual(missing.status_code, 404)
+        other = client.post("/api/github/repos/grace/x/suggestions", json={})
+        self.assertEqual(other.status_code, 403)
 
     def test_link_projects_ignores_projects_without_links(self) -> None:
         """Link projects ignores projects without links."""

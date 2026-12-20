@@ -48,3 +48,31 @@ export interface PublishProfileReadmeResponse {
   html_url: string;
   created: boolean;
 }
+
+/** New values for a repository's public details; those left out stay as they are. */
+export interface RepositoryPatch {
+  name?: string;
+  description?: string;
+  homepage?: string;
+  topics?: string[];
+}
+
+export interface UpdateRepositoryResponse {
+  repository: GitHubRepository;
+  /** The linked project now points at the repository's new address. */
+  project_relinked: boolean;
+}
+
+/** Proposed details of one repository; empty values need no change. */
+export interface RepositorySuggestion {
+  name: string;
+  description: string;
+  homepage: string;
+  topics: string[];
+  /** Why each proposal is better, by field. */
+  reasons: Partial<Record<'name' | 'description' | 'homepage' | 'topics', string>>;
+  warnings: string[];
+  has_releases: boolean;
+  has_deployments: boolean;
+  model_used: string;
+}

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ProfessionalProfile } from '../api/profileTypes';
 import { EXPORT_PROFILE } from '../test/exportProfile';
 import {
-  GITHUB_DESCRIPTION_MAX,
   README_MARKER_END,
   README_MARKER_START,
   README_SECTIONS,
@@ -10,7 +9,6 @@ import {
   buildProfileReadme,
   defaultReadmeProjectIds,
   mergeProfileReadme,
-  repositoryDescription,
 } from './githubReadme';
 
 
@@ -251,14 +249,5 @@ describe('mergeProfileReadme', () => {
       content: `Intro\n${block}Outro\n`,
       mode: 'replace-block',
     });
-  });
-});
-
-describe('repositoryDescription', () => {
-  it('is plain, single-line and within GitHub’s limit', () => {
-    expect(repositoryDescription('Computes *Bernoulli*\nnumbers.')).toBe('Computes Bernoulli numbers.');
-    const long = repositoryDescription('word '.repeat(100));
-    expect(long.length).toBeLessThanOrEqual(GITHUB_DESCRIPTION_MAX);
-    expect(long.endsWith('…')).toBe(true);
   });
 });

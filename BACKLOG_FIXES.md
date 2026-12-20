@@ -14,15 +14,14 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ### ⏳ Manual Follow-Up — Second QA Round Features on Real Data
 - **Career Intake:** several target sections at once and auto-detect splitting one record (an award-winning project → project + achievement); notes asking to update or delete a stored entry; the **Tagline & About** target.
-- **GitHub:** **Import from GitHub** with a real account (forks, archived repositories, long READMEs); publish the profile README with `GITHUB_PROFILE_TOKEN` (first publish replacing a README without markers, then a republish keeping text outside them); update one repository description.
+- **GitHub:** **Import from GitHub** with a real account (forks, archived repositories, long READMEs); publish the profile README with `GITHUB_PROFILE_TOKEN` (first publish replacing a README without markers, then a republish keeping text outside them); ask for suggestions on a few repositories, apply some, and rename one that a project links to.
 - **LinkedIn:** paste each block into LinkedIn and confirm the limits still match its editor; check the "Changed since last copy" flags after editing an entry.
 - **Desktop input on real WebKitGTK:** `Ctrl+V` of copied files and screenshots and drag-and-drop from the file manager (automated tests only simulate the webview events).
 
-### 📌 Decision — GitHub Repository Settings Are Suggestions Only (Planned Rework)
-- **Owner's decision (December 18, 2026):** the system must **never write a project's `briefDescription` to a repository description automatically**. Today **External Profiles → GitHub → Repository descriptions** proposes that text and applies it after a confirmation; this should be reworked.
-- **Target behavior:** a per-repository *suggestion* panel that the user reviews and applies field by field. It may suggest: a **rename**, a **description**, a **website** link, **topics**, and which sidebar sections to **include** (Releases, Deployments, Packages).
-- **Suggestion style:** general and product-level, not the career-entry wording. Reference example (this repository): "Cross-platform, privacy-first career platform & desktop studio (Tauri 2, React, FastAPI, MongoDB, LaTeX) orchestrating hybrid Cloud/Local LLMs for tailored resumes, cover letters, and future career operations."
-- **Notes for the rework:** the description, topics and homepage go through `PATCH /repos/{owner}/{repo}` and topics through `PUT .../topics`; renaming also uses `PATCH` (it changes the URL, so linked projects must be re-matched); the Releases/Deployments/Packages sidebar toggles are not exposed by the public REST API, so those may stay advice only. Keep the confirmation dialog for every write.
+### 📌 Decision — GitHub Repository Settings Are Suggestions Only (Implemented)
+- **Owner's decision (December 18, 2026):** the system must **never write a project's `briefDescription` to a repository description automatically**. Since the third QA round, **External Profiles → GitHub → Repository Details** suggests a description, topics, website and name per repository; the user picks, edits and confirms.
+- **Suggestion style:** general and product-level, not the career-entry wording (the prompt holds the owner's reference example).
+- **Limit:** neither the REST nor the GraphQL API exposes the Releases/Deployments/Packages sidebar toggles, so those stay advice with a link. Keep the confirmation dialog for every write.
 
 ### Duplicate Check Beyond Names (Known Limitation)
 - **Today:** similar entries are found by comparing name fields (similarity ≥ 0.8) and links. It works for GitHub imports, but entries drafted from CVs, certificates or reports with another title are often missed (third QA round).
@@ -150,6 +149,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Commit All** | Several drafted entries, deletions included, had to be saved one by one; **Commit All to Database** saves them in order and stops at questions or errors | *pending* | `MultimodalIntakeView.test.tsx` |
 | **Plain Setup Messages** | GitHub, Cloud Mode, Free Tier, database, Cloudinary and website-update messages named `.env` and its keys. They now say what is not set up and point to the README, where the setup steps are. | *pending* | `test_user_facing_texts.py` (scans every backend sentence and every interface line), `errorDisplay.test.ts`, `GitHubSyncView.test.tsx` |
 | **GitHub Profile README** | The generated README was a plain Markdown list, far simpler than the owner's hand-made one. It now follows that layout: centered greeting and contact badges, About Me bullets, a Technical Arsenal of brand badges, a Featured Projects table and a closing line, with a picker for the projects to feature. Brand badges are found in every language, and a double degree is mentioned only when the profile says so. | *pending* | `githubReadme.test.ts`, `techBadges.test.ts`, `GitHubSyncView.test.tsx` |
+| **Repository Details** | Repository descriptions copied the project's STAR-like career entry and covered nothing else. The renamed section suggests a product-level description, topics, website and name per repository, shown when a repository is opened and applied one by one, with search, filters, sorting and pagination. Renames relink the stored project and are refused for repositories the app depends on. | *pending* | `test_repository_suggestions.py`, `test_github_profile.py`, `repositoryDetails.test.ts`, `GitHubSyncView.test.tsx` |
 
 ---
 

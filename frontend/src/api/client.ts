@@ -1,10 +1,12 @@
 import type {
   GitHubProfileReadme,
   GitHubRepositoriesResponse,
-  GitHubRepository,
   GitHubRepositoryBrief,
   GitHubStatusResponse,
   PublishProfileReadmeResponse,
+  RepositoryPatch,
+  RepositorySuggestion,
+  UpdateRepositoryResponse,
 } from './githubTypes';
 import type {
   ArchivedDocumentsResponse,
@@ -39,10 +41,12 @@ import type {
   ExtractJdImageRequest,
   ExtractJdImageResponse,
   FixLatexRequest,
+  GeminiTier,
   GenerateLatexRequest,
   GenerateRequest,
   HealthResponse,
   LatexGenerationResponse,
+  LLMProvider,
   ResolveStrategyRequest,
   SaveDocumentRequest,
   SaveDocumentResponse,
@@ -713,7 +717,7 @@ export class StudioApiClient {
     return parseJsonResponse<GitHubProfileReadme>(response);
   }
 
-  /** Commit `content` as the GitHub profile README (needs GITHUB_PROFILE_TOKEN). */
+  /** Commit `content` as the GitHub profile README. */
   public async publishGitHubProfileReadme(
     content: string,
     signal?: AbortSignal,
@@ -727,23 +731,42 @@ export class StudioApiClient {
     return parseJsonResponse<PublishProfileReadmeResponse>(response);
   }
 
-  /** Replace a repository's description on GitHub (needs GITHUB_PROFILE_TOKEN). */
-  public async updateGitHubRepositoryDescription(
+  /** Apply the chosen changes to a repository's public details. */
+  public async updateGitHubRepository(
     owner: string,
     repo: string,
-    description: string,
+    patch: RepositoryPatch,
     signal?: AbortSignal,
-  ): Promise<GitHubRepository> {
+  ): Promise<UpdateRepositoryResponse> {
     const response = await this.performFetch(
       `/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description }),
+        body: JSON.stringify(patch),
         signal,
       },
     );
-    return parseJsonResponse<GitHubRepository>(response);
+    return parseJsonResponse<UpdateRepositoryResponse>(response);
+  }
+
+  /** Suggest a better name, description, topics and website; nothing is changed. */
+  public async suggestGitHubRepository(
+    owner: string,
+    repo: string,
+    model: { provider?: LLMProvider; gemini_tier?: GeminiTier },
+    signal?: AbortSignal,
+  ): Promise<RepositorySuggestion> {
+    const response = await this.performFetch(
+      `/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/suggestions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(model),
+        signal,
+      },
+    );
+    return parseJsonResponse<RepositorySuggestion>(response);
   }
 
   public async draftCareerIntake(

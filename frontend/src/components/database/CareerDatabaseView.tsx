@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { GeminiTier, LLMProvider } from '../../api/types';
 import type { SectionMutationOptions, StudioApiClient } from '../../api/client';
 import type {
   ArchivedDocument,
@@ -82,6 +83,9 @@ interface CareerDatabaseViewProps {
   section?: DatabaseNavKey;
   onSectionChange?: (section: DatabaseNavKey) => void;
   githubDeployConfigured: boolean;
+  /** The model that writes suggestions in External Profiles. */
+  provider?: LLMProvider;
+  geminiTier?: GeminiTier | null;
   onOpenStudio: () => void;
   onRequestBaselineRebuild?: (strategy: BaselineRebuildStrategy) => void;
   onProfileSynced?: (
@@ -103,6 +107,8 @@ export function CareerDatabaseView({
   section: openSection = 'core',
   onSectionChange,
   githubDeployConfigured,
+  provider,
+  geminiTier,
   onOpenStudio,
   onRequestBaselineRebuild,
   onProfileSynced,
@@ -736,7 +742,13 @@ export function CareerDatabaseView({
                 }}
               />
             ) : activeNav === 'github' ? (
-              <GitHubSyncView api={api} profile={profile} />
+              <GitHubSyncView
+                api={api}
+                profile={profile}
+                provider={provider}
+                geminiTier={geminiTier}
+                onProfileChanged={() => void loadProfile()}
+              />
             ) : activeNav === 'linkedin' ? (
               <LinkedInExportView profile={profile} />
             ) : activeNav === 'documents' ? (

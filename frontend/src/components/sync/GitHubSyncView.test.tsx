@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioApiClient } from '../../api/client';
-import type { GitHubRepository } from '../../api/githubTypes';
+import type {
+  GitHubRepository,
+  RepositoryPatch,
+  RepositorySuggestion,
+} from '../../api/githubTypes';
 import { EXPORT_PROFILE } from '../../test/exportProfile';
 import { README_MARKER_END, README_MARKER_START } from '../../utils/githubReadme';
 import { GitHubSyncView } from './GitHubSyncView';
@@ -22,6 +27,21 @@ function repo(name: string, overrides: Partial<GitHubRepository> = {}): GitHubRe
     pushed_at: '',
     project_id: null,
     project_label: '',
+    ...overrides,
+  };
+}
+
+function suggestion(overrides: Partial<RepositorySuggestion> = {}): RepositorySuggestion {
+  return {
+    name: '',
+    description: '',
+    homepage: '',
+    topics: [],
+    reasons: {},
+    warnings: [],
+    has_releases: false,
+    has_deployments: false,
+    model_used: 'model',
     ...overrides,
   };
 }
@@ -49,17 +69,42 @@ function mockApi(overrides: Partial<Record<keyof StudioApiClient, unknown>> = {}
     publishGitHubProfileReadme: vi
       .fn()
       .mockResolvedValue({ html_url: 'https://github.com/ada/ada/blob/main/README.md', created: false }),
-    updateGitHubRepositoryDescription: vi.fn((_owner: string, name: string, description: string) =>
-      Promise.resolve(repo(name, { description, project_id: 'p1' })),
+    suggestGitHubRepository: vi.fn((_owner: string, name: string) =>
+      Promise.resolve(suggestion({ description: `A better ${name}.`, topics: ['game'] })),
+    ),
+    updateGitHubRepository: vi.fn((_owner: string, name: string, patch: RepositoryPatch) =>
+      Promise.resolve({
+        repository: repo(patch.name ?? name, {
+          project_id: 'p1',
+          project_label: 'Engine (v2)',
+          ...patch,
+          full_name: `ada/${patch.name ?? name}`,
+        }),
+        project_relinked: patch.name !== undefined,
+      }),
     ),
   };
   return { ...base, ...overrides } as typeof base;
 }
 
-function renderView(api: ReturnType<typeof mockApi>) {
+function renderView(
+  api: ReturnType<typeof mockApi>,
+  props: Partial<ComponentProps<typeof GitHubSyncView>> = {},
+) {
   return render(
-    <GitHubSyncView api={api as unknown as StudioApiClient} profile={EXPORT_PROFILE} />,
+    <GitHubSyncView
+      api={api as unknown as StudioApiClient}
+      profile={EXPORT_PROFILE}
+      {...props}
+    />,
   );
+}
+
+/** Opens one repository and returns its card. */
+async function openCard(name: RegExp): Promise<HTMLElement> {
+  const toggle = await screen.findByRole('button', { name, expanded: false });
+  fireEvent.click(toggle);
+  return toggle.closest('li') as HTMLElement;
 }
 
 const readmeBox = () => screen.getByRole('textbox', { name: 'README to publish' }) as HTMLTextAreaElement;
@@ -68,6 +113,7 @@ describe('GitHubSyncView', () => {
   const writeText = vi.fn();
 
   beforeEach(() => {
+    window.sessionStorage.clear();
     writeText.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   });
@@ -96,7 +142,7 @@ describe('GitHubSyncView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Publish README.md to ada/ada?' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Published your profile README.');
+    expect(await screen.findByText(/Published your profile README\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View on GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/ada/ada/blob/main/README.md',
@@ -168,7 +214,7 @@ describe('GitHubSyncView', () => {
     expect(screen.getByText('There is no profile README yet.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Created your profile README.');
+    expect(await screen.findByText(/Created your profile README\./)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'View on GitHub' })).not.toBeInTheDocument();
   });
 
@@ -193,34 +239,141 @@ describe('GitHubSyncView', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(4));
   });
 
-  it('proposes repository descriptions from the linked projects and updates them after confirming', async () => {
-    const api = mockApi();
-    renderView(api);
-    const engine = (await screen.findByText('engine')).closest('li') as HTMLElement;
-    expect(within(engine).getByText('Old text')).toBeInTheDocument();
-    expect(within(engine).getByText('Computes Bernoulli numbers.')).toBeInTheDocument();
-    const notes = screen.getByText('notes').closest('li') as HTMLElement;
-    expect(within(notes).getByText('(none)')).toBeInTheDocument();
-    expect(within(notes).getByText('(no brief description)')).toBeInTheDocument();
-    expect(within(notes).getByRole('button', { name: 'Update on GitHub' })).toBeDisabled();
-    expect(screen.queryByText('synced')).not.toBeInTheDocument();
-    expect(screen.getByText(/1 repository is not linked to a project yet/)).toBeInTheDocument();
-
-    fireEvent.click(within(engine).getByRole('button', { name: 'Update on GitHub' }));
-    const dialog = screen.getByRole('alertdialog', {
-      name: 'Update the description of ada/engine?',
+  it('suggests details on request and applies only what the user picked and confirmed', async () => {
+    const api = mockApi({
+      suggestGitHubRepository: vi.fn().mockResolvedValue(
+        suggestion({
+          name: 'difference-engine',
+          description: 'A mechanical calculator (Python).',
+          homepage: 'https://engine.example',
+          topics: ['math', 'computing'],
+          reasons: { description: 'Says what it is.' },
+          warnings: ['Check the number 8: the repository does not mention it.'],
+          has_releases: true,
+        }),
+      ),
     });
-    expect(dialog).toHaveTextContent('GitHub will show: “Computes Bernoulli numbers.”');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Updated the description of engine.',
-    );
-    expect(api.updateGitHubRepositoryDescription).toHaveBeenCalledWith(
+    renderView(api, { provider: 'gemini', geminiTier: 'free' });
+    const card = await openCard(/^engine/);
+    expect(within(card).getByText('Nothing picked to update.')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: 'Suggest improvements' }));
+    expect(await within(card).findByText('4 suggestions')).toBeInTheDocument();
+    expect(api.suggestGitHubRepository).toHaveBeenCalledWith(
       'ada',
       'engine',
-      'Computes Bernoulli numbers.',
+      { provider: 'gemini', gemini_tier: 'free' },
+      expect.any(AbortSignal),
     );
-    expect(within(engine).getByText('Up to date')).toBeInTheDocument();
+    expect(within(card).getByText('Says what it is.')).toBeInTheDocument();
+    expect(within(card).getByText(/Check the number 8/)).toBeInTheDocument();
+    expect(within(card).getByText('Show: it has releases.')).toBeInTheDocument();
+    expect(within(card).getByText('Hide: it has none yet.')).toBeInTheDocument();
+
+    // A new name changes the address, so it is offered but not picked.
+    expect(within(card).getByRole('checkbox', { name: 'Apply the new name' })).not.toBeChecked();
+    expect(within(card).getByText('To update: description, topics, website')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('checkbox', { name: 'Apply the new website' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'math' }));
+    expect(within(card).getByRole('button', { name: 'math' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Update on GitHub' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Update ada/engine on GitHub?' });
+    expect(dialog).toHaveTextContent('New descriptionA mechanical calculator (Python).');
+    expect(dialog).toHaveTextContent('New topicscomputing');
+    expect(dialog).not.toHaveTextContent('New website');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
+    expect(await screen.findByText(/Updated engine on GitHub\./)).toBeInTheDocument();
+    expect(api.updateGitHubRepository).toHaveBeenCalledWith('ada', 'engine', {
+      description: 'A mechanical calculator (Python).',
+      topics: ['computing'],
+    });
+    // What was not applied stays on offer.
+    expect(within(card).getByText('2 suggestions')).toBeInTheDocument();
+  });
+
+  it('renames a repository, follows it, and reloads the relinked project', async () => {
+    const api = mockApi();
+    const onProfileChanged = vi.fn();
+    renderView(api, { onProfileChanged });
+    const card = await openCard(/^engine/);
+    const name = within(card).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'two words' } });
+    expect(within(card).getByRole('alert')).toHaveTextContent('A name can only hold letters');
+    expect(within(card).getByRole('button', { name: 'Update on GitHub' })).toBeDisabled();
+    fireEvent.change(name, { target: { value: 'difference-engine' } });
+    expect(within(card).getByText(/GitHub redirects the old one/)).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: 'Update on GitHub' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('The link of your project “Engine (v2)” will follow');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
+    expect(
+      await screen.findByRole('button', { name: /^difference-engine/, expanded: true }),
+    ).toBeInTheDocument();
+    expect(onProfileChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the user write details without a suggestion, within GitHub’s limits', async () => {
+    renderView(mockApi());
+    const card = await openCard(/^notes/);
+    const description = within(card).getByRole('textbox', { name: 'Description' });
+    fireEvent.change(description, { target: { value: 'd'.repeat(351) } });
+    expect(within(card).getByText('351 / 350')).toBeInTheDocument();
+    expect(within(card).getByRole('alert')).toHaveTextContent('longer than 350 characters');
+    fireEvent.change(description, { target: { value: 'My notes' } });
+    fireEvent.change(within(card).getByRole('textbox', { name: 'Website' }), {
+      target: { value: 'notes.example' },
+    });
+    expect(within(card).getByRole('alert')).toHaveTextContent('must start with https://');
+    fireEvent.change(within(card).getByRole('textbox', { name: 'Website' }), {
+      target: { value: 'https://notes.example' },
+    });
+    expect(within(card).getByText('To update: description, website')).toBeInTheDocument();
+    expect(within(card).getByText('No topics yet.')).toBeInTheDocument();
+    // Pressing the header again closes the card.
+    fireEvent.click(within(card).getByRole('button', { name: /^notes/ }));
+    expect(within(card).getByRole('button', { name: /^notes/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('suggests for the whole page, can be stopped, and keeps the results', async () => {
+    let release: (value: RepositorySuggestion) => void = () => {};
+    const suggest = vi
+      .fn()
+      .mockResolvedValueOnce(suggestion({ description: 'First.' }))
+      .mockImplementation(
+        (_owner: string, _name: string, _model: unknown, signal: AbortSignal) =>
+          new Promise((resolve, reject) => {
+            release = resolve;
+            signal.addEventListener('abort', () => reject(new Error('stopped')));
+          }),
+      );
+    const { unmount } = renderView(mockApi({ suggestGitHubRepository: suggest }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Suggest for these 5' }));
+    expect(await screen.findByText(/Writing suggestions \(2 of 5\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Writing suggestions')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(await screen.findByRole('button', { name: 'Suggest for these 4' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    release(suggestion());
+    unmount();
+
+    renderView(mockApi());
+    expect(await screen.findByText('1 suggestion')).toBeInTheDocument();
+  });
+
+  it('searches and filters the repositories', async () => {
+    renderView(mockApi());
+    const search = await screen.findByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'loose' } });
+    expect(screen.getByRole('button', { name: /^loose/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^engine/ })).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'nothing like this' } });
+    expect(screen.getByText('No repository matches your search.')).toBeInTheDocument();
   });
 
   it('cancels a confirmation with Cancel or Escape', async () => {
@@ -240,7 +393,8 @@ describe('GitHubSyncView', () => {
   it('shows GitHub errors from publishing and updating', async () => {
     const api = mockApi({
       publishGitHubProfileReadme: vi.fn().mockRejectedValue(new Error('Create the repository first.')),
-      updateGitHubRepositoryDescription: vi.fn().mockRejectedValue('nope'),
+      updateGitHubRepository: vi.fn().mockRejectedValue('nope'),
+      suggestGitHubRepository: vi.fn().mockRejectedValue(new Error('out of tokens')),
     });
     renderView(api);
     await screen.findByText(/Only the Career Architect section/);
@@ -248,8 +402,13 @@ describe('GitHubSyncView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Create the repository first.');
 
-    const engine = screen.getByText('engine').closest('li') as HTMLElement;
-    fireEvent.click(within(engine).getByRole('button', { name: 'Update on GitHub' }));
+    const card = await openCard(/^engine/);
+    fireEvent.click(within(card).getByRole('button', { name: 'Suggest improvements' }));
+    expect(await screen.findByText(/out of tokens/)).toBeInTheDocument();
+    fireEvent.change(within(card).getByRole('textbox', { name: 'Description' }), {
+      target: { value: 'New' },
+    });
+    fireEvent.click(within(card).getByRole('button', { name: 'Update on GitHub' }));
     fireEvent.click(screen.getByRole('button', { name: 'Update' }));
     expect(await screen.findByText('GitHub refused the change.')).toBeInTheDocument();
   });
@@ -260,7 +419,7 @@ describe('GitHubSyncView', () => {
         fetchGitHubStatus: vi
           .fn()
           .mockResolvedValue({ username: 'grace', username_source: 'settings', can_publish: false }),
-        fetchGitHubRepositories: vi.fn().mockResolvedValue({ username: 'grace', repositories: [repo('loose')] }),
+        fetchGitHubRepositories: vi.fn().mockResolvedValue({ username: 'grace', repositories: [] }),
       }),
     );
     expect(
@@ -268,7 +427,7 @@ describe('GitHubSyncView', () => {
     ).toBeInTheDocument();
     await screen.findByText(/Only the Career Architect section/);
     expect(screen.getByRole('button', { name: 'Publish to GitHub' })).toBeDisabled();
-    expect(screen.getByText('No project links to one of your repositories yet.')).toBeInTheDocument();
+    expect(screen.getByText('You have no public repositories yet.')).toBeInTheDocument();
   });
 
   it('asks for a GitHub account when none is set', async () => {

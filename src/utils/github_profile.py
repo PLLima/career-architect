@@ -1,7 +1,7 @@
 """
 GitHub REST client for profile synchronization: lists the user's public
 repositories, turns one into a Markdown brief the Career Intake drafts a
-project from, and publishes the profile README or a repository description
+project from, and publishes the profile README or a repository's details
 (writes need GITHUB_PROFILE_TOKEN and are only sent after the user confirms).
 """
 
@@ -81,6 +81,33 @@ class GitHubRepository:  # pylint: disable=too-many-instance-attributes
         )
 
 
+@dataclass(frozen=True)
+class RepositoryChanges:
+    """New values for a repository's public details; None leaves one as it is."""
+
+    name: str | None = None
+    description: str | None = None
+    homepage: str | None = None
+    topics: list[str] | None = None
+
+    def settings(self) -> dict[str, str]:
+        """The changes GitHub takes in one request (all but the topics)."""
+        fields = {
+            "name": self.name,
+            "description": self.description,
+            "homepage": self.homepage,
+        }
+        return {key: value for key, value in fields.items() if value is not None}
+
+
+@dataclass(frozen=True)
+class RepositorySections:
+    """Whether a repository has releases and deployments to show in its sidebar."""
+
+    releases: bool
+    deployments: bool
+
+
 def github_api_headers(token: str, accept: str = _JSON) -> dict[str, str]:
     """Headers for a GitHub REST call (versioned; authenticated when `token` is set)."""
     headers = {"Accept": accept, "X-GitHub-Api-Version": _API_VERSION}
@@ -108,6 +135,12 @@ def _error_for(response: httpx.Response, subject: str) -> GitHubError:
     status = response.status_code
     if status == 404:
         return GitHubError(f"GitHub could not find {subject}.", 404)
+    if status == 422:
+        return GitHubError(
+            f"GitHub did not accept the new values for {subject}. If you chose a new name, "
+            "another of your repositories may already use it.",
+            422,
+        )
     if status == 403 and response.headers.get("x-ratelimit-remaining") == "0":
         return GitHubError(
             "GitHub's rate limit was reached. Try again later, or connect your GitHub "
@@ -143,7 +176,7 @@ class GitHubProfileClient:
         self._http_client = http_client
 
     def can_publish(self) -> bool:
-        """True when a token is set, so writes (README, descriptions) can be attempted."""
+        """True when a token is set, so writes (README, repository details) can be attempted."""
         return bool(self.token)
 
     def _send(
@@ -218,7 +251,9 @@ class GitHubProfileClient:
 
     def _require_token(self) -> None:
         if not self.can_publish():
-            raise GitHubError(f"Your GitHub account is not connected for publishing. {_TOKEN_HINT}", 409)
+            raise GitHubError(
+                f"Your GitHub account is not connected for publishing. {_TOKEN_HINT}", 409
+            )
 
     def get_profile_readme(self, username: str) -> tuple[str, str | None]:
         """The profile README (`<user>/<user>/README.md`) and its blob sha; ("", None) if absent."""
@@ -257,23 +292,46 @@ class GitHubProfileClient:
         html_url = str((response.json().get("content") or {}).get("html_url") or "")
         return html_url, response.status_code == 201
 
-    def update_repository_description(
-        self, owner: str, repo: str, description: str
+    def update_repository(
+        self, owner: str, repo: str, changes: RepositoryChanges
     ) -> GitHubRepository:
-        """Replace a repository's description (at most 350 characters)."""
+        """Apply the given changes (only those set) and return the repository as it is now."""
         self._require_token()
         validate_repository_path(owner, repo)
-        if len(description) > MAX_DESCRIPTION_CHARS:
-            raise GitHubError(
-                f"GitHub descriptions hold at most {MAX_DESCRIPTION_CHARS} characters.", 400
+        fields = changes.settings()
+        if not fields and changes.topics is None:
+            raise GitHubError("Choose at least one change to apply.", 400)
+        path = f"/repos/{owner}/{repo}"
+        subject = f"the repository '{owner}/{repo}'"
+        # Topics first: they use the current name, which the settings may change.
+        if changes.topics is not None:
+            self._request(
+                "PUT", f"{path}/topics", subject=subject, json={"names": changes.topics}
             )
-        response = self._request(
-            "PATCH",
-            f"/repos/{owner}/{repo}",
-            subject=f"the repository '{owner}/{repo}'",
-            json={"description": description},
-        )
+        if not fields:
+            response = self._request("GET", path, subject=subject)
+            return GitHubRepository.from_api(response.json())
+        try:
+            response = self._request("PATCH", path, subject=subject, json=fields)
+        except GitHubError as exc:
+            if changes.topics is None:
+                raise
+            raise GitHubError(
+                f"The topics were updated, but the other changes were not. {exc}", exc.status_code
+            ) from exc
         return GitHubRepository.from_api(response.json())
+
+    def repository_sections(self, owner: str, repo: str) -> RepositorySections:
+        """Which of the optional sidebar sections the repository has content for."""
+        validate_repository_path(owner, repo)
+
+        def has_any(kind: str) -> bool:
+            response = self._request_optional(
+                f"/repos/{owner}/{repo}/{kind}", subject=f"the repository '{owner}/{repo}'"
+            )
+            return bool(response.json()) if response is not None else False
+
+        return RepositorySections(releases=has_any("releases"), deployments=has_any("deployments"))
 
 
 def format_repository_brief(

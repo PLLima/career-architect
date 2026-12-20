@@ -7,7 +7,6 @@ import {
   richToMarkdown,
   richToPlain,
   skillNames,
-  truncateText,
   yearRange,
 } from './profileExport';
 
@@ -67,15 +66,12 @@ describe('profileExport', () => {
     expect(skillNames(profile, undefined, 'en')).toEqual([]);
   });
 
-  it('sorts by recency and truncates at word boundaries', () => {
+  it('sorts by recency', () => {
     const items = [
       { id: 'a', timeline: { startDate: '2022-01' } },
       { id: 'b' },
       { id: 'c', timeline: { startDate: '2025-01' } },
     ];
     expect(byRecency(items).map((item) => item.id)).toEqual(['c', 'a', 'b']);
-    expect(truncateText('short', 10)).toBe('short');
-    expect(truncateText('one two three four', 12)).toBe('one two…');
-    expect(truncateText('abcdefghijklmnop', 8)).toBe('abcdefg…');
   });
 });

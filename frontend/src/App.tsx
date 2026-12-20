@@ -1667,6 +1667,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             section={databaseSection}
             onSectionChange={setDatabaseSection}
             githubDeployConfigured={Boolean(health?.github_deploy_configured)}
+            provider={provider}
+            geminiTier={activeGeminiTier}
             onOpenStudio={() => setActiveView('studio')}
             onRequestBaselineRebuild={handleRequestBaselineRebuild}
             onProfileSynced={handleProfileSynced}

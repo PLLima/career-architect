@@ -108,13 +108,3 @@ export function byRecency<T extends { timeline?: { startDate?: string | null } }
     (b.timeline?.startDate ?? '').localeCompare(a.timeline?.startDate ?? ''),
   );
 }
-
-/** `text` cut at a word boundary to at most `max` characters, with an ellipsis. */
-export function truncateText(text: string, max: number): string {
-  if (text.length <= max) {
-    return text;
-  }
-  const cut = text.slice(0, max - 1);
-  const lastSpace = cut.lastIndexOf(' ');
-  return `${(lastSpace >= max / 2 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
-}

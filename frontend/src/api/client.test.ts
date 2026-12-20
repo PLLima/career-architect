@@ -847,7 +847,8 @@ describe('StudioApiClient', () => {
     await client.fetchGitHubRepositoryBrief('PLLima', 'my repo');
     await client.fetchGitHubProfileReadme();
     await client.publishGitHubProfileReadme('# Hi');
-    await client.updateGitHubRepositoryDescription('PLLima', 'x', 'New');
+    await client.updateGitHubRepository('PLLima', 'x', { description: 'New' });
+    await client.suggestGitHubRepository('PLLima', 'x', { provider: 'gemini' });
 
     expect(mockFetch.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([
       ['http://127.0.0.1:8000/api/github/status', 'GET'],
@@ -856,9 +857,11 @@ describe('StudioApiClient', () => {
       ['http://127.0.0.1:8000/api/github/profile-readme', 'GET'],
       ['http://127.0.0.1:8000/api/github/profile-readme', 'PUT'],
       ['http://127.0.0.1:8000/api/github/repos/PLLima/x', 'PATCH'],
+      ['http://127.0.0.1:8000/api/github/repos/PLLima/x/suggestions', 'POST'],
     ]);
     expect(JSON.parse(String(mockFetch.mock.calls[4][1]?.body))).toEqual({ content: '# Hi' });
     expect(JSON.parse(String(mockFetch.mock.calls[5][1]?.body))).toEqual({ description: 'New' });
+    expect(JSON.parse(String(mockFetch.mock.calls[6][1]?.body))).toEqual({ provider: 'gemini' });
 
     vi.unstubAllGlobals();
   });

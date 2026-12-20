@@ -142,6 +142,20 @@ describe('careerRichText utilities', () => {
     expect(serializeRichRuns(autoItalic.runs)).toBe('hi **dada**');
   });
 
+  it('formats the selected text after an emoji, not the letters next to it', () => {
+    // As the browser measures them: "🛠️ " is four units long.
+    const text = '🛠️ Shipped it';
+    const start = text.indexOf('Shipped');
+    const bold = toggleRunFormat(toRichRuns(text), start, start + 'Shipped'.length, 'bold');
+    expect(serializeRichRuns(bold)).toBe('🛠️ *Shipped* it');
+    expect(getSelectionFormat(bold, start, start + 'Shipped'.length)).toBe('bold');
+
+    const typed = '🚀 *🎉 won*';
+    const formatted = autoFormatRunsAtCaret([{ text: typed, style: 'plain' }], typed.length);
+    expect(serializeRichRuns(formatted.runs)).toBe(typed);
+    expect(formatted.caret).toBe('🚀 🎉 won'.length);
+  });
+
   it('distinguishes soft skills from hard skills and returns distinct pill styles', () => {
     expect(isSoftSkillCategory('soft_skill')).toBe(true);
     expect(isSoftSkillCategory('Soft Skill')).toBe(true);

@@ -101,10 +101,14 @@ export function serializeRichRuns(runs: RichRun[]): string {
   return parts.join('').replace(/^\n/, '').replace(/\n+$/, '');
 }
 
+/**
+ * One entry per UTF-16 code unit, the unit DOM offsets count in: an emoji is
+ * two or more of them, so offsets after it still match.
+ */
 function expandRunChars(runs: RichRun[]): { ch: string; style: RichStyle }[] {
   const chars: { ch: string; style: RichStyle }[] = [];
   for (const run of normalizeRichRuns(runs)) {
-    for (const ch of run.text) {
+    for (const ch of run.text.split('')) {
       chars.push({ ch, style: ch === '\n' ? 'plain' : run.style });
     }
   }
@@ -219,7 +223,7 @@ export function autoFormatRunsAtCaret(
   if (italicMatch) {
     const startIdx = italicMatch.index;
     const content = italicMatch[1];
-    const replacement = Array.from(content).map((ch) => ({
+    const replacement = content.split('').map((ch) => ({
       ch,
       style: 'italic' as RichStyle,
     }));
@@ -239,7 +243,7 @@ export function autoFormatRunsAtCaret(
   if (boldMatch) {
     const startIdx = boldMatch.index + boldMatch[1].length;
     const content = boldMatch[2];
-    const replacement = Array.from(content).map((ch) => ({
+    const replacement = content.split('').map((ch) => ({
       ch,
       style: 'bold' as RichStyle,
     }));

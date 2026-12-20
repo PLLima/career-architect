@@ -170,6 +170,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Security: Dependencies** | The MongoDB driver, the DNS library under it and the certificate list had published security advisories. Updated to the first versions without any; the npm packages have none, and the Rust crates have none beyond one notice that `chrono` is unmaintained. | `d9f60ab` | `npm audit`, `pip-audit` and `cargo audit` (manual) |
 | **Refactor** | Seven dialogs repeated the same frame, header and buttons; `DialogFrame` now holds them, and unused exports are gone. | `f292a99` | Existing dialog suites, `accessibility.test.tsx` |
 | **Cloud Model** | Google replaced Gemini 4 Hydrogen with Gemini Helium. Document generation, research, screenshots and the Career Intake now default to `gemini-helium`; it accepts thinking levels only, which the app already sends, never a thinking budget. | *pending* | `test_agents.py` |
+| **LinkedIn Sections** | Section pills repeated the Section filter of the list below them. The pills are gone: one list holds every block with its Section filter, like every other list, and two tabs switch between the profile sections and the announcement post (arrow keys, Home and End). | *pending* | `LinkedInExportView.test.tsx` (tabs, keyboard, axe) |
 
 ---
 

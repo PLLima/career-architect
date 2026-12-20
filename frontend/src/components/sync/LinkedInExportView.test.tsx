@@ -4,6 +4,7 @@ import type { StudioApiClient } from '../../api/client';
 import type { LinkedInPostDraft, LinkedInTextDraft } from '../../api/linkedinTypes';
 import type { ProfessionalProfile } from '../../api/profileTypes';
 import { EXPORT_PROFILE } from '../../test/exportProfile';
+import { accessibilityProblems } from '../../test/axe';
 import { chooseOption } from '../../test/selectMenu';
 import { snapshotKey } from '../../utils/linkedinSnapshot';
 import { LinkedInExportView } from './LinkedInExportView';
@@ -130,12 +131,13 @@ describe('LinkedInExportView', () => {
     expect(screen.queryByRole('article', { name: INTRO })).not.toBeInTheDocument();
     expect(block('Experience: Engineer')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Headline & About' }));
+    chooseOption(screen.getByRole('combobox', { name: /Copy status/ }), 'Any status');
+    chooseOption(screen.getByRole('combobox', { name: /Section/ }), 'Headline & About');
     expect(block(INTRO)).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Experience: Engineer' })).not.toBeInTheDocument();
     expect(screen.getByText(/fields differ/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'All sections' }));
+    chooseOption(screen.getByRole('combobox', { name: /Section/ }), 'All sections');
     expect(block('Languages: English')).toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'mentor' } });
     expect(screen.getAllByRole('article')).toHaveLength(1);
@@ -145,7 +147,7 @@ describe('LinkedInExportView', () => {
 
   it('shows skills as pills that copy one by one or all together', async () => {
     render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
+    chooseOption(screen.getByRole('combobox', { name: /Section/ }), 'Skills');
     const skills = block('Skills: 2 skills');
     fireEvent.click(within(skills).getByRole('button', { name: 'Copy skill Leadership' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('Leadership'));
@@ -180,10 +182,36 @@ describe('LinkedInExportView', () => {
       })),
     } as unknown as ProfessionalProfile;
     render(<LinkedInExportView api={api} profile={profile} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+    chooseOption(screen.getByRole('combobox', { name: /Section/ }), 'Projects');
     expect(screen.getAllByRole('article')).toHaveLength(12);
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+
+  it('switches between the profile sections and the post with tabs, without section pills', async () => {
+    render(
+      <main>
+        <LinkedInExportView api={api} profile={EXPORT_PROFILE} />
+      </main>,
+    );
+    const sections = screen.getByRole('tab', { name: 'Profile sections' });
+    expect(sections).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Profile sections');
+    // Sections are picked in the list's Section filter only.
+    expect(screen.queryByRole('button', { name: 'All sections' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Projects' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Language of the LinkedIn export' })).toBeInTheDocument();
+
+    sections.focus();
+    fireEvent.keyDown(sections, { key: 'ArrowRight' });
+    const post = screen.getByRole('tab', { name: 'Announcement post' });
+    expect(post).toHaveFocus();
+    expect(post).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Announcement post');
+    expect(screen.queryByRole('group', { name: 'Language of the LinkedIn export' })).not.toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.keyDown(post, { key: 'Home' });
+    expect(sections).toHaveAttribute('aria-selected', 'true');
   });
 
   it('says when everything matches the last copies', async () => {
@@ -222,7 +250,7 @@ describe('LinkedInExportView', () => {
     render(<LinkedInExportView api={api} profile={profile} />);
     expect(screen.getByText('Your Career Database has nothing to export yet.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open my LinkedIn profile/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Announcement post' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Announcement post' }));
     expect(screen.getByText(/to draft a post about it/)).toBeInTheDocument();
   });
 
@@ -297,7 +325,7 @@ describe('LinkedInExportView', () => {
   });
 
   const openPosts = () =>
-    fireEvent.click(screen.getByRole('button', { name: 'Announcement post' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Announcement post' }));
   const postText = () => screen.getByRole('textbox', { name: 'Post draft' });
 
   it('drafts, edits and copies an announcement post', async () => {
@@ -375,7 +403,7 @@ describe('LinkedInExportView', () => {
     expect(await within(intro).findByText('Copy failed')).toBeInTheDocument();
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Announcement post' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Announcement post' }));
     fireEvent.click(screen.getByRole('button', { name: 'Copy post' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Copy post' })).toHaveTextContent('Copy failed'));
   });

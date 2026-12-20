@@ -1,5 +1,5 @@
-import { BriefcaseBusiness, ExternalLink } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { BriefcaseBusiness, ExternalLink, LayoutList, Megaphone } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { ProfessionalProfile, ProfileLocale } from '../../api/profileTypes';
 import { useCopyFeedback } from '../../hooks/useCopyFeedback';
@@ -7,11 +7,7 @@ import { useLinkedInDrafts } from '../../hooks/useLinkedInDrafts';
 import { normalizeDisplayHref } from '../../utils/displayLinks';
 import type { LinkedInEntry } from '../../utils/linkedinBrowse';
 import { withDrafts } from '../../utils/linkedinDrafts';
-import {
-  type LinkedInField,
-  type LinkedInGroupKey,
-  buildLinkedInGroups,
-} from '../../utils/linkedinExport';
+import { type LinkedInField, buildLinkedInGroups } from '../../utils/linkedinExport';
 import {
   type CopiedSnapshot,
   copyStatus,
@@ -22,7 +18,7 @@ import {
 import type { ModelChoice } from '../../utils/modelChoice';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
-import { togglePillClass } from '../ui/togglePill';
+import { SegmentedTabs, TabPanel, type SegmentedTab } from '../ui/SegmentedTabs';
 import { LinkedInBlockList } from './LinkedInBlockList';
 import { LinkedInPostPanel } from './LinkedInPostPanel';
 
@@ -31,7 +27,12 @@ interface LinkedInExportViewProps extends ModelChoice {
   profile: ProfessionalProfile;
 }
 
-type GroupFilter = LinkedInGroupKey | 'all' | 'posts';
+type ExportTab = 'sections' | 'post';
+
+const EXPORT_TABS: readonly SegmentedTab<ExportTab>[] = [
+  { value: 'sections', label: 'Profile sections', icon: LayoutList },
+  { value: 'post', label: 'Announcement post', icon: Megaphone },
+];
 
 /**
  * Policy-safe LinkedIn export: every profile section as plain-text blocks to
@@ -48,7 +49,8 @@ export function LinkedInExportView({
   const [locale, setLocale] = useState<ProfileLocale>(() =>
     resolveProfileLocale(profile.metadata?.defaultLanguage),
   );
-  const [filter, setFilter] = useState<GroupFilter>('all');
+  const [tab, setTab] = useState<ExportTab>('sections');
+  const tabsId = useId();
   const [snapshot, setSnapshot] = useState<CopiedSnapshot>(() => loadCopiedSnapshot());
   const clipboard = useCopyFeedback();
 
@@ -64,10 +66,9 @@ export function LinkedInExportView({
   const entries = useMemo<LinkedInEntry[]>(
     () =>
       groups
-        .filter((group) => filter === 'all' || filter === group.key)
         .flatMap((group) => group.blocks.map((block) => ({ ...block, sectionLabel: group.label })))
         .map((entry, position) => ({ ...entry, position })),
-    [groups, filter],
+    [groups],
   );
   const pendingCount = groups
     .flatMap((group) => group.blocks)
@@ -116,36 +117,14 @@ export function LinkedInExportView({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="LinkedIn sections" className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            aria-pressed={filter === 'all'}
-            onClick={() => setFilter('all')}
-            className={togglePillClass(filter === 'all')}
-          >
-            All sections
-          </button>
-          {groups.map((group) => (
-            <button
-              key={group.key}
-              type="button"
-              aria-pressed={filter === group.key}
-              onClick={() => setFilter(group.key)}
-              className={togglePillClass(filter === group.key)}
-            >
-              {group.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-pressed={filter === 'posts'}
-            onClick={() => setFilter('posts')}
-            className={togglePillClass(filter === 'posts')}
-          >
-            Announcement post
-          </button>
-        </div>
-        {filter !== 'posts' && (
+        <SegmentedTabs
+          label="LinkedIn export"
+          idBase={tabsId}
+          tabs={EXPORT_TABS}
+          value={tab}
+          onChange={setTab}
+        />
+        {tab === 'sections' && (
           <LocaleToggleGroup
             value={locale}
             onChange={setLocale}
@@ -155,41 +134,42 @@ export function LinkedInExportView({
         )}
       </div>
 
-      {filter === 'posts' ? (
-        <LinkedInPostPanel api={api} profile={profile} locale={locale} model={model} />
-      ) : groups.length === 0 ? (
-        <p className="cursor-text select-text text-xs text-text-muted">
-          Your Career Database has nothing to export yet.
-        </p>
-      ) : (
-        <>
-          <p className="text-[11px] text-text-muted">
-            {pendingCount === 0
-              ? 'Everything here matches what you last copied.'
-              : `${pendingCount} ${pendingCount === 1 ? 'field differs' : 'fields differ'} from what you last copied.`}
+      <TabPanel idBase={tabsId} value={tab} className="space-y-3">
+        {tab === 'post' ? (
+          <LinkedInPostPanel api={api} profile={profile} locale={locale} model={model} />
+        ) : groups.length === 0 ? (
+          <p className="cursor-text select-text text-xs text-text-muted">
+            Your Career Database has nothing to export yet.
           </p>
-          {writer.error && (
-            <p
-              role="alert"
-              className="cursor-text select-text text-xs text-danger"
-            >
-              {writer.error}
+        ) : (
+          <>
+            <p className="text-[11px] text-text-muted">
+              {pendingCount === 0
+                ? 'Everything here matches what you last copied.'
+                : `${pendingCount} ${pendingCount === 1 ? 'field differs' : 'fields differ'} from what you last copied.`}
             </p>
-          )}
-          <LinkedInBlockList
-            key={filter}
-            entries={entries}
-            locale={locale}
-            snapshot={snapshot}
-            clipboard={clipboard}
-            onCopyField={(entry, field) => void copyField(entry, field)}
-            writingId={writer.writingId}
-            onWrite={(entry) => void writer.write(entry.id, storedGroups)}
-            onStopWriting={writer.stop}
-            onDiscardDraft={writer.discard}
-          />
-        </>
-      )}
+            {writer.error && (
+              <p
+                role="alert"
+                className="cursor-text select-text text-xs text-danger"
+              >
+                {writer.error}
+              </p>
+            )}
+            <LinkedInBlockList
+              entries={entries}
+              locale={locale}
+              snapshot={snapshot}
+              clipboard={clipboard}
+              onCopyField={(entry, field) => void copyField(entry, field)}
+              writingId={writer.writingId}
+              onWrite={(entry) => void writer.write(entry.id, storedGroups)}
+              onStopWriting={writer.stop}
+              onDiscardDraft={writer.discard}
+            />
+          </>
+        )}
+      </TabPanel>
     </div>
   );
 }

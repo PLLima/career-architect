@@ -508,7 +508,8 @@ describe('MultimodalIntakeView', () => {
           getData: (type: string) => (type === 'text/uri-list' ? 'file:///tmp/cert.png' : ''),
         },
       });
-      expect(await screen.findByRole('img', { name: 'cert.png' })).toBeInTheDocument();
+      // The thumbnail is drawn again once the file is read, so look it up each time.
+      await waitFor(() => expect(screen.getByRole('img', { name: 'cert.png' })).toBeInTheDocument());
 
       // Regular prose is pasted as text.
       const textPaste = fireEvent.paste(textarea, {
@@ -521,9 +522,9 @@ describe('MultimodalIntakeView', () => {
         clipboardData: { files: [], items: [], getData: () => '' },
       });
       expect(opaquePaste).toBe(false);
-      expect(
-        await screen.findByRole('img', { name: /^pasted-image-.*\.png$/ }),
-      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('img', { name: /^pasted-image-.*\.png$/ })).toBeInTheDocument(),
+      );
 
       expect(screen.queryByTestId('file-drop-overlay')).not.toBeInTheDocument();
 

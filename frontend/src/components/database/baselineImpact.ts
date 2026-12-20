@@ -7,12 +7,17 @@ import { isSoftSkillCategory } from '../../utils/careerRichText';
 
 export type BaselineRebuildStrategy = 'generalist_online_resume' | 'master_cv';
 
+/** Which baseline documents a saved change can be carried into. */
 export interface BaselineRebuildRecommendation {
   affectGeneralist: boolean;
   affectMasterCv: boolean;
-  sourceLabel: string;
-  reason: string;
 }
+
+const BOTH: BaselineRebuildRecommendation = { affectGeneralist: true, affectMasterCv: true };
+const MASTER_CV_ONLY: BaselineRebuildRecommendation = {
+  affectGeneralist: false,
+  affectMasterCv: true,
+};
 
 const GENERALIST_SECTIONS = new Set<ProfileSectionName>([
   'experiences',
@@ -24,8 +29,8 @@ const GENERALIST_SECTIONS = new Set<ProfileSectionName>([
 ]);
 
 /**
- * Determine whether adding or modifying an embedded Career Database entry
- * impacts the Generalist Online Resume and/or Master CV.
+ * Whether adding, changing or deleting an entry of `section` affects the
+ * Generalist Online Resume and/or the Master CV.
  *
  * Strictly mirrors `src/utils/data_sanitizer.py` and `strategy_rules.py`:
  * - `focusAreas` are website-only (stripped from all CVs) -> no prompt.
@@ -36,50 +41,14 @@ const GENERALIST_SECTIONS = new Set<ProfileSectionName>([
 export function evaluateSectionBaselineImpact(
   section: ProfileSectionName,
   payload: Record<string, unknown>,
-  action: 'added' | 'updated' | 'removed',
 ): BaselineRebuildRecommendation | null {
-  if (section === 'focusAreas') {
-    return null;
-  }
-
   if (section === 'volunteering') {
-    return {
-      affectGeneralist: false,
-      affectMasterCv: true,
-      sourceLabel: 'Volunteering',
-      reason: `Volunteering entry ${action}. Volunteering is included in your Master CV.`,
-    };
+    return MASTER_CV_ONLY;
   }
-
   if (section === 'skills') {
-    const isSoft = isSoftSkillCategory(String(payload.category ?? ''));
-    if (isSoft) {
-      return {
-        affectGeneralist: false,
-        affectMasterCv: true,
-        sourceLabel: 'Soft Skill',
-        reason: `Soft skill ${action}. Soft skills are included in your Master CV (omitted from 1-page resumes).`,
-      };
-    }
-    return {
-      affectGeneralist: true,
-      affectMasterCv: true,
-      sourceLabel: 'Hard Skill',
-      reason: `Hard skill ${action}. This skill is includable in your Generalist Online Resume and Master CV.`,
-    };
+    return isSoftSkillCategory(String(payload.category ?? '')) ? MASTER_CV_ONLY : BOTH;
   }
-
-  if (GENERALIST_SECTIONS.has(section)) {
-    const label = section.charAt(0).toUpperCase() + section.slice(1);
-    return {
-      affectGeneralist: true,
-      affectMasterCv: true,
-      sourceLabel: label,
-      reason: `${label} entry ${action}. This update is includable in your Generalist Online Resume and Master CV.`,
-    };
-  }
-
-  return null;
+  return GENERALIST_SECTIONS.has(section) ? BOTH : null;
 }
 
 function stableJson(value: unknown): string {
@@ -111,32 +80,12 @@ export function evaluateCoreBaselineImpact(
     (prev.contact?.phone ?? '').trim() !== (next.contact.phone ?? '').trim();
 
   if (sharedChanged) {
-    return {
-      affectGeneralist: true,
-      affectMasterCv: true,
-      sourceLabel: 'Profile Core',
-      reason:
-        'Profile Core identity, bio, or public contact details changed. Both your Generalist Online Resume and Master CV can be updated.',
-    };
+    return BOTH;
   }
-
-  if (phoneChanged) {
-    return {
-      affectGeneralist: false,
-      affectMasterCv: true,
-      sourceLabel: 'Phone Number',
-      reason:
-        'Phone number changed. Phone numbers are included in your Master CV (stripped from Generalist Online Resumes).',
-    };
-  }
-
-  return null;
+  return phoneChanged ? MASTER_CV_ONLY : null;
 }
 
-/**
- * One recommendation covering several saved changes: each baseline any of
- * them affects, with every distinct reason once.
- */
+/** One recommendation covering several saved changes: each baseline any of them affects. */
 export function mergeBaselineImpacts(
   recommendations: readonly (BaselineRebuildRecommendation | null)[],
 ): BaselineRebuildRecommendation | null {
@@ -149,7 +98,5 @@ export function mergeBaselineImpacts(
   return {
     affectGeneralist: present.some((rec) => rec.affectGeneralist),
     affectMasterCv: present.some((rec) => rec.affectMasterCv),
-    sourceLabel: [...new Set(present.map((rec) => rec.sourceLabel))].join(', '),
-    reason: [...new Set(present.map((rec) => rec.reason))].join(' '),
   };
 }

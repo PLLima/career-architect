@@ -34,19 +34,23 @@ import { ErrorAlertBanner } from '../ErrorAlertBanner';
 import { useFileDropTarget } from '../../hooks/useFileDropTarget';
 import { submitShortcutLabel, useTextHistory } from '../../hooks/useTextHistory';
 import { toAttachmentChip, useAttachmentList } from '../../hooks/useAttachmentList';
-import {
-  type BaselineRebuildRecommendation,
-  type BaselineRebuildStrategy,
-  evaluateSectionBaselineImpact,
+import type {
+  BaselineRebuildRecommendation,
+  BaselineRebuildStrategy,
 } from '../database/baselineImpact';
 import { ReferenceLocaleContext } from '../database/referenceLocaleContext';
+import { SavedChangesNotice } from '../database/SavedChangesNotice';
+import {
+  type SavedChange,
+  sectionChange,
+  taglineAboutChange,
+} from '../database/savedChanges';
 import type { DatabaseNavKey } from '../database/sectionMeta';
 import { IntakeCoreCard } from './IntakeCoreCard';
 import { GitHubImportDialog } from './GitHubImportDialog';
 import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { CommitAllBar } from './CommitAllBar';
-import { IntakeSavedBanner, type SavedIntakeChange } from './IntakeSavedBanner';
 import { useCommitAll } from './useCommitAll';
 import { errorMessage as describeError } from '../../utils/errorMessage';
 import { DismissButton } from '../ui/DismissButton';
@@ -122,7 +126,7 @@ export function MultimodalIntakeView({
   const draftRoundRef = useRef<DraftRound | null>(null);
   const roundIdRef = useRef(0);
   // What was saved from the current round of drafts.
-  const [savedChanges, setSavedChanges] = useState<SavedIntakeChange[]>([]);
+  const [savedChanges, setSavedChanges] = useState<SavedChange[]>([]);
   const savedInRoundRef = useRef(false);
 
   const { committingAll, stoppedAt, commitAll, registerCard } = useCommitAll();
@@ -329,7 +333,7 @@ export function MultimodalIntakeView({
     }
   };
 
-  const recordChange = (key: number, change: SavedIntakeChange) => {
+  const recordChange = (key: number, change: SavedChange) => {
     setSavedChanges((prev) => [...prev, change]);
     removeDraft(key, true);
   };
@@ -337,12 +341,12 @@ export function MultimodalIntakeView({
   const handleCommitted = (key: number, res: IntakeCommitResponse) => {
     onProfileSynced(res.profile, res.counts);
     const action = res.updated ? 'updated' : 'added';
-    recordChange(key, {
-      section: res.section,
-      action,
-      createdSkillsCount: res.created_skill_ids.length,
-      rebuild: evaluateSectionBaselineImpact(res.section, res.item, action),
-    });
+    recordChange(
+      key,
+      sectionChange(res.section, action, res.item, {
+        createdSkillsCount: res.created_skill_ids.length,
+      }),
+    );
   };
 
   const handleDeleted = (
@@ -351,12 +355,7 @@ export function MultimodalIntakeView({
     res: EmbeddedItemDeleteResponse,
   ) => {
     onProfileSynced(res.profile, res.counts);
-    recordChange(key, {
-      section: res.section,
-      action: 'removed',
-      createdSkillsCount: 0,
-      rebuild: evaluateSectionBaselineImpact(res.section, draft.item, 'removed'),
-    });
+    recordChange(key, sectionChange(res.section, 'removed', draft.item));
   };
 
   const handleCoreSaved = (
@@ -365,12 +364,7 @@ export function MultimodalIntakeView({
     rebuild: BaselineRebuildRecommendation | null,
   ) => {
     onProfileSynced(res.profile, res.counts);
-    recordChange(key, {
-      section: 'profileCore',
-      action: 'updated',
-      createdSkillsCount: 0,
-      rebuild,
-    });
+    recordChange(key, taglineAboutChange(rebuild));
   };
 
   const referenceLocale = resolveProfileLocale(profile?.metadata?.defaultLanguage);
@@ -434,11 +428,13 @@ export function MultimodalIntakeView({
           )}
 
           {savedChanges.length > 0 && (
-            <IntakeSavedBanner
+            <SavedChangesNotice
+              testId="intake-commit-banner"
               changes={savedChanges}
               onDismiss={() => setSavedChanges([])}
               onRequestBaselineRebuild={onRequestBaselineRebuild}
-              onOpenDatabase={onOpenDatabase}
+              onOpen={onOpenDatabase}
+              showInDatabase
             />
           )}
 

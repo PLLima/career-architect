@@ -40,27 +40,23 @@ const BASE_PROFILE: ProfessionalProfile = {
 describe('baselineImpact rules', () => {
   it('excludes website-only focusAreas, scopes volunteering/soft skills to Master CV, and flags includable sections for both', () => {
     expect(
-      evaluateSectionBaselineImpact('focusAreas', { icon: 'cpu' }, 'added'),
+      evaluateSectionBaselineImpact('focusAreas', { icon: 'cpu' }),
     ).toBeNull();
 
     expect(
-      evaluateSectionBaselineImpact('volunteering', {}, 'added'),
+      evaluateSectionBaselineImpact('volunteering', {}),
     ).toMatchObject({ affectGeneralist: false, affectMasterCv: true });
 
     expect(
       evaluateSectionBaselineImpact(
         'skills',
-        { category: 'soft_skill' },
-        'added',
-      ),
+        { category: 'soft_skill' }),
     ).toMatchObject({ affectGeneralist: false, affectMasterCv: true });
 
     expect(
       evaluateSectionBaselineImpact(
         'skills',
-        { category: 'hard_skill' },
-        'added',
-      ),
+        { category: 'hard_skill' }),
     ).toMatchObject({ affectGeneralist: true, affectMasterCv: true });
 
     for (const sec of [
@@ -71,7 +67,7 @@ describe('baselineImpact rules', () => {
       'achievements',
       'interests',
     ] as const) {
-      expect(evaluateSectionBaselineImpact(sec, {}, 'added')).toMatchObject({
+      expect(evaluateSectionBaselineImpact(sec, {})).toMatchObject({
         affectGeneralist: true,
         affectMasterCv: true,
       });
@@ -115,14 +111,14 @@ describe('baselineImpact rules', () => {
 });
 
 describe('mergeBaselineImpacts', () => {
-  it('covers every affected baseline and lists each reason once', () => {
-    const volunteering = evaluateSectionBaselineImpact('volunteering', {}, 'added');
-    const project = evaluateSectionBaselineImpact('projects', {}, 'added');
+  it('covers every baseline any change affects', () => {
+    const volunteering = evaluateSectionBaselineImpact('volunteering', {});
+    const project = evaluateSectionBaselineImpact('projects', {});
     expect(mergeBaselineImpacts([null])).toBeNull();
     expect(mergeBaselineImpacts([volunteering, null])).toEqual(volunteering);
-    const merged = mergeBaselineImpacts([volunteering, project, volunteering]);
-    expect(merged).toMatchObject({ affectGeneralist: true, affectMasterCv: true });
-    expect(merged?.reason).toBe(`${volunteering?.reason} ${project?.reason}`);
-    expect(merged?.sourceLabel).toBe(`${volunteering?.sourceLabel}, ${project?.sourceLabel}`);
+    expect(mergeBaselineImpacts([volunteering, project, volunteering])).toEqual({
+      affectGeneralist: true,
+      affectMasterCv: true,
+    });
   });
 });

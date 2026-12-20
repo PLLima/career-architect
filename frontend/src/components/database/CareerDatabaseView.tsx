@@ -6,8 +6,6 @@ import {
   RefreshCw,
   Rocket,
   Search,
-  Sparkles,
-  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GeminiTier, LLMProvider } from '../../api/types';
@@ -39,16 +37,13 @@ import {
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
-import {
-  evaluateCoreBaselineImpact,
-  evaluateSectionBaselineImpact,
-  type BaselineRebuildRecommendation,
-  type BaselineRebuildStrategy,
-} from './baselineImpact';
+import type { BaselineRebuildStrategy } from './baselineImpact';
 import { LocaleToggleGroup } from './LocalizedFields';
 import { MediaManagerView } from './MediaManagerView';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { ReferenceLocaleContext } from './referenceLocaleContext';
+import { SavedChangesNotice } from './SavedChangesNotice';
+import { PHOTO_CHANGE, type SavedChange, coreChange, sectionChange } from './savedChanges';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
 import { SECTION_BROWSE_CONFIG } from './sectionBrowse';
 import { SectionItemCard } from './SectionItemCard';
@@ -120,8 +115,9 @@ export function CareerDatabaseView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [rebuildPrompt, setRebuildPrompt] =
-    useState<BaselineRebuildRecommendation | null>(null);
+  // Saved since the notice was last dismissed; it offers what to do next.
+  const [savedChanges, setSavedChanges] = useState<SavedChange[]>([]);
+  const recordChange = (change: SavedChange) => setSavedChanges((prev) => [...prev, change]);
   const [searchQuery, setSearchQuery] = useState('');
   const [browseBySection, setBrowseBySection] = useState<
     Partial<Record<ProfileSectionName, BrowseState>>
@@ -274,12 +270,8 @@ export function CareerDatabaseView({
       const prevProfile = profile;
       const resp = await api.updateProfileCore(payload);
       applySyncedProfile(resp.profile, resp.counts);
-      setNotice('Profile Core saved.');
       if (prevProfile) {
-        const impact = evaluateCoreBaselineImpact(prevProfile, payload);
-        if (impact) {
-          setRebuildPrompt(impact);
-        }
+        recordChange(coreChange(prevProfile, payload));
       }
       return true;
     } catch (err) {
@@ -356,22 +348,14 @@ export function CareerDatabaseView({
         .map((project) => pickLocalized(project.name, viewLocale));
       applySyncedProfile(resp.profile, resp.counts);
       setModalState(null);
-      setNotice(
-        (wasEditing
-          ? `Updated entry in ${sectionKey}.`
-          : `Added new entry to ${sectionKey}.`) +
-          (hiddenNames.length > 0
-            ? ` Hidden from the website: ${hiddenNames.join(', ')}.`
-            : ''),
+      recordChange(
+        sectionChange(sectionKey, wasEditing ? 'updated' : 'added', payload, {
+          note:
+            hiddenNames.length > 0
+              ? `Hidden from the website: ${hiddenNames.join(', ')}.`
+              : undefined,
+        }),
       );
-      const impact = evaluateSectionBaselineImpact(
-        sectionKey,
-        payload,
-        wasEditing ? 'updated' : 'added',
-      );
-      if (impact) {
-        setRebuildPrompt(impact);
-      }
     } catch (err) {
       setModalError(
         errorMessage(err, 'Validation or save failed.'),
@@ -387,15 +371,21 @@ export function CareerDatabaseView({
   ) => {
     setError(null);
     setNotice(null);
+    // Its category says whether a skill was in the one-page resume.
+    const stored = findStoredItem(section, itemId) ?? {};
     try {
       const resp = await api.deleteProfileSectionItem(section, itemId);
       applySyncedProfile(resp.profile, resp.counts);
       setConfirmDeleteId(null);
-      const refNote =
-        resp.cleaned_skill_refs > 0
-          ? ` Unlinked from ${resp.cleaned_skill_refs} experience/project record(s).`
-          : '';
-      setNotice(`Removed entry from ${section}.${refNote}`);
+      const unlinked = resp.cleaned_skill_refs;
+      recordChange(
+        sectionChange(section, 'removed', stored, {
+          note:
+            unlinked > 0
+              ? `Unlinked it from ${unlinked} ${unlinked === 1 ? 'experience or project' : 'experiences and projects'}.`
+              : undefined,
+        }),
+      );
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete entry.'));
     }
@@ -411,7 +401,9 @@ export function CareerDatabaseView({
       await api.deleteArchivedDocument(collection, docId);
       await loadDocuments();
       await loadProfile();
-      setNotice(`Removed archived record from ${collection}.`);
+      setNotice(
+        collection === 'coverLetters' ? 'Deleted the saved cover letter.' : 'Deleted the saved resume.',
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -652,67 +644,17 @@ export function CareerDatabaseView({
               </div>
             )}
 
-            {rebuildPrompt && (
-              <div
-                role="region"
-                aria-label="Baseline CV rebuild suggestion"
-                data-testid="baseline-rebuild-prompt"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/35 bg-accent/5 px-4 py-3"
-              >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="cursor-text select-text text-xs font-semibold text-text-primary">
-                      Recreate updated baseline resume(s)?
-                    </p>
-                    <p className="cursor-text select-text text-[11px] text-text-secondary">
-                      {rebuildPrompt.reason}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {rebuildPrompt.affectGeneralist && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRebuildPrompt(null);
-                        if (onRequestBaselineRebuild) {
-                          onRequestBaselineRebuild('generalist_online_resume');
-                        } else {
-                          onOpenStudio();
-                        }
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-hover"
-                    >
-                      Recreate Generalist Resume
-                    </button>
-                  )}
-                  {rebuildPrompt.affectMasterCv && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRebuildPrompt(null);
-                        if (onRequestBaselineRebuild) {
-                          onRequestBaselineRebuild('master_cv');
-                        } else {
-                          onOpenStudio();
-                        }
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-surface-panel px-2.5 py-1.5 text-[11px] font-semibold text-accent hover:bg-accent hover:text-white"
-                    >
-                      Recreate Master CV
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    aria-label="Dismiss rebuild prompt"
-                    onClick={() => setRebuildPrompt(null)}
-                    className="rounded-lg p-1 text-text-muted hover:bg-surface-elevated hover:text-text-primary"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
+            {savedChanges.length > 0 && (
+              <SavedChangesNotice
+                testId="baseline-rebuild-prompt"
+                changes={savedChanges}
+                currentView={activeNav}
+                onDismiss={() => setSavedChanges([])}
+                onRequestBaselineRebuild={(strategy) =>
+                  onRequestBaselineRebuild ? onRequestBaselineRebuild(strategy) : onOpenStudio()
+                }
+                onOpen={selectNav}
+              />
             )}
 
             {loading && !profile ? (
@@ -735,13 +677,7 @@ export function CareerDatabaseView({
                 api={api}
                 onProfilePhotoUpdated={() => {
                   void loadProfile();
-                  setRebuildPrompt({
-                    sourceLabel: 'Profile Photo',
-                    affectGeneralist: true,
-                    affectMasterCv: true,
-                    reason:
-                      'Your profile photo changed — recreate Continental Generalist Resumes and Master CVs to embed the new photo.',
-                  });
+                  recordChange(PHOTO_CHANGE);
                 }}
               />
             ) : activeNav === 'github' ? (

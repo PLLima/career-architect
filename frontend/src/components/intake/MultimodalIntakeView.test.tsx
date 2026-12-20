@@ -887,7 +887,7 @@ describe('MultimodalIntakeView', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /View in Career Database/i }));
     expect(onOpenDatabase).toHaveBeenLastCalledWith('achievements');
-    fireEvent.click(screen.getByRole('button', { name: /Dismiss saved banner/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss saved changes/i }));
     expect(screen.queryByTestId('intake-commit-banner')).not.toBeInTheDocument();
   });
 
@@ -1042,9 +1042,10 @@ describe('MultimodalIntakeView', () => {
       name: SAMPLE_ENTRY.item.name,
       techStackRefs: ['skill-c', 'skill-py'],
     });
-    expect(await screen.findByTestId('intake-commit-banner')).toHaveTextContent(
-      'Updated an entry in Projects in your Career Database.',
-    );
+    const updated = await screen.findByTestId('intake-commit-banner');
+    expect(updated).toHaveTextContent('Updated an entry in Projects in your Career Database.');
+    expect(within(updated).getByRole('button', { name: /Recreate Generalist Resume/i })).toBeInTheDocument();
+    expect(within(updated).getByRole('button', { name: /Recreate Master CV/i })).toBeInTheDocument();
 
     // 4. An identical entry is not saved; it can be opened in the database.
     findSimilarEntries.mockResolvedValueOnce({
@@ -1097,7 +1098,7 @@ describe('MultimodalIntakeView', () => {
     const findSimilarEntries = vi
       .fn()
       .mockImplementation(async (section) => ({ section, matches: [] }));
-    const { onProfileSynced } = renderIntake({
+    const { onProfileSynced, onOpenDatabase } = renderIntake({
       draftCareerIntake,
       commitCareerIntake,
       findSimilarEntries,
@@ -1151,6 +1152,15 @@ describe('MultimodalIntakeView', () => {
       'New entry in Projects and linked 1 new skill',
     ]);
     expect(within(banner).getByRole('button', { name: /Recreate Generalist Resume/i })).toBeInTheDocument();
+    // One sentence for both changes, not one per section.
+    expect(banner.textContent?.match(/can be recreated/g)).toHaveLength(1);
+    // New projects and awards go to LinkedIn; new projects to GitHub too.
+    fireEvent.click(within(banner).getByRole('button', { name: /Open LinkedIn export/i }));
+    expect(onOpenDatabase).toHaveBeenLastCalledWith('linkedin');
+    fireEvent.click(within(banner).getByRole('button', { name: /Open GitHub section/i }));
+    expect(onOpenDatabase).toHaveBeenLastCalledWith('github');
+    fireEvent.click(within(banner).getByRole('button', { name: /View in Career Database/i }));
+    expect(onOpenDatabase).toHaveBeenLastCalledWith('projects');
     expect(screen.queryByTestId('intake-draft-review')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('');
 
@@ -1445,6 +1455,15 @@ describe('MultimodalIntakeView', () => {
       'Updated an entry in Interests',
       'Deleted an entry from Experiences',
     ]);
+    // Updates and deletions offer the same rebuilds as new entries, said once.
+    expect(within(banner).getByRole('button', { name: /Recreate Generalist Resume/i })).toBeInTheDocument();
+    expect(within(banner).getByRole('button', { name: /Recreate Master CV/i })).toBeInTheDocument();
+    expect(banner).toHaveTextContent(
+      'Your Generalist Online Resume and Master CV can be recreated with these changes.',
+    );
+    expect(banner).toHaveTextContent('LinkedIn keeps deleted entries until you remove them there.');
+    expect(within(banner).getByRole('button', { name: /Open LinkedIn export/i })).toBeInTheDocument();
+    expect(within(banner).queryByRole('button', { name: /Open GitHub section/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('intake-delete-review')).not.toBeInTheDocument();
 
     // "Keep it" closes a delete without removing anything.

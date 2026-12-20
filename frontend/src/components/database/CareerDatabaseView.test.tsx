@@ -255,6 +255,10 @@ describe('sectionMeta helpers', () => {
   });
 });
 
+const savedNotice = () => screen.getByTestId('baseline-rebuild-prompt');
+const expectSaved = (text: RegExp | string) =>
+  waitFor(() => expect(savedNotice()).toHaveTextContent(text));
+
 function setupDatabaseMockApi(
   adjustProfile: (profile: ProfessionalProfile) => ProfessionalProfile = (profile) => profile,
 ) {
@@ -439,7 +443,7 @@ describe('CareerDatabaseView', () => {
     await user.type(nameInput, 'Ada Byron');
     await user.click(screen.getByRole('button', { name: 'fr' }));
     await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
-    await screen.findByText(/Profile Core saved\./i);
+    await expectSaved('Updated your Profile Core in your Career Database.');
     await screen.findByTestId('profile-core-readonly');
     expect(updateCoreSpy).toHaveBeenCalledTimes(1);
 
@@ -491,7 +495,7 @@ describe('CareerDatabaseView', () => {
       screen.getByRole('button', { name: /Portfolio Website/i }),
     );
     await user.click(screen.getByRole('button', { name: /Save Changes/i }));
-    await screen.findByText(/Updated entry in experiences/i);
+    await expectSaved(/Updated an entry in Experiences/);
     expect(updateSpy).toHaveBeenCalledWith(
       'experiences',
       'exp-1',
@@ -538,7 +542,7 @@ describe('CareerDatabaseView', () => {
     await user.click(
       within(langModal).getByRole('button', { name: /Create Entry/i }),
     );
-    await screen.findByText(/Added new entry to languages/i);
+    await expectSaved(/new entry (to|in) Languages/i);
     expect(createSpy).toHaveBeenCalledWith(
       'languages',
       expect.objectContaining({
@@ -562,7 +566,7 @@ describe('CareerDatabaseView', () => {
     await user.click(
       within(faModal).getByRole('button', { name: /Create Entry/i }),
     );
-    await screen.findByText(/Added new entry to focusAreas/i);
+    await expectSaved(/new entry (to|in) Focus Areas/i);
     expect(createSpy).toHaveBeenCalledWith(
       'focusAreas',
       expect.objectContaining({ icon: 'brain' }),
@@ -577,7 +581,7 @@ describe('CareerDatabaseView', () => {
       screen.getByRole('button', { name: /Remove date 2026-12/i }),
     );
     await user.click(screen.getByRole('button', { name: /Create Entry/i }));
-    await screen.findByText(/Added new entry to achievements/i);
+    await expectSaved(/new entry (to|in) Achievements/i);
 
     // 4. Verify remaining sections render Add modals cleanly
     for (const label of ['Projects', 'Education', 'Volunteering', 'Interests']) {
@@ -603,7 +607,7 @@ describe('CareerDatabaseView', () => {
     await user.type(screen.getByLabelText(/Search Skills/i), 'Python');
     await user.click(screen.getByRole('button', { name: /Delete Python/i }));
     await user.click(screen.getByRole('button', { name: /Confirm Delete/i }));
-    await screen.findByText(/Unlinked from 2 experience\/project record/i);
+    await expectSaved(/Deleted an entry from Skills\. Unlinked it from 2 experiences and projects\./);
     expect(deleteSpy).toHaveBeenCalledWith('skills', 'skill-py');
 
     // 6. Saved Documents Archive + Deploy + Open Studio
@@ -616,6 +620,7 @@ describe('CareerDatabaseView', () => {
     await waitFor(() => {
       expect(delDocSpy).toHaveBeenCalledWith('resumes', 'res-1');
     });
+    expect(await screen.findByText('Deleted the saved resume.')).toBeInTheDocument();
 
     await user.click(
       screen.getByRole('button', { name: /Deploy pllima\.com/i }),
@@ -660,11 +665,12 @@ describe('CareerDatabaseView', () => {
     await screen.findByText(/Invalid YearMonth/i);
   });
 
-  it('prompts baseline rebuilds selectively by DB impact and dispatches chosen strategy', async () => {
+  it('offers rebuilds, LinkedIn and GitHub after manual adds, edits and deletions', async () => {
     const user = userEvent.setup();
-    const { api } = setupDatabaseMockApi();
+    const { api, deleteSpy } = setupDatabaseMockApi();
     const onOpenStudio = vi.fn();
     const onRequestBaselineRebuild = vi.fn();
+    const button = (name: RegExp) => within(savedNotice()).queryByRole('button', { name });
 
     render(
       <CareerDatabaseView
@@ -676,60 +682,89 @@ describe('CareerDatabaseView', () => {
       />,
     );
 
-    // 1. Focus Areas do NOT affect Master CV or Generalist Resume -> no rebuild prompt
+    // 1. Focus areas are website-only for documents but shape the LinkedIn headline.
     await screen.findByText('Embedded Systems');
     await user.click(screen.getByRole('button', { name: /Add Focus Area/i }));
     const faModal = await screen.findByTestId('section-item-modal');
-    await user.click(
-      within(faModal).getByRole('button', { name: /Create Entry/i }),
-    );
-    await screen.findByText(/Added new entry to focusAreas/i);
-    expect(
-      screen.queryByTestId('baseline-rebuild-prompt'),
-    ).not.toBeInTheDocument();
+    await user.click(within(faModal).getByRole('button', { name: /Create Entry/i }));
+    await expectSaved('Saved a new entry to Focus Areas in your Career Database.');
+    expect(button(/Recreate/)).not.toBeInTheDocument();
+    expect(button(/Open GitHub section/)).not.toBeInTheDocument();
+    expect(button(/Open LinkedIn export/)).toBeInTheDocument();
+    expect(savedNotice()).not.toHaveTextContent('can be recreated');
 
-    // 2. Volunteering affects Master CV ONLY -> only "Recreate Master CV" offered
+    // 2. Volunteering affects the Master CV only; the reason is said once for every change.
     await user.click(screen.getByRole('button', { name: /^Volunteering/i }));
     await user.click(screen.getByRole('button', { name: /Add Volunteering/i }));
     const volModal = await screen.findByTestId('section-item-modal');
-    await user.click(
-      within(volModal).getByRole('button', { name: /Create Entry/i }),
+    await user.click(within(volModal).getByRole('button', { name: /Create Entry/i }));
+    await expectSaved('Saved 2 changes to your Career Database:');
+    expect(savedNotice()).toHaveTextContent(
+      'Your Master CV can be recreated with these changes; the one-page Generalist Online Resume leaves them out.',
     );
-    const volPrompt = await screen.findByTestId('baseline-rebuild-prompt');
-    expect(
-      within(volPrompt).queryByRole('button', {
-        name: /Recreate Generalist Resume/i,
-      }),
-    ).not.toBeInTheDocument();
-    await user.click(
-      within(volPrompt).getByRole('button', { name: /Recreate Master CV/i }),
-    );
+    expect(button(/Recreate Generalist Resume/)).not.toBeInTheDocument();
+    await user.click(button(/Recreate Master CV/)!);
     expect(onRequestBaselineRebuild).toHaveBeenCalledWith('master_cv');
-    expect(
-      screen.queryByTestId('baseline-rebuild-prompt'),
-    ).not.toBeInTheDocument();
+    // Asked for once; the notice stays for the other steps.
+    expect(button(/Recreate Master CV/)).not.toBeInTheDocument();
 
-    // 3. Experiences affect BOTH -> Generalist + Master CV both offered
+    // 3. An edited experience affects both documents again.
     await user.click(screen.getByRole('button', { name: /^Experiences/i }));
-    await user.click(
-      screen.getByRole('button', { name: /Edit Software Engineer/i }),
-    );
+    await user.click(screen.getByRole('button', { name: /Edit Software Engineer/i }));
     const expModal = await screen.findByTestId('section-item-modal');
-    await user.click(
-      within(expModal).getByRole('button', { name: /Save Changes/i }),
+    await user.click(within(expModal).getByRole('button', { name: /Save Changes/i }));
+    await expectSaved('Saved 3 changes to your Career Database:');
+    expect(savedNotice()).toHaveTextContent(
+      'Your Generalist Online Resume and Master CV can be recreated with these changes.',
     );
-    const expPrompt = await screen.findByTestId('baseline-rebuild-prompt');
-    expect(
-      within(expPrompt).getByRole('button', { name: /Recreate Master CV/i }),
-    ).toBeInTheDocument();
-    await user.click(
-      within(expPrompt).getByRole('button', {
-        name: /Recreate Generalist Resume/i,
-      }),
+    expect(button(/Recreate Master CV/)).toBeInTheDocument();
+    await user.click(button(/Recreate Generalist Resume/)!);
+    expect(onRequestBaselineRebuild).toHaveBeenCalledWith('generalist_online_resume');
+
+    // 4. A deleted project offers every step, LinkedIn's reminder and GitHub.
+    await user.click(screen.getByRole('button', { name: /Dismiss saved changes/i }));
+    expect(screen.queryByTestId('baseline-rebuild-prompt')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Projects/i }));
+    await user.click(screen.getByRole('button', { name: /Delete Corrosion Risk Model/i }));
+    await user.click(screen.getByRole('button', { name: /Confirm Delete/i }));
+    await expectSaved('Deleted an entry from Projects in your Career Database.');
+    expect(deleteSpy).toHaveBeenCalledWith('projects', 'proj-1');
+    expect(savedNotice()).toHaveTextContent(
+      'LinkedIn keeps deleted entries until you remove them there.',
     );
-    expect(onRequestBaselineRebuild).toHaveBeenCalledWith(
-      'generalist_online_resume',
+    expect(button(/Recreate Generalist Resume/)).toBeInTheDocument();
+    expect(button(/Recreate Master CV/)).toBeInTheDocument();
+    expect(button(/View in Career Database/)).not.toBeInTheDocument();
+
+    // 5. The open view's button goes away; the notice stays for the next step.
+    await user.click(button(/Open LinkedIn export/)!);
+    expect(await screen.findByTestId('linkedin-export-view')).toBeInTheDocument();
+    expect(button(/Open LinkedIn export/)).not.toBeInTheDocument();
+    await user.click(button(/Open GitHub section/)!);
+    expect(button(/Open GitHub section/)).not.toBeInTheDocument();
+    expect(button(/Open LinkedIn export/)).toBeInTheDocument();
+  });
+
+  it('asks for a rebuild through the Studio when no rebuild handler is given', async () => {
+    const user = userEvent.setup();
+    const { api } = setupDatabaseMockApi();
+    const onOpenStudio = vi.fn();
+    render(
+      <CareerDatabaseView
+        api={api}
+        section="interests"
+        githubDeployConfigured={false}
+        onOpenStudio={onOpenStudio}
+      />,
     );
+    await user.click(await screen.findByRole('button', { name: /Add Interest/i }));
+    const modal = await screen.findByTestId('section-item-modal');
+    await user.click(within(modal).getByRole('button', { name: /Create Entry/i }));
+    await expectSaved('Saved a new entry to Interests in your Career Database.');
+    // Interests are not on LinkedIn.
+    expect(within(savedNotice()).queryByRole('button', { name: /LinkedIn/ })).not.toBeInTheDocument();
+    await user.click(within(savedNotice()).getByRole('button', { name: /Recreate Master CV/ }));
+    expect(onOpenStudio).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -789,9 +824,7 @@ describe('CareerDatabaseView website project cap', () => {
       expect.objectContaining({ metadata: expect.objectContaining({ showOnWebsite: true }) }),
       { hideOnWebsite: ['proj-1'] },
     );
-    expect(
-      await screen.findByText(/Added new entry to projects. Hidden from the website: Corrosion Risk Model./),
-    ).toBeInTheDocument();
+    await expectSaved(/new entry to Projects in your Career Database\. Hidden from the website: Corrosion Risk Model\./);
 
     // 2. Switching a hidden project on asks too; Escape closes only the question.
     await user.click(screen.getByRole('button', { name: /Edit Hidden Sketch/i }));

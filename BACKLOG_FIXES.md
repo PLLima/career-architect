@@ -13,7 +13,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Job Description import queue:** Mixed drops of more than 5 screenshots, text PDFs and scanned PDFs (expect the "No text could be extracted" message), Markdown/code files, and a **Retry with Gemini Free Tier** while other files are queued.
 
 ### ⏳ Manual Follow-Up — Second QA Round Features on Real Data
-- **Career Intake:** several target sections at once and auto-detect splitting one record (an award-winning project → project + achievement); notes asking to update or delete a stored entry; the **Tagline & About** target; the similar/identical entry prompt when committing.
+- **Career Intake:** several target sections at once and auto-detect splitting one record (an award-winning project → project + achievement); notes asking to update or delete a stored entry; the **Tagline & About** target.
 - **GitHub:** **Import from GitHub** with a real account (forks, archived repositories, long READMEs); publish the profile README with `GITHUB_PROFILE_TOKEN` (first publish replacing a README without markers, then a republish keeping text outside them); update one repository description.
 - **LinkedIn:** paste each block into LinkedIn and confirm the limits still match its editor; check the "Changed since last copy" flags after editing an entry.
 - **Desktop input on real WebKitGTK:** `Ctrl+V` of copied files and screenshots and drag-and-drop from the file manager (automated tests only simulate the webview events).
@@ -23,6 +23,10 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Target behavior:** a per-repository *suggestion* panel that the user reviews and applies field by field. It may suggest: a **rename**, a **description**, a **website** link, **topics**, and which sidebar sections to **include** (Releases, Deployments, Packages).
 - **Suggestion style:** general and product-level, not the career-entry wording. Reference example (this repository): "Cross-platform, privacy-first career platform & desktop studio (Tauri 2, React, FastAPI, MongoDB, LaTeX) orchestrating hybrid Cloud/Local LLMs for tailored resumes, cover letters, and future career operations."
 - **Notes for the rework:** the description, topics and homepage go through `PATCH /repos/{owner}/{repo}` and topics through `PUT .../topics`; renaming also uses `PATCH` (it changes the URL, so linked projects must be re-matched); the Releases/Deployments/Packages sidebar toggles are not exposed by the public REST API, so those may stay advice only. Keep the confirmation dialog for every write.
+
+### Duplicate Check Beyond Names (Known Limitation)
+- **Today:** similar entries are found by comparing name fields (similarity ≥ 0.8) and links. It works for GitHub imports, but entries drafted from CVs, certificates or reports with another title are often missed (third QA round).
+- **Option:** compare dates, organization, skills and description too, or ask the model, which already sees every stored label, to name the entry a draft repeats.
 
 ### Cloudinary Profile Photo Originals (Observation, Not Implemented)
 - **Context:** Visual Media now reports real sizes (`6770330`): Cloudinary keeps the original upload (e.g. a **9.82 MB** profile photo) while the local LaTeX cache is **~136 kB**.

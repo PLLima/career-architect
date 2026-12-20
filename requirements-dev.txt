@@ -1,6 +1,6 @@
 coverage>=7.6.0
 flake8>=7.1.0
 mypy>=1.13.0
-pylint>=3.3.0
+pylint>=4.0.9
 pyright>=1.1.390
 ruff>=0.8.0

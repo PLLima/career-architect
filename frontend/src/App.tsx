@@ -36,6 +36,7 @@ import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
 import { useStudioHealth } from './hooks/useStudioHealth';
+import { useExternalLinks } from './hooks/useExternalLinks';
 import { useSystemTheme } from './hooks/useSystemTheme';
 import { fileToDataUrl } from './utils/fileEncoding';
 import {
@@ -92,6 +93,7 @@ interface AppProps {
 const AI_ENABLED_VIEWS = new Set<AppView>(['studio', 'intake']);
 
 export function App({ api = studioApi, initialView = 'home' }: AppProps) {
+  useExternalLinks();
   const isDark = useSystemTheme();
   const [activeView, setActiveView] = useState<AppView>(initialView);
   // The Career Database section last open, reopened when the user comes back.

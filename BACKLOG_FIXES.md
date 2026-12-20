@@ -133,6 +133,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | Area | Issue Resolved | Commit(s) | Automated Regression Guard |
 | :--- | :--- | :---: | :--- |
 | **Last Database Section** | Returning to the Career Database opened the section the Career Intake last linked to (e.g. Languages) instead of the last one open | *pending* | `App.test.tsx` |
+| **External Links** | Plain links (Open my LinkedIn profile, View on GitHub) did nothing in the desktop window; every external link now opens in the system browser | *pending* | `useExternalLinks.test.tsx` |
 
 ---
 

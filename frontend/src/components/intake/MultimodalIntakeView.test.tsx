@@ -841,7 +841,7 @@ describe('MultimodalIntakeView', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Open Career Database/i }));
-    expect(onOpenDatabase).toHaveBeenCalledWith('core');
+    expect(onOpenDatabase).toHaveBeenCalledWith();
 
     const targets = screen.getByRole('group', { name: 'Target section(s):' });
     const autoDetect = within(targets).getByRole('button', { name: 'Auto-detect' });

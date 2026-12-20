@@ -94,7 +94,7 @@ export function MainMenuHome({
 
           <button
             type="button"
-            onClick={() => onOpenDatabase('core')}
+            onClick={() => onOpenDatabase()}
             className="group flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-panel p-6 text-left transition hover:border-accent hover:shadow-md"
           >
             <div className="space-y-3">

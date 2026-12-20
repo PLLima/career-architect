@@ -128,6 +128,12 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **LinkedIn Export** | No LinkedIn assistant; copy-only, limit-checked blocks with change diffs and post drafts | `699dc7b` | `linkedinExport.test.ts`, `wordDiff.test.ts`, `LinkedInExportView.test.tsx` |
 | **Release Polish** | Shared `useEscapeKey`, `errorMessage`, `togglePillClass` and GitHub API headers; Career Database sidebar extracted to `DatabaseSidebarNav` | *This round's final refactor commit* | Full suites (Python ≥ 95%, frontend ≥ 95% lines) |
 
+### Summary Index (December 20, 2026 Third QA Round — Media, Profiles, Intake & Accessibility)
+
+| Area | Issue Resolved | Commit(s) | Automated Regression Guard |
+| :--- | :--- | :---: | :--- |
+| **Last Database Section** | Returning to the Career Database opened the section the Career Intake last linked to (e.g. Languages) instead of the last one open | *pending* | `App.test.tsx` |
+
 ---
 
 <details>

@@ -23,6 +23,7 @@ function NavButton({ label, icon: Icon, active, count, compact = false, onClick 
   return (
     <button
       type="button"
+      aria-current={active ? 'page' : undefined}
       onClick={onClick}
       className={`flex w-full items-center justify-between rounded-lg px-2.5 ${
         compact ? 'py-1.5' : 'py-2'

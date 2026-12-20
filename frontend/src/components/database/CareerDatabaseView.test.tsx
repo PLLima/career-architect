@@ -510,7 +510,7 @@ describe('CareerDatabaseView', () => {
     render(
       <CareerDatabaseView
         api={api}
-        initialSection="languages"
+        section="languages"
         githubDeployConfigured={true}
         onOpenStudio={onOpenStudio}
       />,
@@ -645,7 +645,7 @@ describe('CareerDatabaseView', () => {
     render(
       <CareerDatabaseView
         api={api}
-        initialSection="interests"
+        section="interests"
         githubDeployConfigured={false}
         onOpenStudio={() => {}}
       />,
@@ -669,7 +669,7 @@ describe('CareerDatabaseView', () => {
     render(
       <CareerDatabaseView
         api={api}
-        initialSection="focusAreas"
+        section="focusAreas"
         githubDeployConfigured={true}
         onOpenStudio={onOpenStudio}
         onRequestBaselineRebuild={onRequestBaselineRebuild}
@@ -753,7 +753,7 @@ describe('CareerDatabaseView website project cap', () => {
     render(
       <CareerDatabaseView
         api={api}
-        initialSection="projects"
+        section="projects"
         githubDeployConfigured={false}
         onOpenStudio={vi.fn()}
         onRequestBaselineRebuild={vi.fn()}
@@ -831,7 +831,7 @@ describe('CareerDatabaseView duplicate entries', () => {
     render(
       <CareerDatabaseView
         api={api}
-        initialSection="interests"
+        section="interests"
         githubDeployConfigured={false}
         onOpenStudio={vi.fn()}
         onRequestBaselineRebuild={vi.fn()}
@@ -924,7 +924,7 @@ describe('CareerDatabaseView section browsing', () => {
     render(
       <CareerDatabaseView
         api={api}
-        initialSection="projects"
+        section="projects"
         githubDeployConfigured={false}
         onOpenStudio={() => {}}
       />,

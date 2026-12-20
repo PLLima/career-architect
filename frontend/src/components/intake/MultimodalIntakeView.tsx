@@ -383,7 +383,7 @@ export function MultimodalIntakeView({
             </div>
             <button
               type="button"
-              onClick={() => onOpenDatabase('core')}
+              onClick={() => onOpenDatabase()}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-panel px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary"
             >
               <Database className="h-3.5 w-3.5" />

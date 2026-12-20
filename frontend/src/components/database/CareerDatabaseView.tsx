@@ -77,7 +77,9 @@ import { errorMessage } from '../../utils/errorMessage';
 
 interface CareerDatabaseViewProps {
   api: StudioApiClient;
-  initialSection?: DatabaseNavKey;
+  /** The open section when the app remembers it; otherwise the view keeps its own. */
+  section?: DatabaseNavKey;
+  onSectionChange?: (section: DatabaseNavKey) => void;
   githubDeployConfigured: boolean;
   onOpenStudio: () => void;
   onRequestBaselineRebuild?: (strategy: BaselineRebuildStrategy) => void;
@@ -97,13 +99,14 @@ interface SaveDecisions {
 
 export function CareerDatabaseView({
   api,
-  initialSection = 'core',
+  section: openSection = 'core',
+  onSectionChange,
   githubDeployConfigured,
   onOpenStudio,
   onRequestBaselineRebuild,
   onProfileSynced,
 }: CareerDatabaseViewProps) {
-  const [activeNav, setActiveNav] = useState<DatabaseNavKey>(initialSection);
+  const [activeNav, setActiveNav] = useState<DatabaseNavKey>(openSection);
   const [viewLocale, setViewLocale] = useState<ProfileLocale>('en');
   const [profile, setProfile] = useState<ProfessionalProfile | null>(null);
   const [counts, setCounts] = useState<ProfileSectionCounts | null>(null);
@@ -155,8 +158,8 @@ export function CareerDatabaseView({
   const [loadingDocs, setLoadingDocs] = useState(false);
 
   useEffect(() => {
-    setActiveNav(initialSection);
-  }, [initialSection]);
+    setActiveNav(openSection);
+  }, [openSection]);
 
   const applySyncedProfile = useCallback(
     (nextProfile: ProfessionalProfile, nextCounts: ProfileSectionCounts) => {
@@ -434,6 +437,7 @@ export function CareerDatabaseView({
   /** Open a sidebar view; a career section starts unfiltered on its first page. */
   const selectNav = (key: DatabaseNavKey) => {
     setActiveNav(key);
+    onSectionChange?.(key);
     setConfirmDeleteId(null);
     if (PROFILE_SECTIONS.some((section) => section.key === key)) {
       setSearchQuery('');

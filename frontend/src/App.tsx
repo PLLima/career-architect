@@ -94,6 +94,7 @@ const AI_ENABLED_VIEWS = new Set<AppView>(['studio', 'intake']);
 export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const isDark = useSystemTheme();
   const [activeView, setActiveView] = useState<AppView>(initialView);
+  // The Career Database section last open, reopened when the user comes back.
   const [databaseSection, setDatabaseSection] = useState<DatabaseNavKey>('core');
   const [profileSummary, setProfileSummary] =
     useState<ProfessionalProfile | null>(null);
@@ -122,8 +123,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     };
   }, [api]);
 
-  const handleOpenDatabase = useCallback((section: DatabaseNavKey = 'core') => {
-    setDatabaseSection(section);
+  const handleOpenDatabase = useCallback((section?: DatabaseNavKey) => {
+    if (section) {
+      setDatabaseSection(section);
+    }
     setActiveView('database');
   }, []);
 
@@ -1659,7 +1662,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         {activeView === 'database' && (
           <CareerDatabaseView
             api={api}
-            initialSection={databaseSection}
+            section={databaseSection}
+            onSectionChange={setDatabaseSection}
             githubDeployConfigured={Boolean(health?.github_deploy_configured)}
             onOpenStudio={() => setActiveView('studio')}
             onRequestBaselineRebuild={handleRequestBaselineRebuild}

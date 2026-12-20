@@ -2925,6 +2925,29 @@ describe('App Studio Workspace', () => {
     );
   });
 
+  it('reopens the Career Database on the section that was last open', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    render(<App api={api} initialView="home" />);
+
+    await user.click(screen.getByRole('button', { name: /^Career Database$/i }));
+    const sections = () => screen.findByRole('navigation', { name: 'Database sections' });
+    expect(within(await sections()).getByRole('button', { name: 'Profile Core' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await user.click(within(await sections()).getByRole('button', { name: /^Projects/ }));
+
+    for (const away of [/^Document Studio$/i, /^Main Menu$/i]) {
+      await user.click(screen.getByRole('button', { name: away }));
+      await user.click(screen.getByRole('button', { name: /^Career Database$/i }));
+      expect(within(await sections()).getByRole('button', { name: /^Projects/ })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    }
+  });
+
   it('keeps drafted Career Intake notes when switching to the Studio or Career Database and back', async () => {
     const user = userEvent.setup();
     const api = createMockApi();

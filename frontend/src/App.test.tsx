@@ -2233,7 +2233,7 @@ describe('App Studio Workspace', () => {
     });
     const singleBanner = await screen.findByTestId('local-export-banner');
     expect(singleBanner).toHaveTextContent(
-      /Saved 2026-12-13_generalist-online-resume_none_none_en_resume\.pdf locally to \/home\/user\/Resumes/i,
+      /Saved 2026-12-13_generalist-online-resume_none_none_en_resume\.pdf to \/home\/user\/Resumes\./i,
     );
 
     await user.click(saveBatchBtn);
@@ -2245,7 +2245,7 @@ describe('App Studio Workspace', () => {
     });
     const batchBanner = await screen.findByTestId('local-export-banner');
     expect(batchBanner).toHaveTextContent(
-      /Saved 3 PDFs locally to \/home\/user\/Resumes/i,
+      /Saved 3 PDFs to \/home\/user\/Resumes\./i,
     );
 
     await user.click(screen.getByRole('button', { name: /Open Folder/i }));

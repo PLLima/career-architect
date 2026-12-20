@@ -1,9 +1,7 @@
-import { CheckCircle2, FolderDown, FolderOpen, X } from 'lucide-react';
+import { CheckCircle2, FolderDown, X } from 'lucide-react';
 import type { SaveDocumentResponse } from '../api/types';
-import {
-  type LocalExportResult,
-  openLocalFolderViaTauri,
-} from '../utils/localExport';
+import { type LocalExportResult, localSaveText } from '../utils/localExport';
+import { OpenFolderButton } from './ui/LocalSaveNotice';
 import {
   type BatchSaveSummary,
   type WorkspaceSlotKey,
@@ -102,24 +100,11 @@ export function WorkspaceBanners({
           className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-info"
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <FolderDown className="h-4 w-4 shrink-0" />
+            <FolderDown aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span className="cursor-text select-text font-medium">
-              {localExportSummary.count > 1
-                ? `Saved ${localExportSummary.count} PDFs locally to ${localExportSummary.destinationDir}`
-                : `Saved ${localExportSummary.savedFiles[0] ?? 'PDF'} locally to ${localExportSummary.destinationDir}`}
+              {localSaveText(localExportSummary, 'PDFs')}
             </span>
-            {localExportSummary.mode === 'tauri_folder' && (
-              <button
-                type="button"
-                onClick={() =>
-                  void openLocalFolderViaTauri(localExportSummary.destinationDir)
-                }
-                className="inline-flex cursor-pointer select-none items-center gap-1 rounded border border-sky-500/35 bg-surface-panel px-2 py-0.5 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent/50"
-              >
-                <FolderOpen className="h-3 w-3" />
-                Open Folder
-              </button>
-            )}
+            <OpenFolderButton result={localExportSummary} />
           </div>
           <button
             type="button"

@@ -88,7 +88,7 @@ export function extractPdfFilename(
 }
 
 /** One file to save: its name, and where its bytes are read or downloaded. */
-export interface LocalFile {
+interface LocalFile {
   filename: string;
   label: string;
   /** Read and written into a folder picked in the browser. */
@@ -124,7 +124,7 @@ const isAbort = (err: unknown) =>
  *   file is fetched and written under a name not yet taken.
  * - Other browsers: one download per file.
  */
-export async function saveFilesLocally({
+async function saveFilesLocally({
   files,
   title,
   saveToFolder,
@@ -248,6 +248,17 @@ function archivedPdfFilename(doc: ArchivedDocument): string {
       .replace(/^-+|-+$/g, '') || fallback;
   const kind = doc.collection === 'resumes' ? 'resume' : 'cover-letter';
   return `${slug(doc.target_role, 'document')}_${slug(doc.target_language, 'en')}_${kind}.pdf`;
+}
+
+/** What a save did, e.g. "Saved 3 files to /home/me/Documents." */
+export function localSaveText(
+  { mode, count, savedFiles, destinationDir }: LocalExportResult,
+  plural = 'files',
+): string {
+  const what = count === 1 ? (savedFiles[0] ?? 'the file') : `${count} ${plural}`;
+  return mode === 'browser_download'
+    ? `Downloading ${what}.`
+    : `Saved ${what} to ${destinationDir}.`;
 }
 
 /** Whether a saved document has a PDF to download. */

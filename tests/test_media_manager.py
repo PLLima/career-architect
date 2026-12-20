@@ -295,6 +295,23 @@ class TestMediaManagerEndpoints(unittest.TestCase):
             self.assertEqual(outside.json()["detail"], "There is no media file named ../../.env.")
             self.assertEqual(sorted(os.listdir(out_dir)), ["ProfilePhoto.jpg", "Signature.pdf"])
 
+    def test_saving_media_fetches_a_missing_copy_from_the_cloud(self) -> None:
+        """A file only in the cloud is fetched to this computer, then saved to the folder."""
+        with tempfile.TemporaryDirectory() as tmp_dir, tempfile.TemporaryDirectory() as out_dir:
+            client, _, _ = self._build_client(tmp_dir, configured=True)
+            self.assertFalse(os.path.isfile(os.path.join(tmp_dir, "ProfilePhoto.jpg")))
+            saved = client.post(
+                "/api/media/save-local",
+                json={"filenames": ["ProfilePhoto.jpg"], "destination_dir": out_dir},
+            )
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["saved_files"], ["ProfilePhoto.jpg"])
+            self.assertTrue(os.path.isfile(os.path.join(tmp_dir, "ProfilePhoto.jpg")))
+            self.assertEqual(
+                Path(out_dir, "ProfilePhoto.jpg").read_bytes(),
+                Path(tmp_dir, "ProfilePhoto.jpg").read_bytes(),
+            )
+
     def test_media_validation_errors_and_unconfigured_cloudinary(self) -> None:
         """Reject invalid base64/images and handle local-only mode without Cloudinary."""
         with tempfile.TemporaryDirectory() as tmp_dir:

@@ -5,13 +5,14 @@ import {
   Mail,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useLocalSave } from '../../hooks/useLocalSave';
 import { type LocalExportResult, hasArchivedPdf } from '../../utils/localExport';
 import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
 import { Lightbox } from '../ui/Lightbox';
 import { LocalSaveNotice } from '../ui/LocalSaveNotice';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
+import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
 import { SelectMenu } from '../ui/SelectMenu';
 import { SortDirectionButton } from '../ui/SortDirectionButton';
 import type {
@@ -23,7 +24,6 @@ import {
   PAGE_SIZE_OPTIONS,
   paginate,
 } from '../../utils/pagination';
-import { handleTabListKeys } from '../../utils/tabListKeys';
 import { PaginationControls } from '../PaginationControls';
 import { ArchiveDocumentCard } from './ArchiveDocumentCard';
 import { ArchiveFilterBar } from './ArchiveFilterBar';
@@ -106,6 +106,7 @@ export function ArchivedDocumentsView({
   );
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
 
+  const tabsId = useId();
   const isResumeTab = activeCollection === 'resumes';
   const sourceDocs = isResumeTab ? resumes : coverLetters;
   const activeFilters = filtersByTab[activeCollection];
@@ -331,61 +332,16 @@ export function ArchivedDocumentsView({
       <LocalSaveNotice result={saving.result} error={saving.error} onDismiss={saving.dismiss} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Document collection tabs"
-          onKeyDown={handleTabListKeys}
-          className="inline-flex rounded-xl border border-border-subtle bg-surface-panel p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isResumeTab}
-            tabIndex={isResumeTab ? 0 : -1}
-            onClick={() => switchCollection('resumes')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              isResumeTab
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            Resumes &amp; CVs
-            <span
-              className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                isResumeTab
-                  ? 'bg-white/20 text-white'
-                  : 'bg-surface-elevated text-text-muted'
-              }`}
-            >
-              {resumes.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isResumeTab}
-            tabIndex={isResumeTab ? -1 : 0}
-            onClick={() => switchCollection('coverLetters')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              !isResumeTab
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <Mail className="h-3.5 w-3.5" />
-            Cover Letters
-            <span
-              className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                !isResumeTab
-                  ? 'bg-white/20 text-white'
-                  : 'bg-surface-elevated text-text-muted'
-              }`}
-            >
-              {coverLetters.length}
-            </span>
-          </button>
-        </div>
+        <SegmentedTabs<DocumentArchiveCollection>
+          label="Document collection tabs"
+          idBase={tabsId}
+          value={activeCollection}
+          onChange={switchCollection}
+          tabs={[
+            { value: 'resumes', label: 'Resumes & CVs', icon: FileText, count: resumes.length },
+            { value: 'coverLetters', label: 'Cover Letters', icon: Mail, count: coverLetters.length },
+          ]}
+        />
 
         <div className="flex items-center gap-2">
           <label
@@ -418,127 +374,129 @@ export function ArchivedDocumentsView({
         </div>
       </div>
 
-      <div ref={resultsTopRef} aria-hidden="true" />
-      <ArchiveFilterBar
-        isResumeTab={isResumeTab}
-        filters={activeFilters}
-        languageOptions={languageOptions}
-        typeOptions={typeOptions}
-        companyOptions={companyOptions}
-        countryOptions={countryOptions}
-        visibleCount={visibleDocs.length}
-        totalCount={sourceDocs.length}
-        filtersActive={filtersActive}
-        onUpdate={updateFilter}
-        onReset={resetFilters}
-      />
+      <TabPanel idBase={tabsId} value={activeCollection} className="space-y-4">
+        <div ref={resultsTopRef} aria-hidden="true" />
+        <ArchiveFilterBar
+          isResumeTab={isResumeTab}
+          filters={activeFilters}
+          languageOptions={languageOptions}
+          typeOptions={typeOptions}
+          companyOptions={companyOptions}
+          countryOptions={countryOptions}
+          visibleCount={visibleDocs.length}
+          totalCount={sourceDocs.length}
+          filtersActive={filtersActive}
+          onUpdate={updateFilter}
+          onReset={resetFilters}
+        />
 
-      {loading ? (
-        <p className="text-xs text-text-muted">Loading archived documents...</p>
-      ) : visibleDocs.length === 0 ? (
-        <p className="cursor-text select-text rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
-          {sourceDocs.length === 0
-            ? isResumeTab
-              ? 'No saved resumes yet.'
-              : 'No saved cover letters yet.'
-            : 'No documents match the current filters.'}
-        </p>
-      ) : viewMode === 'list' ? (
-        <div className="space-y-2" data-testid="archive-list-view">
-          {pageSlice.items.map((doc) => {
-            const key = `${doc.collection}:${doc.id}`;
-            const typeLabel = getDocumentTypeLabel(doc);
-            const metaLine = buildMetadataLine(doc);
-            return (
-              <div
-                key={key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-panel p-3.5 transition hover:border-accent/40"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-accent" />
-                    <span className="cursor-text select-text text-xs font-semibold text-text-primary">
-                      {doc.target_role || 'Untitled Document'}
-                    </span>
-                    {doc.target_language && (
-                      <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] uppercase text-text-secondary">
-                        {doc.target_language}
+        {loading ? (
+          <p className="text-xs text-text-muted">Loading archived documents...</p>
+        ) : visibleDocs.length === 0 ? (
+          <p className="cursor-text select-text rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
+            {sourceDocs.length === 0
+              ? isResumeTab
+                ? 'No saved resumes yet.'
+                : 'No saved cover letters yet.'
+              : 'No documents match the current filters.'}
+          </p>
+        ) : viewMode === 'list' ? (
+          <div className="space-y-2" data-testid="archive-list-view">
+            {pageSlice.items.map((doc) => {
+              const key = `${doc.collection}:${doc.id}`;
+              const typeLabel = getDocumentTypeLabel(doc);
+              const metaLine = buildMetadataLine(doc);
+              return (
+                <div
+                  key={key}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-panel p-3.5 transition hover:border-accent/40"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-accent" />
+                      <span className="cursor-text select-text text-xs font-semibold text-text-primary">
+                        {doc.target_role || 'Untitled Document'}
                       </span>
-                    )}
-                    {typeLabel && (
-                      <span className="cursor-text select-text rounded-full border border-border-subtle px-2 py-0.5 text-[10px] font-medium text-text-secondary">
-                        {typeLabel}
-                      </span>
+                      {doc.target_language && (
+                        <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] uppercase text-text-secondary">
+                          {doc.target_language}
+                        </span>
+                      )}
+                      {typeLabel && (
+                        <span className="cursor-text select-text rounded-full border border-border-subtle px-2 py-0.5 text-[10px] font-medium text-text-secondary">
+                          {typeLabel}
+                        </span>
+                      )}
+                    </div>
+                    {metaLine && (
+                      <p className="cursor-text select-text text-[11px] text-text-muted">
+                        {metaLine}
+                      </p>
                     )}
                   </div>
-                  {metaLine && (
-                    <p className="cursor-text select-text text-[11px] text-text-muted">
-                      {metaLine}
-                    </p>
-                  )}
-                </div>
 
-                <div className="flex items-center gap-2">
-                  {resolvePdfOpenUrl(doc) && (
-                    <OpenLinkButton
-                      href={resolvePdfOpenUrl(doc)}
-                      label="Open PDF"
-                      subject={doc.target_role || 'document'}
-                    />
-                  )}
-                  {renderDownloadControl(doc)}
-                  {renderDeleteControls(doc)}
+                  <div className="flex items-center gap-2">
+                    {resolvePdfOpenUrl(doc) && (
+                      <OpenLinkButton
+                        href={resolvePdfOpenUrl(doc)}
+                        label="Open PDF"
+                        subject={doc.target_role || 'document'}
+                      />
+                    )}
+                    {renderDownloadControl(doc)}
+                    {renderDeleteControls(doc)}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div
-          data-testid="archive-cards-view"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-        >
-          {pageSlice.items.map((doc) => {
-            const key = `${doc.collection}:${doc.id}`;
-            const canPreview = Boolean(doc.pdf_url || doc.has_latex);
-            const previewUrl =
-              canPreview && getPreviewUrl
-                ? getPreviewUrl(doc.collection, doc.id)
-                : '';
-            return (
-              <ArchiveDocumentCard
-                key={key}
-                doc={doc}
-                typeLabel={getDocumentTypeLabel(doc)}
-                metaLine={buildMetadataLine(doc)}
-                previewUrl={previewUrl}
-                pdfOpenUrl={resolvePdfOpenUrl(doc)}
-                onEnlarge={() => void enlarge(doc)}
-                downloadControl={renderDownloadControl(doc)}
-                deleteControls={renderDeleteControls(doc)}
-              />
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            data-testid="archive-cards-view"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          >
+            {pageSlice.items.map((doc) => {
+              const key = `${doc.collection}:${doc.id}`;
+              const canPreview = Boolean(doc.pdf_url || doc.has_latex);
+              const previewUrl =
+                canPreview && getPreviewUrl
+                  ? getPreviewUrl(doc.collection, doc.id)
+                  : '';
+              return (
+                <ArchiveDocumentCard
+                  key={key}
+                  doc={doc}
+                  typeLabel={getDocumentTypeLabel(doc)}
+                  metaLine={buildMetadataLine(doc)}
+                  previewUrl={previewUrl}
+                  pdfOpenUrl={resolvePdfOpenUrl(doc)}
+                  onEnlarge={() => void enlarge(doc)}
+                  downloadControl={renderDownloadControl(doc)}
+                  deleteControls={renderDeleteControls(doc)}
+                />
+              );
+            })}
+          </div>
+        )}
 
-      {!loading && visibleDocs.length > PAGE_SIZE_OPTIONS[0] && (
-        <PaginationControls
-          label={isResumeTab ? 'Resumes pages' : 'Cover letters pages'}
-          page={pageSlice.page}
-          pageCount={pageSlice.pageCount}
-          pageSize={pageSize}
-          firstIndex={pageSlice.firstIndex}
-          lastIndex={pageSlice.lastIndex}
-          total={pageSlice.total}
-          itemNoun={isResumeTab ? 'resumes' : 'cover letters'}
-          onPageChange={goToPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setPage(1);
-          }}
-        />
-      )}
+        {!loading && visibleDocs.length > PAGE_SIZE_OPTIONS[0] && (
+          <PaginationControls
+            label={isResumeTab ? 'Resumes pages' : 'Cover letters pages'}
+            page={pageSlice.page}
+            pageCount={pageSlice.pageCount}
+            pageSize={pageSize}
+            firstIndex={pageSlice.firstIndex}
+            lastIndex={pageSlice.lastIndex}
+            total={pageSlice.total}
+            itemNoun={isResumeTab ? 'resumes' : 'cover letters'}
+            onPageChange={goToPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
+        )}
+      </TabPanel>
 
       {enlarged && (
         <Lightbox

@@ -45,17 +45,18 @@ class TestLocalPdfExport(unittest.TestCase):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
 
     def test_export_pdf_paths_deduplicates_collisions_and_rejects_invalid_dirs(self) -> None:
-        """Verify helper deduplicates identical basenames and rejects invalid paths."""
+        """Same names and files already in the folder get a number; nothing is replaced."""
         with tempfile.TemporaryDirectory() as src_dir, tempfile.TemporaryDirectory() as dst_dir:
             src_a = Path(src_dir) / "resume.pdf"
             src_a.write_bytes(b"%PDF-1.4 A")
+            (Path(dst_dir) / "resume.pdf").write_bytes(b"kept")
             resolved_dir, saved = export_pdf_paths_to_directory(
                 [str(src_a), str(src_a)], dst_dir
             )
             self.assertEqual(Path(resolved_dir), Path(dst_dir).resolve())
-            self.assertEqual(saved, ["resume.pdf", "resume-2.pdf"])
-            self.assertTrue((Path(dst_dir) / "resume.pdf").exists())
-            self.assertTrue((Path(dst_dir) / "resume-2.pdf").exists())
+            self.assertEqual(saved, ["resume (2).pdf", "resume (3).pdf"])
+            self.assertEqual((Path(dst_dir) / "resume.pdf").read_bytes(), b"kept")
+            self.assertEqual((Path(dst_dir) / "resume (3).pdf").read_bytes(), b"%PDF-1.4 A")
 
         with self.assertRaises(ValueError):
             export_pdf_paths_to_directory([], "/tmp/definitely-missing-dir-xyz-999")

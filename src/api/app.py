@@ -16,6 +16,7 @@ from src.api.http_errors import call_with_upstream_error_mapping, describe_error
 from src.api.intake_routes import register_intake_routes
 from src.api.linkedin_routes import register_linkedin_routes
 from src.api.local_access import LOCAL_ALLOWED_ORIGINS, LocalAccessMiddleware
+from src.api.local_downloads import local_save_errors
 from src.api.media_routes import register_media_manager_routes
 from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.profile_routes import register_profile_routes
@@ -108,16 +109,10 @@ def _register_media_and_save_routes(
             ]
         except ArtifactNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        try:
+        with local_save_errors():
             dest_dir, saved_files = export_pdf_paths_to_directory(
                 pdf_paths, req.destination_dir
             )
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except OSError as exc:
-            raise HTTPException(
-                status_code=500, detail=f"Failed to save PDFs locally: {exc}"
-            ) from exc
         return ExportLocalPdfResponse(
             destination_dir=dest_dir,
             saved_files=saved_files,

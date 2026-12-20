@@ -12,6 +12,8 @@ from collections.abc import Sequence
 from typing import Any
 
 import httpx
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from src.agents.base import BaseAgent
 
@@ -58,6 +60,13 @@ def cloudinary_folder_response(resources: list[Any]) -> httpx.Response:
     `resources` is typed loosely so tests can inject malformed entries.
     """
     return httpx.Response(200, json={"resources": resources})
+
+
+class LocalClient(TestClient):
+    """Calls the API at the address the app uses: other hosts are refused."""
+
+    def __init__(self, app: FastAPI, **kwargs: Any) -> None:
+        super().__init__(app, base_url="http://127.0.0.1:8000", **kwargs)
 
 
 class StubAgent(BaseAgent):

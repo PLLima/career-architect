@@ -23,6 +23,7 @@ from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient, CloudinaryUploadResult
 from src.utils.pdf_compiler import PDFCompiler
 from tests.fake_mongo import FakeDB
+from tests.shared_fixtures import LocalClient
 
 _MINIMAL_LATEX = r"""\documentclass[10pt,a4paper]{article}
 \usepackage[T1]{fontenc}
@@ -122,7 +123,7 @@ def _build_e2e_client(
         cloudinary_client=mock_cloudinary,
         github_deploy_client=mock_github,
     )
-    return (TestClient(create_app(service)), prof_oid, skill_oid, uploaded_urls, deleted_urls)
+    return (LocalClient(create_app(service)), prof_oid, skill_oid, uploaded_urls, deleted_urls)
 
 
 class TestEndToEndSystemWorkflow(unittest.TestCase):

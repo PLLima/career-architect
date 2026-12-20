@@ -32,6 +32,7 @@ from src.utils.github_profile import (
 )
 from src.utils.repository_suggestions import RepositorySuggestion
 from tests.fake_mongo import FakeDB
+from tests.shared_fixtures import LocalClient
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -403,7 +404,7 @@ def _api(
         DocumentStudioService(db_factory=lambda: db_client),
         github_client=_client(handler, **client_kwargs),
     )
-    return TestClient(app), fake_db
+    return LocalClient(app), fake_db
 
 
 class GitHubRoutesTest(unittest.TestCase):

@@ -9,8 +9,6 @@ import unittest
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from fastapi.testclient import TestClient
-
 from src.api.app import create_app
 from src.api.pipeline_helpers import (
     format_verified_header_block,
@@ -21,6 +19,7 @@ from src.api.pipeline_helpers import (
 from src.api.service import DocumentStudioService
 from src.utils.company_research import CompanyProfile, StrategyResolution
 from src.utils.pdf_compiler import PDFCompiler
+from tests.shared_fixtures import LocalClient
 
 _ONE_PAGE_TEX = (
     "\\documentclass{article}\n"
@@ -106,7 +105,7 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             coder_factory=lambda: self.mock_coder,
             company_research_client=self.mock_research,
         )
-        self.client = TestClient(create_app(self.service))
+        self.client = LocalClient(create_app(self.service))
 
     def tearDown(self) -> None:
         shutil.rmtree(self.temp_dir, ignore_errors=True)
@@ -373,7 +372,7 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             coder_factory=lambda: self.mock_coder,
             jd_image_extractor=mock_ext,
         )
-        alt_client = TestClient(create_app(service=alt_service))
+        alt_client = LocalClient(create_app(service=alt_service))
         resp_img = alt_client.post(
             "/api/jd/extract-image",
             json={"images": ["abc"], "provider": "gemini", "gemini_tier": "free"},

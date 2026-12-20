@@ -13,8 +13,6 @@ from datetime import date
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from fastapi.testclient import TestClient
-
 from src.api.app import create_app
 from src.api.pipeline_helpers import (
     format_verified_header_block,
@@ -35,6 +33,7 @@ from src.utils.jd_image_extractor import (
 )
 from src.utils.pdf_compiler import PDFCompiler
 from src.utils.pii_shield import EMAIL_PLACEHOLDER, PHONE_PLACEHOLDER
+from tests.shared_fixtures import LocalClient
 
 _SAMPLE_ONE_PAGE_TEX = (
     "\\documentclass{article}\n"
@@ -203,7 +202,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
             gemini_research_client=mock_gemini_research,
             jd_image_extractor=mock_extractor,
         )
-        self.client = TestClient(create_app(self.service))
+        self.client = LocalClient(create_app(self.service))
 
     def test_health_endpoint_returns_configuration_snapshot(self) -> None:
         """Verify GET /api/health reports hybrid provider settings and tool availability."""
@@ -749,7 +748,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
         instead of opaque WebKitGTK Load failed errors.
         """
         self.mock_coder.generate_latex.side_effect = RuntimeError("Upstream quota hit")
-        error_client = TestClient(
+        error_client = LocalClient(
             create_app(self.service), raise_server_exceptions=False
         )
         with self.assertLogs("src.api.app", level="ERROR"):

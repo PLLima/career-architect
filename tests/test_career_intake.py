@@ -31,7 +31,7 @@ from src.utils.career_intake import (
     parse_and_normalize_intake_draft,
 )
 from src.utils.jd_image_extractor import ExtractedJobPosting
-from tests.shared_fixtures import StubAgent, python_skill
+from tests.shared_fixtures import LocalClient, StubAgent, python_skill
 
 
 def _only(drafts: list[IntakeEntryDraft]) -> IntakeEntryDraft:
@@ -593,7 +593,7 @@ class TestIntakeApiRoutes(unittest.TestCase):
             return fake_db
 
         studio = DocumentStudioService(db_factory=cast(Any, _factory))
-        return TestClient(create_app(studio))
+        return LocalClient(create_app(studio))
 
     def test_draft_and_commit_endpoints_end_to_end(self) -> None:
         """POST /api/intake/draft -> POST /api/intake/commit should persist into MongoDB."""

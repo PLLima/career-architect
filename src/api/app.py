@@ -15,6 +15,7 @@ from src.api.github_routes import register_github_routes
 from src.api.http_errors import call_with_upstream_error_mapping
 from src.api.intake_routes import register_intake_routes
 from src.api.linkedin_routes import register_linkedin_routes
+from src.api.local_access import LOCAL_ALLOWED_ORIGINS, LocalAccessMiddleware
 from src.api.media_routes import register_media_manager_routes
 from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.profile_routes import register_profile_routes
@@ -52,16 +53,6 @@ from src.utils.networking_context import extract_text_from_uploaded_file
 from src.utils.pdf_compiler import render_pdf_page_png
 
 logger = logging.getLogger(__name__)
-
-LOCAL_ALLOWED_ORIGINS: list[str] = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:1420",
-    "http://127.0.0.1:1420",
-    "tauri://localhost",
-    "http://tauri.localhost",
-    "https://tauri.localhost",
-]
 
 
 def _register_media_and_save_routes(
@@ -182,10 +173,11 @@ def create_app(
     api.add_middleware(
         CORSMiddleware,
         allow_origins=LOCAL_ALLOWED_ORIGINS,
-        allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Added last, so it runs first.
+    api.add_middleware(LocalAccessMiddleware)
 
     @api.exception_handler(Exception)
     async def unhandled_exception_handler(
@@ -198,7 +190,6 @@ def create_app(
         origin = request.headers.get("origin")
         if origin and origin in LOCAL_ALLOWED_ORIGINS:
             headers["Access-Control-Allow-Origin"] = origin
-            headers["Access-Control-Allow-Credentials"] = "true"
             headers["Vary"] = "Origin"
         return JSONResponse(
             status_code=500,

@@ -25,7 +25,7 @@ from src.utils.cloudinary_client import (
     prepare_signature_pdf,
 )
 from src.utils.pdf_compiler import PDFCompiler
-from tests.shared_fixtures import cloudinary_folder_response
+from tests.shared_fixtures import LocalClient, cloudinary_folder_response
 
 
 def _make_sample_png_bytes(width: int = 1400, height: int = 1200) -> bytes:
@@ -175,7 +175,7 @@ class TestMediaManagerEndpoints(unittest.TestCase):
             compiler=PDFCompiler(output_dir=tmp_dir, assets_dir=tmp_dir),
             cloudinary_client=cloud,
         )
-        return (TestClient(create_app(studio)), fake_db, uploaded_public_ids)
+        return (LocalClient(create_app(studio)), fake_db, uploaded_public_ids)
 
     def test_upload_profile_photo_and_signature_and_fetch_previews(self) -> None:
         """Upload dual photo variants + PNG signature, verify MongoDB sync and previews."""

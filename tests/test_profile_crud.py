@@ -14,7 +14,6 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 from bson.objectid import ObjectId
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from src.api.app import create_app
@@ -31,6 +30,7 @@ from src.db.professional_crud import (
 )
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import (
+    LocalClient,
     double_degree_timeline,
     paris_trilingual_location,
     python_skill,
@@ -156,7 +156,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
             db_factory=lambda: self.db_client,
             github_deploy_client=self.mock_github,
         )
-        self.client = TestClient(create_app(self.service))
+        self.client = LocalClient(create_app(self.service))
 
     def test_get_profile_and_update_core_preserves_extra_metadata(self) -> None:
         """Verify GET /api/profile returns all 14 fields and PUT /api/profile/core persists."""
@@ -563,7 +563,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
 
         # Empty DB returns 404 across profile endpoints
         empty_db = FakeDB(professionals=[])
-        empty_client = TestClient(
+        empty_client = LocalClient(
             create_app(
                 DocumentStudioService(
                     db_factory=lambda: DatabaseClient(db=empty_db)

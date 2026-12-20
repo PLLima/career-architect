@@ -10,8 +10,6 @@ import unittest
 from typing import Any
 from unittest.mock import MagicMock
 
-from fastapi.testclient import TestClient
-
 from src.api.app import create_app
 from src.api.service import DocumentStudioService
 from src.utils.data_sanitizer import sanitize_professional_data
@@ -28,7 +26,11 @@ from src.utils.latex_renderer import (
     sort_entries_antichronological,
 )
 from src.utils.pdf_compiler import PDFCompiler
-from tests.shared_fixtures import double_degree_timeline, paris_trilingual_location
+from tests.shared_fixtures import (
+    LocalClient,
+    double_degree_timeline,
+    paris_trilingual_location,
+)
 
 
 def _sample_profile() -> dict[str, Any]:
@@ -440,7 +442,7 @@ class TestDeterministicPipelineIntegration(unittest.TestCase):
                 coder_factory=_forbid_llm,
                 compiler=PDFCompiler(output_dir=tmp_dir),
             )
-            client = TestClient(create_app(studio))
+            client = LocalClient(create_app(studio))
             resp = client.post(
                 "/api/pipeline/stream",
                 json={
@@ -465,7 +467,7 @@ class TestDeterministicPipelineIntegration(unittest.TestCase):
                 db_factory=lambda: fake_db,
                 compiler=PDFCompiler(output_dir=tmp_dir),
             )
-            client = TestClient(create_app(studio))
+            client = LocalClient(create_app(studio))
             res = client.post(
                 "/api/latex/render-deterministic",
                 json={

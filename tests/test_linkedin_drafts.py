@@ -24,7 +24,7 @@ from src.utils.linkedin_drafts import (
     find_entry,
 )
 from tests.fake_mongo import FakeDB
-from tests.shared_fixtures import JsonStubAgent
+from tests.shared_fixtures import JsonStubAgent, LocalClient
 
 PYTHON, PROJECT, NOTES, AWARD, JOB = (ObjectId() for _ in range(5))
 
@@ -212,7 +212,7 @@ class LinkedInRoutesTest(unittest.TestCase):
     def _client(self, *profiles: dict[str, Any]) -> TestClient:
         db_client = DatabaseClient(db=FakeDB(professionals=list(profiles)))
         app = create_app(DocumentStudioService(db_factory=lambda: db_client))
-        return TestClient(app)
+        return LocalClient(app)
 
     def _post(
         self, client: TestClient, path: str, body: dict[str, Any], answer: dict[str, Any]

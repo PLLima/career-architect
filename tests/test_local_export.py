@@ -10,12 +10,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from fastapi.testclient import TestClient
-
 from src.api.app import create_app
 from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.service import DocumentStudioService
 from src.utils.pdf_compiler import PDFCompiler
+from tests.shared_fixtures import LocalClient
 
 MINIMAL_TEX = (
     "\\documentclass[11pt]{article}\n"
@@ -40,7 +39,7 @@ class TestLocalPdfExport(unittest.TestCase):
             github_deploy_client=MagicMock(),
             jd_image_extractor=MagicMock(),
         )
-        self.client = TestClient(create_app(self.service))
+        self.client = LocalClient(create_app(self.service))
 
     def tearDown(self) -> None:
         shutil.rmtree(self.temp_dir, ignore_errors=True)

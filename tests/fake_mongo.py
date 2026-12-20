@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from src.api.app import create_app
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
-from tests.shared_fixtures import python_skill
+from tests.shared_fixtures import LocalClient, python_skill
 
 
 def matches_value(actual: Any, expected: Any) -> bool:
@@ -180,5 +180,5 @@ def profile_test_client(**sections: Any) -> tuple[TestClient, FakeDB]:
     }
     fake_db = FakeDB(professionals=[profile])
     db_client = DatabaseClient(db=fake_db)
-    client = TestClient(create_app(DocumentStudioService(db_factory=lambda: db_client)))
+    client = LocalClient(create_app(DocumentStudioService(db_factory=lambda: db_client)))
     return client, fake_db

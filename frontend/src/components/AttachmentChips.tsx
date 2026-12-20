@@ -11,9 +11,11 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { AttachmentPhase } from '../hooks/useAttachmentList';
 import { formatByteSize } from '../utils/byteSize';
 import { getFileExtension, type AttachmentCategory } from '../utils/localAttachments';
+import { Lightbox } from './ui/Lightbox';
 
 /** Lifecycle of an attachment: see {@link AttachmentPhase}. */
 export type AttachmentStatus = AttachmentPhase;
@@ -151,7 +153,8 @@ function StatusIcon({ status }: { status: AttachmentStatus }) {
 
 /**
  * AI-chat-style attachment previews: image thumbnails, and icon + name cards
- * for PDFs, Markdown, code and text, each showing its queue status.
+ * for PDFs, Markdown, code and text, each showing its queue status. Clicking
+ * a thumbnail enlarges the image.
  */
 export function AttachmentChips({
   items,
@@ -160,95 +163,113 @@ export function AttachmentChips({
   onRetry,
   processingLabel = 'Processing…',
 }: AttachmentChipsProps) {
+  const [enlargedId, setEnlargedId] = useState<string | null>(null);
+  const enlarged = items.find((item) => item.id === enlargedId && item.previewUrl);
   if (items.length === 0) {
     return null;
   }
   return (
-    <ul aria-label={label} className="flex flex-wrap gap-2.5 pt-1.5">
-      {items.map((item) => {
-        const status = statusText(item, processingLabel);
-        const failed = item.status === 'error';
-        const border = failed ? 'border-red-500/60' : 'border-border-subtle';
-        if (item.category === 'image') {
+    <>
+      <ul aria-label={label} className="flex flex-wrap gap-2.5 pt-1.5">
+        {items.map((item) => {
+          const status = statusText(item, processingLabel);
+          const failed = item.status === 'error';
+          const border = failed ? 'border-red-500/60' : 'border-border-subtle';
+          if (item.category === 'image') {
+            return (
+              <li
+                key={item.id}
+                data-testid={`attachment-chip-${item.id}`}
+                data-status={item.status}
+                title={`${item.name} — ${status}`}
+                className={`relative h-16 w-16 shrink-0 rounded-xl border bg-surface-elevated ${border}`}
+              >
+                {item.previewUrl ? (
+                  <button
+                    type="button"
+                    aria-label={`Enlarge ${item.name}`}
+                    onClick={() => setEnlargedId(item.id)}
+                    className="block h-full w-full cursor-zoom-in overflow-hidden rounded-xl"
+                  >
+                    <img
+                      src={item.previewUrl}
+                      alt={item.name}
+                      className="h-full w-full object-cover transition duration-200 hover:scale-105"
+                    />
+                  </button>
+                ) : (
+                  <span
+                    role="img"
+                    aria-label={item.name}
+                    className="flex h-full w-full items-center justify-center text-text-muted"
+                  >
+                    <ImageIcon aria-hidden="true" className="h-5 w-5" />
+                  </span>
+                )}
+                {item.status !== 'attached' && (
+                  <span
+                    className={`pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 truncate rounded-b-xl px-1 py-0.5 text-[9px] font-medium text-white ${
+                      failed ? 'bg-red-600/85' : 'bg-black/60'
+                    }`}
+                  >
+                    <StatusIcon status={item.status} />
+                    <span className="truncate">{failed ? 'Failed' : status}</span>
+                  </span>
+                )}
+                {failed && onRetry && <RetryButton item={item} onRetry={onRetry} compact />}
+                {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
+              </li>
+            );
+          }
+          const style = CATEGORY_STYLES[item.category];
+          const Icon = style.icon;
           return (
             <li
               key={item.id}
               data-testid={`attachment-chip-${item.id}`}
               data-status={item.status}
               title={`${item.name} — ${status}`}
-              className={`relative h-16 w-16 shrink-0 rounded-xl border bg-surface-elevated ${border}`}
+              className={`relative flex h-16 w-56 max-w-full items-center gap-2.5 rounded-xl border bg-surface-elevated p-2 pr-3 ${border}`}
             >
-              {item.previewUrl ? (
-                <img
-                  src={item.previewUrl}
-                  alt={item.name}
-                  className="h-full w-full rounded-xl object-cover"
-                />
-              ) : (
-                <span
-                  role="img"
-                  aria-label={item.name}
-                  className="flex h-full w-full items-center justify-center text-text-muted"
-                >
-                  <ImageIcon aria-hidden="true" className="h-5 w-5" />
+              <span
+                aria-hidden="true"
+                className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg ${style.tile}`}
+              >
+                {item.name.toLowerCase().endsWith('.csv') ? (
+                  <FileSpreadsheet className="h-4.5 w-4.5" />
+                ) : (
+                  <Icon className="h-4.5 w-4.5" />
+                )}
+                <span className="mt-0.5 font-mono text-[8px] font-bold leading-none">
+                  {badgeFor(item).slice(0, 4)}
                 </span>
-              )}
-              {item.status !== 'attached' && (
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block cursor-text select-text truncate text-xs font-medium text-text-primary">
+                  {item.name}
+                </span>
                 <span
-                  className={`absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 truncate rounded-b-xl px-1 py-0.5 text-[9px] font-medium text-white ${
-                    failed ? 'bg-red-600/85' : 'bg-black/60'
+                  className={`flex items-center gap-1 text-[10px] ${
+                    failed ? 'text-red-600 dark:text-red-400' : 'text-text-muted'
                   }`}
                 >
                   <StatusIcon status={item.status} />
-                  <span className="truncate">{failed ? 'Failed' : status}</span>
+                  <span className="truncate">{status}</span>
                 </span>
-              )}
-              {failed && onRetry && <RetryButton item={item} onRetry={onRetry} compact />}
+              </span>
+              {failed && onRetry && <RetryButton item={item} onRetry={onRetry} compact={false} />}
               {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
             </li>
           );
-        }
-        const style = CATEGORY_STYLES[item.category];
-        const Icon = style.icon;
-        return (
-          <li
-            key={item.id}
-            data-testid={`attachment-chip-${item.id}`}
-            data-status={item.status}
-            title={`${item.name} — ${status}`}
-            className={`relative flex h-16 w-56 max-w-full items-center gap-2.5 rounded-xl border bg-surface-elevated p-2 pr-3 ${border}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg ${style.tile}`}
-            >
-              {item.name.toLowerCase().endsWith('.csv') ? (
-                <FileSpreadsheet className="h-4.5 w-4.5" />
-              ) : (
-                <Icon className="h-4.5 w-4.5" />
-              )}
-              <span className="mt-0.5 font-mono text-[8px] font-bold leading-none">
-                {badgeFor(item).slice(0, 4)}
-              </span>
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block cursor-text select-text truncate text-xs font-medium text-text-primary">
-                {item.name}
-              </span>
-              <span
-                className={`flex items-center gap-1 text-[10px] ${
-                  failed ? 'text-red-600 dark:text-red-400' : 'text-text-muted'
-                }`}
-              >
-                <StatusIcon status={item.status} />
-                <span className="truncate">{status}</span>
-              </span>
-            </span>
-            {failed && onRetry && <RetryButton item={item} onRetry={onRetry} compact={false} />}
-            {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
-          </li>
-        );
-      })}
-    </ul>
+        })}
+      </ul>
+      {enlarged?.previewUrl && (
+        <Lightbox
+          title={enlarged.name}
+          pageSrc={() => enlarged.previewUrl ?? ''}
+          onClose={() => setEnlargedId(null)}
+        />
+      )}
+    </>
   );
 }

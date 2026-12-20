@@ -43,6 +43,18 @@ describe('AttachmentChips', () => {
     expect(onRemove.mock.calls).toEqual([['c'], ['f']]);
   });
 
+  it('enlarges an attached image so the right file can be checked', () => {
+    render(<AttachmentChips items={ITEMS} label="Imports" onRemove={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge offer.png' }));
+    expect(
+      within(screen.getByRole('dialog', { name: 'offer.png' })).getByAltText('offer.png'),
+    ).toHaveAttribute('src', 'data:image/png;base64,AA');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Images without a preview have nothing to enlarge.
+    expect(screen.queryByRole('button', { name: 'Enlarge scan.jpg' })).not.toBeInTheDocument();
+  });
+
   it('renders nothing without items and uses defaults for unnamed statuses', () => {
     const { container, rerender } = render(
       <AttachmentChips items={[]} label="Attachments" onRemove={vi.fn()} />,

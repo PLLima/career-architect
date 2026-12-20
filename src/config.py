@@ -74,9 +74,9 @@ class Config:
 
     # Cloud Gemini API Configurations (Option C hybrid cloud default — Paid Tier)
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-    GEMINI_REASONER_MODEL = os.getenv("GEMINI_REASONER_MODEL", "gemini-4-hydrogen")
-    GEMINI_CODER_MODEL = os.getenv("GEMINI_CODER_MODEL", "gemini-4-hydrogen")
-    GEMINI_RESEARCH_MODEL = os.getenv("GEMINI_RESEARCH_MODEL", "gemini-4-hydrogen")
+    GEMINI_REASONER_MODEL = os.getenv("GEMINI_REASONER_MODEL", "gemini-helium")
+    GEMINI_CODER_MODEL = os.getenv("GEMINI_CODER_MODEL", "gemini-helium")
+    GEMINI_RESEARCH_MODEL = os.getenv("GEMINI_RESEARCH_MODEL", "gemini-helium")
     GEMINI_USE_GOOGLE_SEARCH = _parse_bool_env("GEMINI_USE_GOOGLE_SEARCH", True)
 
     # Opt-in Gemini Free Tier Fallback (separate unbilled AI Studio project key)

@@ -124,7 +124,7 @@ class TestJobDescriptionImageExtractor(unittest.TestCase):
             img_path.write_bytes(_VALID_PNG_BYTES)
 
             extractor = JobDescriptionImageExtractor(
-                agent_factory=lambda: mock_agent, model_name="gemini-4-hydrogen"
+                agent_factory=lambda: mock_agent, model_name="gemini-helium"
             )
             result = extractor.extract_from_inputs(
                 encoded_images=[f"data:image/png;base64,{_VALID_PNG_B64}"],
@@ -135,7 +135,7 @@ class TestJobDescriptionImageExtractor(unittest.TestCase):
         self.assertEqual(result.role, "Backend Intern")
         self.assertEqual(result.content_type, "mixed")
         call_kwargs = mock_agent.generate.call_args.kwargs
-        self.assertEqual(call_kwargs["model_name"], "gemini-4-hydrogen")
+        self.assertEqual(call_kwargs["model_name"], "gemini-helium")
         self.assertIs(call_kwargs["think"], False)
         self.assertEqual(len(call_kwargs["images"]), 2)
 

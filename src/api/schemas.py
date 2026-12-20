@@ -97,7 +97,7 @@ class HealthResponse(BaseModel):
     active_provider: LLMProviderType = "ollama"
     gemini_configured: bool = False
     gemini_free_configured: bool = False
-    gemini_model: str = "gemini-4-hydrogen"
+    gemini_model: str = "gemini-helium"
     gemini_free_model: str = "gemini-3.5-flash-lite"
     ollama_model: str = "qwen3.5:4b"
     ollama_coder_model: str = "qwen2.5-coder:7b"

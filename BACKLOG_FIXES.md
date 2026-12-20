@@ -42,6 +42,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ## 2. Observed Cloud Gemini Cost Telemetry (`gemini-4-hydrogen`)
 
+> Measured on `gemini-4-hydrogen`, the Cloud default until December 20, 2026. Google replaced it with `gemini-helium`, now the default; these figures have not been measured again on Helium.
+
 | Workload | Observed Baseline Cost | Optimization Applied / Target |
 | :--- | :---: | :--- |
 | Master CV × 3 languages (`en`, `fr`, `pt-br`) | ~€1.00 (~€0.33 / doc) | `COMPACT_CLOUD_PROMPTS=true` (-84.7% S1 / -82.6% S2 template), `USE_LATEX_SCAFFOLD=true` (~590 output tokens offloaded), `ThinkingLevel.LOW` on Stage 1; Phase 2 deterministic builder targets ~90%+ reduction |
@@ -166,7 +168,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Accessibility: Real browser** | In Chromium, the sort button's spoken name did not contain its visible text, the list of shortcuts opened on a checkbox that a stray Space would switch off, and at 200% zoom the title ran under the menu. | `6ee7d51` | Full axe run in Chromium with rendered contrast, both themes (manual); `useDialog.test.tsx` |
 | **UI wording** | Status messages, banners and diagnostics named databases, frameworks and addresses, and the tagline showed its formatting marks. They now say what happened and what to do next. Links of the profile and of entries did nothing in a regular browser tab, because each component handled its own clicks; one app-wide handler opens them all. | `283bed0` | `App.test.tsx`, `ProfileCoreEditor.test.tsx`, `StudioComponents.test.tsx`, `PdfPreview.test.tsx` |
 | **Security: Dependencies** | The MongoDB driver, the DNS library under it and the certificate list had published security advisories. Updated to the first versions without any; the npm packages have none, and the Rust crates have none beyond one notice that `chrono` is unmaintained. | `d9f60ab` | `npm audit`, `pip-audit` and `cargo audit` (manual) |
-| **Refactor** | Seven dialogs repeated the same frame, header and buttons; `DialogFrame` now holds them, and unused exports are gone. | final commit of the round | Existing dialog suites, `accessibility.test.tsx` |
+| **Refactor** | Seven dialogs repeated the same frame, header and buttons; `DialogFrame` now holds them, and unused exports are gone. | `f292a99` | Existing dialog suites, `accessibility.test.tsx` |
+| **Cloud Model** | Google replaced Gemini 4 Hydrogen with Gemini Helium. Document generation, research, screenshots and the Career Intake now default to `gemini-helium`; it accepts thinking levels only, which the app already sends, never a thinking budget. | *pending* | `test_agents.py` |
 
 ---
 

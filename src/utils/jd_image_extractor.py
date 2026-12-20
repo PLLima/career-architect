@@ -2,7 +2,7 @@
 Hybrid application-context extractor for screenshots and images.
 
 Routes image transcription based on the active LLM provider:
-- Cloud Gemini (`provider="gemini"`): uses native Gemini Vision (`gemini-4-hydrogen`,
+- Cloud Gemini (`provider="gemini"`): uses native Gemini Vision (`gemini-helium`,
   0 MB local RAM) to transcribe job postings, recruiter messages, company/product
   pages, or event flyers into structured JSON.
 - Local Ollama (`provider="ollama"`): uses lightweight CPU-only Tesseract OCR

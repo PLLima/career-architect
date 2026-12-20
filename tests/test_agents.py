@@ -20,6 +20,7 @@ from src.agents.base import (
 )
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
+from src.api.schemas import HealthResponse
 from src.config import Config
 from src.main import main as run_cli_main
 from src.utils.pdf_compiler import CompileResult
@@ -182,12 +183,19 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
             cfg_20 = mock_client.models.generate_content.call_args.kwargs["config"]
             self.assertIsNone(cfg_20)
 
-            free_agent.generate("Modern", "gemini-4-hydrogen", think=True)
+            free_agent.generate("Modern", "gemini-helium", think=True)
             cfg_4_hi = mock_client.models.generate_content.call_args.kwargs["config"]
             self.assertEqual(
                 cfg_4_hi.thinking_config.thinking_level,
                 genai_types.ThinkingLevel.HIGH,
             )
+            # Gemini Helium refuses a thinking budget with HTTP 400.
+            self.assertIsNone(cfg_4_hi.thinking_config.thinking_budget)
+            for level in ("minimal", "low", "medium", "high"):
+                free_agent.generate("Level", "gemini-helium", thinking_level=level)
+                cfg = mock_client.models.generate_content.call_args.kwargs["config"]
+                self.assertEqual(cfg.thinking_config.thinking_level.value, level.upper())
+                self.assertIsNone(cfg.thinking_config.thinking_budget)
 
             free_reasoner = ReasonerAgent(provider="gemini", gemini_tier="free")
             self.assertEqual(
@@ -195,6 +203,19 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
             )
             free_coder = CoderAgent(provider="gemini", gemini_tier="free")
             self.assertEqual(free_coder.model_name, Config.GEMINI_FREE_CODER_MODEL)
+
+    def test_cloud_defaults_use_gemini_helium(self) -> None:
+        """The Cloud default is Gemini Helium, which replaced Gemini 4 Hydrogen."""
+        config_source = (
+            Path(__file__).resolve().parents[1] / "src" / "config.py"
+        ).read_text(encoding="utf-8")
+        for stage in ("REASONER", "CODER", "RESEARCH"):
+            self.assertIn(
+                f'os.getenv("GEMINI_{stage}_MODEL", "gemini-helium")', config_source
+            )
+        health_fields = HealthResponse.model_json_schema()["properties"]
+        self.assertEqual(health_fields["gemini_model"]["default"], "gemini-helium")
+        self.assertNotIn("hydrogen", config_source)
 
     def test_gemini_agent_rejects_missing_api_key(self) -> None:
         """Verify GeminiAgent raises a descriptive ValueError when key is empty."""
@@ -221,14 +242,14 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
 
         output = agent.generate(
             prompt="Extract posting",
-            model_name="gemini-4-hydrogen",
+            model_name="gemini-helium",
             think=True,
             images=[png_bytes, jpeg_b64],
         )
 
         self.assertEqual(output, "Structured Gemini output")
         call_kwargs = mock_client.models.generate_content.call_args.kwargs
-        self.assertEqual(call_kwargs["model"], "gemini-4-hydrogen")
+        self.assertEqual(call_kwargs["model"], "gemini-helium")
         self.assertEqual(
             call_kwargs["config"].thinking_config.thinking_level,
             genai_types.ThinkingLevel.HIGH,
@@ -242,7 +263,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         # Verify think=False maps to ThinkingLevel.LOW
         agent.generate(
             prompt="Write LaTeX",
-            model_name="gemini-4-hydrogen",
+            model_name="gemini-helium",
             think=False,
         )
         low_kwargs = mock_client.models.generate_content.call_args.kwargs
@@ -286,7 +307,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         agent = GeminiAgent(api_key="test-key")
         text, urls = agent.generate_with_search(
             prompt="Research Mistral AI",
-            model_name="gemini-4-hydrogen",
+            model_name="gemini-helium",
             think=False,
         )
 
@@ -537,14 +558,14 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         mock_db_cls.return_value = mock_db
 
         mock_reasoner = MagicMock()
-        mock_reasoner.model_name = "gemini-4-hydrogen"
+        mock_reasoner.model_name = "gemini-helium"
         mock_reasoner.analyze_and_filter.return_value = (
             f"Contact: {PHONE_PLACEHOLDER} | {EMAIL_PLACEHOLDER}"
         )
         mock_reasoner_cls.return_value = mock_reasoner
 
         mock_coder = MagicMock()
-        mock_coder.model_name = "gemini-4-hydrogen"
+        mock_coder.model_name = "gemini-helium"
         mock_coder.generate_latex.return_value = (
             f"\\documentclass{{article}}\\begin{{document}}"
             f"{PHONE_PLACEHOLDER} / {EMAIL_PLACEHOLDER}\\end{{document}}"
@@ -651,9 +672,9 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         # Error re-raising for generate and generate_with_search
         mock_client.models.generate_content.side_effect = RuntimeError("quota hit")
         with self.assertRaises(RuntimeError):
-            agent.generate("Fail", "gemini-4-hydrogen")
+            agent.generate("Fail", "gemini-helium")
         with self.assertRaises(RuntimeError):
-            agent.generate_with_search("Fail search", "gemini-4-hydrogen")
+            agent.generate_with_search("Fail search", "gemini-helium")
 
     @patch("src.agents.base.AgentFactory.create_agent")
     def test_cloud_reasoner_and_coder_toggle_compact_vs_legacy_prompts(

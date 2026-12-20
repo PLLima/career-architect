@@ -62,7 +62,7 @@ flowchart LR
 ## Features & Engineering Details
 
 ### Hybrid Cloud / Local Pipeline, Opt-in Free Tier Retry & Privacy Shield
-- **Cloud Default (`gemini-4-hydrogen`) + Local Fallback (`qwen3.5:4b` / `qwen2.5-coder:7b`):** Switch live between **Cloud** and **Local** execution modes in the Studio header (kept strictly 2-mode: `Cloud | Local`).
+- **Cloud Default (`gemini-helium`) + Local Fallback (`qwen3.5:4b` / `qwen2.5-coder:7b`):** Switch live between **Cloud** and **Local** execution modes in the Studio header (kept strictly 2-mode: `Cloud | Local`).
 - **Opt-in Gemini Free Tier Retry (`GEMINI_FREE_API_KEY`):** When Paid Cloud hits a spending cap, exhausted credits, or quota/429 limit, `ErrorAlertBanner` proposes a one-click **`Retry with Gemini Free Tier`** (replaying the exact failed request with a separate unbilled AI Studio key and a Free Tier privacy disclosure). Once activated in a workspace, follow-up Stage 2 and **`Fix with AI & Recompile`** actions stay on Gemini Free Tier automatically (until a fresh generation or mode switch), escalating directly to **`Retry in Local Mode`** / **`Switch to Local Mode`** if the Free Tier retry also fails.
 - **Compact Prompt Profile, Deterministic LaTeX Scaffold & Cloud Cost Optimization (`src/prompts/local_prompts.py` & `src/utils/latex_scaffold.py`):** Enabled by default for both Local Ollama and Cloud Gemini (`COMPACT_CLOUD_PROMPTS=true`, `USE_LATEX_SCAFFOLD=true`). Cuts Stage 1 & Stage 2 prompt template overhead by 77–87% (auto-repair by 95.7%), isolates target-language directives (`en`, `fr`, `pt-br`), generates the gold-standard LaTeX preamble and verified candidate header deterministically in Python (offloading ~380–590 expensive Stage 2 output tokens per document), and scales Cloud Stage 1 thinking depth by strategy (`low` for `master_cv`, `medium` for `generalist_online_resume`, `high` for targeted applications). In Local Mode, runs with `OLLAMA_NUM_CTX=8192`, `OLLAMA_NUM_THREADS=6`, and `OLLAMA_REASONER_THINK=false`, and auto-recovers when non-thinking local models (such as `qwen2.5-coder:7b`) reject the `think` flag.
 - **Reversible PII Shield (`src/utils/pii_shield.py`):** Masks `contact.phone` (formatted and `tel:` forms), `contact.email`, and optional `contact.address` into pure alphanumeric LaTeX-safe tokens before every Cloud API call, then restores real values locally prior to `pdflatex` compilation and MongoDB persistence.
@@ -129,7 +129,7 @@ The Studio is built to **WCAG 2.1 AA** and works without a mouse.
 | **Desktop Shell** | Tauri 2 (Rust), native OS WebViews (WebKitGTK / WKWebView / WebView2), managed FastAPI sidecar |
 | **Frontend UI** | React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide Icons, CodeMirror 6, `pdfjs-dist` v6 |
 | **Backend API** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, Server-Sent Events (SSE), `httpx` |
-| **AI & OCR** | Google GenAI SDK (`gemini-4-hydrogen` Paid + opt-in `gemini-3.5-flash-lite` Free Tier fallback + Google Search Grounding), Ollama (`qwen3.5:4b` / `qwen2.5-coder:7b`), Tesseract OCR |
+| **AI & OCR** | Google GenAI SDK (`gemini-helium` Paid + opt-in `gemini-3.5-flash-lite` Free Tier fallback + Google Search Grounding), Ollama (`qwen3.5:4b` / `qwen2.5-coder:7b`), Tesseract OCR |
 | **Document Engine** | TeX Live (`pdflatex`), Poppler (`pdfinfo`, `pdftoppm`, `pdftotext`), Pillow |
 | **Data, Media & Deploy** | MongoDB (PyMongo), Cloudinary Signed HTTP API, GitHub Actions `workflow_dispatch` |
 | **Testing & Quality** | Python `unittest` + `coverage`, Vitest + V8 Coverage, `cargo test` + `clippy`, `ruff`, `flake8`, `pylint`, `mypy`, `pyright`, ESLint |
@@ -159,7 +159,7 @@ npm install --prefix frontend
 | Variable Group | Keys | Required |
 | :--- | :--- | :---: |
 | **Database** | `MONGODB_URI`, `DB_NAME=portfolio` | Yes |
-| **Cloud AI (Default)** | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_REASONER_MODEL=gemini-4-hydrogen`, `GEMINI_CODER_MODEL=gemini-4-hydrogen`, `GEMINI_RESEARCH_MODEL=gemini-4-hydrogen`, `GEMINI_USE_GOOGLE_SEARCH=true`, `USE_LATEX_SCAFFOLD=true`, `COMPACT_CLOUD_PROMPTS=true`, `GEMINI_REASONER_THINKING_LEVEL=high` | Cloud mode |
+| **Cloud AI (Default)** | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_REASONER_MODEL=gemini-helium`, `GEMINI_CODER_MODEL=gemini-helium`, `GEMINI_RESEARCH_MODEL=gemini-helium`, `GEMINI_USE_GOOGLE_SEARCH=true`, `USE_LATEX_SCAFFOLD=true`, `COMPACT_CLOUD_PROMPTS=true`, `GEMINI_REASONER_THINKING_LEVEL=high` | Cloud mode |
 | **Gemini Free Fallback** | `GEMINI_FREE_API_KEY` *(separate unbilled AI Studio project)*, `GEMINI_FREE_REASONER_MODEL=gemini-3.5-flash-lite`, `GEMINI_FREE_CODER_MODEL=gemini-3.5-flash-lite`, `GEMINI_FREE_RESEARCH_MODEL=gemini-3.5-flash-lite` | Optional |
 | **Local AI (Offline)** | `REASONER_MODEL=qwen3.5:4b`, `CODER_MODEL=qwen2.5-coder:7b` *(or `qwen3.5:4b`)*, `REASONER_THINK=true`, `OLLAMA_REASONER_THINK=false`, `CODER_THINK=false`, `OLLAMA_KEEP_ALIVE=0`, `OLLAMA_NUM_CTX=8192`, `OLLAMA_NUM_THREADS=6` | Local mode |
 | **Cloudinary CDN** | `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) | Optional |

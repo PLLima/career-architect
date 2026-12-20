@@ -110,7 +110,7 @@ function draftResponse(
   return {
     drafts: [{ ...SAMPLE_ENTRY, ...overrides }, ...more],
     provider_used: 'gemini',
-    model_used: 'gemini-4-hydrogen',
+    model_used: 'gemini-helium',
     extracted_attachments_count: 0,
   };
 }
@@ -122,15 +122,15 @@ const SAMPLE_HEALTH: HealthResponse = {
   pdflatex_available: true,
   cloudinary_configured: true,
   github_deploy_configured: false,
-  reasoner_model: 'gemini-4-hydrogen',
-  coder_model: 'gemini-4-hydrogen',
+  reasoner_model: 'gemini-helium',
+  coder_model: 'gemini-helium',
   reasoner_think: true,
   coder_think: false,
   ollama_model: 'qwen3.5:4b',
   ollama_coder_model: 'qwen2.5-coder:7b',
   ollama_num_ctx: 8192,
   gemini_configured: true,
-  gemini_model: 'gemini-4-hydrogen',
+  gemini_model: 'gemini-helium',
   gemini_free_configured: true,
   gemini_free_model: 'gemini-3.5-flash-lite',
 };

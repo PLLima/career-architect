@@ -84,7 +84,7 @@ class TestGeminiCompanyResearcher(unittest.TestCase):
         researcher = GeminiCompanyResearcher(
             fallback_client=fallback,
             agent_factory=lambda: mock_agent,
-            model_name="gemini-4-hydrogen",
+            model_name="gemini-helium",
         )
         french_jd = (
             "Nous recherchons un ingénieur systèmes embarqués pour rejoindre notre "

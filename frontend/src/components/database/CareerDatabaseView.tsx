@@ -71,6 +71,7 @@ import {
   type DatabaseNavKey,
 } from './sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
+import { saveArchivedDocuments } from '../../utils/localExport';
 
 interface CareerDatabaseViewProps {
   api: StudioApiClient;
@@ -697,6 +698,7 @@ export function CareerDatabaseView({
               />
             ) : activeNav === 'documents' ? (
               <ArchivedDocumentsView
+                onSaveDocuments={(docs) => saveArchivedDocuments(api, docs)}
                 resumes={archivedResumes}
                 coverLetters={archivedLetters}
                 loading={loadingDocs}

@@ -1,4 +1,6 @@
 import type { StudioApiClient } from '../api/client';
+import type { ArchivedDocument, ManagedMediaAsset } from '../api/profileTypes';
+import type { ExportLocalPdfResponse } from '../api/types';
 import { getTauriInvoke } from './tauriBridge';
 
 export interface LocalPdfExportItem {
@@ -85,42 +87,64 @@ export function extractPdfFilename(
   return `${safeSlug || 'document'}.pdf`;
 }
 
+/** One file to save: its name, and where its bytes are read or downloaded. */
+export interface LocalFile {
+  filename: string;
+  label: string;
+  /** Read and written into a folder picked in the browser. */
+  fetchUrl: string;
+  /** Opened as a download when no folder can be picked. */
+  downloadUrl: string;
+}
+
+/** A name not yet taken in the folder, so no file is ever replaced. */
+async function freeName(folder: FileSystemDirectoryHandleLike, filename: string): Promise<string> {
+  const dot = filename.lastIndexOf('.');
+  const [stem, ext] = dot > 0 ? [filename.slice(0, dot), filename.slice(dot)] : [filename, ''];
+  for (let attempt = 1; attempt < 1000; attempt += 1) {
+    const candidate = attempt === 1 ? filename : `${stem} (${attempt})${ext}`;
+    try {
+      await folder.getFileHandle(candidate);
+    } catch {
+      return candidate;
+    }
+  }
+  throw new Error(`The chosen folder already has too many copies of ${filename}.`);
+}
+
+const isAbort = (err: unknown) =>
+  (err instanceof DOMException || err instanceof Error) && err.name === 'AbortError';
+
 /**
- * Save one or more compiled PDFs to a user-selected local folder.
+ * Save files into a folder the user picks; `null` when the picker is cancelled.
  *
- * - Tauri 2 Desktop (Linux/macOS/Windows): opens the native OS folder dialog via
- *   `pick_local_folder` and copies verified PDFs directly via FastAPI's
- *   `POST /api/artifacts/export-local`.
- * - Browser (Chromium File System Access API): opens `showDirectoryPicker` and
- *   writes fetched PDF blobs straight into the chosen directory.
- * - Browser fallback: triggers native file download(s) using canonical PDF names.
- *
- * Returns `null` when the user cancels the folder picker dialog.
+ * - Tauri 2 desktop (Linux, macOS, Windows): the native folder dialog
+ *   (`pick_local_folder`), then `saveToFolder` has the backend copy the files.
+ * - Browser with the File System Access API: `showDirectoryPicker`, then each
+ *   file is fetched and written under a name not yet taken.
+ * - Other browsers: one download per file.
  */
-export async function exportArtifactsLocally({
-  items,
-  api,
+export async function saveFilesLocally({
+  files,
   title,
+  saveToFolder,
 }: {
-  items: LocalPdfExportItem[];
-  api: StudioApiClient;
+  files: LocalFile[];
   title: string;
+  /** Desktop: the backend copies the files into `folder`. */
+  saveToFolder: (folder: string) => Promise<ExportLocalPdfResponse>;
 }): Promise<LocalExportResult | null> {
-  if (items.length === 0) {
+  if (files.length === 0) {
     return null;
   }
-
-  const labels = items.map((item) => item.label);
+  const labels = files.map((file) => file.label);
 
   if (isTauriDesktopRuntime()) {
     const folder = await pickLocalFolderViaTauri(title);
     if (!folder) {
       return null;
     }
-    const res = await api.exportArtifactsToFolder({
-      artifact_ids: items.map((item) => item.artifactId),
-      destination_dir: folder,
-    });
+    const res = await saveToFolder(folder);
     return {
       mode: 'tauri_folder',
       destinationDir: res.destination_dir,
@@ -136,29 +160,25 @@ export async function exportArtifactsLocally({
     try {
       dirHandle = await win.showDirectoryPicker({ mode: 'readwrite' });
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return null;
-      }
-      if (err instanceof Error && err.name === 'AbortError') {
+      if (isAbort(err)) {
         return null;
       }
       throw err;
     }
 
     const savedFiles: string[] = [];
-    for (const item of items) {
-      const response = await fetch(api.getArtifactPdfUrl(item.artifactId));
+    for (const file of files) {
+      const response = await fetch(file.fetchUrl);
       if (!response.ok) {
-        throw new Error(`Unable to fetch ${item.filename} (HTTP ${response.status}).`);
+        throw new Error(`Unable to fetch ${file.filename} (HTTP ${response.status}).`);
       }
       const blob = await response.blob();
-      const fileHandle = await dirHandle.getFileHandle(item.filename, {
-        create: true,
-      });
+      const name = await freeName(dirHandle, file.filename);
+      const fileHandle = await dirHandle.getFileHandle(name, { create: true });
       const writable = await fileHandle.createWritable();
       await writable.write(blob);
       await writable.close();
-      savedFiles.push(item.filename);
+      savedFiles.push(name);
     }
 
     return {
@@ -171,15 +191,15 @@ export async function exportArtifactsLocally({
   }
 
   const savedFiles: string[] = [];
-  for (const item of items) {
+  for (const file of files) {
     const anchor = document.createElement('a');
-    anchor.href = api.getArtifactPdfUrl(item.artifactId, true);
-    anchor.download = item.filename;
+    anchor.href = file.downloadUrl;
+    anchor.download = file.filename;
     anchor.rel = 'noreferrer';
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    savedFiles.push(item.filename);
+    savedFiles.push(file.filename);
   }
 
   return {
@@ -189,4 +209,89 @@ export async function exportArtifactsLocally({
     count: savedFiles.length,
     labels,
   };
+}
+
+/** Save one or more compiled PDFs of the Studio to a folder the user picks. */
+export function exportArtifactsLocally({
+  items,
+  api,
+  title,
+}: {
+  items: LocalPdfExportItem[];
+  api: StudioApiClient;
+  title: string;
+}): Promise<LocalExportResult | null> {
+  return saveFilesLocally({
+    files: items.map((item) => ({
+      filename: item.filename,
+      label: item.label,
+      fetchUrl: api.getArtifactPdfUrl(item.artifactId),
+      downloadUrl: api.getArtifactPdfUrl(item.artifactId, true),
+    })),
+    title,
+    saveToFolder: (folder) =>
+      api.exportArtifactsToFolder({
+        artifact_ids: items.map((item) => item.artifactId),
+        destination_dir: folder,
+      }),
+  });
+}
+
+/** A saved document's file name, as the backend names it. */
+function archivedPdfFilename(doc: ArchivedDocument): string {
+  const slug = (text: string, fallback: string) =>
+    text
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || fallback;
+  const kind = doc.collection === 'resumes' ? 'resume' : 'cover-letter';
+  return `${slug(doc.target_role, 'document')}_${slug(doc.target_language, 'en')}_${kind}.pdf`;
+}
+
+/** Whether a saved document has a PDF to download. */
+export const hasArchivedPdf = (doc: ArchivedDocument): boolean =>
+  Boolean(doc.pdf_url || doc.has_latex);
+
+/** Save saved resumes and cover letters to a folder the user picks. */
+export function saveArchivedDocuments(
+  api: StudioApiClient,
+  docs: ArchivedDocument[],
+): Promise<LocalExportResult | null> {
+  return saveFilesLocally({
+    files: docs.map((doc) => ({
+      filename: archivedPdfFilename(doc),
+      label: doc.target_role || 'Untitled Document',
+      fetchUrl: api.getArchivedDocumentPdfUrl(doc.collection, doc.id),
+      downloadUrl: api.getArchivedDocumentPdfUrl(doc.collection, doc.id, true),
+    })),
+    title: docs.length === 1 ? 'Save the document' : `Save ${docs.length} documents`,
+    saveToFolder: (folder) =>
+      api.saveArchivedDocumentsToFolder({
+        items: docs.map((doc) => ({ collection: doc.collection, doc_id: doc.id })),
+        destination_dir: folder,
+      }),
+  });
+}
+
+/** Save the profile photo, its light copy or the signature to a folder the user picks. */
+export function saveMediaFiles(
+  api: StudioApiClient,
+  assets: ManagedMediaAsset[],
+): Promise<LocalExportResult | null> {
+  return saveFilesLocally({
+    files: assets.map((asset) => ({
+      filename: asset.local_filename,
+      label: asset.local_filename,
+      fetchUrl: api.getLocalMediaUrl(asset.local_filename),
+      downloadUrl: api.getLocalMediaUrl(asset.local_filename, false, 0, true),
+    })),
+    title: assets.length === 1 ? 'Save the file' : `Save ${assets.length} files`,
+    saveToFolder: (folder) =>
+      api.saveMediaToFolder({
+        filenames: assets.map((asset) => asset.local_filename),
+        destination_dir: folder,
+      }),
+  });
 }

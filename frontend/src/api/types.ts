@@ -265,6 +265,19 @@ export interface ExportLocalPdfResponse {
   count: number;
 }
 
+/** Where files went in a folder picked in the desktop app, and the names they got. */
+export type LocalSaveResponse = ExportLocalPdfResponse;
+
+export interface SaveArchivedDocumentsRequest {
+  items: { collection: 'resumes' | 'coverLetters'; doc_id: string }[];
+  destination_dir: string;
+}
+
+export interface MediaSaveRequest {
+  filenames: string[];
+  destination_dir: string;
+}
+
 export interface PipelineStatusEvent {
   stage: 'strategy' | 'reasoner' | 'coder' | 'compiler' | string;
   message: string;

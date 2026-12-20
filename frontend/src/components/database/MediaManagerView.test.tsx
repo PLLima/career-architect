@@ -202,6 +202,46 @@ describe('MediaManagerView', () => {
     expect(names()).toEqual(['Handwritten Signature']);
   });
 
+  it('downloads one media file or all the files shown', async () => {
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    vi.spyOn(api, 'fetchMediaAssets').mockResolvedValue({
+      cloudinary_configured: false,
+      assets: SAMPLE_ASSETS,
+    });
+    const invoke = vi.fn().mockResolvedValue('/home/ada/Pictures');
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+    const saveSpy = vi.spyOn(api, 'saveMediaToFolder').mockImplementation(async (payload) => ({
+      destination_dir: '/home/ada/Pictures',
+      saved_files: payload.filenames,
+      count: payload.filenames.length,
+    }));
+    try {
+      render(<MediaManagerView api={api} />);
+      await screen.findByText('Showing 3 of 3 media files');
+      // Without the cloud, only the copies on this computer can be downloaded.
+      expect(
+        screen.queryByRole('button', { name: 'Download Handwritten Signature' }),
+      ).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Download Profile Photo (High-Res)' }));
+      expect(await screen.findByText('Saved ProfilePhoto.jpg to /home/ada/Pictures.')).toBeInTheDocument();
+      expect(saveSpy).toHaveBeenLastCalledWith({
+        filenames: ['ProfilePhoto.jpg'],
+        destination_dir: '/home/ada/Pictures',
+      });
+
+      chooseOption(screen.getByLabelText('Type'), 'Photo');
+      fireEvent.click(screen.getByRole('button', { name: 'Download all shown (2)' }));
+      expect(await screen.findByText('Saved 2 files to /home/ada/Pictures.')).toBeInTheDocument();
+      expect(saveSpy).toHaveBeenLastCalledWith({
+        // In the order shown.
+        filenames: ['ProfilePhoto.jpg', 'ProfilePhoto_light.jpg'],
+        destination_dir: '/home/ada/Pictures',
+      });
+    } finally {
+      delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    }
+  });
+
   it('surfaces fetch and upload errors cleanly', async () => {
     const api = new StudioApiClient('http://127.0.0.1:8000');
     vi.spyOn(api, 'fetchMediaAssets').mockRejectedValueOnce(

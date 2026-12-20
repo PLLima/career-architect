@@ -736,6 +736,71 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                     output_root=out_root,
                 )
 
+    def _check_saving_documents_to_a_folder(self) -> None:
+        """Download as a file, or save several into a folder picked in the desktop app."""
+        pdfs = [
+            (b"%PDF-1.7\none", "quant_en_resume.pdf"),
+            (b"%PDF-1.7\ntwo", "quant_en_resume.pdf"),
+        ]
+        with (
+            tempfile.TemporaryDirectory() as tmp_dir,
+            patch(
+                "src.db.professional_crud.ProfessionalRepository.get_archived_document_pdf_bytes",
+                side_effect=pdfs + pdfs[:1],
+            ) as fetch_pdf,
+        ):
+            download = self.client.get(
+                f"/api/profile/documents/resumes/{self.resume_oid}/pdf?download=true"
+            )
+            self.assertTrue(download.headers["content-disposition"].startswith("attachment;"))
+            items = [
+                {"collection": "resumes", "doc_id": str(self.resume_oid)},
+                {"collection": "coverLetters", "doc_id": str(self.resume_oid)},
+            ]
+            saved = self.client.post(
+                "/api/profile/documents/save-local",
+                json={"items": items[1:], "destination_dir": tmp_dir},
+            )
+            # The first PDF went to the download above.
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["saved_files"], ["quant_en_resume.pdf"])
+            fetch_pdf.side_effect = pdfs
+            again = self.client.post(
+                "/api/profile/documents/save-local",
+                json={"items": items, "destination_dir": tmp_dir},
+            ).json()
+            self.assertEqual(again["count"], 2)
+            self.assertEqual(
+                again["saved_files"], ["quant_en_resume (2).pdf", "quant_en_resume (3).pdf"]
+            )
+            self.assertEqual(
+                (Path(tmp_dir) / "quant_en_resume.pdf").read_bytes(), b"%PDF-1.7\ntwo"
+            )
+            fetch_pdf.assert_any_call(
+                "coverLetters", str(self.resume_oid), professional_id=None
+            )
+            fetch_pdf.side_effect = None
+            fetch_pdf.return_value = pdfs[0]
+            missing_folder = self.client.post(
+                "/api/profile/documents/save-local",
+                json={"items": items[:1], "destination_dir": f"{tmp_dir}/missing"},
+            )
+            self.assertEqual(missing_folder.status_code, 400)
+            self.assertEqual(missing_folder.json()["detail"], "The chosen folder does not exist.")
+        too_many = self.client.post(
+            "/api/profile/documents/save-local",
+            json={"items": [items[0]] * 501, "destination_dir": "/tmp"},
+        )
+        self.assertEqual(too_many.status_code, 422)
+        unknown = self.client.post(
+            "/api/profile/documents/save-local",
+            json={
+                "items": [{"collection": "resumes", "doc_id": str(ObjectId())}],
+                "destination_dir": "/tmp",
+            },
+        )
+        self.assertEqual(unknown.status_code, 404)
+
     def test_archived_document_pages_are_counted_and_rendered_separately(self) -> None:
         """Each page of a document has its own cached image; a page past the end is a 404."""
         page_one = b"\x89PNG\r\n\x1a\npage-1"
@@ -795,6 +860,8 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
         self.assertEqual(pdf_resp.status_code, 200)
         self.assertEqual(pdf_resp.headers["content-type"], "application/pdf")
         self.assertIn("quant_en_resume.pdf", pdf_resp.headers["content-disposition"])
+
+        self._check_saving_documents_to_a_folder()
 
         bad_host_oid = ObjectId()
         traversal_oid = ObjectId()

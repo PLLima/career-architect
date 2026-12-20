@@ -3,12 +3,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
 import { useBrowse } from '../../hooks/useBrowse';
+import { useLocalSave } from '../../hooks/useLocalSave';
 import { formatByteSize } from '../../utils/byteSize';
 import { errorMessage } from '../../utils/errorMessage';
+import { saveMediaFiles } from '../../utils/localExport';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
+import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
 import { Lightbox } from '../ui/Lightbox';
+import { LocalSaveNotice } from '../ui/LocalSaveNotice';
 import { MediaAssetCard } from './MediaAssetCard';
 import { MEDIA_BROWSE_CONFIG, describeAsset, isPdfAsset, mediaSearchText } from './mediaBrowse';
 
@@ -51,6 +55,11 @@ export function MediaManagerView({
     searchText: mediaSearchText,
   });
 
+  const saving = useLocalSave();
+  /** A copy exists on this computer, or the backend can fetch it from the cloud first. */
+  const canDownload = (asset: ManagedMediaAsset) =>
+    asset.cached_locally || (cloudinaryConfigured && Boolean(asset.cloudinary_url));
+  const downloadable = browse.visible.filter(canDownload);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const signatureInputRef = useRef<HTMLInputElement>(null);
 
@@ -213,6 +222,12 @@ export function MediaManagerView({
             <FileSignature className="h-3.5 w-3.5" />
             {busyAction === 'signature' ? 'Converting...' : 'Upload Signature'}
           </button>
+          <DownloadAllButton
+            count={downloadable.length}
+            busy={saving.busyKey === 'all'}
+            disabled={saving.busyKey !== null}
+            onClick={() => void saving.save('all', () => saveMediaFiles(api, downloadable))}
+          />
           {cloudinaryConfigured && (
             <button
               type="button"
@@ -237,6 +252,7 @@ export function MediaManagerView({
           {notice}
         </div>
       )}
+      <LocalSaveNotice result={saving.result} error={saving.error} onDismiss={saving.dismiss} />
 
       {loading ? (
         <p className="text-xs text-text-muted">Loading visual assets...</p>
@@ -255,6 +271,20 @@ export function MediaManagerView({
                   asset={asset}
                   previewUrl={previewUrl(asset)}
                   onEnlarge={() => setEnlarged(asset)}
+                  downloadControl={
+                    canDownload(asset) ? (
+                      <DownloadButton
+                        subject={describeAsset(asset).label}
+                        busy={saving.busyKey === asset.local_filename}
+                        disabled={saving.busyKey !== null}
+                        onClick={() =>
+                          void saving.save(asset.local_filename, () =>
+                            saveMediaFiles(api, [asset]),
+                          )
+                        }
+                      />
+                    ) : undefined
+                  }
                 />
               ))}
             </div>

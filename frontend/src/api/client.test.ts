@@ -769,6 +769,9 @@ describe('StudioApiClient', () => {
     expect(client.getArchivedDocumentPdfUrl('resumes', 'res-1')).toBe(
       'http://127.0.0.1:8000/api/profile/documents/resumes/res-1/pdf',
     );
+    expect(client.getArchivedDocumentPdfUrl('coverLetters', 'cl 1', true)).toBe(
+      'http://127.0.0.1:8000/api/profile/documents/coverLetters/cl%201/pdf?download=true',
+    );
 
     vi.unstubAllGlobals();
   });
@@ -793,6 +796,11 @@ describe('StudioApiClient', () => {
       content_base64: 'data:application/pdf;base64,AAAA',
     });
     await client.syncMediaAssets();
+    await client.saveMediaToFolder({ filenames: ['Signature.pdf'], destination_dir: '/home/ada' });
+    await client.saveArchivedDocumentsToFolder({
+      items: [{ collection: 'resumes', doc_id: 'res-1' }],
+      destination_dir: '/home/ada',
+    });
     await client.draftCareerIntake({
       notes: 'Won a hackathon',
       target_sections: ['projects', 'achievements'],
@@ -815,10 +823,16 @@ describe('StudioApiClient', () => {
       ['http://127.0.0.1:8000/api/media/profile-photo', 'POST'],
       ['http://127.0.0.1:8000/api/media/signature', 'POST'],
       ['http://127.0.0.1:8000/api/media/sync', 'POST'],
+      ['http://127.0.0.1:8000/api/media/save-local', 'POST'],
+      ['http://127.0.0.1:8000/api/profile/documents/save-local', 'POST'],
       ['http://127.0.0.1:8000/api/intake/draft', 'POST'],
       ['http://127.0.0.1:8000/api/intake/commit', 'POST'],
     ]);
-    expect(JSON.parse(String(mockFetch.mock.calls[4][1]?.body))).toMatchObject(
+    expect(JSON.parse(String(mockFetch.mock.calls[5][1]?.body))).toEqual({
+      items: [{ collection: 'resumes', doc_id: 'res-1' }],
+      destination_dir: '/home/ada',
+    });
+    expect(JSON.parse(String(mockFetch.mock.calls[6][1]?.body))).toMatchObject(
       { notes: 'Won a hackathon', provider: 'gemini' },
     );
 
@@ -827,6 +841,9 @@ describe('StudioApiClient', () => {
     );
     expect(client.getLocalMediaUrl('Signature.pdf', true, 3)).toBe(
       'http://127.0.0.1:8000/api/media/local/Signature.pdf?as_png=true&v=3',
+    );
+    expect(client.getLocalMediaUrl('Signature.pdf', false, 0, true)).toBe(
+      'http://127.0.0.1:8000/api/media/local/Signature.pdf?download=true',
     );
 
     vi.unstubAllGlobals();

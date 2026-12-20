@@ -6,7 +6,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { useLocalSave } from '../../hooks/useLocalSave';
+import { type LocalExportResult, hasArchivedPdf } from '../../utils/localExport';
+import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
 import { Lightbox } from '../ui/Lightbox';
+import { LocalSaveNotice } from '../ui/LocalSaveNotice';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { SelectMenu } from '../ui/SelectMenu';
 import { SortDirectionButton } from '../ui/SortDirectionButton';
@@ -58,6 +62,8 @@ interface ArchivedDocumentsViewProps {
     collection: DocumentArchiveCollection,
     docId: string,
   ) => Promise<void>;
+  /** Saves documents to a folder the user picks; null when the picker is cancelled. */
+  onSaveDocuments?: (docs: ArchivedDocument[]) => Promise<LocalExportResult | null>;
 }
 
 function buildMetadataLine(doc: ArchivedDocument): string {
@@ -79,7 +85,9 @@ export function ArchivedDocumentsView({
   getPageUrl,
   fetchPageCount,
   onDelete,
+  onSaveDocuments,
 }: ArchivedDocumentsViewProps) {
+  const saving = useLocalSave();
   const [activeCollection, setActiveCollection] =
     useState<DocumentArchiveCollection>('resumes');
   const [viewMode, setViewMode] = useState<ArchiveViewMode>('list');
@@ -162,6 +170,23 @@ export function ArchivedDocumentsView({
   );
 
   const filtersActive = hasActiveArchiveFilters(activeFilters, isResumeTab);
+  // Every document the tab and filters show, on every page, that has a PDF.
+  const downloadableDocs = useMemo(() => visibleDocs.filter(hasArchivedPdf), [visibleDocs]);
+
+  const renderDownloadControl = (doc: ArchivedDocument) => {
+    if (!onSaveDocuments || !hasArchivedPdf(doc)) {
+      return null;
+    }
+    const key = `${doc.collection}:${doc.id}`;
+    return (
+      <DownloadButton
+        subject={doc.target_role || 'document'}
+        busy={saving.busyKey === key}
+        disabled={saving.busyKey !== null}
+        onClick={() => void saving.save(key, () => onSaveDocuments([doc]))}
+      />
+    );
+  };
 
   // Only one page of rows/cards (and their preview PNGs) is rendered at once.
   const pageSlice = useMemo(
@@ -259,39 +284,51 @@ export function ArchivedDocumentsView({
           </p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Archive display layout"
-          className="inline-flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={viewMode === 'list'}
-            onClick={() => setViewMode('list')}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-              viewMode === 'list'
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
+        <div className="flex flex-wrap items-center gap-2">
+          {onSaveDocuments && (
+            <DownloadAllButton
+              count={downloadableDocs.length}
+              busy={saving.busyKey === 'all'}
+              disabled={saving.busyKey !== null}
+              onClick={() => void saving.save('all', () => onSaveDocuments(downloadableDocs))}
+            />
+          )}
+          <div
+            role="group"
+            aria-label="Archive display layout"
+            className="inline-flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
           >
-            <List className="h-3.5 w-3.5" />
-            List
-          </button>
-          <button
-            type="button"
-            aria-pressed={viewMode === 'cards'}
-            onClick={() => setViewMode('cards')}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-              viewMode === 'cards'
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            Cards
-          </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                viewMode === 'list'
+                  ? 'bg-accent text-white shadow-xs'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+              List
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'cards'}
+              onClick={() => setViewMode('cards')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                viewMode === 'cards'
+                  ? 'bg-accent text-white shadow-xs'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Cards
+            </button>
+          </div>
         </div>
       </div>
+
+      <LocalSaveNotice result={saving.result} error={saving.error} onDismiss={saving.dismiss} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
@@ -449,6 +486,7 @@ export function ArchivedDocumentsView({
                       subject={doc.target_role || 'document'}
                     />
                   )}
+                  {renderDownloadControl(doc)}
                   {renderDeleteControls(doc)}
                 </div>
               </div>
@@ -476,6 +514,7 @@ export function ArchivedDocumentsView({
                 previewUrl={previewUrl}
                 pdfOpenUrl={resolvePdfOpenUrl(doc)}
                 onEnlarge={() => void enlarge(doc)}
+                downloadControl={renderDownloadControl(doc)}
                 deleteControls={renderDeleteControls(doc)}
               />
             );

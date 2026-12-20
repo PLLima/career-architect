@@ -591,6 +591,21 @@ class ArchivedDocumentsResponse(BaseModel):
     cover_letters: list[ArchivedDocumentSchema] = Field(default_factory=list)
 
 
+class ArchivedDocumentRef(BaseModel):
+    """One saved resume or cover letter."""
+
+    collection: DocumentArchiveCollection
+    doc_id: str = Field(min_length=1, max_length=64)
+
+
+class SaveArchivedDocumentsRequest(BaseModel):
+    """Saved documents to copy into a folder picked on this computer."""
+
+    items: list[ArchivedDocumentRef] = Field(min_length=1, max_length=500)
+    destination_dir: str = Field(min_length=1, max_length=1024)
+    professional_id: str | None = None
+
+
 class DeleteArchivedDocumentResponse(BaseModel):
     """Outcome of deleting an archived resume or cover letter record."""
 

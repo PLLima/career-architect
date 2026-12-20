@@ -12,11 +12,17 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from src.api.local_downloads import (
+    LocalSaveResponse,
+    local_save_errors,
+    save_files_to_folder,
+)
 from src.config import Config
 from src.utils.cloudinary_client import (
     MANAGED_LATEX_ASSETS,
+    CloudinaryLatexAssetSpec,
     prepare_profile_photo_variants,
     prepare_signature_pdf,
 )
@@ -44,6 +50,13 @@ class MediaAssetsResponse(BaseModel):
 
     cloudinary_configured: bool
     assets: list[ManagedMediaAssetSchema]
+
+
+class MediaSaveRequest(BaseModel):
+    """Managed media files to copy into a folder picked on this computer."""
+
+    filenames: list[str] = Field(min_length=1, max_length=len(MANAGED_LATEX_ASSETS))
+    destination_dir: str = Field(min_length=1, max_length=1024)
 
 
 class MediaUploadRequest(BaseModel):
@@ -150,24 +163,10 @@ def _register_media_read_routes(api: FastAPI, studio: Any) -> None:
         )
 
     @api.get("/api/media/local/{filename}")
-    def get_local_media_asset(filename: str, as_png: bool = False) -> Response:
-        spec = MANAGED_LATEX_ASSETS.get(filename)
-        if spec is None:
-            raise HTTPException(
-                status_code=404, detail=f"Unknown managed asset: {filename}"
-            )
-        target_dir = _assets_dir_for(studio)
-        path = os.path.join(target_dir, spec.local_filename)
-        if not os.path.isfile(path):
-            cloud = studio.get_cloudinary_client()
-            if cloud.is_configured():
-                cloud.sync_latex_assets(
-                    target_dir, filenames=[spec.local_filename], force=False
-                )
-        if not os.path.isfile(path):
-            raise HTTPException(
-                status_code=404, detail=f"Managed asset not cached locally: {filename}"
-            )
+    def get_local_media_asset(
+        filename: str, as_png: bool = False, download: bool = False
+    ) -> Response:
+        spec, path = _local_media_path(studio, filename)
         if spec.asset_format == "pdf" and as_png:
             png_bytes = render_pdf_page_png(path, page_number=1, dpi=150)
             return Response(
@@ -178,11 +177,44 @@ def _register_media_read_routes(api: FastAPI, studio: Any) -> None:
         with open(path, "rb") as handle:
             content = handle.read()
         media_type = "application/pdf" if spec.asset_format == "pdf" else "image/jpeg"
-        return Response(
-            content=content,
-            media_type=media_type,
-            headers={"Cache-Control": "no-store"},
+        headers = {"Cache-Control": "no-store"}
+        if download:
+            headers["Content-Disposition"] = f'attachment; filename="{spec.local_filename}"'
+        return Response(content=content, media_type=media_type, headers=headers)
+
+    @api.post("/api/media/save-local", response_model=LocalSaveResponse)
+    def save_media_locally(req: MediaSaveRequest) -> LocalSaveResponse:
+        """Copy managed media into a folder picked in the desktop app."""
+        files: list[tuple[str, bytes]] = []
+        for filename in req.filenames:
+            spec, path = _local_media_path(studio, filename)
+            with open(path, "rb") as handle:
+                files.append((spec.local_filename, handle.read()))
+        with local_save_errors():
+            folder, saved = save_files_to_folder(files, req.destination_dir)
+        return LocalSaveResponse(destination_dir=folder, saved_files=saved, count=len(saved))
+
+
+def _local_media_path(studio: Any, filename: str) -> tuple[CloudinaryLatexAssetSpec, str]:
+    """
+    A managed asset and the path of its copy on this computer, fetched from the
+    cloud first when missing; 404 for an unknown or unavailable asset.
+    """
+    spec = MANAGED_LATEX_ASSETS.get(filename)
+    if spec is None:
+        raise HTTPException(status_code=404, detail=f"There is no media file named {filename}.")
+    target_dir = _assets_dir_for(studio)
+    path = os.path.join(target_dir, spec.local_filename)
+    if not os.path.isfile(path):
+        cloud = studio.get_cloudinary_client()
+        if cloud.is_configured():
+            cloud.sync_latex_assets(target_dir, filenames=[spec.local_filename], force=False)
+    if not os.path.isfile(path):
+        raise HTTPException(
+            status_code=404,
+            detail=f"{filename} is not on this computer or in the cloud yet.",
         )
+    return spec, path
 
 
 def _register_media_write_routes(api: FastAPI, studio: Any) -> None:

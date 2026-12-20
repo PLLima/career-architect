@@ -10,6 +10,7 @@ import io
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import httpx
@@ -249,6 +250,8 @@ class TestMediaManagerEndpoints(unittest.TestCase):
             self.assertEqual(preview_pdf.status_code, 200)
             self.assertEqual(preview_pdf.headers["content-type"], "application/pdf")
 
+            self._check_downloads(client, tmp_dir)
+
             # Unknown filename rejected with 404 (prevents path traversal)
             self.assertEqual(
                 client.get("/api/media/local/../../etc/passwd").status_code, 404
@@ -261,6 +264,36 @@ class TestMediaManagerEndpoints(unittest.TestCase):
             sync_resp = client.post("/api/media/sync")
             self.assertEqual(sync_resp.status_code, 200)
             self.assertIn("ProfilePhoto.jpg", sync_resp.json()["synced_files"])
+
+    def _check_downloads(self, client: TestClient, tmp_dir: str) -> None:
+        """Download as a file, or save copies into a folder picked in the app."""
+        download = client.get("/api/media/local/Signature.pdf?download=true")
+        self.assertEqual(
+            download.headers["content-disposition"], 'attachment; filename="Signature.pdf"'
+        )
+        with tempfile.TemporaryDirectory() as out_dir:
+            saved = client.post(
+                "/api/media/save-local",
+                json={
+                    "filenames": ["ProfilePhoto.jpg", "Signature.pdf"],
+                    "destination_dir": out_dir,
+                },
+            )
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(
+                saved.json()["saved_files"], ["ProfilePhoto.jpg", "Signature.pdf"]
+            )
+            with open(os.path.join(tmp_dir, "Signature.pdf"), "rb") as original:
+                self.assertEqual(
+                    Path(out_dir, "Signature.pdf").read_bytes(), original.read()
+                )
+            outside = client.post(
+                "/api/media/save-local",
+                json={"filenames": ["../../.env"], "destination_dir": out_dir},
+            )
+            self.assertEqual(outside.status_code, 404)
+            self.assertEqual(outside.json()["detail"], "There is no media file named ../../.env.")
+            self.assertEqual(sorted(os.listdir(out_dir)), ["ProfilePhoto.jpg", "Signature.pdf"])
 
     def test_media_validation_errors_and_unconfigured_cloudinary(self) -> None:
         """Reject invalid base64/images and handle local-only mode without Cloudinary."""
@@ -293,6 +326,15 @@ class TestMediaManagerEndpoints(unittest.TestCase):
 
             missing_local = client.get("/api/media/local/ProfilePhoto.jpg")
             self.assertEqual(missing_local.status_code, 404)
+            self.assertEqual(
+                missing_local.json()["detail"],
+                "ProfilePhoto.jpg is not on this computer or in the cloud yet.",
+            )
+            missing_save = client.post(
+                "/api/media/save-local",
+                json={"filenames": ["ProfilePhoto.jpg"], "destination_dir": tmp_dir},
+            )
+            self.assertEqual(missing_save.status_code, 404)
 
 
 if __name__ == "__main__":

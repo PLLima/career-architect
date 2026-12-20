@@ -38,6 +38,9 @@ import type {
   CompileResponse,
   ExportLocalPdfRequest,
   ExportLocalPdfResponse,
+  LocalSaveResponse,
+  MediaSaveRequest,
+  SaveArchivedDocumentsRequest,
   ExtractFileRequest,
   ExtractFileResponse,
   ExtractJdImageRequest,
@@ -302,8 +305,32 @@ export class StudioApiClient {
   public getArchivedDocumentPdfUrl(
     collection: DocumentArchiveCollection,
     docId: string,
+    download = false,
   ): string {
-    return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/pdf`;
+    const suffix = download ? '?download=true' : '';
+    return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/pdf${suffix}`;
+  }
+
+  /** Copies saved documents into a folder picked in the desktop app; never replaces a file. */
+  public async saveArchivedDocumentsToFolder(
+    payload: SaveArchivedDocumentsRequest,
+  ): Promise<LocalSaveResponse> {
+    const response = await this.performFetch('/api/profile/documents/save-local', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return parseJsonResponse<LocalSaveResponse>(response);
+  }
+
+  /** Copies managed media into a folder picked in the desktop app; never replaces a file. */
+  public async saveMediaToFolder(payload: MediaSaveRequest): Promise<LocalSaveResponse> {
+    const response = await this.performFetch('/api/media/save-local', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return parseJsonResponse<LocalSaveResponse>(response);
   }
 
   public async exportArtifactsToFolder(
@@ -640,10 +667,14 @@ export class StudioApiClient {
     filename: string,
     asPng = false,
     cacheKey = 0,
+    download = false,
   ): string {
     const params = new URLSearchParams();
     if (asPng) {
       params.set('as_png', 'true');
+    }
+    if (download) {
+      params.set('download', 'true');
     }
     if (cacheKey > 0) {
       params.set('v', String(cacheKey));

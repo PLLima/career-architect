@@ -10,6 +10,8 @@ interface ArchiveDocumentCardProps {
   previewUrl: string;
   pdfOpenUrl: string;
   onEnlarge: () => void;
+  /** The download button, when the document has a PDF. */
+  downloadControl?: ReactNode;
   deleteControls: ReactNode;
 }
 
@@ -20,6 +22,7 @@ export function ArchiveDocumentCard({
   previewUrl,
   pdfOpenUrl,
   onEnlarge,
+  downloadControl,
   deleteControls,
 }: ArchiveDocumentCardProps) {
   const cardRef = useRef<HTMLElement | null>(null);
@@ -160,7 +163,10 @@ export function ArchiveDocumentCard({
               No PDF URL
             </span>
           )}
-          {deleteControls}
+          <span className="flex items-center gap-1.5">
+            {downloadControl}
+            {deleteControls}
+          </span>
         </div>
       </div>
     </article>

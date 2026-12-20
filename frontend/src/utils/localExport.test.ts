@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudioApiClient } from '../api/client';
+import type { ArchivedDocument, ManagedMediaAsset } from '../api/profileTypes';
 import {
   exportArtifactsLocally,
   extractPdfFilename,
+  hasArchivedPdf,
   openLocalFolderViaTauri,
+  saveArchivedDocuments,
+  saveMediaFiles,
 } from './localExport';
 
 type MockWindow = Window & {
@@ -130,15 +134,18 @@ describe('localExport utilities', () => {
 
     const writeMock = vi.fn().mockResolvedValue(undefined);
     const closeMock = vi.fn().mockResolvedValue(undefined);
-    const dirHandle = {
-      name: 'Applications',
-      getFileHandle: vi.fn().mockResolvedValue({
-        createWritable: vi.fn().mockResolvedValue({
-          write: writeMock,
-          close: closeMock,
-        }),
-      }),
+    // A folder that already holds resume.pdf: asking for a name without
+    // creating it finds only that one.
+    const taken = new Set(['resume.pdf']);
+    const fileHandle = {
+      createWritable: vi.fn().mockResolvedValue({ write: writeMock, close: closeMock }),
     };
+    const getFileHandle = vi.fn((name: string, options?: { create?: boolean }) =>
+      options?.create || taken.has(name)
+        ? Promise.resolve(fileHandle)
+        : Promise.reject(new DOMException('missing', 'NotFoundError')),
+    );
+    const dirHandle = { name: 'Applications', getFileHandle };
 
     const pickerMock = vi
       .fn()
@@ -167,10 +174,13 @@ describe('localExport utilities', () => {
     expect(folderResult).toEqual({
       mode: 'browser_folder',
       destinationDir: 'Applications',
-      savedFiles: ['resume.pdf'],
+      savedFiles: ['resume (2).pdf'],
       count: 1,
       labels: ['Resume'],
     });
+    // The file already there is never replaced.
+    expect(getFileHandle).toHaveBeenCalledWith('resume (2).pdf', { create: true });
+    expect(getFileHandle).not.toHaveBeenCalledWith('resume.pdf', { create: true });
     expect(writeMock).toHaveBeenCalledTimes(1);
     expect(closeMock).toHaveBeenCalledTimes(1);
 
@@ -183,6 +193,89 @@ describe('localExport utilities', () => {
       exportArtifactsLocally({ items, api, title: 'Save' }),
     ).rejects.toThrow(/Unable to fetch resume\.pdf \(HTTP 404\)/);
 
+    vi.unstubAllGlobals();
+  });
+
+  it('saves saved documents and media through their own folder routes', async () => {
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    const saveDocs = vi.spyOn(api, 'saveArchivedDocumentsToFolder').mockResolvedValue({
+      destination_dir: '/home/ada/Downloads',
+      saved_files: ['quant-analyst_fr_cover-letter.pdf'],
+      count: 1,
+    });
+    const saveMedia = vi.spyOn(api, 'saveMediaToFolder').mockResolvedValue({
+      destination_dir: '/home/ada/Downloads',
+      saved_files: ['ProfilePhoto.jpg', 'Signature.pdf'],
+      count: 2,
+    });
+    const invoke = vi.fn().mockResolvedValue('/home/ada/Downloads');
+    (window as MockWindow).__TAURI_INTERNALS__ = { invoke };
+    const doc = {
+      id: 'cl-1',
+      collection: 'coverLetters' as const,
+      target_role: 'Quant Analyst',
+      target_language: 'FR',
+    } as ArchivedDocument;
+
+    const docs = await saveArchivedDocuments(api, [doc]);
+    expect(invoke).toHaveBeenLastCalledWith('pick_local_folder', { title: 'Save the document' });
+    expect(saveDocs).toHaveBeenCalledWith({
+      items: [{ collection: 'coverLetters', doc_id: 'cl-1' }],
+      destination_dir: '/home/ada/Downloads',
+    });
+    expect(docs?.savedFiles).toEqual(['quant-analyst_fr_cover-letter.pdf']);
+
+    const media = [
+      { local_filename: 'ProfilePhoto.jpg' },
+      { local_filename: 'Signature.pdf' },
+    ] as ManagedMediaAsset[];
+    const files = await saveMediaFiles(api, media);
+    expect(invoke).toHaveBeenLastCalledWith('pick_local_folder', { title: 'Save 2 files' });
+    expect(saveMedia).toHaveBeenCalledWith({
+      filenames: ['ProfilePhoto.jpg', 'Signature.pdf'],
+      destination_dir: '/home/ada/Downloads',
+    });
+    expect(files?.count).toBe(2);
+    expect(hasArchivedPdf(doc)).toBe(false);
+    expect(hasArchivedPdf({ ...doc, has_latex: true })).toBe(true);
+  });
+
+  it('downloads saved documents and media as attachments in a plain browser', async () => {
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    const hrefs: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      hrefs.push(`${this.href} as ${this.download}`);
+    });
+    await saveArchivedDocuments(api, [
+      {
+        id: 'r1',
+        collection: 'resumes',
+        target_role: 'Ingénieure Systèmes',
+        target_language: '',
+      } as ArchivedDocument,
+    ]);
+    await saveMediaFiles(api, [{ local_filename: 'Signature.pdf' }] as ManagedMediaAsset[]);
+    expect(hrefs).toEqual([
+      'http://127.0.0.1:8000/api/profile/documents/resumes/r1/pdf?download=true as ingenieure-systemes_en_resume.pdf',
+      'http://127.0.0.1:8000/api/media/local/Signature.pdf?download=true as Signature.pdf',
+    ]);
+  });
+
+  it('stops when a browser folder already holds too many copies', async () => {
+    const api = new StudioApiClient('http://127.0.0.1:8000');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(new Response(new Blob(['x']), { status: 200 })),
+    );
+    (window as MockWindow).showDirectoryPicker = vi.fn().mockResolvedValue({
+      name: 'Full',
+      getFileHandle: vi.fn().mockResolvedValue({}),
+    });
+    await expect(
+      saveMediaFiles(api, [{ local_filename: 'Signature.pdf' }] as ManagedMediaAsset[]),
+    ).rejects.toThrow('The chosen folder already has too many copies of Signature.pdf.');
     vi.unstubAllGlobals();
   });
 });

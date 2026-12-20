@@ -14,6 +14,11 @@ from fastapi.responses import Response
 from pydantic import ValidationError
 
 from src.api.http_errors import format_validation_error
+from src.api.local_downloads import (
+    LocalSaveResponse,
+    local_save_errors,
+    save_files_to_folder,
+)
 from src.api.profile_schemas import (
     ArchivedDocumentPagesResponse,
     ArchivedDocumentsResponse,
@@ -25,6 +30,7 @@ from src.api.profile_schemas import (
     ProfessionalCoreUpdateRequest,
     ProfessionalProfileResponse,
     ProfileSectionName,
+    SaveArchivedDocumentsRequest,
     SimilarEntriesResponse,
     SimilarEntryResponse,
 )
@@ -158,19 +164,40 @@ def _register_archive_and_deploy_routes(
         collection: DocumentArchiveCollection,
         doc_id: str,
         professional_id: str | None = None,
+        download: bool = False,
     ) -> Response:
         with archived_document_errors():
             pdf_bytes, filename = repo_factory().get_archived_document_pdf_bytes(
                 collection, doc_id, professional_id=professional_id
             )
+        disposition = "attachment" if download else "inline"
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
             headers={
-                "Content-Disposition": f'inline; filename="{filename}"',
+                "Content-Disposition": f'{disposition}; filename="{filename}"',
                 "Cache-Control": "private, max-age=3600",
             },
         )
+
+    @api.post("/api/profile/documents/save-local", response_model=LocalSaveResponse)
+    def save_archived_documents_locally(
+        req: SaveArchivedDocumentsRequest,
+    ) -> LocalSaveResponse:
+        """Copy saved documents into a folder picked in the desktop app."""
+        repo = repo_factory()
+        with archived_document_errors():
+            documents = [
+                repo.get_archived_document_pdf_bytes(
+                    item.collection, item.doc_id, professional_id=req.professional_id
+                )
+                for item in req.items
+            ]
+        with local_save_errors():
+            folder, saved = save_files_to_folder(
+                [(name, content) for content, name in documents], req.destination_dir
+            )
+        return LocalSaveResponse(destination_dir=folder, saved_files=saved, count=len(saved))
 
     @api.delete(
         "/api/profile/documents/{collection}/{doc_id}",

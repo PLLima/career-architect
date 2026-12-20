@@ -9,6 +9,7 @@ import {
   filterAndSortArchivedDocuments,
   getDocumentTypeLabel,
 } from './archivedDocumentsFilter';
+import { accessibilityProblems } from '../../test/axe';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
 
 const SAMPLE_RESUMES: ArchivedDocument[] = [
@@ -353,6 +354,76 @@ describe('ArchivedDocumentsView', () => {
     expect(
       screen.getByRole('link', { name: 'Open PDF: Quant Research Analyst' }),
     ).toHaveAttribute('href', 'http://127.0.0.1:8000/r-jp/pdf');
+  });
+
+  it('downloads one document or every one the tab and filters show', async () => {
+    const onSaveDocuments = vi
+      .fn()
+      .mockResolvedValueOnce({
+        mode: 'tauri_folder',
+        destinationDir: '/home/ada/Downloads',
+        savedFiles: ['quant-research-analyst_en_resume.pdf'],
+        count: 1,
+        labels: ['Quant Research Analyst'],
+      })
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('The chosen folder cannot be written to.'))
+      .mockResolvedValueOnce({
+        mode: 'browser_download',
+        destinationDir: 'Downloads',
+        savedFiles: ['a.pdf', 'b.pdf'],
+        count: 2,
+        labels: ['A', 'B'],
+      });
+    render(
+      <main>
+        <ArchivedDocumentsView
+          resumes={SAMPLE_RESUMES}
+          coverLetters={SAMPLE_LETTERS}
+          loading={false}
+          onDelete={vi.fn()}
+          onSaveDocuments={onSaveDocuments}
+        />
+      </main>,
+    );
+
+    // A document without a PDF has nothing to download and is left out of "all".
+    expect(screen.queryByRole('button', { name: 'Download Ingénieur Systèmes' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download all shown (3)' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download Quant Research Analyst' }));
+    const saved = await screen.findByRole('status');
+    expect(saved).toHaveTextContent(
+      'Saved quant-research-analyst_en_resume.pdf to /home/ada/Downloads.',
+    );
+    expect(onSaveDocuments).toHaveBeenLastCalledWith([SAMPLE_RESUMES[2]]);
+    expect(within(saved).getByRole('button', { name: 'Open Folder' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+
+    // "All shown" follows the filters, on every page: a cancelled picker keeps the last notice.
+    chooseOption(screen.getByLabelText('Language'), 'EN');
+    fireEvent.click(screen.getByRole('button', { name: 'Download all shown (2)' }));
+    await waitFor(() => expect(onSaveDocuments).toHaveBeenCalledTimes(2));
+    expect(onSaveDocuments).toHaveBeenLastCalledWith([SAMPLE_RESUMES[2], SAMPLE_RESUMES[1]]);
+    expect(screen.getByRole('status')).toHaveTextContent('Saved quant-research-analyst');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download all shown (2)' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The chosen folder cannot be written to.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss save error' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    // The cover letters tab downloads its own documents, from the cards too.
+    fireEvent.click(screen.getByRole('tab', { name: /Cover Letters/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Download all shown/ }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Downloading 2 files.');
+    expect(onSaveDocuments.mock.calls[3][0].every((doc: ArchivedDocument) => doc.collection === 'coverLetters')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Open Folder' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Download Quant Research Analyst/ }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss save notice' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('renders loading and empty states cleanly', async () => {

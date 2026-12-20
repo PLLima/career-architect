@@ -1,4 +1,5 @@
 import { Image as ImageIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
 import { formatByteSize, formatExactBytes } from '../../utils/byteSize';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
@@ -16,11 +17,14 @@ export function MediaAssetCard({
   asset,
   previewUrl,
   onEnlarge,
+  downloadControl,
 }: {
   asset: ManagedMediaAsset;
   /** Empty when there is nothing to show yet. */
   previewUrl: string;
   onEnlarge: () => void;
+  /** The download button, when there is a copy to download. */
+  downloadControl?: ReactNode;
 }) {
   const meta = describeAsset(asset);
   const isPdf = isPdfAsset(asset);
@@ -78,15 +82,18 @@ export function MediaAssetCard({
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-border-subtle/70 pt-2.5">
-          {asset.cloudinary_url ? (
-            <OpenLinkButton
-              href={asset.cloudinary_url}
-              label={isPdf ? 'Open PDF' : 'Open Image'}
-              subject={meta.label}
-            />
-          ) : (
-            <span className="text-[11px] text-text-muted">Not in the cloud</span>
-          )}
+          <span className="flex items-center gap-1.5">
+            {asset.cloudinary_url ? (
+              <OpenLinkButton
+                href={asset.cloudinary_url}
+                label={isPdf ? 'Open PDF' : 'Open Image'}
+                subject={meta.label}
+              />
+            ) : (
+              <span className="text-[11px] text-text-muted">Not in the cloud</span>
+            )}
+            {downloadControl}
+          </span>
           {asset.cloudinary_bytes ? (
             <span
               title={formatExactBytes(asset.cloudinary_bytes)}

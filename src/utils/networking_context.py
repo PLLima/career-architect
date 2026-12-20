@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MiB
 MAX_URL_FETCH_BYTES = 512 * 1024  # 512 KiB per URL
+MAX_URL_REDIRECTS = 5
 MAX_EXTRACTED_CHARS = 16_000
 MAX_URL_EXCERPT_CHARS = 2_400
 MAX_EVENT_URLS = 5
@@ -42,9 +43,8 @@ _ALLOWED_TEXT_EXTENSIONS: frozenset[str] = frozenset(
 )
 _ALLOWED_PDF_EXTENSIONS: frozenset[str] = frozenset({".pdf"})
 _BLOCKED_HOST_SUFFIXES: tuple[str, ...] = (".local", ".internal", ".localhost")
-_USER_AGENT = (
-    "Mozilla/5.0 (compatible; AIResumeArchitect/1.0; +https://pllima.com)"
-)
+# Says nothing about who is looking the page up.
+_USER_AGENT = "Mozilla/5.0 (compatible; CareerArchitect)"
 _WHITESPACE_RE = re.compile(r"[ \t]+")
 _BLANK_LINES_RE = re.compile(r"\n{3,}")
 _EMBEDDED_URL_RE = re.compile(r"(?:https?://|www\.)[^\s<>'\"()]+", re.IGNORECASE)
@@ -191,16 +191,9 @@ def _is_public_ip(raw_ip: str) -> bool:
         ip_obj = ipaddress.ip_address(raw_ip)
     except ValueError:
         return False
-    return not any(
-        (
-            ip_obj.is_private,
-            ip_obj.is_loopback,
-            ip_obj.is_link_local,
-            ip_obj.is_multicast,
-            ip_obj.is_reserved,
-            ip_obj.is_unspecified,
-        )
-    )
+    # "::ffff:127.0.0.1" is this computer too.
+    ip_obj = getattr(ip_obj, "ipv4_mapped", None) or ip_obj
+    return ip_obj.is_global and not ip_obj.is_multicast
 
 
 def _validate_url_syntax(url: str) -> tuple[str | None, str]:
@@ -290,6 +283,41 @@ def normalize_event_urls(urls: Sequence[str]) -> list[str]:
     return normalized
 
 
+def _get_public_page(
+    client: httpx.Client,
+    url: str,
+    *,
+    resolve_ips: Callable[[str], list[str]] | None,
+) -> tuple[httpx.Response, bytes] | None:
+    """
+    The page at `url` and its first bytes, checking every redirect *before*
+    following it: a public address may point at a service of this computer.
+    """
+    headers = {
+        "User-Agent": _USER_AGENT,
+        "Accept": "text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5",
+    }
+    current = url
+    for _ in range(MAX_URL_REDIRECTS + 1):
+        safe, reason = is_safe_public_url(current, resolve_ips=resolve_ips)
+        if not safe:
+            logger.warning("Skipping disallowed event URL '%s': %s", current, reason)
+            return None
+        with client.stream("GET", current, headers=headers, follow_redirects=False) as response:
+            if response.is_redirect:
+                current = str(response.url.join(response.headers["location"]))
+                continue
+            if response.status_code != 200:
+                return None
+            content = bytearray()
+            for chunk in response.iter_bytes():
+                content += chunk
+                if len(content) >= MAX_URL_FETCH_BYTES:
+                    break
+            return response, bytes(content[:MAX_URL_FETCH_BYTES])
+    return None
+
+
 def fetch_event_urls_context(
     urls: Sequence[str],
     *,
@@ -307,38 +335,16 @@ def fetch_event_urls_context(
 
     excerpts: list[str] = []
     fetched: list[str] = []
-    headers = {
-        "User-Agent": _USER_AGENT,
-        "Accept": "text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5",
-    }
-
     for url in candidates:
-        safe, reason = is_safe_public_url(url, resolve_ips=resolve_ips)
-        if not safe:
-            logger.warning("Skipping disallowed event URL '%s': %s", url, reason)
-            continue
         try:
             if http_client is not None:
-                response = http_client.get(url, headers=headers)
+                page = _get_public_page(http_client, url, resolve_ips=resolve_ips)
             else:
-                with httpx.Client(
-                    timeout=timeout, follow_redirects=True
-                ) as client:
-                    response = client.get(url, headers=headers)
-
-            final_url = str(response.url)
-            final_safe, final_reason = is_safe_public_url(
-                final_url, resolve_ips=resolve_ips
-            )
-            if not final_safe:
-                logger.warning(
-                    "Skipping redirected event URL '%s': %s", final_url, final_reason
-                )
+                with httpx.Client(timeout=timeout) as client:
+                    page = _get_public_page(client, url, resolve_ips=resolve_ips)
+            if page is None:
                 continue
-            if response.status_code != 200:
-                continue
-
-            raw_content = response.content[:MAX_URL_FETCH_BYTES]
+            response, raw_content = page
             content_type = (response.headers.get("content-type") or "").lower()
             if "application/pdf" in content_type or raw_content.startswith(b"%PDF-"):
                 extracted = _extract_pdf_bytes_text(raw_content)
@@ -351,6 +357,7 @@ def fetch_event_urls_context(
 
             if extracted:
                 snippet = extracted[:MAX_URL_EXCERPT_CHARS].strip()
+                final_url = str(response.url)
                 excerpts.append(f"[Source URL: {final_url}]\n{snippet}")
                 fetched.append(final_url)
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught

@@ -16,6 +16,8 @@ from src.utils.company_research import CompanyResearchClient
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.networking_context import (
     MAX_UPLOAD_BYTES,
+    MAX_URL_FETCH_BYTES,
+    MAX_URL_REDIRECTS,
     assemble_networking_job_description,
     extract_text_from_uploaded_file,
     extract_urls_from_text,
@@ -357,21 +359,60 @@ class TestNetworkingContext(unittest.TestCase):
         self.assertIn("PDF career brochure", ctx_text)
         self.assertEqual(len(urls_ok), 2)
 
-        # Default httpx.Client branch when http_client is None
-        mock_ctx = MagicMock()
-        mock_resp = MagicMock(
-            url="https://careers.example",
-            status_code=200,
-            content=b"Hello world",
-            headers={"content-type": "text/plain"},
+        # Without a client, one is opened for the request.
+        opened = httpx.Client(
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(
+                    200, headers={"content-type": "text/plain"}, text="Hello world"
+                )
+            )
         )
-        mock_ctx.__enter__.return_value.get.return_value = mock_resp
-        with patch("src.utils.networking_context.httpx.Client", return_value=mock_ctx):
+        with patch("src.utils.networking_context.httpx.Client", return_value=opened):
             default_txt, _ = fetch_event_urls_context(
                 ["https://careers.example"],
                 resolve_ips=lambda _h: ["93.184.216.34"],
             )
         self.assertIn("Hello world", default_txt)
+
+    def test_redirects_are_checked_before_they_are_followed(self) -> None:
+        """A public page cannot send the app to a service of this computer."""
+        seen: list[str] = []
+
+        def _handler(request: httpx.Request) -> httpx.Response:
+            url = str(request.url)
+            seen.append(url)
+            targets = {
+                "https://moved.example/": "/new",
+                "https://trap.example/": "http://127.0.0.1:8000/api/profile",
+                "https://loop.example/": "https://loop.example/",
+            }
+            if url in targets:
+                return httpx.Response(302, headers={"location": targets[url]})
+            return httpx.Response(
+                200, headers={"content-type": "text/plain"}, text="x" * (MAX_URL_FETCH_BYTES + 1)
+            )
+
+        with httpx.Client(transport=httpx.MockTransport(_handler)) as mock_http:
+            text, fetched = fetch_event_urls_context(
+                ["https://moved.example/", "https://trap.example/", "https://loop.example/"],
+                http_client=mock_http,
+                resolve_ips=lambda _h: ["93.184.216.34"],
+            )
+        self.assertEqual(fetched, ("https://moved.example/new",))
+        self.assertIn("xxx", text)
+        self.assertNotIn("http://127.0.0.1:8000/api/profile", seen)
+        self.assertEqual(seen.count("https://loop.example/"), MAX_URL_REDIRECTS + 1)
+
+    def test_only_addresses_on_the_public_internet_are_allowed(self) -> None:
+        """Private, shared, mapped and multicast addresses are refused."""
+        for address in ("10.0.0.1", "100.64.0.1", "169.254.169.254", "::1", "224.0.0.1", "x"):
+            with self.subTest(address=address):
+                resolver = MagicMock(return_value=[address])
+                self.assertFalse(
+                    is_safe_public_url("https://a.example", resolve_ips=resolver)[0]
+                )
+        self.assertFalse(is_safe_public_url("http://[::ffff:127.0.0.1]/")[0])
+        self.assertTrue(is_safe_public_url("http://[2606:4700::1111]/")[0])
 
 
 if __name__ == "__main__":

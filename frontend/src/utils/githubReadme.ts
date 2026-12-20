@@ -7,13 +7,16 @@ import type {
   SkillItem,
 } from '../api/profileTypes';
 import { isSoftSkillCategory } from './careerRichText';
+import { currentRole, isDoubleDegree, ongoingDegrees } from './currentStudies';
 import { normalizeDisplayHref } from './displayLinks';
 import {
   byRecency,
   escapeMarkdown,
   localized,
+  projectsByPriority,
   richToMarkdown,
   richToPlain,
+  shortProjectName,
   yearRange,
 } from './profileExport';
 import { type BadgeGroup, type TechBadge, contactBadgeUrl, techBadges } from './techBadges';
@@ -57,8 +60,6 @@ export const README_MARKER_END = '<!-- career-architect:end -->';
 
 interface ReadmeTexts {
   greeting: (name: string) => string;
-  student: (degree: string) => string;
-  doubleDegreeHeadline: (degrees: string[]) => string;
   doubleDegree: (schools: string) => string;
   studying: string;
   and: string;
@@ -83,9 +84,6 @@ interface ReadmeTexts {
 const TEXTS: Record<ProfileLocale, ReadmeTexts> = {
   en: {
     greeting: (name) => `Hi there, I'm ${name} 👋`,
-    student: (degree) => `${degree} Student`,
-    doubleDegreeHeadline: (degrees) =>
-      `${degrees.map((d) => d.replace(/^Bachelor of (?!Science|Arts)/i, '')).join(' & ')} Double Degree Student`,
     doubleDegree: (schools) => `Pursuing a **Double Degree** between ${schools}.`,
     studying: 'Currently studying:',
     and: 'and',
@@ -112,8 +110,6 @@ const TEXTS: Record<ProfileLocale, ReadmeTexts> = {
   },
   fr: {
     greeting: (name) => `Bonjour, je suis ${name} 👋`,
-    student: (degree) => degree,
-    doubleDegreeHeadline: (degrees) => `Double diplôme : ${degrees.join(' & ')}`,
     doubleDegree: (schools) => `En **double diplôme** entre ${schools}.`,
     studying: 'En formation :',
     and: 'et',
@@ -140,8 +136,6 @@ const TEXTS: Record<ProfileLocale, ReadmeTexts> = {
   },
   'pt-br': {
     greeting: (name) => `Olá, eu sou ${name} 👋`,
-    student: (degree) => degree,
-    doubleDegreeHeadline: (degrees) => `Duplo diploma: ${degrees.join(' & ')}`,
     doubleDegree: (schools) => `Cursando um **duplo diploma** entre ${schools}.`,
     studying: 'Em formação:',
     and: 'e',
@@ -171,8 +165,6 @@ const TEXTS: Record<ProfileLocale, ReadmeTexts> = {
 /** The skill sub-category that holds abilities rather than tools. */
 const COMPETENCIES = 'Core Competencies';
 
-const DOUBLE_DEGREE_RE = /double degree|dual degree|double diplôme|duplo diploma|dupla diplomação/i;
-
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -188,60 +180,11 @@ function markdownLink(label: string, url: string): string {
   return href ? `[${label}](${safe})` : '';
 }
 
-/** "Anubis – 2D Puzzle Game" → "Anubis": the part people know the project by. */
-function shortProjectName(name: string): string {
-  return name.split(/\s+[–—-]\s+|:\s+|\s+\(/)[0].trim() || name;
-}
-
-/** The projects the README can feature, highest priority first, then most recent. */
-export function readmeProjects(profile: ProfessionalProfile): ProjectItem[] {
-  return byRecency(profile.projects ?? [])
-    .filter((project) => Object.values(project.name ?? {}).some((name) => name?.trim()))
-    .sort((a, b) => (b.metadata?.priorityScore ?? 0) - (a.metadata?.priorityScore ?? 0));
-}
-
 /** The projects featured until the user picks others. */
 export function defaultReadmeProjectIds(profile: ProfessionalProfile): string[] {
-  return readmeProjects(profile)
+  return projectsByPriority(profile)
     .slice(0, README_STYLE.maxProjects)
     .map((project) => project._id);
-}
-
-/** Degrees in progress, the one started first leading. */
-function ongoingDegrees(profile: ProfessionalProfile): EducationItem[] {
-  return byRecency(profile.education ?? [])
-    .filter((item) => item.metadata?.ongoing && item.metadata.type === 'degree')
-    .reverse();
-}
-
-/** True when the profile itself says the degrees form a double degree. */
-function isDoubleDegree(
-  profile: ProfessionalProfile,
-  degrees: EducationItem[],
-  locale: ProfileLocale,
-): boolean {
-  return (
-    degrees.length === 2 &&
-    [profile.i18n_strings?.about, ...degrees.map((degree) => degree.briefDescription)].some(
-      (text) => DOUBLE_DEGREE_RE.test(localized(text, locale)),
-    )
-  );
-}
-
-/** What the person does now: their degrees, or their latest position. */
-function headline(profile: ProfessionalProfile, locale: ProfileLocale): string {
-  const t = TEXTS[locale];
-  const degrees = ongoingDegrees(profile);
-  const names = degrees.map((item) => localized(item.degree, locale)).filter(Boolean);
-  if (names.length > 0) {
-    return isDoubleDegree(profile, degrees, locale)
-      ? t.doubleDegreeHeadline(names)
-      : t.student(names.join(' & '));
-  }
-  const [job] = byRecency(profile.experiences ?? []);
-  return [localized(job?.title, locale), localized(job?.company, locale)]
-    .filter(Boolean)
-    .join(' · ');
 }
 
 function introLines(
@@ -252,7 +195,9 @@ function introLines(
   const t = TEXTS[locale];
   const lines: string[] = [];
   if (sections.has('intro')) {
-    const role = headline(profile, locale);
+    const { role: title, places } = currentRole(profile, locale);
+    // A degree names itself; a position reads better with its company.
+    const role = ongoingDegrees(profile).length > 0 ? title : [title, ...places].join(' · ');
     const tagline = richToPlain(localized(profile.i18n_strings?.tagline, locale));
     if (profile.name) {
       lines.push(`  <h1>${escapeHtml(t.greeting(profile.name))}</h1>`);
@@ -412,7 +357,7 @@ function projectLines(
   locale: ProfileLocale,
   projectIds: ReadonlySet<string>,
 ): string[] {
-  const rows = readmeProjects(profile)
+  const rows = projectsByPriority(profile)
     .filter((project) => projectIds.has(project._id))
     .map((project) => {
       const name = `**${escapeMarkdown(shortProjectName(localized(project.name, locale)))}**`;

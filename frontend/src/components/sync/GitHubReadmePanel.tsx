@@ -10,9 +10,8 @@ import {
   buildProfileReadme,
   defaultReadmeProjectIds,
   mergeProfileReadme,
-  readmeProjects,
 } from '../../utils/githubReadme';
-import { localized } from '../../utils/profileExport';
+import { localized, projectsByPriority } from '../../utils/profileExport';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -61,7 +60,7 @@ export function GitHubReadmePanel({
   const [busy, setBusy] = useState(false);
   const { copiedKey, failedKey, copy } = useCopyFeedback();
 
-  const projects = useMemo(() => readmeProjects(profile), [profile]);
+  const projects = useMemo(() => projectsByPriority(profile), [profile]);
   const projectIds = useMemo(
     () => pickedProjects ?? new Set(defaultReadmeProjectIds(profile)),
     [pickedProjects, profile],

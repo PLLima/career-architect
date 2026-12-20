@@ -3,6 +3,7 @@ import type {
   LocalizedString,
   ProfessionalProfile,
   ProfileLocale,
+  ProjectItem,
 } from '../api/profileTypes';
 import { pickLocalized } from '../components/database/sectionMeta';
 import { parseCareerRichText } from './careerRichText';
@@ -107,4 +108,16 @@ export function byRecency<T extends { timeline?: { startDate?: string | null } }
   return [...items].sort((a, b) =>
     (b.timeline?.startDate ?? '').localeCompare(a.timeline?.startDate ?? ''),
   );
+}
+
+/** Projects with a name, highest priority first, then most recent. */
+export function projectsByPriority(profile: ProfessionalProfile): ProjectItem[] {
+  return byRecency(profile.projects ?? [])
+    .filter((project) => Object.values(project.name ?? {}).some((name) => name?.trim()))
+    .sort((a, b) => (b.metadata?.priorityScore ?? 0) - (a.metadata?.priorityScore ?? 0));
+}
+
+/** "Anubis – 2D Puzzle Game" → "Anubis": the part people know the project by. */
+export function shortProjectName(name: string): string {
+  return name.split(/\s+[–—-]\s+|:\s+|\s+\(/)[0].trim() || name;
 }

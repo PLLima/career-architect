@@ -73,6 +73,8 @@ _NON_FULL_TIME_EMPLOYMENT_TYPES: frozenset[str] = frozenset(
 )
 SENIOR_RESUME_YOE_THRESHOLD: float = 8.0
 _UNSET_MAX_PAGES: int = -1
+# A resume compiles in a few seconds; a source that loops never ends on its own.
+PDFLATEX_TIMEOUT_SECONDS = 120
 _T1_FONTENC_RE = re.compile(
     r"(^[^\n%]*\\usepackage\s*\[[^\]]*\bT1\b[^\]]*\]\s*\{fontenc\}[^\n]*)",
     re.MULTILINE,
@@ -570,6 +572,11 @@ class PDFCompiler:
         existing = env.get("TEXINPUTS", "")
         prefix = os.pathsep.join(search_dirs)
         env["TEXINPUTS"] = f"{prefix}{os.pathsep}{existing}{os.pathsep}"
+        # The source may hold text a model took from a job posting or a web page:
+        # let it read and write nothing but the document's own folder, the managed
+        # images and the TeX installation, so no private file can end up in a PDF.
+        env["openin_any"] = env["openout_any"] = "p"
+        env["TEXMFOUTPUT"] = os.path.abspath(project_dir)
         return env
 
     def clean_latex_code(self, raw_code: str) -> str:
@@ -649,9 +656,10 @@ class PDFCompiler:
             result = subprocess.run(
                 [
                     "pdflatex",
+                    "-no-shell-escape",
                     "-interaction=nonstopmode",
-                    f"-output-directory={project_dir}",
-                    tex_filepath,
+                    f"-output-directory={os.path.abspath(project_dir)}",
+                    os.path.abspath(tex_filepath),
                 ],
                 capture_output=True,
                 text=True,
@@ -659,10 +667,16 @@ class PDFCompiler:
                 errors="replace",
                 env=compile_env,
                 check=False,
+                timeout=PDFLATEX_TIMEOUT_SECONDS,
             )
-        except FileNotFoundError:
+        except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             error_msg = (
                 "pdflatex not found. Please ensure LaTeX is installed on your system."
+                if isinstance(exc, FileNotFoundError)
+                else (
+                    f"The PDF was not ready after {PDFLATEX_TIMEOUT_SECONDS} seconds. "
+                    "Check the LaTeX source for a command that repeats forever."
+                )
             )
             print(f"❌ {error_msg}")
             return CompileResult(

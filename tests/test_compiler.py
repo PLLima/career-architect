@@ -340,6 +340,42 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             self.assertEqual(result.diagnostics, ())
             self.assertEqual(result.page_count, 1)
 
+    def test_the_source_reads_no_private_file_and_runs_no_command(self) -> None:
+        """Files outside the document's folder stay out of the PDF; commands do not run."""
+        with (
+            tempfile.TemporaryDirectory() as tmp_out,
+            tempfile.TemporaryDirectory() as tmp_private,
+        ):
+            private = Path(tmp_private) / "private.txt"
+            private.write_text("PRIVATEVALUE", encoding="utf-8")
+            marker = Path(tmp_private) / "ran.txt"
+            result = PDFCompiler(output_dir=tmp_out).compile_detailed(
+                "\\documentclass{article}\n\\usepackage{verbatim}\n\\begin{document}\nShown\n"
+                f"\\verbatiminput{{{private.as_posix()}}}\n"
+                f"\\immediate\\write18{{touch {marker.as_posix()}}}\n"
+                "\\end{document}\n"
+            )
+            self.assertIn("Not reading from", result.log_output)
+            self.assertFalse(marker.exists())
+            if result.pdf_path:
+                content = Path(result.pdf_path).read_bytes()
+                self.assertNotIn(b"PRIVATEVALUE", content)
+
+    def test_a_source_that_never_ends_is_stopped(self) -> None:
+        """An endless loop gives a readable error instead of blocking the app."""
+        endless = (
+            "\\documentclass{article}\n\\begin{document}\n"
+            "\\loop\\iftrue\\repeat\n\\end{document}\n"
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp_out,
+            patch("src.utils.pdf_compiler.PDFLATEX_TIMEOUT_SECONDS", 1),
+        ):
+            result = PDFCompiler(output_dir=tmp_out).compile_detailed(endless)
+        self.assertFalse(result.success)
+        self.assertEqual(result.pdf_path, "")
+        self.assertIn("repeats forever", result.diagnostics[0].message)
+
     def test_ensure_vector_fonts_injects_lmodern_idempotently(self) -> None:
         """Verify T1 fontenc preambles automatically load lmodern unless another font is set."""
         tex_t1 = (

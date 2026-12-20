@@ -15,6 +15,7 @@ import {
 } from '../database/baselineImpact';
 import { LocaleToggleGroup, LocalizedStringInput } from '../database/LocalizedFields';
 import { StarGapsPanel } from './StarGapsPanel';
+import { SuggestedBadge } from './SuggestedBadge';
 import { errorMessage } from '../../utils/errorMessage';
 
 interface IntakeCoreCardProps {
@@ -85,6 +86,7 @@ export function IntakeCoreCard({
             <span className="cursor-text select-text rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">
               Update
             </span>
+            {draft.implied && <SuggestedBadge />}
             {positionLabel && (
               <span className="cursor-text select-text text-[11px] font-medium text-text-muted">
                 {positionLabel}

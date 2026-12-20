@@ -1167,6 +1167,47 @@ describe('MultimodalIntakeView', () => {
     expect(screen.getByLabelText(/Career Update Notes/i)).toHaveValue('Another idea.');
   });
 
+  it('answers a review request that changes nothing and marks suggested entries', async () => {
+    const suggested: IntakeCoreDraft = {
+      section: 'profileCore',
+      action: 'update',
+      item: { tagline: { en: 'Award-winning engineer' }, about: { en: 'Bio' } },
+      matched_skill_ids: [],
+      suggested_new_skills: [],
+      rationale: 'Adds your win.',
+      implied: true,
+    };
+    const draftCareerIntake = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ...draftResponse(),
+        drafts: [],
+        message: 'Your focus areas already match your profile.',
+      })
+      .mockResolvedValueOnce({
+        ...draftResponse({ implied: true }),
+        drafts: [{ ...SAMPLE_ENTRY, implied: true }, suggested],
+        message: 'I drafted a project.',
+      });
+    renderIntake({ draftCareerIntake });
+    const notes = screen.getByLabelText(/Career Update Notes/i);
+    const question = 'Analyse to see if these sections are updated.';
+    fireEvent.change(notes, { target: { value: question } });
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+
+    const reply = await screen.findByRole('status', { name: 'Assistant reply' });
+    expect(reply).toHaveTextContent('Your focus areas already match your profile.');
+    expect(screen.queryByTestId(/^intake-.*-review$/)).not.toBeInTheDocument();
+    expect(notes).toHaveValue(question);
+    fireEvent.click(within(reply).getByRole('button', { name: 'Dismiss reply' }));
+    expect(screen.queryByRole('status', { name: 'Assistant reply' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Draft Entry/i }));
+    expect(await screen.findByTestId('intake-core-review')).toHaveTextContent('Suggested');
+    expect(screen.getByTestId('intake-draft-review')).toHaveTextContent('Suggested');
+    expect(screen.getByText('I drafted a project.')).toBeInTheDocument();
+  });
+
   it('updates or deletes stored entries when the notes ask for it', async () => {
     const chess = {
       _id: 'int-1',

@@ -13,8 +13,8 @@ from src.api.profile_schemas import ProfileSectionName
 
 MAX_COMBINED_CONTEXT_CHARS = 18_000
 MAX_STAR_GAPS = 4
-# Most entries one intake request may draft.
-MAX_INTAKE_DRAFTS = 4
+# Most entries one auto-detected intake request may draft.
+MAX_INTAKE_DRAFTS = 6
 # STAR (Situation/Task, Action, Result) is required for the record sections with
 # bullets, optional for achievements, and not used for the others.
 STAR_REQUIRED_SECTIONS: frozenset[str] = frozenset(
@@ -25,6 +25,9 @@ STAR_OPTIONAL_SECTIONS: frozenset[str] = frozenset({"achievements", "profileCore
 CORE_TARGET: Literal["profileCore"] = "profileCore"
 CORE_FIELDS: tuple[str, str] = ("tagline", "about")
 type IntakeTargetName = ProfileSectionName | Literal["profileCore"]
+# What a draft may add on its own initiative, next to the sections the user chose:
+# the award a record implies, and the tagline/about that its facts improve.
+IMPLIED_TARGETS: tuple[IntakeTargetName, ...] = ("achievements", CORE_TARGET)
 # Sections the intake drafts entries for (skills come in as suggestions).
 INTAKE_SECTIONS: tuple[ProfileSectionName, ...] = (
     "projects",
@@ -45,8 +48,8 @@ _SECTION_SCHEMAS_HINT: dict[str, str] = {
         '{"tagline": {"en": "", "fr": "", "pt-br": ""}, '
         '"about": {"en": "", "fr": "", "pt-br": ""}} (the profile\'s one-line tagline, at '
         "most ~12 words, and its 2-4 sentence about/summary seed; ONLY when the input asks "
-        'to write or improve them: "action": "update", "item_id": null, and `item` holds '
-        "only the fields to change)"
+        'to write or improve them, or under rule 10: "action": "update", "item_id": null, '
+        "and `item` holds only the fields to change)"
     ),
     "projects": (
         '{"url": "", "timeline": {"startDate": "YYYY-MM", "endDate": "YYYY-MM or null"}, '
@@ -146,11 +149,14 @@ def _schema_block(target_sections: Sequence[IntakeTargetName]) -> str:
     """Which sections to draft, with their exact item schemas."""
     sections = target_sections or INTAKE_TARGETS
     names = ", ".join(sections)
-    schemas = "\n".join(f'- "{sec}": {_SECTION_SCHEMAS_HINT[sec]}' for sec in sections)
+    described = [*sections, *(sec for sec in IMPLIED_TARGETS if sec not in sections)]
+    schemas = "\n".join(f'- "{sec}": {_SECTION_SCHEMAS_HINT[sec]}' for sec in described)
     if target_sections:
         return (
             f"Target sections (FIXED): draft exactly one entry for EACH of: {names}. "
-            "It may update or delete the stored entry the input refers to instead.\n"
+            "It may update or delete the stored entry the input refers to instead. "
+            "Besides them, only the implied entries of rules 9-10 may be added; a review "
+            "(rule 11) changes only what needs changing.\n"
             f"Item schemas:\n{schemas}"
         )
     return (
@@ -207,6 +213,34 @@ def _star_rules(sections: Sequence[IntakeTargetName]) -> str:
     return "".join(rules)
 
 
+_INITIATIVE_RULES = (
+    "9. IMPLIED ACHIEVEMENTS: when a project, experience, education or volunteering record "
+    "in the input earned official recognition (prize, medal, ranking or finalist place, "
+    "scholarship, grant, honors, selective admission, employee award, patent or "
+    "publication), ALSO draft an `achievements` entry for it with \"implied\": true, even "
+    "when the input never says 'achievement'. Skip it when EXISTING ENTRIES already lists "
+    "that award, and never treat ordinary results (a faster pipeline, a good grade on one "
+    "exam) as awards.\n"
+    "10. TAGLINE & ABOUT UPKEEP: compare every added, updated or deleted fact with the "
+    "current tagline and about. ONLY when it would significantly raise their impact (a "
+    "stronger or more recent result, a new role, degree, award or focus area) or when they "
+    "mention something now removed or outdated, ALSO draft a `profileCore` update with "
+    "\"implied\": true: keep their voice, structure and length, replace the weakest point "
+    "instead of appending, and say in `rationale` what changed and why it is stronger. For "
+    "minor changes draft nothing here.\n"
+    "11. REVIEWS: when the input asks to review, check or update stored sections instead of "
+    "giving new facts (e.g. 'are these sections up to date with my whole career "
+    "profile?'), compare them with CAREER PROFILE. Draft an \"update\" for every "
+    "entry (or the tagline/about) that is outdated, incomplete or weaker than the profile "
+    "supports, and a \"create\" for a clearly missing one, using only facts already in the "
+    "profile. Draft nothing for what is already good.\n"
+    "12. ANSWER: always fill the top-level `answer` with 1-4 short sentences to the user, in "
+    "the language of the input: what you drafted, or what you checked and why nothing needs "
+    "changing. Name sections in plain words ('Focus Areas', 'Tagline & About'), never by "
+    "their JSON names. When nothing should change, return \"entries\": [].\n"
+)
+
+
 def build_intake_prompt(
     *,
     context_text: str,
@@ -217,8 +251,8 @@ def build_intake_prompt(
 ) -> str:
     """
     Build the strict JSON-output Career Intake prompt with trilingual rules.
-    `existing_entries` lists the stored entries it may update or delete
-    (`intake_changes.format_existing_entries`).
+    `existing_entries` lists the stored entries it may update or delete and
+    the career profile it reviews against (`intake_changes`).
     """
     schema_block = _schema_block(target_sections)
 
@@ -253,21 +287,24 @@ def build_intake_prompt(
         "catalog inside `suggested_new_skills`.\n"
         f"{_star_rules(target_sections or INTAKE_TARGETS)}"
         "8. To change or remove an entry that is already stored, ONLY when the input asks "
-        "for it (e.g. 'update my Acme internship\'s end date', 'delete my chess interest'), "
+        "for it or rules 10-11 apply (e.g. 'update my Acme internship\'s end date', 'delete my chess interest'), "
         'answer with "action": "update" or "delete" and that entry\'s "item_id" from '
         "EXISTING ENTRIES. For an update, `item` holds ONLY the fields to change, each "
         "complete (all three locales); for a delete, omit `item`. Every other entry is "
         '"action": "create" with "item_id": null. Never invent ids.\n'
+        f"{_INITIATIVE_RULES}"
         f"{image_note}\n"
         f"{schema_block}\n\n"
         f"EXISTING SKILLS CATALOG:\n{skills_catalog}\n\n"
         f"{existing_entries + chr(10) * 2 if existing_entries else ''}"
         "Return ONLY valid JSON with this exact top-level shape:\n"
         "{\n"
+        '  "answer": "What you drafted, or what you checked and why nothing changes.",\n'
         '  "entries": [\n'
         "    {\n"
         '      "action": "create",\n'
         '      "item_id": null,\n'
+        '      "implied": false,\n'
         '      "section": "<section_name>",\n'
         '      "item": { ... },\n'
         '      "matched_skill_ids": ["<existing_skill_id>"],\n'

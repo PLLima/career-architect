@@ -56,12 +56,17 @@ class IntakeEntryDraftModel(BaseModel):
     action: Literal["create", "update", "delete"] = "create"
     item_id: str | None = None
     item_label: str = ""
+    # Suggested by the assistant on its own: an award the notes imply, or a
+    # stronger tagline/about.
+    implied: bool = False
 
 
 class IntakeDraftResponse(BaseModel):
     """The entries drafted from one intake request, each reviewed and committed on its own."""
 
     drafts: list[IntakeEntryDraftModel]
+    # The assistant's reply; with no drafts it says why nothing needs changing.
+    message: str = ""
     provider_used: str = ""
     model_used: str = ""
     extracted_attachments_count: int = 0
@@ -133,9 +138,11 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
                     action=entry.action,
                     item_id=entry.item_id,
                     item_label=entry.item_label,
+                    implied=entry.implied,
                 )
                 for entry in draft.entries
             ],
+            message=draft.message,
             provider_used=draft.provider_used,
             model_used=draft.model_used,
             extracted_attachments_count=draft.extracted_attachments_count,

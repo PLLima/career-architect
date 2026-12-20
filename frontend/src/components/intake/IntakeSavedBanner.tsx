@@ -1,4 +1,4 @@
-import { CheckCircle2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, RefreshCw, Sparkles } from 'lucide-react';
 import type { IntakeTarget } from '../../api/profileTypes';
 import {
   type BaselineRebuildRecommendation,
@@ -6,6 +6,7 @@ import {
   mergeBaselineImpacts,
 } from '../database/baselineImpact';
 import { type DatabaseNavKey, getSectionLabel } from '../database/sectionMeta';
+import { DismissButton } from '../ui/DismissButton';
 
 /** One change saved from the Career Intake's current round of drafts. */
 export interface SavedIntakeChange {
@@ -72,8 +73,8 @@ export function IntakeSavedBanner({
       data-testid="intake-commit-banner"
       className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-xs"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <div className="cursor-text select-text space-y-1">
             {changes.length === 1 ? (
@@ -101,14 +102,11 @@ export function IntakeSavedBanner({
             )}
           </div>
         </div>
-        <button
-          type="button"
-          aria-label="Dismiss saved banner"
+        <DismissButton
+          label="Dismiss saved banner"
           onClick={onDismiss}
-          className="cursor-pointer rounded p-1 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+          className="text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+        />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {rebuild?.affectGeneralist && (

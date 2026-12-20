@@ -32,6 +32,7 @@ import { DuplicateEntryDialog } from '../database/DuplicateEntryDialog';
 import { SectionFormFields } from '../database/SectionModalForms';
 import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
 import { StarGapsPanel } from './StarGapsPanel';
+import { SuggestedBadge } from './SuggestedBadge';
 import { type DatabaseNavKey, getSectionLabel, pickLocalized } from '../database/sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
 
@@ -226,6 +227,7 @@ export function IntakeDraftCard({
                   Update
                 </span>
               )}
+              {draft.implied && <SuggestedBadge />}
               {positionLabel && (
                 <span className="cursor-text select-text text-[11px] font-medium text-text-muted">
                   {positionLabel}

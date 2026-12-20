@@ -139,6 +139,10 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Shared Browsing** | Filters, sorting and pagination were tied to Career Database sections; one generic module now serves every list | *pending* | `sectionBrowse.test.ts`, `MediaManagerView.test.tsx` |
 | **Drag-and-Drop** | Drops showed the overlay but attached nothing on Linux: the webview does not hand the files to the page. The Linux window now reports the file paths itself; Windows and macOS keep page drops | *pending* | `FileDropLayer.test.tsx`, `test_tauri_config.py` |
 | **Attachment Preview** | Images attached to the chat boxes could not be checked; clicking a thumbnail now enlarges it | *pending* | `AttachmentChips.test.tsx` |
+| **Intake Initiative** | Awards implied by a project, experience or degree were not drafted, and new or deleted facts never updated the tagline/about; both now come as **Suggested** drafts next to the chosen sections | *pending* | `test_intake_changes.py`, `MultimodalIntakeView.test.tsx` |
+| **Intake Reviews** | Asking whether sections are up to date returned nothing: the assistant saw only entry labels and an unchanged tagline was dropped silently. It now sees a digest of the whole profile and always replies | *pending* | `test_intake_changes.py`, `MultimodalIntakeView.test.tsx` |
+| **Intake Entry Limit** | Choosing more than 4 target sections drafted only the first 4 | *pending* | `test_intake_changes.py` |
+| **Saved Banner** | The dismiss X wrapped below long text; it stays at the top right corner | *pending* | `MultimodalIntakeView.test.tsx` |
 
 ---
 

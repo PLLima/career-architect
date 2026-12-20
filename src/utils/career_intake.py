@@ -27,18 +27,20 @@ from src.api.profile_schemas import (
     validate_section_item_payload,
 )
 from src.config import Config
-from src.db.entry_similarity import entry_label
+from src.db.entry_similarity import entry_label, find_similar_entries
 from src.db.professional_crud import ProfessionalRepository, ProfileItemNotFoundError
 from src.utils.intake_changes import (
+    PROFILE_CHARS,
     ChangeRequest,
     current_core_texts,
-    format_existing_entries,
+    format_stored_context,
     merge_update,
     split_change_requests,
 )
 from src.utils.intake_prompt import (
     CORE_FIELDS,
     CORE_TARGET,
+    IMPLIED_TARGETS,
     INTAKE_TARGETS,
     MAX_INTAKE_DRAFTS,
     MAX_STAR_GAPS,
@@ -56,6 +58,10 @@ from src.utils.networking_context import extract_text_from_uploaded_file
 from src.utils.pii_shield import PIIShield
 
 MAX_INTAKE_FILES = 5
+NOTHING_DRAFTED_MESSAGE = (
+    "Nothing to add or change was found in your request. If you expected a change, name the "
+    "entry and what should be different."
+)
 LOCALES: tuple[str, str, str] = ("en", "fr", "pt-br")
 
 _JSON_FENCE_RE = re.compile(
@@ -87,6 +93,8 @@ class IntakeEntryDraft:
     action: Literal["create", "update", "delete"] = "create"
     item_id: str | None = None
     item_label: str = ""
+    # Suggested on the assistant's own initiative (see `IMPLIED_TARGETS`).
+    implied: bool = False
 
 
 @dataclass(frozen=True)
@@ -97,6 +105,8 @@ class IntakeDraftResult:
     provider_used: str
     model_used: str
     extracted_attachments_count: int
+    # The assistant's reply: what it drafted, or why nothing needs changing.
+    message: str = ""
 
 
 @dataclass(frozen=True)
@@ -374,10 +384,11 @@ def _normalize_star_gaps(raw: Any) -> list[str]:
     return gaps[:MAX_STAR_GAPS]
 
 
-def _raw_entries(parsed: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+def _raw_entries(parsed: Mapping[str, Any], limit: int) -> list[Mapping[str, Any]]:
     """
     The output's answers: new entries with an `item`, and updates or deletes of
-    stored entries. A single top-level `item` (older shape) is one entry.
+    stored entries. A single top-level `item` (older shape) is one entry. None
+    at all is fine only when the output says so (a review that changes nothing).
     """
     raw = parsed.get("entries")
     if isinstance(raw, list):
@@ -391,9 +402,35 @@ def _raw_entries(parsed: Mapping[str, Any]) -> list[Mapping[str, Any]]:
         for entry in entries
         if isinstance(entry.get("item"), Mapping) or entry.get("action") == "delete"
     ]
-    if not entries:
+    if not entries and raw != [] and not _answer_text(parsed):
         raise ValueError("Intake assistant JSON is missing the 'item' object.")
-    return entries[:MAX_INTAKE_DRAFTS]
+    return entries[:limit]
+
+
+def _answer_text(parsed: Mapping[str, Any]) -> str:
+    answer = parsed.get("answer")
+    return _clean_draft_text(answer) if isinstance(answer, str) else ""
+
+
+def _is_implied(answer: Mapping[str, Any], target_sections: Sequence[IntakeTargetName]) -> bool:
+    """Whether the assistant added this answer itself, outside the chosen sections."""
+    addable = [sec for sec in IMPLIED_TARGETS if sec not in target_sections]
+    return answer.get("implied") is True and str(answer.get("section")).strip() in addable
+
+
+def _drop_stored_awards(
+    drafts: Sequence[IntakeEntryDraft], profile: Mapping[str, Any]
+) -> list[IntakeEntryDraft]:
+    """Without the implied new achievements the profile already has."""
+    awards = profile.get("achievements")
+    stored = awards if isinstance(awards, list) else []
+
+    def already_stored(draft: IntakeEntryDraft) -> bool:
+        if not draft.implied or draft.action != "create":
+            return False
+        return bool(find_similar_entries("achievements", draft.item, stored))
+
+    return [draft for draft in drafts if not already_stored(draft)]
 
 
 def _assign_sections(
@@ -544,41 +581,36 @@ def parse_and_normalize_intake_draft(
     entries, updates or deletes of the stored entries in `profile`, and a
     rewrite of its tagline and about (`profileCore`).
     """
-    parsed = _extract_json_object(raw_output)
-    stored = profile or {}
-    answers = list(enumerate(_raw_entries(parsed)))
-    is_core = [str(answer.get("section") or "").strip() == CORE_TARGET for _, answer in answers]
-    core_allowed = not target_sections or CORE_TARGET in target_sections
-    section_targets: list[ProfileSectionName] = [
-        cast(ProfileSectionName, sec) for sec in target_sections if sec != CORE_TARGET
-    ]
-    entry_answers = [pair for pair, core in zip(answers, is_core, strict=True) if not core]
-    if target_sections and not section_targets:
-        entry_answers = []
-    changes, creates = split_change_requests(entry_answers, stored, section_targets)
+    return _drafts_from(
+        _extract_json_object(raw_output),
+        existing_skills=existing_skills,
+        target_sections=target_sections,
+        profile=profile or {},
+    )
+
+
+def _drafts_from(
+    parsed: Mapping[str, Any],
+    *,
+    existing_skills: Sequence[Mapping[str, Any]],
+    target_sections: Sequence[IntakeTargetName],
+    profile: Mapping[str, Any],
+) -> list[IntakeEntryDraft]:
+    """The parsed output's drafts, in its order: the chosen sections, then what it implies."""
+    limit = max(MAX_INTAKE_DRAFTS, len(target_sections) + len(IMPLIED_TARGETS))
+    answers = list(enumerate(_raw_entries(parsed, limit)))
+    implied = {index for index, answer in answers if _is_implied(answer, target_sections)}
     valid_skill_ids = {
         str(skill.get("_id")).strip()
         for skill in existing_skills
         if skill.get("_id")
     }
-    # A target section an update or delete already covers gets no new entry.
-    open_targets: list[ProfileSectionName] = [
-        sec for sec in section_targets if sec not in {change.section for _, change in changes}
-    ]
-    assigned = (
-        _assign_sections(creates, open_targets) if open_targets or not target_sections else []
-    )
-    ordered: list[tuple[int, IntakeEntryDraft, Mapping[str, Any]]] = [
-        (index, *_change_draft(change, valid_skill_ids)) for index, change in changes
-    ]
-    if core_allowed:
-        for (index, answer), core in zip(answers, is_core, strict=True):
-            core_draft = _core_draft(answer, stored) if core else None
-            if core_draft is not None:
-                ordered.append((index, core_draft, answer))
+    asked = [pair for pair in answers if pair[0] not in implied]
+    extra = [pair for pair in answers if pair[0] in implied]
+    ordered = _resolve_answers(asked, profile, target_sections, valid_skill_ids)
     ordered.extend(
-        (index, _create_draft(section, answer, valid_skill_ids), answer)
-        for index, section, answer in assigned
+        (index, replace(draft, implied=True), answer)
+        for index, draft, answer in _resolve_answers(extra, profile, (), valid_skill_ids)
     )
     ordered.sort(key=lambda row: row[0])
 
@@ -604,7 +636,46 @@ def parse_and_normalize_intake_draft(
                 suggested_new_skills=_normalize_suggested_skills(suggestions, existing_skills),
             )
         )
-    return drafts
+    return _drop_stored_awards(drafts, profile)
+
+
+def _resolve_answers(
+    answers: Sequence[tuple[int, Mapping[str, Any]]],
+    profile: Mapping[str, Any],
+    target_sections: Sequence[IntakeTargetName],
+    valid_skill_ids: set[str],
+) -> list[tuple[int, IntakeEntryDraft, Mapping[str, Any]]]:
+    """Each answer's draft (position, draft, answer), limited to `target_sections` if given."""
+    core_answers = [
+        pair for pair in answers if str(pair[1].get("section") or "").strip() == CORE_TARGET
+    ]
+    entry_answers = [pair for pair in answers if pair not in core_answers]
+    section_targets: list[ProfileSectionName] = [
+        cast(ProfileSectionName, sec) for sec in target_sections if sec != CORE_TARGET
+    ]
+    if target_sections and not section_targets:
+        entry_answers = []
+    changes, creates = split_change_requests(entry_answers, profile, section_targets)
+    # A target section an update or delete already covers gets no new entry.
+    open_targets: list[ProfileSectionName] = [
+        sec for sec in section_targets if sec not in {change.section for _, change in changes}
+    ]
+    assigned = (
+        _assign_sections(creates, open_targets) if open_targets or not target_sections else []
+    )
+    resolved: list[tuple[int, IntakeEntryDraft, Mapping[str, Any]]] = [
+        (index, *_change_draft(change, valid_skill_ids)) for index, change in changes
+    ]
+    if not target_sections or CORE_TARGET in target_sections:
+        for index, answer in core_answers:
+            core_draft = _core_draft(answer, profile)
+            if core_draft is not None:
+                resolved.append((index, core_draft, answer))
+    resolved.extend(
+        (index, _create_draft(section, answer, valid_skill_ids), answer)
+        for index, section, answer in assigned
+    )
+    return resolved
 
 
 def _collect_multimodal_context(
@@ -699,8 +770,12 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     prompt_context = (
         shield.mask_text(combined_context) if shield is not None else combined_context
     )
-    existing_entries = format_existing_entries(
-        professional_data, target_sections or INTAKE_TARGETS, combined_context
+    existing_entries = format_stored_context(
+        professional_data,
+        target_sections,
+        INTAKE_TARGETS,
+        combined_context,
+        max_chars=PROFILE_CHARS.get(active_provider, PROFILE_CHARS["ollama"]),
     )
     prompt = build_intake_prompt(
         context_text=prompt_context,
@@ -732,14 +807,16 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     if shield is not None:
         raw_output = shield.restore_text(raw_output)
 
-    entries = parse_and_normalize_intake_draft(
-        raw_output,
+    parsed = _extract_json_object(raw_output)
+    entries = _drafts_from(
+        parsed,
         existing_skills=existing_skills,
         target_sections=target_sections,
         profile=professional_data,
     )
     return IntakeDraftResult(
         entries=entries,
+        message=_answer_text(parsed) or ("" if entries else NOTHING_DRAFTED_MESSAGE),
         provider_used=active_provider,
         model_used=model_name,
         extracted_attachments_count=attachments_count,

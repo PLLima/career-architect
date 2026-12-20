@@ -332,6 +332,8 @@ export interface IntakeEntryDraft {
   action?: 'create' | 'update' | 'delete';
   item_id?: string | null;
   item_label?: string;
+  /** Suggested by the assistant on its own, e.g. the award a project implies. */
+  implied?: boolean;
 }
 
 /** A rewrite of the profile's tagline and about/summary seed. */
@@ -345,6 +347,7 @@ export interface IntakeCoreDraft {
   star_gaps?: string[];
   item_id?: null;
   item_label?: string;
+  implied?: boolean;
 }
 
 export type IntakeDraft = IntakeEntryDraft | IntakeCoreDraft;
@@ -352,6 +355,8 @@ export type IntakeDraft = IntakeEntryDraft | IntakeCoreDraft;
 export interface IntakeDraftResponse {
   /** Usually one entry; e.g. an award-winning project drafts a project and an achievement. */
   drafts: IntakeDraft[];
+  /** The assistant's reply; with no drafts it says why nothing needs changing. */
+  message?: string;
   provider_used: string;
   model_used: string;
   extracted_attachments_count: number;

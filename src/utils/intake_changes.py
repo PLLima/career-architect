@@ -14,13 +14,28 @@ from typing import Any, Literal, cast
 
 from src.api.profile_schemas import EMBEDDED_SECTION_NAMES, ProfileSectionName
 from src.db.entry_similarity import entry_label, fold_text, identity_texts
-from src.utils.intake_prompt import CORE_FIELDS, CORE_TARGET
+from src.utils.intake_prompt import CORE_FIELDS, CORE_TARGET, IMPLIED_TARGETS
 
 # Most stored entries listed per section, and how much of the entries the
 # input mentions is shown in full.
 MAX_LISTED_ENTRIES = 40
 MAX_REFERENCED_ENTRIES = 3
 MAX_REFERENCED_CHARS = 6_000
+# How much of the career profile and of the chosen sections is shown: enough for
+# the cloud model to review everything, and what fits the local context window.
+PROFILE_CHARS = {"gemini": 16_000, "ollama": 4_000}
+_MAX_FACT_CHARS = 320
+# The digest's sections, most telling first, and the text that sums up an entry.
+_PROFILE_SUMMARY_FIELDS: dict[str, tuple[str, ...]] = {
+    "experiences": ("briefDescription",),
+    "education": ("briefDescription", "highlights"),
+    "achievements": ("issuer",),
+    "projects": ("briefDescription",),
+    "volunteering": ("briefDescription",),
+    "focusAreas": ("description",),
+    "languages": ("level",),
+    "interests": ("description",),
+}
 # Shorter identity values ("Go", "C") are too common to count as a mention.
 _MIN_MENTION_CHARS = 3
 
@@ -67,6 +82,91 @@ def current_core_texts(profile: Mapping[str, Any]) -> dict[str, dict[str, str]]:
             else {}
         )
     return texts
+
+
+def _english(value: Any) -> Any:
+    """A stored value with its localized texts reduced to English (or the first one)."""
+    if isinstance(value, Mapping):
+        if value and set(value) <= {"en", "fr", "pt-br"}:
+            return value.get("en") or next((v for v in value.values() if v), "")
+        return {key: _english(child) for key, child in value.items() if key != "metadata"}
+    return value
+
+
+def _fact(value: Any) -> str:
+    text = _english(value)
+    joined = "; ".join(str(part) for part in text) if isinstance(text, list) else str(text or "")
+    return " ".join(joined.split())[:_MAX_FACT_CHARS]
+
+
+def _period(entry: Mapping[str, Any]) -> str:
+    timeline = entry.get("timeline")
+    if isinstance(timeline, Mapping):
+        return f"{timeline.get('startDate') or '?'} to {timeline.get('endDate') or 'present'}"
+    issued = entry.get("dateIssued")
+    return ", ".join(str(date) for date in issued) if isinstance(issued, list) else ""
+
+
+def _by_recency(entry: Mapping[str, Any]) -> str:
+    timeline = entry.get("timeline")
+    if isinstance(timeline, Mapping):
+        return str(timeline.get("endDate") or "9999") + str(timeline.get("startDate") or "")
+    return _period(entry)
+
+
+def format_career_profile(profile: Mapping[str, Any], max_chars: int) -> str:
+    """
+    One line per stored entry (label, dates, English summary), newest first in
+    each section, within `max_chars`: what a review, and the tagline and
+    about, are measured against.
+    """
+    lines = ["CAREER PROFILE (every stored record, summarized):"]
+    budget = max_chars
+    for section, fields in _PROFILE_SUMMARY_FIELDS.items():
+        entries = sorted(stored_entries(profile, section), key=_by_recency, reverse=True)
+        for entry in entries:
+            facts = [_period(entry), *(_fact(entry.get(field)) for field in fields)]
+            summary = " | ".join(fact for fact in facts if fact)
+            line = f"- {section}: {entry_label(section, entry)} | {summary}"
+            if len(line) > budget:
+                continue
+            lines.append(line)
+            budget -= len(line)
+    return "\n".join(lines) if len(lines) > 1 else ""
+
+
+def _format_chosen_sections(
+    profile: Mapping[str, Any], sections: Sequence[str], max_chars: int
+) -> list[str]:
+    """The English content of the sections the user chose, as far as it fits."""
+    lines: list[str] = []
+    budget = max_chars
+    for section in sections:
+        for entry in stored_entries(profile, section):
+            content = {"section": section, "_id": str(entry["_id"])}
+            content.update({k: v for k, v in _english(entry).items() if k != "_id"})
+            dumped = json.dumps(content, ensure_ascii=False, separators=(",", ":"))
+            if len(dumped) <= budget:
+                lines.append(dumped)
+                budget -= len(dumped)
+    return ["CONTENT OF THE CHOSEN SECTIONS (English only):", *lines] if lines else []
+
+
+def format_stored_context(
+    profile: Mapping[str, Any],
+    target_sections: Sequence[str],
+    all_sections: Sequence[str],
+    context_text: str,
+    *,
+    max_chars: int,
+) -> str:
+    """Everything the assistant is told about the stored profile."""
+    sections = list(target_sections or all_sections)
+    sections.extend(sec for sec in IMPLIED_TARGETS if sec not in sections)
+    blocks = [format_existing_entries(profile, sections, context_text)]
+    blocks.extend(_format_chosen_sections(profile, target_sections, max_chars // 2))
+    blocks.append(format_career_profile(profile, max_chars))
+    return "\n".join(block for block in blocks if block)
 
 
 def format_existing_entries(

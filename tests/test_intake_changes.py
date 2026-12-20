@@ -13,12 +13,15 @@ from unittest.mock import patch
 from bson import ObjectId
 
 from src.utils.career_intake import (
+    NOTHING_DRAFTED_MESSAGE,
     draft_career_intake,
     parse_and_normalize_intake_draft,
 )
 from src.utils.intake_changes import (
     MAX_REFERENCED_ENTRIES,
+    format_career_profile,
     format_existing_entries,
+    format_stored_context,
     merge_update,
     split_change_requests,
 )
@@ -290,6 +293,163 @@ class TestTaglineAndAbout(unittest.TestCase):
             raw, existing_skills=[], target_sections=["interests"], profile=_profile()
         )
         self.assertEqual([(d.section, d.action) for d in no_core], [("interests", "delete")])
+
+
+class TestStoredContext(unittest.TestCase):
+    """The career profile a review, and the tagline and about, are measured against."""
+
+    def test_profile_digest_is_english_newest_first_and_bounded(self) -> None:
+        """One line per entry with its dates and summary, dropping what does not fit."""
+        profile = _profile()
+        profile["experiences"].append(
+            {
+                **_acme(),
+                "_id": "old-job",
+                "title": {"en": "Tutor"},
+                "timeline": {"startDate": "2020-01", "endDate": "2021-01"},
+            }
+        )
+        profile["achievements"] = [
+            {
+                "_id": "award",
+                "awardOrRole": {"en": "1st place"},
+                "event": {"en": "Game Jam"},
+                "issuer": {"en": "CStudio"},
+                "dateIssued": ["2026-03"],
+            }
+        ]
+        profile["education"] = [
+            {
+                "_id": "deg",
+                "degree": {"fr": "Master"},
+                "institution": {"en": "ECP"},
+                "highlights": {"en": ["Ranked 2nd", "Scholar"]},
+                "briefDescription": None,
+            }
+        ]
+        digest = format_career_profile(profile, 10_000)
+        self.assertIn(
+            "- experiences: Data Intern · Acme Corp | 2025-01 to present | Built *ETL* pipelines.",
+            digest,
+        )
+        self.assertNotIn("Pipelines *ETL*", digest)
+        self.assertLess(digest.index("Data Intern"), digest.index("Tutor"))
+        self.assertIn("- achievements: 1st place · Game Jam | 2026-03 | CStudio", digest)
+        self.assertIn("- education: Master · ECP | Ranked 2nd; Scholar", digest)
+        short = format_career_profile(profile, 100)
+        self.assertEqual(len(short.splitlines()), 2)
+        self.assertEqual(format_career_profile({}, 100), "")
+
+    def test_chosen_sections_show_their_content_and_the_core_texts(self) -> None:
+        """A review of chosen sections sees their entries without naming them."""
+        text = format_stored_context(
+            _profile(), ["interests"], ["interests", "projects"], "Is this up to date?",
+            max_chars=4_000,
+        )
+        self.assertIn("CONTENT OF THE CHOSEN SECTIONS (English only):", text)
+        self.assertIn(
+            f'{{"section":"interests","_id":"{CHESS_ID}","title":"Chess","description":"Blitz"}}',
+            text,
+        )
+        self.assertIn("achievements:", text)
+        self.assertIn("profileCore (current tagline and about):", text)
+        self.assertIn("CAREER PROFILE", text)
+        automatic = format_stored_context(
+            _profile(), [], ["projects"], "New facts", max_chars=4_000
+        )
+        self.assertNotIn("CHOSEN SECTIONS", automatic)
+
+
+class TestAssistantInitiative(unittest.TestCase):
+    """Implied awards, tagline/about upkeep, and answers to review requests."""
+
+    def test_implied_entries_are_kept_next_to_the_chosen_sections(self) -> None:
+        """An award and a better about join the project; other strays do not."""
+        profile = _profile()
+        profile["achievements"] = [
+            {"_id": "a1", "awardOrRole": {"en": "Finalist"}, "event": {"en": "Airbus Hackathon"}}
+        ]
+        raw = json.dumps(
+            {
+                "entries": [
+                    {"section": "projects", "item": {"name": {"en": "Anubis"}}},
+                    {
+                        "section": "achievements",
+                        "implied": True,
+                        "item": {"awardOrRole": {"en": "1st"}, "event": {"en": "Game Jam"}},
+                    },
+                    {
+                        "section": "achievements",
+                        "implied": True,
+                        "item": {
+                            "awardOrRole": {"en": "Finalist"},
+                            "event": {"en": "Airbus hackathon"},
+                        },
+                    },
+                    {
+                        "section": "profileCore",
+                        "implied": True,
+                        "item": {"about": {"en": "Award-winning engineer."}},
+                    },
+                    {"section": "interests", "implied": True, "item": {"title": {"en": "Go"}}},
+                ]
+            }
+        )
+        drafts = parse_and_normalize_intake_draft(
+            raw, existing_skills=[], target_sections=["projects"], profile=profile
+        )
+        # The award the profile already has is not suggested again.
+        self.assertEqual(
+            [(d.section, d.implied) for d in drafts],
+            [("projects", False), ("achievements", True), ("profileCore", True)],
+        )
+        automatic = parse_and_normalize_intake_draft(raw, existing_skills=[], profile=profile)
+        self.assertEqual(
+            [(d.section, d.implied) for d in automatic],
+            [
+                ("projects", False),
+                ("achievements", True),
+                ("profileCore", True),
+                ("interests", False),
+            ],
+        )
+
+    def test_every_chosen_section_fits_next_to_the_implied_ones(self) -> None:
+        """Choosing all sections is not cut short by the auto-detect limit."""
+        sections: list[Any] = [
+            "projects", "experiences", "education", "volunteering",
+            "languages", "interests", "focusAreas",
+        ]
+        raw = json.dumps({"entries": [{"section": sec, "item": {}} for sec in sections]})
+        drafts = parse_and_normalize_intake_draft(
+            raw, existing_skills=[], target_sections=sections
+        )
+        self.assertEqual([d.section for d in drafts], sections)
+
+    def _draft(self, answer: dict[str, Any]) -> tuple[Any, str]:
+        agent = StubAgent(json.dumps(answer))
+        result = draft_career_intake(
+            notes="Are these sections up to date with my whole career profile?",
+            professional_data=_profile(),
+            target_sections=["profileCore", "interests"],
+            provider="gemini",
+            agent=agent,
+        )
+        return result, agent.calls[0]["prompt"]
+
+    def test_a_review_without_changes_still_answers(self) -> None:
+        """The assistant's reply, or a plain explanation, replaces an empty result."""
+        answered, prompt = self._draft({"answer": "Both are `current`.", "entries": []})
+        self.assertEqual((answered.entries, answered.message), ([], "Both are current."))
+        self.assertIn("- experiences: Data Intern · Acme Corp", prompt)
+        for rule in ("IMPLIED ACHIEVEMENTS", "TAGLINE & ABOUT UPKEEP", "REVIEWS", "ANSWER"):
+            self.assertIn(rule, prompt)
+        silent, _ = self._draft({"entries": []})
+        self.assertEqual(silent.message, NOTHING_DRAFTED_MESSAGE)
+        changed, _ = self._draft(
+            {"entries": [{"section": "interests", "item": {"title": {"en": "Go"}}}]}
+        )
+        self.assertEqual((len(changed.entries), changed.message), (1, ""))
 
 
 class TestIntakeChangesApi(unittest.TestCase):

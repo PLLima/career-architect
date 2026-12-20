@@ -1,4 +1,12 @@
-import { Database, FolderGit2, Loader2, MessageSquarePlus, Paperclip, Send } from 'lucide-react';
+import {
+  Database,
+  FolderGit2,
+  Loader2,
+  MessageSquarePlus,
+  MessageSquareText,
+  Paperclip,
+  Send,
+} from 'lucide-react';
 import { type ClipboardEvent, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
@@ -39,6 +47,7 @@ import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { IntakeSavedBanner, type SavedIntakeChange } from './IntakeSavedBanner';
 import { errorMessage as describeError } from '../../utils/errorMessage';
+import { DismissButton } from '../ui/DismissButton';
 import { togglePillClass } from '../ui/togglePill';
 
 const INTAKE_SECTIONS: ReadonlyArray<{
@@ -113,6 +122,9 @@ export function MultimodalIntakeView({
   // What was saved from the current round of drafts.
   const [savedChanges, setSavedChanges] = useState<SavedIntakeChange[]>([]);
   const savedInRoundRef = useRef(false);
+
+  // The assistant's reply to the last request.
+  const [assistantReply, setAssistantReply] = useState('');
 
   const setDraftRound = (next: DraftRound | null) => {
     draftRoundRef.current = next;
@@ -201,6 +213,7 @@ export function MultimodalIntakeView({
     setDrafting(true);
     setErrorMessage(null);
     setSavedChanges([]);
+    setAssistantReply('');
     const sendingIds = toSend.map((item) => item.id);
     // Files are only read now, when the draft is requested.
     attachmentList.patch(sendingIds, { phase: 'processing', error: undefined });
@@ -248,12 +261,17 @@ export function MultimodalIntakeView({
       attachmentList.patch(sendingIds, { phase: 'processed', detail: 'Read for the draft' });
       roundIdRef.current += 1;
       savedInRoundRef.current = false;
-      setDraftRound({
-        id: roundIdRef.current,
-        providerUsed: response.provider_used,
-        modelUsed: response.model_used,
-        drafts: response.drafts.map((draft, index) => ({ key: index, draft })),
-      });
+      setAssistantReply(response.message ?? '');
+      setDraftRound(
+        response.drafts.length === 0
+          ? null
+          : {
+              id: roundIdRef.current,
+              providerUsed: response.provider_used,
+              modelUsed: response.model_used,
+              drafts: response.drafts.map((draft, index) => ({ key: index, draft })),
+            },
+      );
       setFailedGeminiTier(null);
     } catch (err) {
       attachmentList.patch(sendingIds, { phase: 'attached' });
@@ -372,7 +390,8 @@ export function MultimodalIntakeView({
               </h2>
               <p className="mt-1 cursor-text select-text text-xs text-text-muted">
                 Describe a new internship, project, award, or course — paste
-                screenshots or drop certificates and documents. Personal details
+                screenshots or drop certificates and documents — or ask whether a
+                section is up to date. Personal details
                 are masked before anything reaches the cloud, and Local Mode
                 keeps everything on this computer.
               </p>
@@ -553,6 +572,20 @@ export function MultimodalIntakeView({
               onAttach={(files) => reportAttachErrors(attachmentList.addFiles(files))}
               onClose={() => setGithubOpen(false)}
             />
+          )}
+
+          {assistantReply && (
+            <section
+              role="status"
+              aria-label="Assistant reply"
+              className="flex items-start gap-2.5 rounded-xl border border-border-subtle bg-surface-panel p-4"
+            >
+              <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <p className="min-w-0 flex-1 cursor-text select-text whitespace-pre-line text-xs leading-relaxed text-text-primary">
+                {assistantReply}
+              </p>
+              <DismissButton label="Dismiss reply" onClick={() => setAssistantReply('')} />
+            </section>
           )}
 
           {draftRound && (

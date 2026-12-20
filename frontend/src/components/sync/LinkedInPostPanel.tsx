@@ -25,7 +25,6 @@ import {
 import { LINKEDIN_LIMITS } from '../../utils/linkedinStyle';
 import { modelChoiceFields, type ModelChoice } from '../../utils/modelChoice';
 import { richToPlain } from '../../utils/profileExport';
-import { richToBoldLetters } from '../../utils/unicodeBold';
 import { RichTextEditor } from '../database/RichTextEditor';
 import { getSectionLabel } from '../database/sectionMeta';
 import { SelectMenu } from '../ui/SelectMenu';
@@ -102,7 +101,6 @@ function PostEditor({
   source,
 }: LinkedInPostPanelProps & { source: PostSource }) {
   const [posts, setPosts] = useState<SavedPosts>(loadSavedPosts);
-  const [boldLetters, setBoldLetters] = useState(false);
   const { copiedKey, failedKey, copy } = useCopyFeedback();
   const { busyKey, error, run, stop } = useModelRequest('The post could not be written.');
   const key = sourceKey(source);
@@ -150,10 +148,8 @@ function PostEditor({
     }
   };
 
-  const copyPost = () =>
-    boldLetters
-      ? copy('post', richToBoldLetters(post))
-      : copy('post', richToPlain(post), careerRichTextToHtml(post));
+  // LinkedIn keeps the bold and italics of the formatted copy.
+  const copyPost = () => copy('post', richToPlain(post), careerRichTextToHtml(post));
 
   return (
     <>
@@ -269,18 +265,6 @@ function PostEditor({
           </button>
         </span>
       </div>
-      <label className="flex items-start gap-2 text-[11px] text-text-secondary">
-        <input
-          type="checkbox"
-          checked={boldLetters}
-          onChange={(event) => setBoldLetters(event.target.checked)}
-          className="mt-0.5 accent-accent"
-        />
-        <span>
-          Copy bold text as special letters. Use it only if LinkedIn drops the bold when you paste:
-          screen readers and search do not read these letters well.
-        </span>
-      </label>
       <MediaIdeas ideas={postMedia(links)} title="What to attach" />
     </>
   );

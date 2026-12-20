@@ -355,9 +355,8 @@ describe('LinkedInExportView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy post' }));
     expect(await screen.findByText('Copied')).toBeInTheDocument();
     expect(writeText).toHaveBeenLastCalledWith('My own words');
-    fireEvent.click(screen.getByRole('checkbox', { name: /special letters/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Copy post' }));
-    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('My 𝗼𝘄𝗻 words'));
+    // The formatted copy keeps the bold that LinkedIn pastes; no special-letter variant.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard my edits' }));
     expect(postText()).toHaveTextContent('Novo cargo: Engineer em Acme');

@@ -158,6 +158,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Event Page Redirects** | When reading an event or company page, redirects were followed first and checked after, so a public page could make the app request a service of this computer or network. Each hop is now checked before it is followed, only public addresses are allowed, long pages are cut while downloading, and the request no longer names the owner's website. | *pending* | `test_networking_context.py` |
 | **Credentials in Errors** | An error from a service could repeat a connection string or key on screen and in the log of failed requests. Every configured credential is now blanked out of the error text. | *pending* | `test_http_errors.py` |
 | **Desktop Window Policy** | The desktop window's content policy now also forbids plug-ins, a changed base address, form submissions and embedding, and an attachment link named like a document can no longer read a file of another kind. | *pending* | `test_tauri_config.py`, `lib.rs` tests |
+| **Privacy Guard** | Nothing stopped a key, a connection string or the settings file from being committed to this public repository. A test now scans every tracked file for them, in CI too. | *pending* | `test_repository_privacy.py` |
 
 ---
 

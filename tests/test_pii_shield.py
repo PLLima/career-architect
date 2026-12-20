@@ -20,17 +20,17 @@ class TestPIIShield(unittest.TestCase):
 
     def setUp(self) -> None:
         self.sample_professional: dict[str, Any] = {
-            "fullName": "Pedro Lubaszewski Lima",
+            "fullName": "Ada King Lovelace",
             "location": {"en": "Paris Area, France"},
             "contact": {
                 "phone": "+33 6 12 34 56 78",
-                "email": "contact@pllima.com",
+                "email": "contact@ada.example",
                 "address": "12 Rue de la Paix, Paris",
                 "website": "https://pllima.com",
                 "github": "https://github.com/PLLima",
             },
             "summary": {
-                "en": "Reach me at +33 6 12 34 56 78 or contact@pllima.com.",
+                "en": "Reach me at +33 6 12 34 56 78 or contact@ada.example.",
             },
         }
 
@@ -64,7 +64,7 @@ class TestPIIShield(unittest.TestCase):
         self.assertEqual(masked["contact"]["github"], "https://github.com/PLLima")
         # Duplicate occurrences elsewhere in the payload are also masked.
         self.assertNotIn("+33 6 12 34 56 78", masked["summary"]["en"])
-        self.assertNotIn("contact@pllima.com", masked["summary"]["en"])
+        self.assertNotIn("contact@ada.example", masked["summary"]["en"])
         self.assertIn(PHONE_PLACEHOLDER, masked["summary"]["en"])
         self.assertIn(EMAIL_PLACEHOLDER, masked["summary"]["en"])
 
@@ -72,12 +72,12 @@ class TestPIIShield(unittest.TestCase):
         """Verify mailto and compacted tel: href links round-trip identically."""
         shield = PIIShield.from_professional_data(self.sample_professional)
         latex = (
-            r"\href{mailto:contact@pllima.com}{contact@pllima.com} $|$ "
+            r"\href{mailto:contact@ada.example}{contact@ada.example} $|$ "
             r"\href{tel:+33612345678}{+33 6 12 34 56 78}"
         )
 
         masked = shield.mask_text(latex)
-        self.assertNotIn("contact@pllima.com", masked)
+        self.assertNotIn("contact@ada.example", masked)
         self.assertNotIn("+33612345678", masked)
         self.assertNotIn("+33 6 12 34 56 78", masked)
         self.assertIn(EMAIL_PLACEHOLDER, masked)
@@ -103,7 +103,7 @@ class TestPIIShield(unittest.TestCase):
         self.assertEqual(masked["contact"]["email"], EMAIL_PLACEHOLDER)
         self.assertEqual(
             shield.restore_text(f"\\href{{mailto:{EMAIL_PLACEHOLDER}}}{{email}}"),
-            r"\href{mailto:contact@pllima.com}{email}",
+            r"\href{mailto:contact@ada.example}{email}",
         )
 
     def test_empty_or_missing_contact_produces_noop_shield(self) -> None:
@@ -124,15 +124,15 @@ class TestPIIShield(unittest.TestCase):
             extra_secrets={"CUSTOMTOKEN": "SECRET-123"},
         )
         masked = shield.mask_text(
-            "Phone +33 6 12 34 56 78, Email contact@pllima.com, Code SECRET-123"
+            "Phone +33 6 12 34 56 78, Email contact@ada.example, Code SECRET-123"
         )
         self.assertIn(PHONE_PLACEHOLDER, masked)
-        self.assertIn("contact@pllima.com", masked)
+        self.assertIn("contact@ada.example", masked)
         self.assertIn("CUSTOMTOKEN", masked)
         self.assertNotIn("SECRET-123", masked)
         self.assertEqual(
             shield.restore_text(masked),
-            "Phone +33 6 12 34 56 78, Email contact@pllima.com, Code SECRET-123",
+            "Phone +33 6 12 34 56 78, Email contact@ada.example, Code SECRET-123",
         )
 
         # Verify mask_data handles nested lists and scalar primitives without mutating input

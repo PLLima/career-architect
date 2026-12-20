@@ -61,8 +61,8 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
         self.mock_db = MagicMock()
         self.mock_db.get_professional_data.return_value = {
             "_id": "prof-junior",
-            "name": "Pedro Lima",
-            "contact": {"email": "contact@pllima.com", "phone": "+33 6 00 00 00 00"},
+            "name": "Ada Lovelace",
+            "contact": {"email": "contact@ada.example", "phone": "+33 6 00 00 00 00"},
             "experiences": [
                 {
                     "title": {"en": "Electronics Maintenance Intern"},

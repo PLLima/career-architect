@@ -38,7 +38,7 @@ from tests.shared_fixtures import LocalClient
 _SAMPLE_ONE_PAGE_TEX = (
     "\\documentclass{article}\n"
     "\\begin{document}\n"
-    "Pedro Lima -- Software Engineer.\n"
+    "Ada Lovelace -- Software Engineer.\n"
     "\\end{document}\n"
 )
 
@@ -79,13 +79,13 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.mock_db = MagicMock()
         self.mock_db.get_professional_data.return_value = {
             "_id": "prof-1",
-            "name": "Pedro Lima",
+            "name": "Ada Lovelace",
             "location": {
                 "en": "Paris Area, France",
                 "fr": "Région parisienne, France",
             },
             "contact": {
-                "email": "contact@pllima.com",
+                "email": "contact@ada.example",
                 "phone": "+33 6 00 00 00 00",
             },
         }
@@ -664,12 +664,12 @@ class TestDocumentStudioAPI(unittest.TestCase):
         ]
         self.assertIn(PHONE_PLACEHOLDER, coder_input)
         self.assertNotIn("+33 6 00 00 00 00", coder_input)
-        self.assertNotIn("contact@pllima.com", coder_input)
+        self.assertNotIn("contact@ada.example", coder_input)
 
         # Streamed blueprint and compiled LaTeX restore original PII locally.
         events = dict(_parse_sse_events(stream_resp.text))
         self.assertIn("+33 6 00 00 00 00", events["blueprint"]["blueprint"])
-        self.assertIn("contact@pllima.com", events["blueprint"]["blueprint"])
+        self.assertIn("contact@ada.example", events["blueprint"]["blueprint"])
         self.assertNotIn(PHONE_PLACEHOLDER, events["blueprint"]["blueprint"])
         self.assertIn("+33 6 00 00 00 00", events["latex"]["latex_code"])
         self.assertNotIn(PHONE_PLACEHOLDER, events["latex"]["latex_code"])
@@ -681,9 +681,9 @@ class TestDocumentStudioAPI(unittest.TestCase):
             json={
                 "latex_code": (
                     "\\documentclass{article}\\begin{document}"
-                    "+33 6 00 00 00 00 contact@pllima.com\\end{document}"
+                    "+33 6 00 00 00 00 contact@ada.example\\end{document}"
                 ),
-                "error_feedback": "Check contact@pllima.com line",
+                "error_feedback": "Check contact@ada.example line",
                 "provider": "gemini",
                 "compile_pdf": True,
             },
@@ -776,11 +776,11 @@ class TestDocumentStudioAPI(unittest.TestCase):
         """Verify Stage 2 Coder always receives verified contact/header metadata."""
         self.mock_db.get_professional_data.return_value = {
             "_id": "prof-1",
-            "name": "Pedro Lubaszewski Lima",
+            "name": "Ada King Lovelace",
             "location": {"en": "Paris Area, France", "fr": "Région parisienne, France"},
             "contact": {
                 "phone": "+33 6 00 00 00 00",
-                "email": "contact@pllima.com",
+                "email": "contact@ada.example",
                 "linkedin": "linkedin.com/in/pedro-lubaszewski",
                 "github": "github.com/PLLima",
                 "website": "pllima.com",
@@ -799,7 +799,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         coder_payload = self.mock_coder.generate_latex.call_args.kwargs["filtered_content"]
-        self.assertIn(r"\href{mailto:contact@pllima.com}{contact@pllima.com}", coder_payload)
+        self.assertIn(r"\href{mailto:contact@ada.example}{contact@ada.example}", coder_payload)
         self.assertIn("https://linkedin.com/in/pedro-lubaszewski", coder_payload)
         self.assertIn("https://github.com/PLLima", coder_payload)
         self.assertIn("https://pllima.com", coder_payload)
@@ -808,10 +808,10 @@ class TestDocumentStudioAPI(unittest.TestCase):
         # Public generalist header omits phone completely
         public_header = format_verified_header_block(
             {
-                "name": "Pedro Lubaszewski Lima",
+                "name": "Ada King Lovelace",
                 "location": {"fr": "Région parisienne, France"},
                 "contact": {
-                    "email": "contact@pllima.com",
+                    "email": "contact@ada.example",
                     "github": "github.com/PLLima",
                 },
             },
@@ -983,7 +983,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
         payload = resp.json()
         self.assertTrue(payload["compile_result"]["success"])
         self.assertIn(r"\documentclass[10pt, letterpaper]{article}", payload["latex_code"])
-        self.assertIn(r"\textbf{Pedro Lima}", payload["latex_code"])
+        self.assertIn(r"\textbf{Ada Lovelace}", payload["latex_code"])
         self.assertTrue(
             self.mock_coder.generate_latex.call_args.kwargs.get("use_local_scaffold")
         )

@@ -84,7 +84,7 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             "\\pdfinfoomitdate=1\n"
             "\\pdfsuppressptexinfo=-1\n"
             "\\ifdefined\\pdftrailerid\\pdftrailerid{}\\fi\n"
-            "\\hypersetup{pdftitle={CV}, pdfauthor={Pedro}, "
+            "\\hypersetup{pdftitle={CV}, pdfauthor={Ada}, "
             "pdfcreator={}, pdfproducer={}}\n"
             "\\begin{document}\n"
             "Body\n"

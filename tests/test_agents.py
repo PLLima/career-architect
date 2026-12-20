@@ -328,7 +328,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         agent = ReasonerAgent(model_name="qwen3.5:4b", think=True, provider="ollama")
         output = agent.analyze_and_filter(
             job_description="Embedded Linux Engineer",
-            professional_data={"name": "Pedro"},
+            professional_data={"name": "Ada"},
             strategy="targeted_resume",
             document_type="resume",
             target_language="fr",
@@ -434,7 +434,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         mock_db = MagicMock()
         mock_db.get_professional_data.return_value = {
             "_id": "prof-1",
-            "name": "Pedro",
+            "name": "Ada",
             "location": {"en": "Paris Area, France", "fr": "Région parisienne, France"},
         }
         mock_db.save_resume.return_value = "resume-1"
@@ -527,10 +527,10 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         mock_db = MagicMock()
         mock_db.get_professional_data.return_value = {
             "_id": "prof-1",
-            "name": "Pedro",
+            "name": "Ada",
             "contact": {
                 "phone": "+33 6 12 34 56 78",
-                "email": "contact@pllima.com",
+                "email": "contact@ada.example",
             },
         }
         mock_db.save_resume.return_value = "resume-gemini-1"
@@ -578,7 +578,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
 
         compiled_tex = mock_compiler.compile_detailed.call_args.args[0]
         self.assertIn("+33 6 12 34 56 78", compiled_tex)
-        self.assertIn("contact@pllima.com", compiled_tex)
+        self.assertIn("contact@ada.example", compiled_tex)
         self.assertNotIn(PHONE_PLACEHOLDER, compiled_tex)
 
         saved_doc = mock_db.save_resume.call_args.args[0]

@@ -10,7 +10,7 @@ describe('pdfLinks', () => {
   it('allows https, http, mailto, and tel URLs while rejecting unsafe schemes', () => {
     expect(isSafePdfLinkUrl('https://github.com/PLLima')).toBe(true);
     expect(isSafePdfLinkUrl('http://127.0.0.1:8000/api/artifacts/1/pdf')).toBe(true);
-    expect(isSafePdfLinkUrl('mailto:contact@pllima.com')).toBe(true);
+    expect(isSafePdfLinkUrl('mailto:contact@ada.example')).toBe(true);
     expect(isSafePdfLinkUrl('tel:+33102030405')).toBe(true);
 
     expect(isSafePdfLinkUrl('javascript:alert(1)')).toBe(false);
@@ -36,7 +36,7 @@ describe('pdfLinks', () => {
       [
         {
           subtype: 'Link',
-          url: 'mailto:contact@pllima.com',
+          url: 'mailto:contact@ada.example',
           rect: [200, 740, 340, 756],
         },
         {
@@ -60,7 +60,7 @@ describe('pdfLinks', () => {
 
     expect(links).toEqual([
       {
-        href: 'mailto:contact@pllima.com',
+        href: 'mailto:contact@ada.example',
         left: 200,
         top: 44,
         width: 140,

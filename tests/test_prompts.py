@@ -482,7 +482,7 @@ class TestPromptGenerators(unittest.TestCase):
         """
         prompt = get_reasoner_prompt(
             job_description="Quantitative Research Risk Analyst at JPMorganChase",
-            professional_data={"name": "Pedro Lima"},
+            professional_data={"name": "Ada Lovelace"},
             strategy="targeted_resume",
             document_type="cover_letter",
             target_language="en",
@@ -525,7 +525,7 @@ class TestPromptGenerators(unittest.TestCase):
 
         reasoner_resume = get_reasoner_prompt(
             job_description="Quant Analyst",
-            professional_data={"name": "Pedro"},
+            professional_data={"name": "Ada"},
             strategy="targeted_resume",
         )
         self.assertIn("NEVER condense, truncate, or strip `**bold**` markers", reasoner_resume)
@@ -588,7 +588,7 @@ class TestPromptGenerators(unittest.TestCase):
 
         reasoner = get_reasoner_prompt(
             job_description="Generalist",
-            professional_data={"name": "Pedro"},
+            professional_data={"name": "Ada"},
             strategy="master_cv",
             target_language="fr",
         )
@@ -601,7 +601,7 @@ class TestPromptGenerators(unittest.TestCase):
         """Verify Reasoner and Coder prompts instruct silent typo normalization."""
         resume_reasoner = get_reasoner_prompt(
             job_description="Role\n\n[Candidate Clarifications]\n- Duration: 5-6 monghts",
-            professional_data={"name": "Pedro"},
+            professional_data={"name": "Ada"},
             strategy="targeted_resume",
             document_type="resume",
             target_language="en",
@@ -611,7 +611,7 @@ class TestPromptGenerators(unittest.TestCase):
 
         cl_reasoner = get_reasoner_prompt(
             job_description="Role",
-            professional_data={"name": "Pedro"},
+            professional_data={"name": "Ada"},
             strategy="targeted_resume",
             document_type="cover_letter",
             target_language="fr",

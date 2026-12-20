@@ -16,7 +16,7 @@ import { FileDropLayer } from '../ui/FileDropLayer';
 
 const BASE_PROFILE: ProfessionalProfile = {
   _id: 'prof-1',
-  name: 'Pedro Lima',
+  name: 'Ada Lovelace',
   contact: {
     email: 'pedro@example.com',
     phone: '+33 6 00 00 00 00',

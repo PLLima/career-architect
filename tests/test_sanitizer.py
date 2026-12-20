@@ -28,9 +28,9 @@ class TestDataSanitizer(unittest.TestCase):
     def setUp(self):
         self.sample_data = {
             "_id": "prof-123",
-            "name": "Pedro Lima",
+            "name": "Ada Lovelace",
             "contact": {
-                "email": "contact@pllima.com",
+                "email": "contact@ada.example",
                 "phone": "+33 6 00 00 00 00",
                 "website": "https://pllima.com",
                 "linkedin": "https://linkedin.com/in/pllima",
@@ -85,7 +85,7 @@ class TestDataSanitizer(unittest.TestCase):
 
         # Phone must be removed; public channels preserved
         self.assertNotIn("phone", sanitized["contact"])
-        self.assertEqual(sanitized["contact"]["email"], "contact@pllima.com")
+        self.assertEqual(sanitized["contact"]["email"], "contact@ada.example")
         self.assertEqual(sanitized["contact"]["website"], "https://pllima.com")
         self.assertEqual(
             sanitized["contact"]["linkedin"], "https://linkedin.com/in/pllima"
@@ -165,7 +165,7 @@ class TestDataSanitizer(unittest.TestCase):
             payload, "generalist_online_resume", target_language="fr"
         )
         self.assertNotIn("phone", pruned_fr["contact"])
-        self.assertEqual(pruned_fr["contact"]["email"], "contact@pllima.com")
+        self.assertEqual(pruned_fr["contact"]["email"], "contact@ada.example")
         self.assertEqual(pruned_fr["location"], {"fr": "Région parisienne, France"})
         self.assertEqual(pruned_fr["education"][0]["location"], {"fr": "France"})
         self.assertEqual(pruned_fr["education"][0]["highlights"], {"fr": []})
@@ -197,7 +197,7 @@ class TestDataSanitizer(unittest.TestCase):
     def test_normalize_emphasis_markers_converts_db_single_asterisk_bold(self):
         """Verify MongoDB *bold* prose spans normalize idempotently to **bold**."""
         sample = {
-            "contact": {"email": "contact@pllima.com", "github": "github.com/PLLima"},
+            "contact": {"email": "contact@ada.example", "github": "github.com/PLLima"},
             "education": [
                 {
                     "resumeDescription": {
@@ -234,7 +234,7 @@ class TestDataSanitizer(unittest.TestCase):
         skill_id_soft = "6a99809a7fc8019f7155bd92"
         rich = {
             "_id": "prof-1",
-            "name": "Pedro Lima",
+            "name": "Ada Lovelace",
             "skills": [
                 {
                     "_id": skill_id_cpp,
@@ -317,7 +317,7 @@ class TestDataSanitizer(unittest.TestCase):
         """
         payload = {
             "_id": "prof-42",
-            "name": "Pedro Lima",
+            "name": "Ada Lovelace",
             "i18n_strings": {
                 "tagline": {
                     "en": "*Bridging algorithms and architecture*",
@@ -712,7 +712,7 @@ class TestSkillAndLanguageSorting(unittest.TestCase):
         }
         payload = {
             "_id": "prof-1",
-            "contact": {"email": "contact@pllima.com", "phone": "+33 6 00 00 00 00"},
+            "contact": {"email": "contact@ada.example", "phone": "+33 6 00 00 00 00"},
             "skills": [
                 soft_skill_a,
                 self.core_competencies[0],

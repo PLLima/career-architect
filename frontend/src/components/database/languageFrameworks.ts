@@ -1,6 +1,6 @@
 import type { LocalizedString } from '../../api/profileTypes';
 
-export interface ProficiencyOption {
+interface ProficiencyOption {
   code: string;
   labels: LocalizedString;
 }

@@ -1947,5 +1947,3 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     </FileDropLayer>
   );
 }
-
-export default App;

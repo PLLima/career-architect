@@ -102,7 +102,7 @@ export function plainText(text: string): string {
 }
 
 /** One "– " line per bullet, in plain text. */
-export function dashList(bullets: readonly string[]): string {
+function dashList(bullets: readonly string[]): string {
   return bullets.map((bullet) => `${LINKEDIN_STYLE.bullet}${plainText(bullet)}`).join('\n');
 }
 

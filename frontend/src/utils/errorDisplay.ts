@@ -6,7 +6,7 @@
 
 import type { GeminiTier } from '../api/types';
 
-export type StudioErrorCategory =
+type StudioErrorCategory =
   | 'spend_cap'
   | 'rate_limit'
   | 'auth'

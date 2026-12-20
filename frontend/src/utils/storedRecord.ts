@@ -1,6 +1,6 @@
 type RecordStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-export const localStore = (): RecordStorage | null =>
+const localStore = (): RecordStorage | null =>
   typeof window === 'undefined' ? null : window.localStorage;
 
 export const sessionStore = (): RecordStorage | null =>

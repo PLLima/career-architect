@@ -38,11 +38,11 @@ type WindowWithExporters = Window & {
   }) => Promise<FileSystemDirectoryHandleLike>;
 };
 
-export function isTauriDesktopRuntime(): boolean {
+function isTauriDesktopRuntime(): boolean {
   return getTauriInvoke() !== null;
 }
 
-export async function pickLocalFolderViaTauri(
+async function pickLocalFolderViaTauri(
   title: string,
 ): Promise<string | null> {
   const invoke = getTauriInvoke();

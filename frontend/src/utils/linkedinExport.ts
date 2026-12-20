@@ -32,7 +32,7 @@ import {
 } from './linkedinStyle';
 
 /** LinkedIn lists at most this many skills. */
-export const LINKEDIN_MAX_SKILLS = 100;
+const LINKEDIN_MAX_SKILLS = 100;
 
 export type LinkedInGroupKey =
   | 'intro'

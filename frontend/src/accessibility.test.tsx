@@ -42,7 +42,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
       if (add) {
         fireEvent.click(add);
         const dialog = await screen.findByRole('dialog');
-        forms.push(dialog.getAttribute('aria-label') ?? '');
+        forms.push(within(dialog).getByRole('heading', { level: 2 }).textContent ?? '');
         problems[`${name} form`] = await accessibilityProblems(dialog);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }));
       }

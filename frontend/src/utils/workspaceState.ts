@@ -78,7 +78,7 @@ export function createEmptyDocSlot(): DocumentSlotState {
   };
 }
 
-export function createCategoryWorkspace(
+function createCategoryWorkspace(
   category: WorkspaceCategory,
 ): CategoryWorkspace {
   const isBaseline = category === 'generalist' || category === 'master';

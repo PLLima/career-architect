@@ -350,7 +350,7 @@ describe('LinkedInExportView', () => {
       locales: ['en', 'fr'],
       notes: 'With Grace.',
     });
-    expect(postText()).toHaveTextContent('⚡ 36 hours, 1 engine');
+    await waitFor(() => expect(postText()).toHaveTextContent('⚡ 36 hours, 1 engine'));
     expect(postText()).toHaveTextContent('#Engine');
     expect(screen.getByText(/Not written yet: French/)).toBeInTheDocument();
 

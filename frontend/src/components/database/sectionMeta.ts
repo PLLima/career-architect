@@ -123,11 +123,11 @@ export function pickLocalized(
   return first?.trim() ?? '';
 }
 
-export function emptyLocalizedString(): LocalizedString {
+function emptyLocalizedString(): LocalizedString {
   return { en: '', fr: '', 'pt-br': '' };
 }
 
-export function emptyLocalizedArray(): Record<string, string[]> {
+function emptyLocalizedArray(): Record<string, string[]> {
   return { en: [], fr: [], 'pt-br': [] };
 }
 
@@ -236,7 +236,7 @@ export interface CardBadge {
   tone?: 'default' | 'hard-skill' | 'soft-skill';
 }
 
-export interface WebsiteMetadataEntry {
+interface WebsiteMetadataEntry {
   label: string;
   value: string;
 }

@@ -1,7 +1,8 @@
 import { CopyCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { SimilarEntry } from '../../api/profileTypes';
-import { useDialog } from '../../hooks/useDialog';
+import { primaryButtonClass, quietButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
+import { DialogFrame } from '../ui/DialogFrame';
 
 interface DuplicateEntryDialogProps {
   /** Section name for the text, e.g. "Projects". */
@@ -16,11 +17,6 @@ interface DuplicateEntryDialogProps {
   onOpenExisting?: (match: SimilarEntry) => void;
   onClose: () => void;
 }
-
-const BUTTON_CLASS =
-  'inline-flex cursor-pointer select-none items-center rounded-lg px-3.5 py-2 text-xs font-medium transition-colors';
-const SECONDARY_CLASS = `${BUTTON_CLASS} border border-border-subtle bg-surface-panel text-text-secondary hover:border-accent/50 hover:text-text-primary`;
-const PRIMARY_CLASS = `${BUTTON_CLASS} bg-accent font-semibold text-white shadow-sm hover:bg-accent-hover`;
 
 /**
  * Shown before adding an entry that is already in the Career Database: an
@@ -39,115 +35,86 @@ export function DuplicateEntryDialog({
   const [chosenId, setChosenId] = useState(matches[0]?.item_id ?? '');
   const chosen = matches.find((match) => match.item_id === chosenId) ?? matches[0];
 
-  const dialogRef = useDialog(onClose);
-
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4"
+    <DialogFrame
+      testId="duplicate-entry-dialog"
+      role={identical ? 'alertdialog' : 'dialog'}
+      icon={CopyCheck}
+      title={
+        identical
+          ? `Already in ${sectionLabel}`
+          : `A similar entry is already in ${sectionLabel}`
+      }
+      description={
+        identical
+          ? `“${identical.label}” has exactly this content, so nothing was saved.`
+          : matches.length > 1
+            ? 'These entries look like the one you are adding. Update one of them instead of adding a duplicate?'
+            : `“${chosen?.label}” looks like the entry you are adding. Update it instead of adding a duplicate?`
+      }
+      onClose={onClose}
+      footer={
+        identical ? (
+          <>
+            {onOpenExisting && (
+              <button
+                type="button"
+                onClick={() => onOpenExisting(identical)}
+                className={secondaryButtonClass}
+              >
+                Open existing entry
+              </button>
+            )}
+            <button type="button" onClick={onClose} className={primaryButtonClass}>
+              OK
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={onClose} className={quietButtonClass}>
+              Cancel
+            </button>
+            <button type="button" onClick={onAddAnyway} className={secondaryButtonClass}>
+              Add as new
+            </button>
+            <button
+              type="button"
+              onClick={() => chosen && onUpdate(chosen)}
+              className={primaryButtonClass}
+            >
+              Review &amp; update it
+            </button>
+          </>
+        )
+      }
     >
-      <div
-        ref={dialogRef}
-        role={identical ? 'alertdialog' : 'dialog'}
-        aria-modal="true"
-        aria-labelledby="duplicate-entry-title"
-        aria-describedby="duplicate-entry-description"
-        data-testid="duplicate-entry-dialog"
-        className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-panel shadow-2xl"
-      >
-        <div className="flex items-start gap-2.5 border-b border-border-subtle px-5 py-4">
-          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
-            <CopyCheck className="h-4 w-4" />
-          </div>
-          <div>
-            <h2
-              id="duplicate-entry-title"
-              className="cursor-text select-text text-sm font-semibold text-text-primary"
+      {!identical && matches.length > 1 && (
+        <fieldset className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-5 py-3">
+          <legend className="sr-only">Similar entries</legend>
+          {matches.map((match) => (
+            <label
+              key={match.item_id}
+              className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                match.item_id === chosen?.item_id
+                  ? 'border-accent bg-accent/10 text-text-primary'
+                  : 'border-border-subtle text-text-secondary hover:border-accent/50'
+              }`}
             >
-              {identical
-                ? `Already in ${sectionLabel}`
-                : `A similar entry is already in ${sectionLabel}`}
-            </h2>
-            <p
-              id="duplicate-entry-description"
-              className="mt-0.5 cursor-text select-text text-xs leading-relaxed text-text-muted"
-            >
-              {identical
-                ? `“${identical.label}” has exactly this content, so nothing was saved.`
-                : matches.length > 1
-                  ? 'These entries look like the one you are adding. Update one of them instead of adding a duplicate?'
-                  : `“${chosen?.label}” looks like the entry you are adding. Update it instead of adding a duplicate?`}
-            </p>
-          </div>
-        </div>
-
-        {!identical && matches.length > 1 && (
-          <fieldset className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-5 py-3">
-            <legend className="sr-only">Similar entries</legend>
-            {matches.map((match) => (
-              <label
-                key={match.item_id}
-                className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                  match.item_id === chosen?.item_id
-                    ? 'border-accent bg-accent/10 text-text-primary'
-                    : 'border-border-subtle text-text-secondary hover:border-accent/50'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="duplicate-entry-choice"
-                  checked={match.item_id === chosen?.item_id}
-                  onChange={() => setChosenId(match.item_id)}
-                  className="h-3.5 w-3.5 accent-accent"
-                />
-                <span className="min-w-0 flex-1 truncate font-medium">{match.label}</span>
-                <span className="shrink-0 text-[11px] text-text-muted">
-                  {Math.round(match.score * 100)}% alike
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        )}
-
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-surface-elevated/40 px-5 py-3">
-          {identical ? (
-            <>
-              {onOpenExisting && (
-                <button
-                  type="button"
-                  onClick={() => onOpenExisting(identical)}
-                  className={SECONDARY_CLASS}
-                >
-                  Open existing entry
-                </button>
-              )}
-              <button type="button" onClick={onClose} className={PRIMARY_CLASS}>
-                OK
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={onClose}
-                className={`${BUTTON_CLASS} text-text-muted hover:text-text-primary`}
-              >
-                Cancel
-              </button>
-              <button type="button" onClick={onAddAnyway} className={SECONDARY_CLASS}>
-                Add as new
-              </button>
-              <button
-                type="button"
-                onClick={() => chosen && onUpdate(chosen)}
-                className={PRIMARY_CLASS}
-              >
-                Review &amp; update it
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+              <input
+                type="radio"
+                name="duplicate-entry-choice"
+                checked={match.item_id === chosen?.item_id}
+                onChange={() => setChosenId(match.item_id)}
+                className="h-3.5 w-3.5 accent-accent"
+              />
+              <span className="min-w-0 flex-1 truncate font-medium">{match.label}</span>
+              <span className="shrink-0 text-[11px] text-text-muted">
+                {Math.round(match.score * 100)}% alike
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </DialogFrame>
   );
 }

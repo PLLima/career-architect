@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { GitHubRepository } from '../../api/githubTypes';
 import { errorMessage } from '../../utils/errorMessage';
-import { useDialog } from '../../hooks/useDialog';
+import { primaryButtonClass, quietButtonClass } from '../ui/dialogButtons';
+import { DialogFrame } from '../ui/DialogFrame';
 
 interface GitHubImportDialogProps {
   api: StudioApiClient;
@@ -56,8 +57,6 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
     return () => controller.abort();
   }, [api]);
 
-  const dialogRef = useDialog(onClose, !attaching);
-
   const forkCount = repositories?.filter((repo) => repo.fork).length ?? 0;
   const visible = useMemo(
     () =>
@@ -105,171 +104,143 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
   };
 
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4"
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="github-import-title"
-        data-testid="github-import-dialog"
-        className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-panel shadow-2xl"
-      >
-        <div className="flex items-start gap-2.5 border-b border-border-subtle px-5 py-4">
-          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
-            <FolderGit2 className="h-4 w-4" />
-          </div>
-          <div>
-            <h2
-              id="github-import-title"
-              className="cursor-text select-text text-sm font-semibold text-text-primary"
-            >
-              Import from GitHub{username ? ` · ${username}` : ''}
-            </h2>
-            <p className="mt-0.5 cursor-text select-text text-xs leading-relaxed text-text-muted">
-              Each repository is attached to your notes as a Markdown file (description,
-              languages, topics and README). Click Draft Entry to turn them into projects.
-            </p>
-          </div>
-        </div>
-
-        {repositories && repositories.length > 0 && (
-          <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-5 py-2.5">
-            <label className="relative min-w-0 flex-1">
-              <span className="sr-only">Search repositories</span>
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search name, description, language or topic"
-                className="w-full rounded-lg border border-border-subtle bg-surface-base py-1.5 pl-8 pr-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-              />
-            </label>
-            {forkCount > 0 && (
-              <label className="inline-flex cursor-pointer select-none items-center gap-1.5 text-[11px] text-text-secondary">
-                <input
-                  type="checkbox"
-                  checked={showForks}
-                  onChange={(event) => setShowForks(event.target.checked)}
-                  className="h-3.5 w-3.5 accent-accent"
-                />
-                Show forks ({forkCount})
-              </label>
-            )}
-          </div>
-        )}
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
-          {loadError ? (
-            <p role="alert" className="cursor-text select-text text-xs text-danger">
-              {loadError}
-            </p>
-          ) : !repositories ? (
-            <p className="inline-flex items-center gap-1.5 text-xs text-text-muted">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Loading repositories…
-            </p>
-          ) : visible.length === 0 ? (
-            <p className="cursor-text select-text text-xs text-text-muted">
-              {repositories.length === 0
-                ? 'This account has no public repositories.'
-                : 'No repository matches the search.'}
-            </p>
-          ) : (
-            <fieldset className="space-y-1.5">
-              <legend className="sr-only">Repositories</legend>
-              {visible.map((repo) => {
-                const checked = selected.includes(repo.full_name);
-                return (
-                  <label
-                    key={repo.full_name}
-                    className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                      checked
-                        ? 'border-accent bg-accent/10 text-text-primary'
-                        : 'border-border-subtle text-text-secondary hover:border-accent/50'
-                    } ${!checked && full ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={!checked && full}
-                      onChange={() => toggle(repo.full_name)}
-                      className="mt-0.5 h-3.5 w-3.5 accent-accent"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="font-semibold text-text-primary">{repo.name}</span>
-                        {repo.language && (
-                          <span className="text-[11px] text-text-muted">{repo.language}</span>
-                        )}
-                        {repo.stars > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[11px] text-text-muted">
-                            <Star className="h-3 w-3" />
-                            {repo.stars}
-                          </span>
-                        )}
-                        {repo.fork && <span className="text-[11px] text-text-muted">Fork</span>}
-                        {repo.archived && (
-                          <span className="text-[11px] text-text-muted">Archived</span>
-                        )}
-                      </span>
-                      {repo.description && (
-                        <span className="mt-0.5 line-clamp-2 block text-[11px] text-text-muted">
-                          {repo.description}
-                        </span>
-                      )}
-                      {repo.project_id && (
-                        <span className="mt-1 inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-success">
-                          In Career Database · {repo.project_label}
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                );
-              })}
-            </fieldset>
-          )}
-          {attachErrors.length > 0 && (
-            <div role="alert" className="mt-3 space-y-1 text-xs text-danger">
-              {attachErrors.map((message) => (
-                <p key={message} className="cursor-text select-text">
-                  {message}
-                </p>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface-elevated/40 px-5 py-3">
-          <span className="text-[11px] text-text-muted">
+    <DialogFrame
+      testId="github-import-dialog"
+      icon={FolderGit2}
+      widthClass="max-w-xl"
+      title={`Import from GitHub${username ? ` · ${username}` : ''}`}
+      description="Each repository is attached to your notes as a Markdown file (description, languages, topics and README). Click Draft Entry to turn them into projects."
+      onClose={onClose}
+      canClose={!attaching}
+      footer={
+        <>
+          <span className="mr-auto text-[11px] text-text-muted">
             {slots > 0
               ? `${selected.length} of up to ${slots} selected`
               : 'Remove a document from your notes to attach repositories.'}
           </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={attaching}
-              onClick={onClose}
-              className="inline-flex cursor-pointer select-none items-center rounded-lg px-3 py-2 text-xs font-medium text-text-muted transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={selected.length === 0 || attaching}
-              onClick={() => void attachSelected()}
-              className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {attaching && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {selected.length > 1 ? `Attach ${selected.length} repositories` : 'Attach repository'}
-            </button>
-          </div>
+          <button type="button" disabled={attaching} onClick={onClose} className={quietButtonClass}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={selected.length === 0 || attaching}
+            onClick={() => void attachSelected()}
+            className={primaryButtonClass}
+          >
+            {attaching && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {selected.length > 1 ? `Attach ${selected.length} repositories` : 'Attach repository'}
+          </button>
+        </>
+      }
+    >
+      {repositories && repositories.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-5 py-2.5">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Search repositories</span>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search name, description, language or topic"
+              className="w-full rounded-lg border border-border-subtle bg-surface-base py-1.5 pl-8 pr-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            />
+          </label>
+          {forkCount > 0 && (
+            <label className="inline-flex cursor-pointer select-none items-center gap-1.5 text-[11px] text-text-secondary">
+              <input
+                type="checkbox"
+                checked={showForks}
+                onChange={(event) => setShowForks(event.target.checked)}
+                className="h-3.5 w-3.5 accent-accent"
+              />
+              Show forks ({forkCount})
+            </label>
+          )}
         </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+        {loadError ? (
+          <p role="alert" className="cursor-text select-text text-xs text-danger">
+            {loadError}
+          </p>
+        ) : !repositories ? (
+          <p className="inline-flex items-center gap-1.5 text-xs text-text-muted">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Loading repositories…
+          </p>
+        ) : visible.length === 0 ? (
+          <p className="cursor-text select-text text-xs text-text-muted">
+            {repositories.length === 0
+              ? 'This account has no public repositories.'
+              : 'No repository matches the search.'}
+          </p>
+        ) : (
+          <fieldset className="space-y-1.5">
+            <legend className="sr-only">Repositories</legend>
+            {visible.map((repo) => {
+              const checked = selected.includes(repo.full_name);
+              return (
+                <label
+                  key={repo.full_name}
+                  className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                    checked
+                      ? 'border-accent bg-accent/10 text-text-primary'
+                      : 'border-border-subtle text-text-secondary hover:border-accent/50'
+                  } ${!checked && full ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!checked && full}
+                    onChange={() => toggle(repo.full_name)}
+                    className="mt-0.5 h-3.5 w-3.5 accent-accent"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-semibold text-text-primary">{repo.name}</span>
+                      {repo.language && (
+                        <span className="text-[11px] text-text-muted">{repo.language}</span>
+                      )}
+                      {repo.stars > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-[11px] text-text-muted">
+                          <Star className="h-3 w-3" />
+                          {repo.stars}
+                        </span>
+                      )}
+                      {repo.fork && <span className="text-[11px] text-text-muted">Fork</span>}
+                      {repo.archived && (
+                        <span className="text-[11px] text-text-muted">Archived</span>
+                      )}
+                    </span>
+                    {repo.description && (
+                      <span className="mt-0.5 line-clamp-2 block text-[11px] text-text-muted">
+                        {repo.description}
+                      </span>
+                    )}
+                    {repo.project_id && (
+                      <span className="mt-1 inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-success">
+                        In Career Database · {repo.project_label}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+        {attachErrors.length > 0 && (
+          <div role="alert" className="mt-3 space-y-1 text-xs text-danger">
+            {attachErrors.map((message) => (
+              <p key={message} className="cursor-text select-text">
+                {message}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+    </DialogFrame>
   );
 }

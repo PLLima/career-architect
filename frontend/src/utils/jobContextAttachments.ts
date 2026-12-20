@@ -16,10 +16,10 @@ import type { StudioFormState } from './formValidation';
 import { CONTENT_TAG_MAP } from './studioRequests';
 
 /** The sidecar's vision endpoint accepts at most this many images per call. */
-export const MAX_CONTEXT_IMAGES_PER_REQUEST = 5;
+const MAX_CONTEXT_IMAGES_PER_REQUEST = 5;
 
 export const CONTEXT_DONE_DETAIL = 'Added to context';
-export const CONTEXT_EMPTY_ERROR = 'No text found';
+const CONTEXT_EMPTY_ERROR = 'No text found';
 
 export interface JobContextExtractors {
   /** Vision extraction for up to 5 images (data URLs or sidecar-readable paths). */

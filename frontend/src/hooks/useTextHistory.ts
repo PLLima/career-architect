@@ -46,7 +46,7 @@ export interface TextHistoryBindings<T extends TextControl> {
 }
 
 /** Whether Ctrl/Cmd+Enter was pressed (the shortcut that sends a message). */
-export function isSubmitShortcut(event: {
+function isSubmitShortcut(event: {
   key: string;
   ctrlKey: boolean;
   metaKey: boolean;

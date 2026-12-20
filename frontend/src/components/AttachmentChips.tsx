@@ -18,7 +18,7 @@ import { getFileExtension, type AttachmentCategory } from '../utils/localAttachm
 import { Lightbox } from './ui/Lightbox';
 
 /** Lifecycle of an attachment: see {@link AttachmentPhase}. */
-export type AttachmentStatus = AttachmentPhase;
+type AttachmentStatus = AttachmentPhase;
 
 export interface AttachmentChipItem {
   id: string;

@@ -15,7 +15,7 @@ export interface EditSnapshot {
 /** Typing pauses longer than this start a new undo step. */
 export const EDIT_COALESCE_MS = 1000;
 /** Oldest steps are dropped beyond this many entries. */
-export const MAX_EDIT_HISTORY = 200;
+const MAX_EDIT_HISTORY = 200;
 
 const COALESCIBLE_KINDS: ReadonlySet<EditKind> = new Set(['insert', 'delete']);
 

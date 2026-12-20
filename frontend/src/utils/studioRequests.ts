@@ -51,7 +51,7 @@ export const CONTENT_TAG_MAP: Record<string, string> = {
   event_notes: '[Event / Fair Notes]',
 };
 
-export function deriveDocumentMode(form: StudioFormState): DocumentMode {
+function deriveDocumentMode(form: StudioFormState): DocumentMode {
   if (form.workflowMode === 'baseline' || form.networkingHandout) {
     return 'resume';
   }

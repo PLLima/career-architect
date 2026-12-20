@@ -473,7 +473,7 @@ class TestIntakeChangesApi(unittest.TestCase):
             }
         )
         with patch(
-            "src.utils.career_intake.AgentFactory.create_agent", return_value=StubAgent(answer)
+            "src.utils.structured_llm.AgentFactory.create_agent", return_value=StubAgent(answer)
         ):
             resp = client.post(
                 "/api/intake/draft", json={"notes": "My chess is rapid too.", "provider": "ollama"}
@@ -490,7 +490,7 @@ class TestIntakeChangesApi(unittest.TestCase):
             {"entries": [{"section": "profileCore", "item": {"tagline": {"en": "Quant dev"}}}]}
         )
         with patch(
-            "src.utils.career_intake.AgentFactory.create_agent",
+            "src.utils.structured_llm.AgentFactory.create_agent",
             return_value=StubAgent(core_answer),
         ):
             resp = client.post(

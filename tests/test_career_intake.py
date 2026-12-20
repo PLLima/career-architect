@@ -614,7 +614,7 @@ class TestIntakeApiRoutes(unittest.TestCase):
             }
         )
         with patch(
-            "src.utils.career_intake.AgentFactory.create_agent",
+            "src.utils.structured_llm.AgentFactory.create_agent",
             return_value=StubAgent(canned),
         ):
             draft_resp = client.post(
@@ -667,7 +667,7 @@ class TestIntakeApiRoutes(unittest.TestCase):
             raise _RateLimitError("RESOURCE_EXHAUSTED")
 
         stub = StubAgent('{"entries": [{"section": "projects", "item": {"name": {"en": "X"}}}]}')
-        with patch("src.utils.career_intake.AgentFactory.create_agent", return_value=stub):
+        with patch("src.utils.structured_llm.AgentFactory.create_agent", return_value=stub):
             resp_targets = client.post(
                 "/api/intake/draft",
                 json={

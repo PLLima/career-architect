@@ -10,7 +10,6 @@ an `achievements` entry.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -19,7 +18,7 @@ from typing import Any, Literal, cast
 
 from pydantic import ValidationError
 
-from src.agents.base import AgentFactory, BaseAgent, strip_thinking_blocks
+from src.agents.base import BaseAgent
 from src.api.profile_schemas import (
     EMBEDDED_SECTION_NAMES,
     ProfileSectionCounts,
@@ -55,7 +54,7 @@ from src.utils.jd_image_extractor import (
     extract_text_with_tesseract,
 )
 from src.utils.networking_context import extract_text_from_uploaded_file
-from src.utils.pii_shield import PIIShield
+from src.utils.structured_llm import ask_for_json, extract_json_object
 
 MAX_INTAKE_FILES = 5
 NOTHING_DRAFTED_MESSAGE = (
@@ -64,9 +63,6 @@ NOTHING_DRAFTED_MESSAGE = (
 )
 LOCALES: tuple[str, str, str] = ("en", "fr", "pt-br")
 
-_JSON_FENCE_RE = re.compile(
-    r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE
-)
 _YEAR_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _YEAR_ONLY_RE = re.compile(r"^(\d{4})$")
 # Markdown inline code (`pdflatex`) is not part of the Career Database
@@ -289,36 +285,6 @@ def _normalize_section_payload(
         item["metadata"] = meta
 
     return validate_section_item_payload(section, item)
-
-
-def _extract_json_object(raw_output: str) -> dict[str, Any]:
-    cleaned = strip_thinking_blocks(raw_output).strip()
-    if not cleaned:
-        raise ValueError("LLM returned an empty response while drafting career entry.")
-
-    candidate = cleaned
-    fence = _JSON_FENCE_RE.search(cleaned)
-    if fence:
-        candidate = fence.group(1)
-    elif not cleaned.startswith("{"):
-        start_idx = cleaned.find("{")
-        end_idx = cleaned.rfind("}")
-        if start_idx != -1 and end_idx > start_idx:
-            stop_idx = end_idx + 1
-            candidate = cleaned[start_idx:stop_idx]
-
-    try:
-        parsed = json.loads(candidate)
-    except json.JSONDecodeError as exc:
-        raise ValueError(
-            f"Unable to parse structured JSON from intake assistant output: {exc}"
-        ) from exc
-
-    if not isinstance(parsed, dict):
-        raise ValueError(  # noqa: TRY004
-            "Intake assistant output must be a JSON object."
-        )
-    return parsed
 
 
 def _normalize_suggested_skills(
@@ -582,7 +548,7 @@ def parse_and_normalize_intake_draft(
     rewrite of its tagline and about (`profileCore`).
     """
     return _drafts_from(
-        _extract_json_object(raw_output),
+        extract_json_object(raw_output),
         existing_skills=existing_skills,
         target_sections=target_sections,
         profile=profile or {},
@@ -743,11 +709,6 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     `target_sections`, exactly those sections are drafted (one entry each).
     """
     active_provider = Config.resolve_provider(provider)
-    resolved_tier = (
-        Config.resolve_gemini_tier(gemini_tier)
-        if active_provider == "gemini"
-        else None
-    )
     combined_context, vision_images, attachments_count = _collect_multimodal_context(
         notes=notes,
         encoded_images=encoded_images,
@@ -762,14 +723,6 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         else []
     )
 
-    shield = (
-        PIIShield.from_professional_data(professional_data)
-        if active_provider == "gemini"
-        else None
-    )
-    prompt_context = (
-        shield.mask_text(combined_context) if shield is not None else combined_context
-    )
     existing_entries = format_stored_context(
         professional_data,
         target_sections,
@@ -778,47 +731,32 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         max_chars=PROFILE_CHARS.get(active_provider, PROFILE_CHARS["ollama"]),
     )
     prompt = build_intake_prompt(
-        context_text=prompt_context,
+        context_text=combined_context,
         existing_skills=existing_skills,
-        existing_entries=(
-            shield.mask_text(existing_entries) if shield is not None else existing_entries
-        ),
+        existing_entries=existing_entries,
         target_sections=target_sections,
         has_attached_images=bool(vision_images),
     )
 
-    model_name = Config.get_stage_model(
-        active_provider, "reasoner", gemini_tier=resolved_tier
+    answer = ask_for_json(
+        prompt,
+        professional_data=professional_data,
+        provider=active_provider,
+        gemini_tier=gemini_tier,
+        images=vision_images,
+        agent=agent,
     )
-    if agent is not None:
-        active_agent = agent
-    elif active_provider == "gemini" and resolved_tier == "free":
-        active_agent = AgentFactory.create_agent("gemini", gemini_tier="free")
-    else:
-        active_agent = AgentFactory.create_agent(active_provider)
-
-    raw_output = active_agent.generate(
-        prompt=prompt,
-        model_name=model_name,
-        think=False,
-        keep_alive=0 if active_provider == "ollama" else None,
-        images=vision_images or None,
-    )
-    if shield is not None:
-        raw_output = shield.restore_text(raw_output)
-
-    parsed = _extract_json_object(raw_output)
     entries = _drafts_from(
-        parsed,
+        answer.data,
         existing_skills=existing_skills,
         target_sections=target_sections,
         profile=professional_data,
     )
     return IntakeDraftResult(
         entries=entries,
-        message=_answer_text(parsed) or ("" if entries else NOTHING_DRAFTED_MESSAGE),
-        provider_used=active_provider,
-        model_used=model_name,
+        message=_answer_text(answer.data) or ("" if entries else NOTHING_DRAFTED_MESSAGE),
+        provider_used=answer.provider_used,
+        model_used=answer.model_used,
         extracted_attachments_count=attachments_count,
     )
 

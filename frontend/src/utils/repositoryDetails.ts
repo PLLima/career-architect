@@ -4,6 +4,7 @@ import type {
   RepositorySuggestion,
 } from '../api/githubTypes';
 import { distinctOptions, yesNoFilter, type BrowseConfig } from './browse';
+import { loadStoredRecord, saveStoredRecord, sessionStore } from './storedRecord';
 
 /**
  * The public details of a GitHub repository (name, description, website,
@@ -109,25 +110,15 @@ export function suggestionCount(
 
 const STORAGE_KEY = 'career-architect:repository-suggestions:v1';
 
-/** Suggestions made earlier in this session, so reopening the view keeps them. */
-export function loadSuggestions(): SuggestionMap {
-  try {
-    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) ?? '{}');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as SuggestionMap)
-      : {};
-  } catch {
-    return {};
-  }
-}
+const isSuggestion = (value: unknown): value is RepositorySuggestion =>
+  typeof value === 'object' && value !== null;
 
-export function saveSuggestions(suggestions: SuggestionMap): void {
-  try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(suggestions));
-  } catch {
-    // Storage full or disabled: the suggestions still last while the view is open.
-  }
-}
+/** Suggestions made earlier in this session, so reopening the view keeps them. */
+export const loadSuggestions = (): SuggestionMap =>
+  loadStoredRecord(STORAGE_KEY, isSuggestion, sessionStore());
+
+export const saveSuggestions = (suggestions: SuggestionMap): void =>
+  saveStoredRecord(STORAGE_KEY, suggestions, sessionStore());
 
 export function repositorySearchText(repo: GitHubRepository): string {
   return [

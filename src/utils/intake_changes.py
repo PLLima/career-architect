@@ -84,17 +84,20 @@ def current_core_texts(profile: Mapping[str, Any]) -> dict[str, dict[str, str]]:
     return texts
 
 
-def _english(value: Any) -> Any:
-    """A stored value with its localized texts reduced to English (or the first one)."""
+def in_language(value: Any, locale: str = "en") -> Any:
+    """A stored value with its localized texts in `locale`, else English, else any language."""
     if isinstance(value, Mapping):
         if value and set(value) <= {"en", "fr", "pt-br"}:
-            return value.get("en") or next((v for v in value.values() if v), "")
-        return {key: _english(child) for key, child in value.items() if key != "metadata"}
+            texts = (value.get(locale), value.get("en"), *value.values())
+            return next((text for text in texts if text), "")
+        return {
+            key: in_language(child, locale) for key, child in value.items() if key != "metadata"
+        }
     return value
 
 
 def _fact(value: Any) -> str:
-    text = _english(value)
+    text = in_language(value)
     joined = "; ".join(str(part) for part in text) if isinstance(text, list) else str(text or "")
     return " ".join(joined.split())[:_MAX_FACT_CHARS]
 
@@ -144,7 +147,7 @@ def _format_chosen_sections(
     for section in sections:
         for entry in stored_entries(profile, section):
             content = {"section": section, "_id": str(entry["_id"])}
-            content.update({k: v for k, v in _english(entry).items() if k != "_id"})
+            content.update({k: v for k, v in in_language(entry).items() if k != "_id"})
             dumped = json.dumps(content, ensure_ascii=False, separators=(",", ":"))
             if len(dumped) <= budget:
                 lines.append(dumped)

@@ -1,3 +1,5 @@
+import { loadStoredRecord, saveStoredRecord } from './storedRecord';
+
 /**
  * What was last copied from each LinkedIn field, kept on this computer, so
  * the export can flag fields that changed since and show the difference.
@@ -8,43 +10,19 @@ export type CopyStatus = 'new' | 'changed' | 'copied';
 
 const STORAGE_KEY = 'career-architect:linkedin-copied:v1';
 
-type SnapshotStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
-const defaultStorage = (): SnapshotStorage | null =>
-  typeof window === 'undefined' ? null : window.localStorage;
-
 /** Key of one field in one language. */
 export const snapshotKey = (locale: string, blockId: string, fieldKey: string) =>
   `${locale}:${blockId}:${fieldKey}`;
 
+const isText = (value: unknown): value is string => typeof value === 'string';
+
 /** The stored snapshot (empty when missing or unreadable). */
-export function loadCopiedSnapshot(storage = defaultStorage()): CopiedSnapshot {
-  try {
-    const parsed: unknown = JSON.parse(storage?.getItem(STORAGE_KEY) ?? '{}');
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return {};
-    }
-    return Object.fromEntries(
-      Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
-    );
-  } catch {
-    return {};
-  }
-}
+export const loadCopiedSnapshot = (): CopiedSnapshot => loadStoredRecord(STORAGE_KEY, isText);
 
 /** The snapshot with `text` remembered for `key`, saved when storage allows it. */
-export function rememberCopied(
-  snapshot: CopiedSnapshot,
-  key: string,
-  text: string,
-  storage = defaultStorage(),
-): CopiedSnapshot {
+export function rememberCopied(snapshot: CopiedSnapshot, key: string, text: string): CopiedSnapshot {
   const next = { ...snapshot, [key]: text };
-  try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Storage full or disabled: the snapshot still lasts for this session.
-  }
+  saveStoredRecord(STORAGE_KEY, next);
   return next;
 }
 

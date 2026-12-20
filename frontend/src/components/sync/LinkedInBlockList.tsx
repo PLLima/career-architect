@@ -7,6 +7,7 @@ import {
   type LinkedInBrowseContext,
   type LinkedInEntry,
 } from '../../utils/linkedinBrowse';
+import { writableText } from '../../utils/linkedinDrafts';
 import type { LinkedInField } from '../../utils/linkedinExport';
 import { copyStatus, snapshotKey, type CopiedSnapshot } from '../../utils/linkedinSnapshot';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
@@ -14,6 +15,7 @@ import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
 import { LinkedInFieldRow } from './LinkedInFieldRow';
 import { MediaIdeas } from './MediaIdeas';
+import { WriteWithAiButton } from './WriteWithAiButton';
 
 interface LinkedInBlockListProps {
   /** Stable while nothing changed. */
@@ -22,6 +24,12 @@ interface LinkedInBlockListProps {
   snapshot: CopiedSnapshot;
   clipboard: ReturnType<typeof useCopyFeedback>;
   onCopyField: (entry: LinkedInEntry, field: LinkedInField) => void;
+  /** The block a model is writing, if any. */
+  writingId: string | null;
+  onWrite: (entry: LinkedInEntry) => void;
+  onStopWriting: () => void;
+  /** Go back to the Career Database text of one field. */
+  onDiscardDraft: (fieldKey: string) => void;
 }
 
 /** One section's blocks (or every section's), searched, filtered, sorted and paged. */
@@ -31,6 +39,10 @@ export function LinkedInBlockList({
   snapshot,
   clipboard,
   onCopyField,
+  writingId,
+  onWrite,
+  onStopWriting,
+  onDiscardDraft,
 }: LinkedInBlockListProps) {
   const ctx = useMemo<LinkedInBrowseContext>(
     () => ({
@@ -72,8 +84,20 @@ export function LinkedInBlockList({
                 </p>
               )}
             </div>
-            <span className="shrink-0 rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">
-              {entry.sectionLabel}
+            <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              {writableText(entry.id) && (
+                <WriteWithAiButton
+                  subject={entry.title}
+                  again={entry.fields.some((field) => field.draft)}
+                  writing={writingId === entry.id}
+                  disabled={writingId !== null}
+                  onWrite={() => onWrite(entry)}
+                  onStop={onStopWriting}
+                />
+              )}
+              <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">
+                {entry.sectionLabel}
+              </span>
             </span>
           </header>
           {entry.fields.map((field) => {
@@ -92,6 +116,7 @@ export function LinkedInBlockList({
                   field.pills?.find((pill) => clipboard.copiedKey === pillKey(pill)) ?? null
                 }
                 onCopyPill={(pill) => void clipboard.copy(pillKey(pill), pill)}
+                onDiscardDraft={() => onDiscardDraft(key)}
               />
             );
           })}

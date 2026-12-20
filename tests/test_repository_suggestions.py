@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import unittest
-from typing import Any
 
-from src.agents.base import BaseAgent
 from src.utils.github_profile import MAX_DESCRIPTION_CHARS, GitHubRepository
 from src.utils.repository_suggestions import (
     MAX_SUGGESTED_TOPICS,
@@ -16,6 +13,7 @@ from src.utils.repository_suggestions import (
     suggest_repository_details,
     suggestion_from_answer,
 )
+from tests.shared_fixtures import JsonStubAgent
 
 REPOSITORY = GitHubRepository.from_api(
     {
@@ -32,19 +30,6 @@ BRIEF = (
     "10,000 faces. Play it on https://play.example/td. "
     "![b](https://img.shields.io/badge/x) https://github.com/ada/other ada@example.com"
 )
-
-
-class _StubAgent(BaseAgent):
-    """Returns a fixed answer and records the prompt."""
-
-    def __init__(self, answer: dict[str, Any]) -> None:
-        self.answer = json.dumps(answer)
-        self.prompt = ""
-
-    def generate(self, prompt: str, model_name: str, **kwargs: Any) -> str:
-        _ = (model_name, kwargs)
-        self.prompt = prompt
-        return self.answer
 
 
 class RepositorySuggestionsTest(unittest.TestCase):
@@ -121,7 +106,7 @@ class RepositorySuggestionsTest(unittest.TestCase):
 
     def test_the_prompt_holds_the_facts_and_masks_contact_data(self) -> None:
         """The linked project is background, and the email never reaches the cloud."""
-        agent = _StubAgent({"homepage": "https://play.example/td"})
+        agent = JsonStubAgent({"homepage": "https://play.example/td"})
         suggestion, model = suggest_repository_details(
             REPOSITORY,
             BRIEF,
@@ -140,7 +125,7 @@ class RepositorySuggestionsTest(unittest.TestCase):
         self.assertIn("- https://play.example/td", agent.prompt)
         self.assertNotIn("ada@example.com", agent.prompt)
 
-        bare = _StubAgent({})
+        bare = JsonStubAgent({})
         suggest_repository_details(
             GitHubRepository.from_api({"name": "x"}),
             "No links",

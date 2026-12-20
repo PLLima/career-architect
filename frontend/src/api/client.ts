@@ -8,6 +8,7 @@ import type {
   RepositorySuggestion,
   UpdateRepositoryResponse,
 } from './githubTypes';
+import type { LinkedInPostDraft, LinkedInTextDraft, LinkedInTextSection, PostSection } from './linkedinTypes';
 import type {
   ArchivedDocumentsResponse,
   DeleteArchivedDocumentResponse,
@@ -25,6 +26,7 @@ import type {
   ProfessionalCoreUpdateRequest,
   ProfessionalProfileResponse,
   ProfilePhotoUploadResponse,
+  ProfileLocale,
   ProfileSectionName,
   SignatureUploadResponse,
   SimilarEntriesResponse,
@@ -767,6 +769,45 @@ export class StudioApiClient {
       },
     );
     return parseJsonResponse<RepositorySuggestion>(response);
+  }
+
+  /** Write the headline and about, a project or an award for LinkedIn; nothing is saved. */
+  public draftLinkedInText(
+    payload: {
+      section: LinkedInTextSection;
+      item_id?: string;
+      locale: ProfileLocale;
+      provider?: LLMProvider;
+      gemini_tier?: GeminiTier;
+    },
+    signal?: AbortSignal,
+  ): Promise<LinkedInTextDraft> {
+    return this.postJson('/api/linkedin/texts', payload, signal);
+  }
+
+  /** Write an announcement post about one entry in each language; nothing is posted. */
+  public draftLinkedInPost(
+    payload: {
+      section: PostSection;
+      item_id: string;
+      locales: ProfileLocale[];
+      notes: string;
+      provider?: LLMProvider;
+      gemini_tier?: GeminiTier;
+    },
+    signal?: AbortSignal,
+  ): Promise<LinkedInPostDraft> {
+    return this.postJson('/api/linkedin/posts', payload, signal);
+  }
+
+  private async postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+    const response = await this.performFetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseJsonResponse<T>(response);
   }
 
   public async draftCareerIntake(

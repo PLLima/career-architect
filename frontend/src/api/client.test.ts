@@ -849,6 +849,8 @@ describe('StudioApiClient', () => {
     await client.publishGitHubProfileReadme('# Hi');
     await client.updateGitHubRepository('PLLima', 'x', { description: 'New' });
     await client.suggestGitHubRepository('PLLima', 'x', { provider: 'gemini' });
+    await client.draftLinkedInText({ section: 'profileCore', locale: 'en' });
+    await client.draftLinkedInPost({ section: 'projects', item_id: 'p1', locales: ['en'], notes: '' });
 
     expect(mockFetch.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([
       ['http://127.0.0.1:8000/api/github/status', 'GET'],
@@ -858,10 +860,16 @@ describe('StudioApiClient', () => {
       ['http://127.0.0.1:8000/api/github/profile-readme', 'PUT'],
       ['http://127.0.0.1:8000/api/github/repos/PLLima/x', 'PATCH'],
       ['http://127.0.0.1:8000/api/github/repos/PLLima/x/suggestions', 'POST'],
+      ['http://127.0.0.1:8000/api/linkedin/texts', 'POST'],
+      ['http://127.0.0.1:8000/api/linkedin/posts', 'POST'],
     ]);
     expect(JSON.parse(String(mockFetch.mock.calls[4][1]?.body))).toEqual({ content: '# Hi' });
     expect(JSON.parse(String(mockFetch.mock.calls[5][1]?.body))).toEqual({ description: 'New' });
     expect(JSON.parse(String(mockFetch.mock.calls[6][1]?.body))).toEqual({ provider: 'gemini' });
+    expect(JSON.parse(String(mockFetch.mock.calls[7][1]?.body))).toEqual({
+      section: 'profileCore',
+      locale: 'en',
+    });
 
     vi.unstubAllGlobals();
   });

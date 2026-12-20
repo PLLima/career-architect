@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StudioApiClient } from '../../api/client';
+import type { LinkedInPostDraft, LinkedInTextDraft } from '../../api/linkedinTypes';
 import type { ProfessionalProfile } from '../../api/profileTypes';
 import { EXPORT_PROFILE } from '../../test/exportProfile';
 import { chooseOption } from '../../test/selectMenu';
@@ -11,12 +13,46 @@ const STORAGE_KEY = 'career-architect:linkedin-copied:v1';
 const HEADLINE = 'Engineer @ Acme | Algorithms | Compilers';
 const INTRO = 'Headline & About: Ada Lovelace';
 
+const TEXT_DRAFT: LinkedInTextDraft = {
+  headline: '',
+  intro: '',
+  projects: [],
+  experience: [],
+  tech_stack: [],
+  availability: '',
+  context: 'A 36h sprint.',
+  actions: 'Built an engine.',
+  results: 'Won in 99 ways.',
+  description: '',
+  warnings: ['Check the number 99.'],
+  model_used: 'some-model',
+};
+
+const POST_DRAFT: LinkedInPostDraft = {
+  languages: {
+    en: {
+      hook: '⚡ 36 hours, 1 engine',
+      story: 'We built the *Engine*.',
+      highlights: [{ emoji: '⚙️', text: 'It runs' }],
+      thanks: '',
+    },
+  },
+  hashtags: ['Engine'],
+  warnings: ['Check the number 36.'],
+  model_used: 'some-model',
+};
+
 const block = (name: string) => screen.getByRole('article', { name });
 
 describe('LinkedInExportView', () => {
   const writeText = vi.fn();
+  const draftLinkedInText = vi.fn();
+  const draftLinkedInPost = vi.fn();
+  const api = { draftLinkedInText, draftLinkedInPost } as unknown as StudioApiClient;
 
   beforeEach(() => {
+    draftLinkedInText.mockReset().mockResolvedValue(TEXT_DRAFT);
+    draftLinkedInPost.mockReset().mockResolvedValue(POST_DRAFT);
     writeText.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   });
@@ -26,7 +62,7 @@ describe('LinkedInExportView', () => {
   });
 
   it('lists copy blocks with limits and remembers what was copied', async () => {
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     expect(screen.getByRole('link', { name: /Open my LinkedIn profile/ })).toHaveAttribute(
       'href',
       'https://linkedin.com/in/ada',
@@ -57,7 +93,7 @@ describe('LinkedInExportView', () => {
       STORAGE_KEY,
       JSON.stringify({ [snapshotKey('en', 'intro:profile', 'headline')]: 'Engineer @ | Algorithms | Compilers' }),
     );
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     const intro = block(INTRO);
     expect(within(intro).getByText('Changed since last copy')).toBeInTheDocument();
     fireEvent.click(within(intro).getByRole('button', { name: 'Show changes' }));
@@ -73,13 +109,13 @@ describe('LinkedInExportView', () => {
       STORAGE_KEY,
       JSON.stringify({ [snapshotKey('en', 'intro:profile', 'headline')]: `Old ${HEADLINE}` }),
     );
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show changes' }));
     expect(screen.getByTestId('linkedin-diff').querySelector('del')?.textContent).toBe('Old ');
   });
 
   it('filters by section and to the blocks that still need copying', () => {
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     const about = within(block(INTRO)).getByText(/First paragraph with impact/).textContent ?? '';
     cleanup();
     window.localStorage.setItem(
@@ -89,7 +125,7 @@ describe('LinkedInExportView', () => {
         [snapshotKey('en', 'intro:profile', 'about')]: about,
       }),
     );
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     chooseOption(screen.getByRole('combobox', { name: /Copy status/ }), 'To update on LinkedIn');
     expect(screen.queryByRole('article', { name: INTRO })).not.toBeInTheDocument();
     expect(block('Experience: Engineer')).toBeInTheDocument();
@@ -108,7 +144,7 @@ describe('LinkedInExportView', () => {
   });
 
   it('shows skills as pills that copy one by one or all together', async () => {
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
     const skills = block('Skills: 2 skills');
     fireEvent.click(within(skills).getByRole('button', { name: 'Copy skill Leadership' }));
@@ -122,7 +158,7 @@ describe('LinkedInExportView', () => {
   });
 
   it('suggests media and links for an entry, with the links ready to copy', async () => {
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     const project = block('Projects: Engine (v2)');
     expect(within(project).getByText('Media and links to add')).toBeInTheDocument();
     expect(within(project).getByText(/A demo video of 30 to 60 seconds/)).toBeInTheDocument();
@@ -143,7 +179,7 @@ describe('LinkedInExportView', () => {
         name: { en: `Project ${index}` },
       })),
     } as unknown as ProfessionalProfile;
-    render(<LinkedInExportView profile={profile} />);
+    render(<LinkedInExportView api={api} profile={profile} />);
     fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
     expect(screen.getAllByRole('article')).toHaveLength(12);
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
@@ -162,7 +198,7 @@ describe('LinkedInExportView', () => {
       skills: [],
       languages: [],
     } as ProfessionalProfile;
-    render(<LinkedInExportView profile={profile} />);
+    render(<LinkedInExportView api={api} profile={profile} />);
     expect(screen.getByText('1 field differs from what you last copied.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Copy Headline' }));
     expect(
@@ -183,7 +219,7 @@ describe('LinkedInExportView', () => {
       skills: [],
       languages: [],
     } as ProfessionalProfile;
-    render(<LinkedInExportView profile={profile} />);
+    render(<LinkedInExportView api={api} profile={profile} />);
     expect(screen.getByText('Your Career Database has nothing to export yet.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open my LinkedIn profile/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Announcement post' }));
@@ -196,40 +232,144 @@ describe('LinkedInExportView', () => {
       i18n_strings: { ...EXPORT_PROFILE.i18n_strings, tagline: { en: 'x'.repeat(230), fr: 'Programmeuse' } },
       experiences: [],
     } as ProfessionalProfile;
-    render(<LinkedInExportView profile={profile} />);
+    render(<LinkedInExportView api={api} profile={profile} />);
     expect(screen.getByText('230 / 220 — 10 over LinkedIn’s limit')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'fr' }));
     expect(screen.getByText('Programmeuse')).toBeInTheDocument();
   });
 
-  it('drafts, edits and copies an announcement post', async () => {
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+  it('writes a project as context, actions and results, and can go back', async () => {
+    const { unmount } = render(
+      <LinkedInExportView api={api} profile={EXPORT_PROFILE} provider="gemini" geminiTier="free" />,
+    );
+    const project = () => within(block('Projects: Engine (v2)'));
+    expect(
+      within(block('Experience: Engineer')).queryByRole('button', { name: /Write with AI/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(project().getByRole('button', { name: 'Write with AI: Engine (v2)' }));
+    expect(project().getByRole('status')).toHaveTextContent('Writing');
+    expect(screen.getByRole('button', { name: 'Write with AI: Notes' })).toBeDisabled();
+
+    expect(await project().findByText(/Context & Challenge: A 36h sprint/)).toBeInTheDocument();
+    expect(draftLinkedInText.mock.calls[0][0]).toEqual({
+      section: 'projects',
+      item_id: 'p1',
+      locale: 'en',
+      provider: 'gemini',
+      gemini_tier: 'free',
+    });
+    expect(project().getByText('Written by AI')).toBeInTheDocument();
+    expect(project().getByText('Check the number 99.')).toBeInTheDocument();
+    expect(project().getByRole('button', { name: 'Rewrite with AI: Engine (v2)' })).toBeEnabled();
+
+    // The text is still there next time, and says when the entry moved on.
+    unmount();
+    const changed = {
+      ...EXPORT_PROFILE,
+      projects: [{ ...EXPORT_PROFILE.projects[0], briefDescription: { en: 'Rewritten.' } }],
+    } as ProfessionalProfile;
+    render(<LinkedInExportView api={api} profile={changed} />);
+    expect(project().getByText(/changed in your Career Database since/)).toBeInTheDocument();
+    fireEvent.click(
+      project().getByRole('button', { name: 'Use my Career Database text for Description' }),
+    );
+    expect(project().getByText('Rewritten.')).toBeInTheDocument();
+    expect(project().queryByText('Written by AI')).not.toBeInTheDocument();
+  });
+
+  it('says why a text could not be written, and stops on request', async () => {
+    draftLinkedInText.mockRejectedValueOnce(new Error('The model returned an empty answer.'));
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
+    const write = () => screen.getByRole('button', { name: 'Write with AI: Ada Lovelace' });
+    fireEvent.click(write());
+    expect(await screen.findByRole('alert')).toHaveTextContent('empty answer');
+
+    draftLinkedInText.mockImplementationOnce(
+      (_payload: unknown, signal: AbortSignal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    fireEvent.click(write());
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(write()).toBeEnabled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  const openPosts = () =>
     fireEvent.click(screen.getByRole('button', { name: 'Announcement post' }));
-    const draft = screen.getByRole('textbox', { name: 'Post draft' }) as HTMLTextAreaElement;
-    expect(draft.value.startsWith('New project: Engine (v2)')).toBe(true);
+  const postText = () => screen.getByRole('textbox', { name: 'Post draft' });
+
+  it('drafts, edits and copies an announcement post', async () => {
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
+    openPosts();
+    // Each language has its own block, so the profile-wide language is out of the way.
+    expect(screen.queryByRole('group', { name: 'Language of the LinkedIn export' })).toBeNull();
+    expect(postText()).toHaveTextContent(/^New project: Engine \(v2\)/);
+    expect(postText().querySelector('strong')).toHaveTextContent('New project: Engine (v2)');
     expect(screen.getByText(/ \/ 10,000$/)).toBeInTheDocument();
 
     chooseOption(screen.getByRole('combobox', { name: 'Entry to announce' }), 'Experiences · Engineer · Acme');
-    expect(draft.value.startsWith('New role: Engineer at Acme')).toBe(true);
+    expect(postText()).toHaveTextContent(/^New role: Engineer at Acme/);
+    const english = screen.getByRole('button', { name: 'English' });
+    fireEvent.click(english);
+    expect(english).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Portuguese' }));
+    expect(postText()).toHaveTextContent(/\[🇺🇸 EN\].*\[🇧🇷 PT-BR\]\s*Novo cargo: Engineer em Acme/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Links at the end (one per line)' }), {
+      target: { value: 'https://youtu.be/x' },
+    });
+    expect(postText()).toHaveTextContent('▶️ Demo: https://youtu.be/x');
 
-    fireEvent.change(draft, { target: { value: 'My own words' } });
-    expect(draft.value).toBe('My own words');
+    postText().innerHTML = 'My <strong>own</strong> words';
+    fireEvent.input(postText());
+    expect(screen.getByRole('button', { name: 'Portuguese' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Copy post' }));
     expect(await screen.findByText('Copied')).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith('My own words');
+    expect(writeText).toHaveBeenLastCalledWith('My own words');
+    fireEvent.click(screen.getByRole('checkbox', { name: /special letters/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy post' }));
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('My 𝗼𝘄𝗻 words'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard my edits' }));
-    expect(draft.value.startsWith('New role: Engineer at Acme')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'pt-br' }));
-    expect(draft.value.startsWith('Novo cargo: Engineer em Acme')).toBe(true);
+    expect(postText()).toHaveTextContent('Novo cargo: Engineer em Acme');
+  });
 
-    fireEvent.change(draft, { target: { value: '  ' } });
-    expect(screen.getByRole('button', { name: 'Copy post' })).toBeDisabled();
+  it('writes a post with the notes given, and remembers it', async () => {
+    const { unmount } = render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
+    openPosts();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Anything to include? (optional)' }), {
+      target: { value: 'With Grace.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'French' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Write with AI: Engine (v2)' }));
+    expect(await screen.findByText('Check the number 36.')).toBeInTheDocument();
+    expect(draftLinkedInPost.mock.calls[0][0]).toEqual({
+      section: 'projects',
+      item_id: 'p1',
+      locales: ['en', 'fr'],
+      notes: 'With Grace.',
+    });
+    expect(postText()).toHaveTextContent('⚡ 36 hours, 1 engine');
+    expect(postText()).toHaveTextContent('#Engine');
+    expect(screen.getByText(/Not written yet: French/)).toBeInTheDocument();
+
+    unmount();
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
+    openPosts();
+    expect(postText()).toHaveTextContent('⚡ 36 hours, 1 engine');
+    fireEvent.click(screen.getByRole('button', { name: 'Use my Career Database text' }));
+    expect(postText()).toHaveTextContent('New project: Engine (v2)');
+    expect(screen.queryByText('Check the number 36.')).not.toBeInTheDocument();
+
+    draftLinkedInPost.mockRejectedValueOnce(new Error('No connection'));
+    fireEvent.click(screen.getByRole('button', { name: 'Write with AI: Engine (v2)' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
   it('reports clipboard failures without remembering the copy', async () => {
     writeText.mockRejectedValue(new Error('denied'));
-    render(<LinkedInExportView profile={EXPORT_PROFILE} />);
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     const intro = block(INTRO);
     fireEvent.click(within(intro).getByRole('button', { name: 'Copy Headline' }));
     expect(await within(intro).findByText('Copy failed')).toBeInTheDocument();

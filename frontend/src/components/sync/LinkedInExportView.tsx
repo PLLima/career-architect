@@ -1,9 +1,12 @@
 import { BriefcaseBusiness, ExternalLink } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import type { StudioApiClient } from '../../api/client';
 import type { ProfessionalProfile, ProfileLocale } from '../../api/profileTypes';
 import { useCopyFeedback } from '../../hooks/useCopyFeedback';
+import { useLinkedInDrafts } from '../../hooks/useLinkedInDrafts';
 import { normalizeDisplayHref } from '../../utils/displayLinks';
 import type { LinkedInEntry } from '../../utils/linkedinBrowse';
+import { withDrafts } from '../../utils/linkedinDrafts';
 import {
   type LinkedInField,
   type LinkedInGroupKey,
@@ -16,13 +19,15 @@ import {
   rememberCopied,
   snapshotKey,
 } from '../../utils/linkedinSnapshot';
+import type { ModelChoice } from '../../utils/modelChoice';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { togglePillClass } from '../ui/togglePill';
 import { LinkedInBlockList } from './LinkedInBlockList';
 import { LinkedInPostPanel } from './LinkedInPostPanel';
 
-interface LinkedInExportViewProps {
+interface LinkedInExportViewProps extends ModelChoice {
+  api: StudioApiClient;
   profile: ProfessionalProfile;
 }
 
@@ -31,10 +36,15 @@ type GroupFilter = LinkedInGroupKey | 'all' | 'posts';
 /**
  * Policy-safe LinkedIn export: every profile section as plain-text blocks to
  * copy into LinkedIn by hand, checked against LinkedIn's character limits,
- * with what changed since the last copy, plus editable announcement post
- * drafts. Career Architect never signs in to LinkedIn or posts for the user.
+ * with what changed since the last copy, texts a model can write on request,
+ * and editable announcement posts. Career Architect never signs in to LinkedIn or posts for the user.
  */
-export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
+export function LinkedInExportView({
+  api,
+  profile,
+  provider,
+  geminiTier,
+}: LinkedInExportViewProps) {
   const [locale, setLocale] = useState<ProfileLocale>(() =>
     resolveProfileLocale(profile.metadata?.defaultLanguage),
   );
@@ -42,7 +52,15 @@ export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
   const [snapshot, setSnapshot] = useState<CopiedSnapshot>(() => loadCopiedSnapshot());
   const clipboard = useCopyFeedback();
 
-  const groups = useMemo(() => buildLinkedInGroups(profile, locale), [profile, locale]);
+  const model = { provider, geminiTier };
+  const writer = useLinkedInDrafts({ api, profile, locale, model });
+  const { drafts } = writer;
+
+  const storedGroups = useMemo(() => buildLinkedInGroups(profile, locale), [profile, locale]);
+  const groups = useMemo(
+    () => withDrafts(storedGroups, drafts, locale),
+    [storedGroups, drafts, locale],
+  );
   const entries = useMemo<LinkedInEntry[]>(
     () =>
       groups
@@ -127,16 +145,18 @@ export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
             Announcement post
           </button>
         </div>
-        <LocaleToggleGroup
-          value={locale}
-          onChange={setLocale}
-          ariaLabel="Language of the LinkedIn export"
-          compact
-        />
+        {filter !== 'posts' && (
+          <LocaleToggleGroup
+            value={locale}
+            onChange={setLocale}
+            ariaLabel="Language of the LinkedIn export"
+            compact
+          />
+        )}
       </div>
 
       {filter === 'posts' ? (
-        <LinkedInPostPanel profile={profile} locale={locale} />
+        <LinkedInPostPanel api={api} profile={profile} locale={locale} model={model} />
       ) : groups.length === 0 ? (
         <p className="cursor-text select-text text-xs text-text-muted">
           Your Career Database has nothing to export yet.
@@ -148,6 +168,14 @@ export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
               ? 'Everything here matches what you last copied.'
               : `${pendingCount} ${pendingCount === 1 ? 'field differs' : 'fields differ'} from what you last copied.`}
           </p>
+          {writer.error && (
+            <p
+              role="alert"
+              className="cursor-text select-text text-xs text-red-600 dark:text-red-400"
+            >
+              {writer.error}
+            </p>
+          )}
           <LinkedInBlockList
             key={filter}
             entries={entries}
@@ -155,6 +183,10 @@ export function LinkedInExportView({ profile }: LinkedInExportViewProps) {
             snapshot={snapshot}
             clipboard={clipboard}
             onCopyField={(entry, field) => void copyField(entry, field)}
+            writingId={writer.writingId}
+            onWrite={(entry) => void writer.write(entry.id, storedGroups)}
+            onStopWriting={writer.stop}
+            onDiscardDraft={writer.discard}
           />
         </>
       )}

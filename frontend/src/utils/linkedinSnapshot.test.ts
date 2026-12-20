@@ -26,17 +26,5 @@ describe('linkedinSnapshot', () => {
     expect(loadCopiedSnapshot()).toEqual({});
     window.localStorage.setItem('career-architect:linkedin-copied:v1', '{"a":"x","b":2}');
     expect(loadCopiedSnapshot()).toEqual({ a: 'x' });
-    expect(loadCopiedSnapshot(null)).toEqual({});
-  });
-
-  it('keeps the snapshot in memory when storage refuses to save', () => {
-    const storage = {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error('QuotaExceededError');
-      },
-    };
-    expect(rememberCopied({ a: '1' }, 'b', '2', storage)).toEqual({ a: '1', b: '2' });
-    expect(rememberCopied({}, 'c', '3', null)).toEqual({ c: '3' });
   });
 });

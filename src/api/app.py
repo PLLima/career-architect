@@ -14,6 +14,7 @@ from src.api.deterministic_pipeline import register_deterministic_latex_routes
 from src.api.github_routes import register_github_routes
 from src.api.http_errors import call_with_upstream_error_mapping
 from src.api.intake_routes import register_intake_routes
+from src.api.linkedin_routes import register_linkedin_routes
 from src.api.media_routes import register_media_manager_routes
 from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.profile_routes import register_profile_routes
@@ -307,6 +308,7 @@ def create_app(
     register_media_manager_routes(api, studio)
     register_intake_routes(api, studio)
     register_github_routes(api, studio, github_client)
+    register_linkedin_routes(api, studio)
 
     return api
 

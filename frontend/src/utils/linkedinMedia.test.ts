@@ -60,7 +60,9 @@ describe('media ideas', () => {
   });
 
   it('suggests what to attach to a post', () => {
-    expect(links(postMedia({ demo: 'https://d', code: 'https://c' }))).toHaveLength(2);
-    expect(links(postMedia({ demo: '', code: '' }))).toHaveLength(0);
+    expect(
+      links(postMedia(['https://github.com/a/b', 'https://youtu.be/x', 'https://a.dev'])),
+    ).toHaveLength(2);
+    expect(links(postMedia([]))).toHaveLength(0);
   });
 });

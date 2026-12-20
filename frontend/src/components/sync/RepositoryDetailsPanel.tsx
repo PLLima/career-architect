@@ -10,6 +10,7 @@ import type { GeminiTier, LLMProvider } from '../../api/types';
 import { useBrowse } from '../../hooks/useBrowse';
 import { errorMessage } from '../../utils/errorMessage';
 import { parseStudioError } from '../../utils/errorDisplay';
+import { modelChoiceFields } from '../../utils/modelChoice';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import {
   REPOSITORY_BROWSE_CONFIG,
@@ -78,10 +79,7 @@ export function RepositoryDetailsPanel({
         const suggestion = await api.suggestGitHubRepository(
           ownerOf(repo),
           repo.name,
-          {
-            ...(provider && { provider }),
-            ...(provider === 'gemini' && geminiTier === 'free' && { gemini_tier: 'free' as const }),
-          },
+          modelChoiceFields({ provider, geminiTier }),
           controller.signal,
         );
         setSuggestions((prev) => ({ ...prev, [repo.full_name]: suggestion }));

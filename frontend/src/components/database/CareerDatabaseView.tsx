@@ -750,7 +750,12 @@ export function CareerDatabaseView({
                 onProfileChanged={() => void loadProfile()}
               />
             ) : activeNav === 'linkedin' ? (
-              <LinkedInExportView profile={profile} />
+              <LinkedInExportView
+                api={api}
+                profile={profile}
+                provider={provider}
+                geminiTier={geminiTier}
+              />
             ) : activeNav === 'documents' ? (
               <ArchivedDocumentsView
                 resumes={archivedResumes}

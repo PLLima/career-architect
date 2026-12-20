@@ -7,6 +7,7 @@ prevents pylint `R0801 duplicate-code` violations from copy-pasted test data.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from typing import Any
 
@@ -87,3 +88,15 @@ class StubAgent(BaseAgent):
             }
         )
         return self.response
+
+
+class JsonStubAgent(StubAgent):
+    """A stub agent whose fixed answer is a JSON object."""
+
+    def __init__(self, answer: dict[str, Any]) -> None:
+        super().__init__(json.dumps(answer))
+
+    @property
+    def prompt(self) -> str:
+        """The last prompt it was sent."""
+        return str(self.calls[-1]["prompt"])

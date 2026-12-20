@@ -57,6 +57,8 @@ export interface LinkedInField {
   pills?: string[];
   /** A short tip on how to use the field. */
   hint?: string;
+  /** Set when a model wrote the text: what to check, and whether the profile changed since. */
+  draft?: { warnings: string[]; outdated: boolean };
 }
 
 /** One LinkedIn entry (a position, a school, ...) and its fields. */

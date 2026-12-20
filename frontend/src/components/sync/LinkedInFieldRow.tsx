@@ -4,6 +4,7 @@ import { overLimit } from '../../utils/linkedinBrowse';
 import type { LinkedInField } from '../../utils/linkedinExport';
 import type { CopyStatus } from '../../utils/linkedinSnapshot';
 import { diffWords } from '../../utils/wordDiff';
+import { DraftWarnings } from './WriteWithAiButton';
 import { copyButtonClass } from './syncStyles';
 
 const STATUS_BADGE: Record<Exclude<CopyStatus, 'copied'>, { label: string; className: string }> = {
@@ -41,6 +42,7 @@ interface LinkedInFieldRowProps {
   /** The pill whose copy just worked, if any. */
   copiedPill: string | null;
   onCopyPill: (pill: string) => void;
+  onDiscardDraft: () => void;
 }
 
 /** Skills as pills: LinkedIn takes them one by one, so each copies itself. */
@@ -86,6 +88,7 @@ export function LinkedInFieldRow({
   onCopy,
   copiedPill,
   onCopyPill,
+  onDiscardDraft,
 }: LinkedInFieldRowProps) {
   const [showChanges, setShowChanges] = useState(false);
   const badge = field.info || status === 'copied' ? null : STATUS_BADGE[status];
@@ -98,6 +101,21 @@ export function LinkedInFieldRow({
             <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}>
               {badge.label}
             </span>
+          )}
+          {field.draft && (
+            <>
+              <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                Written by AI
+              </span>
+              <button
+                type="button"
+                aria-label={`Use my Career Database text for ${field.label}`}
+                onClick={onDiscardDraft}
+                className="cursor-pointer text-[11px] font-medium text-accent underline-offset-2 hover:underline"
+              >
+                Use my Career Database text
+              </button>
+            </>
           )}
           {status === 'changed' && previous !== undefined && !field.info && (
             <button
@@ -167,6 +185,12 @@ export function LinkedInFieldRow({
           {field.text}
         </p>
       )}
+      {field.draft?.outdated && (
+        <p className="text-[11px] text-amber-700 dark:text-amber-400">
+          This entry changed in your Career Database since the text was written.
+        </p>
+      )}
+      <DraftWarnings warnings={field.draft?.warnings ?? []} />
     </div>
   );
 }

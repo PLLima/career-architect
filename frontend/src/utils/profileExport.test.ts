@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ProfessionalProfile, ProjectItem, SkillItem } from '../api/profileTypes';
+import type { ProfessionalProfile, SkillItem } from '../api/profileTypes';
 import {
   byRecency,
   escapeMarkdown,
-  featuredProjects,
-  groupedSkills,
   localizedList,
   richToMarkdown,
   richToPlain,
@@ -24,17 +22,6 @@ const skill = (
   name: { en: name, fr: `${name}-fr` },
   metadata: { displayOrder: 0 },
   ...overrides,
-});
-
-const project = (id: string, priority: number, shown = true): ProjectItem => ({
-  _id: id,
-  url: '',
-  timeline: { startDate: '2025-01', endDate: null },
-  metadata: { showOnWebsite: shown, priorityScore: priority },
-  name: { en: id },
-  briefDescription: {},
-  detailedDescription: {},
-  techStackRefs: [],
 });
 
 const profileWith = (overrides: Partial<ProfessionalProfile>) =>
@@ -68,35 +55,16 @@ describe('profileExport', () => {
     expect(yearRange(undefined, 'en')).toBe('');
   });
 
-  it('resolves skill names and groups hard skills before soft skills', () => {
+  it('resolves skill names, skipping unknown ones', () => {
     const profile = profileWith({
       skills: [
-        skill('rust', 'Rust', { metadata: { displayOrder: 2 } }),
-        skill('py', 'Python', { metadata: { displayOrder: 1 } }),
-        skill('docker', 'Docker', { subCategory: '' }),
-        skill('team', 'Teamwork', { category: 'soft_skill' }),
+        skill('rust', 'Rust'),
+        skill('py', 'Python'),
         skill('blank', '', { name: {} }),
       ],
     });
-    expect(skillNames(profile, ['py', 'missing', 'rust'], 'fr')).toEqual(['Python-fr', 'Rust-fr']);
+    expect(skillNames(profile, ['py', 'missing', 'blank', 'rust'], 'fr')).toEqual(['Python-fr', 'Rust-fr']);
     expect(skillNames(profile, undefined, 'en')).toEqual([]);
-    expect(groupedSkills(profile, 'en')).toEqual({
-      hard: [
-        ['Other', ['Docker']],
-        ['Languages', ['Python', 'Rust']],
-      ],
-      soft: ['Teamwork'],
-    });
-    expect(groupedSkills(profileWith({ skills: undefined }), 'en')).toEqual({ hard: [], soft: [] });
-  });
-
-  it('features the shown projects by priority within the website cap', () => {
-    const profile = profileWith({
-      metadata: { profilePicturePath: '', defaultLanguage: 'en', websiteMaxProjects: 2 },
-      projects: [project('low', 10), project('hidden', 99, false), project('top', 90), project('mid', 50)],
-    });
-    expect(featuredProjects(profile).map((p) => p._id)).toEqual(['top', 'mid']);
-    expect(featuredProjects(profileWith({ projects: undefined }))).toEqual([]);
   });
 
   it('sorts by recency and truncates at word boundaries', () => {

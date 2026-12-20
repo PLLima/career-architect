@@ -149,6 +149,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Saved Banner** | The dismiss X wrapped below long text; it stays at the top right corner | *pending* | `MultimodalIntakeView.test.tsx` |
 | **Commit All** | Several drafted entries, deletions included, had to be saved one by one; **Commit All to Database** saves them in order and stops at questions or errors | *pending* | `MultimodalIntakeView.test.tsx` |
 | **Plain Setup Messages** | GitHub, Cloud Mode, Free Tier, database, Cloudinary and website-update messages named `.env` and its keys. They now say what is not set up and point to the README, where the setup steps are. | *pending* | `test_user_facing_texts.py` (scans every backend sentence and every interface line), `errorDisplay.test.ts`, `GitHubSyncView.test.tsx` |
+| **GitHub Profile README** | The generated README was a plain Markdown list, far simpler than the owner's hand-made one. It now follows that layout: centered greeting and contact badges, About Me bullets, a Technical Arsenal of brand badges, a Featured Projects table and a closing line, with a picker for the projects to feature. Brand badges are found in every language, and a double degree is mentioned only when the profile says so. | *pending* | `githubReadme.test.ts`, `techBadges.test.ts`, `GitHubSyncView.test.tsx` |
 
 ---
 

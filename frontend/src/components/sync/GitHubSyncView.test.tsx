@@ -86,12 +86,12 @@ describe('GitHubSyncView', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/Account: ada/)).toBeInTheDocument();
-    expect(readmeBox().value.startsWith(`Intro\n${README_MARKER_START}\n# Ada Lovelace`)).toBe(true);
+    expect(readmeBox().value.startsWith(`Intro\n${README_MARKER_START}\n\n<div align="center">\n  <h1>Hi there, I'm Ada Lovelace`)).toBe(true);
     expect(readmeBox().value.endsWith(`${README_MARKER_END}\nOutro\n`)).toBe(true);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Current on GitHub' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Current on GitHub' }));
     expect(screen.getByLabelText('Current README on GitHub')).toHaveTextContent('old');
-    fireEvent.click(screen.getByRole('tab', { name: 'README to publish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'README to publish' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Publish README.md to ada/ada?' });
@@ -102,7 +102,7 @@ describe('GitHubSyncView', () => {
       'https://github.com/ada/ada/blob/main/README.md',
     );
     const published = api.publishGitHubProfileReadme.mock.calls[0][0] as string;
-    expect(published).toContain('## Featured projects');
+    expect(published).toContain('## 🚀 Featured Projects');
     // The published README is now the current one.
     expect(screen.getByText('Your profile README on GitHub already matches.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish to GitHub' })).toBeDisabled();
@@ -111,20 +111,36 @@ describe('GitHubSyncView', () => {
   it('regenerates for the chosen language and sections, and keeps or discards manual edits', async () => {
     renderView(mockApi());
     await screen.findByText(/Only the Career Architect section/);
-    fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
-    expect(screen.getByRole('button', { name: 'Skills' })).toHaveAttribute('aria-pressed', 'false');
-    expect(readmeBox().value).not.toContain('## Skills');
-    fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
-    expect(readmeBox().value).toContain('## Skills');
+    fireEvent.click(screen.getByRole('button', { name: 'Technical Arsenal' }));
+    expect(screen.getByRole('button', { name: 'Technical Arsenal' })).toHaveAttribute('aria-pressed', 'false');
+    expect(readmeBox().value).not.toContain('## 🛠️ Technical Arsenal');
+    fireEvent.click(screen.getByRole('button', { name: 'Technical Arsenal' }));
+    expect(readmeBox().value).toContain('## 🛠️ Technical Arsenal');
 
     fireEvent.click(screen.getByRole('button', { name: 'fr' }));
-    expect(readmeBox().value).toContain('## Projets phares');
+    expect(readmeBox().value).toContain('## 🚀 Projets phares');
 
     fireEvent.change(readmeBox(), { target: { value: 'My own README' } });
     expect(readmeBox().value).toBe('My own README');
     fireEvent.click(screen.getByRole('button', { name: 'Discard my edits' }));
-    expect(readmeBox().value).toContain('## Projets phares');
+    expect(readmeBox().value).toContain('## 🚀 Projets phares');
     expect(screen.queryByRole('button', { name: 'Discard my edits' })).not.toBeInTheDocument();
+  });
+
+  it('lets the user pick the projects to feature', async () => {
+    renderView(mockApi());
+    await screen.findByText(/Only the Career Architect section/);
+    const picker = screen.getByRole('group', { name: 'Projects to feature', hidden: true });
+    const engine = within(picker).getByRole('button', { name: 'Engine (v2)', hidden: true });
+    expect(engine).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Projects to feature (2 of 2)')).toBeInTheDocument();
+    fireEvent.change(readmeBox(), { target: { value: 'My own README' } });
+    fireEvent.click(engine);
+    expect(readmeBox().value).not.toContain('**Engine**');
+    expect(readmeBox().value).toContain('| **Notes** |');
+    expect(screen.getByText('Projects to feature (1 of 2)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Featured Projects' }));
+    expect(screen.queryByRole('group', { name: 'Projects to feature', hidden: true })).not.toBeInTheDocument();
   });
 
   it('warns before replacing a README without markers and explains a new one', async () => {
@@ -135,7 +151,7 @@ describe('GitHubSyncView', () => {
     });
     renderView(api);
     expect(
-      await screen.findByText(/has no Career Architect section, so publishing replaces all of it/),
+      await screen.findByText(/was not made with Career Architect, so publishing replaces all of it/),
     ).toBeInTheDocument();
   });
 
@@ -148,7 +164,7 @@ describe('GitHubSyncView', () => {
     });
     renderView(api);
     expect(await screen.findByText('Publishing creates README.md in ada/ada.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Current on GitHub' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Current on GitHub' }));
     expect(screen.getByText('There is no profile README yet.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));

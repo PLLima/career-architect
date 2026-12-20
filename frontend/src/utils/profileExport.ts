@@ -3,11 +3,9 @@ import type {
   LocalizedString,
   ProfessionalProfile,
   ProfileLocale,
-  ProjectItem,
 } from '../api/profileTypes';
 import { pickLocalized } from '../components/database/sectionMeta';
-import { isSoftSkillCategory, parseCareerRichText } from './careerRichText';
-import { getWebsiteMaxProjects } from './websiteSlots';
+import { parseCareerRichText } from './careerRichText';
 
 /**
  * Shared helpers for exporting the Career Database to other profiles (GitHub
@@ -100,39 +98,6 @@ export function skillNames(
     .filter((skill) => skill !== undefined)
     .map((skill) => localized(skill.name, locale))
     .filter(Boolean);
-}
-
-/** Hard skills grouped by sub-category (display order kept), then the soft skills. */
-export function groupedSkills(
-  profile: ProfessionalProfile,
-  locale: ProfileLocale,
-): { hard: [string, string[]][]; soft: string[] } {
-  const ordered = [...(profile.skills ?? [])].sort(
-    (a, b) => (a.metadata?.displayOrder ?? 0) - (b.metadata?.displayOrder ?? 0),
-  );
-  const hard = new Map<string, string[]>();
-  const soft: string[] = [];
-  for (const skill of ordered) {
-    const name = localized(skill.name, locale);
-    if (!name) {
-      continue;
-    }
-    if (isSoftSkillCategory(skill.category)) {
-      soft.push(name);
-    } else {
-      const group = skill.subCategory?.trim() || 'Other';
-      hard.set(group, [...(hard.get(group) ?? []), name]);
-    }
-  }
-  return { hard: [...hard.entries()], soft };
-}
-
-/** The projects shown on the website, highest priority first, within the website's cap. */
-export function featuredProjects(profile: ProfessionalProfile): ProjectItem[] {
-  return (profile.projects ?? [])
-    .filter((project) => project.metadata?.showOnWebsite)
-    .sort((a, b) => (b.metadata?.priorityScore ?? 0) - (a.metadata?.priorityScore ?? 0))
-    .slice(0, getWebsiteMaxProjects(profile));
 }
 
 /** Most recent first by start date (entries without one last). */

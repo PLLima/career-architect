@@ -1,41 +1,29 @@
-import { Check, Copy, FolderGit2, Loader2, RotateCcw, Upload } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { FolderGit2, Loader2, Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   GitHubProfileReadme,
   GitHubRepository,
   GitHubStatusResponse,
 } from '../../api/githubTypes';
-import type { ProfessionalProfile, ProfileLocale } from '../../api/profileTypes';
-import { useCopyFeedback } from '../../hooks/useCopyFeedback';
-import {
-  README_SECTIONS,
-  type ReadmeSection,
-  buildProfileReadme,
-  mergeProfileReadme,
-  repositoryDescription,
-} from '../../utils/githubReadme';
+import type { ProfessionalProfile } from '../../api/profileTypes';
+import { repositoryDescription } from '../../utils/githubReadme';
 import { localized } from '../../utils/profileExport';
 import { resolveProfileLocale } from '../../utils/translationReference';
-import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { errorMessage } from '../../utils/errorMessage';
-import { togglePillClass } from '../ui/togglePill';
+import { GitHubReadmePanel } from './GitHubReadmePanel';
+import { panelCard, secondaryButton } from './syncStyles';
 
 interface GitHubSyncViewProps {
   api: StudioApiClient;
   profile: ProfessionalProfile;
 }
 
-type PendingAction =
-  | { kind: 'readme' }
-  | { kind: 'description'; repo: GitHubRepository; description: string };
-
-const secondaryButton =
-  'inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50';
-
-const primaryButton =
-  'inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50';
+interface PendingDescription {
+  repo: GitHubRepository;
+  description: string;
+}
 
 const TOKEN_HINT =
   'Your account is not connected for publishing (the README explains how). You can still copy the Markdown.';
@@ -51,20 +39,11 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [readme, setReadme] = useState<GitHubProfileReadme | null>(null);
   const [repos, setRepos] = useState<GitHubRepository[] | null>(null);
-  const [locale, setLocale] = useState<ProfileLocale>(() =>
-    resolveProfileLocale(profile.metadata?.defaultLanguage),
-  );
-  const [sections, setSections] = useState<ReadonlySet<ReadmeSection>>(
-    () => new Set(README_SECTIONS.map(({ key }) => key)),
-  );
-  // The user's own edits to the README to publish; null follows the generated one.
-  const [draft, setDraft] = useState<string | null>(null);
-  const [tab, setTab] = useState<'new' | 'current'>('new');
-  const [pending, setPending] = useState<PendingAction | null>(null);
+  const locale = resolveProfileLocale(profile.metadata?.defaultLanguage);
+  const [pending, setPending] = useState<PendingDescription | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; url?: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const { copiedKey, failedKey, copy } = useCopyFeedback();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,27 +69,7 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
     return () => controller.abort();
   }, [api]);
 
-  const generated = useMemo(
-    () => buildProfileReadme(profile, locale, sections),
-    [profile, locale, sections],
-  );
-  const merged = mergeProfileReadme(readme?.content ?? '', generated);
-  const content = draft ?? merged.content;
-  const upToDate = Boolean(readme?.exists) && content === readme?.content;
   const canPublish = status?.can_publish === true;
-
-  const toggleSection = (key: ReadmeSection) => {
-    setDraft(null);
-    setSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  };
 
   const descriptionRows = (repos ?? []).flatMap((repo) => {
     const project = profile.projects.find((item) => item._id === repo.project_id);
@@ -122,34 +81,38 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
   });
   const unlinkedCount = (repos ?? []).filter((repo) => !repo.project_id && !repo.fork).length;
 
-  const runPending = async () => {
+  const publishReadme = async (content: string) => {
+    setActionError(null);
+    try {
+      const res = await api.publishGitHubProfileReadme(content);
+      setReadme((prev) => (prev ? { ...prev, exists: true, content } : prev));
+      setNotice({
+        text: res.created ? 'Created your profile README.' : 'Published your profile README.',
+        url: res.html_url || undefined,
+      });
+    } catch (err) {
+      setActionError(errorMessage(err, 'GitHub refused the change.'));
+    }
+  };
+
+  const updateDescription = async () => {
     if (!pending) {
       return;
     }
     setBusy(true);
     setActionError(null);
     try {
-      if (pending.kind === 'readme') {
-        const res = await api.publishGitHubProfileReadme(content);
-        setReadme((prev) => (prev ? { ...prev, exists: true, content } : prev));
-        setDraft(null);
-        setNotice({
-          text: res.created ? 'Created your profile README.' : 'Published your profile README.',
-          url: res.html_url || undefined,
-        });
-      } else {
-        const updated = await api.updateGitHubRepositoryDescription(
-          pending.repo.full_name.split('/')[0],
-          pending.repo.name,
-          pending.description,
-        );
-        setRepos((prev) =>
-          (prev ?? []).map((repo) =>
-            repo.full_name === pending.repo.full_name ? { ...repo, ...updated } : repo,
-          ),
-        );
-        setNotice({ text: `Updated the description of ${pending.repo.name}.` });
-      }
+      const updated = await api.updateGitHubRepositoryDescription(
+        pending.repo.full_name.split('/')[0],
+        pending.repo.name,
+        pending.description,
+      );
+      setRepos((prev) =>
+        (prev ?? []).map((repo) =>
+          repo.full_name === pending.repo.full_name ? { ...repo, ...updated } : repo,
+        ),
+      );
+      setNotice({ text: `Updated the description of ${pending.repo.name}.` });
     } catch (err) {
       setActionError(errorMessage(err, 'GitHub refused the change.'));
     } finally {
@@ -157,14 +120,6 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
       setPending(null);
     }
   };
-
-  const modeNote = upToDate
-    ? 'Your profile README on GitHub already matches.'
-    : merged.mode === 'create'
-      ? `Publishing creates README.md in ${readme?.repository ?? 'your profile repository'}.`
-      : merged.mode === 'replace-block'
-        ? 'Only the Career Architect section of your README changes; the rest is kept.'
-        : 'Your current README has no Career Architect section, so publishing replaces all of it. Check “Current on GitHub” first.';
 
   return (
     <div className="space-y-5" data-testid="github-sync-view">
@@ -220,120 +175,15 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
 
       {status?.username && (
         <>
-          <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface-panel p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
-                Profile README
-              </h3>
-              <LocaleToggleGroup
-                value={locale}
-                onChange={(next) => {
-                  setLocale(next);
-                  setDraft(null);
-                }}
-                ariaLabel="Language of the GitHub export"
-                compact
-              />
-            </div>
-            <div
-              role="group"
-              aria-label="README sections"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {README_SECTIONS.map(({ key, label }) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={sections.has(key)}
-                  onClick={() => toggleSection(key)}
-                  className={togglePillClass(sections.has(key))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          <GitHubReadmePanel
+            profile={profile}
+            readme={readme}
+            canPublish={canPublish}
+            publishHint={TOKEN_HINT}
+            onPublish={publishReadme}
+          />
 
-            <div role="tablist" aria-label="README version" className="flex gap-1">
-              {(
-                [
-                  ['new', 'README to publish'],
-                  ['current', 'Current on GitHub'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  onClick={() => setTab(value)}
-                  className={togglePillClass(tab === value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {tab === 'new' ? (
-              <textarea
-                aria-label="README to publish"
-                value={readme ? content : ''}
-                readOnly={!readme}
-                onChange={(event) => setDraft(event.target.value)}
-                rows={16}
-                spellCheck={false}
-                className="w-full resize-y rounded-xl border border-border-subtle bg-surface-base px-3 py-2 font-mono text-[11px] leading-relaxed text-text-primary focus:border-accent focus:outline-none"
-              />
-            ) : (
-              <pre
-                aria-label="Current README on GitHub"
-                className="max-h-96 cursor-text select-text overflow-auto whitespace-pre-wrap rounded-xl border border-border-subtle bg-surface-base px-3 py-2 font-mono text-[11px] leading-relaxed text-text-secondary"
-              >
-                {readme?.exists ? readme.content : 'There is no profile README yet.'}
-              </pre>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="cursor-text select-text text-[11px] text-text-muted">
-                {readme ? modeNote : 'Loading your current README…'}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {draft !== null && (
-                  <button type="button" onClick={() => setDraft(null)} className={secondaryButton}>
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Discard my edits
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={!readme}
-                  onClick={() => void copy('readme', content)}
-                  className={secondaryButton}
-                >
-                  {copiedKey === 'readme' ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  {copiedKey === 'readme'
-                    ? 'Copied'
-                    : failedKey === 'readme'
-                      ? 'Copy failed'
-                      : 'Copy Markdown'}
-                </button>
-                <button
-                  type="button"
-                  disabled={!readme || !canPublish || upToDate || !content.trim()}
-                  title={canPublish ? undefined : TOKEN_HINT}
-                  onClick={() => setPending({ kind: 'readme' })}
-                  className={primaryButton}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Publish to GitHub
-                </button>
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface-panel p-4">
+          <section className={panelCard}>
             <div>
               <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
                 Repository descriptions
@@ -374,7 +224,7 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
                                 : undefined
                           }
                           onClick={() =>
-                            setPending({ kind: 'description', repo, description: proposed })
+                            setPending({ repo, description: proposed })
                           }
                           className={secondaryButton}
                         >
@@ -403,19 +253,13 @@ export function GitHubSyncView({ api, profile }: GitHubSyncViewProps) {
 
       {pending && (
         <ConfirmDialog
-          title={
-            pending.kind === 'readme'
-              ? `Publish README.md to ${readme?.repository ?? 'GitHub'}?`
-              : `Update the description of ${pending.repo.full_name}?`
-          }
-          confirmLabel={pending.kind === 'readme' ? 'Publish' : 'Update'}
+          title={`Update the description of ${pending.repo.full_name}?`}
+          confirmLabel="Update"
           busy={busy}
-          onConfirm={() => void runPending()}
+          onConfirm={() => void updateDescription()}
           onCancel={() => setPending(null)}
         >
-          {pending.kind === 'readme'
-            ? 'This commits the README to your public profile repository on GitHub. Earlier versions stay in its history.'
-            : `GitHub will show: “${pending.description}”`}
+          {`GitHub will show: “${pending.description}”`}
         </ConfirmDialog>
       )}
     </div>

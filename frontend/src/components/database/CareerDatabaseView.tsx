@@ -639,12 +639,12 @@ export function CareerDatabaseView({
 
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
             {error && (
-              <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
+              <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-danger">
                 {error}
               </div>
             )}
             {notice && (
-              <div className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+              <div className="cursor-text select-text rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-success">
                 {notice}
               </div>
             )}

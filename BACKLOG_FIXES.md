@@ -159,6 +159,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Credentials in Errors** | An error from a service could repeat a connection string or key on screen and in the log of failed requests. Every configured credential is now blanked out of the error text. | *pending* | `test_http_errors.py` |
 | **Desktop Window Policy** | The desktop window's content policy now also forbids plug-ins, a changed base address, form submissions and embedding, and an attachment link named like a document can no longer read a file of another kind. | *pending* | `test_tauri_config.py`, `lib.rs` tests |
 | **Privacy Guard** | Nothing stopped a key, a connection string or the settings file from being committed to this public repository. A test now scans every tracked file for them, in CI too. | *pending* | `test_repository_privacy.py` |
+| **Accessibility: Colors** | Accent text was hard to read on dark surfaces (2.2:1), and status colors and field borders were too faint in places; keyboard focus was only a border change. Both themes now have their own accent, danger, success, warning and info text colors (at least 4.5:1, also on their badges), field borders and one visible focus ring (at least 3:1). | *pending* | `theme.test.ts` measures the contrast of both themes from the stylesheet |
 
 ---
 

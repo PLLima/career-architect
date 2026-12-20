@@ -171,7 +171,7 @@ export function LinkedInExportView({
           {writer.error && (
             <p
               role="alert"
-              className="cursor-text select-text text-xs text-red-600 dark:text-red-400"
+              className="cursor-text select-text text-xs text-danger"
             >
               {writer.error}
             </p>

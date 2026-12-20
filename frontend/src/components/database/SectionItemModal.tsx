@@ -143,7 +143,7 @@ export function SectionItemModal({
             className="flex-1 space-y-4 overflow-y-auto px-5 py-4"
           >
             {error && (
-              <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+              <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-danger">
                 {error}
               </div>
             )}

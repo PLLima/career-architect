@@ -11,7 +11,7 @@ const STATUS_BADGE: Record<Exclude<CopyStatus, 'copied'>, { label: string; class
   new: { label: 'Not copied yet', className: 'bg-surface-elevated text-text-muted' },
   changed: {
     label: 'Changed since last copy',
-    className: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+    className: 'bg-amber-500/15 text-warning',
   },
 };
 
@@ -24,7 +24,7 @@ export function CharacterCount({ length, limit }: { length: number; limit?: numb
   const over = length > limit;
   return (
     <span
-      className={`text-[11px] ${over ? 'font-semibold text-red-600 dark:text-red-400' : 'text-text-muted'}`}
+      className={`text-[11px] ${over ? 'font-semibold text-danger' : 'text-text-muted'}`}
     >
       {formatCount(length)} / {formatCount(limit)}
       {over && ` — ${formatCount(length - limit)} over LinkedIn’s limit`}
@@ -63,11 +63,11 @@ function PillList({
               onClick={() => onCopyPill(pill)}
               className={`inline-flex cursor-pointer select-none items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors hover:border-accent hover:text-accent ${
                 pill.length > limit
-                  ? 'border-red-500/50 text-red-600 dark:text-red-400'
+                  ? 'border-red-500/50 text-danger'
                   : 'border-border-subtle bg-surface-elevated text-text-primary'
               }`}
             >
-              {copiedPill === pill && <Check className="h-3 w-3 text-emerald-500" />}
+              {copiedPill === pill && <Check className="h-3 w-3 text-success" />}
               {pill}
             </button>
           </li>
@@ -161,12 +161,12 @@ export function LinkedInFieldRow({
             ) : segment.type === 'added' ? (
               <ins
                 key={index}
-                className="bg-emerald-500/15 text-emerald-700 no-underline dark:text-emerald-400"
+                className="bg-emerald-500/15 text-success no-underline"
               >
                 {segment.text}
               </ins>
             ) : (
-              <del key={index} className="bg-red-500/10 text-red-600 dark:text-red-400">
+              <del key={index} className="bg-red-500/10 text-danger">
                 {segment.text}
               </del>
             ),
@@ -186,7 +186,7 @@ export function LinkedInFieldRow({
         </p>
       )}
       {field.draft?.outdated && (
-        <p className="text-[11px] text-amber-700 dark:text-amber-400">
+        <p className="text-[11px] text-warning">
           This entry changed in your Career Database since the text was written.
         </p>
       )}

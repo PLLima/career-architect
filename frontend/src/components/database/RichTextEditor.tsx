@@ -710,7 +710,7 @@ export function RichTextEditor({
         </div>
       )}
       {isEmpty && placeholder && (
-        <span className="pointer-events-none select-none absolute top-1.5 left-2.5 text-xs text-text-muted/70">
+        <span className="pointer-events-none select-none absolute top-1.5 left-2.5 text-xs text-text-muted">
           {placeholder}
         </span>
       )}

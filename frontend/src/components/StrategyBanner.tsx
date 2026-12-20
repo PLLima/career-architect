@@ -139,11 +139,11 @@ export function StrategyBanner({
             const isSelectable = Boolean(onSelectProcessItem) && completed;
             const pillClass =
               item.status === 'ready'
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-success'
                 : item.status === 'running'
                   ? 'border-accent/40 bg-accent/10 text-accent'
                   : item.status === 'error'
-                    ? 'border-red-500/30 bg-red-500/10 text-red-500'
+                    ? 'border-red-500/30 bg-red-500/10 text-danger'
                     : 'border-border-subtle bg-surface-panel text-text-muted';
             const cursorClass = isSelectable
               ? isActive
@@ -228,8 +228,8 @@ export function StrategyBanner({
             <span
               className={`inline-flex cursor-text select-text items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                 isAnglo
-                  ? 'border-sky-500/30 bg-sky-500/10 text-sky-500 dark:text-sky-400'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                  ? 'border-sky-500/30 bg-sky-500/10 text-info'
+                  : 'border-amber-500/30 bg-amber-500/10 text-warning'
               }`}
             >
               <Globe className="h-3 w-3" />

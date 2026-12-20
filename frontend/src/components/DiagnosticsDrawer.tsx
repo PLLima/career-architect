@@ -61,7 +61,7 @@ export function DiagnosticsDrawer({
           <span
             className={`cursor-text select-text rounded-full px-2 py-0.5 text-[11px] font-medium ${
               errorCount > 0 || hasOverflow
-                ? 'bg-red-500/15 text-red-400'
+                ? 'bg-red-500/15 text-danger'
                 : 'bg-surface-elevated text-text-muted'
             }`}
           >
@@ -72,7 +72,7 @@ export function DiagnosticsDrawer({
           {autoRepairAttempts > 0 && errorCount === 0 && !hasOverflow && (
             <span
               data-testid="auto-repaired-badge"
-              className="cursor-text select-text rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+              className="cursor-text select-text rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-success"
             >
               Auto-repaired ({autoRepairAttempts}{' '}
               {autoRepairAttempts === 1 ? 'pass' : 'passes'})
@@ -123,7 +123,7 @@ export function DiagnosticsDrawer({
               ) : (
                 <ul className="space-y-1">
                   {hasOverflow && compileResult?.page_count !== null && (
-                    <li className="cursor-text select-text rounded-md bg-red-500/10 px-2.5 py-1.5 text-xs text-red-400">
+                    <li className="cursor-text select-text rounded-md bg-red-500/10 px-2.5 py-1.5 text-xs text-danger">
                       Page overflow: compiled {compileResult?.page_count} pages for a strict{' '}
                       {maxPages}-page strategy.
                     </li>
@@ -143,7 +143,7 @@ export function DiagnosticsDrawer({
                             onJumpToLine(diag.line);
                           }
                         }}
-                        className={`flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-red-400 transition-colors ${
+                        className={`flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-danger transition-colors ${
                           diag.line !== null
                             ? 'cursor-pointer hover:bg-red-500/10'
                             : 'cursor-text select-text disabled:cursor-text'
@@ -152,7 +152,7 @@ export function DiagnosticsDrawer({
                         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>
                           {diag.line !== null && (
-                            <strong className="mr-1.5 font-mono text-red-300">
+                            <strong className="mr-1.5 font-mono text-danger">
                               L{diag.line}
                             </strong>
                           )}

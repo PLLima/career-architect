@@ -119,13 +119,13 @@ function StudioBrandIcon() {
 
 function ComponentStatusIcon({ status }: { status: ComponentHealth['status'] }) {
   if (status === 'ok') {
-    return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />;
+    return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />;
   }
   if (status === 'degraded') {
-    return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />;
+    return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" />;
   }
   if (status === 'error') {
-    return <XCircle className="h-3.5 w-3.5 shrink-0 text-red-500" />;
+    return <XCircle className="h-3.5 w-3.5 shrink-0 text-danger" />;
   }
   return <MinusCircle className="h-3.5 w-3.5 shrink-0 text-text-muted" />;
 }
@@ -345,8 +345,8 @@ export function StudioHeader({
               onClick={() => setDiagnosticsOpen((prev) => !prev)}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                 hasHardError
-                  ? 'border-red-500/35 bg-red-500/10 text-red-500 hover:bg-red-500/15'
-                  : 'border-amber-500/35 bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 dark:text-amber-400'
+                  ? 'border-red-500/35 bg-red-500/10 text-danger hover:bg-red-500/15'
+                  : 'border-amber-500/35 bg-amber-500/10 text-warning hover:bg-amber-500/15'
               }`}
             >
               {isOffline ? (
@@ -401,7 +401,7 @@ export function StudioHeader({
             </div>
 
             {isOffline ? (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-500">
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-danger">
                 <p className="cursor-text select-text font-semibold">
                   FastAPI backend unreachable
                 </p>
@@ -425,11 +425,11 @@ export function StudioHeader({
                         <span
                           className={`cursor-text select-text rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                             comp.status === 'ok'
-                              ? 'bg-emerald-500/15 text-emerald-500'
+                              ? 'bg-emerald-500/15 text-success'
                               : comp.status === 'degraded'
-                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                ? 'bg-amber-500/15 text-warning'
                                 : comp.status === 'error'
-                                  ? 'bg-red-500/15 text-red-500'
+                                  ? 'bg-red-500/15 text-danger'
                                   : 'bg-surface-panel text-text-muted'
                           }`}
                         >

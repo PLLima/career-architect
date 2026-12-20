@@ -75,19 +75,19 @@ export function IntakeSavedBanner({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
           <div className="cursor-text select-text space-y-1">
             {changes.length === 1 ? (
-              <p className="font-semibold text-emerald-900 dark:text-emerald-200">
+              <p className="font-semibold text-success">
                 <ChangeText change={last} single /> in your Career Database
                 {linkedSkillsText(last.createdSkillsCount)}.
               </p>
             ) : (
               <>
-                <p className="font-semibold text-emerald-900 dark:text-emerald-200">
+                <p className="font-semibold text-success">
                   Saved {changes.length} changes to your Career Database:
                 </p>
-                <ul className="list-disc space-y-0.5 pl-4 text-emerald-900 dark:text-emerald-200">
+                <ul className="list-disc space-y-0.5 pl-4 text-success">
                   {changes.map((change, index) => (
                     <li key={index}>
                       <ChangeText change={change} single={false} />
@@ -98,14 +98,14 @@ export function IntakeSavedBanner({
               </>
             )}
             {rebuild && (
-              <p className="text-emerald-800/90 dark:text-emerald-300/90">{rebuild.reason}</p>
+              <p className="text-success">{rebuild.reason}</p>
             )}
           </div>
         </div>
         <DismissButton
           label="Dismiss saved banner"
           onClick={onDismiss}
-          className="text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+          className="text-success hover:bg-emerald-500/15"
         />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">

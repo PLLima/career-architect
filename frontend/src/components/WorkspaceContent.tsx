@@ -89,7 +89,7 @@ export function WorkspaceContent({
                 ) : (
                   <>
                     Inspect or adjust{' '}
-                    <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.2 text-[10px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
+                    <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.2 text-[10px] font-bold tracking-wide text-success">
                       TARGET MATCH
                     </span>{' '}
                     and{' '}

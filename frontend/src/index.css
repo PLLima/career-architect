@@ -10,6 +10,16 @@
   --color-text-muted: var(--text-muted);
   --color-accent: #a52834;
   --color-accent-hover: #be313f;
+  /*
+   * The brand color is a background for white text. As text, a border or a
+   * focus ring it needs a lighter shade on dark surfaces (WCAG 1.4.3, 1.4.11).
+   */
+  --text-color-accent: var(--accent-text);
+  --border-color-accent: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -21,7 +31,13 @@
   --border-subtle: #dce3ec;
   --text-primary: #111827;
   --text-secondary: #374151;
-  --text-muted: #6b7280;
+  --text-muted: #5b6472;
+  --accent-text: #a52834;
+  --danger: #9f0712;
+  --success: #006045;
+  --warning: #973c00;
+  --info: #00598a;
+  --border-control: #808a9b;
   color-scheme: light;
 }
 
@@ -34,6 +50,12 @@
     --text-primary: #f3f4f6;
     --text-secondary: #cbd5e1;
     --text-muted: #8b98b0;
+    --accent-text: #f07f8a;
+    --danger: #ff8086;
+    --success: #00d492;
+    --warning: #ffb900;
+    --info: #74d4ff;
+    --border-control: #667591;
     color-scheme: dark;
   }
 }
@@ -46,6 +68,12 @@ html.dark {
   --text-primary: #f3f4f6;
   --text-secondary: #cbd5e1;
   --text-muted: #8b98b0;
+  --accent-text: #f07f8a;
+  --danger: #ff8086;
+  --success: #00d492;
+  --warning: #ffb900;
+  --info: #74d4ff;
+  --border-control: #667591;
   color-scheme: dark;
 }
 
@@ -115,6 +143,36 @@ body,
   textarea:not(:disabled) {
     cursor: text;
   }
+}
+
+/*
+ * Fields need an edge that can be seen (WCAG 1.4.11); the subtle border is for
+ * cards and dividers. Focus and error borders still replace it.
+ */
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select,
+[role="textbox"],
+[role="combobox"] {
+  --color-border-subtle: var(--border-control);
+}
+
+/*
+ * One visible ring wherever the keyboard is (WCAG 2.4.7). Outside every layer,
+ * so that no utility class switches it off. Elements focused only by the app
+ * (an opened dialog, the main area) have no ring, and the LaTeX editor draws
+ * its own caret.
+ */
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+[tabindex="-1"]:focus-visible:not([role]),
+[role="dialog"]:focus-visible,
+[role="alertdialog"]:focus-visible,
+.cm-content:focus-visible {
+  outline: none;
 }
 
 @keyframes lightbox-in {

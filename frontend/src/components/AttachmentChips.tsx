@@ -49,7 +49,7 @@ const CATEGORY_STYLES: Record<
   Exclude<AttachmentCategory, 'image'>,
   { icon: LucideIcon; tile: string; badge: string }
 > = {
-  pdf: { icon: FileText, tile: 'bg-red-500/15 text-red-600 dark:text-red-400', badge: 'PDF' },
+  pdf: { icon: FileText, tile: 'bg-red-500/15 text-danger', badge: 'PDF' },
   markdown: {
     icon: FileType2,
     tile: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300',
@@ -57,7 +57,7 @@ const CATEGORY_STYLES: Record<
   },
   code: {
     icon: FileCode2,
-    tile: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    tile: 'bg-emerald-500/15 text-success',
     badge: 'CODE',
   },
   text: {
@@ -104,7 +104,7 @@ function RemoveButton({ item, onRemove }: { item: AttachmentChipItem; onRemove: 
       aria-label={`${verb} ${item.name}`}
       title={`${verb} ${item.name}`}
       onClick={() => onRemove(item.id)}
-      className="absolute -top-1.5 -right-1.5 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border-subtle bg-surface-panel text-text-muted shadow-xs transition hover:border-red-500/50 hover:text-red-500"
+      className="absolute -top-1.5 -right-1.5 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border-subtle bg-surface-panel text-text-muted shadow-xs transition hover:border-red-500/50 hover:text-danger"
     >
       <X className="h-3 w-3" />
     </button>
@@ -143,10 +143,10 @@ function StatusIcon({ status }: { status: AttachmentStatus }) {
     return <Loader2 aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin" />;
   }
   if (status === 'error') {
-    return <AlertCircle aria-hidden="true" className="h-3 w-3 shrink-0 text-red-500" />;
+    return <AlertCircle aria-hidden="true" className="h-3 w-3 shrink-0 text-danger" />;
   }
   if (status === 'processed') {
-    return <CheckCircle2 aria-hidden="true" className="h-3 w-3 shrink-0 text-emerald-500" />;
+    return <CheckCircle2 aria-hidden="true" className="h-3 w-3 shrink-0 text-success" />;
   }
   return null;
 }
@@ -250,7 +250,7 @@ export function AttachmentChips({
                 </span>
                 <span
                   className={`flex items-center gap-1 text-[10px] ${
-                    failed ? 'text-red-600 dark:text-red-400' : 'text-text-muted'
+                    failed ? 'text-danger' : 'text-text-muted'
                   }`}
                 >
                   <StatusIcon status={item.status} />

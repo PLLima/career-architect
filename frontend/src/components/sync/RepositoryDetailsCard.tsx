@@ -52,7 +52,7 @@ function StatusChip({ repo, suggestion }: Pick<RepositoryDetailsCardProps, 'repo
   return (
     <span
       className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        count > 0 ? 'bg-accent/15 text-accent' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+        count > 0 ? 'bg-accent/15 text-accent' : 'bg-emerald-500/15 text-success'
       }`}
     >
       {count > 0 ? `${count} ${count === 1 ? 'suggestion' : 'suggestions'}` : 'Nothing to change'}
@@ -260,7 +260,7 @@ export function RepositoryDetailsCard({
         {suggestion?.warnings.map((warning) => (
           <p
             key={warning}
-            className="cursor-text select-text text-[11px] font-medium text-amber-700 dark:text-amber-400"
+            className="cursor-text select-text text-[11px] font-medium text-warning"
           >
             {warning}
           </p>
@@ -277,7 +277,7 @@ export function RepositoryDetailsCard({
               className={`${inputClass} resize-y`}
             />
             <p
-              className={`text-right text-[11px] ${draft.description.trim().length > REPOSITORY_LIMITS.description ? 'font-semibold text-red-600 dark:text-red-400' : 'text-text-muted'}`}
+              className={`text-right text-[11px] ${draft.description.trim().length > REPOSITORY_LIMITS.description ? 'font-semibold text-danger' : 'text-text-muted'}`}
             >
               {draft.description.trim().length} / {REPOSITORY_LIMITS.description}
             </p>

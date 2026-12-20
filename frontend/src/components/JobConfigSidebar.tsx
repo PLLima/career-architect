@@ -624,7 +624,7 @@ export function JobConfigSidebar({
           <button
             type="button"
             onClick={onCancel}
-            className="flex w-full cursor-pointer select-none items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-500/15 px-4 py-2.5 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/25"
+            className="flex w-full cursor-pointer select-none items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-500/15 px-4 py-2.5 text-xs font-semibold text-danger transition-colors hover:bg-red-500/25"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
             Stop Active Run

@@ -224,12 +224,12 @@ function PostEditor({
         )}
       </div>
       {error && (
-        <p role="alert" className="cursor-text select-text text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="cursor-text select-text text-xs text-danger">
           {error}
         </p>
       )}
       {missing.length > 0 && !edited && (
-        <p className="text-[11px] text-amber-700 dark:text-amber-400">
+        <p className="text-[11px] text-warning">
           Not written yet: {missing.map(postLocaleName).join(', ')}. Write again to add it.
         </p>
       )}

@@ -32,7 +32,7 @@ export function WorkspaceBanners({
         <div
           role="status"
           data-testid="batch-save-banner"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500 dark:text-emerald-400"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-success"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span className="cursor-text select-text font-medium">
@@ -77,7 +77,7 @@ export function WorkspaceBanners({
         singleSaveResult && (
           <div
             role="status"
-            className="flex flex-wrap items-center gap-3 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-500 dark:text-emerald-400"
+            className="flex flex-wrap items-center gap-3 border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-success"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span className="cursor-text select-text">
@@ -112,7 +112,7 @@ export function WorkspaceBanners({
         <div
           role="status"
           data-testid="local-export-banner"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-sky-700 dark:text-sky-300"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-info"
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <FolderDown className="h-4 w-4 shrink-0" />

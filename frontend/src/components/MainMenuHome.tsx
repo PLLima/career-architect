@@ -72,7 +72,7 @@ export function MainMenuHome({
                   <FileCode2 className="h-5 w-5" />
                 </span>
                 {studioBusy && (
-                  <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
                     Generation running
                   </span>
                 )}

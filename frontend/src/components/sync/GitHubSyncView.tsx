@@ -124,19 +124,19 @@ export function GitHubSyncView({
       </div>
 
       {loadError && (
-        <p role="alert" className="cursor-text select-text text-xs text-red-500">
+        <p role="alert" className="cursor-text select-text text-xs text-danger">
           {loadError}
         </p>
       )}
       {actionError && (
-        <p role="alert" className="cursor-text select-text text-xs text-red-500">
+        <p role="alert" className="cursor-text select-text text-xs text-danger">
           {actionError}
         </p>
       )}
       {notice && (
         <p
           role="status"
-          className="cursor-text select-text rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-500 dark:text-emerald-400"
+          className="cursor-text select-text rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-success"
         >
           {notice.text}{' '}
           {notice.url && (

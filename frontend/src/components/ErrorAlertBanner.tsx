@@ -90,16 +90,16 @@ export function ErrorAlertBanner({
       data-testid="error-alert-banner"
       className={`border-b px-4 py-3 text-xs ${
         isWarning
-          ? 'border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200'
-          : 'border-red-500/35 bg-red-500/10 text-red-900 dark:text-red-200'
+          ? 'border-amber-500/35 bg-amber-500/10 text-warning'
+          : 'border-red-500/35 bg-red-500/10 text-danger'
       }`}
     >
       <div className="flex items-start gap-3">
         <span
           className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
             isWarning
-              ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
-              : 'bg-red-500/20 text-red-600 dark:text-red-400'
+              ? 'bg-amber-500/20 text-warning'
+              : 'bg-red-500/20 text-danger'
           }`}
         >
           <AlertTriangle className="h-3.5 w-3.5" />
@@ -259,7 +259,7 @@ export function ErrorAlertBanner({
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3 w-3 text-emerald-500" />
+                      <Check className="h-3 w-3 text-success" />
                       Copied
                     </>
                   ) : (

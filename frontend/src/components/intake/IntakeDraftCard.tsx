@@ -229,7 +229,7 @@ export function IntakeDraftCard({
                 {getSectionLabel(draft.section)}
               </span>
               {draft.action === 'update' && (
-                <span className="cursor-text select-text rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">
+                <span className="cursor-text select-text rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-info">
                   Update
                 </span>
               )}
@@ -387,7 +387,7 @@ export function IntakeDraftCard({
               className="w-full rounded-lg border border-border-subtle bg-surface-base p-3 font-mono text-[11px] text-text-primary focus:border-accent focus:outline-none"
             />
             {rawJsonError && (
-              <p className="text-xs text-red-500">{rawJsonError}</p>
+              <p className="text-xs text-danger">{rawJsonError}</p>
             )}
           </div>
         )}
@@ -395,7 +395,7 @@ export function IntakeDraftCard({
         {commitError && (
           <p
             role="alert"
-            className="cursor-text select-text rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300"
+            className="cursor-text select-text rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-danger"
           >
             {commitError}
           </p>

@@ -257,9 +257,9 @@ export function PdfPreview({
               data-testid="page-count-badge"
               className={`inline-flex cursor-text select-text items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                 pageOverflow
-                  ? 'bg-red-500/15 text-red-400 ring-1 ring-red-500/30'
+                  ? 'bg-red-500/15 text-danger ring-1 ring-red-500/30'
                   : resolvedMaxPages !== null
-                    ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400'
+                    ? 'bg-emerald-500/15 text-success'
                     : 'bg-surface-elevated text-text-secondary'
               }`}
             >
@@ -272,7 +272,7 @@ export function PdfPreview({
             </span>
           )}
           {compileSuccess === false && (
-            <span className="cursor-text select-text rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-400">
+            <span className="cursor-text select-text rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-danger">
               Compile errors
             </span>
           )}
@@ -361,7 +361,7 @@ export function PdfPreview({
         {renderError && (
           <div
             role="alert"
-            className="mx-auto max-w-md cursor-text select-text rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400"
+            className="mx-auto max-w-md cursor-text select-text rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-danger"
           >
             {renderError}
           </div>

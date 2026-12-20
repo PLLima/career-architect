@@ -51,7 +51,7 @@ export function WriteWithAiButton({
 /** What to check in a text the model wrote. */
 export function DraftWarnings({ warnings }: { warnings: readonly string[] }) {
   return warnings.length === 0 ? null : (
-    <ul className="space-y-0.5 text-[11px] text-amber-700 dark:text-amber-400">
+    <ul className="space-y-0.5 text-[11px] text-warning">
       {warnings.map((warning) => (
         <li key={warning}>{warning}</li>
       ))}

@@ -89,7 +89,7 @@ export function IntakeCoreCard({
             <span className="cursor-text select-text rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
               Tagline &amp; About
             </span>
-            <span className="cursor-text select-text rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">
+            <span className="cursor-text select-text rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-info">
               Update
             </span>
             {draft.implied && <SuggestedBadge />}
@@ -132,7 +132,7 @@ export function IntakeCoreCard({
       {error && (
         <p
           role="alert"
-          className="cursor-text select-text rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300"
+          className="cursor-text select-text rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-danger"
         >
           {error}
         </p>

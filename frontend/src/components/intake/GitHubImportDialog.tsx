@@ -163,7 +163,7 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
           {loadError ? (
-            <p role="alert" className="cursor-text select-text text-xs text-red-500">
+            <p role="alert" className="cursor-text select-text text-xs text-danger">
               {loadError}
             </p>
           ) : !repositories ? (
@@ -221,7 +221,7 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
                         </span>
                       )}
                       {repo.project_id && (
-                        <span className="mt-1 inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-500">
+                        <span className="mt-1 inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-success">
                           In Career Database · {repo.project_label}
                         </span>
                       )}
@@ -232,7 +232,7 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
             </fieldset>
           )}
           {attachErrors.length > 0 && (
-            <div role="alert" className="mt-3 space-y-1 text-xs text-red-500">
+            <div role="alert" className="mt-3 space-y-1 text-xs text-danger">
               {attachErrors.map((message) => (
                 <p key={message} className="cursor-text select-text">
                   {message}

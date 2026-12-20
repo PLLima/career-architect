@@ -90,7 +90,7 @@ function LocaleFillPills({ isFilled }: { isFilled: (locale: ProfileLocale) => bo
             data-filled={filled}
             className={`cursor-default select-none rounded px-1 py-0.5 font-mono text-[9px] leading-none ${
               filled
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-emerald-500/15 text-success'
                 : 'bg-surface-elevated text-text-muted'
             }`}
           >
@@ -331,7 +331,7 @@ export function LocalizedArrayEditor({
                   type="button"
                   aria-label={`Remove ${label} bullet ${idx + 1}`}
                   onClick={() => removeBullet(idx)}
-                  className="mt-1 rounded-md border border-border-subtle bg-surface-elevated p-1.5 text-text-muted transition hover:border-red-500/40 hover:text-red-500"
+                  className="mt-1 rounded-md border border-border-subtle bg-surface-elevated p-1.5 text-text-muted transition hover:border-red-500/40 hover:text-danger"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -506,7 +506,7 @@ export function DateListEditor({ dates, onChange }: DateListEditorProps) {
               type="button"
               aria-label={`Remove date ${ym}`}
               onClick={() => onChange(dates.filter((d) => d !== ym))}
-              className="cursor-pointer text-text-muted hover:text-red-500"
+              className="cursor-pointer text-text-muted hover:text-danger"
             >
               ×
             </button>

@@ -198,7 +198,7 @@ export function WorkspaceToolbar({
               <>
                 <span
                   data-testid="readonly-inspection-badge"
-                  className="inline-flex cursor-text select-text items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
+                  className="inline-flex cursor-text select-text items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-success"
                 >
                   Read-only ({getSlotDisplayLabel(activeSlot)})
                 </span>
@@ -236,7 +236,7 @@ export function WorkspaceToolbar({
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-500 transition-colors hover:bg-red-500/20"
+            className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-red-500/20"
           >
             <Square className="h-3 w-3 fill-current" />
             Abort
@@ -280,8 +280,8 @@ export function WorkspaceToolbar({
                             activeSlot === slotKey
                               ? 'bg-white/20 text-white'
                               : comp?.success && !comp.page_overflow
-                                ? 'bg-emerald-500/15 text-emerald-500'
-                                : 'bg-amber-500/20 text-amber-500'
+                                ? 'bg-emerald-500/15 text-success'
+                                : 'bg-amber-500/20 text-warning'
                           }`}
                         >
                           {badge}
@@ -341,7 +341,7 @@ export function WorkspaceToolbar({
                     type="button"
                     data-testid="batch-fix-ai-toolbar-button"
                     onClick={() => onFixBatchWithAi(needsFixBatchSlots)}
-                    className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 transition-colors enabled:hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-45 dark:text-amber-400"
+                    className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-warning transition-colors enabled:hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <Wrench className="h-3.5 w-3.5" />
                     {batchFixLabel}

@@ -85,7 +85,7 @@ function ReadOnlyField({
           </p>
         )
       ) : (
-        <p className="text-xs italic text-text-muted/70">Not set</p>
+        <p className="text-xs italic text-text-muted">Not set</p>
       )}
     </div>
   );

@@ -238,7 +238,7 @@ export function ArchivedDocumentsView({
         type="button"
         aria-label={`Delete ${doc.target_role || doc.id}`}
         onClick={() => setConfirmKey(key)}
-        className="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-red-500/40 hover:text-red-500"
+        className="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-red-500/40 hover:text-danger"
       >
         <Trash2 className="h-3.5 w-3.5" />
       </button>

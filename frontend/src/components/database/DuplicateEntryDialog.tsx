@@ -1,7 +1,7 @@
 import { CopyCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { SimilarEntry } from '../../api/profileTypes';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useDialog } from '../../hooks/useDialog';
 
 interface DuplicateEntryDialogProps {
   /** Section name for the text, e.g. "Projects". */
@@ -39,7 +39,7 @@ export function DuplicateEntryDialog({
   const [chosenId, setChosenId] = useState(matches[0]?.item_id ?? '');
   const chosen = matches.find((match) => match.item_id === chosenId) ?? matches[0];
 
-  useEscapeKey(onClose);
+  const dialogRef = useDialog(onClose);
 
   return (
     <div
@@ -47,6 +47,7 @@ export function DuplicateEntryDialog({
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4"
     >
       <div
+        ref={dialogRef}
         role={identical ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-labelledby="duplicate-entry-title"

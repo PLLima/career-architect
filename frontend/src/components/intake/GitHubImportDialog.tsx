@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { GitHubRepository } from '../../api/githubTypes';
 import { errorMessage } from '../../utils/errorMessage';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useDialog } from '../../hooks/useDialog';
 
 interface GitHubImportDialogProps {
   api: StudioApiClient;
@@ -56,7 +56,7 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
     return () => controller.abort();
   }, [api]);
 
-  useEscapeKey(onClose, !attaching);
+  const dialogRef = useDialog(onClose, !attaching);
 
   const forkCount = repositories?.filter((repo) => repo.fork).length ?? 0;
   const visible = useMemo(
@@ -110,6 +110,7 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="github-import-title"

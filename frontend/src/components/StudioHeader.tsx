@@ -144,6 +144,7 @@ export function StudioHeader({
 }: StudioHeaderProps) {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const aiControlsVisible =
     showProviderSwitcher ??
@@ -182,6 +183,7 @@ export function StudioHeader({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setDiagnosticsOpen(false);
+        triggerRef.current?.focus();
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -334,7 +336,9 @@ export function StudioHeader({
           <>
             <button
               type="button"
+              ref={triggerRef}
               data-testid="system-diagnostics-trigger"
+              aria-haspopup="dialog"
               aria-expanded={diagnosticsOpen}
               aria-label={`Inspect system diagnostics: ${issueLabel}`}
               title={
@@ -393,7 +397,10 @@ export function StudioHeader({
               <button
                 type="button"
                 aria-label="Close diagnostics"
-                onClick={() => setDiagnosticsOpen(false)}
+                onClick={() => {
+                  setDiagnosticsOpen(false);
+                  triggerRef.current?.focus();
+                }}
                 className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-text-muted hover:bg-surface-elevated hover:text-text-primary"
               >
                 <X className="h-3.5 w-3.5" />

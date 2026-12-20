@@ -5,6 +5,8 @@ import type {
   ProfileSectionName,
   SkillItem,
 } from '../../api/profileTypes';
+import { useDialog } from '../../hooks/useDialog';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LocaleToggleGroup } from './LocalizedFields';
 import { SectionFormFields } from './SectionModalForms';
 import { PROFILE_SECTIONS, createEmptySectionItem } from './sectionMeta';
@@ -42,6 +44,18 @@ export function SectionItemModal({
   const [nestedSkillOpen, setNestedSkillOpen] = useState(false);
   const [nestedSkillSaving, setNestedSkillSaving] = useState(false);
   const [nestedSkillError, setNestedSkillError] = useState<string | null>(null);
+
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  // Escape is easy to press by accident, so it asks before dropping edits.
+  const handleEscape = () => {
+    if (JSON.stringify(draft) === JSON.stringify(initialItem)) {
+      onClose();
+    } else {
+      setConfirmDiscard(true);
+    }
+  };
+  const dialogRef = useDialog(handleEscape, !saving);
 
   const sectionMeta = PROFILE_SECTIONS.find((s) => s.key === section);
   const titleText = `${isEditing ? 'Edit' : 'Add'} ${sectionMeta?.singular ?? section}`;
@@ -103,6 +117,7 @@ export function SectionItemModal({
   return (
     <>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={titleText}
@@ -143,7 +158,7 @@ export function SectionItemModal({
             className="flex-1 space-y-4 overflow-y-auto px-5 py-4"
           >
             {error && (
-              <div className="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-danger">
+              <div role="alert" className="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-danger">
                 {error}
               </div>
             )}
@@ -195,6 +210,17 @@ export function SectionItemModal({
           onSave={handleSaveNestedSkill}
           onClose={() => setNestedSkillOpen(false)}
         />
+      )}
+
+      {confirmDiscard && (
+        <ConfirmDialog
+          title="Discard your changes?"
+          confirmLabel="Discard"
+          onConfirm={onClose}
+          onCancel={() => setConfirmDiscard(false)}
+        >
+          What you changed in this entry has not been saved.
+        </ConfirmDialog>
       )}
     </>
   );

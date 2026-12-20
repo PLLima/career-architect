@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ClarificationQuestion } from '../api/types';
 import { submitShortcutLabel, useTextHistory } from '../hooks/useTextHistory';
 import { formatClarificationBlock } from '../utils/clarification';
-import { useEscapeKey } from '../hooks/useEscapeKey';
+import { useDialog } from '../hooks/useDialog';
 
 interface ClarificationDialogProps {
   questions: ClarificationQuestion[];
@@ -69,7 +69,7 @@ export function ClarificationDialog({
     buildInitialAnswers(questions),
   );
 
-  useEscapeKey(onCancel);
+  const dialogRef = useDialog(onCancel);
 
   const confirm = () => onConfirm(formatClarificationBlock(questions, answers));
   const handleSubmit = (event: React.FormEvent) => {
@@ -83,6 +83,7 @@ export function ClarificationDialog({
       role="presentation"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="clarification-dialog-title"

@@ -1,8 +1,7 @@
 import { ChevronLeft, ChevronRight, ImageOff, Loader2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { useModalFocus } from '../../hooks/useModalFocus';
+import { useDialog } from '../../hooks/useDialog';
 
 interface LightboxProps {
   title: string;
@@ -22,14 +21,12 @@ const BAR_BUTTON =
  * arrow keys, Page Up/Down, Home and End turn the pages.
  */
 export function Lightbox({ title, pageSrc, pageCount = 1, onClose }: LightboxProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useDialog(onClose);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const src = pageSrc(page);
   const hasPages = pageCount > 1;
 
-  useEscapeKey(onClose);
-  useModalFocus(dialogRef);
   useEffect(() => setStatus('loading'), [src]);
 
   useEffect(() => {

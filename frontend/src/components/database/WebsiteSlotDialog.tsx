@@ -2,7 +2,7 @@ import { Globe2 } from 'lucide-react';
 import { useState } from 'react';
 import type { WebsiteSlotConflict } from '../../utils/websiteSlots';
 import { pickLocalized } from './sectionMeta';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useDialog } from '../../hooks/useDialog';
 
 interface WebsiteSlotDialogProps {
   conflict: WebsiteSlotConflict;
@@ -39,7 +39,7 @@ export function WebsiteSlotDialog({
   const { limit, shown, required } = conflict;
   const name = projectName.trim() || 'This project';
 
-  useEscapeKey(onCancel);
+  const dialogRef = useDialog(onCancel);
 
   const toggle = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
@@ -50,6 +50,7 @@ export function WebsiteSlotDialog({
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="website-slot-title"

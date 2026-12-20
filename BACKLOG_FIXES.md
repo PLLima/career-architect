@@ -160,6 +160,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Desktop Window Policy** | The desktop window's content policy now also forbids plug-ins, a changed base address, form submissions and embedding, and an attachment link named like a document can no longer read a file of another kind. | *pending* | `test_tauri_config.py`, `lib.rs` tests |
 | **Privacy Guard** | Nothing stopped a key, a connection string or the settings file from being committed to this public repository. A test now scans every tracked file for them, in CI too. | *pending* | `test_repository_privacy.py` |
 | **Accessibility: Colors** | Accent text was hard to read on dark surfaces (2.2:1), and status colors and field borders were too faint in places; keyboard focus was only a border change. Both themes now have their own accent, danger, success, warning and info text colors (at least 4.5:1, also on their badges), field borders and one visible focus ring (at least 3:1). | *pending* | `theme.test.ts` measures the contrast of both themes from the stylesheet |
+| **Accessibility: Dialogs** | Five dialogs opened without moving the keyboard focus, so Tab kept walking the page behind them, and with two dialogs open both reacted to the same key. One hook now handles every dialog: focus moves in, stays in and returns, and only the topmost reacts. Escape on an edited entry asks before dropping the changes. | *pending* | `useDialog.test.tsx`, `SectionItemModal.test.tsx` |
 
 ---
 

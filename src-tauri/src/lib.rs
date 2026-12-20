@@ -80,6 +80,20 @@ fn home_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+fn require_attachment_extension(path: &Path) -> Result<(), String> {
+    let extension = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if LOCAL_ATTACHMENT_EXTENSIONS.contains(&extension.as_str()) {
+        return Ok(());
+    }
+    Err(format!(
+        "Unsupported attachment type '.{extension}'. Use images, PDFs, text or code files."
+    ))
+}
+
 /// Validate a file path pasted or dropped from a desktop file manager before reading it:
 /// absolute (or `~/`-relative), free of control characters, with a supported attachment
 /// extension, resolving to a non-empty regular file no larger than
@@ -104,19 +118,12 @@ pub fn validate_local_attachment_path(raw: &str) -> Result<PathBuf, String> {
     if !expanded.is_absolute() {
         return Err("File path must be absolute".to_string());
     }
-    let extension = expanded
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(str::to_ascii_lowercase)
-        .unwrap_or_default();
-    if !LOCAL_ATTACHMENT_EXTENSIONS.contains(&extension.as_str()) {
-        return Err(format!(
-            "Unsupported attachment type '.{extension}'. Use images, PDFs, text or code files."
-        ));
-    }
+    require_attachment_extension(&expanded)?;
     let resolved = expanded
         .canonicalize()
         .map_err(|err| format!("File not found: {err}"))?;
+    // A link named "notes.md" must not read a file of another kind.
+    require_attachment_extension(&resolved)?;
     let metadata =
         std::fs::metadata(&resolved).map_err(|err| format!("Cannot read file details: {err}"))?;
     if !metadata.is_file() {
@@ -403,6 +410,21 @@ mod tests {
         assert!(
             validate_local_attachment_path(&dir.join("missing.txt").display().to_string()).is_err()
         );
+
+        #[cfg(unix)]
+        {
+            let key = dir.join("id_key");
+            std::fs::write(&key, b"private").unwrap();
+            let disguised = dir.join("disguised.md");
+            std::os::unix::fs::symlink(&key, &disguised).unwrap();
+            assert!(validate_local_attachment_path(&disguised.display().to_string()).is_err());
+            let link = dir.join("link.md");
+            std::os::unix::fs::symlink(&notes, &link).unwrap();
+            assert_eq!(
+                validate_local_attachment_path(&link.display().to_string()),
+                Ok(notes.canonicalize().unwrap())
+            );
+        }
 
         std::fs::remove_dir_all(&dir).unwrap();
     }

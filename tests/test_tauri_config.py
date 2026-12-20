@@ -28,6 +28,22 @@ class TestTauriWindowConfig(unittest.TestCase):
         self.assertTrue(linux.pop("dragDropEnabled"))
         self.assertEqual(base, linux)
 
+    def test_the_window_loads_and_sends_nothing_unexpected(self) -> None:
+        """Only the app's own scripts run, and pages cannot embed or redirect it."""
+        config = json.loads((TAURI_DIR / "tauri.conf.json").read_text(encoding="utf-8"))
+        policy = {
+            name: values
+            for name, *values in (
+                rule.split() for rule in config["app"]["security"]["csp"].split(";")
+            )
+        }
+        self.assertEqual(policy["default-src"], ["'self'"])
+        self.assertEqual(policy["script-src"], ["'self'"])
+        for name in ("object-src", "base-uri", "form-action", "frame-ancestors"):
+            self.assertEqual(policy[name], ["'none'"], name)
+        remote = {v for values in policy.values() for v in values if v.startswith("https:")}
+        self.assertEqual(remote, {"https://res.cloudinary.com"})
+
 
 if __name__ == "__main__":
     unittest.main()

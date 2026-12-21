@@ -42,6 +42,9 @@ const BRANDS: Record<string, TechBrand> = {
   kotlin: brand('Kotlin', '7F52FF', 'languages', 'kotlin'),
   rust: brand('Rust', '000000', 'languages', 'rust'),
   xgboost: brand('XGBoost', '1793D1', 'ai'),
+  lightgbm: brand('LightGBM', NEUTRAL_COLOR, 'ai'),
+  catboost: brand('CatBoost', 'FFCC00', 'ai'),
+  autogluon: brand('AutoGluon', NEUTRAL_COLOR, 'ai'),
   pandas: brand('Pandas', '150458', 'ai', 'pandas'),
   numpy: brand('NumPy', '013243', 'ai', 'numpy'),
   'scikit-learn': brand('Scikit-Learn', 'F7931E', 'ai', 'scikitlearn'),
@@ -50,6 +53,7 @@ const BRANDS: Record<string, TechBrand> = {
   streamlit: brand('Streamlit', 'FF4B4B', 'ai', 'streamlit'),
   ollama: brand('Ollama', '000000', 'ai', 'ollama'),
   'openai api': brand('OpenAI API', '412991', 'ai'),
+  'vertex ai': brand('Vertex AI', '4285F4', 'ai', 'googlecloud'),
   'gemini ai': brand('Gemini AI', '8E75B2', 'ai', 'googlegemini'),
   'machine learning': brand('Machine Learning', '0F766E', 'ai'),
   'next.js': brand('Next.js', '000000', 'systems', 'nextdotjs'),
@@ -68,6 +72,9 @@ const BRANDS: Record<string, TechBrand> = {
   postgresql: brand('PostgreSQL', '4169E1', 'systems', 'postgresql'),
   docker: brand('Docker', '2496ED', 'systems', 'docker'),
   git: brand('Git', 'F05032', 'systems', 'git'),
+  jira: brand('Jira', '0052CC', 'systems', 'jira'),
+  latex: brand('LaTeX', '008080', 'systems', 'latex'),
+  matlab: brand('MATLAB', '0076A8', 'systems'),
   'google cloud platform': brand('Google Cloud', '4285F4', 'systems', 'googlecloud'),
   'google cloud': brand('Google Cloud', '4285F4', 'systems', 'googlecloud'),
   linux: brand('Linux', 'FCC624', 'systems', 'linux', 'black'),
@@ -76,9 +83,13 @@ const BRANDS: Record<string, TechBrand> = {
   opengl: brand('OpenGL', '5586A4', 'systems', 'opengl'),
   unity: brand('Unity', '000000', 'systems', 'unity'),
   arduino: brand('Arduino', '00878F', 'systems', 'arduino'),
+  'android development': brand('Android', '3DDC84', 'systems', 'android', 'black'),
   'android studio': brand('Android Studio', '3DDC84', 'systems', 'androidstudio', 'black'),
   stm32: brand('STM32', '03234B', 'systems', 'stmicroelectronics'),
   'ros noetic': brand('ROS Noetic', '22314E', 'systems', 'ros'),
+  ros: brand('ROS', '22314E', 'systems', 'ros'),
+  gazebo: brand('Gazebo', 'F58113', 'systems'),
+  px4: brand('PX4', NEUTRAL_COLOR, 'systems'),
   'formal verification': brand('Formal Verification', '334155', 'systems'),
 };
 
@@ -87,6 +98,12 @@ function brandKey(name: string): string {
     .replace(/\s*\([^)]*\)\s*$/, '')
     .trim()
     .toLowerCase();
+}
+
+/** A name and what it says in final parentheses: "Agile (Jira)" gives "Agile" and "Jira". */
+function splitDetail(name: string): [string, string] {
+  const match = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(name);
+  return match ? [match[1], match[2]] : [name, ''];
 }
 
 /** shields.io static badge text: `-` and `_` are doubled, the rest URL-encoded. */
@@ -109,28 +126,35 @@ function badge({ label, color, group, logo, logoColor }: TechBrand): TechBadge {
   };
 }
 
-/** The known brands of a skill, alone or combined ("React & Next.js"). */
-function knownBrands(name: string): TechBrand[] {
-  const whole = BRANDS[brandKey(name)];
-  if (whole) {
-    return [whole];
-  }
-  const parts = name.split(/\s*[/&]\s*/).map((part) => BRANDS[brandKey(part)]);
-  return parts.length > 1 && parts.every(Boolean) ? parts : [];
+/** The known brands of a name, alone or combined ("React & Next.js"): all of them or none. */
+function namedBrands(name: string): TechBrand[] {
+  const names = BRANDS[brandKey(name)] ? [name] : name.split(/[/&]/);
+  const brands = names.map((part) => BRANDS[brandKey(part)]);
+  return brands.every(Boolean) ? brands : [];
+}
+
+/**
+ * The known brands of a skill, with the tools its parentheses name. When only
+ * those are known, they count if `detailAlone` allows leaving out the rest.
+ */
+function knownBrands(name: string, detailAlone: boolean): TechBrand[] {
+  const [main, detail] = splitDetail(name);
+  const brands = namedBrands(main);
+  return brands.length > 0 || detailAlone ? [...brands, ...namedBrands(detail)] : [];
 }
 
 /**
  * The badges of one skill: a combined name such as "React & Next.js" gives one
  * each, and `englishName` finds the brand of a translated one. An unknown skill
- * gets a neutral badge in `fallback`, or none without it.
+ * gets a neutral badge in `fallback`; without it, only the tools it names do.
  */
 export function techBadges(
   name: string,
   fallback: BadgeGroup | null,
   englishName = name,
 ): TechBadge[] {
-  const own = knownBrands(name);
-  const brands = own.length > 0 ? own : knownBrands(englishName);
+  const own = knownBrands(name, !fallback);
+  const brands = own.length > 0 ? own : knownBrands(englishName, !fallback);
   if (brands.length > 0) {
     return brands.map(badge);
   }

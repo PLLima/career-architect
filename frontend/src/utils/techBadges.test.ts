@@ -22,8 +22,35 @@ describe('techBadges', () => {
       'JavaScript',
       'TypeScript',
     ]);
+    expect(techBadges('React (v19) & Next.js', null).map(({ label }) => label)).toEqual([
+      'React',
+      'Next.js',
+    ]);
     expect(techBadges('React & Friends', 'systems').map(({ label }) => label)).toEqual([
       'React & Friends',
+    ]);
+  });
+
+  it('badges the tools named in parentheses, and never drops the skill itself', () => {
+    const labels = (name: string, group: 'systems' | null) =>
+      techBadges(name, group).map(({ label }) => label);
+    expect(labels('Google Cloud (Vertex AI)', 'systems')).toEqual(['Google Cloud', 'Vertex AI']);
+    expect(labels('Métodos Ágeis (Jira)', null)).toEqual(['Jira']);
+    expect(labels('Build Tooling (Docker)', 'systems')).toEqual(['Build Tooling (Docker)']);
+  });
+
+  it('gives each tool of a merged skill its own badge', () => {
+    const labels = ['XGBoost/LightGBM', 'CatBoost/AutoGluon', 'ROS/Gazebo/PX4'].flatMap((name) =>
+      techBadges(name, 'systems').map(({ label }) => label),
+    );
+    expect(labels).toEqual([
+      'XGBoost',
+      'LightGBM',
+      'CatBoost',
+      'AutoGluon',
+      'ROS',
+      'Gazebo',
+      'PX4',
     ]);
   });
 

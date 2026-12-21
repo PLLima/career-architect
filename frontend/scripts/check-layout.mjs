@@ -87,6 +87,7 @@ async function checkScenes(executablePath, names, picturesDir) {
   return problems;
 }
 
+const countOf = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 const [, , chosen = 'all', picturesDir] = process.argv;
 const browser = BROWSERS.find((path) => path && existsSync(path));
 if (!browser) {
@@ -113,8 +114,8 @@ try {
   problems.forEach((problem) => console.log(problem));
   console.log(
     problems.length === 0
-      ? `Layout OK: ${names.length} views at ${SIZES.length} window sizes.`
-      : `${problems.length} layout problem(s) in ${names.length} views.`,
+      ? `Layout OK: ${countOf(names.length, 'view')} at ${SIZES.length} window sizes.`
+      : `${countOf(problems.length, 'layout problem')} in ${countOf(names.length, 'view')}.`,
   );
   process.exitCode = problems.length === 0 ? 0 : 1;
 } finally {

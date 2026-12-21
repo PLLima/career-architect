@@ -71,7 +71,7 @@ This document defines the 4-phase product vision for **Career Architect** and es
 
 ### Phase 2 — App Shell, Career Knowledge Base CMS, Multimodal Intake & Profile Sync (`v1.2.0` 🚧 In Progress → `v2.0`)
 
-- **Application Shell & Main Menu Navigation (✅ Shipped in `v1.2.0`):** Top-level header switcher (`Main Menu` | `Document Studio` | `Career Database`) with AI-scoped `Cloud | Local` execution controls (visible only on AI views) plus quick-launch `Main Menu` hub showing live MongoDB counts while keeping in-memory Document Studio workspaces mounted and preserved:
+- **Application Shell & Main Menu Navigation (✅ Shipped in `v1.2.0`):** Top-level header switcher (`Main Menu` | `Document Studio` | `Career Database`) with AI-scoped `Cloud | Local` execution controls (visible only on AI views) plus a `Main Menu` with one way into each part of the app (record counts, Saved Documents, Visual Media, GitHub and LinkedIn included) while keeping in-memory Document Studio workspaces mounted and preserved:
   - **Document Studio:** Full Phase 1 Resume, Master CV, Networking Handout & Cover Letter generation workspace.
   - **Career Database & Portfolio Manager (✅ Shipped in `v1.2.0`):** Inspect, search, add, modify, and remove registered MongoDB records aligned verbatim with `def-database-structure.md`:
     - **Profile Core (Locked Read-Only Default):** Explicit edit/cancel toggle over `name`, `contact` (`email`, `phone`, `website`, `linkedin`, `github`), `location` (`en`/`fr`/`pt-br`), `metadata` (`profilePicturePath`, `defaultLanguage`, optional `resumeMaxPages`, `websiteMaxProjects` with a hide-which-project prompt), and `i18n_strings` (`tagline`, `about`).

@@ -1,20 +1,14 @@
-import {
-  Archive,
-  ArrowRight,
-  Database,
-  FileCode2,
-  MessageSquarePlus,
-  Sparkles,
-} from 'lucide-react';
-import type {
-  ProfessionalProfile,
-  ProfileSectionCounts,
-} from '../api/profileTypes';
+import { ArrowRight, FileCode2, type LucideIcon, MessageSquarePlus } from 'lucide-react';
+import { type ReactNode, useId } from 'react';
+import type { ProfessionalProfile, ProfileSectionCounts } from '../api/profileTypes';
+import { countOf } from '../utils/countOf';
+import { DATABASE_NAV_ICONS } from './database/databaseNavIcons';
 import { FormattedCareerText } from './database/RichTextEditor';
 import {
+  type DatabaseNavKey,
+  databaseNavLabel,
   PROFILE_SECTIONS,
   pickLocalized,
-  type DatabaseNavKey,
 } from './database/sectionMeta';
 
 interface MainMenuHomeProps {
@@ -22,191 +16,182 @@ interface MainMenuHomeProps {
   counts: ProfileSectionCounts | null;
   studioBusy: boolean;
   onOpenStudio: () => void;
-  onOpenDatabase: (section?: DatabaseNavKey) => void;
-  onOpenIntake?: () => void;
+  onOpenIntake: () => void;
+  onOpenDatabase: (section: DatabaseNavKey) => void;
 }
 
+const CoreIcon = DATABASE_NAV_ICONS.core;
+
+const CARD_CLASS =
+  'group rounded-xl border border-border-subtle bg-surface-panel text-left transition hover:border-accent';
+
+interface DestinationProps {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  /** The two places where work starts are larger than the others. */
+  primary?: boolean;
+  badge?: string;
+  onOpen: () => void;
+}
+
+/** A card that opens one place of the app and says what it is for. */
+function Destination({
+  icon: Icon,
+  title,
+  description,
+  primary = false,
+  badge,
+  onOpen,
+}: DestinationProps) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`${CARD_CLASS} flex items-start gap-3 ${primary ? 'p-5' : 'p-3.5'}`}
+    >
+      <span
+        className={`inline-flex shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent ${
+          primary ? 'h-10 w-10' : 'h-8 w-8'
+        }`}
+      >
+        <Icon className={primary ? 'h-5 w-5' : 'h-4 w-4'} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span
+            className={`font-semibold text-text-primary ${primary ? 'text-base' : 'text-sm'}`}
+          >
+            {title}
+          </span>
+          {badge && (
+            <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+              {badge}
+            </span>
+          )}
+        </span>{' '}
+        <span className="mt-1 block text-xs leading-relaxed text-text-muted">{description}</span>
+      </span>
+      {primary && (
+        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" />
+      )}
+    </button>
+  );
+}
+
+function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="space-y-2.5">
+      <h3
+        id={titleId}
+        className="cursor-text select-text text-xs font-semibold uppercase tracking-wider text-text-muted"
+      >
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The first view: where to start working, and one way into each part of the
+ * Career Database, under the same names as in the navigation. The rows are always
+ * full: 2 cards, then 10 (2 or 5 per row), then 4 (1, 2 or 4 per row).
+ */
 export function MainMenuHome({
   profile,
   counts,
   studioBusy,
   onOpenStudio,
-  onOpenDatabase,
   onOpenIntake,
+  onOpenDatabase,
 }: MainMenuHomeProps) {
-  const displayName = profile?.name?.trim() || 'Career Architect';
-  const tagline =
-    pickLocalized(profile?.i18n_strings?.tagline, 'en') ||
-    'Structured career knowledge base and privacy-first document pipeline.';
-  const totalSavedDocs = (counts?.resumes ?? 0) + (counts?.coverLetters ?? 0);
+  const tagline = pickLocalized(profile?.i18n_strings?.tagline, 'en');
+  const savedDocuments = counts
+    ? `${countOf(counts.resumes, 'resume')} and ${countOf(counts.coverLetters, 'cover letter')}.`
+    : 'Every resume and cover letter you generated.';
+  const places: { key: keyof typeof DATABASE_NAV_ICONS; description: string }[] = [
+    { key: 'documents', description: savedDocuments },
+    { key: 'media', description: 'The photo and signature your documents use.' },
+    { key: 'github', description: 'Your profile README and repository details.' },
+    { key: 'linkedin', description: 'Profile texts and posts, ready to copy.' },
+  ];
 
   return (
     <main
       data-testid="main-menu-home"
-      className="flex-1 overflow-y-auto bg-surface-base px-6 py-8"
+      className="flex-1 overflow-y-auto bg-surface-base px-4 py-6 sm:px-6 sm:py-8"
     >
-      <div className="mx-auto max-w-5xl space-y-8">
+      <div className="mx-auto max-w-5xl space-y-7">
         <header className="space-y-1.5">
-          <p className="cursor-text select-text font-mono text-[11px] uppercase tracking-wider text-accent">
-            Main Menu
-          </p>
-          <h2 className="cursor-text select-text text-2xl font-bold tracking-tight text-text-primary">
-            {displayName}
+          <h2 className="cursor-text select-text text-2xl font-bold tracking-tight wrap-anywhere text-text-primary">
+            {profile?.name?.trim() || 'Career Architect'}
           </h2>
           <p className="cursor-text select-text max-w-2xl text-sm text-text-secondary">
-            <FormattedCareerText text={tagline} />
+            <FormattedCareerText
+              text={tagline || 'Your career records, and the documents written from them.'}
+            />
           </p>
         </header>
 
-        <section
-          aria-label="Primary workspaces"
-          className="grid grid-cols-1 gap-4 md:grid-cols-2"
-        >
-          <button
-            type="button"
-            onClick={onOpenStudio}
-            className="group flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-panel p-6 text-left transition hover:border-accent hover:shadow-md"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                  <FileCode2 className="h-5 w-5" />
-                </span>
-                {studioBusy && (
-                  <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
-                    Generation running
-                  </span>
-                )}
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-text-primary">
-                  Document Studio
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-text-muted">
-                  Generate targeted ATS resumes, cover letters, in-person networking handouts, and multilingual baseline CVs (EN / FR / PT-BR) with live LaTeX editing and PDF preview.
-                </p>
-              </div>
-            </div>
-            <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
-              <span>Launch Document Studio</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenDatabase()}
-            className="group flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-panel p-6 text-left transition hover:border-accent hover:shadow-md"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                  <Database className="h-5 w-5" />
-                </span>
-                {counts && (
-                  <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-secondary">
-                    {counts.projects} projects • {counts.experiences} exp • {counts.skills} skills
-                  </span>
-                )}
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-text-primary">
-                  Career Database &amp; Portfolio Manager
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-text-muted">
-                  Browse and edit your profile, 9 multilingual career sections, profile media, and every saved resume and cover letter.
-                </p>
-              </div>
-            </div>
-            <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
-              <span>Open Career Database</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-            </div>
-          </button>
-
-          {onOpenIntake && (
-            <button
-              type="button"
-              onClick={onOpenIntake}
-              className="group flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-panel p-6 text-left transition hover:border-accent hover:shadow-md"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                    <MessageSquarePlus className="h-5 w-5" />
-                  </span>
-                  <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-secondary">
-                    EN • FR • PT-BR
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-text-primary">
-                    Multimodal Career Intake
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-text-muted">
-                    Describe new experiences in your own words, paste screenshots or drop certificates and notes, and get polished entries in English, French and Portuguese with skills linked automatically.
-                  </p>
-                </div>
-              </div>
-              <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
-                <span>Start Career Intake</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </div>
-            </button>
-          )}
-        </section>
-
-        <section aria-label="Database collections snapshot" className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Career Records
-            </h3>
-            <button
-              type="button"
-              onClick={() => onOpenDatabase('documents')}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary hover:text-accent"
-            >
-              <Archive className="h-3.5 w-3.5" />
-              Saved Documents ({totalSavedDocs})
-            </button>
+        <MenuGroup title="Start working">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <Destination
+              primary
+              icon={FileCode2}
+              title="Document Studio"
+              description="Write targeted resumes, cover letters, networking handouts and CVs in English, French and Portuguese, then edit them and check the PDF."
+              badge={studioBusy ? 'Generation running' : undefined}
+              onOpen={onOpenStudio}
+            />
+            <Destination
+              primary
+              icon={MessageSquarePlus}
+              title="Career Intake"
+              description="Describe what is new in your own words, or add screenshots, files and GitHub repositories, and review the drafted entries before you save them."
+              onOpen={onOpenIntake}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-            {PROFILE_SECTIONS.map((sec) => (
+        </MenuGroup>
+
+        <MenuGroup title="Career Database">
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
+            {(['core', ...PROFILE_SECTIONS.map((section) => section.key)] as const).map((key) => (
               <button
-                key={sec.key}
+                key={key}
                 type="button"
-                onClick={() => onOpenDatabase(sec.key)}
-                className="flex flex-col justify-between rounded-xl border border-border-subtle bg-surface-panel p-3.5 text-left transition hover:border-accent"
+                onClick={() => onOpenDatabase(key)}
+                className={`${CARD_CLASS} flex items-center justify-between gap-2 px-3.5 py-3`}
               >
-                <span className="text-xs font-medium text-text-secondary">
-                  {sec.label}
-                </span>
-                <span className="mt-2 font-mono text-lg font-bold text-text-primary">
-                  {counts ? counts[sec.key] : '—'}
-                </span>
+                <span className="min-w-0 text-xs font-medium wrap-anywhere text-text-secondary group-hover:text-text-primary">
+                  {databaseNavLabel(key)}
+                </span>{' '}
+                {key === 'core' ? (
+                  <CoreIcon className="h-4 w-4 shrink-0 text-accent" />
+                ) : (
+                  <span className="font-mono text-base font-bold text-text-primary">
+                    {counts ? counts[key] : <span aria-hidden="true">–</span>}
+                  </span>
+                )}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => onOpenDatabase('documents')}
-              className="flex flex-col justify-between rounded-xl border border-border-subtle bg-surface-panel p-3.5 text-left transition hover:border-accent"
-            >
-              <span className="text-xs font-medium text-text-secondary">
-                Saved Docs
-              </span>
-              <span className="mt-2 font-mono text-lg font-bold text-text-primary">
-                {counts ? totalSavedDocs : '—'}
-              </span>
-            </button>
           </div>
-        </section>
+        </MenuGroup>
 
-        <footer className="flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-panel/60 px-4 py-3 text-xs text-text-muted">
-          <Sparkles className="h-4 w-4 shrink-0 text-accent" />
-          <span className="cursor-text select-text">
-            Your drafts, LaTeX edits and PDF previews stay as you left them while you move between views, until you close the app.
-          </span>
-        </footer>
+        <MenuGroup title="Documents, media and profiles">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {places.map(({ key, description }) => (
+              <Destination
+                key={key}
+                icon={DATABASE_NAV_ICONS[key]}
+                title={databaseNavLabel(key)}
+                description={description}
+                onOpen={() => onOpenDatabase(key)}
+              />
+            ))}
+          </div>
+        </MenuGroup>
       </div>
     </main>
   );

@@ -1,12 +1,6 @@
-import {
-  Archive,
-  BriefcaseBusiness,
-  FolderGit2,
-  Image as ImageIcon,
-  type LucideIcon,
-  User,
-} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ProfileSectionCounts } from '../../api/profileTypes';
+import { DATABASE_NAV_ICONS } from './databaseNavIcons';
 import { type DatabaseNavKey, databaseNavLabel, PROFILE_SECTIONS } from './sectionMeta';
 
 interface NavButtonProps {
@@ -58,10 +52,7 @@ function GroupHeading({ children }: { children: string }) {
   );
 }
 
-const EXTERNAL_PROFILES: ReadonlyArray<{ key: DatabaseNavKey; icon: LucideIcon }> = [
-  { key: 'github', icon: FolderGit2 },
-  { key: 'linkedin', icon: BriefcaseBusiness },
-];
+const EXTERNAL_PROFILES = ['github', 'linkedin'] as const;
 
 interface DatabaseSidebarNavProps {
   activeNav: DatabaseNavKey;
@@ -76,13 +67,13 @@ export function DatabaseSidebarNav({ activeNav, counts, onSelect }: DatabaseSide
     <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Database sections">
       <NavButton
         label={databaseNavLabel('core')}
-        icon={User}
+        icon={DATABASE_NAV_ICONS.core}
         active={activeNav === 'core'}
         onClick={() => onSelect('core')}
       />
       <NavButton
         label={databaseNavLabel('media')}
-        icon={ImageIcon}
+        icon={DATABASE_NAV_ICONS.media}
         active={activeNav === 'media'}
         onClick={() => onSelect('media')}
       />
@@ -102,18 +93,18 @@ export function DatabaseSidebarNav({ activeNav, counts, onSelect }: DatabaseSide
       <GroupHeading>Generated History</GroupHeading>
       <NavButton
         label={databaseNavLabel('documents')}
-        icon={Archive}
+        icon={DATABASE_NAV_ICONS.documents}
         active={activeNav === 'documents'}
         count={totalDocsCount}
         onClick={() => onSelect('documents')}
       />
 
       <GroupHeading>External Profiles</GroupHeading>
-      {EXTERNAL_PROFILES.map(({ key, icon }) => (
+      {EXTERNAL_PROFILES.map((key) => (
         <NavButton
           key={key}
           label={databaseNavLabel(key)}
-          icon={icon}
+          icon={DATABASE_NAV_ICONS[key]}
           active={activeNav === key}
           onClick={() => onSelect(key)}
         />

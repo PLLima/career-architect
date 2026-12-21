@@ -250,7 +250,7 @@ export function StudioHeader({
             {activeView === 'database'
               ? 'Career Database & Portfolio Manager'
               : activeView === 'home'
-                ? 'Career Architect • Main Menu'
+                ? 'Career Architect'
                 : activeView === 'intake'
                   ? provider === 'gemini'
                     ? 'Multimodal Career Intake • Cloud Mode'

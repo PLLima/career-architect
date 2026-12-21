@@ -2807,7 +2807,9 @@ describe('App Studio Workspace', () => {
     // and hides the AI-only Cloud | Local execution mode switcher
     expect(await screen.findByTestId('main-menu-home')).toBeInTheDocument();
     expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
-    expect(screen.getByText(/15 projects • 7 exp • 51 skills/i)).toBeInTheDocument();
+    const menu = within(screen.getByTestId('main-menu-home'));
+    expect(menu.getByRole('button', { name: 'Projects 15' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'Skills 51' })).toBeInTheDocument();
     expect(
       screen.queryByRole('group', { name: /Execution mode/i }),
     ).not.toBeInTheDocument();
@@ -2822,7 +2824,7 @@ describe('App Studio Workspace', () => {
     );
 
     // Launch Document Studio -> Cloud | Local switcher becomes visible, type into Job Title
-    await user.click(screen.getByRole('button', { name: /Launch Document Studio/i }));
+    await user.click(menu.getByRole('button', { name: /^Document Studio/ }));
     expect(
       screen.getByRole('group', { name: /Execution mode/i }),
     ).toBeInTheDocument();

@@ -144,12 +144,12 @@ export function LinkedInFieldRow({
             )}
             <button
               type="button"
-              aria-label={`Copy ${field.label}`}
               onClick={onCopy}
               className={copyButtonClass}
             >
               {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               {copied ? 'Copied' : failed ? 'Copy failed' : field.pills ? 'Copy all' : 'Copy'}
+              <span className="sr-only"> {field.label}</span>
             </button>
           </span>
         )}

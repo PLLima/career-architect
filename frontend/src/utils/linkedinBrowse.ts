@@ -38,6 +38,17 @@ export function linkedInSearchText(entry: LinkedInEntry): string {
 export const LINKEDIN_BROWSE_CONFIG: BrowseConfig<LinkedInEntry, LinkedInBrowseContext> = {
   filters: [
     {
+      key: 'section',
+      label: 'Section',
+      allLabel: 'All sections',
+      options: (entries) =>
+        distinctOptions(entries, ({ sectionLabel }) => [
+          { value: sectionLabel, label: sectionLabel },
+        ]),
+      matches: (entry, value) => entry.sectionLabel === value,
+      scope: true,
+    },
+    {
       key: 'status',
       label: 'Copy status',
       allLabel: 'Any status',
@@ -48,16 +59,6 @@ export const LINKEDIN_BROWSE_CONFIG: BrowseConfig<LinkedInEntry, LinkedInBrowseC
       matches: (entry, value, { needsCopy }) =>
         entry.fields.some((field) => !field.info && needsCopy(entry, field)) ===
         (value === 'update'),
-    },
-    {
-      key: 'section',
-      label: 'Section',
-      allLabel: 'All sections',
-      options: (entries) =>
-        distinctOptions(entries, ({ sectionLabel }) => [
-          { value: sectionLabel, label: sectionLabel },
-        ]),
-      matches: (entry, value) => entry.sectionLabel === value,
     },
     {
       key: 'organization',

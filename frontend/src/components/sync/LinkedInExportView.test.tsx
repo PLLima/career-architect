@@ -145,6 +145,30 @@ describe('LinkedInExportView', () => {
     expect(screen.getByText('No block matches your search and filters.')).toBeInTheDocument();
   });
 
+  it('shows only the filters and sort orders that fit the chosen section', () => {
+    render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
+    const filter = (name: RegExp) => screen.queryByRole('combobox', { name });
+    chooseOption(filter(/Organization/)!, 'Acme');
+    chooseOption(filter(/Sort by/)!, 'Organization');
+    expect(filter(/Year/)).toBeInTheDocument();
+
+    // Skills are one block: no organization, year or order to choose, and none left active.
+    chooseOption(filter(/Section/)!, 'Skills');
+    expect(block('Skills: 2 skills')).toBeInTheDocument();
+    for (const name of [/Organization/, /Skill/, /Year/, /Sort by/]) {
+      expect(filter(name)).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: /Ascending|Descending/ })).not.toBeInTheDocument();
+
+    chooseOption(filter(/Section/)!, 'Projects');
+    expect(filter(/Organization/)).not.toBeInTheDocument();
+    expect(filter(/Sort by/)).toHaveTextContent('Current first');
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(filter(/Organization/)).toBeInTheDocument();
+  });
+
   it('shows skills as pills that copy one by one or all together', async () => {
     render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
     chooseOption(screen.getByRole('combobox', { name: /Section/ }), 'Skills');
@@ -153,7 +177,7 @@ describe('LinkedInExportView', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('Leadership'));
     // One skill is not the whole field, so it still counts as not copied.
     expect(within(skills).getByText('Not copied yet')).toBeInTheDocument();
-    fireEvent.click(within(skills).getByRole('button', { name: 'Copy Skills' }));
+    fireEvent.click(within(skills).getByRole('button', { name: 'Copy all Skills' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('Python\nLeadership'));
     expect(await within(skills).findByText('Copied')).toBeInTheDocument();
     expect(within(block('Skills: 2 skills')).queryByText('Not copied yet')).not.toBeInTheDocument();
@@ -404,6 +428,7 @@ describe('LinkedInExportView', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Announcement post' }));
     fireEvent.click(screen.getByRole('button', { name: 'Copy post' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy post' })).toHaveTextContent('Copy failed'));
+    // The button's name follows its text, so voice control and screen readers find what is shown.
+    expect(await screen.findByRole('button', { name: 'Copy failed post' })).toBeInTheDocument();
   });
 });

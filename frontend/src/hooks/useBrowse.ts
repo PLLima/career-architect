@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
   availableFilters,
+  availableSorts,
   browseItems,
   defaultState,
+  fitToScope,
   matchesSearch,
+  scopeChanged,
   type BrowseConfig,
   type BrowseState,
 } from '../utils/browse';
@@ -35,6 +38,10 @@ export function useBrowse<T, C>({
     () => availableFilters(config, items, state, ctx),
     [config, items, state, ctx],
   );
+  const sorts = useMemo(
+    () => availableSorts(config, items, state, ctx),
+    [config, items, state, ctx],
+  );
   const visible = useMemo(
     () =>
       browseItems(
@@ -52,14 +59,16 @@ export function useBrowse<T, C>({
     pageItems: slice.items,
     visible,
     barProps: {
-      sorts: config.sorts,
+      sorts,
       filters,
       state,
       query,
       visibleCount: visible.length,
       totalCount: items.length,
       onChange: (next: BrowseState) => {
-        setState(next);
+        setState(
+          scopeChanged(config, state, next) ? fitToScope(config, items, next, ctx) : next,
+        );
         setPage(1);
       },
       onQueryChange: (next: string) => {

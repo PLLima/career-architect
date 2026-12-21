@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { browseItems, defaultState } from './browse';
+import {
+  availableFilters,
+  availableSorts,
+  browseItems,
+  defaultState,
+  fitToScope,
+  scopeChanged,
+} from './browse';
 import {
   LINKEDIN_BROWSE_CONFIG,
   linkedInSearchText,
@@ -59,6 +66,61 @@ describe('LinkedIn browsing', () => {
     expect(titles({}, 'organization')[0]).toBe('Beta');
     expect(titles({}, 'date')[2]).toBe('Gamma');
     expect(linkedInSearchText(entries[2])).toContain('Rust');
+  });
+
+  it('offers the filters and sort orders that fit the chosen section', () => {
+    const list = [
+      ...entries,
+      entry('Delta', 3, { date: '2025-02', organization: 'Globex', sectionLabel: 'Experience' }),
+      entry('All', 4, {
+        sectionLabel: 'Skills',
+        fields: [{ key: 'skills', label: 'Skills', text: 'C\nRust', pills: ['C', 'Rust'] }],
+      }),
+      entry('English', 5, { sectionLabel: 'Languages', fields: [] }),
+      entry('French', 6, { sectionLabel: 'Languages', fields: [] }),
+    ];
+    const offered = (filters: Record<string, string>) => {
+      const state = { ...defaultState(LINKEDIN_BROWSE_CONFIG), filters };
+      return {
+        filters: availableFilters(LINKEDIN_BROWSE_CONFIG, list, state, ctx).map(({ def }) => def.key),
+        sorts: availableSorts(LINKEDIN_BROWSE_CONFIG, list, state, ctx).map(({ key }) => key),
+      };
+    };
+    expect(offered({})).toEqual({
+      filters: ['section', 'status', 'organization', 'skill', 'year', 'limit'],
+      sorts: ['order', 'date', 'title', 'organization'],
+    });
+    expect(offered({ section: 'Projects' })).toEqual({
+      filters: ['section', 'status', 'skill', 'limit'],
+      sorts: ['order', 'date', 'title', 'organization'],
+    });
+    // Languages have no date or organization, and one block has nothing to narrow or sort.
+    expect(offered({ section: 'Languages' })).toEqual({
+      filters: ['section'],
+      sorts: ['order', 'title'],
+    });
+    expect(offered({ section: 'Skills' })).toEqual({ filters: ['section'], sorts: [] });
+  });
+
+  it('drops the choices that do not apply to the new section and keeps the others', () => {
+    const before = {
+      filters: { section: 'Projects', organization: 'Acme', year: '2024', limit: 'no' },
+      sortBy: 'organization',
+      sortDir: 'desc' as const,
+    };
+    const after = { ...before, filters: { ...before.filters, section: 'Experience' } };
+    expect(scopeChanged(LINKEDIN_BROWSE_CONFIG, before, after)).toBe(true);
+    expect(scopeChanged(LINKEDIN_BROWSE_CONFIG, before, { ...before, sortBy: 'date' })).toBe(false);
+    expect(fitToScope(LINKEDIN_BROWSE_CONFIG, entries, after, ctx)).toEqual({
+      filters: { section: 'Experience' },
+      sortBy: 'order',
+      sortDir: 'asc',
+    });
+    const kept = { ...before, filters: { section: 'Projects', limit: 'no', skill: '' } };
+    expect(fitToScope(LINKEDIN_BROWSE_CONFIG, entries, kept, ctx)).toEqual({
+      ...kept,
+      filters: { section: 'Projects', limit: 'no' },
+    });
   });
 
   it('measures each skill on its own', () => {

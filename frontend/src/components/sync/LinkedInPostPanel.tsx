@@ -255,13 +255,13 @@ function PostEditor({
           )}
           <button
             type="button"
-            aria-label="Copy post"
             disabled={!post.trim() || writing}
             onClick={() => void copyPost()}
             className={copyButtonClass}
           >
             {copiedKey === 'post' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
             {copiedKey === 'post' ? 'Copied' : failedKey === 'post' ? 'Copy failed' : 'Copy'}
+            <span className="sr-only"> post</span>
           </button>
         </span>
       </div>

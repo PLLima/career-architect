@@ -17,6 +17,11 @@ export interface FilterDef<T, C> {
   /** Every option; options no item matches are dropped by {@link availableFilters}. */
   options: (items: T[], ctx: C) => BrowseOption[];
   matches: (item: T, value: string, ctx: C) => boolean;
+  /**
+   * The list's main division (e.g. its section): the other filters and the
+   * sort orders are offered for what it leaves, and follow it when it changes.
+   */
+  scope?: boolean;
 }
 
 /** A sortable value; `null` (missing) always sorts last, whatever the direction. */
@@ -94,10 +99,24 @@ export function hasActiveFilters(state: BrowseState): boolean {
   return Object.values(state.filters).some(Boolean);
 }
 
+/** The items left by the scope filters, which every other criterion is about. */
+function scopedItems<T, C>(
+  config: BrowseConfig<T, C>,
+  items: T[],
+  state: BrowseState,
+  ctx: C,
+): T[] {
+  const scopes = config.filters.filter((def) => def.scope && state.filters[def.key]);
+  return scopes.length === 0
+    ? items
+    : items.filter((item) =>
+        scopes.every((def) => def.matches(item, state.filters[def.key], ctx)),
+      );
+}
+
 /**
  * Filters worth showing for these items: options that match at least one
- * item, and only filters that can actually narrow the list (two or more
- * options) or are already in use.
+ * item, and only filters that can actually narrow the list or are in use.
  */
 export function availableFilters<T, C>(
   config: BrowseConfig<T, C>,
@@ -105,13 +124,65 @@ export function availableFilters<T, C>(
   state: BrowseState,
   ctx: C,
 ): AvailableFilter[] {
+  const scoped = scopedItems(config, items, state, ctx);
   return config.filters.flatMap((def) => {
-    const options = def
-      .options(items, ctx)
-      .filter((option) => items.some((item) => def.matches(item, option.value, ctx)));
-    const active = Boolean(state.filters[def.key]);
-    return options.length >= 2 || active ? [{ def, options }] : [];
+    const pool = def.scope ? items : scoped;
+    const counted = def.options(pool, ctx).map((option) => ({
+      option,
+      count: pool.filter((item) => def.matches(item, option.value, ctx)).length,
+    }));
+    const options = counted.filter(({ count }) => count > 0).map(({ option }) => option);
+    const narrows = options.length >= 2 && counted.some(({ count }) => count > 0 && count < pool.length);
+    return narrows || state.filters[def.key] ? [{ def, options }] : [];
   });
+}
+
+/** Sort orders worth showing: the list's own first one, and those the items differ in. */
+export function availableSorts<T, C>(
+  config: BrowseConfig<T, C>,
+  items: T[],
+  state: BrowseState,
+  ctx: C,
+): SortDef<T, C>[] {
+  const scoped = scopedItems(config, items, state, ctx);
+  return scoped.length < 2
+    ? []
+    : config.sorts.filter(
+        (sort, index) =>
+          index === 0 || new Set(scoped.map((item) => sort.value(item, ctx))).size >= 2,
+      );
+}
+
+/** `state` after its scope changed, without the filters and the sort that no longer apply. */
+export function fitToScope<T, C>(
+  config: BrowseConfig<T, C>,
+  items: T[],
+  state: BrowseState,
+  ctx: C,
+): BrowseState {
+  const scoped = scopedItems(config, items, state, ctx);
+  const filters = Object.fromEntries(
+    config.filters.flatMap((def) => {
+      const value = state.filters[def.key];
+      const applies = value && scoped.some((item) => def.matches(item, value, ctx));
+      return applies ? [[def.key, value]] : [];
+    }),
+  );
+  const sortStays = availableSorts(config, items, state, ctx).some(
+    (sort) => sort.key === state.sortBy,
+  );
+  return { ...(sortStays ? state : defaultState(config)), filters };
+}
+
+/** Whether a scope filter differs between two states. */
+export function scopeChanged<T, C>(
+  config: BrowseConfig<T, C>,
+  before: BrowseState,
+  after: BrowseState,
+): boolean {
+  return config.filters.some(
+    (def) => def.scope && (before.filters[def.key] ?? '') !== (after.filters[def.key] ?? ''),
+  );
 }
 
 function compareText(a: string, b: string): number {

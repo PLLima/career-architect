@@ -12,6 +12,7 @@ import { SortDirectionButton } from './SortDirectionButton';
 interface BrowseBarProps {
   /** Lower-case plural for the "Showing X of Y ..." line, e.g. "experiences". */
   itemNoun: string;
+  /** Sort orders to choose from; none hides the sort controls. */
   sorts: { key: string; label: string; defaultDir: SortDirection }[];
   filters: AvailableFilter[];
   state: BrowseState;
@@ -86,30 +87,32 @@ export function BrowseBar({
             </div>
           );
         })}
-        <div className="flex items-end gap-2 sm:ml-auto">
-          <div className="space-y-1">
-            <label htmlFor={sortId} className={LABEL_CLASS}>
-              Sort by
-            </label>
-            <SelectMenu
-              id={sortId}
-              variant="toolbar"
-              className="h-8 w-40"
-              value={state.sortBy}
-              onChange={(sortBy) => {
-                const def = sorts.find((sort) => sort.key === sortBy);
-                onChange({ ...state, sortBy, sortDir: def?.defaultDir ?? state.sortDir });
-              }}
-              options={sorts.map((sort) => ({ value: sort.key, label: sort.label }))}
+        {sorts.length > 0 && (
+          <div className="flex items-end gap-2 sm:ml-auto">
+            <div className="space-y-1">
+              <label htmlFor={sortId} className={LABEL_CLASS}>
+                Sort by
+              </label>
+              <SelectMenu
+                id={sortId}
+                variant="toolbar"
+                className="h-8 w-40"
+                value={state.sortBy}
+                onChange={(sortBy) => {
+                  const def = sorts.find((sort) => sort.key === sortBy);
+                  onChange({ ...state, sortBy, sortDir: def?.defaultDir ?? state.sortDir });
+                }}
+                options={sorts.map((sort) => ({ value: sort.key, label: sort.label }))}
+              />
+            </div>
+            <SortDirectionButton
+              direction={state.sortDir}
+              onToggle={() =>
+                onChange({ ...state, sortDir: state.sortDir === 'asc' ? 'desc' : 'asc' })
+              }
             />
           </div>
-          <SortDirectionButton
-            direction={state.sortDir}
-            onToggle={() =>
-              onChange({ ...state, sortDir: state.sortDir === 'asc' ? 'desc' : 'asc' })
-            }
-          />
-        </div>
+        )}
       </div>
 
       <div className="mt-2.5 flex min-h-5 items-center justify-between gap-2 text-[11px] text-text-muted">

@@ -66,6 +66,7 @@ from src.utils.pdf_compiler import (
     build_auto_repair_feedback,
 )
 from src.utils.pii_shield import PIIShield
+from src.utils.shared_selection import SharedSelection
 
 logger = logging.getLogger(__name__)
 
@@ -551,10 +552,15 @@ class StageModels:
 
 @dataclass
 class StreamProgress:
-    """Mutable cross-document progress tracked during a single SSE stream run."""
+    """
+    Mutable cross-document progress tracked during a single SSE stream run.
+
+    `shared_selection` is set when one resume is written in several languages.
+    """
 
     resume_blueprint: str = ""
     all_succeeded: bool = True
+    shared_selection: SharedSelection | None = None
 
 
 @dataclass(frozen=True)

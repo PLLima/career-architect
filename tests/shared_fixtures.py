@@ -53,6 +53,214 @@ def double_degree_timeline() -> dict[str, str]:
     }
 
 
+def trilingual_profile() -> dict[str, Any]:
+    """Return a fictional career profile with entries in every section."""
+    return {
+        "_id": "6a997dee4142bcbd49a90bc4",
+        "name": "Ada Lovelace",
+        "contact": {
+            "email": "ada@example.com",
+            "phone": "+33 6 12 34 56 78",
+            "website": "ada.dev",
+            "linkedin": "linkedin.com/in/ada-lovelace",
+            "github": "github.com/ada",
+        },
+        "location": paris_trilingual_location(),
+        "metadata": {
+            "profilePicturePath": "ProfilePhoto.jpg",
+            "defaultLanguage": "en",
+            "resumeMaxPages": 1,
+        },
+        "i18n_strings": {
+            "about": {
+                "en": "*Computer Engineering* student building **calibrated** ML & C# systems.",
+                "fr": "Étudiante en *ingénierie informatique* : systèmes **C++** et ML.",
+                "pt-br": "Estudante de *Engenharia de Computação* com foco em **C++** e ML.",
+            }
+        },
+        "skills": [
+            {
+                "_id": "sk-1",
+                "category": "hard_skill",
+                "subCategory": "Languages",
+                "name": {"en": "C#", "fr": "C#", "pt-br": "C#"},
+            },
+            {
+                "_id": "sk-2",
+                "category": "hard_skill",
+                "subCategory": "Languages",
+                "name": {"en": "Python", "fr": "Python", "pt-br": "Python"},
+            },
+            {
+                "_id": "sk-3",
+                "category": "hard_skill",
+                "subCategory": "Frameworks & Libraries",
+                "name": {"en": "React", "fr": "React", "pt-br": "React"},
+            },
+            {
+                "_id": "sk-4",
+                "category": "soft_skill",
+                "subCategory": "Soft Skills",
+                "name": {
+                    "en": "Leadership",
+                    "fr": "Leadership",
+                    "pt-br": "Liderança",
+                },
+            },
+        ],
+        "languages": [
+            {
+                "_id": "l-1",
+                "language": {"en": "French", "fr": "Français", "pt-br": "Francês"},
+                "level": {
+                    "en": "Fluent – C1",
+                    "fr": "Courant – C1",
+                    "pt-br": "Fluente – C1",
+                },
+            },
+            {
+                "_id": "l-2",
+                "language": {"en": "English", "fr": "Anglais", "pt-br": "Inglês"},
+                "level": {
+                    "en": "Native",
+                    "fr": "Langue maternelle",
+                    "pt-br": "Nativo",
+                },
+            },
+        ],
+        "education": [
+            {
+                "_id": "edu-cs",
+                "institutionUrl": "https://centralesupelec.fr",
+                "timeline": double_degree_timeline(),
+                "metadata": {"ongoing": True, "type": "degree"},
+                "institution": {
+                    "en": "CentraleSupélec",
+                    "fr": "CentraleSupélec",
+                    "pt-br": "CentraleSupélec",
+                },
+                "degree": {
+                    "en": "Master of Engineering",
+                    "fr": "Diplôme d'Ingénieur",
+                    "pt-br": "Mestrado em Engenharia",
+                },
+                "country": {"en": "France", "fr": "France", "pt-br": "França"},
+                "resumeDescription": {
+                    "en": "Awarded *BRAFITEC* scholarship (100% merit).",
+                    "fr": "Lauréate *BRAFITEC* : sélection nationale.",
+                    "pt-br": "Bolsista *BRAFITEC* (100% mérito).",
+                },
+                "highlights": {
+                    "en": ["Ranked 2nd out of 26 candidates."],
+                    "fr": ["Classée 2e sur 26 candidats."],
+                    "pt-br": ["2º lugar entre 26 candidatos."],
+                },
+                "detailedDescription": {
+                    "en": ["Coursework in Machine Learning & Distributed Systems."],
+                    "fr": ["Cours en apprentissage automatique et systèmes distribués."],
+                    "pt-br": ["Disciplinas em Aprendizado de Máquina e Sistemas Distribuídos."],
+                },
+            },
+            {
+                "_id": "edu-old",
+                "institutionUrl": "",
+                "timeline": {"startDate": "2021-01", "endDate": "2022-06"},
+                "metadata": {"ongoing": False, "type": "language_course"},
+                "institution": {"en": "Alliance Française"},
+                "degree": {"en": "French B2 Diploma"},
+                "country": {"en": "Brazil"},
+                "briefDescription": {"en": "Completed intensive C1 preparation."},
+            },
+        ],
+        "projects": [
+            {
+                "_id": "proj-1",
+                "url": "https://github.com/ada/corrosion",
+                "timeline": {"startDate": "2026-06", "endDate": "2026-06"},
+                "metadata": {"priorityScore": 10},
+                "name": {"en": "Aircraft Corrosion Risk Model"},
+                "briefDescription": {"en": "Calibrated risk model."},
+                "detailedDescription": {
+                    "en": [
+                        "Built *XGBoost* risk pipeline achieving *0.18266* Brier score.",
+                        "Prevented data leakage across 100% of temporal folds.",
+                    ],
+                    "fr": [
+                        "Conception d'un pipeline *XGBoost* : score Brier *0,18266*.",
+                    ],
+                    "pt-br": [
+                        "Desenvolvi pipeline *XGBoost* atingindo Brier score *0,18266*.",
+                    ],
+                },
+            },
+            {
+                "_id": "proj-2",
+                "url": "https://github.com/ada/energy",
+                "timeline": {"startDate": "2025-11", "endDate": "2026-01"},
+                "metadata": {"priorityScore": 8},
+                "name": {"en": "UK Energy Forecasting"},
+                "briefDescription": {"en": "Forecasting across 4,000+ rows."},
+                "detailedDescription": {
+                    "en": ["Evaluated *12+ models* with 0.0082 validation RMSE."]
+                },
+            },
+        ],
+        "experiences": [
+            {
+                "_id": "exp-1",
+                "companyUrl": "https://acme.test",
+                "timeline": {"startDate": "2024-01", "endDate": None},
+                "company": {"en": "Acme Systems"},
+                "title": {"en": "Software Engineer"},
+                "location": {"en": "Paris, France"},
+                "detailedDescription": {
+                    "en": ["Architected *Next.js* portal serving 120+ cases."]
+                },
+            }
+        ],
+        "volunteering": [
+            {
+                "_id": "vol-1",
+                "organizationUrl": "https://outreach.test",
+                "timeline": {"startDate": "2026-09", "endDate": "2026-10"},
+                "organization": {"en": "Student Outreach"},
+                "roleTitle": {"en": "Team Coordinator"},
+                "location": {"en": "Paris"},
+                "detailedDescription": {"en": ["Coordinated 6 nocturnal patrols."]},
+            }
+        ],
+        "achievements": [
+            {
+                "_id": "ach-1",
+                "link": "https://brafitec.test",
+                "dateIssued": ["2025-09", "2026-06"],
+                "event": {"en": "BRAFITEC Excellence Scholarship"},
+                "awardOrRole": {"en": "Top 100 Nationwide"},
+                "issuer": {"en": "CAPES & CDEFI"},
+            },
+            {
+                "_id": "ach-2",
+                "link": "",
+                "dateIssued": ["2026-06"],
+                "event": {"en": "Airbus & IBM Hackathon"},
+                "awardOrRole": {"en": "Top 10 Finalist"},
+                "issuer": {"en": "Airbus & IBM"},
+            },
+        ],
+        "interests": [
+            {
+                "_id": "int-1",
+                "title": {"en": "Chess", "fr": "Échecs", "pt-br": "Xadrez"},
+                "description": {
+                    "en": "Tournament tactics",
+                    "fr": "Tactique de tournoi",
+                    "pt-br": "Tática de torneio",
+                },
+            }
+        ],
+    }
+
+
 def cloudinary_folder_response(resources: list[Any]) -> httpx.Response:
     """
     Return a mocked Cloudinary Admin API `resources/by_asset_folder` payload.

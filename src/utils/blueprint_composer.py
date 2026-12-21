@@ -1,0 +1,223 @@
+"""
+The blueprint of a resume's other languages: the entries the first language chose,
+in the Career Database's own words, with the translated summary and reasons.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
+
+from src.prompts.local_prompts import get_section_titles
+from src.utils.latex_formatting import (
+    collect_grouped_skills,
+    extract_localized_list,
+    format_achievement_dates,
+    format_entry_timeline,
+    format_spoken_languages,
+    format_year_month,
+    get_locale_bundle,
+    nfkd_key,
+)
+from src.utils.latex_scaffold import extract_localized_str, normalize_https_url
+from src.utils.shared_selection import (
+    ENTRY_NAMES,
+    LeadBlueprint,
+    WrittenParts,
+    entries_by_ref,
+)
+from src.utils.skill_sorter import normalize_language_code
+
+# Each section's link, role and place.
+_ENTRY_DETAILS = {
+    "education": ("institutionUrl", "degree", "country"),
+    "projects": ("url", "", ""),
+    "experiences": ("companyUrl", "title", "location"),
+    "volunteering": ("organizationUrl", "roleTitle", "location"),
+}
+_DETAIL_LABELS = {
+    "en": ("Role", "Location", "Date"),
+    "fr": ("Intitulé", "Lieu", "Date"),
+    "pt-br": ("Título", "Local", "Data"),
+}
+_ONE_PAGE_ORDER = (
+    "summary", "education", "skills", "projects", "experiences", "achievements", "interests",
+)
+_MASTER_ORDER = (
+    "summary", "skills", "education", "projects", "experiences", "volunteering",
+    "achievements", "interests",
+)
+_MAX_DEFAULT_INTERESTS = 3
+_LATEX_ESCAPE_RE = re.compile(r"\\([&%#_$])")
+_PORTUGUESE_DATE_RE = re.compile(r"\b([A-Z][a-z]{2}) (\d{4})\b")
+
+
+def _plain(latex_text: str) -> str:
+    """Text made for LaTeX, as Markdown readers see it."""
+    return _LATEX_ESCAPE_RE.sub(r"\1", latex_text).replace("~", "\u00a0")
+
+
+def _localized_date(text: str, language: str) -> str:
+    plain = _plain(text)
+    return _PORTUGUESE_DATE_RE.sub(r"\1 de \2", plain) if language == "pt-br" else plain
+
+
+def _education_date(entry: dict[str, Any], language: str) -> str:
+    """`Expected: <next milestone>` for an ongoing degree, `Completed: <end>` otherwise."""
+    timeline = entry.get("timeline")
+    metadata = entry.get("metadata")
+    if not isinstance(timeline, dict):
+        return ""
+    ends = sorted(
+        str(timeline[key]).strip() for key in ("courseworkEndDate", "endDate") if timeline.get(key)
+    )
+    if not ends:
+        return ""
+    labels = get_locale_bundle(language).date_labels
+    if isinstance(metadata, dict) and metadata.get("ongoing") is True:
+        this_month = datetime.now(UTC).strftime("%Y-%m")
+        coming = next((end for end in ends if end >= this_month), ends[-1])
+        return f"{labels['expected']} {format_year_month(coming, language)}"
+    return f"{labels['completed']} {format_year_month(ends[-1], language)}"
+
+
+def _titled(name: str, raw_url: Any) -> str:
+    url, _ = normalize_https_url(str(raw_url or ""))
+    return f"[**{name}**]({url})" if url else f"**{name}**"
+
+
+def _why(written: WrittenParts, ref: str) -> str:
+    reason = written.reasons.get(ref, "").replace('"', "'").replace("\\", "")
+    return f' [Why?](#why "{reason}")' if reason else ""
+
+
+def _entry_block(
+    section: str, ref: str, entry: dict[str, Any], written: WrittenParts, language: str
+) -> str:
+    """A project, experience, degree or volunteering role, in the database's own words."""
+    url_key, role_key, place_key = _ENTRY_DETAILS[section]
+    name = extract_localized_str(entry.get(ENTRY_NAMES[section][0]), language)
+    tag = ""
+    if section != "education":
+        tag = " [TARGET MATCH]" if ref in written.target_matches else " [SECONDARY ENTRY]"
+    date = (
+        _education_date(entry, language)
+        if section == "education"
+        else format_entry_timeline(entry.get("timeline"), language)
+    )
+    colon = "\u00a0:" if language == "fr" else ":"
+    details = zip(
+        _DETAIL_LABELS.get(language, _DETAIL_LABELS["en"]),
+        (
+            extract_localized_str(entry.get(role_key), language),
+            extract_localized_str(entry.get(place_key), language),
+            _localized_date(date, language),
+        ),
+        strict=True,
+    )
+    bullets = [
+        extract_localized_str(entry.get(key), language)
+        for key in ("resumeDescription", "briefDescription")
+    ] + [
+        item
+        for key in ("highlights", "detailedDescription")
+        for item in extract_localized_list(entry.get(key), language)
+    ]
+    return "\n".join(
+        [
+            f"### {_titled(name, entry.get(url_key))}{tag}{_why(written, ref)}",
+            " | ".join(f"**{label}{colon}** {value}" for label, value in details if value),
+            *(f"- {bullet}" for bullet in dict.fromkeys(bullets) if bullet),
+        ]
+    )
+
+
+def _achievement_line(
+    ref: str, entry: dict[str, Any], written: WrittenParts, language: str
+) -> str:
+    event = extract_localized_str(entry.get("event"), language)
+    award = extract_localized_str(entry.get("awardOrRole"), language)
+    issuer = extract_localized_str(entry.get("issuer"), language)
+    parts = [
+        _titled(event, entry.get("link")),
+        f"*{award}*" if award else "",
+        issuer if nfkd_key(issuer) not in nfkd_key(event) else "",
+        _localized_date(format_achievement_dates(entry.get("dateIssued"), language), language),
+    ]
+    return f"- {' | '.join(part for part in parts if part)}{_why(written, ref)}"
+
+
+def _interest_line(entry: dict[str, Any], language: str) -> str:
+    title = extract_localized_str(entry.get("title"), language)
+    description = extract_localized_str(entry.get("description"), language)
+    colon = "\u00a0:" if language == "fr" else ":"
+    return f"- **{title}{colon}** {description}" if description else f"- **{title}**"
+
+
+def _skill_lines(
+    lead: LeadBlueprint, sanitized: dict[str, Any], language: str, *, include_soft_skills: bool
+) -> list[str]:
+    skills = sanitized.get("skills")
+    if lead.skill_ids and isinstance(skills, list) and not include_soft_skills:
+        skills = [
+            skill
+            for skill in skills
+            if isinstance(skill, dict) and str(skill.get("_id")) in lead.skill_ids
+        ]
+    bundle = get_locale_bundle(language)
+    colon = _plain(bundle.colon)
+    groups = [
+        (bundle.skill_labels.get(category, category), ", ".join(names))
+        for category, names in collect_grouped_skills(
+            skills, language, include_soft_skills=include_soft_skills
+        )
+    ]
+    spoken = format_spoken_languages(sanitized.get("languages"), language)
+    if spoken:
+        groups.append((bundle.sections["spoken_languages"], _plain(spoken)))
+    return [f"- **{_plain(label)}{colon}** {names}" for label, names in groups]
+
+
+def _section_refs(section: str, lead: LeadBlueprint, offered: Iterable[str]) -> list[str]:
+    """The chosen refs, or the first stored interests when the first language shows none by rule."""
+    if section == "interests" and section not in lead.sections_offered:
+        return list(offered)[:_MAX_DEFAULT_INTERESTS]
+    return [ref for ref in lead.refs if ref in offered]
+
+
+def compose_blueprint(
+    lead: LeadBlueprint,
+    written: WrittenParts,
+    candidate: dict[str, Any],
+    sanitized: dict[str, Any],
+    *,
+    language: str,
+    strategy: str,
+) -> str:
+    """The blueprint of another language: the same entries, in the database's own words."""
+    norm_lang = normalize_language_code(language)
+    is_master = strategy == "master_cv"
+    titles = get_section_titles(norm_lang, master=is_master)
+    sections: list[str] = []
+    for section in _MASTER_ORDER if is_master else _ONE_PAGE_ORDER:
+        if section == "summary":
+            blocks = [written.summary]
+        elif section == "skills":
+            blocks = _skill_lines(lead, sanitized, norm_lang, include_soft_skills=is_master)
+        else:
+            offered = entries_by_ref(candidate, section)
+            refs = _section_refs(section, lead, offered)
+            if section == "achievements":
+                blocks = [_achievement_line(ref, offered[ref], written, norm_lang) for ref in refs]
+            elif section == "interests":
+                blocks = [_interest_line(offered[ref], norm_lang) for ref in refs]
+            else:
+                blocks = [
+                    f"{_entry_block(section, ref, offered[ref], written, norm_lang)}\n"
+                    for ref in refs
+                ]
+        if blocks:
+            sections.append(f"## {titles[section]}\n\n" + "\n".join(blocks).strip())
+    return "\n\n".join(sections)

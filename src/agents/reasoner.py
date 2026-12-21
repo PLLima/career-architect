@@ -124,3 +124,17 @@ class ReasonerAgent:
                 )
 
         return filtered_content
+
+    def translate_blueprint(self, prompt: str, keep_alive: float | str | None = 0) -> str:
+        """
+        Translate the written parts of a blueprint whose entries are already chosen.
+
+        A short call without extended thinking: it selects nothing.
+        """
+        print(f"🌍 Translating the blueprint's written parts with {self.model_name}...")
+        return self.llm.generate(
+            prompt=prompt,
+            model_name=self.model_name,
+            think=False,
+            keep_alive=keep_alive,
+        )

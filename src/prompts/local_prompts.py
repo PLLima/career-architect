@@ -128,6 +128,66 @@ def _get_locale(target_language: str) -> _LocaleProfile:
     return _LOCALE_PROFILES.get(norm, _LOCALE_PROFILES["en"])
 
 
+def get_section_titles(target_language: str, *, master: bool = False) -> dict[str, str]:
+    """The resume's section titles in one language, as Markdown text."""
+    locale = _get_locale(target_language)
+    titles = {
+        "summary": locale.summary_title,
+        "education": locale.education_title,
+        "skills": locale.master_skills_title if master else locale.skills_title,
+        "projects": locale.master_projects_title if master else locale.projects_title,
+        "experiences": locale.experience_title,
+        "volunteering": locale.volunteering_title,
+        "achievements": locale.achievements_title,
+        "interests": locale.interests_title,
+    }
+    return {section: title.replace(r"\&", "&") for section, title in titles.items()}
+
+
+def get_blueprint_translation_prompt(
+    blueprint: str,
+    entries: dict[str, str],
+    reference_summary: str,
+    *,
+    source_language: str,
+    target_language: str,
+) -> str:
+    """
+    Ask for the written parts of a blueprint in another language, as JSON.
+
+    The entries and their texts come from the database, so the model translates
+    the summary and the reasons and chooses nothing.
+    """
+    return (
+        "You translate the written parts of a resume blueprint. Its entries are already "
+        "chosen and their texts come from a database, so you choose and add nothing.\n"
+        f"From: {format_target_language(source_language)}\n"
+        f"To: {format_target_language(target_language)}\n"
+        f"Language Rule: {_get_locale(target_language).style_directive} NEVER mix languages.\n\n"
+        "Return ONLY this JSON object:\n"
+        '{"summary": "...", "reasons": {"<ref>": "..."}, "target_matches": ["<ref>"]}\n'
+        "- `summary`: the blueprint's summary with the same message, length, `**bold**` spans "
+        "and facts. Take the vocabulary of the reference summary, which describes the same "
+        "person in the target language.\n"
+        "- `reasons`: for every ref below, the entry's `[Why?]` text, as 1 concise sentence.\n"
+        "- `target_matches`: the refs of the entries tagged `[TARGET MATCH]`.\n"
+        "- NEVER add a number, date, name or claim that the blueprint does not state.\n\n"
+        f"Entries by ref:\n{json.dumps(entries, ensure_ascii=False)}\n\n"
+        f"Reference summary:\n{reference_summary}\n\n"
+        f"Blueprint:\n{blueprint}"
+    )
+
+
+def get_same_entries_rule(blueprint: str) -> str:
+    """Tie a blueprint to the entries another language's blueprint already chose."""
+    return (
+        "SAME ENTRIES (MANDATORY): this resume already exists in another language. Include "
+        "EXACTLY the education, projects, experiences, achievements and skills of the "
+        "blueprint below, no more and no fewer, and write them in the target language.\n"
+        f"Existing blueprint:\n{blueprint}"
+    )
+
+
 def _compact_strategy_brief(
     strategy: str,
     document_type: str,

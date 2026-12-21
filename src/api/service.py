@@ -11,6 +11,12 @@ from typing import Any
 
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
+from src.api.blueprint_stage import (
+    BlueprintJob,
+    build_blueprint_context,
+    build_blueprint_job,
+    write_blueprint,
+)
 from src.api.deterministic_pipeline import (
     should_use_deterministic_master_cv,
     stream_deterministic_master_cv,
@@ -83,6 +89,7 @@ from src.utils.jd_image_extractor import JobDescriptionImageExtractor
 from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
+from src.utils.shared_selection import SharedSelection
 
 logger = logging.getLogger(__name__)
 
@@ -426,16 +433,19 @@ class DocumentStudioService:
             collapse_coursework_end_date=is_free_gemini,
         )
 
-        reasoner = self._create_reasoner(active_provider, gemini_tier=req.gemini_tier)
-        raw_blueprint = reasoner.analyze_and_filter(
-            job_description=shield.mask_text(job_description),
-            professional_data=shield.mask_data(llm_candidate),
-            strategy=active_strategy,
-            document_type=target_doc,
-            target_language=active_language,
-            keep_alive=keep_alive,
+        blueprint = write_blueprint(
+            BlueprintJob(
+                reasoner=self._create_reasoner(active_provider, gemini_tier=req.gemini_tier),
+                shield=shield,
+                job_description=job_description,
+                candidate=llm_candidate,
+                sanitized=sanitized,
+                strategy=active_strategy,
+                document_type=target_doc,
+                language=active_language,
+                keep_alive=keep_alive,
+            )
         )
-        blueprint = shield.restore_text(raw_blueprint)
 
         return BlueprintResponse(
             professional_id=str(raw_prof_id) if raw_prof_id is not None else None,
@@ -697,13 +707,18 @@ class DocumentStudioService:
         )
 
         lang_tag = active_language.upper()
+        shared = progress.shared_selection
         yield format_sse_event(
             "status",
             {
                 "stage": "reasoner",
                 "document_type": doc_type,
                 "language": active_language,
-                "message": f"Running Reasoner for {doc_label} ({lang_tag})...",
+                "message": (
+                    f"Writing the {doc_label} blueprint ({lang_tag}) with the same entries..."
+                    if shared is not None and shared.lead is not None
+                    else f"Running Reasoner for {doc_label} ({lang_tag})..."
+                ),
             },
         )
         active_provider = Config.resolve_provider(ctx.req.provider)
@@ -724,40 +739,14 @@ class DocumentStudioService:
         doc_strategy_sections = [strategy_context]
         if exemplar_block:
             doc_strategy_sections.append(exemplar_block)
-        doc_jd = build_job_description(
-            ctx.resolved_role,
-            ctx.req.company,
-            ctx.req.country,
-            ctx.req.job_description,
-            strategy_context="\n\n".join(doc_strategy_sections),
+        doc_jd = build_blueprint_context(
+            ctx, doc_type, doc_strategy_sections, progress.resume_blueprint
         )
-        if doc_type == "cover_letter" and progress.resume_blueprint:
-            doc_jd = (
-                f"{doc_jd}\n\n"
-                "Reference Resume Blueprint (do NOT copy its resume structure — use "
-                "strictly to keep project names, dates, and metrics consistent in "
-                "your Cover Letter narrative):\n"
-                f"{progress.resume_blueprint}"
-            )
-
         shield = ctx.candidate.pii_shield
-        is_free_gemini = active_provider == "gemini" and ctx.req.gemini_tier == "free"
-        local_jd = ctx.req.job_description if active_provider == "ollama" else None
-        llm_candidate = prepare_llm_candidate_data(
-            ctx.candidate.sanitized, active_strategy, doc_type,
-            cultural_standard=ctx.resolution.cultural_standard,
-            local_budget_jd=local_jd,
-            collapse_coursework_end_date=is_free_gemini,
+        blueprint = write_blueprint(
+            build_blueprint_job(ctx, models, doc_type, doc_jd, share_entries=shared is not None),
+            shared,
         )
-        raw_blueprint = models.reasoner.analyze_and_filter(
-            job_description=shield.mask_text(doc_jd),
-            professional_data=shield.mask_data(llm_candidate),
-            strategy=active_strategy,
-            document_type=doc_type,
-            target_language=active_language,
-            keep_alive=models.warm_keep_alive,
-        )
-        blueprint = shield.restore_text(raw_blueprint)
         if doc_type == "resume":
             progress.resume_blueprint = blueprint
 
@@ -922,6 +911,7 @@ class DocumentStudioService:
                 )
             )
             if is_multi_lang_baseline:
+                progress.shared_selection = SharedSelection()
                 for idx, lang in enumerate(target_languages):
                     lang_resolution = self._resolve_company_strategy(
                         provider=active_provider, company=req.company,

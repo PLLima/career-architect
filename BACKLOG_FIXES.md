@@ -40,9 +40,19 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 2. Observed Cloud Gemini Cost Telemetry (`gemini-4-hydrogen`)
+## 2. Observed Cloud Gemini Cost Telemetry
 
-> Measured on `gemini-4-hydrogen`, the Cloud default until December 20, 2026. Google replaced it with `gemini-helium`, now the default; these figures have not been measured again on Helium.
+### `gemini-helium` (the default since December 20, 2026)
+
+> Measured by the owner on December 21, 2026, before the languages of a resume shared one choice of entries. The documents are of very similar quality to those of `gemini-4-hydrogen`.
+
+| Workload | Observed Cost | Notes |
+| :--- | :---: | :--- |
+| Career Intake, drafts from 3 prompts (one with follow-up questions) | ~€0.10 (~€0.03 / prompt) | One structured call per prompt, one more after answering the questions |
+| Generalist Online Resume × 3 languages (`en`, `fr`, `pt-br`) | ~€0.22 (~€0.07 / doc) | Three full selection calls; the other languages now need only a short translation, so measure it again |
+| Master CV × 3 languages (`en`, `fr`, `pt-br`) | €0 | Built from the database without the model (`USE_DETERMINISTIC_MASTER_CV`) |
+
+### `gemini-4-hydrogen` (until December 20, 2026)
 
 | Workload | Observed Baseline Cost | Optimization Applied / Target |
 | :--- | :---: | :--- |

@@ -9,6 +9,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useLocalSave } from '../../hooks/useLocalSave';
 import { type LocalExportResult, hasArchivedPdf } from '../../utils/localExport';
 import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
+import { LayoutToggle, type LayoutOption } from '../ui/LayoutToggle';
 import { Lightbox } from '../ui/Lightbox';
 import { LocalSaveNotice } from '../ui/LocalSaveNotice';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
@@ -42,6 +43,11 @@ import {
 } from './archivedDocumentsFilter';
 
 type ArchiveViewMode = 'list' | 'cards';
+
+const ARCHIVE_LAYOUTS: readonly LayoutOption<ArchiveViewMode>[] = [
+  { value: 'list', label: 'List', icon: List },
+  { value: 'cards', label: 'Cards', icon: LayoutGrid },
+];
 
 interface ArchivedDocumentsViewProps {
   resumes: ArchivedDocument[];
@@ -294,38 +300,12 @@ export function ArchivedDocumentsView({
               onClick={() => void saving.save('all', () => onSaveDocuments(downloadableDocs))}
             />
           )}
-          <div
-            role="group"
-            aria-label="Archive display layout"
-            className="inline-flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={viewMode === 'list'}
-              onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                viewMode === 'list'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              List
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'cards'}
-              onClick={() => setViewMode('cards')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                viewMode === 'cards'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Cards
-            </button>
-          </div>
+          <LayoutToggle
+            label="Archive display layout"
+            options={ARCHIVE_LAYOUTS}
+            value={viewMode}
+            onChange={setViewMode}
+          />
         </div>
       </div>
 

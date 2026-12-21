@@ -136,10 +136,8 @@ describe('GitHubSyncView', () => {
     expect(readmeBox().value.startsWith(`Intro\n${README_MARKER_START}\n\n<div align="center">\n  <h1>Hi there, I'm Ada Lovelace`)).toBe(true);
     expect(readmeBox().value.endsWith(`${README_MARKER_END}\nOutro\n`)).toBe(true);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Current on GitHub' }));
-    expect(screen.getByLabelText('Current README on GitHub')).toHaveTextContent('old');
-    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
-    const preview = screen.getByRole('region', { name: 'README preview' });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const preview = screen.getByRole('region', { name: 'Preview of the README to publish' });
     expect(within(preview).getByRole('heading', { level: 1 })).toHaveTextContent(
       "Hi there, I'm Ada Lovelace",
     );
@@ -148,7 +146,11 @@ describe('GitHubSyncView', () => {
     expect(screen.getByText(/Badges show as text: loading them lets img\.shields\.io see your address\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Load badges' }));
     expect(screen.getByRole('button', { name: 'Load badges' })).toHaveAttribute('aria-pressed', 'true');
-    const badges = [...screen.getByRole('region', { name: 'README preview' }).querySelectorAll('img')];
+    const badges = [
+      ...screen
+        .getByRole('region', { name: 'Preview of the README to publish' })
+        .querySelectorAll('img'),
+    ];
     expect(badges.length).toBeGreaterThan(0);
     for (const badge of badges) {
       expect(new URL(badge.getAttribute('src') ?? '').hostname).toBe('img.shields.io');
@@ -156,7 +158,7 @@ describe('GitHubSyncView', () => {
     }
     // Heading levels too: the README goes from its title to its sections without a gap.
     expect(await accessibilityProblems(screen.getByRole('tabpanel'))).toEqual([]);
-    fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Markdown' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Publish README.md to ada/ada?' });
@@ -171,6 +173,54 @@ describe('GitHubSyncView', () => {
     // The published README is now the current one.
     expect(screen.getByText('Your profile README on GitHub already matches.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish to GitHub' })).toBeDisabled();
+  });
+
+  it('shows the suggested and the current README, alone or side by side, as Markdown or rendered', async () => {
+    const badge = '![Build status](https://img.shields.io/badge/Build-Passing-blue)';
+    const api = mockApi({
+      fetchGitHubProfileReadme: vi.fn().mockResolvedValue({
+        username: 'ada',
+        repository: 'ada/ada',
+        exists: true,
+        content: `# Mine\n\n${README_MARKER_START}\nold ${badge}\n${README_MARKER_END}\n`,
+      }),
+    });
+    renderView(api);
+    await screen.findByText(/Only the Career Architect section/);
+    const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+    const showAs = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const currentMarkdown = () => screen.queryByRole('region', { name: 'Current README on GitHub' });
+    const currentPreview = () =>
+      screen.queryByRole('region', { name: 'Preview of the current README on GitHub' });
+    const suggestedPreview = () =>
+      screen.queryByRole('region', { name: 'Preview of the README to publish' });
+    expect(currentMarkdown()).not.toBeInTheDocument();
+
+    // Both Markdown texts, the suggested one still editable.
+    tab('Side by side');
+    expect(currentMarkdown()).toHaveTextContent('# Mine');
+    expect(readmeBox().value).toContain("Hi there, I'm Ada Lovelace");
+    fireEvent.change(readmeBox(), { target: { value: '# Edited' } });
+    expect(await accessibilityProblems(screen.getByRole('tabpanel'))).toEqual([]);
+
+    // Both previews, with one switch for the badges of both.
+    showAs('Preview');
+    expect(within(currentPreview()!).getByRole('heading', { level: 1 })).toHaveTextContent('Mine');
+    expect(within(suggestedPreview()!).getByRole('heading', { level: 1 })).toHaveTextContent('Edited');
+    expect(currentPreview()!.querySelector('img')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Load badges' }));
+    expect(currentPreview()!.querySelector('img')).toHaveAttribute('alt', 'Build status');
+    expect(await accessibilityProblems(screen.getByRole('tabpanel'))).toEqual([]);
+
+    // One at a time, keeping the chosen format.
+    tab('Current on GitHub');
+    expect(currentPreview()).toBeInTheDocument();
+    expect(suggestedPreview()).not.toBeInTheDocument();
+    showAs('Markdown');
+    expect(currentMarkdown()).toHaveTextContent(badge);
+    tab('Suggested');
+    expect(readmeBox().value).toBe('# Edited');
+    expect(currentMarkdown()).not.toBeInTheDocument();
   });
 
   it('regenerates for the chosen language and sections, and keeps or discards manual edits', async () => {
@@ -229,7 +279,9 @@ describe('GitHubSyncView', () => {
     });
     renderView(api);
     expect(await screen.findByText('Publishing creates README.md in ada/ada.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Current on GitHub' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Side by side' }));
+    expect(screen.getByText('There is no profile README yet.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(screen.getByText('There is no profile README yet.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));

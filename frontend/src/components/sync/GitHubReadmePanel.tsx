@@ -1,5 +1,5 @@
-import { Check, Copy, Eye, FileCode2, Github, RotateCcw, Upload } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { Check, Copy, RotateCcw, Upload } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { GitHubProfileReadme } from '../../api/githubTypes';
 import type { ProfessionalProfile, ProfileLocale } from '../../api/profileTypes';
 import { useCopyFeedback } from '../../hooks/useCopyFeedback';
@@ -15,9 +15,8 @@ import { localized, projectsByPriority } from '../../utils/profileExport';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { SegmentedTabs, TabPanel, type SegmentedTab } from '../ui/SegmentedTabs';
 import { togglePillClass } from '../ui/togglePill';
-import { ReadmePreview } from './ReadmePreview';
+import { ReadmeVersions } from './ReadmeVersions';
 import { panelCard, primaryButton, secondaryButton } from './syncStyles';
 
 interface GitHubReadmePanelProps {
@@ -30,14 +29,6 @@ interface GitHubReadmePanelProps {
   /** Publish `content`; resolves when GitHub answered, whatever it said. */
   onPublish: (content: string) => Promise<void>;
 }
-
-type ReadmeTab = 'markdown' | 'preview' | 'current';
-
-const README_TABS: readonly SegmentedTab<ReadmeTab>[] = [
-  { value: 'markdown', label: 'Markdown', icon: FileCode2 },
-  { value: 'preview', label: 'Preview', icon: Eye },
-  { value: 'current', label: 'Current on GitHub', icon: Github },
-];
 
 function toggled<T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> {
   const next = new Set(set);
@@ -65,8 +56,6 @@ export function GitHubReadmePanel({
   const [pickedProjects, setPickedProjects] = useState<ReadonlySet<string> | null>(null);
   // The user's own edits to the README to publish; null follows the generated one.
   const [draft, setDraft] = useState<string | null>(null);
-  const [tab, setTab] = useState<ReadmeTab>('markdown');
-  const tabsId = useId();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const { copiedKey, failedKey, copy } = useCopyFeedback();
@@ -163,38 +152,12 @@ export function GitHubReadmePanel({
         </details>
       )}
 
-      <SegmentedTabs
-        label="README version"
-        idBase={tabsId}
-        tabs={README_TABS}
-        value={tab}
-        onChange={setTab}
+      <ReadmeVersions
+        content={readme ? content : ''}
+        onEdit={setDraft}
+        current={readme}
+        locale={locale}
       />
-      <TabPanel idBase={tabsId} value={tab}>
-        {tab === 'markdown' && (
-          <textarea
-            aria-label="README to publish"
-            lang={locale}
-            value={readme ? content : ''}
-            readOnly={!readme}
-            onChange={(event) => setDraft(event.target.value)}
-            rows={16}
-            spellCheck={false}
-            className="w-full resize-y rounded-xl border border-border-subtle bg-surface-base px-3 py-2 font-mono text-[11px] leading-relaxed text-text-primary focus:border-accent focus:outline-none"
-          />
-        )}
-        {tab === 'preview' && <ReadmePreview markdown={content} locale={locale} />}
-        {tab === 'current' && (
-          <pre
-            role="region"
-            tabIndex={0}
-            aria-label="Current README on GitHub"
-            className="max-h-96 cursor-text select-text overflow-auto whitespace-pre-wrap rounded-xl border border-border-subtle bg-surface-base px-3 py-2 font-mono text-[11px] leading-relaxed text-text-secondary"
-          >
-            {readme?.exists ? readme.content : 'There is no profile README yet.'}
-          </pre>
-        )}
-      </TabPanel>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="cursor-text select-text text-[11px] text-text-muted">

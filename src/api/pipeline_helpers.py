@@ -67,7 +67,7 @@ from src.utils.pdf_compiler import (
     build_auto_repair_feedback,
 )
 from src.utils.pii_shield import PIIShield
-from src.utils.shared_selection import SharedSelection
+from src.utils.shared_selection import SharedSelection, with_entry_refs
 
 logger = logging.getLogger(__name__)
 
@@ -422,9 +422,13 @@ def prepare_llm_candidate_data(
     local_budget_jd: str | None = None,
     collapse_coursework_end_date: bool = False,
 ) -> dict[str, Any]:
-    """Return a strategy- and document-type-compacted candidate dict for LLM input."""
+    """
+    Return a strategy- and document-type-compacted candidate dict for LLM input.
+
+    A resume's entries carry a `ref`, so the blueprint can say which ones it chose.
+    """
     return compact_professional_data_for_llm(
-        sanitized,
+        with_entry_refs(sanitized) if document_type == "resume" else sanitized,
         strategy,
         document_type=document_type,
         cultural_standard=cultural_standard,

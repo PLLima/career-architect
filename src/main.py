@@ -17,14 +17,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
 from src.api.blueprint_stage import BlueprintJob, write_blueprint
-from src.api.pipeline_helpers import format_verified_header_block
+from src.api.pipeline_helpers import (
+    format_verified_header_block,
+    prepare_llm_candidate_data,
+)
+from src.api.schemas import DocumentType
 from src.config import Config
 from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient
-from src.utils.data_sanitizer import (
-    compact_professional_data_for_llm,
-    sanitize_professional_data,
-)
+from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,
@@ -32,7 +33,6 @@ from src.utils.latex_scaffold import (
 )
 from src.utils.pdf_compiler import CompileResult, PDFCompiler
 from src.utils.pii_shield import PIIShield
-from src.utils.shared_selection import with_entry_refs
 
 _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
     "networking_resume": "general-tech-in-person-networking",
@@ -222,10 +222,13 @@ def _generate_cli_outputs(
     sanitized_data = sanitize_professional_data(
         professional_data, target.strategy, target_language=target.language
     )
-    compacted_data = compact_professional_data_for_llm(
-        with_entry_refs(sanitized_data) if target.document_type == "resume" else sanitized_data,
+    document_type: DocumentType = (
+        "cover_letter" if target.document_type == "cover_letter" else "resume"
+    )
+    candidate = prepare_llm_candidate_data(
+        sanitized_data,
         target.strategy,
-        document_type=target.document_type,
+        document_type,
         local_budget_jd=(
             run_cfg.job_description if run_cfg.provider == "ollama" else None
         ),
@@ -234,9 +237,7 @@ def _generate_cli_outputs(
         sanitized_data,
         target.strategy,
         target.language,
-        document_type=(
-            "cover_letter" if target.document_type == "cover_letter" else "resume"
-        ),
+        document_type=document_type,
     )
 
     reasoner, coder = _create_stage_agents(run_cfg)
@@ -255,10 +256,10 @@ def _generate_cli_outputs(
             reasoner=reasoner,
             shield=pii_shield,
             job_description=run_cfg.job_description,
-            candidate=compacted_data,
+            candidate=candidate,
             sanitized=sanitized_data,
             strategy=target.strategy,
-            document_type=target.document_type,
+            document_type=document_type,
             language=target.language,
             keep_alive=reasoner_keep_alive,
             asked_for=run_cfg.job_description,

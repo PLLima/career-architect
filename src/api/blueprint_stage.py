@@ -94,7 +94,7 @@ def build_blueprint_job(
     document_type: DocumentType,
     job_description: str,
 ) -> BlueprintJob:
-    """Prepare one document's blueprint job, a resume's entries labelled with refs."""
+    """Prepare one document's blueprint job from the run's context."""
     provider = Config.resolve_provider(ctx.req.provider)
     sanitized = ctx.candidate.sanitized
     strategy = ctx.resolution.strategy
@@ -103,7 +103,7 @@ def build_blueprint_job(
         shield=ctx.candidate.pii_shield,
         job_description=job_description,
         candidate=prepare_llm_candidate_data(
-            with_entry_refs(sanitized) if document_type == "resume" else sanitized,
+            sanitized,
             strategy,
             document_type,
             cultural_standard=ctx.resolution.cultural_standard,

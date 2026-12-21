@@ -89,7 +89,7 @@ from src.utils.jd_image_extractor import JobDescriptionImageExtractor
 from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
-from src.utils.shared_selection import SharedSelection, with_entry_refs
+from src.utils.shared_selection import SharedSelection
 
 logger = logging.getLogger(__name__)
 
@@ -427,8 +427,7 @@ class DocumentStudioService:
         shield = self._build_pii_shield(active_provider, sanitized)
         is_free_gemini = active_provider == "gemini" and req.gemini_tier == "free"
         llm_candidate = prepare_llm_candidate_data(
-            with_entry_refs(sanitized) if target_doc == "resume" else sanitized,
-            active_strategy, target_doc,
+            sanitized, active_strategy, target_doc,
             cultural_standard=resolution.cultural_standard,
             local_budget_jd=enriched_jd if active_provider == "ollama" else None,
             collapse_coursework_end_date=is_free_gemini,

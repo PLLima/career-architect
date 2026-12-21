@@ -15,7 +15,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 ### ⏳ Manual Follow-Up — Second QA Round Features on Real Data
 - **Career Intake:** several target sections at once and auto-detect splitting one record (an award-winning project → project + achievement); notes asking to update or delete a stored entry; the **Tagline & About** target.
 - **GitHub:** **Import from GitHub** with a real account (forks, archived repositories, long READMEs); publish the profile README with `GITHUB_PROFILE_TOKEN` (first publish replacing a README without markers, then a republish keeping text outside them); ask for suggestions on a few repositories, apply some, and rename one that a project links to.
-- **Resume in three languages:** generate the generalist resume in `EN`, `FR` and `PT-BR` in one run on `gemini-helium`; check that the three show the same entries, that the translated summary and reasons read naturally, and what it costs (about €0.22 before the shared choice). Publish the README again so its new subtitle reaches GitHub.
+- **Resume in three languages:** ✅ checked by the owner on December 21, 2026: the same entries in the three languages, for about €0.15.
+- **Skills on one-page resumes:** generate a generalist and a targeted resume again and check that each listed skill belongs to an entry on the page; link missing ones to their entries in the Career Database. Publish the README again so its new subtitle reaches GitHub.
 - **LinkedIn:** paste each block into LinkedIn and confirm the limits still match its editor; check the "Changed since last copy" flags after editing an entry.
 - **Desktop input on real WebKitGTK:** `Ctrl+V` of copied files and screenshots and drag-and-drop from the file manager (automated tests only simulate the webview events).
 
@@ -45,12 +46,12 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ### `gemini-helium` (the default since December 20, 2026)
 
-> Measured by the owner on December 21, 2026, before the languages of a resume shared one choice of entries. The documents are of very similar quality to those of `gemini-4-hydrogen`.
+> Measured by the owner on December 21, 2026. The documents are of very similar quality to those of `gemini-4-hydrogen`.
 
 | Workload | Observed Cost | Notes |
 | :--- | :---: | :--- |
 | Career Intake, drafts from 3 prompts (one with follow-up questions) | ~€0.10 (~€0.03 / prompt) | One structured call per prompt, one more after answering the questions |
-| Generalist Online Resume × 3 languages (`en`, `fr`, `pt-br`) | ~€0.22 (~€0.07 / doc) | Three full selection calls; the other languages now need only a short translation, so measure it again |
+| Generalist Online Resume × 3 languages (`en`, `fr`, `pt-br`) | ~€0.15 (~€0.05 / doc) | One selection call, then a short translation per language; ~€0.22 when each language chose its own entries |
 | Master CV × 3 languages (`en`, `fr`, `pt-br`) | €0 | Built from the database without the model (`USE_DETERMINISTIC_MASTER_CV`) |
 
 ### `gemini-4-hydrogen` (until December 20, 2026)

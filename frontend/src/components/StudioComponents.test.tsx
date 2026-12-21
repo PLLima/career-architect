@@ -512,6 +512,8 @@ describe('Studio UI Components', () => {
       'data-readonly',
       'true',
     );
+    // Screen readers announce the editor by its name.
+    expect(screen.getByRole('textbox', { name: 'LaTeX source' })).toBeInTheDocument();
   });
 
   it('attaches JobConfigSidebar drops, pastes and uploads as chips without copying their text', async () => {

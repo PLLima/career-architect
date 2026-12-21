@@ -340,7 +340,7 @@ export function PdfPreview({
           </button>
           <button
             type="button"
-            aria-label="Reset PDF zoom"
+            aria-label={`${Math.round(zoom * 100)}%, reset PDF zoom`}
             title="Reset zoom to 100%"
             disabled={!pdfUrl}
             onClick={() => setZoom(1.0)}

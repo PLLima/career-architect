@@ -78,6 +78,12 @@ const lightEditorTheme = EditorView.theme(
   { dark: false },
 );
 
+/** One Dark, with line numbers light enough to read (4.5:1). */
+const darkEditorTheme = [
+  EditorView.theme({ '.cm-gutters': { color: '#a3acbd' } }, { dark: true }),
+  oneDark,
+];
+
 export function LatexEditor({
   value,
   onChange,
@@ -122,9 +128,10 @@ export function LatexEditor({
         StreamLanguage.define(stex),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ 'aria-label': 'LaTeX source' }),
         placeholder('Generated LaTeX code will appear here (Ctrl+Enter to recompile)...'),
         baseEditorTheme,
-        themeCompartment.of(isDark ? oneDark : lightEditorTheme),
+        themeCompartment.of(isDark ? darkEditorTheme : lightEditorTheme),
         readOnlyCompartment.of(EditorState.readOnly.of(readOnly)),
         keymap.of([
           {
@@ -179,7 +186,7 @@ export function LatexEditor({
     }
     view.dispatch({
       effects: themeCompartmentRef.current.reconfigure(
-        isDark ? oneDark : lightEditorTheme,
+        isDark ? darkEditorTheme : lightEditorTheme,
       ),
     });
   }, [isDark]);
@@ -224,7 +231,6 @@ export function LatexEditor({
       ref={containerRef}
       data-testid="latex-codemirror"
       data-readonly={readOnly ? 'true' : 'false'}
-      aria-label="LaTeX CodeMirror editor"
       className="h-full w-full overflow-hidden rounded-b-xl bg-surface-panel"
     />
   );

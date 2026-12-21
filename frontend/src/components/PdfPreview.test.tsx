@@ -244,7 +244,7 @@ describe('PdfPreview', () => {
       // Zooming in goes past the pane, which then scrolls.
       fireEvent.click(screen.getByRole('button', { name: 'Zoom in PDF' }));
       await waitFor(() => expect(parseInt(pageWidth()!, 10)).toBeGreaterThan(450));
-      fireEvent.click(screen.getByRole('button', { name: 'Reset PDF zoom' }));
+      fireEvent.click(screen.getByRole('button', { name: /reset PDF zoom/ }));
 
       // A wide pane shows the page at its full size, not larger.
       resizeTo(900);
@@ -283,12 +283,12 @@ describe('PdfPreview', () => {
 
     // Zoom in, zoom out, reset zoom + Tauri open link
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in PDF' }));
-    expect(screen.getByRole('button', { name: 'Reset PDF zoom' })).toHaveTextContent('115%');
+    expect(screen.getByRole('button', { name: '115%, reset PDF zoom' })).toHaveTextContent('115%');
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out PDF' }));
-    expect(screen.getByRole('button', { name: 'Reset PDF zoom' })).toHaveTextContent('100%');
+    expect(screen.getByRole('button', { name: '100%, reset PDF zoom' })).toHaveTextContent('100%');
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in PDF' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset PDF zoom' }));
-    expect(screen.getByRole('button', { name: 'Reset PDF zoom' })).toHaveTextContent('100%');
+    fireEvent.click(screen.getByRole('button', { name: /reset PDF zoom/ }));
+    expect(screen.getByRole('button', { name: '100%, reset PDF zoom' })).toHaveTextContent('100%');
 
     renderHook(() => useExternalLinks());
     const invoke = vi.fn().mockResolvedValue(undefined);

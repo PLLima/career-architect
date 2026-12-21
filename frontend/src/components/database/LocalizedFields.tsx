@@ -40,7 +40,7 @@ export function LocaleToggleGroup({
     <div
       role="group"
       aria-label={ariaLabel}
-      className="inline-flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
+      className="inline-flex shrink-0 rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
     >
       {PROFILE_LOCALES.map((loc) => (
         <button
@@ -50,7 +50,7 @@ export function LocaleToggleGroup({
           onClick={() => onChange(loc)}
           className={`rounded-md px-2 ${
             compact ? 'py-0.5' : 'py-1'
-          } text-[11px] font-semibold uppercase transition ${
+          } whitespace-nowrap text-[11px] font-semibold uppercase transition ${
             value === loc
               ? 'bg-accent text-white'
               : 'text-text-secondary hover:text-text-primary'

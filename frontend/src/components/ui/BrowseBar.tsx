@@ -45,11 +45,11 @@ export function BrowseBar({
   return (
     <div
       data-testid="browse-bar"
-      className="rounded-xl border border-border-subtle bg-surface-panel p-3"
+      className="@container rounded-xl border border-border-subtle bg-surface-panel p-3"
     >
       <div className="flex flex-wrap items-end gap-2.5">
         {onQueryChange && (
-          <div className="w-full space-y-1 sm:w-56">
+          <div className="w-full space-y-1 @md:w-56">
             <label htmlFor={`${baseId}-search`} className={LABEL_CLASS}>
               Search
             </label>
@@ -72,7 +72,7 @@ export function BrowseBar({
         {filters.map(({ def, options }) => {
           const id = `${baseId}-filter-${def.key}`;
           return (
-            <div key={def.key} className="w-full space-y-1 sm:w-44">
+            <div key={def.key} className="w-full space-y-1 @md:w-44">
               <label htmlFor={id} className={LABEL_CLASS}>
                 {def.label}
               </label>
@@ -88,15 +88,15 @@ export function BrowseBar({
           );
         })}
         {sorts.length > 0 && (
-          <div className="flex items-end gap-2 sm:ml-auto">
-            <div className="space-y-1">
+          <div className="flex w-full items-end gap-2 @md:ml-auto @md:w-auto">
+            <div className="min-w-0 flex-1 space-y-1">
               <label htmlFor={sortId} className={LABEL_CLASS}>
                 Sort by
               </label>
               <SelectMenu
                 id={sortId}
                 variant="toolbar"
-                className="h-8 w-40"
+                className="h-8 w-full @md:w-40"
                 value={state.sortBy}
                 onChange={(sortBy) => {
                   const def = sorts.find((sort) => sort.key === sortBy);

@@ -1,0 +1,389 @@
+/** Invented answers of the background service, long enough to test every view. */
+const API_PORT = '8000';
+const same = (en, fr = en, pt = en) => ({ en, fr, 'pt-br': pt });
+const list = (length, make) => Array.from({ length }, (_, index) => make(index));
+
+const SKILLS = [
+  'Python',
+  'TypeScript',
+  'React & Next.js',
+  'Google Cloud Platform',
+  'Formal Verification (SMT)',
+  'Distributed Systems Architecture',
+  'Docker',
+  'C++',
+  'Embedded Linux',
+];
+const skillIds = SKILLS.map((_name, index) => `s${index}`);
+const PROJECT_NAMES = [
+  'Analytical Engine Simulator',
+  'Real-Time Multi-Agent Trading Platform for Distributed Markets',
+  'Notes',
+];
+const TEXT = 'Simulates every column of the engine and *proves* the carry logic with exhaustive tests.';
+
+const profile = {
+  _id: 'prof-1',
+  name: 'Ada Lovelace',
+  contact: {
+    email: 'ada@example.com',
+    phone: '+44 20 0000 0000',
+    website: 'ada.example',
+    linkedin: 'https://linkedin.com/in/ada',
+    github: 'https://github.com/ada',
+  },
+  location: same('London, UK', 'Londres, Royaume-Uni', 'Londres, Reino Unido'),
+  metadata: { profilePicturePath: '', defaultLanguage: 'en', websiteMaxProjects: 6 },
+  i18n_strings: {
+    tagline: same('Analytical *engine* programmer'),
+    about: same('First paragraph with *impact*.\n\nSecond one.'),
+  },
+  focusAreas: list(2, (i) => ({
+    _id: `f${i}`,
+    icon: 'Brain',
+    title: same(`Compilers and Formal Methods ${i}`),
+    description: same(TEXT),
+    metadata: { displayOrder: i, isActive: true },
+  })),
+  skills: SKILLS.map((name, i) => ({
+    _id: `s${i}`,
+    category: 'hard_skill',
+    subCategory: i % 2 ? 'Tools & Environments' : 'Languages',
+    name: same(name),
+    proficiencyLevel: 1 + (i % 5),
+    metadata: { displayOrder: i },
+  })),
+  languages: ['English', 'French', 'Portuguese'].map((name, i) => ({
+    _id: `l${i}`,
+    language: same(name),
+    level: same('Fluent – C1'),
+    frameworkOrStandard: 'CEFR (Common European Framework)',
+    metadata: { displayOrder: i },
+  })),
+  experiences: list(3, (i) => ({
+    _id: `e${i}`,
+    companyUrl: 'https://acme.example',
+    timeline: { startDate: `202${i}-01`, endDate: null },
+    metadata: { showOnWebsite: true },
+    title: same('Software Engineering Intern'),
+    company: same('International Institute for Computational Mathematics and Engineering'),
+    location: same('London, UK'),
+    briefDescription: same(TEXT),
+    detailedDescription: { en: ['Cut run time by *40%*.', 'Led three people.'] },
+    techStackRefs: skillIds.slice(0, 6),
+  })),
+  education: list(2, (i) => ({
+    _id: `ed${i}`,
+    institutionUrl: 'https://uni.example',
+    timeline: { startDate: '2019-09', courseworkEndDate: null, endDate: '2023-06' },
+    metadata: { ongoing: false, showOnWebsite: true, type: 'degree' },
+    degree: same('Master of Science in Computer Science and Applied Mathematics'),
+    institution: same('University of London'),
+    country: same('United Kingdom'),
+    briefDescription: same(TEXT),
+    highlights: { en: ['First-class honours'] },
+    detailedDescription: { en: ['Thesis on series'] },
+    resumeDescription: same(TEXT),
+  })),
+  projects: list(14, (i) => ({
+    _id: `p${i}`,
+    url: `https://github.com/ada/analytical-engine-${i}`,
+    timeline: { startDate: `2024-0${1 + (i % 9)}`, endDate: '2025-02' },
+    metadata: { showOnWebsite: i < 6, priorityScore: 90 - i },
+    name: same(`${PROJECT_NAMES[i % 3]} ${i}`),
+    briefDescription: same(TEXT),
+    detailedDescription: { en: ['Cut run time by *40%*.'], fr: ['Temps de calcul réduit.'] },
+    techStackRefs: skillIds.slice(0, 6),
+  })),
+  volunteering: list(1, () => ({
+    _id: 'v1',
+    organizationUrl: '',
+    timeline: { startDate: '2022-01', endDate: null },
+    metadata: { showOnWebsite: true },
+    roleTitle: same('Mentor'),
+    organization: same('Code Club'),
+    location: same('London, UK'),
+    briefDescription: same('Teaches programming to children.'),
+    detailedDescription: {},
+  })),
+  achievements: list(2, (i) => ({
+    _id: `a${i}`,
+    link: 'https://prize.example',
+    dateIssued: ['2024-05', '2025-05'],
+    metadata: { displayTitle: {}, linkText: {}, showOnWebsite: true },
+    event: same('International Student Hackathon'),
+    eventType: same('Hackathon'),
+    awardOrRole: same('1st place out of more than twenty teams'),
+    issuer: same('Foundation'),
+  })),
+  interests: [{ _id: 'i1', title: same('Chess and puzzles'), metadata: { displayOrder: 1 } }],
+};
+
+const counts = {
+  ...Object.fromEntries(
+    Object.entries(profile)
+      .filter(([, value]) => Array.isArray(value))
+      .map(([key, value]) => [key, value.length]),
+  ),
+  resumes: 13,
+  coverLetters: 6,
+};
+
+const savedDocument = (collection) => (i) => ({
+  id: `${collection}-${i}`,
+  collection,
+  target_language: ['en', 'fr', 'pt-br'][i % 3],
+  target_role: 'Software Engineering Intern, Distributed Low-Latency Systems',
+  target_company: i % 4 ? `International Research Laboratories ${i}` : 'Acme',
+  target_country: 'United Kingdom',
+  template_used: ['targeted_resume', 'master_cv', 'generalist_online_resume'][i % 3],
+  generated_at: `2026-10-0${1 + (i % 9)}T10:00:00Z`,
+  pdf_url: i % 5 ? 'https://res.cloudinary.com/demo/a.pdf' : '',
+  has_latex: true,
+});
+
+const repository = (i) => ({
+  name: `analytical-engine-simulator-${i}`,
+  full_name: `ada/analytical-engine-simulator-${i}`,
+  description: i % 3 ? 'A simulator of the Analytical Engine with a card editor (Rust, React).' : '',
+  html_url: 'https://github.com/ada/engine',
+  homepage: i % 2 ? 'https://engine.example/a/long/path/to/the/live/demo' : '',
+  language: 'TypeScript',
+  topics: ['simulation', 'webassembly', 'history-of-computing', 'react'].slice(0, i % 5),
+  stars: 12 * i,
+  fork: i === 3,
+  archived: i === 4,
+  created_at: '2025-01-01T00:00:00Z',
+  pushed_at: '2026-10-01T00:00:00Z',
+  project_id: i < 3 ? `p${i}` : null,
+  project_label: i < 3 ? `Analytical Engine Simulator ${i}` : '',
+});
+
+const mediaFile = (local_filename) => ({
+  local_filename,
+  cloudinary_name: local_filename.split('.')[0],
+  asset_format: local_filename.split('.')[1],
+  cached_locally: true,
+  local_bytes: 120000,
+  cloudinary_bytes: 240000,
+  cloudinary_url: `https://res.cloudinary.com/demo/${local_filename}`,
+  width: 1000,
+  height: 1000,
+  uploaded_at: '2026-10-01T10:00:00Z',
+});
+
+const problem = (id, name, detail) => ({ id, name, status: 'error', detail, required: false });
+
+const strategy = {
+  strategy: 'targeted_resume',
+  cultural_standard: 'continental',
+  resolved_language: 'fr',
+  company_type: 'multinational',
+  origin_country: 'France',
+  rationale: 'Acme Aerospace Research uses the Continental standard (circular photo, Interests).',
+  company_summary: 'Builds simulation software for aerospace customers in more than thirty countries.',
+  engineering_focus: 'Rust, C++, Kubernetes, simulation',
+  sources: ['https://acme.example/careers', 'https://acme.example/blog'],
+  corpus_precedent: 'Calibrated to Continental from 2/3 past approved resumes.',
+};
+
+const latex = [
+  '\\documentclass{article}',
+  '\\begin{document}',
+  ...list(60, (i) => `\\resumeItem{Cut run time by \\textbf{40\\%} with a vectorized scheduler (${i}).}`),
+  '\\end{document}',
+].join('\n');
+
+const blueprint = [
+  '# Ada Lovelace',
+  '## Projects',
+  '### [TARGET MATCH] Analytical Engine Simulator',
+  '- **Cut run time by 40%** with a vectorized scheduler, proven by tests on three platforms.',
+].join('\n\n');
+
+const compiled = (failed) => ({
+  artifact_id: 'artifact',
+  success: !failed,
+  pdf_path: '',
+  tex_path: '',
+  sanitized_latex: latex,
+  log_output: '! Undefined control sequence.\n'.repeat(12),
+  diagnostics: failed
+    ? [{ message: 'Undefined control sequence \\resumeItemWithALongName', line: 12, severity: 'error' }]
+    : [],
+  page_count: failed ? 2 : 1,
+  page_overflow: failed,
+  max_pages: 1,
+  auto_repair_attempts: 1,
+});
+
+/** The events of a finished run: two documents, the first with errors. */
+function generationEvents() {
+  const events = [['strategy', strategy]];
+  for (const [document_type, failed] of [
+    ['resume', true],
+    ['cover_letter', false],
+  ]) {
+    const slot = { document_type, language: 'fr' };
+    events.push(
+      [
+        'blueprint',
+        {
+          ...slot,
+          professional_id: 'prof-1',
+          blueprint,
+          resolved_role: 'Simulation Engineer',
+          job_description_used: '',
+          strategy: 'targeted_resume',
+          strategy_resolution: strategy,
+        },
+      ],
+      ['latex', { ...slot, latex_code: latex }],
+      ['compiled', { ...slot, ...compiled(failed) }],
+    );
+  }
+  events.push(['done', { success: false, document_types: ['resume', 'cover_letter'] }]);
+  return events
+    .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    .join('');
+}
+
+const draft = (index, change) => ({
+  section: 'projects',
+  item: profile.projects[index],
+  matched_skill_ids: ['s1'],
+  suggested_new_skills: [],
+  rationale: 'Drafted from the supplied career notes.',
+  star_gaps: [],
+  requested: true,
+  ...change,
+});
+
+const readme = `# Hi, I am Ada\n\n${list(
+  14,
+  (i) =>
+    `## Section ${i}\n\nA paragraph long enough to wrap in a narrow window.\n\n` +
+    '```\nnpm run a-long-command -- --with=many --flags=that --do-not=wrap\n```\n',
+).join('\n')}`;
+
+const ANSWERS = {
+  '/api/health': {
+    status: 'ok',
+    probed: true,
+    active_provider: 'gemini',
+    gemini_configured: true,
+    gemini_free_configured: true,
+    gemini_model: 'model',
+    ollama_model: 'model',
+    reasoner_model: 'model',
+    coder_model: 'model',
+    reasoner_think: true,
+    coder_think: false,
+    ollama_num_ctx: 4096,
+    ollama_num_threads: 4,
+    tesseract_available: true,
+    pdflatex_available: true,
+    cloudinary_configured: true,
+    github_deploy_configured: true,
+    components: [
+      problem('mongodb', 'Career Database', 'The connection was refused.'),
+      problem('gemini', 'Gemini API', 'The check failed. Verify the network access.'),
+    ],
+  },
+  '/api/profile': { profile, counts },
+  '/api/profile/documents': {
+    resumes: list(13, savedDocument('resumes')),
+    cover_letters: list(6, savedDocument('coverLetters')),
+  },
+  '/api/media/assets': {
+    cloudinary_configured: true,
+    assets: ['ProfilePhoto.jpg', 'ProfilePhoto_light.jpg', 'Signature.pdf'].map(mediaFile),
+  },
+  '/api/github/status': { username: 'ada', username_source: 'profile', can_publish: true },
+  '/api/github/repos': { username: 'ada', repositories: list(13, repository) },
+  '/api/github/profile-readme': {
+    username: 'ada',
+    repository: 'ada/ada',
+    exists: true,
+    content: readme,
+  },
+  '/api/strategy/resolve': strategy,
+  '/api/intake/draft': {
+    drafts: [
+      draft(1, { star_gaps: ['How many people used the simulator, and over which period?'] }),
+      draft(0, { action: 'update', item_id: 'p0', requested: false }),
+      draft(2, { action: 'delete', item_id: 'p2' }),
+    ],
+    message: 'Your projects are up to date, except for the simulator.',
+    provider_used: 'gemini',
+    model_used: 'model',
+    extracted_attachments_count: 0,
+  },
+};
+
+const QUESTIONS = ['start_date', 'motivation', 'relocation'].map((id) => ({
+  id,
+  field: id,
+  label: 'Preferred Start Date / Availability',
+  question: 'The posting does not state a start date. When are you available to start this role?',
+  placeholder: 'e.g. Jul/Aug 2027, Sep 2026, or Immediate',
+  input_type: 'text',
+  suggestions: ['Immediate', '6 months'],
+}));
+
+const SUGGESTION = {
+  name: 'engine-simulator',
+  description: 'A simulator of the Analytical Engine with an interactive card editor (Rust).',
+  homepage: '',
+  topics: ['simulation', 'rust', 'webassembly', 'computer-history'],
+  reasons: { description: 'Says what it is and who it is for.', name: 'Shorter to remember.' },
+  warnings: ['Check the number 8: the repository does not mention it.'],
+  has_releases: true,
+  has_deployments: false,
+  model_used: 'model',
+};
+
+const PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="620" height="877"><rect width="620" height="877" fill="#fff"/></svg>';
+
+/** A one-page PDF, blank but for its size. */
+const PDF = [
+  '%PDF-1.4',
+  '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj',
+  '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj',
+  '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj',
+  'trailer<</Root 1 0 R>>',
+].join('\n');
+
+/** Answers a request of the page; nothing ever leaves the computer. */
+export function answerRequest(route) {
+  const request = route.request();
+  const url = new URL(request.url());
+  const headers = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': '*',
+    'access-control-allow-methods': '*',
+  };
+  const json = (value, status = 200) => route.fulfill({ json: value, headers, status });
+  if (request.method() === 'OPTIONS') {
+    return route.fulfill({ status: 204, headers });
+  }
+  if (url.port !== API_PORT || url.pathname.endsWith('.png') || url.pathname.includes('/media/local/')) {
+    return route.fulfill({ body: PICTURE, contentType: 'image/svg+xml', headers });
+  }
+  if (url.pathname.endsWith('/pdf')) {
+    return route.fulfill({ body: PDF, contentType: 'application/pdf', headers });
+  }
+  if (url.pathname.includes('clarif')) {
+    const asked = String(request.postData()).includes('ask me');
+    return json({ needs_clarification: asked, questions: asked ? QUESTIONS : [] });
+  }
+  if (url.pathname.startsWith('/api/pipeline')) {
+    return route.fulfill({ body: generationEvents(), contentType: 'text/event-stream', headers });
+  }
+  if (url.pathname.endsWith('/suggestions')) {
+    return json(SUGGESTION);
+  }
+  const answer = ANSWERS[url.pathname];
+  return answer ? json(answer) : json({ detail: 'Not found' }, 404);
+}

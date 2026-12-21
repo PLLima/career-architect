@@ -6,7 +6,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   buildPopplerPageUrl,
   extractSafePdfLinks,
@@ -26,6 +26,47 @@ interface PdfPreviewProps {
 const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 2.0;
 const ZOOM_STEP = 0.15;
+/** How large a page is drawn at 100% when the pane is wide enough for it. */
+const FULL_SCALE = 1.15;
+/** No page is wider than this at 100%, so a wider pane changes nothing. */
+const WIDEST_PAGE = 1200;
+const RESIZE_SETTLE_MS = 150;
+
+/**
+ * The width a page can take in the scrolling pane without being cut, kept up to
+ * date (once the resizing stops) as the window changes; null when unknown.
+ */
+function useAvailableWidth(paneRef: RefObject<HTMLElement | null>): number | null {
+  const [width, setWidth] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const pane = paneRef.current;
+    if (!pane) {
+      return;
+    }
+    const measure = () => {
+      const { paddingLeft, paddingRight } = getComputedStyle(pane);
+      const inside = pane.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
+      setWidth(inside > 0 ? Math.min(inside, WIDEST_PAGE) : null);
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') {
+      return;
+    }
+    let settled = 0;
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(settled);
+      settled = window.setTimeout(measure, RESIZE_SETTLE_MS);
+    });
+    observer.observe(pane);
+    return () => {
+      window.clearTimeout(settled);
+      observer.disconnect();
+    };
+  }, [paneRef]);
+
+  return width;
+}
 
 export function PdfPreview({
   pdfUrl,
@@ -39,7 +80,9 @@ export function PdfPreview({
   const [renderedPages, setRenderedPages] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const paneRef = useRef<HTMLDivElement | null>(null);
   const pagesContainerRef = useRef<HTMLDivElement | null>(null);
+  const availableWidth = useAvailableWidth(paneRef);
 
   useEffect(() => {
     const container = pagesContainerRef.current;
@@ -89,10 +132,7 @@ export function PdfPreview({
             return;
           }
 
-          container.innerHTML = '';
           const dpr = window.devicePixelRatio || 1;
-          const renderScale = zoom * 1.15;
-          const renderDpi = Math.min(300, Math.max(96, Math.round(72 * renderScale * dpr)));
           let popplerAvailable = typeof URL.createObjectURL === 'function';
 
           for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
@@ -100,6 +140,11 @@ export function PdfPreview({
             if (cancelled) {
               return;
             }
+            // At 100% a page fills the pane at most; zooming in is what makes it scroll sideways.
+            const fullWidth = page.getViewport({ scale: FULL_SCALE }).width;
+            const fit = availableWidth === null ? 1 : Math.min(1, availableWidth / fullWidth);
+            const renderScale = zoom * FULL_SCALE * fit;
+            const renderDpi = Math.min(300, Math.max(96, Math.round(72 * renderScale * dpr)));
             const viewport = page.getViewport({ scale: renderScale });
             const pageWidth = Math.floor(viewport.width);
             const pageHeight = Math.floor(viewport.height);
@@ -206,7 +251,12 @@ export function PdfPreview({
             }
 
             if (!cancelled) {
-              container.appendChild(pageWrapper);
+              // The pages shown until now stay until there is something to replace them.
+              if (pageNum === 1) {
+                container.replaceChildren(pageWrapper);
+              } else {
+                container.appendChild(pageWrapper);
+              }
             }
           }
 
@@ -236,7 +286,7 @@ export function PdfPreview({
       abortController.abort();
       revokeObjectUrls();
     };
-  }, [pdfUrl, zoom]);
+  }, [pdfUrl, zoom, availableWidth]);
 
   const effectivePages = pageCount ?? (renderedPages > 0 ? renderedPages : null);
   const resolvedMaxPages =
@@ -326,10 +376,11 @@ export function PdfPreview({
       </div>
 
       <div
+        ref={paneRef}
         role="region"
         aria-label="PDF pages"
         tabIndex={0}
-        className={`relative flex-1 overflow-auto bg-surface-base/70 p-4 ${
+        className={`relative min-h-0 flex-1 overflow-auto bg-surface-base/70 p-4 [scrollbar-gutter:stable] ${
           loading ? 'cursor-progress' : ''
         }`}
       >

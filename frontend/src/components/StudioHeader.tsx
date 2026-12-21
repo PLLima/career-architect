@@ -219,9 +219,11 @@ export function StudioHeader({
   return (
     // Three columns (1fr | auto | 1fr) keep the view switcher centered in the
     // window whatever the widths of the brand block and the right-hand controls.
+    // Labels give way to icons as the window narrows, and below `sm` the blocks
+    // wrap onto a second line, so that nothing ever overlaps.
     <header
       data-testid="studio-header"
-      className="relative grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-border-subtle bg-surface-panel px-3 sm:px-4"
+      className="relative flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 py-2 sm:grid sm:h-14 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-4 sm:py-0"
     >
       <button
         type="button"
@@ -232,19 +234,19 @@ export function StudioHeader({
       </button>
       <div className="flex min-w-0 max-w-full items-center gap-2.5 justify-self-start sm:gap-3">
         <StudioBrandIcon />
-        <div className="min-w-0">
+        <div className="min-w-0 max-sm:sr-only">
           <div className="flex items-center gap-1.5">
             <h1 className="cursor-text select-text truncate text-sm font-semibold tracking-tight text-text-primary">
               Resume &amp; Cover Letter Architect
             </h1>
             <span
               data-testid="app-version-badge"
-              className="hidden cursor-text select-text rounded-full border border-border-subtle bg-surface-elevated px-1.5 py-0.2 font-mono text-[10px] font-medium text-text-muted sm:inline-flex"
+              className="hidden cursor-text select-text rounded-full border border-border-subtle bg-surface-elevated px-1.5 py-0.2 font-mono text-[10px] font-medium text-text-muted lg:inline-flex"
             >
               v{__APP_VERSION__}
             </span>
           </div>
-          <p className="hidden cursor-text select-text truncate text-[11px] text-text-muted sm:block">
+          <p className="cursor-text select-text truncate text-[11px] text-text-muted">
             {activeView === 'database'
               ? 'Career Database & Portfolio Manager'
               : activeView === 'home'
@@ -263,7 +265,7 @@ export function StudioHeader({
       {activeView && onViewChange && (
         <nav
           aria-label="Primary app navigation"
-          className="col-start-2 inline-flex shrink-0 items-center justify-self-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
+          className="inline-flex shrink-0 items-center justify-self-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
         >
           {APP_VIEWS.map((item, index) => {
             const Icon = item.icon;
@@ -284,7 +286,9 @@ export function StudioHeader({
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden md:inline">{item.label}</span>
+                <span className={isCurrent ? 'hidden lg:inline' : 'hidden xl:inline'}>
+                  {item.label}
+                </span>
               </button>
             );
           })}
@@ -292,14 +296,14 @@ export function StudioHeader({
       )}
 
       <div
-        className="col-start-3 flex min-w-0 items-center gap-1.5 justify-self-end sm:gap-2"
+        className="flex min-w-0 max-w-full items-center gap-1.5 justify-self-end sm:col-start-3 sm:gap-2"
         ref={popoverRef}
       >
         {aiControlsVisible && (
           <div
             role="group"
             aria-label="Execution mode"
-            className="inline-flex items-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
+            className="inline-flex shrink-0 items-center rounded-lg border border-border-subtle bg-surface-elevated p-0.5"
           >
             <button
               type="button"
@@ -315,7 +319,7 @@ export function StudioHeader({
               }`}
             >
               <Cloud className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">Cloud</span>
+              <span className="hidden md:inline">Cloud</span>
             </button>
             <button
               type="button"
@@ -331,7 +335,7 @@ export function StudioHeader({
               }`}
             >
               <Cpu className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">Local</span>
+              <span className="hidden md:inline">Local</span>
             </button>
           </div>
         )}
@@ -351,7 +355,7 @@ export function StudioHeader({
                   : 'See what is not working'
               }
               onClick={() => setDiagnosticsOpen((prev) => !prev)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                 hasHardError
                   ? 'border-red-500/35 bg-red-500/10 text-danger hover:bg-red-500/15'
                   : 'border-amber-500/35 bg-amber-500/10 text-warning hover:bg-amber-500/15'
@@ -362,7 +366,7 @@ export function StudioHeader({
               ) : (
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span className="hidden whitespace-nowrap sm:inline">
+              <span className="hidden truncate lg:inline">
                 {issueLabel}
               </span>
             </button>
@@ -399,7 +403,7 @@ export function StudioHeader({
             role="dialog"
             aria-label="System Diagnostics"
             data-testid="system-diagnostics-popover"
-            className="absolute top-14 right-3 z-40 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-border-subtle bg-surface-panel p-3 shadow-xl sm:right-4"
+            className="absolute top-full right-3 z-40 max-h-[calc(100vh-7rem)] overflow-y-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-border-subtle bg-surface-panel p-3 shadow-xl sm:right-4"
           >
             <div className="mb-2 flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
               <div>

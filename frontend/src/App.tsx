@@ -1779,7 +1779,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
 
           <section
             aria-label="Workspace"
-            className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
+            className={`min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${
               compactPane === 'workspace' ? 'flex' : 'hidden lg:flex'
             }`}
           >

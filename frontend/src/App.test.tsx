@@ -2814,11 +2814,10 @@ describe('App Studio Workspace', () => {
     // The view switcher sits in the centered middle column of a 1fr|auto|1fr
     // grid, so it stays centered with or without the Cloud | Local switcher.
     expect(screen.getByTestId('studio-header')).toHaveClass(
-      'grid',
-      'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
+      'sm:grid',
+      'sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
     );
     expect(screen.getByRole('navigation', { name: /Primary app navigation/i })).toHaveClass(
-      'col-start-2',
       'justify-self-center',
     );
 

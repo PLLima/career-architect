@@ -163,7 +163,7 @@ export function MediaManagerView({
   };
 
   return (
-    <div className="space-y-4" data-testid="media-manager-view">
+    <div className="@container space-y-4" data-testid="media-manager-view">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
         <div>
           <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
@@ -264,7 +264,7 @@ export function MediaManagerView({
               No media files match the current filters.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-3">
               {browse.pageItems.map((asset) => (
                 <MediaAssetCard
                   key={asset.local_filename}

@@ -7,7 +7,7 @@ import {
   User,
 } from 'lucide-react';
 import type { ProfileSectionCounts } from '../../api/profileTypes';
-import { type DatabaseNavKey, PROFILE_SECTIONS } from './sectionMeta';
+import { type DatabaseNavKey, databaseNavLabel, PROFILE_SECTIONS } from './sectionMeta';
 
 interface NavButtonProps {
   label: string;
@@ -58,9 +58,9 @@ function GroupHeading({ children }: { children: string }) {
   );
 }
 
-const EXTERNAL_PROFILES: ReadonlyArray<{ key: DatabaseNavKey; label: string; icon: LucideIcon }> = [
-  { key: 'github', label: 'GitHub', icon: FolderGit2 },
-  { key: 'linkedin', label: 'LinkedIn', icon: BriefcaseBusiness },
+const EXTERNAL_PROFILES: ReadonlyArray<{ key: DatabaseNavKey; icon: LucideIcon }> = [
+  { key: 'github', icon: FolderGit2 },
+  { key: 'linkedin', icon: BriefcaseBusiness },
 ];
 
 interface DatabaseSidebarNavProps {
@@ -75,13 +75,13 @@ export function DatabaseSidebarNav({ activeNav, counts, onSelect }: DatabaseSide
   return (
     <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Database sections">
       <NavButton
-        label="Profile Core"
+        label={databaseNavLabel('core')}
         icon={User}
         active={activeNav === 'core'}
         onClick={() => onSelect('core')}
       />
       <NavButton
-        label="Visual Media"
+        label={databaseNavLabel('media')}
         icon={ImageIcon}
         active={activeNav === 'media'}
         onClick={() => onSelect('media')}
@@ -101,7 +101,7 @@ export function DatabaseSidebarNav({ activeNav, counts, onSelect }: DatabaseSide
 
       <GroupHeading>Generated History</GroupHeading>
       <NavButton
-        label="Saved Documents"
+        label={databaseNavLabel('documents')}
         icon={Archive}
         active={activeNav === 'documents'}
         count={totalDocsCount}
@@ -109,10 +109,10 @@ export function DatabaseSidebarNav({ activeNav, counts, onSelect }: DatabaseSide
       />
 
       <GroupHeading>External Profiles</GroupHeading>
-      {EXTERNAL_PROFILES.map(({ key, label, icon }) => (
+      {EXTERNAL_PROFILES.map(({ key, icon }) => (
         <NavButton
           key={key}
-          label={label}
+          label={databaseNavLabel(key)}
           icon={icon}
           active={activeNav === key}
           onClick={() => onSelect(key)}

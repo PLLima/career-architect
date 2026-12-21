@@ -1,0 +1,157 @@
+/** The views of the app, each opened the way a user would. */
+const WIDE = { width: 1440, height: 900 };
+/** Where the Studio shows its settings and its results one at a time. */
+const COMPACT_BELOW = 1024;
+const RESULTS = ['result', 'blueprint', 'editor', 'pdf'];
+const SETTINGS = ['studio', 'baseline', 'network'];
+
+export function makeScenes(page, address) {
+  const button = (name, exact) => page.getByRole('button', { name, exact });
+  const sections = () => page.getByRole('navigation', { name: 'Database sections' });
+  const tab = (name) => page.getByRole('tab', { name });
+  const goTo = (view) => page.keyboard.press(`Alt+${view}`);
+  const openSection = async (name) => {
+    await goTo(3);
+    await sections().getByRole('button', { name }).click();
+  };
+  const editFirst = async (section) => {
+    await openSection(section);
+    await button(/^Edit /).first().click();
+    await page.getByRole('dialog').waitFor();
+  };
+  const fillJob = async (posting) => {
+    await goTo(2);
+    await page.getByLabel(/Job Title/).fill('Simulation Engineer');
+    await page.getByLabel(/^Company/).fill('Acme Aerospace Research');
+    await page.getByLabel(/^Country/).fill('France');
+    await page.getByLabel(/Job Description/).first().fill(posting);
+    await button(/^Generate Resume/).click();
+  };
+  const generate = async () => {
+    await fillJob('Rust and C++ simulation. '.repeat(20));
+    await page.getByRole('region', { name: 'PDF pages' }).waitFor();
+  };
+
+  const scenes = {
+    home: () => goTo(1),
+    diagnostics: async () => {
+      await goTo(1);
+      await button(/Inspect system diagnostics/).click();
+    },
+    shortcuts: async () => {
+      await goTo(1);
+      await button('Keyboard shortcuts').click();
+    },
+    studio: () => goTo(2),
+    baseline: async () => {
+      await goTo(2);
+      await button('Baseline CVs').click();
+    },
+    network: async () => {
+      await goTo(2);
+      await button(/Networking Handout/).click();
+    },
+    clarifications: async () => {
+      await fillJob('ask me');
+      await page.getByRole('dialog').waitFor();
+    },
+    result: generate,
+    blueprint: async () => {
+      await generate();
+      await button(/Reasoner Blueprint/).click();
+    },
+    editor: async () => {
+      await generate();
+      await button('Editor only').click();
+    },
+    pdf: async () => {
+      await generate();
+      await button('Preview only').click();
+    },
+    core: () => openSection('Profile Core'),
+    coreForm: async () => {
+      await openSection('Profile Core');
+      await button('Edit Profile Core').click();
+    },
+    media: () => openSection('Visual Media'),
+    projects: () => openSection(/^Projects/),
+    skills: () => openSection(/^Skills/),
+    achievements: () => openSection(/^Achievements/),
+    projectForm: () => editFirst(/^Projects/),
+    educationForm: () => editFirst(/^Education/),
+    focusAreaForm: () => editFirst(/^Focus Areas/),
+    documentList: async () => {
+      await openSection(/^Saved Documents/);
+      await button('List', true).click();
+    },
+    documentCards: async () => {
+      await openSection(/^Saved Documents/);
+      await button('Cards', true).click();
+    },
+    enlarged: async () => {
+      await scenes.documentCards();
+      await button(/^Enlarge /).first().click();
+    },
+    readme: async () => {
+      await openSection('GitHub');
+      await tab('Side by side').click();
+    },
+    readmePreview: async () => {
+      await scenes.readme();
+      await button('Preview', true).click();
+    },
+    repositories: async () => {
+      await openSection('GitHub');
+      await button(/analytical-engine-simulator-1\b/).first().click();
+      await button('Suggest improvements').first().click();
+      await button('Suggest again').first().waitFor();
+    },
+    linkedin: () => openSection('LinkedIn'),
+    post: async () => {
+      await openSection('LinkedIn');
+      await tab('Announcement post').click();
+    },
+    intake: () => goTo(4),
+    drafts: async () => {
+      await goTo(4);
+      await page.getByPlaceholder(/^Example:/).fill('Built a simulator');
+      await button(/^Draft Entry/).click();
+      await button('Raw JSON').first().waitFor();
+    },
+    githubImport: async () => {
+      await goTo(4);
+      await button('Import from GitHub').click();
+      await page.getByText('analytical-engine-simulator-0').waitFor();
+    },
+  };
+
+  return {
+    names: Object.keys(scenes),
+    async open(name) {
+      await page.setViewportSize(WIDE);
+      await page.goto(address);
+      await page.getByRole('heading', { name: 'Ada Lovelace' }).waitFor();
+      await scenes[name]();
+    },
+    async resize(name, width, height) {
+      await page.setViewportSize({ width, height });
+      if (width < COMPACT_BELOW && [...RESULTS, ...SETTINGS].includes(name)) {
+        await tab(RESULTS.includes(name) ? 'Workspace' : 'Configure').click();
+      }
+      await page.waitForTimeout(150);
+      // A PDF is drawn again for its pane's new width a moment after the resizing stops.
+      await page
+        .waitForFunction(
+          () => {
+            const pane = document.querySelector('[aria-label="PDF pages"]');
+            return !pane || pane.scrollWidth <= pane.clientWidth;
+          },
+          undefined,
+          { timeout: 4000 },
+        )
+        .catch(() => undefined);
+    },
+  };
+}
+
+makeScenes.names = makeScenes().names;

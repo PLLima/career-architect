@@ -75,7 +75,7 @@ export function WorkspaceContent({
   if (activeTab === 'blueprint') {
     if (hasBlueprintOutput) {
       return (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3 sm:p-4">
+        <div className="flex min-h-80 flex-1 flex-col gap-3 overflow-auto p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="cursor-text select-text text-sm font-semibold text-text-primary">
@@ -220,9 +220,11 @@ export function WorkspaceContent({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    // The panes share the height there is, but never less than they need to be
+    // read: in a small window the workspace scrolls instead.
+    <div className="flex flex-1 flex-col">
       <div
-        className={`grid min-h-0 flex-1 gap-3 overflow-hidden p-3 ${
+        className={`grid flex-1 auto-rows-[minmax(20rem,1fr)] gap-3 p-3 ${
           splitMode === 'split'
             ? 'grid-cols-1 xl:grid-cols-2'
             : 'grid-cols-1'
@@ -230,7 +232,7 @@ export function WorkspaceContent({
       >
         {splitMode !== 'preview' && (
           <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
-            <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border-subtle px-3 py-2">
               <span className="cursor-text select-text text-xs font-semibold text-text-primary">
                 {getSlotDisplayLabel(activeSlot)} LaTeX Source (
                 {activeSlotLanguage.toUpperCase()} • CodeMirror 6)

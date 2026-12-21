@@ -1,4 +1,4 @@
-import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useExternalLinks } from '../hooks/useExternalLinks';
 import { buildPopplerPageUrl } from '../utils/pdfLinks';
@@ -32,9 +32,9 @@ vi.mock('pdfjs-dist', () => ({
     promise: Promise.resolve({
       numPages: 1,
       getPage: vi.fn(async () => ({
-        getViewport: () => ({
-          width: 595,
-          height: 842,
+        getViewport: ({ scale = 1 }: { scale?: number } = {}) => ({
+          width: 595 * scale,
+          height: 842 * scale,
           convertToViewportRectangle: (rect: number[]) => rect,
         }),
         render: mockRender,
@@ -200,6 +200,59 @@ describe('PdfPreview', () => {
     expect(screen.queryByTestId('pdf-page-container')).not.toBeInTheDocument();
     expect(pagesContainer.innerHTML).toBe('');
     expect(pagesContainer).toHaveClass('hidden');
+  });
+
+  it('fits a page to a narrow pane at 100%, and again once the window is resized', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const resized: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let paneWidth = 400;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => paneWidth);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => new Response(new Uint8Array([0x25]))),
+    );
+    const pageWidth = () => screen.queryByTestId('pdf-page-container')?.style.width;
+    const resizeTo = (width: number) => {
+      paneWidth = width;
+      act(() => {
+        resized.forEach((callback) => callback([], {} as ResizeObserver));
+        vi.advanceTimersByTime(200);
+      });
+    };
+
+    try {
+      const { unmount } = render(
+        <PdfPreview
+          pdfUrl="http://127.0.0.1:8000/files/fit"
+          pageCount={1}
+          pageOverflow={false}
+          isSinglePageStrategy={true}
+          compileSuccess={true}
+        />,
+      );
+      await waitFor(() => expect(pageWidth()).toBe('400px'));
+      // Zooming in goes past the pane, which then scrolls.
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom in PDF' }));
+      await waitFor(() => expect(parseInt(pageWidth()!, 10)).toBeGreaterThan(450));
+      fireEvent.click(screen.getByRole('button', { name: 'Reset PDF zoom' }));
+
+      // A wide pane shows the page at its full size, not larger.
+      resizeTo(900);
+      await waitFor(() => expect(pageWidth()).toBe('684px'));
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('handles zoom controls, overflow/error badges, HTTP fetch errors, and Tauri link clicks', async () => {

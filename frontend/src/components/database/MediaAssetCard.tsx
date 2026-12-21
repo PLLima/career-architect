@@ -81,7 +81,7 @@ export function MediaAssetCard({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-border-subtle/70 pt-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle/70 pt-2.5">
           <span className="flex items-center gap-1.5">
             {asset.cloudinary_url ? (
               <OpenLinkButton

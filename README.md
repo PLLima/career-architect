@@ -114,6 +114,7 @@ The Studio is built to **WCAG 2.1 AA** and works without a mouse.
 
 - **Focus:** a "Skip to main content" button, one visible focus ring, and dialogs that keep the keyboard inside and give it back when they close.
 - **Color:** text reaches 4.5:1 and field borders 3:1 in both themes, which follow the system; `prefers-reduced-motion` is respected.
+- **Window size:** every view fits from a small window (480 × 480, or 320 pixels wide when zoomed in) to a very large one. As the window narrows, header labels become icons, the Career Database's sections fold into a menu, and the PDF preview keeps fitting its pane.
 - **Checked in the test suite:** [axe-core](https://github.com/dequelabs/axe-core) runs on every view, Career Database section and entry form, and the contrast of both themes is computed from the stylesheet.
 
 ### Security & Privacy
@@ -206,6 +207,7 @@ npm --prefix frontend run dev
 | **Python (Tests + Coverage)** | `.venv/bin/python -W error -m coverage run --source=src,scripts -m scripts.run_python_tests` |
 | **Python (Linters & Types)** | `.venv/bin/python -m ruff check src tests scripts && .venv/bin/python -m flake8 src tests scripts && .venv/bin/python -m pylint src tests scripts && .venv/bin/python -m mypy src tests scripts && .venv/bin/python -m pyright src tests scripts` |
 | **Frontend (Full Check)** | `npm --prefix frontend run check` (`lint` + `typecheck` + `test:coverage` + `build` + `verify:bundle`) |
+| **Frontend (Window Sizes)** | `npm --prefix frontend run check:layout` (every view in Chrome or Chromium at 10 window sizes, with invented data and no network; `-- result,repositories` checks only those views, `-- all shots` also saves pictures) |
 | **Rust / Tauri** | `cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
 
 ---

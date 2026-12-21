@@ -28,6 +28,13 @@ class TestTauriWindowConfig(unittest.TestCase):
         self.assertTrue(linux.pop("dragDropEnabled"))
         self.assertEqual(base, linux)
 
+    def test_the_window_stops_shrinking_where_every_view_still_fits(self) -> None:
+        """`npm run check:layout` measures the views down to this size and below."""
+        window = _main_window("tauri.conf.json")
+        smallest = [window["minWidth"], window["minHeight"]]
+        script = TAURI_DIR.parent / "frontend" / "scripts" / "check-layout.mjs"
+        self.assertIn(f"  {smallest},\n", script.read_text(encoding="utf-8"))
+
     def test_the_window_loads_and_sends_nothing_unexpected(self) -> None:
         """Only the app's own scripts run, and pages cannot embed or redirect it."""
         config = json.loads((TAURI_DIR / "tauri.conf.json").read_text(encoding="utf-8"))

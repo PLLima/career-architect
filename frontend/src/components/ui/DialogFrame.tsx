@@ -63,7 +63,7 @@ export function DialogFrame({
             children ? 'border-b border-border-subtle' : ''
           }`}
         >
-          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          <div className="flex min-w-0 flex-1 basis-56 items-start gap-2.5">
             {Icon && (
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
                 <Icon aria-hidden="true" className="h-4 w-4" />
@@ -87,7 +87,7 @@ export function DialogFrame({
             </div>
           </div>
           {(headerExtra || closeLabel) && (
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {headerExtra}
               {closeLabel && (
                 <button

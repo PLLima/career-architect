@@ -115,7 +115,7 @@ export function ReadmeVersions({ content, onEdit, current, locale }: ReadmeVersi
         role="region"
         tabIndex={0}
         aria-label="Current README on GitHub"
-        className={`${MARKDOWN_CLASS} cursor-text select-text overflow-auto whitespace-pre-wrap text-text-secondary`}
+        className={`${MARKDOWN_CLASS} cursor-text select-text overflow-auto whitespace-pre-wrap wrap-anywhere text-text-secondary`}
       >
         {published}
       </pre>

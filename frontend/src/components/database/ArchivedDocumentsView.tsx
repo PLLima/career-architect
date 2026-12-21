@@ -326,7 +326,7 @@ export function ArchivedDocumentsView({
         <div className="flex items-center gap-2">
           <label
             htmlFor="archive-sort-by"
-            className="cursor-text select-text text-xs font-medium text-text-muted"
+            className="cursor-text select-text whitespace-nowrap text-xs font-medium text-text-muted"
           >
             Sort by
           </label>
@@ -433,7 +433,7 @@ export function ArchivedDocumentsView({
         ) : (
           <div
             data-testid="archive-cards-view"
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4"
           >
             {pageSlice.items.map((doc) => {
               const key = `${doc.collection}:${doc.id}`;

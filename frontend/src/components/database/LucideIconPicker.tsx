@@ -73,7 +73,7 @@ export function LucideIconPicker({ value, onChange }: LucideIconPickerProps) {
       <div
         role="listbox"
         aria-label="Lucide icon gallery"
-        className="grid max-h-40 grid-cols-6 gap-1.5 overflow-y-auto pt-1 sm:grid-cols-9"
+        className="grid max-h-40 grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1.5 overflow-y-auto pt-1"
       >
         {filtered.length === 0 ? (
           <p className="col-span-full py-3 text-center text-[11px] text-text-muted">

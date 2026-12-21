@@ -1,10 +1,7 @@
 import {
-  ArrowRight,
-  Database,
   Link2,
   Plus,
   RefreshCw,
-  Rocket,
   Search,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -49,7 +46,7 @@ import { SECTION_BROWSE_CONFIG } from './sectionBrowse';
 import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import { WebsiteSlotDialog } from './WebsiteSlotDialog';
-import { DatabaseSidebarNav } from './DatabaseSidebarNav';
+import { DatabaseSidebar } from './DatabaseSidebar';
 import { GitHubSyncView } from '../sync/GitHubSyncView';
 import { LinkedInExportView } from '../sync/LinkedInExportView';
 import { DuplicateEntryDialog } from './DuplicateEntryDialog';
@@ -110,6 +107,7 @@ export function CareerDatabaseView({
   onProfileSynced,
 }: CareerDatabaseViewProps) {
   const [activeNav, setActiveNav] = useState<DatabaseNavKey>(openSection);
+  const [sectionsOpen, setSectionsOpen] = useState(false);
   const [viewLocale, setViewLocale] = useState<ProfileLocale>('en');
   const [profile, setProfile] = useState<ProfessionalProfile | null>(null);
   const [counts, setCounts] = useState<ProfileSectionCounts | null>(null);
@@ -520,53 +518,25 @@ export function CareerDatabaseView({
 
   return (
     <ReferenceLocaleContext.Provider value={referenceLocale}>
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <aside
-          aria-label="Career Database sidebar"
-          className="flex w-60 shrink-0 flex-col border-r border-border-subtle bg-surface-panel"
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        <DatabaseSidebar
+          ownerName={profile?.name}
+          activeNav={activeNav}
+          counts={counts}
+          onSelect={selectNav}
+          open={sectionsOpen}
+          onOpenChange={setSectionsOpen}
+          onDeploy={githubDeployConfigured ? () => void handleDeployPortfolio() : undefined}
+          deploying={deploying}
+          onOpenStudio={onOpenStudio}
+        />
+
+        <main
+          className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-base ${
+            sectionsOpen ? 'max-md:flex-none max-md:*:hidden' : ''
+          }`}
         >
-          <div className="border-b border-border-subtle px-3.5 py-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-              <Database className="h-4 w-4 shrink-0 text-accent" />
-              <span
-                data-testid="career-database-title"
-                className="cursor-text select-text"
-              >
-                Career Database
-              </span>
-            </div>
-            <p className="mt-0.5 cursor-text select-text truncate text-[11px] text-text-muted">
-              {profile?.name ?? 'Career portfolio'}
-            </p>
-          </div>
-
-          <DatabaseSidebarNav activeNav={activeNav} counts={counts} onSelect={selectNav} />
-
-          <div className="space-y-1.5 border-t border-border-subtle p-2.5">
-            {githubDeployConfigured && (
-              <button
-                type="button"
-                disabled={deploying}
-                onClick={() => void handleDeployPortfolio()}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-[11px] font-semibold text-text-primary transition hover:border-accent hover:text-accent disabled:opacity-50"
-              >
-                <Rocket className="h-3.5 w-3.5" />
-                {deploying ? 'Deploying...' : 'Deploy pllima.com'}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenStudio}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent/10 px-2.5 py-1.5 text-[11px] font-semibold text-accent transition hover:bg-accent hover:text-white"
-            >
-              <span>Open Document Studio</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </aside>
-
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-surface-base">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 py-2.5 sm:px-5">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -590,8 +560,8 @@ export function CareerDatabaseView({
             </div>
 
             {activeSectionConfig && (
-              <div className="flex items-center gap-2">
-                <div className="relative w-56">
+              <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+                <div className="relative min-w-32 max-sm:flex-1 sm:w-56">
                   <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-text-muted" />
                   <input
                     type="search"
@@ -633,7 +603,7 @@ export function CareerDatabaseView({
             )}
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          <div className="flex-1 space-y-4 overflow-y-auto p-3 sm:p-5">
             {error && (
               <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-danger">
                 {error}

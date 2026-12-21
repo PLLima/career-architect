@@ -33,10 +33,10 @@ export function ArchiveFilterBar({
   onReset,
 }: ArchiveFilterBarProps) {
   return (
-    <div className="rounded-xl border border-border-subtle bg-surface-panel p-3">
+    <div className="@container rounded-xl border border-border-subtle bg-surface-panel p-3">
       <div
-        className={`grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2 ${
-          isResumeTab ? 'lg:grid-cols-6' : 'lg:grid-cols-5'
+        className={`grid grid-cols-1 items-end gap-2.5 @md:grid-cols-2 @2xl:grid-cols-3 ${
+          isResumeTab ? '@4xl:grid-cols-6' : '@4xl:grid-cols-5'
         }`}
       >
         <div className="space-y-1">

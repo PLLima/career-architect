@@ -139,7 +139,7 @@ export function ProfileCoreEditor({
         : AUTO_PAGE_CAP_LABEL;
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+    <form onSubmit={(e) => void handleSubmit(e)} className="@container space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
         <div>
           <div className="flex items-center gap-2">
@@ -204,7 +204,7 @@ export function ProfileCoreEditor({
       {!isEditing ? (
         <div
           data-testid="profile-core-readonly"
-          className="grid grid-cols-1 gap-4 md:grid-cols-2"
+          className="grid grid-cols-1 gap-4 @3xl:grid-cols-2"
         >
           <div data-testid="profile-core-identity-card" className={CORE_CARD_CLASS}>
             <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
@@ -295,7 +295,7 @@ export function ProfileCoreEditor({
       ) : (
         <div
           data-testid="profile-core-editable"
-          className="grid grid-cols-1 gap-4 md:grid-cols-2"
+          className="grid grid-cols-1 gap-4 @3xl:grid-cols-2"
         >
           <div data-testid="profile-core-identity-card" className={CORE_CARD_CLASS}>
             <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
@@ -517,7 +517,7 @@ export function ProfileCoreEditor({
               <SelectMenu
                 id="core-max-pages"
                 ariaDescribedBy="core-max-pages-hint"
-                className="h-8 w-full sm:w-64"
+                className="h-8 w-full max-w-full sm:w-64"
                 value={String(draft.metadata.resumeMaxPages ?? '')}
                 onChange={(next) =>
                   setDraft({

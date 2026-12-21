@@ -411,6 +411,33 @@ describe('CareerDatabaseView', () => {
     expect(screen.queryByTestId('github-sync-view')).not.toBeInTheDocument();
   });
 
+  it('folds the sections behind a button that names the current one in a narrow window', async () => {
+    const { api } = setupDatabaseMockApi();
+    render(<CareerDatabaseView api={api} githubDeployConfigured={false} onOpenStudio={vi.fn()} />);
+    await screen.findByTestId('profile-core-readonly');
+    const toggle = screen.getByRole('button', { name: /^Sections, now showing/ });
+    const sections = screen.getByRole('navigation', { name: 'Database sections' });
+    const content = screen.getByRole('main');
+    expect(toggle).toHaveTextContent('Profile Core');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(sections.closest(`#${CSS.escape(toggle.getAttribute('aria-controls')!)}`)).toHaveClass(
+      'hidden',
+      'md:flex',
+    );
+    expect(content).not.toHaveClass('max-md:*:hidden');
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(content).toHaveClass('max-md:*:hidden');
+
+    // Choosing a section closes the menu and leaves focus on the button.
+    fireEvent.click(within(sections).getByRole('button', { name: /Projects/ }));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveTextContent('Projects');
+    expect(toggle).toHaveFocus();
+    expect(content).not.toHaveClass('max-md:*:hidden');
+  });
+
   it('locks Profile Core by default, renders rich text & skill colors, and links new skills from Experiences', async () => {
     const user = userEvent.setup();
     const { api, updateCoreSpy, createSpy, updateSpy } = setupDatabaseMockApi();

@@ -1,9 +1,12 @@
 """Guards for the desktop window configuration of each platform."""
 
 import json
+import tomllib
 import unittest
 from pathlib import Path
 from typing import Any
+
+from src.api.app import create_app
 
 TAURI_DIR = Path(__file__).resolve().parent.parent / "src-tauri"
 
@@ -34,6 +37,23 @@ class TestTauriWindowConfig(unittest.TestCase):
         smallest = [window["minWidth"], window["minHeight"]]
         script = TAURI_DIR.parent / "frontend" / "scripts" / "check-layout.mjs"
         self.assertIn(f"  {smallest},\n", script.read_text(encoding="utf-8"))
+
+    def test_every_part_states_the_same_version(self) -> None:
+        """The header, the installers and the API name one release."""
+        frontend = TAURI_DIR.parent / "frontend"
+        lock = json.loads((frontend / "package-lock.json").read_text(encoding="utf-8"))
+        crate = tomllib.loads((TAURI_DIR / "Cargo.toml").read_text(encoding="utf-8"))["package"]
+        crates = tomllib.loads((TAURI_DIR / "Cargo.lock").read_text(encoding="utf-8"))["package"]
+        versions = {
+            json.loads((TAURI_DIR / "tauri.conf.json").read_text(encoding="utf-8"))["version"],
+            json.loads((frontend / "package.json").read_text(encoding="utf-8"))["version"],
+            lock["version"],
+            lock["packages"][""]["version"],
+            crate["version"],
+            *(item["version"] for item in crates if item["name"] == crate["name"]),
+            create_app().version,
+        }
+        self.assertEqual(len(versions), 1, versions)
 
     def test_the_window_loads_and_sends_nothing_unexpected(self) -> None:
         """Only the app's own scripts run, and pages cannot embed or redirect it."""

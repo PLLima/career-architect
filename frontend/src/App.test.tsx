@@ -139,7 +139,7 @@ describe('App Studio Workspace', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Career Document Studio • Cloud Mode/i),
+        screen.getByText(/Document Studio • Cloud Mode/i),
       ).toBeInTheDocument();
     });
     expect(screen.getByTestId('studio-brand-icon')).toBeInTheDocument();
@@ -708,7 +708,7 @@ describe('App Studio Workspace', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Career Document Studio • Cloud Mode/i),
+        screen.getByText(/Document Studio • Cloud Mode/i),
       ).toBeInTheDocument();
     });
 
@@ -721,7 +721,7 @@ describe('App Studio Workspace', () => {
     await user.click(localBtn);
     expect(localBtn).toHaveAttribute('aria-pressed', 'true');
     expect(
-      screen.getByText(/Career Document Studio • Local Mode/i),
+      screen.getByText(/Document Studio • Local Mode/i),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
@@ -1888,7 +1888,7 @@ describe('App Studio Workspace', () => {
     });
     expect(heading).toHaveClass('cursor-text', 'select-text');
 
-    const subtitle = await screen.findByText(/Career Document Studio • Cloud Mode/i);
+    const subtitle = await screen.findByText(/Document Studio • Cloud Mode/i);
     expect(subtitle).toHaveClass('cursor-text', 'select-text');
 
     await user.type(screen.getByLabelText(/Job Title/i), 'SWE');
@@ -2025,7 +2025,7 @@ describe('App Studio Workspace', () => {
     );
     expect(screen.queryByTestId('error-alert-banner')).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Career Document Studio • Local Mode/i),
+      screen.getByText(/Document Studio • Local Mode/i),
     ).toBeInTheDocument();
   });
 
@@ -2107,7 +2107,7 @@ describe('App Studio Workspace', () => {
       }),
     );
     expect(
-      screen.getByText(/Career Document Studio • Cloud Mode/i),
+      screen.getByText(/Document Studio • Cloud Mode/i),
     ).toBeInTheDocument();
 
     // Step 3: Free Tier retry also fails -> escalates to Local Mode without looping back to Free Tier
@@ -2136,7 +2136,7 @@ describe('App Studio Workspace', () => {
     );
     expect(streamSpy.mock.calls[2][0].gemini_tier).toBeUndefined();
     expect(
-      screen.getByText(/Career Document Studio • Local Mode/i),
+      screen.getByText(/Document Studio • Local Mode/i),
     ).toBeInTheDocument();
   });
 

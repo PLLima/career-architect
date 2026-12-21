@@ -206,6 +206,16 @@ export function StudioHeader({
       : health?.ollama_model ?? 'local model';
   const localTitle = `Offline Local mode (${localModelSummary}, ${health?.ollama_num_ctx ?? 8192} ctx)`;
 
+  // The view's name as in the navigation; the Main Menu gives the app's instead.
+  const viewName = APP_VIEWS.find((view) => view.id === (activeView ?? 'studio'))?.label;
+  const mode = provider === 'gemini' ? 'Cloud Mode' : 'Local Mode';
+  const viewSubtitle =
+    activeView === 'home'
+      ? 'Career Architect'
+      : aiControlsVisible
+        ? `${viewName} • ${mode}`
+        : viewName;
+
   const issueLabel = isOffline
     ? 'Offline'
     : activeIssues.length === 1
@@ -247,17 +257,7 @@ export function StudioHeader({
             </span>
           </div>
           <p className="cursor-text select-text truncate text-[11px] text-text-muted">
-            {activeView === 'database'
-              ? 'Career Database & Portfolio Manager'
-              : activeView === 'home'
-                ? 'Career Architect'
-                : activeView === 'intake'
-                  ? provider === 'gemini'
-                    ? 'Multimodal Career Intake • Cloud Mode'
-                    : 'Multimodal Career Intake • Local Mode'
-                  : provider === 'gemini'
-                    ? 'Career Document Studio • Cloud Mode'
-                    : 'Career Document Studio • Local Mode'}
+            {viewSubtitle}
           </p>
         </div>
       </div>

@@ -380,7 +380,7 @@ export function MultimodalIntakeView({
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="cursor-text select-text font-mono text-[11px] uppercase tracking-wider text-accent">
-                Multimodal Career Intake
+                Career Intake
               </p>
               <h2 className="cursor-text select-text text-xl font-bold tracking-tight text-text-primary">
                 Draft Trilingual Career Records from Notes, Images &amp; PDFs

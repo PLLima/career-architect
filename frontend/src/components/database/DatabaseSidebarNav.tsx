@@ -1,47 +1,11 @@
-import type { LucideIcon } from 'lucide-react';
 import type { ProfileSectionCounts } from '../../api/profileTypes';
 import { DATABASE_NAV_ICONS } from './databaseNavIcons';
 import { type DatabaseNavKey, databaseNavLabel, PROFILE_SECTIONS } from './sectionMeta';
 
-interface NavButtonProps {
-  label: string;
-  icon?: LucideIcon;
-  active: boolean;
-  count?: number;
-  /** Tighter rows for the long list of career sections. */
-  compact?: boolean;
-  onClick: () => void;
-}
-
-function NavButton({ label, icon: Icon, active, count, compact = false, onClick }: NavButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-current={active ? 'page' : undefined}
-      onClick={onClick}
-      className={`flex w-full items-center justify-between rounded-lg px-2.5 ${
-        compact ? 'py-1.5' : 'py-2'
-      } text-left text-xs font-medium transition ${
-        active
-          ? 'bg-accent text-white'
-          : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
-      }`}
-    >
-      <span className="inline-flex min-w-0 items-center gap-2">
-        {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
-        <span className="truncate">{label}</span>
-      </span>
-      {count !== undefined && (
-        <span
-          className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-            active ? 'bg-white/20 text-white' : 'bg-surface-elevated text-text-muted'
-          }`}
-        >
-          {count}
-        </span>
-      )}
-    </button>
-  );
+interface DatabaseSidebarNavProps {
+  activeNav: DatabaseNavKey;
+  counts: ProfileSectionCounts | null;
+  onSelect: (key: DatabaseNavKey) => void;
 }
 
 function GroupHeading({ children }: { children: string }) {
@@ -52,63 +16,59 @@ function GroupHeading({ children }: { children: string }) {
   );
 }
 
-const EXTERNAL_PROFILES = ['github', 'linkedin'] as const;
-
-interface DatabaseSidebarNavProps {
-  activeNav: DatabaseNavKey;
-  counts: ProfileSectionCounts | null;
-  onSelect: (key: DatabaseNavKey) => void;
-}
-
 /** The Career Database's sidebar: profile, sections (with counts), history and external profiles. */
 export function DatabaseSidebarNav({ activeNav, counts, onSelect }: DatabaseSidebarNavProps) {
-  const totalDocsCount = (counts?.resumes ?? 0) + (counts?.coverLetters ?? 0);
+  const navButton = (key: DatabaseNavKey, count?: number) => {
+    const active = activeNav === key;
+    // The career sections have no icon and tighter rows, as their list is long.
+    const Icon = key in DATABASE_NAV_ICONS
+      ? DATABASE_NAV_ICONS[key as keyof typeof DATABASE_NAV_ICONS]
+      : null;
+    return (
+      <button
+        key={key}
+        type="button"
+        aria-current={active ? 'page' : undefined}
+        onClick={() => onSelect(key)}
+        className={`flex w-full items-center justify-between rounded-lg px-2.5 ${
+          Icon ? 'py-2' : 'py-1.5'
+        } text-left text-xs font-medium transition ${
+          active
+            ? 'bg-accent text-white'
+            : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
+        }`}
+      >
+        <span className="inline-flex min-w-0 items-center gap-2">
+          {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+          <span className="truncate">{databaseNavLabel(key)}</span>
+        </span>
+        {count !== undefined && (
+          <span
+            className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
+              active ? 'bg-white/20 text-white' : 'bg-surface-elevated text-text-muted'
+            }`}
+          >
+            {count}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   return (
     <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Database sections">
-      <NavButton
-        label={databaseNavLabel('core')}
-        icon={DATABASE_NAV_ICONS.core}
-        active={activeNav === 'core'}
-        onClick={() => onSelect('core')}
-      />
-      <NavButton
-        label={databaseNavLabel('media')}
-        icon={DATABASE_NAV_ICONS.media}
-        active={activeNav === 'media'}
-        onClick={() => onSelect('media')}
-      />
+      {navButton('core')}
+      {navButton('media')}
 
       <GroupHeading>Career Sections</GroupHeading>
-      {PROFILE_SECTIONS.map((sec) => (
-        <NavButton
-          key={sec.key}
-          label={sec.label}
-          active={activeNav === sec.key}
-          count={counts?.[sec.key] ?? 0}
-          compact
-          onClick={() => onSelect(sec.key)}
-        />
-      ))}
+      {PROFILE_SECTIONS.map(({ key }) => navButton(key, counts?.[key] ?? 0))}
 
       <GroupHeading>Generated History</GroupHeading>
-      <NavButton
-        label={databaseNavLabel('documents')}
-        icon={DATABASE_NAV_ICONS.documents}
-        active={activeNav === 'documents'}
-        count={totalDocsCount}
-        onClick={() => onSelect('documents')}
-      />
+      {navButton('documents', (counts?.resumes ?? 0) + (counts?.coverLetters ?? 0))}
 
       <GroupHeading>External Profiles</GroupHeading>
-      {EXTERNAL_PROFILES.map((key) => (
-        <NavButton
-          key={key}
-          label={databaseNavLabel(key)}
-          icon={DATABASE_NAV_ICONS[key]}
-          active={activeNav === key}
-          onClick={() => onSelect(key)}
-        />
-      ))}
+      {navButton('github')}
+      {navButton('linkedin')}
     </nav>
   );
 }

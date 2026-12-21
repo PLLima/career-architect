@@ -212,6 +212,18 @@ describe('GitHubSyncView', () => {
     expect(currentPreview()!.querySelector('img')).toHaveAttribute('alt', 'Build status');
     expect(await accessibilityProblems(screen.getByRole('tabpanel'))).toEqual([]);
 
+    // Scrolling one scrolls the other.
+    for (const [pane, scrollHeight] of [
+      [currentPreview()!, 700],
+      [suggestedPreview()!, 1300],
+    ] as const) {
+      Object.defineProperty(pane, 'scrollHeight', { value: scrollHeight });
+      Object.defineProperty(pane, 'clientHeight', { value: 100 });
+    }
+    currentPreview()!.scrollTop = 300;
+    fireEvent.scroll(currentPreview()!);
+    expect(suggestedPreview()!.scrollTop).toBe(600);
+
     // One at a time, keeping the chosen format.
     tab('Current on GitHub');
     expect(currentPreview()).toBeInTheDocument();

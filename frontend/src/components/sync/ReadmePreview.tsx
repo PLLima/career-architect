@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { SYNCED_SCROLL } from '../../hooks/useSyncedScroll';
 import type { ReadmePreview as RenderedReadme } from '../../utils/readmePreview';
 
 interface ReadmePreviewProps {
@@ -23,6 +24,7 @@ export function ReadmePreview({ readme, label, lang, className = '' }: ReadmePre
   return (
     <>
       <div
+        {...SYNCED_SCROLL}
         ref={bodyRef}
         role="region"
         aria-label={label}

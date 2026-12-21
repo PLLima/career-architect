@@ -1,6 +1,7 @@
 import { Columns2, Eye, FileCode2, FilePenLine, Github } from 'lucide-react';
 import { type ReactNode, useId, useMemo, useState } from 'react';
 import type { GitHubProfileReadme } from '../../api/githubTypes';
+import { SYNCED_SCROLL, useSyncedScroll } from '../../hooks/useSyncedScroll';
 import { README_IMAGE_HOSTS, renderReadmePreview } from '../../utils/readmePreview';
 import { LayoutToggle, type LayoutOption } from '../ui/LayoutToggle';
 import { SegmentedTabs, TabPanel, type SegmentedTab } from '../ui/SegmentedTabs';
@@ -49,14 +50,16 @@ function Side({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * The README to publish and the one on GitHub, one at a time or side by side,
- * each as Markdown or rendered roughly as GitHub shows it. Badges stay text
- * until the user loads them, since loading tells their site the computer's address.
+ * each as Markdown or rendered roughly as GitHub shows it. Side by side, both
+ * scroll together. Badges stay text until the user loads them, since loading
+ * tells their site the computer's address.
  */
 export function ReadmeVersions({ content, onEdit, current, locale }: ReadmeVersionsProps) {
   const [tab, setTab] = useState<VersionTab>('suggested');
   const [format, setFormat] = useState<ReadmeFormat>('markdown');
   const [loadImages, setLoadImages] = useState(false);
   const tabsId = useId();
+  const scrollTogether = useSyncedScroll();
 
   const rendered = format === 'preview';
   const published = current?.exists ? current.content : null;
@@ -85,6 +88,7 @@ export function ReadmeVersions({ content, onEdit, current, locale }: ReadmeVersi
     />
   ) : (
     <textarea
+      {...SYNCED_SCROLL}
       aria-label="README to publish"
       lang={locale}
       value={content}
@@ -107,6 +111,7 @@ export function ReadmeVersions({ content, onEdit, current, locale }: ReadmeVersi
       />
     ) : (
       <pre
+        {...SYNCED_SCROLL}
         role="region"
         tabIndex={0}
         aria-label="Current README on GitHub"
@@ -154,7 +159,7 @@ export function ReadmeVersions({ content, onEdit, current, locale }: ReadmeVersi
         {tab === 'suggested' && suggestedView}
         {tab === 'current' && currentView}
         {tab === 'both' && (
-          <div className="grid gap-3 @2xl:grid-cols-2">
+          <div className="grid gap-3 @2xl:grid-cols-2" onScrollCapture={scrollTogether}>
             <Side title="Current on GitHub">{currentView}</Side>
             <Side title="Suggested">{suggestedView}</Side>
           </div>

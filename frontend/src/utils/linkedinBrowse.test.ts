@@ -100,6 +100,15 @@ describe('LinkedIn browsing', () => {
       sorts: ['order', 'title'],
     });
     expect(offered({ section: 'Skills' })).toEqual({ filters: ['section'], sorts: [] });
+    // The sort in use stays listed when the blocks change around it.
+    const sortedByDate = {
+      ...defaultState(LINKEDIN_BROWSE_CONFIG),
+      filters: { section: 'Languages' },
+      sortBy: 'date',
+    };
+    expect(
+      availableSorts(LINKEDIN_BROWSE_CONFIG, list, sortedByDate, ctx).map(({ key }) => key),
+    ).toEqual(['order', 'date', 'title']);
   });
 
   it('drops the choices that do not apply to the new section and keeps the others', () => {

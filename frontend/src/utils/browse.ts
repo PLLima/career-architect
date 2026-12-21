@@ -132,12 +132,13 @@ export function availableFilters<T, C>(
       count: pool.filter((item) => def.matches(item, option.value, ctx)).length,
     }));
     const options = counted.filter(({ count }) => count > 0).map(({ option }) => option);
-    const narrows = options.length >= 2 && counted.some(({ count }) => count > 0 && count < pool.length);
+    const narrows =
+      options.length >= 2 && counted.some(({ count }) => count > 0 && count < pool.length);
     return narrows || state.filters[def.key] ? [{ def, options }] : [];
   });
 }
 
-/** Sort orders worth showing: the list's own first one, and those the items differ in. */
+/** Sort orders worth showing: the list's own first one, the one in use, and those the items differ in. */
 export function availableSorts<T, C>(
   config: BrowseConfig<T, C>,
   items: T[],
@@ -149,7 +150,9 @@ export function availableSorts<T, C>(
     ? []
     : config.sorts.filter(
         (sort, index) =>
-          index === 0 || new Set(scoped.map((item) => sort.value(item, ctx))).size >= 2,
+          index === 0 ||
+          sort.key === state.sortBy ||
+          new Set(scoped.map((item) => sort.value(item, ctx))).size >= 2,
       );
 }
 
@@ -168,7 +171,7 @@ export function fitToScope<T, C>(
       return applies ? [[def.key, value]] : [];
     }),
   );
-  const sortStays = availableSorts(config, items, state, ctx).some(
+  const sortStays = availableSorts(config, items, { ...state, sortBy: '' }, ctx).some(
     (sort) => sort.key === state.sortBy,
   );
   return { ...(sortStays ? state : defaultState(config)), filters };

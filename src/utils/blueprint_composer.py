@@ -59,6 +59,11 @@ def _plain(latex_text: str) -> str:
     return _LATEX_ESCAPE_RE.sub(r"\1", latex_text).replace("~", "\u00a0")
 
 
+def _label(text: str, language: str) -> str:
+    """A bold label with its colon, which French sets apart with a non-breaking space."""
+    return f"**{_plain(text + get_locale_bundle(language).colon)}**"
+
+
 def _localized_date(text: str, language: str) -> str:
     plain = _plain(text)
     return _PORTUGUESE_DATE_RE.sub(r"\1 de \2", plain) if language == "pt-br" else plain
@@ -107,7 +112,6 @@ def _entry_block(
         if section == "education"
         else format_entry_timeline(entry.get("timeline"), language)
     )
-    colon = "\u00a0:" if language == "fr" else ":"
     details = zip(
         _DETAIL_LABELS.get(language, _DETAIL_LABELS["en"]),
         (
@@ -128,7 +132,7 @@ def _entry_block(
     return "\n".join(
         [
             f"### {_titled(name, entry.get(url_key))}{tag}{_why(written, ref)}",
-            " | ".join(f"**{label}{colon}** {value}" for label, value in details if value),
+            " | ".join(f"{_label(label, language)} {value}" for label, value in details if value),
             *(f"- {bullet}" for bullet in dict.fromkeys(bullets) if bullet),
         ]
     )
@@ -152,8 +156,7 @@ def _achievement_line(
 def _interest_line(entry: dict[str, Any], language: str) -> str:
     title = extract_localized_str(entry.get("title"), language)
     description = extract_localized_str(entry.get("description"), language)
-    colon = "\u00a0:" if language == "fr" else ":"
-    return f"- **{title}{colon}** {description}" if description else f"- **{title}**"
+    return f"- {_label(title, language)} {description}" if description else f"- **{title}**"
 
 
 def _skill_lines(
@@ -167,7 +170,6 @@ def _skill_lines(
             if isinstance(skill, dict) and str(skill.get("_id")) in lead.skill_ids
         ]
     bundle = get_locale_bundle(language)
-    colon = _plain(bundle.colon)
     groups = [
         (bundle.skill_labels.get(category, category), ", ".join(names))
         for category, names in collect_grouped_skills(
@@ -177,7 +179,7 @@ def _skill_lines(
     spoken = format_spoken_languages(sanitized.get("languages"), language)
     if spoken:
         groups.append((bundle.sections["spoken_languages"], _plain(spoken)))
-    return [f"- **{_plain(label)}{colon}** {names}" for label, names in groups]
+    return [f"- {_label(label, language)} {names}" for label, names in groups]
 
 
 def _section_refs(section: str, lead: LeadBlueprint, offered: Iterable[str]) -> list[str]:
@@ -185,6 +187,21 @@ def _section_refs(section: str, lead: LeadBlueprint, offered: Iterable[str]) -> 
     if section == "interests" and section not in lead.sections_offered:
         return list(offered)[:_MAX_DEFAULT_INTERESTS]
     return [ref for ref in lead.refs if ref in offered]
+
+
+def _entry_blocks(
+    section: str,
+    chosen: dict[str, dict[str, Any]],
+    written: WrittenParts,
+    language: str,
+) -> list[str]:
+    if section == "achievements":
+        return [_achievement_line(ref, entry, written, language) for ref, entry in chosen.items()]
+    if section == "interests":
+        return [_interest_line(entry, language) for entry in chosen.values()]
+    return [
+        f"{_entry_block(section, ref, entry, written, language)}\n" for ref, entry in chosen.items()
+    ]
 
 
 def compose_blueprint(
@@ -208,16 +225,8 @@ def compose_blueprint(
             blocks = _skill_lines(lead, sanitized, norm_lang, include_soft_skills=is_master)
         else:
             offered = entries_by_ref(candidate, section)
-            refs = _section_refs(section, lead, offered)
-            if section == "achievements":
-                blocks = [_achievement_line(ref, offered[ref], written, norm_lang) for ref in refs]
-            elif section == "interests":
-                blocks = [_interest_line(offered[ref], norm_lang) for ref in refs]
-            else:
-                blocks = [
-                    f"{_entry_block(section, ref, offered[ref], written, norm_lang)}\n"
-                    for ref in refs
-                ]
+            chosen = {ref: offered[ref] for ref in _section_refs(section, lead, offered)}
+            blocks = _entry_blocks(section, chosen, written, norm_lang)
         if blocks:
             sections.append(f"## {titles[section]}\n\n" + "\n".join(blocks).strip())
     return "\n\n".join(sections)

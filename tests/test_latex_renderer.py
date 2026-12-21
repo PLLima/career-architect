@@ -48,6 +48,8 @@ class TestLatexRendererHelpers(unittest.TestCase):
 
         french = markdown_to_latex_inline("Score : 100% ; exact.", language="fr")
         self.assertIn("Score~: 100\\%~; exact.", french)
+        units = markdown_to_latex_inline("Preuve à **100 %** pour 20 €.", language="fr")
+        self.assertEqual(units, "Preuve à \\textbf{100~\\%} pour 20~€.")
         self.assertEqual(markdown_to_latex_inline("", language="en"), "")
 
     def test_date_formatters_handle_locales_and_edge_cases(self) -> None:

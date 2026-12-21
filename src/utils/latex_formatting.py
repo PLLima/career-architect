@@ -26,6 +26,7 @@ _MD_BOLD_OR_ITALIC_RE = re.compile(
     r"(\*\*[^*\n]+?\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*)"
 )
 _FR_COLON_SPACE_RE = re.compile(r"(?<!~)\s*([:;])(?=\s|$)")
+_FR_UNIT_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\\%|€)")
 _SKILL_SUBCATEGORY_ORDER: tuple[str, ...] = (
     "Languages",
     "Frameworks & Libraries",
@@ -197,6 +198,7 @@ def escape_plain_segment(segment: str, *, language: str) -> str:
     escaped = escape_latex_text(cleaned)
     if normalize_language_code(language) == "fr":
         escaped = _FR_COLON_SPACE_RE.sub(r"~\1", escaped)
+        escaped = _FR_UNIT_SPACE_RE.sub("~", escaped)
     return escaped
 
 

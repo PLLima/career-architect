@@ -18,6 +18,7 @@ from typing import Any
 from src.agents.base import strip_thinking_blocks
 from src.config import Config
 from src.utils.cloudinary_client import optimize_cached_profile_photo_file
+from src.utils.count_of import count_of
 
 logger = logging.getLogger(__name__)
 
@@ -473,7 +474,7 @@ def render_pdf_page_png(
     page_count = get_pdf_page_count(pdf_path)
     if page_count is not None and page_number > page_count:
         raise IndexError(
-            f"Requested page {page_number}, but PDF has {page_count} page(s)."
+            f"Requested page {page_number}, but the PDF has {count_of(page_count, 'page')}."
         )
 
     clamped_dpi = max(72, min(300, int(dpi)))

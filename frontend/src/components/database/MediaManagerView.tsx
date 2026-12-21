@@ -4,6 +4,7 @@ import type { StudioApiClient } from '../../api/client';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
 import { useBrowse } from '../../hooks/useBrowse';
 import { useLocalSave } from '../../hooks/useLocalSave';
+import { countOf } from '../../utils/countOf';
 import { formatByteSize } from '../../utils/byteSize';
 import { errorMessage } from '../../utils/errorMessage';
 import { saveMediaFiles } from '../../utils/localExport';
@@ -29,7 +30,7 @@ function readFileAsBase64(file: File): Promise<string> {
       const commaIdx = result.indexOf(',');
       resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
     };
-    reader.onerror = () => reject(new Error('Failed to read selected file.'));
+    reader.onerror = () => reject(new Error('The selected file could not be read.'));
     reader.readAsDataURL(file);
   });
 }
@@ -97,7 +98,7 @@ export function MediaManagerView({
       setAssets(resp.assets);
       setCacheVersion((v) => v + 1);
       setNotice(
-        `Saved photo without camera/location data (${formatByteSize(resp.default_bytes)} high-res & ${formatByteSize(resp.light_bytes)} light)${resp.uploaded_to_cloudinary ? ' and synced it to the cloud.' : ' on this computer.'}`,
+        `Saved the photo without its camera and location data (${formatByteSize(resp.default_bytes)} high-res & ${formatByteSize(resp.light_bytes)} light)${resp.uploaded_to_cloudinary ? ' and synced it to the cloud.' : ' on this computer.'}`,
       );
       onProfilePhotoUpdated?.();
     } catch (err) {
@@ -123,7 +124,7 @@ export function MediaManagerView({
       setAssets(resp.assets);
       setCacheVersion((v) => v + 1);
       setNotice(
-        `Saved signature (${formatByteSize(resp.bytes_written)})${resp.uploaded_to_cloudinary ? ' and synced it to the cloud.' : ' on this computer.'}`,
+        `Saved the signature (${formatByteSize(resp.bytes_written)})${resp.uploaded_to_cloudinary ? ' and synced it to the cloud.' : ' on this computer.'}`,
       );
     } catch (err) {
       setError(errorMessage(err, 'Signature upload failed.'));
@@ -143,7 +144,7 @@ export function MediaManagerView({
       setNotice(
         resp.synced_files.length === 0
           ? 'Nothing to download from the cloud.'
-          : `Downloaded ${resp.synced_files.length} media file${resp.synced_files.length === 1 ? '' : 's'} from the cloud.`,
+          : `Downloaded ${countOf(resp.synced_files.length, 'media file')} from the cloud.`,
       );
     } catch (err) {
       setError(

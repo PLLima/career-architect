@@ -93,7 +93,7 @@ export const PROFILE_SECTIONS: SectionConfig[] = [
     key: 'interests',
     label: 'Interests',
     singular: 'Interest',
-    description: 'Personal interests included on Master and Continental CVs.',
+    description: 'Personal interests included in Master and Continental CVs.',
   },
 ];
 

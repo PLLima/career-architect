@@ -213,7 +213,7 @@ describe('ProfileCoreEditor', () => {
     await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
     const field = screen.getByLabelText('Projects Shown on Website (max)');
     expect(field).toHaveValue(4);
-    expect(field).toHaveAccessibleDescription(/shown now. Showing one more project than this asks/);
+    expect(field).toHaveAccessibleDescription(/shown now. To show more projects than this, you choose which ones to hide/);
     fireEvent.change(field, { target: { value: '' } });
     expect(field).toHaveValue(null);
     fireEvent.change(field, { target: { value: '80' } });
@@ -235,7 +235,7 @@ describe('ProfileCoreEditor', () => {
     await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
     const select = screen.getByLabelText(/Page Cap Override/i);
     expect(select).toHaveAccessibleDescription(
-      /allows 2 pages from 8\+ years of full-time experience/,
+      /allows 2 pages with 8\+ years of full-time experience/,
     );
     expect(select).toHaveTextContent('Auto (by years of experience)');
     fireEvent.click(select);

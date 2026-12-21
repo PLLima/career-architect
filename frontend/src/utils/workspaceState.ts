@@ -190,25 +190,25 @@ export function getCategoryEmptyCopy(category: WorkspaceCategory): {
       return {
         title: 'Ready to draft a tailored application',
         description:
-          'Fill in the job title, company, country, and job description on the left to draft Stage 1 blueprints or run the full pipeline.',
+          'Fill in the job title, company, country, and job description, then generate your documents.',
       };
     case 'networking':
       return {
         title: 'Ready to build a Networking Handout',
         description:
-          'Enter the event or company details on the left to generate a concise 1-page in-person networking resume.',
+          'Enter the event or company details to generate a concise one-page resume to hand out in person.',
       };
     case 'generalist':
       return {
         title: 'No Generalist Online Resumes generated yet',
         description:
-          'Select your target languages on the left and click Generate Generalist Resumes to build privacy-safe public resumes for pllima.com.',
+          'Select your target languages and click Generate Generalist Resumes to build privacy-safe public resumes for pllima.com.',
       };
     case 'master':
       return {
         title: 'No Master Reference CVs generated yet',
         description:
-          'Select your target languages on the left and click Generate Master CVs to compile your complete multi-page archival reference CVs.',
+          'Select your target languages and click Generate Master CVs to compile your complete reference CVs.',
       };
   }
 }

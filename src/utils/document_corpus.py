@@ -21,6 +21,7 @@ from src.utils.company_research import (
     detect_text_language,
     normalize_explicit_language,
 )
+from src.utils.count_of import count_of
 
 _ANGLO_MARKET_COUNTRIES: frozenset[str] = frozenset(
     {
@@ -329,7 +330,7 @@ def calibrate_resolution_with_corpus(
         )
         calibrated_rationale = (
             f"Calibrated to {std_label} from {tally.top_std_count}/"
-            f"{tally.total_std_votes} past approved resume(s) for "
+            f"{count_of(tally.total_std_votes, 'past approved resume')} for "
             f"'{query.company.strip()}'. {resolution.rationale}"
         ).strip()
 
@@ -338,7 +339,7 @@ def calibrate_resolution_with_corpus(
         if match_scope == "company"
         else f"similar {query.country.strip()} roles"
     )
-    parts = [f"{len(matched_docs)} past doc(s) for {scope_label}"]
+    parts = [f"{count_of(len(matched_docs), 'past document')} for {scope_label}"]
     if tally.top_lang is not None:
         parts.append(f"lang={tally.top_lang.upper()}")
     if tally.top_std is not None:

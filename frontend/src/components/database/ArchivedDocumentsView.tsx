@@ -341,7 +341,7 @@ export function ArchivedDocumentsView({
               { value: 'date', label: 'Date' },
               { value: 'language', label: 'Language' },
               ...(isResumeTab ? [{ value: 'type' as const, label: 'Type' }] : []),
-              { value: 'company', label: 'Enterprise' },
+              { value: 'company', label: 'Company' },
               { value: 'country', label: 'Country' },
             ]}
           />

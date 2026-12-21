@@ -96,7 +96,7 @@ export function projectMedia(
 export function volunteeringMedia(entry: VolunteeringItem): MediaIdea[] {
   return [
     ...link('Link the organization’s website', entry.organizationUrl),
-    { text: 'A photo of the activity, with the agreement of the people in it' },
+    { text: 'A photo of the activity, with the consent of the people in it' },
     { text: 'Material you prepared, or a certificate of participation' },
   ];
 }

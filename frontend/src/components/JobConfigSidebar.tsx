@@ -58,12 +58,12 @@ const BASELINE_STRATEGIES: {
   {
     value: 'generalist_online_resume',
     label: 'Generalist Online Resume',
-    hint: 'Strict 1-page • privacy-hardened • singleton • auto-deploys pllima.com',
+    hint: 'Always 1 page • no phone number • one per language • updates pllima.com',
   },
   {
     value: 'master_cv',
     label: 'Master Reference CV',
-    hint: 'Multi-page archival record • all entries & skills • singleton',
+    hint: 'Several pages • all entries and skills • one per language',
   },
 ];
 
@@ -647,7 +647,7 @@ export function JobConfigSidebar({
               >
                 {fieldsFromScreenshots
                   ? `${missingFields.join(', ')} will be read from the attached screenshots when you generate, if they show it.`
-                  : `Fill required fields: ${missingFields.join(', ')}.`}
+                  : `Fill in the required fields: ${missingFields.join(', ')}.`}
               </p>
             )}
             {(attaching || isProcessingAttachments) && (

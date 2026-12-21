@@ -119,7 +119,7 @@ export function SectionItemModal({
         testId="section-item-modal"
         widthClass="max-w-3xl"
         title={titleText}
-        description="Switch languages to edit the English, French and Portuguese text side by side."
+        description="Switch languages to edit the English, French and Portuguese text."
         headerExtra={
           <LocaleToggleGroup
             value={activeLocale}
@@ -190,7 +190,7 @@ export function SectionItemModal({
           onConfirm={onClose}
           onCancel={() => setConfirmDiscard(false)}
         >
-          What you changed in this entry has not been saved.
+          Your changes to this entry have not been saved.
         </ConfirmDialog>
       )}
     </>

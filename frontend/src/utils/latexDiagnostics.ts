@@ -1,6 +1,7 @@
 import type { Diagnostic } from '@codemirror/lint';
 import type { Text } from '@codemirror/state';
 import type { CompileResponse, LatexDiagnostic } from '../api/types';
+import { countOf } from './countOf';
 
 /**
  * Map parsed pdflatex line diagnostics into CodeMirror lint annotations clamped
@@ -53,7 +54,7 @@ export function buildDefaultFixFeedback(
 
   if (compileResult.page_overflow && compileResult.page_count !== null) {
     const maxPages = compileResult.max_pages ?? 1;
-    const limitNoun = maxPages === 1 ? '1 page' : `${maxPages} pages`;
+    const limitNoun = countOf(maxPages, 'page');
     parts.push(
       `Document compiled to ${compileResult.page_count} pages on a strict ${maxPages}-page strategy. ` +
         `Tighten vertical spacing or trim bullet phrasing so it fits cleanly within ${limitNoun} without losing key facts.`,

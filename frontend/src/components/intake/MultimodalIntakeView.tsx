@@ -459,7 +459,7 @@ export function MultimodalIntakeView({
                 id="intake-target-sections-label"
                 className="mr-1 text-[11px] font-medium text-text-muted"
               >
-                Target section(s):
+                Target sections:
               </span>
               <button
                 type="button"

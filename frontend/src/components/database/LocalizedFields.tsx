@@ -63,7 +63,7 @@ export function LocaleToggleGroup({
   );
 }
 
-const FORMATTING_HINT_TITLE = 'Type *bold* or **italic**, or highlight text to format';
+const FORMATTING_HINT_TITLE = 'Type *bold* or **italic**, or highlight text to format it';
 
 /** Reminder of the rich-text notation, with the full explanation as a tooltip. */
 function FormattingHint() {

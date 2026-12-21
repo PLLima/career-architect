@@ -36,7 +36,7 @@ _DATA_URL_PREFIX_RE = re.compile(r"^data:image/[a-zA-Z0-9.+-]+;base64,", re.IGNO
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 
 _EXTRACTION_PROMPT = """You are reading one or more screenshots or images relevant to a job application.
-The image(s) may contain a job posting, a recruiter message or email, a company product/about/engineering
+The images may contain a job posting, a recruiter message or email, a company product/about/engineering
 page, a career fair flyer, team tech-stack notes, or a mix of these.
 
 Faithfully transcribe ALL useful application information in its original language (role responsibilities,

@@ -1,4 +1,5 @@
 import { RotateCcw } from 'lucide-react';
+import { countOf } from '../../utils/countOf';
 import type { ArchiveFilterState } from './archivedDocumentsFilter';
 import { SelectMenu } from '../ui/SelectMenu';
 
@@ -79,14 +80,14 @@ export function ArchiveFilterBar({
             htmlFor="archive-filter-company"
             className="block text-[11px] font-medium text-text-muted"
           >
-            Enterprise
+            Company
           </label>
           <SelectMenu
             id="archive-filter-company"
             value={filters.company}
             onChange={(company) => onUpdate({ company })}
             options={[
-              { value: '', label: 'All enterprises' },
+              { value: '', label: 'All companies' },
               ...companyOptions.map((company) => ({ value: company, label: company })),
             ]}
           />
@@ -145,8 +146,7 @@ export function ArchiveFilterBar({
 
       <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-text-muted">
         <span className="cursor-text select-text">
-          Showing {visibleCount} of {totalCount}{' '}
-          {isResumeTab ? 'resume(s)' : 'cover letter(s)'}
+          Showing {visibleCount} of {countOf(totalCount, isResumeTab ? 'resume' : 'cover letter')}
         </span>
         {filtersActive && (
           <button

@@ -67,8 +67,8 @@ export function LinkedInPostPanel(props: LinkedInPostPanelProps) {
         </h3>
         <p className="mt-0.5 cursor-text select-text text-[11px] text-text-muted">
           Posting with others? Invite them as collaborators: the text says “we” so that it reads
-          well on every timeline. Tag people and organizations after pasting, because tags are not
-          part of a copy.
+          well on every timeline. Tag people and organizations after pasting, because copying does
+          not keep tags.
         </p>
       </div>
       {source ? (
@@ -215,7 +215,7 @@ function PostEditor({
         )}
         {edited && (
           <span className="text-[11px] text-text-muted">
-            Discard your edits to change the languages, the links or to write again.
+            Discard your edits to change the languages or the links, or to write again.
           </span>
         )}
       </div>

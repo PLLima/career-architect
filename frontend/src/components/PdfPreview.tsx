@@ -7,6 +7,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { countOf } from '../utils/countOf';
 import {
   buildPopplerPageUrl,
   extractSafePdfLinks,
@@ -118,7 +119,7 @@ export function PdfPreview({
       try {
         const response = await fetch(pdfUrl, { signal: abortController.signal });
         if (!response.ok) {
-          throw new Error(`Unable to fetch PDF preview (HTTP ${response.status}).`);
+          throw new Error(`Unable to fetch the PDF preview (HTTP ${response.status}).`);
         }
         const bytes = await response.arrayBuffer();
         if (cancelled) {
@@ -269,7 +270,7 @@ export function PdfPreview({
       } catch (err) {
         if (!cancelled && (err as Error).name !== 'AbortError') {
           setRenderError(
-            errorMessage(err, 'PDF preview failed to render.'),
+            errorMessage(err, 'The PDF preview could not be rendered.'),
           );
         }
       } finally {
@@ -311,7 +312,7 @@ export function PdfPreview({
               }`}
             >
               {pageOverflow && <AlertTriangle className="h-3 w-3" />}
-              {effectivePages} {effectivePages === 1 ? 'page' : 'pages'}
+              {countOf(effectivePages, 'page')}
               {resolvedMaxPages !== null && !pageOverflow
                 ? ` / ${resolvedMaxPages} max`
                 : ''}

@@ -155,7 +155,7 @@ export function StrategyBanner({
               ? isActive
                 ? `Viewing ${item.label}`
                 : isRunning
-                  ? `Inspect ${item.label} (read-only while batch runs)`
+                  ? `Inspect ${item.label} (read-only while the batch runs)`
                   : `Inspect ${item.label}`
               : 'Still processing...';
             const pillAriaLabel = completed

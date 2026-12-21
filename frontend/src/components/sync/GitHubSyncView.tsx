@@ -24,7 +24,7 @@ interface GitHubSyncViewProps {
 }
 
 const TOKEN_HINT =
-  'Your account is not connected for publishing (the README explains how). You can still copy every text.';
+  'Your account is not connected for publishing (the README explains how). You can still copy everything.';
 
 /**
  * Exports the Career Database to GitHub: a profile README generated from it

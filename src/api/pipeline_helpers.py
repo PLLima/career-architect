@@ -40,6 +40,7 @@ from src.utils.company_research import (
     format_strategy_context_block,
     normalize_explicit_language,
 )
+from src.utils.count_of import count_of
 from src.utils.data_sanitizer import (
     compact_professional_data_for_llm,
     sanitize_professional_data,
@@ -612,13 +613,13 @@ def _format_auto_repair_status(
 
     if has_compile_err and has_overflow:
         return (
-            f"Detected {err_count or 1} compile error(s) and page overflow "
+            f"Detected {count_of(err_count or 1, 'compile error')} and page overflow "
             f"({pages}/{max_p} pages) in {doc_label} ({lang_tag}) — "
             f"auto-repairing (attempt {attempt}/{max_attempts})..."
         )
     if has_compile_err:
         return (
-            f"Detected {err_count or 1} LaTeX compile error(s) in "
+            f"Detected {count_of(err_count or 1, 'LaTeX compile error')} in "
             f"{doc_label} ({lang_tag}) — auto-repairing "
             f"(attempt {attempt}/{max_attempts})..."
         )

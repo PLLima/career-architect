@@ -267,8 +267,8 @@ export function BlueprintViewer({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-elevated/40 px-3 py-1.5">
         <span className="cursor-text select-text text-[11px] font-medium text-text-muted">
           {showRaw
-            ? 'Raw Markdown Blueprint (editable)'
-            : 'Rendered Markdown Blueprint • Hover ? Why badges to inspect model decisions'}
+            ? 'Blueprint as Markdown (editable)'
+            : 'Formatted blueprint • Hover over a “? Why” badge to see why the model chose an entry'}
         </span>
 
         {!readOnly && (

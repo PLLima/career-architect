@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { CompileResponse } from '../api/types';
+import { countOf } from '../utils/countOf';
 
 interface DiagnosticsDrawerProps {
   compileResult: CompileResponse | null;
@@ -66,7 +67,7 @@ export function DiagnosticsDrawer({
                 : 'bg-surface-elevated text-text-muted'
             }`}
           >
-            {errorCount} error{errorCount === 1 ? '' : 's'}
+            {countOf(errorCount, 'error')}
             {hasOverflow ? ` • ${maxPages}-page overflow` : ''}
           </span>
 
@@ -75,8 +76,7 @@ export function DiagnosticsDrawer({
               data-testid="auto-repaired-badge"
               className="cursor-text select-text rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-success"
             >
-              Auto-repaired ({autoRepairAttempts}{' '}
-              {autoRepairAttempts === 1 ? 'pass' : 'passes'})
+              Auto-repaired ({countOf(autoRepairAttempts, 'pass', 'passes')})
             </span>
           )}
 
@@ -124,8 +124,8 @@ export function DiagnosticsDrawer({
               errorCount === 0 && !hasOverflow ? (
                 <p className="cursor-text select-text p-1 text-xs text-text-muted">
                   No compilation diagnostics. Compile errors and page overflows are
-                  repaired automatically during generation; use the box on the right
-                  for custom edits or spacing tweaks.
+                  repaired automatically during generation; describe any other change you
+                  want in the instructions box.
                 </p>
               ) : (
                 <ul className="space-y-1">

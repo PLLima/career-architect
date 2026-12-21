@@ -226,7 +226,7 @@ class TestDocumentCorpusAdvisor(unittest.TestCase):
         self.assertEqual(calibrated.cultural_standard, "continental")
         self.assertIn("Calibrated (standard->continental)", calibrated.corpus_precedent)
         self.assertIn("std=continental", calibrated.corpus_precedent)
-        self.assertIn("2/2 past approved resume(s)", calibrated.rationale)
+        self.assertIn("2/2 past approved resumes", calibrated.rationale)
 
         # In an explicit Anglo-Saxon market (UK/US), corporate consensus from France
         # must NOT override the strict Anglo-Saxon market rule.

@@ -172,14 +172,14 @@ describe('ArchivedDocumentsView', () => {
     ).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/^none$/i)).not.toBeInTheDocument();
 
-    // Filter resumes by Language, Type, Enterprise, Country, and Date interval
+    // Filter resumes by Language, Type, Company, Country, and Date interval
     chooseOption(screen.getByLabelText('Language'), 'EN');
     expect(screen.getByText(/Showing 2 of 4 resume/i)).toBeInTheDocument();
 
     chooseOption(screen.getByLabelText('Type'), 'Targeted ATS Resume');
     expect(screen.getByText(/Showing 1 of 4 resume/i)).toBeInTheDocument();
 
-    chooseOption(screen.getByLabelText('Enterprise'), 'JPMorganChase');
+    chooseOption(screen.getByLabelText('Company'), 'JPMorganChase');
     chooseOption(screen.getByLabelText('Country'), 'France');
     fireEvent.change(screen.getByLabelText('From Date'), {
       target: { value: '2026-12-14' },

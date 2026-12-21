@@ -727,7 +727,7 @@ describe('Studio UI Components', () => {
     const generate = screen.getByRole('button', { name: 'Generate Resume' });
     expect(generate).toBeDisabled();
     expect(screen.getByTestId('missing-fields-hint')).toHaveTextContent(
-      'Fill required fields: Job Description & Context.',
+      'Fill in the required fields: Job Description & Context.',
     );
     // Ctrl+Enter does nothing while Generate is unavailable.
     fireEvent.keyDown(screen.getByLabelText(/Job Description & Context/i), {

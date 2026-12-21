@@ -844,7 +844,7 @@ describe('MultimodalIntakeView', () => {
     fireEvent.click(screen.getByRole('button', { name: /Open Career Database/i }));
     expect(onOpenDatabase).toHaveBeenCalledWith();
 
-    const targets = screen.getByRole('group', { name: 'Target section(s):' });
+    const targets = screen.getByRole('group', { name: 'Target sections:' });
     const autoDetect = within(targets).getByRole('button', { name: 'Auto-detect' });
     expect(autoDetect).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(targets).getByRole('button', { name: 'Achievements' }));
@@ -1105,7 +1105,7 @@ describe('MultimodalIntakeView', () => {
     });
 
     // Targets are sent in the section order, whatever order they were picked in.
-    const targets = screen.getByRole('group', { name: 'Target section(s):' });
+    const targets = screen.getByRole('group', { name: 'Target sections:' });
     fireEvent.click(within(targets).getByRole('button', { name: 'Achievements' }));
     fireEvent.click(within(targets).getByRole('button', { name: 'Interests' }));
     fireEvent.click(within(targets).getByRole('button', { name: 'Interests' }));
@@ -1505,7 +1505,7 @@ describe('MultimodalIntakeView', () => {
       updateProfileCore,
     });
 
-    const targets = screen.getByRole('group', { name: 'Target section(s):' });
+    const targets = screen.getByRole('group', { name: 'Target sections:' });
     fireEvent.click(within(targets).getByRole('button', { name: 'Tagline & About' }));
     fireEvent.change(screen.getByLabelText(/Career Update Notes/i), {
       target: { value: 'Make my tagline about quant work.' },

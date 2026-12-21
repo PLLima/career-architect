@@ -96,7 +96,7 @@ describe('MediaManagerView', () => {
     });
     fireEvent.change(photoInput, { target: { files: [photoFile] } });
 
-    await screen.findByText(/Saved photo without camera\/location data/i);
+    await screen.findByText(/Saved the photo without its camera and location data/);
     expect(photoSpy).toHaveBeenCalledTimes(1);
     expect(onPhotoUpdated).toHaveBeenCalledTimes(1);
 
@@ -107,7 +107,7 @@ describe('MediaManagerView', () => {
     });
     fireEvent.change(sigInput, { target: { files: [sigFile] } });
 
-    await screen.findByText(/Saved signature/i);
+    await screen.findByText(/Saved the signature/i);
     expect(sigSpy).toHaveBeenCalledTimes(1);
 
     // Sync from the cloud

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { IntakeDraft } from '../../api/profileTypes';
 import { getSectionLabel, summarizeSectionItem } from '../database/sectionMeta';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { countOf } from '../../utils/countOf';
 
 interface KeyedDraft {
   key: number;
@@ -23,7 +24,7 @@ function draftLabel(draft: IntakeDraft): string {
     : draft.item_label || summarizeSectionItem(draft.section, draft.item).title;
 }
 
-const plural = (count: number) => `${count} ${count === 1 ? 'entry' : 'entries'}`;
+const plural = (count: number) => countOf(count, 'entry', 'entries');
 
 /**
  * Saves every reviewed draft of a request in one go. Deletions are listed for

@@ -1,5 +1,6 @@
 import { Globe2 } from 'lucide-react';
 import { useState } from 'react';
+import { countOf } from '../../utils/countOf';
 import type { WebsiteSlotConflict } from '../../utils/websiteSlots';
 import { pickLocalized } from './sectionMeta';
 import { primaryButtonClass, quietButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
@@ -47,7 +48,7 @@ export function WebsiteSlotDialog({
     <DialogFrame
       testId="website-slot-dialog"
       icon={Globe2}
-      title={`The website shows up to ${limit} ${limit === 1 ? 'project' : 'projects'}`}
+      title={`The website shows up to ${countOf(limit, 'project')}`}
       description={
         <>
           To show “{name}” on the website, choose{' '}

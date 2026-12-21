@@ -118,8 +118,8 @@ export function WorkspaceContent({
                       className="inline-flex shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       {workflowMode === 'baseline'
-                        ? `Generate All LaTeX (${readyBlueprintSlots.length})`
-                        : 'Generate Both LaTeX'}
+                        ? `Generate LaTeX for All (${readyBlueprintSlots.length})`
+                        : 'Generate LaTeX for Both'}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </>

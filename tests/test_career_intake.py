@@ -455,7 +455,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
         self.assertEqual(achievement.star_gaps, ["How many teams competed?"])
         self.assertEqual(achievement.suggested_new_skills, [])
         self.assertEqual(
-            achievement.rationale, "Drafted achievements entry from supplied career notes."
+            achievement.rationale, "Drafted from your career notes."
         )
         self.assertEqual(project.section, "projects")
         self.assertEqual(project.matched_skill_ids, [py_id])

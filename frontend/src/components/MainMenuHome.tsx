@@ -159,7 +159,7 @@ export function MainMenuHome({
         <section aria-label="Database collections snapshot" className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Registered Career Records
+              Career Records
             </h3>
             <button
               type="button"
@@ -204,7 +204,7 @@ export function MainMenuHome({
         <footer className="flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-panel/60 px-4 py-3 text-xs text-text-muted">
           <Sparkles className="h-4 w-4 shrink-0 text-accent" />
           <span className="cursor-text select-text">
-            Phase 2 workspace active: switching between Main Menu, Document Studio, and Career Database keeps your in-progress Studio drafts, LaTeX edits, and PDF previews preserved in memory.
+            Your drafts, LaTeX edits and PDF previews stay as you left them while you move between views, until you close the app.
           </span>
         </footer>
       </div>

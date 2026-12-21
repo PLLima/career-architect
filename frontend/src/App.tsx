@@ -1,5 +1,6 @@
 import { FileText, Loader2, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { countOf } from './utils/countOf';
 import type { AppView } from './appViews';
 import { StudioApiClient, studioApi } from './api/client';
 import type {
@@ -681,7 +682,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       setErrorBanner(null);
       setStatusMessage(
         activeTier === 'free'
-          ? 'Retrying attachment extraction with Gemini Free Tier...'
+          ? 'Retrying attachment extraction with the Gemini Free Tier...'
           : 'Reading attachments...',
       );
       try {
@@ -873,7 +874,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setStrategyResolution(null);
     setStatusMessage(
       activeTier === 'free'
-        ? 'Retrying full pipeline with Gemini Free Tier...'
+        ? 'Retrying full pipeline with the Gemini Free Tier...'
         : sourceForm.workflowMode === 'baseline'
           ? `Starting baseline pipeline (${sourceForm.baselineLanguages.map((l) => l.toUpperCase()).join(', ')})...`
           : 'Researching company profile and starting pipeline...',
@@ -903,7 +904,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
     const missing = getMissingRequiredFields(prepared);
     if (missing.length > 0) {
-      setErrorBanner(`Fill required fields: ${missing.join(', ')}.`);
+      setErrorBanner(`Fill in the required fields: ${missing.join(', ')}.`);
       return;
     }
     if (prepared.workflowMode === 'application') {
@@ -951,7 +952,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     updateDoc(targetSlot, (prev) => ({ ...prev, status: 'running' }));
     setStatusMessage(
       isFreeTier
-        ? `Running Stage 2 (Coder) for ${slotLabel} with Gemini Free Tier...`
+        ? `Running Stage 2 (Coder) for ${slotLabel} with the Gemini Free Tier...`
         : `Running Stage 2 (Coder) for ${slotLabel}...`,
     );
 
@@ -1144,8 +1145,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       applyCompileOutcome(targetSlot, res);
       setStatusMessage(
         res.success
-          ? `${getSlotDisplayLabel(targetSlot)} compiled (${res.page_count ?? '?'} page${res.page_count === 1 ? '' : 's'}).`
-          : `Compilation reported ${res.diagnostics.length} error(s).`,
+          ? `${getSlotDisplayLabel(targetSlot)} compiled (${res.page_count === null ? '? pages' : countOf(res.page_count, 'page')}).`
+          : `Compilation reported ${countOf(res.diagnostics.length, 'error')}.`,
       );
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
@@ -1224,7 +1225,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     });
     setStatusMessage(
       activeTier === 'free'
-        ? `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with Gemini Free Tier...`
+        ? `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with the Gemini Free Tier...`
         : `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with Coder...`,
     );
     try {
@@ -1296,7 +1297,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         focusSlot(slot);
         setStatusMessage(
           activeTier === 'free'
-            ? `Repairing ${getSlotDisplayLabel(slot)} LaTeX with Gemini Free Tier (${idx + 1}/${repairableSlots.length})...`
+            ? `Repairing ${getSlotDisplayLabel(slot)} LaTeX with the Gemini Free Tier (${idx + 1}/${repairableSlots.length})...`
             : `Repairing ${getSlotDisplayLabel(slot)} LaTeX with Coder (${idx + 1}/${repairableSlots.length})...`,
         );
         const compileResult = await repairSingleSlot(
@@ -1322,7 +1323,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       setStatusMessage(
         remainingIssues === 0
           ? `Repaired and recompiled ${labels}.`
-          : `Batch repair finished; ${remainingIssues} document${remainingIssues === 1 ? '' : 's'} still need attention.`,
+          : `Batch repair finished; ${countOf(remainingIssues, 'document')} still ${remainingIssues === 1 ? 'needs' : 'need'} attention.`,
       );
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
@@ -1507,7 +1508,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             : `Select folder to save ${items[0].label} PDF`,
       });
       if (!result) {
-        setStatusMessage('Local PDF export cancelled.');
+        setStatusMessage('Local PDF export canceled.');
         return;
       }
       setLocalExportSummary(result);

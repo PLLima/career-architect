@@ -40,7 +40,7 @@ const INPUT_CLASS =
 const AUTO_TWO_PAGE_MIN_YEARS = 8;
 const AUTO_PAGE_CAP_LABEL = 'Auto (by years of experience)';
 const AUTO_PAGE_CAP_HINT =
-  `Auto keeps Targeted Resumes to 1 page and allows 2 pages from ${AUTO_TWO_PAGE_MIN_YEARS}+ ` +
+  `Auto keeps Targeted Resumes to 1 page and allows 2 pages with ${AUTO_TWO_PAGE_MIN_YEARS}+ ` +
   "years of full-time experience (internships, tutoring and volunteering don't count).";
 
 const CORE_CARD_CLASS =
@@ -276,7 +276,7 @@ export function ProfileCoreEditor({
                 />
               </div>
               <ReadOnlyField
-                label="Default Lang"
+                label="Default Language"
                 value={(profile.metadata?.defaultLanguage ?? 'en').toUpperCase()}
               />
             </div>
@@ -488,7 +488,7 @@ export function ProfileCoreEditor({
                   htmlFor="core-default-lang"
                   className="block leading-5 text-xs font-medium text-text-secondary"
                 >
-                  Default Lang
+                  Default Language
                 </label>
                 <SelectMenu
                   id="core-default-lang"
@@ -563,8 +563,8 @@ export function ProfileCoreEditor({
                 id="core-website-max-projects-hint"
                 className="cursor-text select-text text-[11px] leading-4 text-text-muted"
               >
-                {shownProjectCount} shown now. Showing one more project than this asks which
-                shown project to hide.
+                {shownProjectCount} shown now. To show more projects than this, you choose which
+                ones to hide.
               </p>
             </div>
           </div>

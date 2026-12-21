@@ -358,7 +358,7 @@ def detect_clarification_questions(
     if needs_start_date:
         start_prompt = (
             "The posting offers a flexible or open start date. "
-            "What preferred start date would you like to state?"
+            "Which start date would you like to state?"
             if has_flexible_start
             else (
                 "The posting does not state a concrete start date. "
@@ -380,11 +380,11 @@ def detect_clarification_questions(
     if needs_duration:
         duration_prompt = (
             "The posting offers a flexible duration or selectable range. "
-            "What preferred duration are you targeting?"
+            "Which duration are you targeting?"
             if has_flexible_duration
             else (
                 "The posting does not specify an internship or contract length. "
-                "What duration are you targeting?"
+                "Which duration are you targeting?"
             )
         )
         questions.append(

@@ -505,7 +505,7 @@ def _create_draft(
         item=item,
         matched_skill_ids=matched_ids,
         suggested_new_skills=[],
-        rationale=rationale or f"Drafted {section} entry from supplied career notes.",
+        rationale=rationale or "Drafted from your career notes.",
         star_gaps=_star_gaps_for(section, answer),
     )
 
@@ -688,7 +688,7 @@ def _collect_multimodal_context(
 
     combined_context = "\n\n".join(context_blocks).strip()
     if not combined_context and vision_images:
-        combined_context = "Extract all career details shown in the attached image(s)."
+        combined_context = "Extract all career details shown in the attached images."
     return combined_context, vision_images, attachments_count
 
 

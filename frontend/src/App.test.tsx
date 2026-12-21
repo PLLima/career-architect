@@ -1000,7 +1000,7 @@ describe('App Studio Workspace', () => {
     expect(batchSummary.querySelector('.animate-spin')).toBeNull();
   });
 
-  it('converts all drafted Stage 1 blueprints to LaTeX in one batch via Generate Both / Generate All LaTeX', async () => {
+  it('converts all drafted Stage 1 blueprints to LaTeX in one batch', async () => {
     const user = userEvent.setup();
     const api = createMockApi();
     stubPdfFetch();
@@ -1080,7 +1080,7 @@ describe('App Studio Workspace', () => {
     await screen.findByText(/Stage 2 writer timed out/i);
 
     const generateBothBtn = await screen.findByRole('button', {
-      name: /Generate Both LaTeX/i,
+      name: /Generate LaTeX for Both/i,
     });
     // The failed run leaves focus on the last drafted slot (the cover letter).
     expect(
@@ -2445,7 +2445,7 @@ describe('App Studio Workspace', () => {
     );
     try {
       await user.click(screen.getByRole('button', { name: /^Export PDF$/i }));
-      await screen.findByText(/Local PDF export cancelled/i);
+      await screen.findByText(/Local PDF export canceled/i);
       await user.click(screen.getByRole('button', { name: /^Export PDF$/i }));
       await screen.findByText(/Disk full/i);
     } finally {
@@ -2650,9 +2650,9 @@ describe('App Studio Workspace', () => {
     );
     expect(await screen.findByText(/Stage 2 writer timed out/i)).toBeInTheDocument();
 
-    // Generate All LaTeX inherits sticky Gemini Free Tier automatically without snapping back to Paid
+    // Generate LaTeX for All inherits sticky Gemini Free Tier automatically without snapping back to Paid
     await user.click(
-      screen.getByRole('button', { name: /Generate All LaTeX \(2\)/i }),
+      screen.getByRole('button', { name: /Generate LaTeX for All \(2\)/i }),
     );
     const batchFixBtn = await screen.findByTestId('batch-fix-ai-toolbar-button');
     expect(streamLatexSpy).toHaveBeenCalledWith(

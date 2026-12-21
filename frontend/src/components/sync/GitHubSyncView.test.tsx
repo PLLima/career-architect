@@ -154,8 +154,8 @@ describe('GitHubSyncView', () => {
       expect(new URL(badge.getAttribute('src') ?? '').hostname).toBe('img.shields.io');
       expect(badge).toHaveAttribute('referrerpolicy', 'no-referrer');
     }
-    // The preview shows the README's own heading levels, as GitHub will (h1 greeting, h3 role).
-    expect(await accessibilityProblems(screen.getByRole('tabpanel'), ['heading-order'])).toEqual([]);
+    // Heading levels too: the README goes from its title to its sections without a gap.
+    expect(await accessibilityProblems(screen.getByRole('tabpanel'))).toEqual([]);
     fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }));

@@ -38,18 +38,12 @@ describe('buildProfileReadme', () => {
 
 <div align="center">
   <h1>Hi there, I'm Ada Lovelace 👋</h1>
-  <h3>Engineer · Acme</h3>
+  <p><strong>Engineer · Acme</strong></p>
   <p>Analytical engine programmer</p>
   <p>
-    <a href="https://ada.dev">
-      <img src="https://img.shields.io/badge/Portfolio-Website-2563eb?style=for-the-badge" alt="Portfolio" />
-    </a>
-    <a href="https://linkedin.com/in/ada">
-      <img src="https://img.shields.io/badge/LinkedIn-Profile-0a66c2?style=for-the-badge" alt="LinkedIn" />
-    </a>
-    <a href="mailto:ada@example.com">
-      <img src="https://img.shields.io/badge/Email-Contact_Me-ea4335?style=for-the-badge&amp;logo=gmail&amp;logoColor=white" alt="Email" />
-    </a>
+    <a href="https://ada.dev"><img src="https://img.shields.io/badge/Portfolio-Website-2563eb?style=for-the-badge" alt="Portfolio" /></a>
+    <a href="https://linkedin.com/in/ada"><img src="https://img.shields.io/badge/LinkedIn-Profile-0a66c2?style=for-the-badge" alt="LinkedIn" /></a>
+    <a href="mailto:ada@example.com"><img src="https://img.shields.io/badge/Email-Contact_Me-ea4335?style=for-the-badge&amp;logo=gmail&amp;logoColor=white" alt="Email" /></a>
   </p>
 </div>
 
@@ -101,7 +95,7 @@ ${README_MARKER_END}
       degree('b', 'Bachelor of Computing', 'London College', '2022-09'),
     ];
     const double = buildProfileReadme(withProfile({ education: degrees }), 'en', ALL);
-    expect(double).toContain('<h3>Computing &amp; Master of Engineering Double Degree Student</h3>');
+    expect(double).toContain('<p><strong>Computing &amp; Master of Engineering Double Degree Student</strong></p>');
     expect(double).toContain(
       '- 🎓 Pursuing a **Double Degree** between **Paris School** (UK) and **London College** (UK).',
     );
@@ -111,7 +105,7 @@ ${README_MARKER_END}
       'en',
       ALL,
     );
-    expect(separate).toContain('<h3>Bachelor of Computing &amp; Master of Engineering Student</h3>');
+    expect(separate).toContain('<p><strong>Bachelor of Computing &amp; Master of Engineering Student</strong></p>');
     expect(separate).toContain(
       '- 🎓 Currently studying: Bachelor of Computing, **London College** (UK); Master of Engineering, **Paris School**.',
     );
@@ -122,15 +116,15 @@ ${README_MARKER_END}
       education: degrees.map((item) => ({ ...item, briefDescription: {} })),
     });
     expect(buildProfileReadme(both, 'fr', ALL)).toContain(
-      '<h3>Double diplôme : Bachelor of Computing &amp; Master of Engineering</h3>',
+      '<p><strong>Double diplôme : Bachelor of Computing &amp; Master of Engineering</strong></p>',
     );
     expect(buildProfileReadme(both, 'fr', ALL)).toContain('En **double diplôme** entre **Paris School**');
-    expect(buildProfileReadme(both, 'pt-br', ALL)).toContain('<h3>Duplo diploma: ');
+    expect(buildProfileReadme(both, 'pt-br', ALL)).toContain('<p><strong>Duplo diploma: ');
     expect(buildProfileReadme(both, 'pt-br', ALL)).toContain('Cursando um **duplo diploma** entre');
 
     const single = withProfile({ education: [degrees[1]] });
-    expect(buildProfileReadme(single, 'fr', ALL)).toContain('<h3>Bachelor of Computing</h3>');
-    expect(buildProfileReadme(single, 'pt-br', ALL)).toContain('<h3>Bachelor of Computing</h3>');
+    expect(buildProfileReadme(single, 'fr', ALL)).toContain('<p><strong>Bachelor of Computing</strong></p>');
+    expect(buildProfileReadme(single, 'pt-br', ALL)).toContain('<p><strong>Bachelor of Computing</strong></p>');
   });
 
   it('localizes headings and leaves out empty or unselected parts', () => {

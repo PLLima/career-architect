@@ -203,7 +203,8 @@ function introLines(
       lines.push(`  <h1>${escapeHtml(t.greeting(profile.name))}</h1>`);
     }
     if (role) {
-      lines.push(`  <h3>${escapeHtml(role)}</h3>`);
+      // A subtitle, not a heading: a heading here would skip from level 1 to 3.
+      lines.push(`  <p><strong>${escapeHtml(role)}</strong></p>`);
     }
     if (tagline) {
       lines.push(`  <p>${escapeHtml(tagline)}</p>`);
@@ -231,11 +232,11 @@ function introLines(
     if (badges.length > 0) {
       lines.push(
         '  <p>',
-        ...badges.flatMap(({ href, src, alt }) => [
-          `    <a href="${escapeHtml(href)}">`,
-          `      <img src="${escapeHtml(src)}" alt="${alt}" />`,
-          '    </a>',
-        ]),
+        // On one line: a space inside the link would show as an underlined gap.
+        ...badges.map(
+          ({ href, src, alt }) =>
+            `    <a href="${escapeHtml(href)}"><img src="${escapeHtml(src)}" alt="${alt}" /></a>`,
+        ),
         '  </p>',
       );
     }

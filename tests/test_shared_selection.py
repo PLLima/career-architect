@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -289,9 +290,13 @@ class TestWriteBlueprint(unittest.TestCase):
             self.assertIn("SAME ENTRIES", context)
             self.assertIn(lead.text, context)
 
-    def test_a_single_language_is_written_as_before(self) -> None:
-        """No labels, no record and no extra rule when nothing is shared."""
-        self.assertEqual(write_blueprint(_job(self.reasoner, "en")), LEAD_ANSWER)
+    def test_a_single_language_also_says_what_it_chose(self) -> None:
+        """The record names the entries shown, which decide the skills; a letter needs none."""
+        self.assertEqual(write_blueprint(_job(self.reasoner, "en")), LEAD_TEXT)
+        context = self.reasoner.analyze_and_filter.call_args.kwargs["job_description"]
+        self.assertIn("SELECTION RECORD", context)
+        letter = replace(_job(self.reasoner, "en"), document_type="cover_letter")
+        self.assertEqual(write_blueprint(letter), LEAD_ANSWER)
         context = self.reasoner.analyze_and_filter.call_args.kwargs["job_description"]
         self.assertNotIn("SELECTION RECORD", context)
 

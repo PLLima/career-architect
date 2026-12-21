@@ -28,6 +28,7 @@ from src.utils.shared_selection import (
     WrittenParts,
     entries_by_ref,
 )
+from src.utils.shown_skills import keep_skills
 from src.utils.skill_sorter import normalize_language_code
 
 # Each section's link, role and place.
@@ -51,6 +52,8 @@ _MASTER_ORDER = (
 )
 _MAX_DEFAULT_INTERESTS = 3
 _LATEX_ESCAPE_RE = re.compile(r"\\([&%#_$])")
+# The title in any of the languages, accents aside ("Core Competencies" is one of its lines).
+_SKILLS_TITLE_RE = re.compile(r"skills|competences\b.*\bl[ai]ng|competencias\b.*\bidiom")
 _PORTUGUESE_DATE_RE = re.compile(r"\b([A-Z][a-z]{2}) (\d{4})\b")
 
 
@@ -160,15 +163,12 @@ def _interest_line(entry: dict[str, Any], language: str) -> str:
 
 
 def _skill_lines(
-    lead: LeadBlueprint, sanitized: dict[str, Any], language: str, *, include_soft_skills: bool
+    skill_ids: frozenset[str], sanitized: dict[str, Any], language: str, *, include_soft_skills: bool
 ) -> list[str]:
+    """One line per category; `skill_ids` limits them unless soft skills are listed too."""
     skills = sanitized.get("skills")
-    if lead.skill_ids and isinstance(skills, list) and not include_soft_skills:
-        skills = [
-            skill
-            for skill in skills
-            if isinstance(skill, dict) and str(skill.get("_id")) in lead.skill_ids
-        ]
+    if not include_soft_skills:
+        skills = keep_skills(skills, skill_ids)
     bundle = get_locale_bundle(language)
     groups = [
         (bundle.skill_labels.get(category, category), ", ".join(names))
@@ -180,6 +180,32 @@ def _skill_lines(
     if spoken:
         groups.append((bundle.sections["spoken_languages"], _plain(spoken)))
     return [f"- {_label(label, language)} {names}" for label, names in groups]
+
+
+def _heading_rank(line: str) -> int:
+    """1 to 6 for a Markdown heading, 7 for a line that is all bold, 0 for any other line."""
+    heading = re.match(r"\s*(?:(#{1,6})\s+\S|\*\*[^*]+\*\*:?\s*$)", line)
+    return (len(heading[1]) if heading[1] else 7) if heading else 0
+
+
+def with_listed_skills(
+    blueprint: str, skill_ids: frozenset[str], sanitized: dict[str, Any], language: str
+) -> str:
+    """The blueprint with its skills section listing these skills, as the database words them."""
+    norm_lang = normalize_language_code(language)
+    lines = blueprint.splitlines()
+    ranks = [_heading_rank(line) for line in lines]
+    start = next(
+        (i for i, line in enumerate(lines) if ranks[i] and _SKILLS_TITLE_RE.search(nfkd_key(line))),
+        None,
+    )
+    if start is None or not skill_ids:
+        return blueprint
+    end = next(
+        (i for i in range(start + 1, len(lines)) if 0 < ranks[i] <= ranks[start]), len(lines)
+    )
+    listed = _skill_lines(skill_ids, sanitized, norm_lang, include_soft_skills=False)
+    return "\n".join([*lines[: start + 1], "", *listed, "", *lines[end:]]).strip()
 
 
 def _section_refs(section: str, lead: LeadBlueprint, offered: Iterable[str]) -> list[str]:
@@ -222,7 +248,9 @@ def compose_blueprint(
         if section == "summary":
             blocks = [written.summary]
         elif section == "skills":
-            blocks = _skill_lines(lead, sanitized, norm_lang, include_soft_skills=is_master)
+            blocks = _skill_lines(
+                lead.skill_ids, sanitized, norm_lang, include_soft_skills=is_master
+            )
         else:
             offered = entries_by_ref(candidate, section)
             chosen = {ref: offered[ref] for ref in _section_refs(section, lead, offered)}

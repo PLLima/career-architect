@@ -1,0 +1,97 @@
+"""
+The skills a one-page resume lists: those the projects and experiences on the page prove.
+
+An entry proves the skills linked to it in the Career Database and those its own
+texts name. A Master CV shows every entry, so it lists every skill instead.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from src.utils.latex_formatting import nfkd_key
+from src.utils.skill_sorter import is_soft_skill_category
+
+# The sections whose entries link skills.
+PROVING_SECTIONS = ("projects", "experiences", "volunteering")
+_NOT_PROSE = {"_id", "ref", "metadata", "timeline", "url", "link"}
+# "C" or "R" only count alone: not in "C#", "C-level", "R&D" or "C'est".
+_SHORT_NAME = 2
+
+
+def _aliases(name: str) -> list[str]:
+    """What a skill can be called: "React & Next.js" is named by either of its halves."""
+    inside = re.findall(r"\(([^)]*)\)", name)
+    parts = re.split(r"\s*[&/]\s*", re.sub(r"\([^)]*\)", "", name))
+    return [alias for text in (name, *parts, *inside) if (alias := text.strip())]
+
+
+def _names(text: str, alias: str) -> bool:
+    if len(alias) <= _SHORT_NAME:
+        return bool(
+            re.search(rf"(?<![\w+#.&'’-]){re.escape(alias)}(?![\w+#&'’-]|\.\w)", text)
+        )
+    words = r"\s+".join(map(re.escape, nfkd_key(alias).split()))
+    return bool(re.search(rf"(?<![\w+#.]){words}(?![\w+#])", nfkd_key(text)))
+
+
+def _prose(value: Any) -> str:
+    """Every text of an entry, without its links, dates and ids."""
+    if isinstance(value, Mapping):
+        return "\n".join(
+            _prose(item)
+            for key, item in value.items()
+            if key not in _NOT_PROSE and not str(key).endswith("Url")
+        )
+    if isinstance(value, list):
+        return "\n".join(map(_prose, value))
+    return value if isinstance(value, str) else ""
+
+
+def _linked_ids(entry: Mapping[str, Any]) -> set[str]:
+    refs = entry.get("techStackRefs")
+    return {
+        str(ref.get("_id") if isinstance(ref, Mapping) else ref)
+        for ref in (refs if isinstance(refs, list) else [])
+    }
+
+
+def proven_skill_ids(
+    shown_entries: Iterable[Mapping[str, Any]], skills: Any, asked_for: str = ""
+) -> frozenset[str]:
+    """
+    Ids of the stored hard skills the shown entries prove, plus those the job names.
+
+    Empty when the entries prove none: what the job asks for never stands alone.
+    """
+    entries = list(shown_entries)
+    linked = set().union(*map(_linked_ids, entries))
+    prose = "\n".join(map(_prose, entries))
+    proven: set[str] = set()
+    asked: set[str] = set()
+    for skill in skills if isinstance(skills, list) else []:
+        if not isinstance(skill, Mapping) or "_id" not in skill:
+            continue
+        if is_soft_skill_category(skill.get("category")):
+            continue
+        skill_id = str(skill["_id"])
+        names = _prose(skill.get("name")).splitlines()
+        aliases = [alias for name in names for alias in _aliases(name)]
+        if skill_id in linked or any(_names(prose, alias) for alias in aliases):
+            proven.add(skill_id)
+        elif any(_names(asked_for, alias) for alias in aliases):
+            asked.add(skill_id)
+    return frozenset(proven | asked) if proven else frozenset()
+
+
+def keep_skills(skills: Any, skill_ids: frozenset[str]) -> Any:
+    """The stored skills with these ids; all of them when no choice was made."""
+    if not skill_ids or not isinstance(skills, list):
+        return skills
+    return [
+        skill
+        for skill in skills
+        if isinstance(skill, Mapping) and str(skill.get("_id")) in skill_ids
+    ]

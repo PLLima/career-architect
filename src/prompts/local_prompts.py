@@ -229,6 +229,7 @@ def _compact_strategy_brief(
             "- Begin summary flush-left with uppercase bold headline: SEEKING ... -- <DURATION> -- START: <DATE>, followed by a 2-line pitch.\n"
             f"- Budget: latest university education only (max 2), {budget}, NO Achievements, NO soft skills.\n"
             "- Render complete briefDescription (1 bullet per entry)."
+            f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}"
         )
 
     if strategy == "generalist_online_resume":
@@ -238,6 +239,7 @@ def _compact_strategy_brief(
             f"{locale.projects_title} -> {locale.experience_title} -> "
             f"{locale.achievements_title}{interests_suffix}\n"
             "- Budget: latest university education only (max 2), 3 projects + 3 experiences (briefDescription, 1 bullet each), up to 3 non-redundant achievements, NO soft skills."
+            f"{_PROVEN_SKILLS_RULE.format(extra='')}"
         )
 
     # Default: targeted_resume
@@ -262,10 +264,17 @@ def _compact_strategy_brief(
         f"{locale.education_title} -> {locale.skills_title} -> {locale.projects_title} -> "
         f"{locale.experience_title} -> {locale.achievements_title}{interests_suffix}\n"
         f"- {budget}\n"
-        "- Select ONLY verified role-relevant hard skills from the database (NO soft skills, NO invented skills).\n"
-        "- NEVER prepend a 'SEEKING ...' line or render focusAreas."
+        "- NEVER prepend a 'SEEKING ...' line, render focusAreas or list soft skills."
+        f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}"
     )
 
+
+_PROVEN_SKILLS_RULE = (
+    "\n- Skills: ONLY the database's hard skills that the selected projects and experiences "
+    "prove (in their `techStackRefs` or texts){extra}. NEVER list the others, NEVER invent any."
+)
+
+_ASKED_SKILLS = ", plus those the job description names"
 
 _CLOUD_LINGUISTIC_RIGOR = (
     "- Linguistic & Stylistic Mastery: Ensure native-level fluency with zero morphological, "

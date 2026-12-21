@@ -33,6 +33,7 @@ from src.utils.latex_scaffold import (
     extract_localized_str,
     normalize_https_url,
 )
+from src.utils.shown_skills import keep_skills, proven_skill_ids
 from src.utils.skill_sorter import normalize_language_code
 
 __all__ = [
@@ -558,6 +559,12 @@ def render_resume_from_selection(
     summary_text = selection.summary.strip() or _extract_about_summary(
         sanitized_data, norm_lang
     )
+    projects = _select_by_ids(sanitized_data.get("projects"), selection.project_ids, norm_lang)
+    experiences = _select_by_ids(
+        sanitized_data.get("experiences"), selection.experience_ids, norm_lang
+    )
+    skills = sanitized_data.get("skills")
+    shown_skills = keep_skills(skills, proven_skill_ids([*projects, *experiences], skills))
     parts.extend(
         [
             _render_summary_section(summary_text, norm_lang, with_needspace=False),
@@ -570,12 +577,13 @@ def render_resume_from_selection(
                 with_needspace=False,
             ),
             _render_skills_section(
-                sanitized_data, norm_lang, include_soft_skills=False, with_needspace=False
+                {**sanitized_data, "skills": shown_skills},
+                norm_lang,
+                include_soft_skills=False,
+                with_needspace=False,
             ),
             _render_projects_section(
-                _select_by_ids(
-                    sanitized_data.get("projects"), selection.project_ids, norm_lang
-                ),
+                projects,
                 norm_lang,
                 github_url=_extract_github_url(sanitized_data),
                 include_github_footnote=selection.include_github_footnote,
@@ -585,11 +593,7 @@ def render_resume_from_selection(
             ),
             _render_experience_block(
                 bundle.sections["experience"],
-                _select_by_ids(
-                    sanitized_data.get("experiences"),
-                    selection.experience_ids,
-                    norm_lang,
-                ),
+                experiences,
                 norm_lang,
                 field_keys=("company", "companyUrl", "title"),
                 with_needspace=False,

@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
+from src.api.blueprint_stage import BlueprintJob, write_blueprint
 from src.api.pipeline_helpers import format_verified_header_block
 from src.config import Config
 from src.db.client import DatabaseClient
@@ -31,6 +32,7 @@ from src.utils.latex_scaffold import (
 )
 from src.utils.pdf_compiler import CompileResult, PDFCompiler
 from src.utils.pii_shield import PIIShield
+from src.utils.shared_selection import with_entry_refs
 
 _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
     "networking_resume": "general-tech-in-person-networking",
@@ -221,7 +223,7 @@ def _generate_cli_outputs(
         professional_data, target.strategy, target_language=target.language
     )
     compacted_data = compact_professional_data_for_llm(
-        sanitized_data,
+        with_entry_refs(sanitized_data) if target.document_type == "resume" else sanitized_data,
         target.strategy,
         document_type=target.document_type,
         local_budget_jd=(
@@ -248,19 +250,23 @@ def _generate_cli_outputs(
         if run_cfg.provider == "gemini"
         else PIIShield()
     )
-    raw_filtered = reasoner.analyze_and_filter(
-        job_description=pii_shield.mask_text(run_cfg.job_description),
-        professional_data=pii_shield.mask_data(compacted_data),
-        strategy=target.strategy,
-        document_type=target.document_type,
-        target_language=target.language,
-        keep_alive=reasoner_keep_alive,
+    blueprint = write_blueprint(
+        BlueprintJob(
+            reasoner=reasoner,
+            shield=pii_shield,
+            job_description=run_cfg.job_description,
+            candidate=compacted_data,
+            sanitized=sanitized_data,
+            strategy=target.strategy,
+            document_type=target.document_type,
+            language=target.language,
+            keep_alive=reasoner_keep_alive,
+            asked_for=run_cfg.job_description,
+        )
     )
 
-    coder_input = (
-        f"{pii_shield.mask_text(verified_header)}\n\n{raw_filtered}"
-        if verified_header
-        else raw_filtered
+    coder_input = pii_shield.mask_text(
+        f"{verified_header}\n\n{blueprint}" if verified_header else blueprint
     )
     use_scaffold = run_cfg.provider == "ollama" or Config.USE_LATEX_SCAFFOLD
     coder_kwargs: dict[str, Any] = {
@@ -275,7 +281,6 @@ def _generate_cli_outputs(
         coder_kwargs["use_local_scaffold"] = True
     raw_latex = coder.generate_latex(**coder_kwargs)
 
-    filtered_content = pii_shield.restore_text(raw_filtered)
     latex_output = pii_shield.restore_text(raw_latex)
     if use_scaffold:
         scaffold = build_local_latex_scaffold(
@@ -286,7 +291,7 @@ def _generate_cli_outputs(
             profile_photo_filename=run_cfg.profile_photo,
         )
         latex_output = assemble_local_latex_document(scaffold, latex_output)
-    return filtered_content, latex_output
+    return blueprint, latex_output
 
 
 def _maybe_trigger_portfolio_deploy(strategy: str, pdf_url: str) -> None:

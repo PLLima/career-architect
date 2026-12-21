@@ -40,4 +40,22 @@ describe('SectionItemModal', () => {
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('says when a linked skill reaches a one-page resume', () => {
+    render(
+      <SectionItemModal
+        section="projects"
+        initialItem={createEmptySectionItem('projects')}
+        isEditing={false}
+        skills={[]}
+        saving={false}
+        error={null}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(/list a skill only when an entry they show links it or names it/),
+    ).toBeInTheDocument();
+  });
 });

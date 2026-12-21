@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from src.agents.reasoner import ReasonerAgent
@@ -23,7 +23,7 @@ from src.prompts.local_prompts import (
     get_blueprint_translation_prompt,
     get_same_entries_rule,
 )
-from src.utils.blueprint_composer import compose_blueprint
+from src.utils.blueprint_composer import compose_blueprint, with_listed_skills
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import (
@@ -31,10 +31,12 @@ from src.utils.shared_selection import (
     LeadBlueprint,
     SharedSelection,
     check_written_parts,
+    entries_by_ref,
     read_lead_blueprint,
     strip_selection_marks,
     with_entry_refs,
 )
+from src.utils.shown_skills import PROVING_SECTIONS, proven_skill_ids
 from src.utils.structured_llm import extract_json_object
 
 logger = logging.getLogger(__name__)
@@ -45,8 +47,8 @@ class BlueprintJob:  # pylint: disable=too-many-instance-attributes
     """
     What one blueprint is written from.
 
-    `candidate` is the data prepared for the model (labelled with refs when the
-    choice is shared between languages) and `sanitized` the full data behind it.
+    `candidate` is the data prepared for the model (a resume's entries labelled with
+    refs), `sanitized` the full data behind it and `asked_for` the job in its own words.
     """
 
     reasoner: ReasonerAgent
@@ -58,6 +60,7 @@ class BlueprintJob:  # pylint: disable=too-many-instance-attributes
     document_type: str
     language: str
     keep_alive: float | str | None = 0
+    asked_for: str = ""
 
 
 def build_blueprint_context(
@@ -90,10 +93,8 @@ def build_blueprint_job(
     models: StageModels,
     document_type: DocumentType,
     job_description: str,
-    *,
-    share_entries: bool,
 ) -> BlueprintJob:
-    """Prepare one document's blueprint job, its entries labelled when languages share them."""
+    """Prepare one document's blueprint job, a resume's entries labelled with refs."""
     provider = Config.resolve_provider(ctx.req.provider)
     sanitized = ctx.candidate.sanitized
     strategy = ctx.resolution.strategy
@@ -102,7 +103,7 @@ def build_blueprint_job(
         shield=ctx.candidate.pii_shield,
         job_description=job_description,
         candidate=prepare_llm_candidate_data(
-            with_entry_refs(sanitized) if share_entries else sanitized,
+            with_entry_refs(sanitized) if document_type == "resume" else sanitized,
             strategy,
             document_type,
             cultural_standard=ctx.resolution.cultural_standard,
@@ -114,6 +115,7 @@ def build_blueprint_job(
         document_type=document_type,
         language=ctx.resolution.resolved_language,
         keep_alive=models.warm_keep_alive,
+        asked_for=f"{ctx.req.role or ''}\n{ctx.req.job_description}",
     )
 
 
@@ -164,19 +166,40 @@ def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
     )
 
 
+def _with_proven_skills(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint:
+    """A one-page resume lists the skills its own entries prove, whatever the model listed."""
+    if job.strategy == "master_cv":
+        return lead
+    stored = with_entry_refs(job.sanitized)
+    shown = [
+        entry
+        for section in PROVING_SECTIONS
+        for ref, entry in entries_by_ref(stored, section).items()
+        if ref in lead.refs
+    ]
+    skill_ids = proven_skill_ids(shown, job.sanitized.get("skills"), job.asked_for)
+    if not skill_ids:
+        return lead
+    text = with_listed_skills(lead.text, skill_ids, job.sanitized, job.language)
+    return replace(lead, text=text, skill_ids=skill_ids)
+
+
 def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) -> str:
     """
-    Write a blueprint. With `shared`, the first one chooses the entries and the
-    next ones, in other languages, keep them.
+    Write a blueprint. The first resume of `shared` chooses the entries and the
+    next ones, in other languages, keep them and their skills.
     """
-    if shared is None:
+    if job.document_type != "resume":
         return _choose_entries(job)
+    shared = shared or SharedSelection()
     if shared.lead is None:
-        shared.lead = read_lead_blueprint(
-            _choose_entries(job, SELECTION_RECORD_RULE), job.candidate, job.sanitized, job.language
+        raw_blueprint = _choose_entries(job, SELECTION_RECORD_RULE)
+        shared.lead = _with_proven_skills(
+            job, read_lead_blueprint(raw_blueprint, job.candidate, job.sanitized, job.language)
         )
         return shared.lead.text
-    blueprint = _write_same_entries(job, shared.lead) if shared.lead.refs else ""
-    return blueprint or strip_selection_marks(
-        _choose_entries(job, get_same_entries_rule(shared.lead.text))
-    )
+    lead = shared.lead
+    if lead.refs and (blueprint := _write_same_entries(job, lead)):
+        return blueprint
+    rewritten = strip_selection_marks(_choose_entries(job, get_same_entries_rule(lead.text)))
+    return with_listed_skills(rewritten, lead.skill_ids, job.sanitized, job.language)

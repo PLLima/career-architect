@@ -440,6 +440,9 @@ export function SkillRefPicker({
           )}
         </div>
       </div>
+      <p className="text-[11px] text-text-muted">
+        One-page resumes list a skill only when an entry they show links it or names it.
+      </p>
       {skills.length === 0 ? (
         <p className="text-[11px] text-text-muted">
           No skills yet. Click &ldquo;New Skill&rdquo; above to create and link one.

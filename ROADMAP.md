@@ -24,6 +24,8 @@ This document defines the 4-phase product vision for **Career Architect** and es
 | **Phase 3** | `v3.0` | 🗓️ Planned | Daily Digest of profile-matched roles (official ATS job discovery), IDE-style just-in-time module onboarding wizards, visible human-in-the-loop Playwright form assistant, CRM Application Tracker, multi-machine auth & cloud sync |
 | **Phase 4** | `v4.0` | 🗓️ Planned | Multi-tenant user isolation, per-user persisted onboarding & preference profiles (`userSettings`), zero-DB resume onboarding, 4–6 deterministic LaTeX layout presets (`templateProfiles`), BYOK/hosted compute |
 
+The versions of future phases are targets, not promises. Each finished batch ships as its own release, numbered by [Semantic Versioning](README.md#versioning--releases), so a phase usually spans several MINOR releases, and only a breaking change starts a new MAJOR.
+
 ---
 
 ## 1. Target Stack & Architectural Boundaries

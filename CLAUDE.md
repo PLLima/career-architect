@@ -9,7 +9,7 @@ The owner expects these steps every time, without having to ask:
 4. **Document** in the same change: `README.md`, `ROADMAP.md`, and the regression ledger in `BACKLOG_FIXES.md`.
 5. **Commit atomically**: one fix or feature per commit, with its tests and docs, in Conventional Commits style.
 6. **When everything is done**, do one overhaul refactor of what changed, update the docs once more, and make one final commit.
-7. **Say when it is ready to test**, and list what could not be verified automatically. Releases (version bumps, tags, pushes) wait for the owner's go-ahead.
+7. **Say when it is ready to test**, and list what could not be verified automatically. Propose the next version as "Semantic Versioning" below says. Releases (version bumps, tags, pushes) wait for the owner's go-ahead.
 
 ## Never weaken security, privacy or accessibility
 Every feature, fix and refactor leaves all three at least as strong as before:
@@ -33,6 +33,14 @@ Texts never say where something is ("on the left"), because the layout moves wit
 - Views work from 320 px to 2560 px wide, and in short windows: nothing is cut off, covered, squeezed or scrolled sideways, and every control stays reachable.
 - Size a component by its own pane (`@container`), not by the window, when it can sit in panes of different widths. Never put a dialog that is not portaled inside an `@container` element.
 - After any interface change run `npm --prefix frontend run check:layout` (about 40 s, needs Chrome or Chromium). Add every new view, dialog and state to `frontend/scripts/layout/scenes.mjs`.
+
+## Semantic Versioning: small releases, often
+The app follows [Semantic Versioning](https://semver.org). More than 120 commits went by between `v1.1.0` and `v2.0.0`, which must not happen again. `README.md` ("Versioning & Releases") has the full table and the release steps.
+- **Choose the number** from every commit since the last tag; the highest part that applies goes up and the parts after it return to 0. **MAJOR**: people must act after updating or lose something (a data migration, a removed feature, a setup or `.env` change that breaks an installation). **MINOR**: any `feat`. **PATCH**: only `fix` or `perf`. Only `docs`, `test`, `refactor` or `chore`: no release.
+- **Type commits by their effect on people**, because the number depends on it, and mark a breaking change with `!` after the type and a `BREAKING CHANGE:` footer that says what to do. Ask the owner before making one.
+- **Propose one release per finished batch**: end the final message with the next version, why it is that one, and short release notes in plain English. Propose a security fix or a fix for lost data on its own, right away. If finished work is still unreleased when a new batch starts, say so.
+- **Release only after the owner's go-ahead**, which covers one version: a `chore(release): vX.Y.Z` commit that changes the version everywhere, then `main` with CI green, then the annotated tag. Never change the version in a feature or fix commit.
+- **Never move, delete or reuse a pushed tag.** A faulty release is fixed by the next PATCH.
 
 ## Checks that must pass before each commit
 ```bash

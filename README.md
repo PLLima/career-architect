@@ -261,9 +261,26 @@ Shared ecosystem schemas and prompt definitions live alongside the repo (local s
 
 ## Versioning & Releases
 
-**Career Architect** uses Semantic Versioning (`vMAJOR.MINOR.PATCH`), surfaced directly in the Studio header (`v2.0.0`) so issues can always be tied to an exact build.
+**Career Architect** follows [Semantic Versioning](https://semver.org) (`vMAJOR.MINOR.PATCH`). The header shows the version, so an issue can always be tied to an exact build. Releases are small and frequent: each finished batch of work gets its own, once the owner has tested it.
 
-- **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag (`git tag -a v2.0.0 -m "Release v2.0.0" && git push origin v2.0.0`) prepares a single draft GitHub Release, builds native installers on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`), and automatically publishes the release once all 3 platform builds succeed (leaving it in draft if any OS build fails).
+| Part | Goes up when | Commits since the last tag |
+| :---: | :--- | :--- |
+| **MAJOR** | People must act after updating, or lose something: saved data that needs a migration, a removed feature, or a setup or `.env` change that stops an existing installation from working | Any with `!` after the type, or a `BREAKING CHANGE:` footer |
+| **MINOR** | There is something new, and everything that worked still works | `feat` |
+| **PATCH** | Something that already existed works better: bugs, security, privacy, accessibility, speed | `fix`, `perf` |
+| *No release* | Nothing changes for the people who use the app | `docs`, `test`, `refactor`, `chore` |
+
+The highest part that applies goes up by one, and the parts after it return to 0: after `v2.0.0` come `v2.0.1` for fixes, `v2.1.0` for a feature and `v3.0.0` for a breaking change.
+
+To release a version:
+
+1. Change the version in `frontend/package.json`, `frontend/package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src/api/app.py`, update the docs that name it, and commit it alone as `chore(release): vX.Y.Z`. `tests/test_tauri_config.py` fails if any of them differs.
+2. Merge into `main` and wait for CI to pass.
+3. Tag that commit on `main` and push the tag: `git tag -a vX.Y.Z && git push origin vX.Y.Z`. The tag's message starts with `Release vX.Y.Z` and lists what changed.
+
+A pushed tag is never moved, deleted or reused: a faulty release is fixed by the next PATCH.
+
+- **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag prepares a single draft GitHub Release, builds native installers on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`), and automatically publishes the release once all 3 platform builds succeed (leaving it in draft if any OS build fails).
 - **Local Release Builds:** Running `npm --prefix frontend run tauri:build` outputs ready-to-install platform packages under `src-tauri/target/release/bundle/`.
 
 ---

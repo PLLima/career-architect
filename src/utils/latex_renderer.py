@@ -121,26 +121,19 @@ def _render_summary_section(
 def _collect_education_bullets(
     entry: dict[str, Any], language: str, *, one_page: bool
 ) -> list[str]:
-    if one_page:
-        resume_desc = extract_localized_str(entry.get("resumeDescription"), language)
-        if resume_desc:
-            return [resume_desc]
-        brief = extract_localized_str(entry.get("briefDescription"), language)
-        return [brief] if brief else []
-
-    bullets: list[str] = []
-    resume_desc = extract_localized_str(entry.get("resumeDescription"), language)
-    if resume_desc:
-        bullets.append(resume_desc)
-    for field_name in ("highlights", "detailedDescription"):
-        for item in extract_localized_list(entry.get(field_name), language):
-            if item not in bullets:
-                bullets.append(item)
+    """The one-page text, or every highlight and detail, which that text only shortens."""
+    bullets = [] if one_page else [
+        item
+        for field_name in ("highlights", "detailedDescription")
+        for item in extract_localized_list(entry.get(field_name), language)
+    ]
     if not bullets:
-        brief = extract_localized_str(entry.get("briefDescription"), language)
-        if brief:
-            bullets.append(brief)
-    return bullets
+        short_texts = (
+            extract_localized_str(entry.get(field_name), language)
+            for field_name in ("resumeDescription", "briefDescription")
+        )
+        bullets = [text for text in short_texts if text][:1]
+    return list(dict.fromkeys(bullets))
 
 
 def _render_education_section(

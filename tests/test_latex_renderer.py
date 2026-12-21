@@ -162,6 +162,21 @@ class TestDeterministicLatexCompilation(unittest.TestCase):
             ):
                 self.assertIn(title, latex, language)
 
+    def test_master_cv_says_each_education_fact_once(self) -> None:
+        """The one-page text only stands in when an entry has no highlights or details."""
+        profile = sanitize_professional_data(
+            trilingual_profile(), "master_cv", target_language="en"
+        )
+        latex = render_deterministic_master_cv(profile, language="en")
+        self.assertIn("Ranked 2nd out of 26 candidates.", latex)
+        self.assertIn("Distributed Systems", latex)
+        self.assertNotIn("100\\% merit", latex)
+        self.assertIn("Completed intensive C1 preparation.", latex)
+        degree = profile["education"][0]
+        for field in ("highlights", "detailedDescription"):
+            degree.pop(field)
+        self.assertIn("100\\% merit", render_deterministic_master_cv(profile, language="en"))
+
     def test_render_selection_generalist_and_targeted_rules(self) -> None:
         """Verify 1-page generalist/targeted privacy, Soft Skills omission, and compilation."""
         profile = trilingual_profile()

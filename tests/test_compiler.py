@@ -4,6 +4,7 @@ asset hydration, and pdflatex compilation.
 """
 
 import datetime
+import os
 import tempfile
 import unittest
 from collections.abc import Sequence
@@ -674,6 +675,58 @@ class TestPDFMetadataSanitization(unittest.TestCase):
                     language="en",
                 )
             hydrator.assert_called_once()
+
+
+class TestPdflatexFolders(unittest.TestCase):
+    """Where pdflatex runs, and what it may read, wherever the app keeps its documents."""
+
+    def test_documents_compile_in_the_installed_app_folders(self) -> None:
+        """
+        The installed app writes under ~/.local/share on Linux and under
+        "Application Support" on macOS: TeX's paranoid mode refuses names with a
+        folder starting with "." and the command line must survive a space.
+        """
+        tex = (
+            "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
+            "Hello\n\\includegraphics[width=1cm]{ProfilePhoto_light.jpg}\n\\end{document}\n"
+        )
+        for folder in (".local/share/com.example.app", "Application Support/com.example.app"):
+            with self.subTest(folder=folder), tempfile.TemporaryDirectory() as tmp:
+                data = Path(tmp) / folder
+                assets = data / "assets" / "latex"
+                assets.mkdir(parents=True)
+                Image.new("RGB", (32, 32)).save(assets / "ProfilePhoto_light.jpg", format="JPEG")
+                result = PDFCompiler(
+                    output_dir=str(data / "output"), assets_dir=str(assets)
+                ).compile_detailed(tex, strategy="targeted_resume")
+                self.assertTrue(result.success, msg=result.log_output)
+                self.assertEqual(result.page_count, 1)
+
+    def test_pdflatex_runs_in_the_document_folder_with_a_bare_file_name(self) -> None:
+        """No absolute path reaches TeX, wherever the app keeps its documents."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with patch(
+                "src.utils.pdf_compiler.subprocess.run", return_value=MagicMock(returncode=1)
+            ) as mock_run:
+                result = PDFCompiler(output_dir=tmp_dir).compile_detailed(
+                    "\\documentclass{article}\\begin{document}x\\end{document}"
+                )
+            (command,), options = mock_run.call_args
+            self.assertEqual(command[-1], Path(result.tex_path).name)
+            self.assertEqual(options["cwd"], str(Path(result.tex_path).parent))
+            self.assertFalse(any(os.path.isabs(part) for part in command))
+
+    def test_the_source_reads_nothing_from_parent_folders(self) -> None:
+        """TeX runs inside the document's folder, and paranoid mode keeps it there."""
+        with tempfile.TemporaryDirectory() as tmp_out:
+            Path(tmp_out, "private.txt").write_text("PRIVATEVALUE", encoding="utf-8")
+            result = PDFCompiler(output_dir=tmp_out).compile_detailed(
+                "\\documentclass{article}\n\\usepackage{verbatim}\n\\begin{document}\nShown\n"
+                "\\verbatiminput{../../private.txt}\n\\end{document}\n"
+            )
+            self.assertIn("Not reading from", result.log_output)
+            if result.pdf_path:
+                self.assertNotIn(b"PRIVATEVALUE", Path(result.pdf_path).read_bytes())
 
 
 if __name__ == "__main__":

@@ -654,14 +654,17 @@ class PDFCompiler:
         print("🔨 Compiling PDF with pdflatex...")
 
         try:
+            # Run inside the document's folder and name the file without a path:
+            # TeX's paranoid mode refuses names with a folder starting with "."
+            # (the installed app keeps documents under ~/.local/share on Linux).
             result = subprocess.run(
                 [
                     "pdflatex",
                     "-no-shell-escape",
                     "-interaction=nonstopmode",
-                    f"-output-directory={os.path.abspath(project_dir)}",
-                    os.path.abspath(tex_filepath),
+                    os.path.basename(tex_filepath),
                 ],
+                cwd=project_dir,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",

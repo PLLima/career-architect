@@ -223,6 +223,12 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Master CV Education** | Each education entry of the Master CV opened with its short one-page text and then repeated the same facts in the full bullets. It now shows the highlights and details, as documented, and the short text only when an entry has neither. | `601cb37` | `test_latex_renderer.py` (each fact once, short text as fallback) |
 | **French Units** | In French, a line of the Master CV could start with the "%" of "100 %". The number and its unit now stay together. | `1f6b939` | `test_latex_renderer.py` (percent and euro) |
 
+### Summary Index (December 22, 2026 Installable Releases)
+
+| Area | Issue Resolved | Commit(s) | Automated Regression Guard |
+| :--- | :--- | :---: | :--- |
+| **PDFs in the Installed App** | The installed app could not compile any document ("I can't find file `/home/…/.local/share/…`"). Its documents live under `~/.local/share` on Linux, and the LaTeX confinement (`openin_any=p`) refuses any name with a folder that starts with a dot, so the absolute path given to pdflatex was rejected. pdflatex now runs inside the document's folder and gets the bare file name, which also keeps TeX from reading files beside the backend's working folder. | `FIX_PATHS` | `test_compiler.py` (real pdflatex under a dot folder and under a folder with a space, the command, parent folders refused) |
+
 ---
 
 <details>

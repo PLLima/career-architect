@@ -33,6 +33,7 @@ from src.utils.latex_scaffold import (
 )
 from src.utils.pdf_compiler import CompileResult, PDFCompiler
 from src.utils.pii_shield import PIIShield
+from src.utils.target_context import describe_target, readable_name
 
 _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
     "networking_resume": "general-tech-in-person-networking",
@@ -164,10 +165,7 @@ def _parse_run_config() -> _CliRunConfig:
     role: str = args.role or _DEFAULT_ROLE_BY_STRATEGY.get(
         strategy, "software-engineer-embedded-linux"
     )
-    target_role = (
-        f"{role.replace('-', ' ').title()} at "
-        f"{args.company.title()} in {args.country.title()}"
-    )
+    target_role = describe_target(role, args.company, args.country)
     return _CliRunConfig(
         target=_DocumentTarget(
             document_type=args.document_type,
@@ -191,9 +189,9 @@ def _print_run_banner(run_cfg: _CliRunConfig) -> None:
     target = run_cfg.target
     print(f"📄 Target Document Type: {target.document_type.replace('_', ' ').title()}")
     print(f"🌍 Target Language: {target.language.upper()}")
-    print(f"👔 Target Role: {target.role.replace('-', ' ').title()}")
-    print(f"🏢 Target Company: {target.company.title()}")
-    print(f"🗺️  Target Country: {target.country.title()}")
+    print(f"👔 Target Role: {readable_name(target.role)}")
+    print(f"🏢 Target Company: {readable_name(target.company)}")
+    print(f"🗺️  Target Country: {readable_name(target.country)}")
     print(f"🎯 Strategy: {target.strategy.replace('_', ' ').title()}")
     if run_cfg.profile_photo:
         print(f"🖼️  Profile Photo Asset: {run_cfg.profile_photo}")

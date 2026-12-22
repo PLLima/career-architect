@@ -68,6 +68,7 @@ from src.utils.pdf_compiler import (
 )
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import SharedSelection, with_entry_refs
+from src.utils.target_context import describe_target
 
 logger = logging.getLogger(__name__)
 
@@ -252,10 +253,7 @@ def build_job_description(
     strategy_context: str = "",
 ) -> str:
     """Assemble contextualized job description sections for Reasoner consumption."""
-    target_role = (
-        f"{role.replace('-', ' ').title()} at {company.title()} in {country.title()}"
-    )
-    sections = [f"Target Context: {target_role}"]
+    sections = [f"Target Context: {describe_target(role, company, country)}"]
     if strategy_context.strip():
         sections.append(strategy_context.strip())
     cleaned_jd = raw_jd.strip()

@@ -56,7 +56,7 @@ flowchart LR
 | **Targeted Resume** | `targeted_resume` | 1 page (`2` at ≥ 8 years of full-time experience) | `ProfilePhoto_light.jpg` (Continental) / None (Anglo-Saxon) | Append-only (`resumes`) | Online ATS job applications tailored to a posting |
 | **Networking Handout** | `networking_resume` | Strict 1 page | `ProfilePhoto.jpg` (Continental) / None (Anglo-Saxon) | Append-only (`resumes`) | In-person career fairs & forums; resume-only; open-role web discovery |
 | **Generalist Online** | `generalist_online_resume` | Strict 1 page | `ProfilePhoto_light.jpg` (Continental) / None (Anglo-Saxon) | Singleton / language (`en`, `fr`, `pt-br`) | Privacy-hardened public CV (phone stripped); auto-deploys `pllima.com` |
-| **Cover Letter** | `cover_letter` | Strict 1 page | Never (`Signature.pdf` only) | Append-only (`coverLetters`) | Narrative 5-paragraph letter grounded in company hooks & verified metrics: 350–450 words, at most 4 projects or experiences, each role worded as stored |
+| **Cover Letter** | `cover_letter` | Strict 1 page | Never (`Signature.pdf` only) | Append-only (`coverLetters`) | Narrative 5-paragraph letter grounded in company hooks & verified metrics: 350–450 words, at most 4 projects or experiences, each role worded as stored, motivation drawn from the posting's own work rather than the firm's size, and a start date the posting does not allow said plainly once, with a question about a later start |
 
 ---
 

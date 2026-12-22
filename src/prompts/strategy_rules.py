@@ -190,6 +190,15 @@ COVER_LETTER_FOCUS_RULES = (
     "- FAITHFUL ROLES (MANDATORY): keep each fact's role and team exactly as the candidate "
     "JSON states it. When an entry says the candidate collaborated, co-developed or worked "
     "in a team, NEVER write `I led`, `I owned` or `I spearheaded`; `co-led` stays `co-led`.\n"
+    "- MOTIVATION FROM THE POSTING: ground the motivation in the work the posting describes "
+    "(the team's tasks, data and methods, and how its results are used), then in verified "
+    "research about them; NEVER rest it on the employer's size, assets under management, "
+    "revenue or rankings.\n"
+    "- AVAILABILITY FIT: compare the candidate's availability with the dates and length the "
+    "posting gives. If they do not match, say so once, plainly, with the candidate's own "
+    "dates, and ask whether a later start or another length is possible; NEVER hide the gap "
+    "in vague wording such as `under your flexible timing option`, and NEVER promise dates "
+    "the candidate JSON does not give.\n"
 )
 
 COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:
@@ -201,7 +210,7 @@ COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:
  - Paragraph 1 (Opening Hook & Positioning): Name the exact target role in **bold** (and Job ID if present), establish the candidate's Franco-Brazilian double-degree positioning (CentraleSupélec + UFRGS), relevant milestone/GPA, language fluency, work authorization, and **bold** availability window.
  - Paragraph 2 (Core Technical Proof): Connect the 2 most relevant verified candidate projects or experiences (highlighting project names and flagship technologies in **bold** with concrete metrics from the database) directly to the employer's technical stack, domain problems, and web-researched engineering themes — explaining how the work transfers rather than recapping resume bullets.
  - Paragraph 3 (Collaboration, Communication & Delivery): Demonstrate explaining technical trade-offs to diverse audiences, cross-functional execution, client/panel delivery, or mentoring (highlighting key organizations/roles in **bold**) calibrated to the employer archetype.
- - Paragraph 4 (Company-Specific Motivation): Ground motivation in concrete employer products, platforms, research initiatives, or stated principles (never generic flattery).
+ - Paragraph 4 (Company-Specific Motivation): Ground motivation first in the work the posting describes, then in concrete employer products, platforms, research initiatives, or stated principles (never generic flattery, firm size or assets under management).
  - Paragraph 5 (Closing & Signature): Write a concise 2-sentence closing thanking the reader and linking the candidate's strengths to the team without repeating facts already given, followed by localized formal sign-off (`Sincerely,` [EN] | `Cordialement,` [FR] | `Atenciosamente,` [PT-BR]), `\vspace{1mm}\includegraphics[height=1.4cm]{Signature.pdf}`, and printed full name.
 4. Resume Consistency Without Duplication: When an aligned resume blueprint is provided, keep dates, metrics, and project names strictly consistent, but develop the narrative "why" and technical trade-offs in persuasive prose instead of repeating resume sections.
 

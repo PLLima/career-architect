@@ -673,6 +673,17 @@ class TestCoverLetterFocus(unittest.TestCase):
             self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
         self.assertNotIn("2–3 specific", COVER_LETTER_STRATEGY)
 
+    def test_the_rules_ground_motivation_and_availability_in_the_posting(self) -> None:
+        """The letter leaned on the firm's assets and hid a start date the posting did not allow."""
+        for phrase in (
+            "NEVER rest it on the employer's size, assets under management",
+            "ask whether a later start or another length is possible",
+            "NEVER hide the gap in vague wording such as `under your flexible timing option`",
+            "NEVER promise dates the candidate JSON does not give",
+        ):
+            self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
+        self.assertIn("first in the work the posting describes", COVER_LETTER_STRATEGY)
+
     def test_resume_prompts_do_not_carry_cover_letter_rules(self) -> None:
         """Resumes keep their own length rules."""
         data = {"name": "Ada Lovelace"}

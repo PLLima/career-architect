@@ -300,6 +300,52 @@ class TestEndToEndSystemWorkflow(unittest.TestCase):
             self.assertEqual(deploy_resp.status_code, 200)
             self.assertTrue(deploy_resp.json()["triggered"])
 
+    def test_the_master_cv_moves_to_its_fixed_name_and_keeps_it(self) -> None:
+        """
+        A Master CV saved under a dated name before the fixed names is replaced at its
+        next publish; later publishes overwrite the fixed file and delete nothing, and
+        the website, which shows only the generalist resume, is not rebuilt.
+        """
+        if shutil.which("pdflatex") is None:
+            self.skipTest("pdflatex not installed in test environment")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            env = _build_e2e_client(tmp_dir)
+            dated = (
+                "https://res.cloudinary.com/demo/raw/upload/portfolio/resumes/en/"
+                "2026-12-22_04-06-24_master-cv_none_none_en_resume.pdf"
+            )
+            env.fake_db.resumes.insert_one(
+                {
+                    "professionalId": env.prof_oid,
+                    "metadata": {"targetLanguage": "en", "templateUsed": "master_cv"},
+                    "finalOutput": {"pdfUrl": dated},
+                }
+            )
+            payload = {
+                "latex_code": _MINIMAL_LATEX,
+                "document_type": "resume",
+                "language": "en",
+                "strategy": "master_cv",
+                "professional_id": str(env.prof_oid),
+            }
+            published = []
+            for _ in range(2):
+                compiled = env.client.post("/api/latex/compile", json=payload)
+                saved = env.client.post(
+                    "/api/documents/save",
+                    json={**payload, "artifact_id": compiled.json()["artifact_id"]},
+                ).json()
+                self.assertFalse(saved["portfolio_deploy_triggered"])
+                published.append(saved["pdf_url"])
+            fixed = "portfolio/resumes/en/master-cv_en_resume.pdf"
+            base = "https://res.cloudinary.com/demo/raw/upload"
+            self.assertEqual(published, [f"{base}/v1000/{fixed}", f"{base}/v1001/{fixed}"])
+            self.assertEqual(env.deleted_urls, [dated])
+            self.assertEqual(
+                [doc["finalOutput"]["pdfUrl"] for doc in env.fake_db.resumes.docs],
+                [published[1]],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -697,6 +697,34 @@ def _deduplicate_cover_letter_signature(body: str, candidate_name: str) -> str:
     return pattern.sub(r"\1", body)
 
 
+COVER_LETTER_SIGNATURE = r"\includegraphics[height=1.4cm]{Signature.pdf}"
+
+
+def _restore_cover_letter_signature(body: str, candidate_name: str) -> str:
+    r"""
+    Put the signature back above the printed name when the model left it out.
+
+    Only a letter that ends with the candidate's name is changed. After a line
+    break (`Sincerely,\\[5mm]`) the signature takes the prompt's own layout;
+    otherwise it gets paragraph breaks, which are valid wherever the name is.
+    """
+    if not candidate_name or "Signature.pdf" in body:
+        return body
+    escaped_name = re.escape(escape_latex_text(candidate_name))
+    ending = re.compile(
+        r"(?P<line_break>\\\\(?:\[[^\]]*\])?)?(?P<gap>\s*)"
+        rf"(?P<name>\\textbf\{{{escaped_name}\}}|{escaped_name})(?:\s*\\\\)?\s*\Z"
+    )
+    match = ending.search(body)
+    if match is None:
+        return body
+    if match.group("line_break"):
+        signature = f"\\\\[1.5mm]\n{COVER_LETTER_SIGNATURE}\\\\\n"
+    else:
+        signature = f"{match.group('gap')}\\par\\noindent{COVER_LETTER_SIGNATURE}\\par\\noindent "
+    return f"{body[:match.start()]}{signature}{match.group('name')}"
+
+
 def _close_unbalanced_environments(body: str) -> str:
     """
     Close unclosed `itemize` environments before top-level section/entry
@@ -766,6 +794,7 @@ def assemble_local_latex_document(
     )
     if scaffold.document_type == "cover_letter":
         cleaned = _deduplicate_cover_letter_signature(cleaned, scaffold.candidate_name)
+        cleaned = _restore_cover_letter_signature(cleaned, scaffold.candidate_name)
     cleaned = _close_unbalanced_environments(cleaned)
 
     if not cleaned:

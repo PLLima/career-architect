@@ -6,6 +6,9 @@ deterministic gold-standard LaTeX scaffolding.
 import tempfile
 import unittest
 from datetime import date
+from pathlib import Path
+
+from PIL import Image
 
 from src.prompts.coder_prompts import get_coder_prompt
 from src.prompts.local_prompts import (
@@ -783,6 +786,76 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
             free_tier_guardrails=True,
         )
         self.assertIn("FREE-TIER ANGLO-SAXON RENDERING FLOOR", free_c)
+
+
+class TestCoverLetterSignature(unittest.TestCase):
+    """A generated letter keeps the signature the prompt asks for."""
+
+    SIGNATURE = "\\includegraphics[height=1.4cm]{Signature.pdf}"
+
+    def _assemble(self, ending: str) -> str:
+        scaffold = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            document_type="cover_letter",
+            target_language="en",
+        )
+        body = "Dear Hiring Team,\n\nI apply for the role.\n\n" + ending
+        return assemble_local_latex_document(scaffold, body)
+
+    def _ending(self, letter: str) -> str:
+        return letter.split("I apply for the role.", 1)[1].split("\\end{document}", 1)[0].strip()
+
+    def test_a_signature_the_model_left_out_comes_back_above_the_name(self) -> None:
+        """The Citadel letter of December 22, 2026 ended this way."""
+        letter = self._assemble("\\vspace{1.5mm}\nSincerely,\\\\[5mm]\nAda Lovelace\n")
+        self.assertEqual(
+            self._ending(letter),
+            f"\\vspace{{1.5mm}}\nSincerely,\\\\[1.5mm]\n{self.SIGNATURE}\\\\\nAda Lovelace",
+        )
+
+    def test_a_bold_name_and_a_line_break_after_it_are_handled(self) -> None:
+        """The name is kept as the model wrote it, without a break after the last line."""
+        letter = self._assemble("Sincerely,\\\\\n\\textbf{Ada Lovelace}\\\\\n")
+        self.assertEqual(
+            self._ending(letter),
+            f"Sincerely,\\\\[1.5mm]\n{self.SIGNATURE}\\\\\n\\textbf{{Ada Lovelace}}",
+        )
+
+    def test_a_name_in_its_own_paragraph_gets_paragraph_breaks(self) -> None:
+        """A line break after a paragraph break would stop pdflatex."""
+        letter = self._assemble("Sincerely,\n\nAda Lovelace")
+        self.assertEqual(
+            self._ending(letter),
+            f"Sincerely,\n\n\\par\\noindent{self.SIGNATURE}\\par\\noindent Ada Lovelace",
+        )
+
+    def test_a_letter_with_a_signature_or_another_ending_is_left_alone(self) -> None:
+        """Only a missing signature before the printed name is restored."""
+        signed = f"Sincerely,\\\\[1mm]\n{self.SIGNATURE}\\\\\nAda Lovelace"
+        self.assertEqual(self._ending(self._assemble(signed)), signed)
+        unsigned = "Sincerely,\\\\[5mm]\nThe candidate"
+        self.assertEqual(self._ending(self._assemble(unsigned)), unsigned)
+
+    def test_restored_letters_compile_with_or_without_the_signature_file(self) -> None:
+        """Real pdflatex on both layouts, before and after the signature exists."""
+        endings = ("Sincerely,\\\\[5mm]\nAda Lovelace\n", "Sincerely,\n\nAda Lovelace\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            assets = Path(tmp, "assets")
+            assets.mkdir()
+            for has_signature in (False, True):
+                if has_signature:
+                    Image.new("RGB", (60, 20), "white").save(
+                        assets / "Signature.pdf", format="PDF"
+                    )
+                for ending in endings:
+                    with self.subTest(has_signature=has_signature, ending=ending):
+                        result = PDFCompiler(
+                            output_dir=str(Path(tmp, "out")), assets_dir=str(assets)
+                        ).compile_detailed(self._assemble(ending), document_type="cover_letter")
+                        self.assertTrue(result.success, msg=result.log_output)
+                        self.assertEqual(result.diagnostics, ())
+                        self.assertEqual("Signature.pdf>" in result.log_output, has_signature)
 
 
 if __name__ == "__main__":

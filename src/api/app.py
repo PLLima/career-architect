@@ -158,7 +158,7 @@ def create_app(
 
     api = FastAPI(
         title="Career Architect API",
-        version="2.0.1",
+        version="2.1.0",
         description=(
             "Local FastAPI backend providing two-stage LLM generation, LaTeX "
             "compilation diagnostics, PDF preview streaming, and MongoDB/Cloudinary persistence."

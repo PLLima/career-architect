@@ -1465,10 +1465,10 @@ describe('App Studio Workspace', () => {
       questions: [
         {
           id: 'preferred_start_date',
-          label: 'Preferred Start Date / Availability',
+          label: 'Preferred Start Date',
           question: 'When are you available to start this role?',
-          placeholder: 'e.g. Jul/Aug 2027',
-          suggested_default: 'Jul/Aug 2027',
+          placeholder: 'e.g. July or August 2027',
+          suggested_default: 'July or August 2027',
           multiline: false,
         },
         {
@@ -1505,9 +1505,9 @@ describe('App Studio Workspace', () => {
     expect(streamSpy).not.toHaveBeenCalled();
 
     const startInput = screen.getByLabelText(
-      /Preferred Start Date \/ Availability/i,
+      /Preferred Start Date/i,
     ) as HTMLInputElement;
-    expect(startInput.value).toBe('Jul/Aug 2027');
+    expect(startInput.value).toBe('July or August 2027');
 
     const motivationInput = screen.getByLabelText(/Personal Motivation & Focus/i);
     await user.type(
@@ -1526,7 +1526,7 @@ describe('App Studio Workspace', () => {
     );
     expect(sentPayload.job_description).toContain('[Candidate Clarifications]');
     expect(sentPayload.job_description).toContain(
-      '- Preferred Start Date / Availability: Jul/Aug 2027',
+      '- Preferred Start Date: July or August 2027',
     );
     expect(sentPayload.job_description).toContain(
       '- Personal Motivation & Focus: Building low-overhead C++ telemetry collectors at scale.',

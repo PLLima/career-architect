@@ -168,20 +168,20 @@ _CANDIDATE_HOME_COUNTRIES: frozenset[str] = frozenset(
     {"france", "frança", "franca", "brazil", "brasil", "brésil", "bresil"}
 )
 
-_MONTH_ABBR_EN: dict[int, str] = {
-    1: "Jan",
-    2: "Feb",
-    3: "Mar",
-    4: "Apr",
-    5: "May",
-    6: "Jun",
-    7: "Jul",
-    8: "Aug",
-    9: "Sep",
-    10: "Oct",
-    11: "Nov",
-    12: "Dec",
-}
+_MONTHS_EN: tuple[str, ...] = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 
 _YEAR_MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
 
@@ -203,10 +203,11 @@ def _clean_text(value: str | None) -> str:
     return "" if text.lower() in _PLACEHOLDER_VALUES else text
 
 
-def _suggest_start_window(professional_data: dict[str, Any] | None) -> str:
+def _suggest_start_date(professional_data: dict[str, Any] | None) -> str:
     """
-    Infer a non-binding availability hint from ongoing education coursework end date
-    (e.g., courseworkEndDate '2027-06' -> 'Jul/Aug 2027') when available.
+    Suggest the two months after the coursework of an ongoing degree ends
+    (courseworkEndDate '2027-06' -> 'July or August 2027'). The answer goes to the
+    model as it is, so it says "or": 'Jul/Aug 2027' was read as a period.
     """
     if not isinstance(professional_data, dict):
         return ""
@@ -234,14 +235,11 @@ def _suggest_start_window(professional_data: dict[str, Any] | None) -> str:
     if not milestones:
         return ""
     year, month = min(milestones)
-    next_month = 1 if month == 12 else month + 1
-    next_year = year + 1 if month == 12 else year
-    following_month = 1 if next_month == 12 else next_month + 1
-    if next_month == 12:
-        return f"{_MONTH_ABBR_EN[next_month]} {next_year}"
-    return (
-        f"{_MONTH_ABBR_EN[next_month]}/{_MONTH_ABBR_EN[following_month]} {next_year}"
-    )
+    # `month` counts from 1, so it is also the index of the month after it.
+    first, second = _MONTHS_EN[month % 12], _MONTHS_EN[(month + 1) % 12]
+    if month == 11:
+        return f"{first} {year} or {second} {year + 1}"
+    return f"{first} or {second} {year + month // 12}"
 
 
 def _has_direct_company_tie(
@@ -368,10 +366,10 @@ def detect_clarification_questions(
         questions.append(
             ClarificationQuestion(
                 id="preferred_start_date",
-                label="Preferred Start Date / Availability",
+                label="Preferred Start Date",
                 question=start_prompt,
-                placeholder="e.g. Jul/Aug 2027, Sep 2026, or Immediate",
-                suggested_default=_suggest_start_window(professional_data),
+                placeholder="e.g. July or August 2027, September 2026, or immediately",
+                suggested_default=_suggest_start_date(professional_data),
             )
         )
 

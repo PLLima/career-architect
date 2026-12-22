@@ -17,6 +17,7 @@ from src.prompts.strategy_rules import (
     MASTER_CV_STRATEGY,
     NETWORKING_RESUME_STRATEGY,
     POSTING_IS_NOT_PROOF,
+    START_DATE_IS_NOT_A_PERIOD,
     TARGETED_RESUME_STRATEGY,
     get_default_profile_photo,
     get_strategy_rules,
@@ -680,7 +681,7 @@ class TestCoverLetterFocus(unittest.TestCase):
             "NEVER rest it on the employer's size, assets under management",
             "ask whether a later start or another length is possible",
             "NEVER hide the gap in vague wording such as `under your flexible timing option`",
-            "NEVER promise dates the candidate JSON does not give",
+            "NEVER promise dates the candidate did not give",
         ):
             self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
         self.assertIn("first in the work the posting describes", COVER_LETTER_STRATEGY)
@@ -712,13 +713,16 @@ class TestCoverLetterFocus(unittest.TestCase):
             self.assertNotIn("350 to 450 words", prompt)
 
 
-class TestPostingIsNotProof(unittest.TestCase):
+class TestRulesForReadingAPosting(unittest.TestCase):
     """
-    The Citadel resume and letter of December 22, 2026 claimed "independent research
-    experience": the posting asked for it, and no entry of the database says it.
+    The Citadel documents of December 22, 2026 claimed "independent research experience"
+    that only the posting asked for, and turned the start date "Jul/Aug 2027" into
+    "available in July and August 2027".
     """
 
-    def test_every_prompt_that_reads_a_posting_carries_the_rule(self) -> None:
+    rules = (POSTING_IS_NOT_PROOF, START_DATE_IS_NOT_A_PERIOD)
+
+    def test_every_prompt_that_reads_a_posting_carries_the_rules(self) -> None:
         """Targeted and networking resumes and cover letters, full and compact prompts."""
         data = {"name": "Ada Lovelace"}
         for strategy, document_type in (
@@ -731,14 +735,26 @@ class TestPostingIsNotProof(unittest.TestCase):
                 "compact": get_local_reasoner_prompt("JD", data, strategy, document_type),
             }.items():
                 with self.subTest(strategy=strategy, document=document_type, prompt=name):
-                    self.assertEqual(prompt.count(POSTING_IS_NOT_PROOF), 1)
+                    for rule in self.rules:
+                        self.assertEqual(prompt.count(rule), 1)
+                    self.assertNotIn("availability window", prompt)
 
-    def test_resumes_without_a_posting_do_not_carry_it(self) -> None:
+    def test_a_start_date_is_never_a_period(self) -> None:
+        """Two months are a choice of when to start."""
+        for phrase in (
+            "when they can START, never the months they are free",
+            "write `available to start in July or August 2027`",
+            "NEVER `available in July and August 2027`",
+        ):
+            self.assertIn(phrase, START_DATE_IS_NOT_A_PERIOD)
+
+    def test_resumes_without_a_posting_do_not_carry_them(self) -> None:
         """The Master CV and the public resume answer no posting."""
         for strategy in ("master_cv", "generalist_online_resume"):
             with self.subTest(strategy=strategy):
                 prompt = get_local_reasoner_prompt("JD", {}, strategy)
-                self.assertNotIn(POSTING_IS_NOT_PROOF, prompt)
+                for rule in self.rules:
+                    self.assertNotIn(rule, prompt)
 
 
 if __name__ == "__main__":

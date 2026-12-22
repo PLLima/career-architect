@@ -9,6 +9,13 @@ POSTING_IS_NOT_PROOF = (
     "`production`) unless the JSON says it of that experience."
 )
 
+START_DATE_IS_NOT_A_PERIOD = (
+    "START DATE, NOT A PERIOD (MANDATORY): the candidate's availability says when they can "
+    "START, never the months they are free. Two months (`July or August 2027`, `Jul/Aug "
+    "2027`) are alternatives: write `available to start in July or August 2027`, NEVER "
+    "`available in July and August 2027`, and NEVER add an end date the candidate did not give."
+)
+
 MASTER_CV_STRATEGY = r"""Strategy Rules for Master CV:
 1. Length Constraint: There is NO page limit. This document serves as a comprehensive reference containing everything about the professional.
 2. Section Ordering & Titling: The order MUST be: `Professional Summary` (NEVER bare `Summary` or `Professional Objective`; localized: `Professional Summary` [EN] | `Profil professionnel` [FR] | `Resumo Profissional` [PT-BR]) -> `Skills & Languages` -> `Education` -> `Projects` -> `Experience` -> `Volunteering` -> `Achievements` -> `Interests`. Standardize the skills title to 'Skills & Languages' (localized). Begin the `Professional Summary` paragraph with a subtle first-line indentation tab (`\noindent\hspace*{1.2em}`), NEVER prepend `SEEKING ...` availability headlines (strictly reserved for `networking_resume`), and NEVER render `focusAreas` / focus-area lists or lead-in `tagline` lines anywhere in the CV.
@@ -56,7 +63,7 @@ TARGETED_RESUME_STRATEGY = r"""Strategy Rules for Targeted Resumes (ATS/Online):
    5) `Experience` (`Experience` [EN] | `Expérience professionnelle` [FR] | `Experiência Profissional` [PT-BR])
    6) `Achievements` (`Achievements` [EN] | `Distinctions` [FR] | `Conquistas` [PT-BR])
    7) `Interests` — ONLY on Continental Standard resumes (`Interests` [EN] | `Centres d'intérêt` [FR] | `Interesses` [PT-BR]).
-3. Professional Summary: Keep it concise (2–4 lines max), starting the paragraph with a subtle first-line indentation tab (`\noindent\hspace*{1.2em}`). State the target role, availability/duration if specified in natural prose, and apply Markdown bold ('**bold**') to highlight 3 to 5 core competencies directly matching the job posting. NEVER prepend an uppercase `SEEKING ...` availability headline line (strictly reserved for `networking_resume`), and NEVER render `focusAreas` / focus-area lists anywhere in the resume. """ + POSTING_IS_NOT_PROOF + r"""
+3. Professional Summary: Keep it concise (2–4 lines max), starting the paragraph with a subtle first-line indentation tab (`\noindent\hspace*{1.2em}`). State the target role, start date and duration if specified in natural prose, and apply Markdown bold ('**bold**') to highlight 3 to 5 core competencies directly matching the job posting. NEVER prepend an uppercase `SEEKING ...` availability headline line (strictly reserved for `networking_resume`), and NEVER render `focusAreas` / focus-area lists anywhere in the resume. """ + POSTING_IS_NOT_PROOF + " " + START_DATE_IS_NOT_A_PERIOD + r"""
 4. Projects & Experiences Selection & 1-Page Content Budget (CRITICAL): Sort by descending relevance to the target job description. NEVER truncate or abridge `resumeDescription`, `briefDescription`, or `detailedDescription` bullet sentences from the candidate data. Strictly enforce the following density budgets by Geographical Standard:
  - **Continental Standard (1-Flagship Budget):** Because the circular photo and mandatory `Interests` / `Centres d'intérêt` section consume ~110–120 pt of vertical height, you MUST select **EXACTLY 3 projects and 3 experiences** (6 entries total), ONLY the latest/highest education level (ongoing university degree(s), max 2; omit high-school/technical diplomas), and at most 2 achievements. The Reasoner MUST tag **AT MOST 1 flagship entry** (either 1 project OR 1 experience, max 3 bullets) as `[TARGET MATCH]` (`detailedDescription`), and tag ALL remaining 5 entries as `[SECONDARY ENTRY]` (`briefDescription`, 1 bullet each). NEVER tag 2 or more entries as `[TARGET MATCH]` on a Continental Standard targeted resume.
  - **Anglo-Saxon Standard:** Select **3 projects and 3 experiences** (6 entries total), ONLY the latest/highest education level (ongoing university degree(s), max 2; omit high-school/technical diplomas), and 2–3 achievements. Tag AT MOST 2 entries as `[TARGET MATCH]` (`detailedDescription`) and the remaining 4 as `[SECONDARY ENTRY]` (`briefDescription`), OR render all 6 using `briefDescription` if total bullet lines would threaten the 1-page ceiling.
@@ -107,7 +114,7 @@ NETWORKING_RESUME_STRATEGY = r"""Strategy Rules for Networking Resumes (In-Perso
    5) `Technical Projects`
    6) `Interests` — ONLY on Continental Standard resumes.
 3. Data Mapping: Strictly render the complete, unabridged 'briefDescription' string (a 1-bullet STAR summary, preserving all `**bold**` markers) for ALL `experiences`, `projects`, and `volunteering` to save vertical space. Ignore the Reasoner's Match Rule tags for description length.
-4. Professional Summary: Title the section `Professional Summary` (NEVER `Professional Objective`). Begin flush-left (`\noindent`, NO first-line indentation tab on `networking_resume`) with a bold uppercase modular availability line separated strictly by en-dashes `--` (e.g., `\noindent\textbf{SEEKING CÉSURE / OFF-CYCLE INTERNSHIP: [TARGET ROLE] -- 5--6 MONTHS -- START: JUL/AUG 2027} \\`) followed immediately by a concise 2-line pitch highlighting core competencies in bold. NEVER use em-dashes (`---`) in the headline, project titles, or date/duration ranges, and NEVER render `focusAreas` lists. """ + POSTING_IS_NOT_PROOF + r"""
+4. Professional Summary: Title the section `Professional Summary` (NEVER `Professional Objective`). Begin flush-left (`\noindent`, NO first-line indentation tab on `networking_resume`) with a bold uppercase modular availability line separated strictly by en-dashes `--` (e.g., `\noindent\textbf{SEEKING CÉSURE / OFF-CYCLE INTERNSHIP: [TARGET ROLE] -- 5--6 MONTHS -- START: JUL OR AUG 2027} \\`) followed immediately by a concise 2-line pitch highlighting core competencies in bold. NEVER use em-dashes (`---`) in the headline, project titles, or date/duration ranges, and NEVER render `focusAreas` lists. """ + POSTING_IS_NOT_PROOF + " " + START_DATE_IS_NOT_A_PERIOD + r"""
 5. Selection & Page-Fill Density (CRITICAL):
  - Education Scope: Include ONLY the candidate's latest/highest education level (ongoing university/higher-education degree(s), max 2 entries); omit earlier high-school or technical-high-school diplomas to save vertical space.
  - Anglo-Saxon Standard (`\small` global font, no photo, no interests): Select **8 entries total** — either **5 projects and 3 experiences** OR **4 projects and 4 experiences**, depending on which combination best matches the specific target role.
@@ -193,7 +200,7 @@ COVER_LETTER_FOCUS_RULES = (
     "- SHORT SENTENCES (MANDATORY): at most 3 sentences per paragraph, each with one main "
     "point and at most 30 words. When a paragraph needs more, leave out its least relevant "
     "fact; the first paragraph gives at most 2 results from the studies.\n"
-    "- STATE ONCE: give the availability window, the spoken languages and the degrees once "
+    "- STATE ONCE: give the start date, the spoken languages and the degrees once "
     "each, in plain words (`fluent in English and French`, never `fluent in English "
     "(Fluent -- C1)`), and turn shorthand from the data into full phrases (`a GPA of "
     "3.9/4.0`, never `a GPA 3.9/4.0`).\n"
@@ -201,6 +208,7 @@ COVER_LETTER_FOCUS_RULES = (
     "JSON states it. When an entry says the candidate collaborated, co-developed or worked "
     "in a team, NEVER write `I led`, `I owned` or `I spearheaded`; `co-led` stays `co-led`.\n"
     f"- {POSTING_IS_NOT_PROOF}\n"
+    f"- {START_DATE_IS_NOT_A_PERIOD}\n"
     "- WHOLE FACTS: when shortening a stored sentence, keep the object of its verb (`I "
     "co-developed a strategy game in a 2-person team`, never `I co-developed in a 2-person "
     "team`), keep `including` before a partial list, keep each tool and number with the noun "
@@ -211,21 +219,21 @@ COVER_LETTER_FOCUS_RULES = (
     "(the team's tasks, data and methods, and how its results are used), then in verified "
     "research about them; NEVER rest it on the employer's size, assets under management, "
     "revenue or rankings.\n"
-    "- AVAILABILITY FIT: compare the candidate's availability with the dates and length the "
+    "- AVAILABILITY FIT: compare the candidate's start date with the dates and length the "
     "posting gives. If they do not match, say so once, plainly, with the candidate's own "
     "dates, and ask whether a later start or another length is possible; NEVER hide the gap "
     "in vague wording such as `under your flexible timing option`, and NEVER promise dates "
-    "the candidate JSON does not give. Say it in plain words (`I am available from July 2027. "
+    "the candidate did not give. Say it in plain words (`I am available from July 2027. "
     "As the program runs from June to August, would a later start be possible?`).\n"
 )
 
 COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:
-1. Narrative Architecture (Strict 1-Page Prose, 5 Paragraphs): Write a cohesive, persuasive business letter — NEVER a bulleted resume, skills catalog, or tagged CV entry list. Do NOT use `[TARGET MATCH]` or `[SECONDARY ENTRY]` tags. Keep paragraphs balanced and scannable (4 substantive paragraphs + 1 crisp 2-sentence closing paragraph), applying selective **bold** (`\textbf{...}`) to anchor the target role, availability window, flagship project names, key technologies, and leadership titles.
+1. Narrative Architecture (Strict 1-Page Prose, 5 Paragraphs): Write a cohesive, persuasive business letter — NEVER a bulleted resume, skills catalog, or tagged CV entry list. Do NOT use `[TARGET MATCH]` or `[SECONDARY ENTRY]` tags. Keep paragraphs balanced and scannable (4 substantive paragraphs + 1 crisp 2-sentence closing paragraph), applying selective **bold** (`\textbf{...}`) to anchor the target role, start date, flagship project names, key technologies, and leadership titles.
 2. Header, Date & Recipient Block (CRITICAL):
  - Header: Use the exact clean 2-line centered black-name header matching the Anglo-Saxon resume (NO `fontawesome5` icons): Line 1 = `\textcolor{darkgray}{Location \quad \textbar \quad Phone \quad \textbar \quad \href{mailto:...}{...}} \\`; Line 2 = `\textcolor{darkgray}{\href{https://...}{linkedin.com/in/...} \quad \textbar \quad \href{https://...}{github.com/...} \quad \textbar \quad \href{https://...}{pllima.com}}` — copying ALL contact values verbatim from `Verified Candidate Header Metadata` (NEVER invent emails/handles or replace display URLs with generic words like `LinkedIn`/`GitHub`), followed by `\vspace{-2mm}\textcolor{primary}{\hrule}\vspace{6mm}`.
  - Date & Recipient: Print the explicit localized full date from `Verified Candidate Header Metadata` (e.g., `November 30, 2026` [EN] | `30 novembre 2026` [FR] | `30 de novembro de 2026` [PT-BR]; NEVER bare `\today`), followed by `\vspace{3mm}`, then a 3-line recipient block where **ONLY line 1 (team/department name)** is `\textbf{...}` and lines 2–3 (company legal name and city/country) are regular weight, followed by `\vspace{3mm}` and localized formal salutation (`Dear Hiring Team,` [EN] | `Madame, Monsieur,` [FR] | `Prezada equipe de recrutamento,` [PT-BR]).
 3. Paragraph Blueprint:
- - Paragraph 1 (Opening Hook & Positioning): Name the exact target role in **bold** (and Job ID if present), establish the candidate's Franco-Brazilian double-degree positioning (CentraleSupélec + UFRGS), relevant milestone/GPA, language fluency, work authorization, and **bold** availability window.
+ - Paragraph 1 (Opening Hook & Positioning): Name the exact target role in **bold** (and Job ID if present), establish the candidate's Franco-Brazilian double-degree positioning (CentraleSupélec + UFRGS), relevant milestone/GPA, language fluency, work authorization, and **bold** start date.
  - Paragraph 2 (Core Technical Proof): Connect the 2 most relevant verified candidate projects or experiences (highlighting project names and flagship technologies in **bold** with concrete metrics from the database) directly to the employer's technical stack, domain problems, and web-researched engineering themes — explaining how the work transfers rather than recapping resume bullets.
  - Paragraph 3 (Collaboration, Communication & Delivery): Demonstrate explaining technical trade-offs to diverse audiences, cross-functional execution, client/panel delivery, or mentoring (highlighting key organizations/roles in **bold**) calibrated to the employer archetype.
  - Paragraph 4 (Company-Specific Motivation): Ground motivation first in the work the posting describes, then in concrete employer products, platforms, research initiatives, or stated principles (never generic flattery, firm size or assets under management).

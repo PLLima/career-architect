@@ -16,7 +16,11 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from src.prompts.strategy_rules import COVER_LETTER_FOCUS_RULES, POSTING_IS_NOT_PROOF
+from src.prompts.strategy_rules import (
+    COVER_LETTER_FOCUS_RULES,
+    POSTING_IS_NOT_PROOF,
+    START_DATE_IS_NOT_A_PERIOD,
+)
 from src.utils.latex_formatting import get_locale_bundle
 from src.utils.skill_sorter import format_target_language, normalize_language_code
 
@@ -223,7 +227,8 @@ def _compact_strategy_brief(
             f"- Budget: latest university education only (max 2), {budget}, NO Achievements, NO soft skills.\n"
             "- Render complete briefDescription (1 bullet per entry)."
             f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}\n"
-            f"- {POSTING_IS_NOT_PROOF}"
+            f"- {POSTING_IS_NOT_PROOF}\n"
+            f"- {START_DATE_IS_NOT_A_PERIOD}"
         )
 
     if strategy == "generalist_online_resume":
@@ -260,7 +265,8 @@ def _compact_strategy_brief(
         f"- {budget}\n"
         "- NEVER prepend a 'SEEKING ...' line, render focusAreas or list soft skills."
         f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}{_NON_REDUNDANT_RULE}\n"
-        f"- {POSTING_IS_NOT_PROOF}"
+        f"- {POSTING_IS_NOT_PROOF}\n"
+        f"- {START_DATE_IS_NOT_A_PERIOD}"
     )
 
 
@@ -360,7 +366,7 @@ def get_local_reasoner_prompt(
             f"{rules_brief}\n"
             f"{rigor_block}"
             "- Output clean Markdown with:\n"
-            "  1. **Letter Framing & Recipient Block**: Exact target role, team, real company name and city from Target Context (NEVER write internal archetypes like 'quant_ib'), localized salutation, availability.\n"
+            "  1. **Letter Framing & Recipient Block**: Exact target role, team, real company name and city from Target Context (NEVER write internal archetypes like 'quant_ib'), localized salutation, start date.\n"
             "  2. **Employer Hooks**: 2-3 specific hooks from the job description + `[Why?](#why \"1 concise sentence\")`.\n"
             "  3. **Paragraph Plan (Paragraphs 1 to 5)**: Core angle, 1-2 verified projects/experiences (at most 4 across the letter) with exact metrics from the JSON (NEVER add .00 to integers), bold anchor phrases (`**phrase**`), and `[Why?](#why \"1 concise sentence\")` after each heading.\n"
             "- Silently fix typos in `[Candidate Clarifications]` (e.g. '5-6 monghts' -> '5-6 months').\n"

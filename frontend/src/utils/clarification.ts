@@ -50,6 +50,14 @@ export function normalizeClarificationAnswer(raw: string): string {
 }
 
 /**
+ * Write "or" for the slash between two possible start dates. The model read
+ * "Jul/Aug 2027" as a period and wrote "available in July and August 2027".
+ */
+function spellOutStartDateChoice(answer: string): string {
+  return answer.replace(/(\p{L}{3,}\.?(?:\s\d{4})?)\s*\/\s*(?=\p{L}{3,})/gu, '$1 or ');
+}
+
+/**
  * Format non-empty candidate clarification answers into a structured context block
  * injected only into the active generation run (never mutating MongoDB records).
  */
@@ -59,7 +67,9 @@ export function formatClarificationBlock(
 ): string {
   const lines = questions
     .map((q) => {
-      const value = normalizeClarificationAnswer(answers[q.id] ?? '');
+      const answer = normalizeClarificationAnswer(answers[q.id] ?? '');
+      const value =
+        q.id === 'preferred_start_date' ? spellOutStartDateChoice(answer) : answer;
       return value ? `- ${q.label}: ${value}` : '';
     })
     .filter(Boolean);

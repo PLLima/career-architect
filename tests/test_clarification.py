@@ -85,8 +85,31 @@ class TestClarificationDetector(unittest.TestCase):
             ids,
             ["preferred_start_date", "preferred_duration", "role_motivation"],
         )
-        self.assertEqual(questions[0].suggested_default, "Jul/Aug 2027")
+        self.assertEqual(questions[0].suggested_default, "July or August 2027")
         self.assertTrue(questions[2].multiline)
+
+    def test_the_suggested_start_date_is_a_choice_of_two_months(self) -> None:
+        """'Jul/Aug 2027' became "available in July and August 2027" in a letter."""
+        for coursework_end, suggestion in (
+            ("2027-06", "July or August 2027"),
+            ("2027-10", "November or December 2027"),
+            ("2027-11", "December 2027 or January 2028"),
+            ("2027-12", "January or February 2028"),
+        ):
+            with self.subTest(coursework_end=coursework_end):
+                degree = {
+                    "metadata": {"ongoing": True},
+                    "timeline": {"courseworkEndDate": coursework_end},
+                }
+                questions = detect_clarification_questions(
+                    role="Software Engineering Intern",
+                    company="Datadog",
+                    country="France",
+                    job_description="Join our tracing team in Paris.",
+                    professional_data={"education": [degree]},
+                )
+                self.assertEqual(questions[0].id, "preferred_start_date")
+                self.assertEqual(questions[0].suggested_default, suggestion)
 
     def test_foreign_country_with_visa_mention_triggers_logistics_question(
         self,
@@ -309,7 +332,9 @@ class TestClarificationDetector(unittest.TestCase):
             professional_data=profile_dec,
         )
         by_id = {q.id: q for q in q_dec}
-        self.assertEqual(by_id["preferred_start_date"].suggested_default, "Dec 2027")
+        self.assertEqual(
+            by_id["preferred_start_date"].suggested_default, "December 2027 or January 2028"
+        )
         self.assertNotIn("company_connection", by_id)
 
         q_bad_edu = detect_clarification_questions(

@@ -332,9 +332,9 @@ const ANSWERS = {
 const QUESTIONS = ['start_date', 'motivation', 'relocation'].map((id) => ({
   id,
   field: id,
-  label: 'Preferred Start Date / Availability',
+  label: 'Preferred Start Date',
   question: 'The posting does not state a start date. When are you available to start this role?',
-  placeholder: 'e.g. Jul/Aug 2027, Sep 2026, or Immediate',
+  placeholder: 'e.g. July or August 2027, September 2026, or immediately',
   input_type: 'text',
   suggestions: ['Immediate', '6 months'],
 }));

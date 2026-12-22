@@ -46,4 +46,31 @@ describe('clarification normalization', () => {
       mergeClarificationsIntoJd('Base JD', '[Candidate Clarifications]\n- X: Y'),
     ).toBe('Base JD\n\n[Candidate Clarifications]\n- X: Y');
   });
+
+  it.each([
+    ['Jul/Aug 2027', 'Jul or Aug 2027'],
+    ['July 2027 / August 2027', 'July 2027 or August 2027'],
+    ['juil./août 2027', 'juil. or août 2027'],
+    ['jul/ago/set 2027', 'jul or ago or set 2027'],
+    ['01/07/2027', '01/07/2027'],
+    ['01/Jul/2027', '01/Jul/2027'],
+    ['July or August 2027', 'July or August 2027'],
+  ])('sends the start date %s as a choice, never as a period', (typed, sent) => {
+    const question = (id: string) => ({
+      id,
+      label: id,
+      question: '',
+      placeholder: '',
+      suggested_default: '',
+      multiline: false,
+    });
+    expect(
+      formatClarificationBlock(
+        [question('preferred_start_date'), question('role_motivation')],
+        { preferred_start_date: typed, role_motivation: 'C++/Rust and AI/ML work' },
+      ),
+    ).toBe(
+      `[Candidate Clarifications]\n- preferred_start_date: ${sent}\n- role_motivation: C++/Rust and AI/ML work`,
+    );
+  });
 });

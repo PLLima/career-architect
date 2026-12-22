@@ -864,7 +864,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
                 "relocation_or_authorization",
             ],
         )
-        self.assertEqual(body["questions"][0]["suggested_default"], "Jul/Aug 2027")
+        self.assertEqual(body["questions"][0]["suggested_default"], "July or August 2027")
 
         # Baseline CVs return zero clarification questions
         baseline_resp = self.client.post(

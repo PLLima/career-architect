@@ -191,8 +191,8 @@ describe('App Studio Workspace', () => {
       expect(screen.getByTestId('strategy-resolution-banner')).toBeInTheDocument();
     });
     const banner = screen.getByTestId('strategy-resolution-banner');
-    expect(banner).toHaveTextContent(/Anglo-Saxon \(No Photo\)/i);
-    expect(banner).toHaveTextContent(/Multinational • US/i);
+    expect(banner).toHaveTextContent(/English.*Anglo-Saxon format \(no photo\)/i);
+    expect(banner).toHaveTextContent(/Multinational, US/i);
     expect(banner).toHaveTextContent(/Low-latency global payment APIs/i);
 
     await user.click(
@@ -372,9 +372,9 @@ describe('App Studio Workspace', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Save Both$/i })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /^Save & Publish Both$/i })).toBeEnabled();
     });
-    await user.click(screen.getByRole('button', { name: /^Save Both$/i }));
+    await user.click(screen.getByRole('button', { name: /^Save & Publish Both$/i }));
     await waitFor(() => {
       expect(saveSpy).toHaveBeenCalledTimes(2);
     });
@@ -492,20 +492,32 @@ describe('App Studio Workspace', () => {
       expect(screen.getByRole('tab', { name: /^PT-BR/i })).toBeInTheDocument();
     });
 
-    // After batch completes, EN is selected first with its own Anglo-Saxon standard
-    // while the batch process strip summarizes all 3 completed languages.
-    expect(screen.getByTestId('batch-process-summary')).toHaveTextContent(
-      /Batch \(3\/3\):.*EN.*Anglo-Saxon.*FR.*Continental.*PT-BR.*Continental/i,
-    );
+    // After the batch, EN opens first with its own Anglo-Saxon format, and each
+    // language's tab says it is ready.
+    for (const name of [/^EN, ready/, /^FR, ready/, /^PT-BR, ready/]) {
+      expect(screen.getByRole('tab', { name })).toBeEnabled();
+    }
+    expect(screen.queryByTestId('batch-process-summary')).not.toBeInTheDocument();
     expect(screen.getByTestId('strategy-resolution-banner')).toHaveTextContent(
-      /Viewing EN:.*Anglo-Saxon \(No Photo\)/i,
+      /English.*Anglo-Saxon format \(no photo\)/i,
     );
     await user.click(screen.getByRole('tab', { name: /^PT-BR/i }));
     expect(screen.getByTestId('strategy-resolution-banner')).toHaveTextContent(
-      /Viewing PT-BR:.*Continental \(Photo \+ Interests\)/i,
+      /Portuguese \(Brazil\).*Continental format \(photo and interests\)/i,
     );
+    // Another language keeps the open stage, and the code pane names it once
+    expect(screen.getByText('LaTeX Source: PT-BR')).toBeInTheDocument();
+    expect(screen.getByText('Ctrl+Enter to recompile')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^1\. Blueprint/ }));
+    await user.click(screen.getByRole('tab', { name: /^FR/i }));
+    expect(screen.getByRole('button', { name: /^1\. Blueprint/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: /^2\. LaTeX & PDF/ }));
+    await user.click(screen.getByRole('tab', { name: /^PT-BR/i }));
 
-    await user.click(screen.getByRole('button', { name: /^Save All \(3\)$/i }));
+    await user.click(screen.getByRole('button', { name: /^Save & Publish All \(3\)$/i }));
     await waitFor(() => {
       expect(saveSpy).toHaveBeenCalledTimes(3);
     });
@@ -640,7 +652,7 @@ describe('App Studio Workspace', () => {
 
     // Empty workspace hides tabs and CodeMirror/PDF boxes until output exists
     expect(
-      screen.queryByRole('button', { name: /2\. LaTeX & Preview/i }),
+      screen.queryByRole('button', { name: /2\. LaTeX & PDF/i }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/No compiled PDF yet/i)).not.toBeInTheDocument();
 
@@ -819,10 +831,11 @@ describe('App Studio Workspace', () => {
       'disabled:opacity-45',
       'disabled:cursor-not-allowed',
     );
-    expect(screen.queryByRole('tab', { name: /^FR/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /^PT-BR/i })).not.toBeInTheDocument();
+    // The languages still to be written show their place, but cannot be opened
+    expect(screen.getByRole('tab', { name: /^FR, waiting/i })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: /^PT-BR, waiting/i })).toBeDisabled();
     expect(
-      screen.queryByRole('button', { name: /2\. LaTeX & Preview/i }),
+      screen.queryByRole('button', { name: /2\. LaTeX & PDF/i }),
     ).not.toBeInTheDocument();
 
     // Abort unlocks the UI without exposing incomplete FR/PT-BR tabs
@@ -927,8 +940,8 @@ describe('App Studio Workspace', () => {
 
     const banner = screen.getByTestId('strategy-resolution-banner');
     expect(banner).toHaveTextContent(/Cover Letter/i);
-    expect(banner).toHaveTextContent(/Anglo-Saxon Register \(Signature\)/i);
-    expect(banner).not.toHaveTextContent(/Anglo-Saxon \(No Photo\)/i);
+    expect(banner).toHaveTextContent(/Anglo-Saxon register \(signed\)/i);
+    expect(banner).not.toHaveTextContent(/no photo/i);
     expect(banner).not.toHaveTextContent(/Targeted ATS/i);
   });
 
@@ -994,10 +1007,10 @@ describe('App Studio Workspace', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText(/^Pipeline failed\.$/i)).toBeInTheDocument();
 
-    // Batch summary shows 0/2 ready with no stuck spinning loader
-    const batchSummary = screen.getByTestId('batch-process-summary');
-    expect(batchSummary).toHaveTextContent(/Batch \(0\/2\):/i);
-    expect(batchSummary.querySelector('.animate-spin')).toBeNull();
+    // No document is left spinning as if it were still being written
+    expect(
+      screen.getByRole('region', { name: 'Workspace' }).querySelector('.animate-spin'),
+    ).toBeNull();
   });
 
   it('converts all drafted Stage 1 blueprints to LaTeX in one batch', async () => {
@@ -1107,7 +1120,7 @@ describe('App Studio Workspace', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /^Save Both$/i }),
+        screen.getByRole('button', { name: /^Save & Publish Both$/i }),
       ).toBeEnabled();
     });
     expect(
@@ -1144,7 +1157,7 @@ describe('App Studio Workspace', () => {
     // Fresh category hides Tab 2 and empty boxes before any run starts
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));
     expect(
-      screen.queryByRole('button', { name: /2\. LaTeX & Preview/i }),
+      screen.queryByRole('button', { name: /2\. LaTeX & PDF/i }),
     ).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('button', {
@@ -1158,16 +1171,16 @@ describe('App Studio Workspace', () => {
     expect(screen.queryByText(/No compiled PDF yet/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Compiler & AI Repair/i)).not.toBeInTheDocument();
 
-    // Unfinished batch pills are disabled with cursor-not-allowed
-    const enPill = screen.getByTestId('process-pill-baseline:en');
-    const frPill = screen.getByTestId('process-pill-baseline:fr');
-    const ptPill = screen.getByTestId('process-pill-baseline:pt-br');
-    expect(enPill).toBeDisabled();
-    expect(enPill).toHaveClass('cursor-not-allowed');
-    expect(frPill).toBeDisabled();
-    expect(frPill).toHaveClass('cursor-not-allowed');
-    expect(ptPill).toBeDisabled();
-    expect(ptPill).toHaveClass('cursor-not-allowed');
+    // The live document's tab stays open; the others wait, disabled
+    expect(screen.getByTestId('document-tab-baseline:en')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    for (const key of ['fr', 'pt-br']) {
+      const tab = screen.getByTestId(`document-tab-baseline:${key}`);
+      expect(tab).toBeDisabled();
+      expect(tab).toHaveClass('cursor-not-allowed');
+    }
 
     // EN completes while FR begins running
     act(() => {
@@ -1223,14 +1236,17 @@ describe('App Studio Workspace', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('process-pill-baseline:en')).toBeEnabled();
+      expect(screen.getByRole('tab', { name: 'EN, ready, 1 page' })).toBeEnabled();
     });
-    expect(screen.getByTestId('process-pill-baseline:en')).toHaveClass('cursor-pointer');
-    expect(screen.getByTestId('process-pill-baseline:fr')).toBeDisabled();
-    expect(screen.getByTestId('process-pill-baseline:fr')).toHaveClass('cursor-not-allowed');
+    expect(screen.getByTestId('document-tab-baseline:en')).toHaveClass('cursor-pointer');
+    expect(screen.getByTestId('document-tab-baseline:fr')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByTestId('document-tab-baseline:pt-br')).toBeDisabled();
 
     // Clicking finished EN during active FR run opens safe read-only inspection
-    await user.click(screen.getByTestId('process-pill-baseline:en'));
+    await user.click(screen.getByTestId('document-tab-baseline:en'));
     expect(screen.getByTestId('readonly-inspection-badge')).toHaveTextContent(
       /Read-only \(EN\)/i,
     );
@@ -1269,7 +1285,7 @@ describe('App Studio Workspace', () => {
     );
 
     // User can safely inspect EN's Stage 1 Blueprint in read-only mode (no Edit Raw button)
-    await user.click(screen.getByRole('button', { name: /1\. Reasoner Blueprint/i }));
+    await user.click(screen.getByRole('button', { name: /1\. Blueprint/i }));
     expect(screen.getByTestId('blueprint-markdown-preview')).toHaveTextContent(
       /EN Blueprint/i,
     );
@@ -1437,7 +1453,7 @@ describe('App Studio Workspace', () => {
       ).not.toBeInTheDocument();
     });
     expect(screen.getByText(/Repaired and recompiled EN, FR\./i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Save All \(3\)/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Save & Publish All \(3\)/i })).toBeEnabled();
   });
 
   it('prompts skippable pre-generation clarifications and injects answers into active run without mutating sidebar JD', async () => {
@@ -1636,10 +1652,10 @@ describe('App Studio Workspace', () => {
         screen.getByRole('button', { name: /Generate Resume \+ Cover Letter/i }),
       );
 
-      await screen.findByRole('button', { name: /Save Both/i });
+      await screen.findByRole('button', { name: /Save & Publish Both/i });
 
       // First save only the active Resume via Save & Publish
-      await user.click(screen.getByRole('button', { name: /Save & Publish/i }));
+      await user.click(screen.getByRole('button', { name: /^Save & Publish Resume$/i }));
       expect(
         await screen.findByText('Saved Resume to Saved Documents.'),
       ).toBeInTheDocument();
@@ -1647,7 +1663,7 @@ describe('App Studio Workspace', () => {
       expect(screen.getByRole('button', { name: 'Open Resumes & CVs' })).toBeInTheDocument();
 
       // Then click Save Both: Resume must NOT be re-saved, only Cover Letter is saved
-      await user.click(screen.getByRole('button', { name: /Save Both/i }));
+      await user.click(screen.getByRole('button', { name: /Save & Publish Both/i }));
       const batchBanner = await screen.findByTestId('batch-save-banner');
       expect(batchBanner).toHaveTextContent(
         'Saved Resume and Cover Letter to Saved Documents.',
@@ -1784,7 +1800,7 @@ describe('App Studio Workspace', () => {
       screen.queryByText(/JPMorganChase Tier-1 bank strategy\./i),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /2\. LaTeX & Preview/i }),
+      screen.queryByRole('button', { name: /2\. LaTeX & PDF/i }),
     ).not.toBeInTheDocument();
 
     // Toggle Networking Handout OFF -> Targeted ATS resume is still intact in memory
@@ -1809,7 +1825,7 @@ describe('App Studio Workspace', () => {
     await user.click(
       screen.getByRole('button', { name: /Generate Generalist Resumes/i }),
     );
-    await screen.findByRole('button', { name: /Save All \(3\)/i });
+    await screen.findByRole('button', { name: /Save & Publish All \(3\)/i });
 
     // 4. Switch Baseline selector to Master Reference CV -> clean Master empty state
     chooseOption(screen.getByLabelText(/Baseline Document/i), 'Master Reference CV');
@@ -1817,13 +1833,13 @@ describe('App Studio Workspace', () => {
       screen.getByText(/No Master Reference CVs generated yet/i),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Save All \(3\)/i }),
+      screen.queryByRole('button', { name: /Save & Publish All \(3\)/i }),
     ).not.toBeInTheDocument();
 
     // 5. Switch back to Generalist Online Resume -> all 3 generated resumes preserved!
     chooseOption(screen.getByLabelText(/Baseline Document/i), 'Generalist Online Resume');
     expect(
-      screen.getByRole('button', { name: /Save All \(3\)/i }),
+      screen.getByRole('button', { name: /Save & Publish All \(3\)/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^EN/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^FR/i })).toBeInTheDocument();
@@ -2218,7 +2234,7 @@ describe('App Studio Workspace', () => {
     );
 
     const saveSingleBtn = await screen.findByRole('button', {
-      name: /^Export PDF$/i,
+      name: /^Export EN PDF$/i,
     });
     const saveBatchBtn = screen.getByRole('button', {
       name: /^Export All PDFs \(3\)$/i,
@@ -2673,9 +2689,9 @@ describe('App Studio Workspace', () => {
     );
 
     // Save All -> fails once -> succeeds with uploaded_to_cloudinary: false
-    await user.click(screen.getByRole('button', { name: /Save All \(2\)/i }));
+    await user.click(screen.getByRole('button', { name: /Save & Publish All \(2\)/i }));
     await screen.findByText(/Save batch timeout/i);
-    await user.click(screen.getByRole('button', { name: /Save All \(2\)/i }));
+    await user.click(screen.getByRole('button', { name: /Save & Publish All \(2\)/i }));
     const banner = await screen.findByTestId('batch-save-banner');
     expect(banner).toHaveTextContent(/Not published online: .+\./);
   });

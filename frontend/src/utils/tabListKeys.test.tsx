@@ -42,3 +42,23 @@ it('opens and focuses tabs with the arrow keys, Home and End', async () => {
     expect(tab).toHaveAttribute('aria-selected', 'true');
   }
 });
+
+it('skips a tab that cannot be opened yet', async () => {
+  const user = userEvent.setup();
+  render(
+    <div role="tablist" onKeyDown={handleTabListKeys}>
+      <button type="button" role="tab" aria-selected tabIndex={0}>
+        A
+      </button>
+      <button type="button" role="tab" aria-selected={false} tabIndex={-1} disabled>
+        B
+      </button>
+      <button type="button" role="tab" aria-selected={false} tabIndex={-1}>
+        C
+      </button>
+    </div>,
+  );
+  await user.tab();
+  await user.keyboard('{ArrowRight}');
+  expect(screen.getByRole('tab', { name: 'C' })).toHaveFocus();
+});

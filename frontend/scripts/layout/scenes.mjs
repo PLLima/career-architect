@@ -2,7 +2,7 @@
 const WIDE = { width: 1440, height: 900 };
 /** Where the Studio shows its settings and its results one at a time. */
 const COMPACT_BELOW = 1024;
-const RESULTS = ['result', 'blueprint', 'editor', 'pdf'];
+const RESULTS = ['result', 'letter', 'blueprint', 'editor', 'pdf'];
 const SETTINGS = ['studio', 'baseline', 'network'];
 
 export function makeScenes(page, address) {
@@ -56,9 +56,13 @@ export function makeScenes(page, address) {
       await page.getByRole('dialog').waitFor();
     },
     result: generate,
+    letter: async () => {
+      await generate();
+      await tab(/^Cover Letter/).click();
+    },
     blueprint: async () => {
       await generate();
-      await button(/Reasoner Blueprint/).click();
+      await button(/^1\. Blueprint/).click();
     },
     editor: async () => {
       await generate();

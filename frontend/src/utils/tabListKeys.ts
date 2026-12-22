@@ -22,7 +22,10 @@ function nextTab(key: string, current: number, count: number): number | null {
  * goes past the list.
  */
 export function handleTabListKeys(event: KeyboardEvent<HTMLElement>): void {
-  const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
+  // A tab that cannot be opened yet is skipped, so the keys never stop on it.
+  const tabs = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]:not(:disabled)'),
+  ];
   const current = tabs.findIndex((tab) => tab === event.target);
   const next = current < 0 ? null : nextTab(event.key, current, tabs.length);
   if (next !== null) {

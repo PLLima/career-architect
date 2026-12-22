@@ -7,7 +7,9 @@ import {
   type WorkspaceSlotKey,
   type WorkspaceTab,
   getSlotDisplayLabel,
+  isBaselineSlot,
 } from '../utils/workspaceState';
+import { commandKey } from '../utils/platform';
 import { BlueprintViewer } from './BlueprintViewer';
 import { DiagnosticsDrawer } from './DiagnosticsDrawer';
 import { LatexEditor } from './LatexEditor';
@@ -243,11 +245,13 @@ export function WorkspaceContent({
             >
               <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border-subtle px-3 py-2">
                 <span className="cursor-text select-text text-xs font-semibold text-text-primary">
-                  {getSlotDisplayLabel(activeSlot)} LaTeX Source (
-                  {activeSlotLanguage.toUpperCase()} • CodeMirror 6)
+                  LaTeX Source: {getSlotDisplayLabel(activeSlot)}
+                  {isBaselineSlot(activeSlot) ? '' : ` (${activeSlotLanguage.toUpperCase()})`}
                 </span>
                 <span className="cursor-text select-text text-[11px] text-text-muted">
-                  {isBusy ? 'Read-only during active run' : 'Ctrl+Enter to recompile'}
+                  {isBusy
+                    ? 'Read-only during active run'
+                    : `${commandKey()}+Enter to recompile`}
                 </span>
               </div>
               <div className="min-h-0 flex-1">

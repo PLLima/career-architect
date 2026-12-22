@@ -2,9 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { AppView } from './appViews';
+import { StrategyBanner } from './components/StrategyBanner';
+import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { accessibilityProblems } from './test/axe';
 import { EXPORT_PROFILE } from './test/exportProfile';
 import { createMockApi } from './test/mockStudioApi';
+import { createEmptyDocSlot } from './utils/workspaceState';
 
 async function renderApp(view: AppView) {
   const api = createMockApi(undefined, EXPORT_PROFILE);
@@ -20,6 +23,94 @@ const sectionButtons = () =>
 describe('accessibility (WCAG 2.1 A and AA)', () => {
   it.each(['home', 'studio', 'intake', 'database'] as const)('%s has no known problem', async (view) => {
     await renderApp(view);
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it("has no known problem in the Studio's results header, during and after a run", async () => {
+    const noop = vi.fn();
+    const currentDoc = {
+      ...createEmptyDocSlot(),
+      latexCode: '\\documentclass{article}',
+      status: 'ready' as const,
+    };
+    const props = {
+      isBusy: false,
+      isProcessingAttachments: false,
+      isInspectingCompletedDuringRun: false,
+      workflowMode: 'baseline' as const,
+      activeSlot: 'baseline:en' as const,
+      activeRunningSlot: null,
+      activeTab: 'latex' as const,
+      splitMode: 'split' as const,
+      statusMessage: 'Compiled.',
+      currentDoc,
+      documents: [
+        { key: 'baseline:en', label: 'EN', status: 'ready' as const, pageCount: 1 },
+        { key: 'baseline:fr', label: 'FR', status: 'error' as const, pageCount: null },
+        { key: 'baseline:pt-br', label: 'PT-BR', status: 'ready' as const, pageCount: 2 },
+      ].map((document, index) => ({
+        ...document,
+        pageOverflow: index === 2,
+        compileFailed: index === 1,
+      })),
+      readyBatchSlots: ['baseline:en', 'baseline:pt-br'] as const,
+      needsFixBatchSlots: ['baseline:fr', 'baseline:pt-br'] as const,
+      batchFixLabel: 'Fix All with AI (2)',
+      hasAnyCategoryOutput: true,
+      hasLatexOutput: true,
+      anySlotHasLatex: true,
+      onSelectDocument: noop,
+      onSelectTab: noop,
+      onChangeSplitMode: noop,
+      onFollowLive: noop,
+      onCancel: noop,
+      onCompile: noop,
+      onFixBatchWithAi: noop,
+      onExportLocalPdfs: noop,
+      onSaveBatch: noop,
+      onSaveActive: noop,
+    };
+    const { rerender } = render(
+      <main>
+        <WorkspaceToolbar
+          {...props}
+          readyBatchSlots={[...props.readyBatchSlots]}
+          needsFixBatchSlots={[...props.needsFixBatchSlots]}
+        />
+        <StrategyBanner
+          resolution={{
+            strategy: 'generalist_online_resume',
+            cultural_standard: 'anglo_saxon',
+            resolved_language: 'en',
+            company_type: 'unknown',
+            origin_country: '',
+            rationale: 'Generalist Online Resume defaults to the Anglo-Saxon standard for English.',
+            company_summary: '',
+            engineering_focus: '',
+            sources: [],
+            corpus_precedent: '',
+          }}
+        />
+      </main>,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
+
+    rerender(
+      <main>
+        <WorkspaceToolbar
+          {...props}
+          isBusy
+          isInspectingCompletedDuringRun
+          activeRunningSlot="baseline:fr"
+          readyBatchSlots={[]}
+          needsFixBatchSlots={[]}
+          documents={props.documents.map((document, index) => ({
+            ...document,
+            status: (['ready', 'running', 'queued'] as const)[index],
+          }))}
+        />
+      </main>,
+    );
     expect(await accessibilityProblems()).toEqual([]);
   });
 

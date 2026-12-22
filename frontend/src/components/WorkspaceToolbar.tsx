@@ -12,7 +12,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { WorkflowMode } from '../utils/formValidation';
-import { handleTabListKeys } from '../utils/tabListKeys';
 import {
   type DocumentSlotState,
   type SplitMode,
@@ -20,6 +19,7 @@ import {
   type WorkspaceTab,
   getSlotDisplayLabel,
 } from '../utils/workspaceState';
+import { type DocumentTab, DocumentSwitcher } from './DocumentSwitcher';
 
 const SPLIT_LAYOUT_OPTIONS = [
   { id: 'editor', icon: Code2, label: 'Editor only' },
@@ -30,53 +30,39 @@ const SPLIT_LAYOUT_OPTIONS = [
 interface StageTabToggleProps {
   activeTab: WorkspaceTab;
   showLatexTab: boolean;
-  compact?: boolean;
   onSelectTab: (tab: WorkspaceTab) => void;
 }
 
-function StageTabToggle({
-  activeTab,
-  showLatexTab,
-  compact = false,
-  onSelectTab,
-}: StageTabToggleProps) {
-  const padClass = compact ? 'gap-1 px-2.5 py-1 text-[11px]' : 'gap-1.5 px-3 py-1.5 text-xs';
-  const iconClass = compact ? 'h-3 w-3' : 'h-3.5 w-3.5';
-  const wrapPad = compact ? 'p-0.5' : 'p-1';
+const STAGES = [
+  { id: 'blueprint', icon: FileText, label: '1. Blueprint' },
+  { id: 'latex', icon: Code2, label: '2. LaTeX & PDF' },
+] as const;
 
+/** The two stages of a document: the plan the model wrote, then its LaTeX and PDF. */
+function StageTabToggle({ activeTab, showLatexTab, onSelectTab }: StageTabToggleProps) {
   return (
     <div
       role="group"
       aria-label="Document stage"
-      className={`flex items-center gap-1 rounded-lg bg-surface-elevated ${wrapPad}`}
+      className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1"
     >
-      <button
-        type="button"
-        aria-pressed={activeTab === 'blueprint'}
-        onClick={() => onSelectTab('blueprint')}
-        className={`inline-flex select-none items-center rounded-md font-medium transition-colors ${padClass} ${
-          activeTab === 'blueprint'
-            ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-            : 'cursor-pointer text-text-muted hover:text-text-primary'
-        }`}
-      >
-        <FileText className={iconClass} />
-        1. Reasoner Blueprint
-      </button>
-      {showLatexTab && (
-        <button
-          type="button"
-          aria-pressed={activeTab === 'latex'}
-          onClick={() => onSelectTab('latex')}
-          className={`inline-flex select-none items-center rounded-md font-medium transition-colors ${padClass} ${
-            activeTab === 'latex'
-              ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
-              : 'cursor-pointer text-text-muted hover:text-text-primary'
-          }`}
-        >
-          <Code2 className={iconClass} />
-          2. LaTeX &amp; Preview
-        </button>
+      {STAGES.filter(({ id }) => id === 'blueprint' || showLatexTab).map(
+        ({ id, icon: Icon, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={activeTab === id}
+            onClick={() => onSelectTab(id)}
+            className={`inline-flex select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === id
+                ? 'cursor-default bg-surface-panel text-text-primary shadow-sm ring-1 ring-border-subtle'
+                : 'cursor-pointer text-text-muted hover:text-text-primary'
+            }`}
+          >
+            <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+            {label}
+          </button>
+        ),
       )}
     </div>
   );
@@ -84,21 +70,15 @@ function StageTabToggle({
 
 interface SplitModeToggleProps {
   splitMode: SplitMode;
-  compact?: boolean;
   onChangeSplitMode: (mode: SplitMode) => void;
 }
 
-function SplitModeToggle({
-  splitMode,
-  compact = false,
-  onChangeSplitMode,
-}: SplitModeToggleProps) {
-  const sizeClass = compact ? 'h-6 w-6' : 'h-7 w-7 cursor-pointer';
+function SplitModeToggle({ splitMode, onChangeSplitMode }: SplitModeToggleProps) {
   return (
     <div
       role="group"
       aria-label="Workspace layout mode"
-      className="flex items-center gap-0.5 rounded-lg bg-surface-elevated p-0.5"
+      className="flex items-center gap-0.5 rounded-lg bg-surface-elevated p-1"
     >
       {SPLIT_LAYOUT_OPTIONS.map(({ id, icon: Icon, label }) => (
         <button
@@ -108,22 +88,21 @@ function SplitModeToggle({
           title={label}
           aria-pressed={splitMode === id}
           onClick={() => onChangeSplitMode(id)}
-          className={`inline-flex items-center justify-center rounded-md transition-colors ${sizeClass} ${
+          className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
             splitMode === id
-              ? compact
-                ? 'cursor-default bg-surface-panel text-text-primary shadow-xs'
-                : 'bg-surface-panel text-text-primary shadow-xs'
-              : compact
-                ? 'cursor-pointer text-text-muted hover:text-text-primary'
-                : 'text-text-muted hover:text-text-primary'
+              ? 'cursor-default bg-surface-panel text-text-primary shadow-xs ring-1 ring-border-subtle'
+              : 'cursor-pointer text-text-muted hover:text-text-primary'
           }`}
         >
-          <Icon className="h-3.5 w-3.5" />
+          <Icon aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       ))}
     </div>
   );
 }
+
+const SECONDARY_BUTTON =
+  'inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45';
 
 export interface WorkspaceToolbarProps {
   isBusy: boolean;
@@ -135,16 +114,16 @@ export interface WorkspaceToolbarProps {
   activeTab: WorkspaceTab;
   splitMode: SplitMode;
   statusMessage: string | null;
-  docs: Record<WorkspaceSlotKey, DocumentSlotState>;
   currentDoc: DocumentSlotState;
-  switcherSlots: WorkspaceSlotKey[];
+  /** The documents to switch between: none when there is only one. */
+  documents: DocumentTab[];
   readyBatchSlots: WorkspaceSlotKey[];
   needsFixBatchSlots: WorkspaceSlotKey[];
   batchFixLabel: string;
   hasAnyCategoryOutput: boolean;
   hasLatexOutput: boolean;
   anySlotHasLatex: boolean;
-  onSelectSlot: (slot: WorkspaceSlotKey) => void;
+  onSelectDocument: (key: string) => void;
   onSelectTab: (tab: WorkspaceTab) => void;
   onChangeSplitMode: (mode: SplitMode) => void;
   onFollowLive: () => void;
@@ -156,6 +135,10 @@ export interface WorkspaceToolbarProps {
   onSaveActive: () => void;
 }
 
+/**
+ * The bar above a document: what is shown (the document, its stage, the
+ * layout) and, once it is written, what can be done with it.
+ */
 export function WorkspaceToolbar({
   isBusy,
   isProcessingAttachments,
@@ -166,16 +149,15 @@ export function WorkspaceToolbar({
   activeTab,
   splitMode,
   statusMessage,
-  docs,
   currentDoc,
-  switcherSlots,
+  documents,
   readyBatchSlots,
   needsFixBatchSlots,
   batchFixLabel,
   hasAnyCategoryOutput,
   hasLatexOutput,
   anySlotHasLatex,
-  onSelectSlot,
+  onSelectDocument,
   onSelectTab,
   onChangeSplitMode,
   onFollowLive,
@@ -186,163 +168,95 @@ export function WorkspaceToolbar({
   onSaveBatch,
   onSaveActive,
 }: WorkspaceToolbarProps) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 py-2 sm:px-4">
-      {isBusy ? (
-        <div
-          data-testid="workspace-processing-bar"
-          className="flex w-full flex-wrap items-center justify-between gap-2"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              role="status"
-              className="inline-flex cursor-text select-text items-center gap-2 text-xs font-medium text-text-primary"
-            >
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-              {statusMessage ?? 'Processing document pipeline...'}
-            </span>
+  const switcher = documents.length > 1 && (
+    <DocumentSwitcher documents={documents} activeKey={activeSlot} onSelect={onSelectDocument} />
+  );
+  // With several documents open, each action names the one it acts on.
+  const activeName = documents.length > 1 ? ` ${getSlotDisplayLabel(activeSlot)}` : '';
+  const showLayout = activeTab === 'latex' && hasLatexOutput;
+  const isBatch = workflowMode === 'baseline';
 
-            {isInspectingCompletedDuringRun && (
-              <>
-                <span
-                  data-testid="readonly-inspection-badge"
-                  className="inline-flex cursor-text select-text items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-success"
-                >
-                  Read-only ({getSlotDisplayLabel(activeSlot)})
-                </span>
-
-                {hasLatexOutput && (
-                  <StageTabToggle
-                    activeTab={activeTab}
-                    showLatexTab
-                    compact
-                    onSelectTab={onSelectTab}
-                  />
-                )}
-
-                {activeTab === 'latex' && hasLatexOutput && (
-                  <SplitModeToggle
-                    splitMode={splitMode}
-                    compact
-                    onChangeSplitMode={onChangeSplitMode}
-                  />
-                )}
-
-                {activeRunningSlot && activeRunningSlot !== activeSlot && (
-                  <button
-                    type="button"
-                    onClick={onFollowLive}
-                    className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:border-accent/50 hover:text-text-primary"
-                  >
-                    Follow live ({getSlotDisplayLabel(activeRunningSlot)})
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-red-500/20"
+  if (isBusy) {
+    return (
+      <div
+        data-testid="workspace-processing-bar"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-panel px-3 py-2 sm:px-4"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {switcher}
+          {isInspectingCompletedDuringRun && hasLatexOutput && (
+            <StageTabToggle activeTab={activeTab} showLatexTab onSelectTab={onSelectTab} />
+          )}
+          {isInspectingCompletedDuringRun && showLayout && (
+            <SplitModeToggle splitMode={splitMode} onChangeSplitMode={onChangeSplitMode} />
+          )}
+          <span
+            role="status"
+            className="inline-flex cursor-text select-text items-center gap-2 text-xs font-medium text-text-primary"
           >
-            <Square className="h-3 w-3 fill-current" />
-            Abort
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            {switcherSlots.length > 1 && (
-              <div
-                role="tablist"
-                aria-label="Active document workspace"
-                onKeyDown={handleTabListKeys}
-                className="flex items-center gap-1 rounded-lg bg-surface-elevated p-1"
+            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-accent" />
+            {statusMessage ?? 'Processing document pipeline...'}
+          </span>
+          {isInspectingCompletedDuringRun && (
+            <span
+              data-testid="readonly-inspection-badge"
+              title="Finished documents can be read, not changed, while the others are written."
+              className="inline-flex cursor-text select-text items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-success"
+            >
+              Read-only ({getSlotDisplayLabel(activeSlot)})
+            </span>
+          )}
+          {isInspectingCompletedDuringRun &&
+            activeRunningSlot &&
+            activeRunningSlot !== activeSlot && (
+              <button
+                type="button"
+                onClick={onFollowLive}
+                className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:border-accent/50 hover:text-text-primary"
               >
-                {switcherSlots.map((slotKey) => {
-                  const comp = docs[slotKey].compileResult;
-                  const badge = comp
-                    ? comp.success
-                      ? comp.page_overflow
-                        ? `${comp.page_count ?? '?'}p!`
-                        : `${comp.page_count ?? '?'}p`
-                      : 'Err'
-                    : null;
-                  return (
-                    <button
-                      key={slotKey}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeSlot === slotKey}
-                      tabIndex={activeSlot === slotKey ? 0 : -1}
-                      onClick={() => onSelectSlot(slotKey)}
-                      className={`inline-flex select-none items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
-                        activeSlot === slotKey
-                          ? 'cursor-default bg-accent text-white shadow-sm'
-                          : 'cursor-pointer text-text-secondary hover:text-text-primary'
-                      }`}
-                    >
-                      {getSlotDisplayLabel(slotKey)}
-                      {badge && (
-                        <span
-                          className={`rounded px-1.5 py-0.2 text-[10px] font-bold ${
-                            activeSlot === slotKey
-                              ? 'bg-white/20 text-white'
-                              : comp?.success && !comp.page_overflow
-                                ? 'bg-emerald-500/15 text-success'
-                                : 'bg-amber-500/20 text-warning'
-                          }`}
-                        >
-                          {badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                Follow live ({getSlotDisplayLabel(activeRunningSlot)})
+              </button>
             )}
+        </div>
 
-            {hasAnyCategoryOutput && (
-              <StageTabToggle
-                activeTab={activeTab}
-                showLatexTab={hasLatexOutput || anySlotHasLatex}
-                onSelectTab={onSelectTab}
-              />
+        <button
+          type="button"
+          onClick={onCancel}
+          className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-red-500/20"
+        >
+          <Square aria-hidden="true" className="h-3 w-3 fill-current" />
+          Abort
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col border-b border-border-subtle bg-surface-panel px-3 py-2 sm:px-4">
+      {hasAnyCategoryOutput && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {switcher}
+            <StageTabToggle
+              activeTab={activeTab}
+              showLatexTab={hasLatexOutput || anySlotHasLatex}
+              onSelectTab={onSelectTab}
+            />
+            {showLayout && (
+              <SplitModeToggle splitMode={splitMode} onChangeSplitMode={onChangeSplitMode} />
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {statusMessage && (
-              <span
-                role="status"
-                className={`inline-flex items-center gap-1.5 text-xs text-text-secondary ${
-                  isProcessingAttachments
-                    ? 'cursor-progress'
-                    : 'cursor-text select-text'
-                }`}
-              >
-                {isProcessingAttachments && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                )}
-                {statusMessage}
-              </span>
-            )}
-
-            {activeTab === 'latex' && hasLatexOutput && (
+            {showLayout && (
               <>
-                <SplitModeToggle
-                  splitMode={splitMode}
-                  onChangeSplitMode={onChangeSplitMode}
-                />
-
                 <button
                   type="button"
                   disabled={!currentDoc.latexCode.trim()}
                   onClick={onCompile}
-                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
+                  className={SECONDARY_BUTTON}
                 >
-                  <Hammer className="h-3.5 w-3.5" />
+                  <Hammer aria-hidden="true" className="h-3.5 w-3.5" />
                   Recompile
                 </button>
 
@@ -351,9 +265,9 @@ export function WorkspaceToolbar({
                     type="button"
                     data-testid="batch-fix-ai-toolbar-button"
                     onClick={() => onFixBatchWithAi(needsFixBatchSlots)}
-                    className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-warning transition-colors enabled:hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-warning transition-colors enabled:hover:bg-amber-500/20"
                   >
-                    <Wrench className="h-3.5 w-3.5" />
+                    <Wrench aria-hidden="true" className="h-3.5 w-3.5" />
                     {batchFixLabel}
                   </button>
                 )}
@@ -361,55 +275,70 @@ export function WorkspaceToolbar({
                 <button
                   type="button"
                   disabled={!currentDoc.compileResult?.artifact_id}
-                  title="Export the active PDF to a local folder"
+                  title="Save the open PDF to a folder on this computer"
                   onClick={() => onExportLocalPdfs([activeSlot])}
-                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
+                  className={SECONDARY_BUTTON}
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  Export PDF
+                  <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                  Export{activeName} PDF
                 </button>
 
                 {readyBatchSlots.length > 1 && (
                   <button
                     type="button"
-                    title="Export all compiled PDFs in this batch to one local folder"
+                    title="Save every compiled PDF to one folder on this computer"
                     onClick={() => onExportLocalPdfs(readyBatchSlots)}
-                    className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors enabled:hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
+                    className={SECONDARY_BUTTON}
                   >
-                    <FolderDown className="h-3.5 w-3.5" />
-                    {workflowMode === 'baseline'
-                      ? `Export All PDFs (${readyBatchSlots.length})`
-                      : 'Export Both PDFs'}
+                    <FolderDown aria-hidden="true" className="h-3.5 w-3.5" />
+                    {isBatch ? `Export All PDFs (${readyBatchSlots.length})` : 'Export Both PDFs'}
                   </button>
                 )}
 
                 {readyBatchSlots.length > 1 && (
                   <button
                     type="button"
+                    title="Save every compiled document to Saved Documents and publish it online"
                     onClick={() => onSaveBatch(readyBatchSlots)}
-                    className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition-colors enabled:hover:bg-accent/20 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition-colors enabled:hover:bg-accent/20"
                   >
-                    <Save className="h-3.5 w-3.5" />
-                    {workflowMode === 'baseline'
-                      ? `Save All (${readyBatchSlots.length})`
-                      : 'Save Both'}
+                    <Save aria-hidden="true" className="h-3.5 w-3.5" />
+                    {isBatch
+                      ? `Save & Publish All (${readyBatchSlots.length})`
+                      : 'Save & Publish Both'}
                   </button>
                 )}
 
                 <button
                   type="button"
                   disabled={!currentDoc.compileResult?.artifact_id}
+                  title="Save the open document to Saved Documents and publish it online"
                   onClick={onSaveActive}
                   className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <Save className="h-3.5 w-3.5" />
-                  Save &amp; Publish
+                  <Save aria-hidden="true" className="h-3.5 w-3.5" />
+                  Save &amp; Publish{activeName}
                 </button>
               </>
             )}
           </div>
-        </>
+        </div>
       )}
+
+      {/* Always mounted and never hidden, so a screen reader hears each message. */}
+      <p
+        role="status"
+        className={`flex items-center gap-1.5 text-xs text-text-secondary ${
+          hasAnyCategoryOutput ? '[&:not(:empty)]:mt-1.5' : ''
+        } ${
+          isProcessingAttachments ? 'cursor-progress' : 'cursor-text select-text'
+        }`}
+      >
+        {isProcessingAttachments && statusMessage && (
+          <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-accent" />
+        )}
+        {statusMessage}
+      </p>
     </div>
   );
 }

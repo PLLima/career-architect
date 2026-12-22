@@ -1,6 +1,7 @@
 import { FileText, Loader2, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { countOf } from './utils/countOf';
+import { listOf } from './utils/listOf';
 import type { AppView } from './appViews';
 import { StudioApiClient, studioApi } from './api/client';
 import type {
@@ -28,10 +29,8 @@ import { ErrorAlertBanner } from './components/ErrorAlertBanner';
 import { MultimodalIntakeView } from './components/intake/MultimodalIntakeView';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
 import { MainMenuHome } from './components/MainMenuHome';
-import {
-  type ProcessItemSummary,
-  StrategyBanner,
-} from './components/StrategyBanner';
+import type { DocumentTab } from './components/DocumentSwitcher';
+import { StrategyBanner } from './components/StrategyBanner';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { StudioHeader } from './components/StudioHeader';
 import { WorkspaceBanners } from './components/WorkspaceBanners';
@@ -1395,7 +1394,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     );
     try {
       await persistSingleSlot(targetSlot, controller.signal, true);
-      setStatusMessage(`${getSlotDisplayLabel(targetSlot)} saved.`);
+      // The saved notice says what was saved and where.
+      setStatusMessage(null);
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         setStatusMessage('Save failed.');
@@ -1424,9 +1424,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     });
     const controller = startOperation();
     const labelList = readySlots.map(getSlotDisplayLabel);
-    setStatusMessage(
-      `Publishing ${labelList.join(', ')}...`,
-    );
+    setStatusMessage(`Publishing ${listOf(labelList)}...`);
     try {
       const savedMap = new Map<WorkspaceSlotKey, SaveDocumentResponse>();
       for (const slotKey of readySlots) {
@@ -1463,13 +1461,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         (res) => res.portfolio_deploy_triggered,
       );
       if (summaryItems.length > 1) {
+        // The saved notice says what was saved and where.
         setBatchSaveSummary({ items: summaryItems, deployTriggered });
+        setStatusMessage(null);
+      } else if (summaryItems.length === 1) {
+        setStatusMessage(`Saved ${summaryItems[0].label}.`);
       }
-      const formattedLabels =
-        labelList.length === 2
-          ? `${labelList[0]} & ${labelList[1]}`
-          : labelList.join(', ');
-      setStatusMessage(`Saved ${formattedLabels}.`);
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         setStatusMessage('Save failed.');
@@ -1553,11 +1550,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
 
   const completedCategorySlots = categorySlots.filter(isSlotCompleted);
 
-  // Expose interactive workspace tabs ONLY after processing finishes AND ONLY
-  // for documents that actually completed (never unfinished or queued slots).
-  const switcherSlots: WorkspaceSlotKey[] =
-    !isBusy && completedCategorySlots.length > 1 ? completedCategorySlots : [];
-
   const readyBatchSlots: WorkspaceSlotKey[] = completedCategorySlots.filter(
     (key) => Boolean(docs[key].compileResult?.artifact_id),
   );
@@ -1610,7 +1602,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     relevantBatchKeys.find((key) => docs[key].status === 'running') ??
     runningSlotRef.current;
 
-  const handleSelectProcessItem = (rawKey: string) => {
+  // Another document keeps the open stage, unless it has no LaTeX yet. During a
+  // run, a finished document opens at its result, since the live one is still
+  // at its blueprint.
+  const handleSelectDocument = (rawKey: string) => {
     const slotKey = rawKey as WorkspaceSlotKey;
     if (!docs[slotKey] || !isSlotCompleted(slotKey)) {
       return;
@@ -1619,7 +1614,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       userPinnedSlotRef.current = true;
     }
     setActiveSlot(slotKey);
-    setActiveTab(docs[slotKey].latexCode.trim().length > 0 ? 'latex' : 'blueprint');
+    const hasLatex = docs[slotKey].latexCode.trim().length > 0;
+    if (isBusy || !hasLatex) {
+      setActiveTab(hasLatex ? 'latex' : 'blueprint');
+    }
   };
 
   const handleFollowLive = () => {
@@ -1633,17 +1631,20 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
-  const batchProcessItems: ProcessItemSummary[] = relevantBatchKeys.map(
-    (key) => ({
-      key,
-      label: getSlotDisplayLabel(key),
-      documentType: getSlotDocumentType(key),
-      status: docs[key].status,
-      resolution: docs[key].strategyResolution,
-      pageCount: docs[key].compileResult?.page_count ?? null,
-      pageOverflow: Boolean(docs[key].compileResult?.page_overflow),
-    }),
-  );
+  // During a run, its documents, each with how far it is; afterwards, every
+  // finished document of the category.
+  const documentKeys: WorkspaceSlotKey[] = isBusy ? relevantBatchKeys : completedCategorySlots;
+  const documentTabs: DocumentTab[] =
+    documentKeys.length > 1
+      ? documentKeys.map((key) => ({
+          key,
+          label: getSlotDisplayLabel(key),
+          status: docs[key].status,
+          pageCount: docs[key].compileResult?.page_count ?? null,
+          pageOverflow: Boolean(docs[key].compileResult?.page_overflow),
+          compileFailed: docs[key].compileResult?.success === false,
+        }))
+      : [];
 
   return (
     <FileDropLayer
@@ -1806,16 +1807,15 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
                 activeTab={activeTab}
                 splitMode={splitMode}
                 statusMessage={statusMessage}
-                docs={docs}
                 currentDoc={currentDoc}
-                switcherSlots={switcherSlots}
+                documents={documentTabs}
                 readyBatchSlots={readyBatchSlots}
                 needsFixBatchSlots={needsFixBatchSlots}
                 batchFixLabel={batchFixLabel}
                 hasAnyCategoryOutput={hasAnyCategoryOutput}
                 hasLatexOutput={hasLatexOutput}
                 anySlotHasLatex={anySlotHasLatex}
-                onSelectSlot={setActiveSlot}
+                onSelectDocument={handleSelectDocument}
                 onSelectTab={setActiveTab}
                 onChangeSplitMode={setSplitMode}
                 onFollowLive={handleFollowLive}
@@ -1828,18 +1828,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               />
             )}
 
-            {(isBusy || hasAnyCategoryOutput) &&
-              (activeSlotResolution || batchProcessItems.length > 1) && (
-                <StrategyBanner
-                  resolution={activeSlotResolution}
-                  documentType={activeDocType}
-                  activeLabel={getSlotDisplayLabel(activeSlot)}
-                  processItems={batchProcessItems}
-                  isRunning={isBusy}
-                  activeKey={activeSlot}
-                  onSelectProcessItem={handleSelectProcessItem}
-                />
-              )}
+            {(isBusy || hasAnyCategoryOutput) && activeSlotResolution && (
+              <StrategyBanner resolution={activeSlotResolution} documentType={activeDocType} />
+            )}
 
             {errorBanner && (
               <ErrorAlertBanner

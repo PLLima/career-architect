@@ -1,50 +1,29 @@
-import {
-  Building2,
-  CheckCircle2,
-  Clock,
-  Compass,
-  Cpu,
-  Database,
-  ExternalLink,
-  Globe,
-  Languages,
-  Loader2,
-  XCircle,
-} from 'lucide-react';
+import { Compass, Cpu, Database, ExternalLink } from 'lucide-react';
+import { Fragment } from 'react';
 import type {
   CompanyType,
   DocumentType,
+  LanguageCode,
   StrategyResolution,
   StrategyType,
 } from '../api/types';
 
-export type ProcessItemStatus = 'idle' | 'queued' | 'running' | 'ready' | 'error';
-
-export interface ProcessItemSummary {
-  key: string;
-  label: string;
-  documentType?: DocumentType;
-  status: ProcessItemStatus;
-  resolution: StrategyResolution | null;
-  pageCount: number | null;
-  pageOverflow: boolean;
-}
-
 interface StrategyBannerProps {
-  resolution: StrategyResolution | null;
+  resolution: StrategyResolution;
   documentType?: DocumentType;
-  activeLabel?: string;
-  processItems?: ProcessItemSummary[];
-  isRunning?: boolean;
-  activeKey?: string;
-  onSelectProcessItem?: (key: string) => void;
 }
 
 const STRATEGY_LABELS: Record<StrategyType, string> = {
-  targeted_resume: 'Targeted ATS',
+  targeted_resume: 'Targeted ATS Resume',
   networking_resume: 'Networking Handout',
-  generalist_online_resume: 'Generalist Online',
+  generalist_online_resume: 'Generalist Online Resume',
   master_cv: 'Master CV',
+};
+
+const LANGUAGE_NAMES: Record<LanguageCode, string> = {
+  en: 'English',
+  fr: 'French',
+  'pt-br': 'Portuguese (Brazil)',
 };
 
 const COMPANY_TYPE_LABELS: Record<CompanyType, string> = {
@@ -68,239 +47,99 @@ function formatSourceHost(url: string): string {
   }
 }
 
-function formatStandardShort(
-  resolution: StrategyResolution | null,
-  documentType?: DocumentType,
-): string {
-  if (!resolution) {
-    return '';
+/** What the document follows: its layout for a resume, its tone for a letter. */
+function formatOf(resolution: StrategyResolution, isCoverLetter: boolean): string {
+  const anglo = resolution.cultural_standard === 'anglo_saxon';
+  if (isCoverLetter) {
+    return anglo ? 'Anglo-Saxon register (signed)' : 'Continental register (signed)';
   }
-  if (documentType === 'cover_letter') {
-    return 'Signature';
-  }
-  return resolution.cultural_standard === 'anglo_saxon'
-    ? 'Anglo-Saxon'
-    : 'Continental';
+  return anglo ? 'Anglo-Saxon format (no photo)' : 'Continental format (photo and interests)';
 }
 
-function isCompletedStatus(status: ProcessItemStatus): boolean {
-  return status === 'ready' || status === 'error';
-}
-
-export function StrategyBanner({
-  resolution,
-  documentType = 'resume',
-  activeLabel,
-  processItems = [],
-  isRunning = false,
-  activeKey,
-  onSelectProcessItem,
-}: StrategyBannerProps) {
-  const showProcessSummary = processItems.length > 1;
-  if (!resolution && !showProcessSummary) {
-    return null;
-  }
-
-  const completedCount = processItems.filter(
-    (item) => item.status === 'ready',
-  ).length;
+/**
+ * How the open document was planned: its kind, language, format and the
+ * employer it targets, then why. Plain text, since none of it is a control.
+ */
+export function StrategyBanner({ resolution, documentType = 'resume' }: StrategyBannerProps) {
   const isCoverLetter = documentType === 'cover_letter';
-  const isAnglo = resolution?.cultural_standard === 'anglo_saxon';
-  const companyTypeLabel = resolution
-    ? COMPANY_TYPE_LABELS[resolution.company_type]
-    : '';
-  const employerBadge = resolution
-    ? [companyTypeLabel, resolution.origin_country].filter(Boolean).join(' • ')
-    : '';
+  const employer = [COMPANY_TYPE_LABELS[resolution.company_type], resolution.origin_country]
+    .filter(Boolean)
+    .join(', ');
+  const facts = [
+    LANGUAGE_NAMES[resolution.resolved_language] ?? resolution.resolved_language.toUpperCase(),
+    formatOf(resolution, isCoverLetter),
+    employer,
+  ].filter(Boolean);
 
   return (
     <div
       data-testid="strategy-resolution-banner"
-      className="flex flex-col gap-1.5 border-b border-border-subtle bg-surface-elevated/60 px-4 py-2 text-xs"
+      className="flex flex-col gap-1 border-b border-border-subtle bg-surface-elevated/60 px-4 py-2 text-[11px] leading-relaxed"
     >
-      {showProcessSummary && (
-        <div
-          data-testid="batch-process-summary"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          <span className="cursor-text select-text text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            {isRunning
-              ? `Process (${completedCount}/${processItems.length} done):`
-              : `Batch (${completedCount}/${processItems.length}):`}
+      <p className="flex cursor-text select-text flex-wrap items-center gap-x-1.5 gap-y-0.5 text-text-secondary">
+        <Compass aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-accent" />
+        <span className="font-semibold text-text-primary">
+          {isCoverLetter ? 'Cover Letter' : STRATEGY_LABELS[resolution.strategy]}
+        </span>
+        {facts.map((fact) => (
+          <Fragment key={fact}>
+            <span aria-hidden="true" className="text-text-muted">
+              ·
+            </span>
+            <span className="sr-only">, </span>
+            <span>{fact}</span>
+          </Fragment>
+        ))}
+      </p>
+      <p data-testid="strategy-rationale" className="cursor-text select-text text-text-muted">
+        {resolution.rationale}
+      </p>
+
+      {resolution.company_summary && (
+        <div className="flex flex-wrap items-baseline gap-2 text-[11px] leading-relaxed text-text-muted">
+          <span
+            data-testid="strategy-company-summary"
+            className="line-clamp-2 cursor-text select-text"
+          >
+            {resolution.company_summary}
           </span>
-          {processItems.map((item) => {
-            const stdShort = formatStandardShort(
-              item.resolution,
-              item.documentType,
-            );
-            const isActive = item.key === activeKey;
-            const completed = isCompletedStatus(item.status);
-            const isSelectable = Boolean(onSelectProcessItem) && completed;
-            const pillClass =
-              item.status === 'ready'
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-success'
-                : item.status === 'running'
-                  ? 'border-accent/40 bg-accent/10 text-accent'
-                  : item.status === 'error'
-                    ? 'border-red-500/30 bg-red-500/10 text-danger'
-                    : 'border-border-subtle bg-surface-panel text-text-muted';
-            const cursorClass = isSelectable
-              ? isActive
-                ? 'cursor-text select-text ring-1 ring-accent'
-                : 'cursor-pointer select-none hover:brightness-110'
-              : completed
-                ? 'cursor-text select-text'
-                : 'cursor-not-allowed select-none disabled:cursor-not-allowed';
-            const pillTitle = completed
-              ? isActive
-                ? `Viewing ${item.label}`
-                : isRunning
-                  ? `Inspect ${item.label} (read-only while the batch runs)`
-                  : `Inspect ${item.label}`
-              : 'Still processing...';
-            const pillAriaLabel = completed
-              ? isActive
-                ? `Viewing ${item.label}`
-                : `Inspect ${item.label}`
-              : `${item.label} (${item.status})`;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                data-testid={`process-pill-${item.key}`}
-                aria-label={pillAriaLabel}
-                title={pillTitle}
-                aria-pressed={isActive}
-                disabled={!isSelectable}
-                onClick={() => {
-                  if (isSelectable && !isActive) {
-                    onSelectProcessItem?.(item.key);
-                  }
-                }}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${pillClass} ${cursorClass}`}
-              >
-                {item.status === 'ready' && (
-                  <CheckCircle2 className="h-3 w-3 shrink-0" />
-                )}
-                {item.status === 'running' && (
-                  <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
-                )}
-                {item.status === 'error' && (
-                  <XCircle className="h-3 w-3 shrink-0" />
-                )}
-                {(item.status === 'queued' || item.status === 'idle') && (
-                  <Clock className="h-3 w-3 shrink-0" />
-                )}
-                <span className="font-semibold">{item.label}</span>
-                {stdShort && (
-                  <span className="opacity-80">• {stdShort}</span>
-                )}
-                {item.pageCount !== null && (
-                  <span className="opacity-80">
-                    ({item.pageCount}p{item.pageOverflow ? '!' : ''})
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {resolution.sources.map((src) => (
+            <a
+              key={src}
+              href={src}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium text-accent hover:underline"
+            >
+              {formatSourceHost(src)}
+              <ExternalLink aria-hidden="true" className="h-2.5 w-2.5" />
+            </a>
+          ))}
         </div>
       )}
 
-      {resolution && (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            {showProcessSummary && activeLabel && (
-              <span className="cursor-text select-text text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                Viewing {activeLabel}:
-              </span>
-            )}
-            <span className="inline-flex cursor-text select-text items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-              <Compass className="h-3 w-3" />
-              {isCoverLetter
-                ? 'Cover Letter'
-                : STRATEGY_LABELS[resolution.strategy]}
-            </span>
-            <span className="inline-flex cursor-text select-text items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-semibold text-text-primary">
-              <Languages className="h-3 w-3 text-text-muted" />
-              {resolution.resolved_language.toUpperCase()}
-            </span>
-            <span
-              className={`inline-flex cursor-text select-text items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                isAnglo
-                  ? 'border-sky-500/30 bg-sky-500/10 text-info'
-                  : 'border-amber-500/30 bg-amber-500/10 text-warning'
-              }`}
-            >
-              <Globe className="h-3 w-3" />
-              {isCoverLetter
-                ? isAnglo
-                  ? 'Anglo-Saxon Register (Signature)'
-                  : 'Continental Register (Signature)'
-                : isAnglo
-                  ? 'Anglo-Saxon (No Photo)'
-                  : 'Continental (Photo + Interests)'}
-            </span>
-            {employerBadge && (
-              <span className="inline-flex cursor-text select-text items-center gap-1 rounded-full border border-border-subtle bg-surface-panel px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
-                <Building2 className="h-3 w-3 text-text-muted" />
-                {employerBadge}
-              </span>
-            )}
-            <span
-              data-testid="strategy-rationale"
-              className="cursor-text select-text text-[11px] text-text-secondary"
-            >
-              {resolution.rationale}
-            </span>
-          </div>
+      {resolution.engineering_focus && (
+        <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-text-muted">
+          <Cpu aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0 text-accent" />
+          <span
+            data-testid="strategy-engineering-focus"
+            className="line-clamp-2 cursor-text select-text"
+          >
+            {resolution.engineering_focus}
+          </span>
+        </div>
+      )}
 
-          {resolution.company_summary && (
-            <div className="flex flex-wrap items-baseline gap-2 text-[11px] leading-relaxed text-text-muted">
-              <span
-                data-testid="strategy-company-summary"
-                className="line-clamp-2 cursor-text select-text"
-              >
-                {resolution.company_summary}
-              </span>
-              {resolution.sources.map((src) => (
-                <a
-                  key={src}
-                  href={src}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium text-accent hover:underline"
-                >
-                  {formatSourceHost(src)}
-                  <ExternalLink className="h-2.5 w-2.5" />
-                </a>
-              ))}
-            </div>
-          )}
-
-          {resolution.engineering_focus && (
-            <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-text-muted">
-              <Cpu className="mt-0.5 h-3 w-3 shrink-0 text-accent" />
-              <span
-                data-testid="strategy-engineering-focus"
-                className="line-clamp-2 cursor-text select-text"
-              >
-                {resolution.engineering_focus}
-              </span>
-            </div>
-          )}
-
-          {resolution.corpus_precedent && (
-            <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
-              <Database className="h-3 w-3 shrink-0 text-accent" />
-              <span
-                data-testid="strategy-corpus-precedent"
-                className="cursor-text select-text"
-              >
-                {resolution.corpus_precedent}
-              </span>
-            </div>
-          )}
-        </>
+      {resolution.corpus_precedent && (
+        <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
+          <Database aria-hidden="true" className="h-3 w-3 shrink-0 text-accent" />
+          <span
+            data-testid="strategy-corpus-precedent"
+            className="cursor-text select-text"
+          >
+            {resolution.corpus_precedent}
+          </span>
+        </div>
       )}
     </div>
   );

@@ -7,7 +7,6 @@ import type {
   StrategyResolution,
 } from '../api/types';
 import type { EditorFocusRequest } from '../components/LatexEditor';
-import type { ProcessItemStatus } from '../components/StrategyBanner';
 import type { LocalExportResult } from './localExport';
 import type { StudioFormState } from './formValidation';
 
@@ -25,6 +24,9 @@ export type WorkspaceSlotKey =
   | 'baseline:en'
   | 'baseline:fr'
   | 'baseline:pt-br';
+
+/** Where a document of a run stands. */
+export type ProcessItemStatus = 'idle' | 'queued' | 'running' | 'ready' | 'error';
 
 export interface DocumentSlotState {
   status: ProcessItemStatus;

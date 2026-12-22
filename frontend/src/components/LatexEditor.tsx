@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef } from 'react';
 import type { LatexDiagnostic } from '../api/types';
 import { toCodeMirrorDiagnostics } from '../utils/latexDiagnostics';
+import { commandKey } from '../utils/platform';
 
 export interface EditorFocusRequest {
   line: number;
@@ -129,7 +130,7 @@ export function LatexEditor({
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'LaTeX source' }),
-        placeholder('Generated LaTeX code will appear here (Ctrl+Enter to recompile)...'),
+        placeholder(`Generated LaTeX code will appear here (${commandKey()}+Enter to recompile)...`),
         baseEditorTheme,
         themeCompartment.of(isDark ? darkEditorTheme : lightEditorTheme),
         readOnlyCompartment.of(EditorState.readOnly.of(readOnly)),

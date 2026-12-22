@@ -365,8 +365,7 @@ describe('Studio UI Components', () => {
     );
   });
 
-  it('covers StrategyBanner multi-item batch pills, error/queued states, and cover letter register', () => {
-    const onSelect = vi.fn();
+  it('describes the open document in plain text, with the cover letter register', () => {
     const res: StrategyResolution = {
       strategy: 'targeted_resume',
       cultural_standard: 'anglo_saxon',
@@ -380,51 +379,32 @@ describe('Studio UI Components', () => {
       corpus_precedent: 'Matched 2 prior resumes.',
     };
 
-    const { container } = render(
-      <StrategyBanner
-        resolution={res}
-        documentType="cover_letter"
-        activeLabel="Cover Letter"
-        isRunning={true}
-        activeKey="en"
-        onSelectProcessItem={onSelect}
-        processItems={[
-          {
-            key: 'en',
-            label: 'EN',
-            documentType: 'cover_letter',
-            status: 'ready',
-            resolution: res,
-            pageCount: 1,
-            pageOverflow: false,
-          },
-          {
-            key: 'fr',
-            label: 'FR',
-            documentType: 'resume',
-            status: 'error',
-            resolution: { ...res, cultural_standard: 'continental' },
-            pageCount: 2,
-            pageOverflow: true,
-          },
-          {
-            key: 'pt',
-            label: 'PT',
-            documentType: 'resume',
-            status: 'queued',
-            resolution: null,
-            pageCount: null,
-            pageOverflow: false,
-          },
-        ]}
-      />,
+    const { rerender } = render(<StrategyBanner resolution={res} documentType="cover_letter" />);
+    const banner = screen.getByTestId('strategy-resolution-banner');
+    expect(banner).toHaveTextContent(
+      'Cover Letter·, English·, Anglo-Saxon register (signed)·, Quant / IB, US',
     );
-    expect(container).not.toBeEmptyDOMElement();
-    expect(screen.getByText(/Anglo-Saxon Register/i)).toBeInTheDocument();
+    expect(within(banner).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('example.com')).toBeInTheDocument();
     expect(screen.getByText('Source')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('process-pill-fr'));
-    expect(onSelect).toHaveBeenCalledWith('fr');
+
+    rerender(
+      <StrategyBanner
+        resolution={{
+          ...res,
+          strategy: 'master_cv',
+          cultural_standard: 'continental',
+          resolved_language: 'pt-br',
+          company_type: 'unknown',
+          origin_country: '',
+        }}
+      />,
+    );
+    expect(banner).toHaveTextContent(
+      'Master CV·, Portuguese (Brazil)·, Continental format (photo and interests)',
+    );
+    rerender(<StrategyBanner resolution={{ ...res, resolved_language: 'de' as never }} />);
+    expect(banner).toHaveTextContent('Targeted ATS Resume·, DE·, Anglo-Saxon format (no photo)');
   });
 
   it('covers ClarificationDialog multiline textarea, submit, skip, and Escape cancel', () => {

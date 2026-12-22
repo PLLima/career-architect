@@ -25,6 +25,7 @@ from src.prompts.local_prompts import (
 )
 from src.utils.blueprint_composer import (
     compose_blueprint,
+    summary_of,
     with_listed_achievements,
     with_listed_skills,
 )
@@ -171,7 +172,10 @@ def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
 
 
 def _with_proven_skills(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint:
-    """A one-page resume lists the skills its own entries prove, whatever the model listed."""
+    """
+    A one-page resume lists the skills its own entries and its summary prove,
+    whatever the model listed.
+    """
     if job.strategy == "master_cv":
         return lead
     stored = with_entry_refs(job.sanitized)
@@ -181,7 +185,9 @@ def _with_proven_skills(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint
         for ref, entry in entries_by_ref(stored, section).items()
         if ref in lead.refs
     ]
-    skill_ids = proven_skill_ids(shown, job.sanitized.get("skills"), job.asked_for)
+    skill_ids = proven_skill_ids(
+        shown, job.sanitized.get("skills"), job.asked_for, summary=summary_of(lead.text)
+    )
     if not skill_ids:
         return lead
     text = with_listed_skills(lead.text, skill_ids, job.sanitized, job.language)

@@ -56,6 +56,7 @@ _LATEX_ESCAPE_RE = re.compile(r"\\([&%#_$])")
 # The title in any of the languages, accents aside ("Core Competencies" is one of its lines).
 _SKILLS_TITLE_RE = re.compile(r"skills|competences\b.*\bl[ai]ng|competencias\b.*\bidiom")
 _ACHIEVEMENTS_TITLE_RE = re.compile(r"achievements|awards|distinctions|conquistas|premios")
+_SUMMARY_TITLE_RE = re.compile(r"summary|\bprofil\b|resumo|perfil")
 
 
 def _plain(latex_text: str) -> str:
@@ -208,6 +209,16 @@ def _with_body(lines: list[str], span: tuple[int, int], listed: list[str]) -> st
     """The blueprint's lines with the body of the section at `span` replaced by `listed`."""
     start, end = span
     return "\n".join([*lines[: start + 1], "", *listed, "", *lines[end:]]).strip()
+
+
+def summary_of(blueprint: str) -> str:
+    """The text of the blueprint's summary; empty when it has none."""
+    lines = blueprint.splitlines()
+    span = _section_span(lines, _SUMMARY_TITLE_RE)
+    if span is None:
+        return ""
+    start, end = span
+    return "\n".join(lines[start:end][1:]).strip()
 
 
 def with_listed_skills(

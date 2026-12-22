@@ -11,7 +11,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from src.api.blueprint_stage import BlueprintJob, write_blueprint
-from src.utils.blueprint_composer import with_listed_skills
+from src.utils.blueprint_composer import summary_of, with_listed_skills
 from src.utils.data_sanitizer import (
     compact_professional_data_for_llm,
     sanitize_professional_data,
@@ -108,6 +108,14 @@ class TestProvenSkills(unittest.TestCase):
         ):
             self.assertFalse(self._proven(text, name), text)
 
+    def test_the_summary_proves_the_skills_it_names(self) -> None:
+        """A skill the page's summary names is listed, even when no entry proves it."""
+        skills = [_skill("a", "C"), _skill("b", "C++"), _skill("c", "Java")]
+        summary = "Foundation in *low-level programming (C++)*."
+        entry = {"techStackRefs": ["a"]}
+        self.assertEqual(proven_skill_ids([entry], skills, summary=summary), {"a", "b"})
+        self.assertEqual(proven_skill_ids([], skills, summary=summary), {"b"})
+
     def test_links_and_dates_prove_nothing(self) -> None:
         """An address that holds a skill's name is not a description of the work."""
         links = {"url": "https://a.test/flask", "companyUrl": "https://flask.test"}
@@ -166,6 +174,30 @@ class TestSkillsSection(unittest.TestCase):
                     self.assertNotIn("Java", text)
                     self.assertTrue(text.startswith(heading) and text.endswith("## End"))
 
+    def test_the_summary_is_found_in_every_language(self) -> None:
+        """Its title in the three languages, as a Markdown heading or a bold line."""
+        for heading in (
+            "## Professional Summary",
+            "## PROFIL PROFESSIONNEL",
+            "**Resumo Profissional**",
+            "## Summary",
+        ):
+            with self.subTest(heading=heading):
+                text = f"{heading}\nBuilds *C++* tools.\nShips fast.\n\n## Projects\n- C"
+                self.assertEqual(summary_of(text), "Builds *C++* tools.\nShips fast.")
+        self.assertEqual(summary_of("## Projects\n- C"), "")
+
+    def test_the_summary_proves_skills_too(self) -> None:
+        """A skill the summary names joins the list, in every language of the run."""
+        shared = SharedSelection()
+        reasoner = MagicMock()
+        reasoner.analyze_and_filter.return_value = _blueprint(
+            "Technical & Language Skills"
+        ).replace("Engineer.", "Engineer who ships *Java* services.")
+        text = write_blueprint(replace(_job("en"), reasoner=reasoner), shared)
+        self.assertIn("- **Languages:** Java, Python, React & Next.js\n", text)
+        self.assertIn("Java, Python, React & Next.js\n", write_blueprint(_job("fr"), shared))
+
     def test_a_text_without_the_section_is_left_alone(self) -> None:
         """Nothing is guessed when there is no skills title or no choice."""
         data = _job("en").sanitized
@@ -209,6 +241,20 @@ class TestSkillsSection(unittest.TestCase):
         )
         self.assertIn(r"C\#, React \& Next.js", latex)
         self.assertNotIn("Java", latex)
+        self.assertNotIn("Python", latex)
+
+    def test_the_rendered_summary_proves_skills_too(self) -> None:
+        """The direct renderer also lists the skills its summary names."""
+        latex = render_resume_from_selection(
+            _job("en").sanitized,
+            ResumeSelectionPayload(
+                summary="Ships *Java* services.",
+                project_ids=("proj-1",),
+                experience_ids=("exp-1",),
+            ),
+            strategy=GENERALIST,
+        )
+        self.assertIn(r"C\#, Java, React \& Next.js", latex)
         self.assertNotIn("Python", latex)
 
 

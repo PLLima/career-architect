@@ -560,7 +560,9 @@ def render_resume_from_selection(
         sanitized_data.get("experiences"), selection.experience_ids, norm_lang
     )
     skills = sanitized_data.get("skills")
-    shown_skills = keep_skills(skills, proven_skill_ids([*projects, *experiences], skills))
+    shown_skills = keep_skills(
+        skills, proven_skill_ids([*projects, *experiences], skills, summary=summary_text)
+    )
     parts.extend(
         [
             _render_summary_section(

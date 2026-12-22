@@ -2,7 +2,8 @@
 The skills a one-page resume lists: those the projects and experiences on the page prove.
 
 An entry proves the skills linked to it in the Career Database and those its own
-texts name. A Master CV shows every entry, so it lists every skill instead.
+texts name; the page's summary proves those it names. A Master CV shows every
+entry, so it lists every skill instead.
 """
 
 from __future__ import annotations
@@ -59,16 +60,21 @@ def _linked_ids(entry: Mapping[str, Any]) -> set[str]:
 
 
 def proven_skill_ids(
-    shown_entries: Iterable[Mapping[str, Any]], skills: Any, asked_for: str = ""
+    shown_entries: Iterable[Mapping[str, Any]],
+    skills: Any,
+    asked_for: str = "",
+    *,
+    summary: str = "",
 ) -> frozenset[str]:
     """
-    Ids of the stored hard skills the shown entries prove, plus those the job names.
+    Ids of the stored hard skills the shown entries and the page's summary prove,
+    plus those the job names.
 
-    Empty when the entries prove none: what the job asks for never stands alone.
+    Empty when nothing on the page proves one: what the job asks for never stands alone.
     """
     entries = list(shown_entries)
     linked = set().union(*map(_linked_ids, entries))
-    prose = "\n".join(map(_prose, entries))
+    prose = "\n".join([*map(_prose, entries), summary])
     proven: set[str] = set()
     asked: set[str] = set()
     for skill in skills if isinstance(skills, list) else []:

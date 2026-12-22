@@ -14,6 +14,8 @@ from src.prompts.strategy_rules import (
     COVER_LETTER_FOCUS_RULES,
     COVER_LETTER_STRATEGY,
     GENERALIST_ONLINE_RESUME_STRATEGY,
+    LETTER_BOLD_PER_PARAGRAPH,
+    LETTER_PROSE_RULES,
     MASTER_CV_STRATEGY,
     NETWORKING_RESUME_STRATEGY,
     POSTING_IS_NOT_PROOF,
@@ -696,19 +698,28 @@ class TestCoverLetterFocus(unittest.TestCase):
         ):
             self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
 
-    def test_the_rules_ask_for_natural_proofread_prose(self) -> None:
+    def test_the_rules_ask_for_natural_prose(self) -> None:
         """
         Slips the audits kept finding: "Calibrating XGBoost, our model reached", "at
-        Acme in your Lisbon office", "back test".
+        Acme in your Lisbon office", "back test", "we placed Top 10 Finalist".
         """
         for phrase in (
             "the subject after an opening phrase is whoever does it",
             "Name the employer or write `your`, never both",
             "use the dictionary spelling even when the posting has another",
-            "PROOFREAD LAST (MANDATORY)",
-            "also when it comes from the blueprint, keeping its facts, numbers",
+            "give each result as a full phrase",
+            f"at most {LETTER_BOLD_PER_PARAGRAPH} per paragraph",
         ):
-            self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
+            self.assertIn(phrase, LETTER_PROSE_RULES)
+        self.assertIn(LETTER_PROSE_RULES, COVER_LETTER_FOCUS_RULES)
+
+    def test_the_tasks_of_a_posting_are_an_interest_and_no_experience(self) -> None:
+        """A letter said that live trading matched a background without any trading."""
+        for phrase in (
+            "the posting's tasks are what the candidate would like to do",
+            "NEVER that the tasks match, reflect or build on the candidate's background",
+        ):
+            self.assertIn(phrase, LETTER_PROSE_RULES)
 
     def test_the_rules_limit_sentences_as_well_as_words(self) -> None:
         """Told only a word count, a letter ran to 490 words with a sentence of 66."""

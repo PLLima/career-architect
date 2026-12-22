@@ -189,6 +189,33 @@ LINGUISTIC & FORMATTING DIRECTIVES:
 
 8. Markdown to LaTeX Emphasis: Translate standard Markdown emphasis into LaTeX: use '**word**' for bold ('\textbf{word}') and '*word*' for italic ('\textit{word}'). Preserve every bold span from Education, Projects, Experience, and Summary verbatim as '\textbf{...}'. Never print raw asterisks."""
 
+# More bold than this and nothing in a paragraph stands out.
+LETTER_BOLD_PER_PARAGRAPH = 3
+
+# How a letter reads: for the steps that write it and for the one that edits it.
+LETTER_PROSE_RULES = (
+    "- WHO DOES WHAT (MANDATORY): the subject after an opening phrase is whoever does it "
+    "(`Calibrating three models, I cut the error`, never `Calibrating three models, our "
+    "best model cut the error`).\n"
+    "- INTEREST, NOT EXPERIENCE (MANDATORY): the posting's tasks are what the candidate would "
+    "like to do. Say what draws them to those tasks (`The team's work on route planning is "
+    "what draws me to this role`), and NEVER that the tasks match, reflect or build on the "
+    "candidate's background, skills or experience, unless the letter tells of an experience "
+    "with that same work.\n"
+    "- WHOLE PHRASES: give each result as a full phrase (`a half-hourly test error of 0.21`, "
+    "never `0.21 half-hourly test error`; `we were Top 5 finalists`, never `we placed Top 5 "
+    "Finalist`), and never put facts that do not belong together, such as an address and the "
+    "spoken languages, in one sentence.\n"
+    "- NATURAL PROSE: write what a fluent native speaker would say aloud. Name the employer "
+    "or write `your`, never both for one thing (`in your Lisbon office` or `in Acme's Lisbon "
+    "office`, never `at Acme in your Lisbon office`); join two sentences only when they "
+    "belong together (`Thank you for your time. I would welcome a conversation.`); and use "
+    "the dictionary spelling even when the posting has another (`backtest`, never `back "
+    "test`).\n"
+    f"- FEW BOLD PHRASES: at most {LETTER_BOLD_PER_PARAGRAPH} per paragraph, only what a "
+    "reader looks for first (the position, a main result, the start date).\n"
+)
+
 # How long a cover letter is, how many entries it tells and how faithfully it
 # words them: defaults a later setup wizard will make configurable, kept here so
 # the full and the compact prompts give the same rules.
@@ -225,19 +252,7 @@ COVER_LETTER_FOCUS_RULES = (
     "in vague wording such as `under your flexible timing option`, and NEVER promise dates "
     "the candidate did not give. Say it in plain words (`I am available from July 2027. "
     "As the program runs from June to August, would a later start be possible?`).\n"
-    "- WHO DOES WHAT (MANDATORY): the subject after an opening phrase is whoever does it "
-    "(`Calibrating three models, I cut the error`, never `Calibrating three models, our "
-    "best model cut the error`).\n"
-    "- NATURAL PROSE: write what a fluent native speaker would say aloud. Name the employer "
-    "or write `your`, never both for one thing (`in your Lisbon office` or `in Acme's Lisbon "
-    "office`, never `at Acme in your Lisbon office`); join two sentences only when they "
-    "belong together (`Thank you for your time. I would welcome a conversation.`); and use "
-    "the dictionary spelling even when the posting has another (`backtest`, never `back "
-    "test`).\n"
-    "- PROOFREAD LAST (MANDATORY): before you answer, reread every sentence as a strict "
-    "editor and rewrite each one that breaks a rule above or sounds translated, also when it "
-    "comes from the blueprint, keeping its facts, numbers and bold phrases. Never mention "
-    "the proofreading.\n"
+    f"{LETTER_PROSE_RULES}"
 )
 
 COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:

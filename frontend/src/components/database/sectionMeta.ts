@@ -15,6 +15,7 @@ import {
   formatEnumLabel,
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
+import { localIsoTime } from '../../utils/localTime';
 
 /** Career Database views: Profile Core, media, each section, documents and external profiles. */
 export type DatabaseNavKey =
@@ -147,7 +148,7 @@ function emptyLocalizedArray(): Record<string, string[]> {
 export function createEmptySectionItem(
   section: ProfileSectionName,
 ): Record<string, unknown> {
-  const ym = new Date().toISOString().slice(0, 7);
+  const ym = localIsoTime().slice(0, 7);
   switch (section) {
     case 'focusAreas':
       return {

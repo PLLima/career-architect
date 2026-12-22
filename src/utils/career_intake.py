@@ -13,7 +13,6 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
 from pydantic import ValidationError
@@ -53,6 +52,7 @@ from src.utils.jd_image_extractor import (
     decode_and_validate_image,
     extract_text_with_tesseract,
 )
+from src.utils.local_time import local_now
 from src.utils.networking_context import extract_text_from_uploaded_file
 from src.utils.structured_llm import ask_for_json, extract_json_object
 
@@ -120,7 +120,7 @@ class IntakeCommitResult:
 
 
 def _current_year_month() -> str:
-    return datetime.now(UTC).strftime("%Y-%m")
+    return local_now().strftime("%Y-%m")
 
 
 def _coerce_year_month(raw: Any, *, allow_none: bool) -> str | None:

@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 from src.agents.base import strip_thinking_blocks
 from src.prompts.strategy_rules import get_default_profile_photo
+from src.utils.local_time import local_now
 from src.utils.skill_sorter import normalize_language_code
 
 _EN_MONTHS: tuple[str, ...] = (
@@ -127,7 +128,7 @@ def format_localized_full_date(language: str, target_date: date | None = None) -
     today = (
         target_date
         if target_date is not None
-        else datetime.now().astimezone().date()
+        else local_now().date()
     )
     norm = normalize_language_code(language)
     if norm == "fr":

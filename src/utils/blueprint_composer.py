@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import replace
-from datetime import UTC, datetime
 from typing import Any
 
 from src.prompts.local_prompts import get_section_titles
@@ -26,6 +25,7 @@ from src.utils.latex_formatting import (
     nfkd_key,
 )
 from src.utils.latex_scaffold import extract_localized_str, normalize_https_url
+from src.utils.local_time import local_now
 from src.utils.shared_selection import (
     ENTRY_NAMES,
     WHY_LINK_RE,
@@ -89,7 +89,7 @@ def _education_date(entry: dict[str, Any], language: str) -> str:
         return ""
     labels = get_locale_bundle(language).date_labels
     if isinstance(metadata, dict) and metadata.get("ongoing") is True:
-        this_month = datetime.now(UTC).strftime("%Y-%m")
+        this_month = local_now().strftime("%Y-%m")
         coming = next((end for end in ends if end >= this_month), ends[-1])
         return f"{labels['expected']} {format_year_month(coming, language)}"
     return f"{labels['completed']} {format_year_month(ends[-1], language)}"

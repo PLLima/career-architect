@@ -19,6 +19,7 @@ from src.agents.base import strip_thinking_blocks
 from src.config import Config
 from src.utils.cloudinary_client import optimize_cached_profile_photo_file
 from src.utils.count_of import count_of
+from src.utils.local_time import local_now
 
 logger = logging.getLogger(__name__)
 
@@ -172,7 +173,7 @@ def estimate_full_time_years_of_experience(
     today = (
         reference_date
         if reference_date is not None
-        else datetime.datetime.now(datetime.UTC).date()
+        else local_now().date()
     )
     today_idx = today.year * 12 + (today.month - 1)
 
@@ -660,9 +661,7 @@ class PDFCompiler:
         project_dir = os.path.join(self.output_dir, folder_type, safe_lang)
         os.makedirs(project_dir, exist_ok=True)
 
-        timestamp = datetime.datetime.now(datetime.UTC).strftime(
-            "%Y-%m-%d_%H-%M-%S"
-        )
+        timestamp = local_now().strftime("%Y-%m-%d_%H-%M-%S")
         filename_base = (
             f"{timestamp}_{safe_role}_{safe_company}_{safe_country}_"
             f"{safe_lang}_{file_doc_type}"

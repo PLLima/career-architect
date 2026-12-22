@@ -8,6 +8,7 @@
  * Pastes the webview cannot see at all (Linux screenshots) are read from the
  * system clipboard by the desktop app (`readDesktopClipboard`).
  */
+import { localIsoTime } from './localTime';
 import { getTauriInvoke } from './tauriBridge';
 
 /** How the file is processed: vision/OCR, PDF text extraction, or UTF-8 text. */
@@ -223,7 +224,7 @@ export async function readDesktopClipboard(): Promise<{ files: File[]; errors: s
     if (png.byteLength === 0) {
       return { files: [], errors: ['The clipboard has no image or files to attach.'] };
     }
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const stamp = localIsoTime().replace(/[:T]/g, '-');
     return {
       files: [new File([png], `pasted-image-${stamp}.png`, { type: 'image/png' })],
       errors: [],

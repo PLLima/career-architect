@@ -62,7 +62,7 @@ _LOCALE_PROFILES: dict[str, _LocaleProfile] = {
             "(NEVER use 'seamlessly', 'successfully', 'robust', 'cutting-edge', 'leveraging')."
         ),
         github_footnote=(
-            r"* Additional projects and full source codes are available on my "
+            r"* Additional projects and full source code are available on my "
             r"\href{https://github.com/PLLima/}{GitHub profile}."
         ),
     ),

@@ -79,7 +79,7 @@ _LOCALE_BUNDLES: dict[str, LocaleBundle] = {
             "Soft Skills": "Soft Skills",
         },
         footnote=(
-            "* Additional projects and full source codes are available on my ",
+            "* Additional projects and full source code are available on my ",
             "GitHub profile",
         ),
         colon=":",

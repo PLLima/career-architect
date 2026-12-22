@@ -33,6 +33,10 @@ _SLIPS = {
     "a missing or misplaced apostrophe": re.compile(
         r"\b(?:dont|doesnt|didnt|cant|wont|isnt|arent|youre|its'|PDF's|CV's)\b"
     ),
+    "an uncountable noun in the plural": re.compile(
+        r"\b(?:source codes|feedbacks|informations|advices|softwares|equipments|knowledges)\b",
+        re.IGNORECASE,
+    ),
 }
 _QUOTED_RE = re.compile(r"'([^'\n]* [^'\n]*)'|\"([^\"\n]* [^\"\n]*)\"|`([^`\n]* [^`\n]*)`")
 _JSX_TEXT_RE = re.compile(r"^\s*[A-Za-z“][\w“”’',.:;!?()/&{}\- …—]*(?<![{(;,])$")

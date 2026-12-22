@@ -8,12 +8,15 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { announce } from '../../utils/announce';
+import { countOf } from '../../utils/countOf';
 import { DismissButton } from '../ui/DismissButton';
 import type { BaselineRebuildStrategy } from './baselineImpact';
 import {
+  type ChangeGroup,
   type SavedChange,
   changeLocation,
   describeChange,
+  groupChanges,
   nextSteps,
   savedText,
 } from './savedChanges';
@@ -34,10 +37,10 @@ interface SavedChangesNoticeProps {
 }
 
 const linkedSkillsText = (count: number) =>
-  count > 0 ? ` and linked ${count} new skill${count === 1 ? '' : 's'}` : '';
+  count > 0 ? ` and linked ${countOf(count, 'new skill')}` : '';
 
-function ChangeText({ change, single }: { change: SavedChange; single: boolean }) {
-  const { verb, section } = describeChange(change, single);
+function ChangeText({ group, single }: { group: ChangeGroup; single: boolean }) {
+  const { verb, section } = describeChange(group.change, single, group.count);
   return (
     <>
       {verb}
@@ -92,7 +95,8 @@ function Notice({
     setRequested((prev) => new Set(prev).add(strategy));
     onRequestBaselineRebuild(strategy);
   };
-  const single = changes.length === 1;
+  const groups = groupChanges(changes);
+  const single = groups.length === 1;
   const actions = [
     steps.generalist && !requested.has('generalist_online_resume') && (
       <button
@@ -148,9 +152,10 @@ function Notice({
           <div className="cursor-text select-text space-y-1">
             {single ? (
               <p className="font-semibold text-success">
-                <ChangeText change={last} single />
+                <ChangeText group={groups[0]} single />
                 {' in your Career Database'}
-                {linkedSkillsText(last.createdSkillsCount)}.{last.note && ` ${last.note}`}
+                {linkedSkillsText(groups[0].createdSkillsCount)}.
+                {groups[0].change.note && ` ${groups[0].change.note}`}
               </p>
             ) : (
               <>
@@ -158,11 +163,11 @@ function Notice({
                   Saved {changes.length} changes to your Career Database:
                 </p>
                 <ul className="list-disc space-y-0.5 pl-4 text-success">
-                  {changes.map((change, index) => (
+                  {groups.map((group, index) => (
                     <li key={index}>
-                      <ChangeText change={change} single={false} />
-                      {linkedSkillsText(change.createdSkillsCount)}
-                      {change.note && `. ${change.note}`}
+                      <ChangeText group={group} single={false} />
+                      {linkedSkillsText(group.createdSkillsCount)}
+                      {group.change.note && `. ${group.change.note}`}
                     </li>
                   ))}
                 </ul>

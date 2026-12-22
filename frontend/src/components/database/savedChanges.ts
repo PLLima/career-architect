@@ -9,6 +9,7 @@ import {
   evaluateSectionBaselineImpact,
   mergeBaselineImpacts,
 } from './baselineImpact';
+import { countOf } from '../../utils/countOf';
 import { type DatabaseNavKey, getSectionLabel } from './sectionMeta';
 
 export type ChangeAction = 'added' | 'updated' | 'removed';
@@ -122,16 +123,20 @@ export function changeLocation(change: SavedChange): DatabaseNavKey {
   }
 }
 
-const SINGLE_VERB: Record<ChangeAction, string> = {
-  added: 'Saved a new entry to',
-  updated: 'Updated an entry in',
-  removed: 'Deleted an entry from',
+const entries = (count: number) => (count === 1 ? 'an entry' : countOf(count, 'entry', 'entries'));
+const newEntries = (count: number) =>
+  count === 1 ? 'a new entry' : countOf(count, 'new entry', 'new entries');
+
+const SINGLE_VERB: Record<ChangeAction, (count: number) => string> = {
+  added: (count) => `Saved ${newEntries(count)} to`,
+  updated: (count) => `Updated ${entries(count)} in`,
+  removed: (count) => `Deleted ${entries(count)} from`,
 };
 
-const LIST_VERB: Record<ChangeAction, string> = {
-  added: 'New entry in',
-  updated: 'Updated an entry in',
-  removed: 'Deleted an entry from',
+const LIST_VERB: Record<ChangeAction, (count: number) => string> = {
+  added: (count) => (count === 1 ? 'New entry in' : `${countOf(count, 'new entry', 'new entries')} in`),
+  updated: (count) => `Updated ${entries(count)} in`,
+  removed: (count) => `Deleted ${entries(count)} from`,
 };
 
 const OWN_FIELDS: Partial<Record<ChangeSubject, string>> = {
@@ -140,27 +145,62 @@ const OWN_FIELDS: Partial<Record<ChangeSubject, string>> = {
   photo: 'Updated your profile photo',
 };
 
-/** How a change reads: its verb and, for a section, the section's name. */
+/** Changes of one kind, said once ("Updated 34 entries in Skills"). */
+export interface ChangeGroup {
+  /** The first change of the kind, which the others repeat. */
+  change: SavedChange;
+  count: number;
+  /** New skills created and linked along with all of them. */
+  createdSkillsCount: number;
+}
+
+/**
+ * The changes grouped by what they did where, in the order they were first
+ * made. A change with a note of its own stays alone, so the note is still said.
+ */
+export function groupChanges(changes: readonly SavedChange[]): ChangeGroup[] {
+  const groups: ChangeGroup[] = [];
+  const byKind = new Map<string, ChangeGroup>();
+  for (const change of changes) {
+    const kind = `${change.subject}:${change.action}`;
+    const group = change.note ? undefined : byKind.get(kind);
+    if (group) {
+      group.count += 1;
+      group.createdSkillsCount += change.createdSkillsCount;
+      continue;
+    }
+    const fresh = { change, count: 1, createdSkillsCount: change.createdSkillsCount };
+    groups.push(fresh);
+    if (!change.note) {
+      byKind.set(kind, fresh);
+    }
+  }
+  return groups;
+}
+
+/** How a change, or `count` changes of its kind, reads: the verb and the section's name. */
 export function describeChange(
   change: SavedChange,
   single: boolean,
+  count = 1,
 ): { verb: string; section: string | null } {
   const own = OWN_FIELDS[change.subject];
   if (own) {
     return { verb: own, section: null };
   }
   return {
-    verb: (single ? SINGLE_VERB : LIST_VERB)[change.action],
+    verb: (single ? SINGLE_VERB : LIST_VERB)[change.action](count),
     section: getSectionLabel(change.subject as ProfileSectionName),
   };
 }
 
 /** What screen readers hear when changes are saved. */
 export function savedText(changes: readonly SavedChange[]): string {
-  if (changes.length !== 1) {
+  const groups = groupChanges(changes);
+  if (groups.length !== 1) {
     return `Saved ${changes.length} changes to your Career Database.`;
   }
-  const { verb, section } = describeChange(changes[0], true);
+  const { verb, section } = describeChange(groups[0].change, true, groups[0].count);
   return section ? `${verb} ${section}.` : `${verb}.`;
 }
 

@@ -8,6 +8,7 @@ import {
   PHOTO_CHANGE,
   changeLocation,
   coreChange,
+  groupChanges,
   nextSteps,
   savedText,
   sectionChange,
@@ -73,7 +74,24 @@ describe('saved changes', () => {
     expect(savedText([sectionChange('education', 'removed', {})])).toBe(
       'Deleted an entry from Education.',
     );
-    expect(savedText([PHOTO_CHANGE, PHOTO_CHANGE])).toBe('Saved 2 changes to your Career Database.');
+    expect(savedText([PHOTO_CHANGE, sectionChange('skills', 'added', {})])).toBe(
+      'Saved 2 changes to your Career Database.',
+    );
+  });
+
+  it('says changes of one kind once, with how many there were', () => {
+    const skill = sectionChange('skills', 'updated', {}, { createdSkillsCount: 1 });
+    const removal = sectionChange('projects', 'removed', {}, { note: 'Removed 2 links.' });
+    const groups = groupChanges([skill, skill, removal, skill, removal]);
+    expect(groups.map(({ count, createdSkillsCount }) => [count, createdSkillsCount])).toEqual([
+      [3, 3],
+      [1, 0],
+      [1, 0],
+    ]);
+    expect(savedText([skill, skill, skill])).toBe('Updated 3 entries in Skills.');
+    expect(savedText([PHOTO_CHANGE, PHOTO_CHANGE])).toBe('Updated your profile photo.');
+    const added = sectionChange('projects', 'added', {});
+    expect(savedText([added, added])).toBe('Saved 2 new entries to Projects.');
   });
 
   it('says what can be recreated once for all changes', () => {
@@ -119,6 +137,36 @@ describe('SavedChangesNotice', () => {
       ),
     );
     expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('lists each kind of change once', () => {
+    const skill = sectionChange('skills', 'updated', {});
+    const { rerender } = render(
+      <SavedChangesNotice
+        testId="notice"
+        changes={Array.from({ length: 34 }, () => skill)}
+        onDismiss={vi.fn()}
+        onRequestBaselineRebuild={vi.fn()}
+        onOpen={vi.fn()}
+      />,
+    );
+    const notice = screen.getByTestId('notice');
+    expect(notice).toHaveTextContent('Updated 34 entries in Skills in your Career Database.');
+    expect(within(notice).queryByRole('list')).not.toBeInTheDocument();
+    rerender(
+      <SavedChangesNotice
+        testId="notice"
+        changes={[skill, skill, sectionChange('projects', 'added', {})]}
+        onDismiss={vi.fn()}
+        onRequestBaselineRebuild={vi.fn()}
+        onOpen={vi.fn()}
+      />,
+    );
+    expect(
+      within(screen.getByTestId('notice'))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Updated 2 entries in Skills', 'New entry in Projects']);
   });
 
   it('shows no empty row of buttons when nothing is left to do', () => {

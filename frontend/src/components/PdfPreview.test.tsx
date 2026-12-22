@@ -85,6 +85,11 @@ describe('PdfPreview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Page 3' }));
     expect(hiddenBeside()).toEqual([true, true, false]);
     expect(screen.getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page');
+    // One background and one text color, so the number shows in every theme.
+    const current = screen.getByRole('button', { name: 'Page 3' });
+    expect(current).toHaveClass('bg-accent', 'text-white');
+    expect(current).not.toHaveClass('bg-surface-panel');
+    expect(current).not.toHaveClass('text-text-secondary');
 
     // Alone, or above the code, every page shows.
     rerender(<PdfPreview {...props} />);

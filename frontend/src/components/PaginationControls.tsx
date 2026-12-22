@@ -16,8 +16,12 @@ interface PaginationControlsProps {
   onPageSizeChange: (pageSize: number) => void;
 }
 
-const NAV_BUTTON_CLASS =
-  'inline-flex h-7 min-w-7 cursor-pointer items-center justify-center gap-1 rounded-md border border-border-subtle bg-surface-panel px-2 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border-subtle disabled:hover:text-text-secondary';
+// Each state names its own colors: two background or text colors on one button
+// leave the winner to the stylesheet's order (white on white in the light theme).
+const PAGE_BUTTON_SHAPE =
+  'inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium transition';
+const NAV_BUTTON_CLASS = `${PAGE_BUTTON_SHAPE} cursor-pointer border-border-subtle bg-surface-panel text-text-secondary hover:border-accent hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border-subtle disabled:hover:text-text-secondary`;
+const CURRENT_PAGE_CLASS = `${PAGE_BUTTON_SHAPE} cursor-default border-accent bg-accent text-white`;
 
 interface PageButtonsProps {
   page: number;
@@ -50,11 +54,7 @@ export function PageButtons({ page, pageCount, onPageChange }: PageButtonsProps)
             aria-label={`Page ${item}`}
             aria-current={item === page ? 'page' : undefined}
             onClick={() => onPageChange(item)}
-            className={
-              item === page
-                ? `${NAV_BUTTON_CLASS} border-accent bg-accent text-white hover:text-white`
-                : NAV_BUTTON_CLASS
-            }
+            className={item === page ? CURRENT_PAGE_CLASS : NAV_BUTTON_CLASS}
           >
             {item}
           </button>

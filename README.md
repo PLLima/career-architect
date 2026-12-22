@@ -122,9 +122,9 @@ The Studio is built to **WCAG 2.1 AA** and works without a mouse.
 
 ### Security & Privacy
 - **Only this computer:** the backend listens on `127.0.0.1` and refuses requests that name another host or come from another website.
-- **Untrusted input:** generated LaTeX is compiled without shell access and cannot read your other files; event pages are fetched from public addresses only, checked at every redirect; attachments are limited to known file types.
+- **Untrusted input:** generated LaTeX is compiled without shell access, inside its own folder, and cannot read your other files (only that folder, the managed images and the TeX installation); event pages are fetched from public addresses only, checked at every redirect; attachments are limited to known file types.
 - **Desktop window:** a strict content policy and a minimal set of permissions; links open in the system browser.
-- **Credentials** stay in the gitignored `.env` and are blanked out of error messages. A test scans every tracked file for credentials.
+- **Credentials** stay in the gitignored `.env` (in the installed app, a settings file only you can read) and are blanked out of error messages. A test scans every tracked file for credentials.
 - **Nothing is published silently:** every write to GitHub, Cloudinary or the website follows a click.
 - **Downloads stay where you put them:** files are saved only to the folder you pick, which must exist and be writable; names are cleaned of path parts and characters Windows refuses, and an existing file is never replaced or followed through a link.
 - **Nothing is fetched silently:** the README preview turns Markdown into cleaned HTML and loads badge images only after **Load badges**, from img.shields.io only (the one image host the desktop window allows besides your own media); no address of the app is sent with them.

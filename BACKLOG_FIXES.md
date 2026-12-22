@@ -20,8 +20,9 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **LinkedIn:** paste each block into LinkedIn and confirm the limits still match its editor; check the "Changed since last copy" flags after editing an entry.
 - **Desktop input on real WebKitGTK:** `Ctrl+V` of copied files and screenshots and drag-and-drop from the file manager (automated tests only simulate the webview events).
 
-### ⏳ Manual Follow-Up — Installing a Release on Each System (`3c81c1d`, `2b04404`, `2d31be0`)
-- **Checked automatically on Linux (December 22, 2026):** the `.deb` holds the frozen backend folder among the app's resources and requires TeX Live and Poppler; run from outside the checkout, the app started the backend in about 2 seconds, wrote the settings template (mode `600`) and kept documents in its data folder. With real settings, the frozen backend reached MongoDB Atlas, Gemini, Cloudinary and GitHub.
+### ⏳ Manual Follow-Up — Installing a Release on Each System (`3c81c1d`, `2b04404`, `2d31be0`, `0e8dad9`, `064c8fc`)
+- **Checked automatically on Linux (December 22, 2026):** the `.deb` holds the frozen backend folder among the app's resources and requires TeX Live and Poppler; run from outside the checkout, the app started the backend in about 2 seconds, wrote the settings template (mode `600`) and kept documents in its data folder. With real settings, the frozen backend reached MongoDB Atlas, Gemini, Cloudinary and GitHub, and after `064c8fc` it compiled a document with the profile photo from a data folder under `.local/share`.
+- **Owner's first try (December 22, 2026):** the locally built `.deb` installed and ran, but no document compiled (the dot-folder confinement problem, fixed in `064c8fc`).
 - **Still to try by hand:** install the `.deb` through App Center and check that it installs TeX Live and Poppler; the `.rpm` on Fedora; the `.msi`/`.exe` on Windows (SmartScreen, MiKTeX, Poppler on `PATH`) and the `.dmg` on macOS (Gatekeeper, MacTeX and Homebrew tools found from the Finder); fill in the settings file, restart, and generate a resume on each.
 - **Known limitation:** if the app is killed instead of closed (a crash or `SIGTERM`), the backend keeps running, and the next start reuses it with the settings it read before. Closing the window stops it. A later fix can make the backend stop when the app's process is gone.
 
@@ -228,7 +229,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | Area | Issue Resolved | Commit(s) | Automated Regression Guard |
 | :--- | :--- | :---: | :--- |
 | **PDFs in the Installed App** | The installed app could not compile any document ("I can't find file `/home/…/.local/share/…`"). Its documents live under `~/.local/share` on Linux, and the LaTeX confinement (`openin_any=p`) refuses any name with a folder that starts with a dot, so the absolute path given to pdflatex was rejected. pdflatex now runs inside the document's folder and gets the bare file name, which also keeps TeX from reading files beside the backend's working folder. | `064c8fc` | `test_compiler.py` (real pdflatex under a dot folder and under a folder with a space, the command, parent folders refused) |
-| **Whole Compiler Messages** | TeX wraps its log at 79 characters, so the Compiler & AI Repair panel showed error messages cut in the middle, such as a file name that stopped after `com.pllima.career-architect/`, which looked like a wrong path. TeX now writes each message on one line. | `FIX_WRAP` | `test_compiler.py` (a missing file with a long name is named in full) |
+| **Whole Compiler Messages** | TeX wraps its log at 79 characters, so the Compiler & AI Repair panel showed error messages cut in the middle, such as a file name that stopped after `com.pllima.career-architect/`, which looked like a wrong path. TeX now writes each message on one line. | `61776ba` | `test_compiler.py` (a missing file with a long name is named in full) |
 
 ---
 

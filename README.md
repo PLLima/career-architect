@@ -164,6 +164,8 @@ npm install --prefix frontend
 
 ### 2. Configure `.env`
 
+Copy `.env.example` to `.env` and fill it in: it lists the settings below with a comment for each.
+
 | Variable Group | Keys | Required |
 | :--- | :--- | :---: |
 | **Database** | `MONGODB_URI`, `DB_NAME=portfolio` | Yes |

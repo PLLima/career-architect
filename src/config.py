@@ -11,23 +11,34 @@ from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DOTENV_PATH = PROJECT_ROOT / ".env"
+# Set by the installed desktop app to the `.env` in the user's settings folder.
+SETTINGS_FILE_ENV = "CAREER_ARCHITECT_SETTINGS_FILE"
+
+
+def settings_file_path() -> Path:
+    """The settings file the desktop app names, or else the repository's `.env`."""
+    named = os.getenv(SETTINGS_FILE_ENV, "").strip()
+    return Path(named) if named else DOTENV_PATH
 
 
 def load_project_env(dotenv_path: Path | None = None) -> bool:
     """
-    Load the repository `.env` file with `override=True` when present.
+    Load the settings file with `override=True` when present.
 
     Overriding inherited shell variables prevents stale IDE terminal sessions
     (which often snapshot `.env` at terminal startup) from shadowing updated
-    `.env` model tags or RAM-safe Ollama bounds.
+    `.env` model tags or RAM-safe Ollama bounds. The installed app reads only
+    the file it names, never a `.env` found by searching the current folder.
     """
-    target = dotenv_path if dotenv_path is not None else DOTENV_PATH
+    target = dotenv_path if dotenv_path is not None else settings_file_path()
     if target.is_file():
         return bool(load_dotenv(dotenv_path=target, override=True))
+    if os.getenv(SETTINGS_FILE_ENV, "").strip():
+        return False
     return bool(load_dotenv())
 
 
-# Load environment variables from the repository root .env
+# Load environment variables from the settings file
 load_project_env()
 
 LLMProviderName = Literal["gemini", "ollama"]

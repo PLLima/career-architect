@@ -50,7 +50,7 @@ class SettingsFileTest(unittest.TestCase):
 
 
 class SettingsTemplateTest(unittest.TestCase):
-    """`.env.example` is the template for a new settings file."""
+    """`.env.example` is the template the installed app writes on first run."""
 
     def setUp(self) -> None:
         self.text = TEMPLATE.read_text(encoding="utf-8")

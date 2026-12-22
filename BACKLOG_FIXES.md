@@ -20,8 +20,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **LinkedIn:** paste each block into LinkedIn and confirm the limits still match its editor; check the "Changed since last copy" flags after editing an entry.
 - **Desktop input on real WebKitGTK:** `Ctrl+V` of copied files and screenshots and drag-and-drop from the file manager (automated tests only simulate the webview events).
 
-### ⏳ Manual Follow-Up — Installing a Release on Each System
-- **Checked automatically on Linux (December 22, 2026):** the `.deb` holds the frozen backend next to the app and requires TeX Live and Poppler; run from outside the checkout, the app started the backend in about 2 seconds, wrote the settings template (mode `600`) and kept documents in its data folder. With real settings, the frozen backend reached MongoDB Atlas, Gemini, Cloudinary and GitHub.
+### ⏳ Manual Follow-Up — Installing a Release on Each System (`3c81c1d`, `2b04404`, `2d31be0`)
+- **Checked automatically on Linux (December 22, 2026):** the `.deb` holds the frozen backend folder among the app's resources and requires TeX Live and Poppler; run from outside the checkout, the app started the backend in about 2 seconds, wrote the settings template (mode `600`) and kept documents in its data folder. With real settings, the frozen backend reached MongoDB Atlas, Gemini, Cloudinary and GitHub.
 - **Still to try by hand:** install the `.deb` through App Center and check that it installs TeX Live and Poppler; the `.rpm` on Fedora; the `.msi`/`.exe` on Windows (SmartScreen, MiKTeX, Poppler on `PATH`) and the `.dmg` on macOS (Gatekeeper, MacTeX and Homebrew tools found from the Finder); fill in the settings file, restart, and generate a resume on each.
 - **Known limitation:** if the app is killed instead of closed (a crash or `SIGTERM`), the backend keeps running, and the next start reuses it with the settings it read before. Closing the window stops it. A later fix can make the backend stop when the app's process is gone.
 

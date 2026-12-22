@@ -88,7 +88,8 @@ pub fn is_backend_reachable(addr: SocketAddr) -> bool {
     TcpStream::connect_timeout(&addr, HEALTH_CONNECT_TIMEOUT).is_ok()
 }
 
-/// Name of the backend program the installers bundle (`scripts/build_desktop_backend.py`).
+/// Name of the backend program, and of its folder among the app's resources,
+/// that the installers bundle (`scripts/build_desktop_backend.py`).
 pub const BUNDLED_BACKEND_NAME: &str = "career-architect-backend";
 /// Tells the backend which settings file to read (`src/config.py`).
 pub const SETTINGS_FILE_ENV: &str = "CAREER_ARCHITECT_SETTINGS_FILE";
@@ -122,7 +123,7 @@ pub struct AppFolders {
 /// How the backend is started.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BackendLaunch {
-    /// The program bundled next to the app's executable (installed copies).
+    /// The program bundled among the app's resources (installed copies).
     Bundled(PathBuf),
     /// The Python sources of a checkout, run with its `.venv` (development).
     Source(PathBuf),
@@ -144,9 +145,9 @@ impl StartError {
     }
 }
 
-/// The bundled backend program in `exe_dir`, where Tauri installs sidecars.
-pub fn bundled_backend_path(exe_dir: &Path) -> Option<PathBuf> {
-    let candidate = exe_dir.join(format!(
+/// The bundled backend program in its folder among the app's resources.
+pub fn bundled_backend_path(resource_dir: &Path) -> Option<PathBuf> {
+    let candidate = resource_dir.join(BUNDLED_BACKEND_NAME).join(format!(
         "{BUNDLED_BACKEND_NAME}{}",
         std::env::consts::EXE_SUFFIX
     ));
@@ -158,13 +159,14 @@ pub fn bundled_backend_path(exe_dir: &Path) -> Option<PathBuf> {
 pub fn choose_launch(
     cwd: Option<&Path>,
     exe_dir: Option<&Path>,
+    resource_dir: Option<&Path>,
     prefer_source: bool,
 ) -> Option<BackendLaunch> {
     let source = cwd
         .and_then(resolve_project_root)
         .or_else(|| exe_dir.and_then(resolve_project_root))
         .map(BackendLaunch::Source);
-    let bundled = exe_dir
+    let bundled = resource_dir
         .and_then(bundled_backend_path)
         .map(BackendLaunch::Bundled);
     if prefer_source {
@@ -277,8 +279,12 @@ impl BackendProcess {
     /// Start the backend if port 8000 is not already serving requests.
     /// Returns `Ok(true)` when a new process was started, or `Ok(false)` when
     /// an already-running backend is reused. A failure is kept for [`Self::problem`].
-    pub fn start_if_needed(&self, folders: Option<&AppFolders>) -> Result<bool, StartError> {
-        let result = self.start(folders);
+    pub fn start_if_needed(
+        &self,
+        folders: Option<&AppFolders>,
+        resource_dir: Option<&Path>,
+    ) -> Result<bool, StartError> {
+        let result = self.start(folders, resource_dir);
         if let Err(err) = &result {
             if let Ok(mut problem) = self.problem.lock() {
                 *problem = Some(err.message);
@@ -287,7 +293,11 @@ impl BackendProcess {
         result
     }
 
-    fn start(&self, folders: Option<&AppFolders>) -> Result<bool, StartError> {
+    fn start(
+        &self,
+        folders: Option<&AppFolders>,
+        resource_dir: Option<&Path>,
+    ) -> Result<bool, StartError> {
         let addr: SocketAddr = format!("{BACKEND_HOST}:{BACKEND_PORT}")
             .parse()
             .map_err(|err| StartError::new(BACKEND_START_FAILED, format!("{err}")))?;
@@ -300,6 +310,7 @@ impl BackendProcess {
         let launch = choose_launch(
             cwd.as_deref(),
             exe.as_deref().and_then(Path::parent),
+            resource_dir,
             cfg!(debug_assertions),
         )
         .ok_or_else(|| StartError::new(BACKEND_MISSING, "No bundled backend or checkout found"))?;
@@ -312,9 +323,9 @@ impl BackendProcess {
 
         #[cfg(unix)]
         {
-            // Place uvicorn --reload and its spawned worker fork (or the frozen
-            // program's unpacked child) into a dedicated process group so stop()
-            // terminates the entire tree without leaving workers holding port 8000.
+            // Place uvicorn --reload and its spawned worker fork into a dedicated
+            // process group so stop() terminates the entire tree without leaving
+            // stale orphaned workers holding port 8000.
             command.process_group(0);
         }
 
@@ -512,8 +523,10 @@ mod tests {
         );
     }
 
-    fn fake_bundled_backend(dir: &Path) -> PathBuf {
-        let program = dir.join(format!(
+    fn fake_bundled_backend(resource_dir: &Path) -> PathBuf {
+        let folder = resource_dir.join(BUNDLED_BACKEND_NAME);
+        fs::create_dir_all(&folder).expect("create backend folder");
+        let program = folder.join(format!(
             "{BUNDLED_BACKEND_NAME}{}",
             std::env::consts::EXE_SUFFIX
         ));
@@ -528,43 +541,47 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_bundled_backend_next_to_the_executable() {
-        let exe_dir = make_temp_dir("bundled");
-        assert_eq!(bundled_backend_path(&exe_dir), None);
-        let program = fake_bundled_backend(&exe_dir);
-        assert_eq!(bundled_backend_path(&exe_dir), Some(program));
-        let _ = fs::remove_dir_all(&exe_dir);
+    fn finds_the_bundled_backend_among_the_resources() {
+        let resource_dir = make_temp_dir("bundled");
+        assert_eq!(bundled_backend_path(&resource_dir), None);
+        let program = fake_bundled_backend(&resource_dir);
+        assert_eq!(bundled_backend_path(&resource_dir), Some(program));
+        let _ = fs::remove_dir_all(&resource_dir);
     }
 
     #[test]
     fn release_builds_prefer_the_bundled_backend_and_development_builds_the_checkout() {
         let checkout = make_temp_dir("checkout");
         fake_checkout(&checkout);
-        let exe_dir = make_temp_dir("installed");
-        let program = fake_bundled_backend(&exe_dir);
+        let resources = make_temp_dir("installed");
+        let program = fake_bundled_backend(&resources);
 
-        let both = (Some(checkout.as_path()), Some(exe_dir.as_path()));
+        let (cwd, res) = (Some(checkout.as_path()), Some(resources.as_path()));
         assert_eq!(
-            choose_launch(both.0, both.1, false),
+            choose_launch(cwd, None, res, false),
             Some(BackendLaunch::Bundled(program.clone()))
         );
         assert_eq!(
-            choose_launch(both.0, both.1, true),
+            choose_launch(cwd, None, res, true),
             Some(BackendLaunch::Source(checkout.clone()))
         );
-        // Each falls back to the other, and an app with neither cannot start.
+        // Each falls back to the other, a binary built inside a checkout finds
+        // it, and an app with neither cannot start.
         assert_eq!(
-            choose_launch(None, Some(&exe_dir), true),
+            choose_launch(None, None, res, true),
             Some(BackendLaunch::Bundled(program))
         );
         assert_eq!(
-            choose_launch(Some(&checkout), None, false),
+            choose_launch(None, Some(&checkout.join("src-tauri")), None, false),
             Some(BackendLaunch::Source(checkout.clone()))
         );
         let empty = make_temp_dir("empty");
-        assert_eq!(choose_launch(Some(&empty), Some(&empty), false), None);
+        assert_eq!(
+            choose_launch(Some(&empty), Some(&empty), Some(&empty), false),
+            None
+        );
 
-        for dir in [checkout, exe_dir, empty] {
+        for dir in [checkout, resources, empty] {
             let _ = fs::remove_dir_all(dir);
         }
     }

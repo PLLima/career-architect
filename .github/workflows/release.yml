@@ -145,7 +145,7 @@ jobs:
 
       - name: Smoke-test the bundled backend
         shell: bash
-        run: python -m scripts.smoke_desktop_backend src-tauri/binaries/career-architect-backend-*
+        run: python -m scripts.smoke_desktop_backend src-tauri/binaries/career-architect-backend/career-architect-backend*
 
       - name: Build Tauri bundles & upload to GitHub Release
         uses: tauri-apps/tauri-action@v0

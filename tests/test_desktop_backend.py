@@ -44,53 +44,49 @@ class EntryPointTest(unittest.TestCase):
 
 
 class BuildTest(unittest.TestCase):
-    """`scripts/build_desktop_backend.py` names the program as Tauri expects."""
+    """`scripts/build_desktop_backend.py` puts the program folder where Tauri takes it."""
 
-    def test_the_target_triple_comes_from_rustc(self) -> None:
-        """Tauri expects the host's triple in the program's name."""
-        output = "rustc 1.90.0\nhost: x86_64-pc-windows-msvc\nrelease: 1.90.0\n"
-        run = MagicMock(return_value=MagicMock(stdout=output))
-        self.assertEqual(build.host_target_triple(run), "x86_64-pc-windows-msvc")
-        run.return_value = MagicMock(stdout="rustc 1.90.0\n")
-        with self.assertRaises(RuntimeError):
-            build.host_target_triple(run)
-
-    def test_it_freezes_one_program_and_copies_it_where_tauri_looks(self) -> None:
-        """One file, named for the target, in `src-tauri/binaries/`."""
+    def test_it_freezes_one_program_folder_and_replaces_the_bundled_one(self) -> None:
+        """Folder mode, copied whole into `src-tauri/binaries/`, an old copy removed."""
         with tempfile.TemporaryDirectory() as tmp:
             work_dir, binaries_dir = Path(tmp) / "work", Path(tmp) / "binaries"
+            stale = binaries_dir / build.BACKEND_NAME / "stale.txt"
+            stale.parent.mkdir(parents=True)
+            stale.write_text("old", encoding="utf-8")
             calls: list[list[str]] = []
 
             def run(command: list[str], **_: Any) -> None:
                 calls.append(command)
-                built = work_dir / "dist" / "career-architect-backend.exe"
-                built.parent.mkdir(parents=True)
-                built.write_bytes(b"program")
+                built = work_dir / "dist" / build.BACKEND_NAME
+                (built / "_internal").mkdir(parents=True)
+                (built / "career-architect-backend.exe").write_bytes(b"program")
 
-            target = build.build(
-                "x86_64-pc-windows-msvc",
+            program = build.build(
                 run=run,
                 python="python",
                 work_dir=work_dir,
                 binaries_dir=binaries_dir,
+                platform="win32",
             )
-            self.assertEqual(target.name, "career-architect-backend-x86_64-pc-windows-msvc.exe")
-            self.assertEqual(target.read_bytes(), b"program")
+            folder = binaries_dir / build.BACKEND_NAME
+            self.assertEqual(program, folder / "career-architect-backend.exe")
+            self.assertEqual(program.read_bytes(), b"program")
+            self.assertTrue((program.parent / "_internal").is_dir())
+            self.assertFalse(stale.exists())
         self.assertEqual(len(calls), 1)
         command = calls[0]
         self.assertEqual(command[:3], ["python", "-m", "PyInstaller"])
-        self.assertIn("--onefile", command)
+        self.assertIn("--onedir", command)
         self.assertEqual(command[-1], str(build.ENTRY))
-        self.assertEqual(build.executable_suffix("aarch64-apple-darwin"), "")
+        self.assertEqual(build.program_name("darwin"), build.BACKEND_NAME)
 
-    def test_the_command_line_builds_for_the_named_target(self) -> None:
-        """`--target` overrides this computer's triple."""
+    def test_the_command_line_reports_the_program(self) -> None:
+        """The workflow log names what was built."""
         with (
-            patch.object(build, "build", return_value=Path("out")) as run_build,
+            patch.object(build, "build", return_value=Path("out")),
             patch("sys.stdout", new_callable=io.StringIO) as out,
         ):
-            self.assertEqual(build.main(["--target", "aarch64-apple-darwin"]), 0)
-        run_build.assert_called_once_with("aarch64-apple-darwin")
+            self.assertEqual(build.main(), 0)
         self.assertIn("Built out", out.getvalue())
 
 
@@ -185,8 +181,9 @@ class PackagingTest(unittest.TestCase):
     def test_every_part_names_the_program_the_same_way(self) -> None:
         """The script, the Tauri file and the shell agree on names."""
         backend_rs = (TAURI_DIR / "src" / "backend.rs").read_text(encoding="utf-8")
-        self.assertIn(f'BUNDLED_BACKEND_NAME: &str = "{build.SIDECAR_NAME}"', backend_rs)
-        self.assertEqual(self.bundle["externalBin"], [f"binaries/{build.SIDECAR_NAME}"])
+        name = build.BACKEND_NAME
+        self.assertIn(f'BUNDLED_BACKEND_NAME: &str = "{name}"', backend_rs)
+        self.assertEqual(self.bundle["resources"], {f"binaries/{name}/": f"{name}/"})
         self.assertEqual(build.BINARIES_DIR, TAURI_DIR / "binaries")
         self.assertIn(f'SETTINGS_FILE_ENV: &str = "{SETTINGS_FILE_ENV}"', backend_rs)
 

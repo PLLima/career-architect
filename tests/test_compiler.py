@@ -21,6 +21,7 @@ from src.utils.pdf_compiler import (
     estimate_full_time_years_of_experience,
     find_referenced_latex_assets,
     get_pdf_page_count,
+    guard_managed_images,
     is_single_page_strategy,
     parse_pdflatex_diagnostics,
     render_pdf_page_png,
@@ -701,6 +702,7 @@ class TestPdflatexFolders(unittest.TestCase):
                 ).compile_detailed(tex, strategy="targeted_resume")
                 self.assertTrue(result.success, msg=result.log_output)
                 self.assertEqual(result.page_count, 1)
+                self.assertIn("ProfilePhoto_light.jpg>", result.log_output)
 
     def test_pdflatex_runs_in_the_document_folder_with_a_bare_file_name(self) -> None:
         """No absolute path reaches TeX, wherever the app keeps its documents."""
@@ -738,6 +740,87 @@ class TestPdflatexFolders(unittest.TestCase):
             )
         self.assertFalse(result.success)
         self.assertIn(f"File `{missing}' not found.", result.diagnostics[0].message)
+
+
+class TestManagedImageGuard(unittest.TestCase):
+    """A photo or signature that is not on this computer leaves the PDF without it."""
+
+    LETTER_END = (
+        "Sincerely,\\\\[1.5mm]\n"
+        "\\includegraphics[height=1.4cm]{Signature.pdf}\\\\\n"
+        "Jane Doe\n"
+    )
+
+    def test_a_bare_signature_and_its_line_break_move_inside_the_guard(self) -> None:
+        """The line break goes too, so a missing signature leaves no empty line."""
+        guarded = guard_managed_images(self.LETTER_END)
+        self.assertIn(
+            "\\IfFileExists{Signature.pdf}"
+            "{\\includegraphics[height=1.4cm]{Signature.pdf}\\\\}{}\nJane Doe",
+            guarded,
+        )
+
+    def test_a_spaced_line_break_with_a_length_moves_too(self) -> None:
+        """Spaces and a length after the line break are part of it."""
+        guarded = guard_managed_images(
+            "\\includegraphics[ height=1.2cm ]{ Signature.pdf } \\\\[1mm]\nJane"
+        )
+        self.assertEqual(
+            guarded,
+            "\\IfFileExists{Signature.pdf}"
+            "{\\includegraphics[ height=1.2cm ]{ Signature.pdf } \\\\[1mm]}{}\nJane",
+        )
+
+    def test_guarding_twice_changes_nothing(self) -> None:
+        """The repair and the editor compile the same source again."""
+        once = guard_managed_images(self.LETTER_END)
+        self.assertEqual(guard_managed_images(once), once)
+
+    def test_an_image_the_document_already_guards_is_left_alone(self) -> None:
+        """The scaffold already guards the header photo."""
+        header = (
+            "\\IfFileExists{ProfilePhoto.jpg}{\\begin{tikzpicture}"
+            "\\node{\\includegraphics[width=2cm]{ProfilePhoto.jpg}};"
+            "\\end{tikzpicture}}{}"
+        )
+        self.assertEqual(guard_managed_images(header), header)
+
+    def test_other_images_are_not_touched(self) -> None:
+        """Only the managed photo and signature are guarded."""
+        source = "\\includegraphics[width=2cm]{diagram.png}\\\\\n"
+        self.assertEqual(guard_managed_images(source), source)
+
+    def test_every_managed_photo_is_guarded(self) -> None:
+        """A photo a model writes outside the scaffold is guarded too."""
+        for name in ("ProfilePhoto.jpg", "ProfilePhoto_light.jpg"):
+            with self.subTest(name=name):
+                guarded = guard_managed_images(f"\\includegraphics{{{name}}}")
+                self.assertEqual(
+                    guarded, f"\\IfFileExists{{{name}}}{{\\includegraphics{{{name}}}}}{{}}"
+                )
+
+    def test_a_letter_compiles_with_or_without_the_signature(self) -> None:
+        """Real pdflatex, in a folder that starts with a dot as in the installed app."""
+        letter = (
+            "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
+            "Dear Hiring Team,\n\n" + self.LETTER_END + "\\end{document}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            assets = Path(tmp, ".local", "share", "app", "assets", "latex")
+            assets.mkdir(parents=True)
+            missing = PDFCompiler(
+                output_dir=str(Path(tmp, "without")), assets_dir=str(assets)
+            ).compile_detailed(letter, document_type="cover_letter")
+            self.assertTrue(missing.success, msg=missing.log_output)
+            self.assertEqual(missing.diagnostics, ())
+            self.assertNotIn("Signature.pdf>", missing.log_output)
+
+            Image.new("RGB", (60, 20), "white").save(assets / "Signature.pdf", format="PDF")
+            present = PDFCompiler(
+                output_dir=str(Path(tmp, "with")), assets_dir=str(assets)
+            ).compile_detailed(letter, document_type="cover_letter")
+            self.assertTrue(present.success, msg=present.log_output)
+            self.assertIn("Signature.pdf>", present.log_output)
 
 
 if __name__ == "__main__":

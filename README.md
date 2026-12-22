@@ -44,7 +44,7 @@ flowchart LR
 
 1. **Stage 1 — Reasoner (`think=True`):** Analyzes the job description (or networking event context) and employer brief against your target-language-pruned MongoDB record. Emits a structured Markdown blueprint with `[TARGET MATCH]` / `[SECONDARY ENTRY]` tags (for resumes) or a paragraph-by-paragraph narrative thesis (for cover letters) plus inline `[Why?](#why "...")` hover-tooltip rationales.
 2. **Stage 2 — Coder (`think=False`):** Converts the approved blueprint, dynamic strategy rules, and verified candidate header metadata into compilable LaTeX enforcing the canonical crimson visual identity (`RGB 165, 39, 51`), black candidate full name (`\textbf{...}`), vector fonts (`lmodern`), and PDF metadata sanitization.
-3. **Compile, Auto-Repair & Publish:** Runs local `pdflatex` + `pdfinfo` + Poppler `pdftoppm`, automatically repairs compilation errors or page overflows (up to 2 bounded passes), previews interactive pages with aligned hyperlinks, exports single or batch PDFs to a chosen local folder, or publishes to Cloudinary + MongoDB with automatic `pllima.com` redeployment.
+3. **Compile, Auto-Repair & Publish:** Runs local `pdflatex` + `pdfinfo` + Poppler `pdftoppm`, automatically repairs compilation errors or page overflows (up to 2 bounded passes; a profile photo or signature that is not on the computer is left out instead of failing the compile), previews interactive pages with aligned hyperlinks, exports single or batch PDFs to a chosen local folder, or publishes to Cloudinary + MongoDB with automatic `pllima.com` redeployment.
 
 ---
 

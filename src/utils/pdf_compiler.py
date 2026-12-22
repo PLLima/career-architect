@@ -516,6 +516,28 @@ def find_referenced_latex_assets(latex_code: str) -> tuple[str, ...]:
     )
 
 
+def guard_managed_images(latex_code: str) -> str:
+    r"""
+    Wrap each bare `\includegraphics{...}` of a managed photo or signature in
+    `\IfFileExists`, as the scaffold already does for the header photo.
+
+    Without a cloud account or an upload the image is not on this computer: the
+    document then compiles without it instead of failing, which used to send it
+    to a paid AI repair that deleted the signature. A line break right after
+    the image moves inside the guard, so no empty line is left behind.
+    """
+    guarded = latex_code
+    for name in MANAGED_LATEX_ASSET_FILENAMES:
+        if name not in guarded or f"\\IfFileExists{{{name}}}" in guarded:
+            continue
+        image = r"\\includegraphics\s*(?:\[[^\]]*\])?\s*\{\s*" + re.escape(name)
+        line_break = r"\s*\}(?:[ \t]*\\\\(?:\[[^\]]*\])?)?"
+        guarded = re.compile(image + line_break).sub(
+            rf"\\IfFileExists{{{name}}}{{\g<0>}}{{}}", guarded
+        )
+    return guarded
+
+
 class PDFCompiler:
     """
     Handles cleaning of LLM-generated LaTeX code, metadata stripping,
@@ -621,8 +643,10 @@ class PDFCompiler:
             if max_pages is not None and max_pages < 0
             else max_pages
         )
-        clean_code = ensure_vector_fonts(
-            self.strip_latex_metadata(self.clean_latex_code(latex_code))
+        clean_code = guard_managed_images(
+            ensure_vector_fonts(
+                self.strip_latex_metadata(self.clean_latex_code(latex_code))
+            )
         )
 
         folder_type = "resumes" if document_type == "resume" else "cover-letters"

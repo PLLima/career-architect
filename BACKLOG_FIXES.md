@@ -4,7 +4,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 1. Open Backlog (Post-`v2.0.0`)
+## 1. Open Backlog (Post-`v2.0.1`)
 
 ### ✅ Manual QA Gate — Career Intake Before LinkedIn / GitHub Sync (Passed December 17, 2026)
 - **Status:** ✅ Run by the user on December 17, 2026; its findings became the second QA round below (section 3), after which GitHub sync and the LinkedIn export assistant shipped.
@@ -64,7 +64,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 3. Permanent QA Regression Ledger (`v1.0.0` – `v2.0.0` — Resolved)
+## 3. Permanent QA Regression Ledger (`v1.0.0` – `v2.0.1` — Resolved)
 
 ### Summary Index (December 13, 2026 Hardening & Release Polish)
 

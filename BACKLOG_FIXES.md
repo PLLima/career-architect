@@ -227,7 +227,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 | Area | Issue Resolved | Commit(s) | Automated Regression Guard |
 | :--- | :--- | :---: | :--- |
-| **PDFs in the Installed App** | The installed app could not compile any document ("I can't find file `/home/…/.local/share/…`"). Its documents live under `~/.local/share` on Linux, and the LaTeX confinement (`openin_any=p`) refuses any name with a folder that starts with a dot, so the absolute path given to pdflatex was rejected. pdflatex now runs inside the document's folder and gets the bare file name, which also keeps TeX from reading files beside the backend's working folder. | `FIX_PATHS` | `test_compiler.py` (real pdflatex under a dot folder and under a folder with a space, the command, parent folders refused) |
+| **PDFs in the Installed App** | The installed app could not compile any document ("I can't find file `/home/…/.local/share/…`"). Its documents live under `~/.local/share` on Linux, and the LaTeX confinement (`openin_any=p`) refuses any name with a folder that starts with a dot, so the absolute path given to pdflatex was rejected. pdflatex now runs inside the document's folder and gets the bare file name, which also keeps TeX from reading files beside the backend's working folder. | `064c8fc` | `test_compiler.py` (real pdflatex under a dot folder and under a folder with a space, the command, parent folders refused) |
+| **Whole Compiler Messages** | TeX wraps its log at 79 characters, so the Compiler & AI Repair panel showed error messages cut in the middle, such as a file name that stopped after `com.pllima.career-architect/`, which looked like a wrong path. TeX now writes each message on one line. | `FIX_WRAP` | `test_compiler.py` (a missing file with a long name is named in full) |
 
 ---
 

@@ -678,7 +678,7 @@ class TestPDFMetadataSanitization(unittest.TestCase):
 
 
 class TestPdflatexFolders(unittest.TestCase):
-    """Where pdflatex runs, and what it may read, wherever the app keeps its documents."""
+    """Where pdflatex runs, what it may read, and what its messages say."""
 
     def test_documents_compile_in_the_installed_app_folders(self) -> None:
         """
@@ -727,6 +727,17 @@ class TestPdflatexFolders(unittest.TestCase):
             self.assertIn("Not reading from", result.log_output)
             if result.pdf_path:
                 self.assertNotIn(b"PRIVATEVALUE", Path(result.pdf_path).read_bytes())
+
+    def test_diagnostics_hold_the_whole_message(self) -> None:
+        """TeX's 79-character lines used to cut file names in the middle."""
+        missing = "a-file-name-long-enough-to-pass-the-seventy-ninth-column-of-the-log.tex"
+        with tempfile.TemporaryDirectory() as tmp_out:
+            result = PDFCompiler(output_dir=tmp_out).compile_detailed(
+                f"\\documentclass{{article}}\n\\begin{{document}}\n\\input{{{missing}}}\n"
+                "\\end{document}\n"
+            )
+        self.assertFalse(result.success)
+        self.assertIn(f"File `{missing}' not found.", result.diagnostics[0].message)
 
 
 if __name__ == "__main__":

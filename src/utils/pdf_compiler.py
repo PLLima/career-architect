@@ -578,6 +578,9 @@ class PDFCompiler:
         # images and the TeX installation, so no private file can end up in a PDF.
         env["openin_any"] = env["openout_any"] = "p"
         env["TEXMFOUTPUT"] = os.path.abspath(project_dir)
+        # TeX wraps its messages at 79 characters, which cut file names short
+        # in the diagnostics; keep each message on one line.
+        env["max_print_line"] = "10000"
         return env
 
     def clean_latex_code(self, raw_code: str) -> str:

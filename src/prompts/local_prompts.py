@@ -437,6 +437,12 @@ def get_local_coder_prompt(
     )
 
     if document_type == "cover_letter":
+        date_note = (
+            "0. NEVER write the letter's date: it is ALREADY printed under the header. "
+            "Start with the recipient block.\n"
+            if use_scaffold
+            else ""
+        )
         return (
             "You are an expert LaTeX programmer generating a 1-page Cover Letter body.\n"
             f"Target Language: {target_language_label}\n"
@@ -444,6 +450,7 @@ def get_local_coder_prompt(
             f"{wrapper_instruction}\n\n"
             "Body Layout Rules (in exact order):\n"
             f"{rigor_block}"
+            f"{date_note}"
             "1. Recipient block: ONLY line 1 (team/hiring manager) in `\\textbf{...}`, followed by the real company name and city from Target Context in regular weight (`\\\\`), then `\\vspace{3mm}`.\n"
             "2. Formal localized salutation (use the real company/team name — NEVER print internal archetypes like `quant_ib`).\n"
             "3. Exactly 5 well-paced narrative paragraphs using `\\textbf{...}` on key anchors and spaced ` -- ` en-dashes for parenthetical clauses (never `---` or unspaced `word--word`). Use ONLY real facts/metrics from the blueprint (NEVER append `.00` to integers or use hollow filler like `seamlessly`/`robust`).\n"

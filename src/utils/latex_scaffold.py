@@ -63,6 +63,21 @@ _PT_MONTHS: tuple[str, ...] = (
     "dezembro",
 )
 
+_MONTH_NAMES = "|".join((*_EN_MONTHS, *_FR_MONTHS, *_PT_MONTHS))
+# A line that holds only a letter's date, with or without a city: "Paris, le 22 décembre 2026"
+_LETTER_DATE_RE = re.compile(
+    r"(?:[^\W\d][^\d,]{0,40},\s*)?(?:le\s+)?"
+    rf"(?:\\today|(?:{_MONTH_NAMES})\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}"
+    rf"|\d{{1,2}}(?:er|º)?\s+(?:de\s+)?(?:{_MONTH_NAMES})\s+(?:de\s+)?\d{{4}})\.?",
+    re.IGNORECASE,
+)
+_LAYOUT_COMMAND_RE = re.compile(
+    r"\\(?:begin|end|vspace\*?|hspace\*?|textcolor)\{[^}]*\}"
+    r"|\\\\(?:\[[^\]]*\])?|\\(?!today)[a-zA-Z]+\*?|[{}]"
+)
+_VERTICAL_SPACE_RE = re.compile(r"\s*(?:\\vspace\*?\{[^}]*\}\s*)?")
+_LETTER_OPENING_MAX_LINE = 60
+
 _CODE_FENCE_RE = re.compile(
     r"^```(?:latex|tex)?\s*\n(.*?)\n?```$", re.IGNORECASE | re.DOTALL
 )
@@ -697,6 +712,26 @@ def _deduplicate_cover_letter_signature(body: str, candidate_name: str) -> str:
     return pattern.sub(r"\1", body)
 
 
+def _drop_repeated_letter_date(body: str) -> str:
+    """
+    Remove a date the model wrote above the letter: the scaffold already prints it.
+
+    Only lines before the first paragraph are read, so a date in the text stays.
+    """
+    lines = body.splitlines()
+    for index, line in enumerate(lines):
+        visible = _LAYOUT_COMMAND_RE.sub("", line).strip()
+        if len(visible) > _LETTER_OPENING_MAX_LINE:
+            break
+        if _LETTER_DATE_RE.fullmatch(visible):
+            following = index + 1
+            while following < len(lines) and _VERTICAL_SPACE_RE.fullmatch(lines[following]):
+                following += 1
+            kept_break = [""] if index else []
+            return "\n".join([*lines[:index], *kept_break, *lines[following:]])
+    return body
+
+
 _COVER_LETTER_SIGNATURE = r"\includegraphics[height=1.4cm]{Signature.pdf}"
 
 
@@ -793,6 +828,7 @@ def assemble_local_latex_document(
         cleaned, document_type=scaffold.document_type
     )
     if scaffold.document_type == "cover_letter":
+        cleaned = _drop_repeated_letter_date(cleaned)
         cleaned = _deduplicate_cover_letter_signature(cleaned, scaffold.candidate_name)
         cleaned = _restore_cover_letter_signature(cleaned, scaffold.candidate_name)
     cleaned = _close_unbalanced_environments(cleaned)

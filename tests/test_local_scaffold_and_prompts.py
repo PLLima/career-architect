@@ -858,5 +858,82 @@ class TestCoverLetterSignature(unittest.TestCase):
                         self.assertEqual("Signature.pdf>" in result.log_output, has_signature)
 
 
+class TestCoverLetterDate(unittest.TestCase):
+    """The scaffold prints the date, so a letter never shows a second one."""
+
+    RECIPIENT = "\\textbf{Hiring Team}\\\\\nAnalytical Engines\\\\\nParis"
+    TEXT = "I apply for the role, and I am available from July 1, 2027."
+
+    def _assemble(self, opening: str, language: str = "en") -> str:
+        scaffold = build_local_latex_scaffold(
+            _SAMPLE_CANDIDATE,
+            strategy="targeted_resume",
+            document_type="cover_letter",
+            target_language=language,
+            current_date=date(2026, 12, 22),
+        )
+        return assemble_local_latex_document(
+            scaffold, f"{opening}\n\nDear Hiring Team,\n\n{self.TEXT}\n\nSincerely,"
+        )
+
+    def test_a_date_the_model_repeats_is_removed(self) -> None:
+        """The Citadel letter of December 22, 2026 showed its date twice."""
+        expected = self._assemble(self.RECIPIENT)
+        for repeated in (
+            "December 22, 2026\n\n\\vspace{3mm}\n",
+            "\\today\\\\[3mm]\n",
+            "\\noindent\\textcolor{darkgray}{Paris, December 22nd, 2026}\n\n",
+            "\\begin{flushright}December 21, 2026\\end{flushright}\n",
+        ):
+            with self.subTest(repeated=repeated):
+                self.assertEqual(self._assemble(repeated + self.RECIPIENT), expected)
+
+    def test_french_and_portuguese_dates_are_recognized(self) -> None:
+        """Both languages write the day first, often after the city."""
+        for language, repeated, printed in (
+            ("fr", "Paris, le 22 décembre 2026", "22 décembre 2026"),
+            ("pt-br", "22 de dezembro de 2026", "22 de dezembro de 2026"),
+        ):
+            with self.subTest(language=language):
+                letter = self._assemble(f"{repeated}\n\n{self.RECIPIENT}", language)
+                self.assertEqual(letter, self._assemble(self.RECIPIENT, language))
+                self.assertEqual(letter.count(printed), 1)
+
+    def test_a_date_after_the_recipient_goes_and_dates_in_the_text_stay(self) -> None:
+        """Only a line of its own above the first paragraph is a repeated date."""
+        letter = self._assemble(f"{self.RECIPIENT}\n\nDecember 22, 2026")
+        self.assertEqual(letter.count("December 22, 2026"), 1)
+        self.assertIn(self.TEXT, letter)
+        long_text = "I built a pipeline and measured its results with care for years.\nJuly 1, 2027"
+        self.assertIn(long_text, self._assemble(f"{self.RECIPIENT}\n\n{long_text}"))
+
+    def test_letters_compile_after_the_date_is_removed(self) -> None:
+        """Real pdflatex on a date line, a date environment and a date after a line break."""
+        openings = (
+            f"December 22, 2026\n\n\\vspace{{3mm}}\n{self.RECIPIENT}",
+            f"\\begin{{flushright}}\nDecember 22, 2026\n\\end{{flushright}}\n{self.RECIPIENT}",
+            f"{self.RECIPIENT}\\\\\nDecember 22, 2026",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for opening in openings:
+                with self.subTest(opening=opening):
+                    letter = self._assemble(opening)
+                    self.assertEqual(letter.count("December 22, 2026"), 1)
+                    result = PDFCompiler(output_dir=tmp).compile_detailed(
+                        letter, document_type="cover_letter"
+                    )
+                    self.assertTrue(result.success, msg=result.log_output)
+                    self.assertEqual(result.diagnostics, ())
+
+    def test_the_prompt_says_the_date_is_already_printed(self) -> None:
+        """Without the scaffold the model still has to write it."""
+        note = "NEVER write the letter's date"
+        self.assertIn(note, get_local_coder_prompt("Blueprint", document_type="cover_letter"))
+        self.assertNotIn(
+            note,
+            get_local_coder_prompt("Blueprint", document_type="cover_letter", use_scaffold=False),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

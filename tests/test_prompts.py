@@ -8,8 +8,10 @@ import unittest
 from pathlib import Path
 
 from src.prompts.coder_prompts import get_coder_prompt, get_coder_retry_prompt
+from src.prompts.local_prompts import get_local_coder_prompt, get_local_reasoner_prompt
 from src.prompts.reasoner_prompts import get_reasoner_prompt
 from src.prompts.strategy_rules import (
+    COVER_LETTER_FOCUS_RULES,
     COVER_LETTER_STRATEGY,
     GENERALIST_ONLINE_RESUME_STRATEGY,
     MASTER_CV_STRATEGY,
@@ -626,6 +628,51 @@ class TestPromptGenerators(unittest.TestCase):
             target_language="en",
         )
         self.assertIn("silently normalize it", coder)
+
+
+class TestCoverLetterFocus(unittest.TestCase):
+    """
+    The Citadel letter of December 22, 2026 ran to 633 words over about twelve
+    entries and turned "collaborated in a 5-person team" into "I led".
+    """
+
+    def _cover_letter_prompts(self) -> dict[str, str]:
+        data = {"name": "Ada Lovelace"}
+        return {
+            "full plan": get_reasoner_prompt("JD", data, document_type="cover_letter"),
+            "full writing": get_coder_prompt("BLUEPRINT", "cover_letter"),
+            "compact plan": get_local_reasoner_prompt(
+                "JD", data, document_type="cover_letter", cloud_quality=True
+            ),
+            "compact writing": get_local_coder_prompt(
+                "BLUEPRINT", document_type="cover_letter", cloud_quality=True
+            ),
+        }
+
+    def test_every_cover_letter_prompt_carries_the_same_rules(self) -> None:
+        """One source of the rules, read by the full and the compact prompts."""
+        for name, prompt in self._cover_letter_prompts().items():
+            with self.subTest(prompt=name):
+                for line in COVER_LETTER_FOCUS_RULES.strip().splitlines():
+                    self.assertIn(line, prompt)
+
+    def test_the_rules_limit_length_entries_and_roles(self) -> None:
+        """What each rule must say for the letter to stay short and true."""
+        phrases = ("350 to 450 words", "at most 4 projects or experiences", "NEVER write `I led`")
+        for phrase in phrases:
+            self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
+        self.assertNotIn("2–3 specific", COVER_LETTER_STRATEGY)
+
+    def test_resume_prompts_do_not_carry_cover_letter_rules(self) -> None:
+        """Resumes keep their own length rules."""
+        data = {"name": "Ada Lovelace"}
+        for prompt in (
+            get_reasoner_prompt("JD", data),
+            get_coder_prompt("BLUEPRINT", "resume"),
+            get_local_reasoner_prompt("JD", data, cloud_quality=True),
+            get_local_coder_prompt("BLUEPRINT", cloud_quality=True),
+        ):
+            self.assertNotIn("350 to 450 words", prompt)
 
 
 if __name__ == "__main__":

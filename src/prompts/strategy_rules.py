@@ -175,6 +175,23 @@ LINGUISTIC & FORMATTING DIRECTIVES:
 
 8. Markdown to LaTeX Emphasis: Translate standard Markdown emphasis into LaTeX: use '**word**' for bold ('\textbf{word}') and '*word*' for italic ('\textit{word}'). Preserve every bold span from Education, Projects, Experience, and Summary verbatim as '\textbf{...}'. Never print raw asterisks."""
 
+# How long a cover letter is, how many entries it tells and how faithfully it
+# words them: defaults a later setup wizard will make configurable, kept here so
+# the full and the compact prompts give the same rules.
+COVER_LETTER_FOCUS_RULES = (
+    "- LENGTH (MANDATORY): 350 to 450 words from the salutation to the sign-off, so the "
+    "letter fits one page as generated. Tell at most 4 projects or experiences in the whole "
+    "letter (at most 2 per paragraph), choose those closest to the job, and name each one "
+    "only once; the resume lists the rest.\n"
+    "- STATE ONCE: give the availability window, the spoken languages and the degrees once "
+    "each, in plain words (`fluent in English and French`, never `fluent in English "
+    "(Fluent -- C1)`), and turn shorthand from the data into full phrases (`a GPA of "
+    "3.9/4.0`, never `a GPA 3.9/4.0`).\n"
+    "- FAITHFUL ROLES (MANDATORY): keep each fact's role and team exactly as the candidate "
+    "JSON states it. When an entry says the candidate collaborated, co-developed or worked "
+    "in a team, NEVER write `I led`, `I owned` or `I spearheaded`; `co-led` stays `co-led`.\n"
+)
+
 COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:
 1. Narrative Architecture (Strict 1-Page Prose, 5 Paragraphs): Write a cohesive, persuasive business letter — NEVER a bulleted resume, skills catalog, or tagged CV entry list. Do NOT use `[TARGET MATCH]` or `[SECONDARY ENTRY]` tags. Keep paragraphs balanced and scannable (4 substantive paragraphs + 1 crisp 2-sentence closing paragraph), applying selective **bold** (`\textbf{...}`) to anchor the target role, availability window, flagship project names, key technologies, and leadership titles.
 2. Header, Date & Recipient Block (CRITICAL):
@@ -182,10 +199,10 @@ COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:
  - Date & Recipient: Print the explicit localized full date from `Verified Candidate Header Metadata` (e.g., `November 30, 2026` [EN] | `30 novembre 2026` [FR] | `30 de novembro de 2026` [PT-BR]; NEVER bare `\today`), followed by `\vspace{3mm}`, then a 3-line recipient block where **ONLY line 1 (team/department name)** is `\textbf{...}` and lines 2–3 (company legal name and city/country) are regular weight, followed by `\vspace{3mm}` and localized formal salutation (`Dear Hiring Team,` [EN] | `Madame, Monsieur,` [FR] | `Prezada equipe de recrutamento,` [PT-BR]).
 3. Paragraph Blueprint:
  - Paragraph 1 (Opening Hook & Positioning): Name the exact target role in **bold** (and Job ID if present), establish the candidate's Franco-Brazilian double-degree positioning (CentraleSupélec + UFRGS), relevant milestone/GPA, language fluency, work authorization, and **bold** availability window.
- - Paragraph 2 (Core Technical Proof): Connect 2–3 specific, verified candidate projects or experiences (highlighting project names and flagship technologies in **bold** with concrete metrics from the database) directly to the employer's technical stack, domain problems, and web-researched engineering themes — explaining how the work transfers rather than recapping resume bullets.
+ - Paragraph 2 (Core Technical Proof): Connect the 2 most relevant verified candidate projects or experiences (highlighting project names and flagship technologies in **bold** with concrete metrics from the database) directly to the employer's technical stack, domain problems, and web-researched engineering themes — explaining how the work transfers rather than recapping resume bullets.
  - Paragraph 3 (Collaboration, Communication & Delivery): Demonstrate explaining technical trade-offs to diverse audiences, cross-functional execution, client/panel delivery, or mentoring (highlighting key organizations/roles in **bold**) calibrated to the employer archetype.
  - Paragraph 4 (Company-Specific Motivation): Ground motivation in concrete employer products, platforms, research initiatives, or stated principles (never generic flattery).
- - Paragraph 5 (Closing & Signature): Write a concise 2-sentence closing thanking the reader and linking technical/multilingual strengths to the team, followed by localized formal sign-off (`Sincerely,` [EN] | `Cordialement,` [FR] | `Atenciosamente,` [PT-BR]), `\vspace{1mm}\includegraphics[height=1.4cm]{Signature.pdf}`, and printed full name.
+ - Paragraph 5 (Closing & Signature): Write a concise 2-sentence closing thanking the reader and linking the candidate's strengths to the team without repeating facts already given, followed by localized formal sign-off (`Sincerely,` [EN] | `Cordialement,` [FR] | `Atenciosamente,` [PT-BR]), `\vspace{1mm}\includegraphics[height=1.4cm]{Signature.pdf}`, and printed full name.
 4. Resume Consistency Without Duplication: When an aligned resume blueprint is provided, keep dates, metrics, and project names strictly consistent, but develop the narrative "why" and technical trade-offs in persuasive prose instead of repeating resume sections.
 
 LINGUISTIC & FORMATTING DIRECTIVES:
@@ -195,7 +212,9 @@ LINGUISTIC & FORMATTING DIRECTIVES:
 4. Casing & Terminology: Accurately translate 'Machine Learning'. Never capitalize generic nouns.
 5. Semantic, Pragmatic & Stylistic (Zero AI Fluff): Maintain a highly professional, academic, and technical register. Eliminate ambiguity, passive voice, unnecessary wordiness, and tonal inconsistencies. Absolutely eradicate hollow AI filler adverbs/adjectives (e.g., 'seamlessly', 'successfully', 'robust', 'cutting-edge').
 6. Orthographic & Typographical Localization: Adhere strictly to target-language typography. Convert standard quotes to LaTeX native quotes (``word'' and `word'). Escape ampersands safely (\&). Use en-dashes (`--`) rather than em-dashes (`---`).
-7. Markdown to LaTeX Emphasis: Translate standard Markdown emphasis into LaTeX: use '**word**' for bold ('\textbf{word}') and '*word*' for italic ('\textit{word}'). Preserve every selective bold anchor across body paragraphs as '\textbf{...}'. Never print raw asterisks."""
+7. Markdown to LaTeX Emphasis: Translate standard Markdown emphasis into LaTeX: use '**word**' for bold ('\textbf{word}') and '*word*' for italic ('\textit{word}'). Preserve every selective bold anchor across body paragraphs as '\textbf{...}'. Never print raw asterisks.
+8. Focus & Fidelity:
+""" + COVER_LETTER_FOCUS_RULES
 
 
 def get_default_profile_photo(

@@ -16,6 +16,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+from src.prompts.strategy_rules import COVER_LETTER_FOCUS_RULES
 from src.utils.latex_formatting import get_locale_bundle
 from src.utils.skill_sorter import format_target_language, normalize_language_code
 
@@ -190,7 +191,8 @@ def _compact_strategy_brief(
             "- Strict 1-page narrative business letter (5 concise paragraphs).\n"
             "- NEVER include resume sections, bullet lists, [TARGET MATCH] tags, "
             "profile photos, or Interests.\n"
-            "- Ground every claim strictly in verified facts/metrics from the candidate JSON."
+            "- Ground every claim strictly in verified facts/metrics from the candidate JSON.\n"
+            f"{COVER_LETTER_FOCUS_RULES.rstrip()}"
         )
 
     is_continental = cultural_standard == "continental"
@@ -353,7 +355,7 @@ def get_local_reasoner_prompt(
             "- Output clean Markdown with:\n"
             "  1. **Letter Framing & Recipient Block**: Exact target role, team, real company name and city from Target Context (NEVER write internal archetypes like 'quant_ib'), localized salutation, availability.\n"
             "  2. **Employer Hooks**: 2-3 specific hooks from the job description + `[Why?](#why \"1 concise sentence\")`.\n"
-            "  3. **Paragraph Plan (Paragraphs 1 to 5)**: Core angle, 2-3 verified projects/experiences with exact metrics from the JSON (NEVER add .00 to integers), bold anchor phrases (`**phrase**`), and `[Why?](#why \"1 concise sentence\")` after each heading.\n"
+            "  3. **Paragraph Plan (Paragraphs 1 to 5)**: Core angle, 1-2 verified projects/experiences (at most 4 across the letter) with exact metrics from the JSON (NEVER add .00 to integers), bold anchor phrases (`**phrase**`), and `[Why?](#why \"1 concise sentence\")` after each heading.\n"
             "- Silently fix typos in `[Candidate Clarifications]` (e.g. '5-6 monghts' -> '5-6 months').\n"
             "- NEVER invent employers, dates, metrics, or skills absent from the JSON.\n\n"
             f"Job Description & Context:\n{job_description}\n\n"
@@ -440,6 +442,7 @@ def get_local_coder_prompt(
             "3. Exactly 5 well-paced narrative paragraphs using `\\textbf{...}` on key anchors and spaced ` -- ` en-dashes for parenthetical clauses (never `---` or unspaced `word--word`). Use ONLY real facts/metrics from the blueprint (NEVER append `.00` to integers or use hollow filler like `seamlessly`/`robust`).\n"
             "4. Formal closing salutation (`Sincerely,` / `Cordialement,` / `Atenciosamente,`), followed by `\\\\[1.5mm]\\includegraphics[height=1.4cm]{Signature.pdf}\\\\` and the candidate's real full name ONCE below the signature (NEVER repeat the candidate name above the signature or write placeholders).\n"
             "5. Convert `**bold**` -> `\\textbf{...}`, `*italic*` -> `\\textit{...}`, escape `&` as `\\&`, `%` as `\\%`, `_` as `\\_`. NEVER print `[Why?]` or markdown fences.\n\n"
+            f"Focus & Fidelity:\n{COVER_LETTER_FOCUS_RULES}\n"
             "Output ONLY raw LaTeX body code with no markdown fences or explanations.\n\n"
             f"Blueprint & Context:\n{filtered_content}"
         )

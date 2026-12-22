@@ -16,7 +16,7 @@
     "preview": "vite preview",
     "tauri": "node scripts/run-tauri.mjs",
     "tauri:dev": "node scripts/run-tauri.mjs dev",
-    "tauri:build": "node scripts/run-tauri.mjs build"
+    "tauri:build": "node scripts/build-backend.mjs && node scripts/run-tauri.mjs build --config src-tauri/tauri.bundle.conf.json"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

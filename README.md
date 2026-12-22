@@ -18,6 +18,7 @@ Instead of editing static documents by hand, **Career Architect** treats your pr
 - [5-Tier Document Ecosystem](#5-tier-document-ecosystem)
 - [Features & Engineering Details](#features--engineering-details)
 - [Tech Stack](#tech-stack)
+- [Install from a Release](#install-from-a-release)
 - [Quick Start](#quick-start)
 - [Automated Testing & CI Monitoring](#automated-testing--ci-monitoring)
 - [Project Map](#project-map)
@@ -100,7 +101,7 @@ flowchart LR
 - **Local Export & Cloud Publishing:** Save single PDFs (`Export PDF`) or full batches (`Export Both PDFs` / `Export All PDFs (N)`) to any local folder via native OS dialogs (`zenity`/`kdialog` on Linux, `osascript` on macOS, PowerShell on Windows) with an **Open Folder** shortcut (a file already in the folder is kept: the copy gets ` (2)`), or publish to Cloudinary (`resource_type="raw"`, versionless URLs) + MongoDB with idempotent deduplication, baseline singleton sweeps, and automatic `pllima.com` GitHub Actions deployment. Once saved, the notice names the documents and opens the Career Database's **Saved Documents** at **Resumes & CVs** or **Cover Letters**.
 
 > [!NOTE]
-> **Security & Release Isolation:** GitHub Releases bundle only the static React UI + Rust Tauri shell built on clean GitHub Actions runners with zero embedded credentials. Access to Gemini, MongoDB, Cloudinary, and GitHub Deploy always requires your own local `.env` alongside a local FastAPI backend.
+> **Security & Release Isolation:** GitHub Releases bundle the React UI, the Rust Tauri shell and the FastAPI backend frozen into one program, all built on clean GitHub Actions runners with zero embedded credentials. Access to Gemini, MongoDB, Cloudinary, and GitHub Deploy always requires your own settings file (see [Install from a Release](#install-from-a-release)), and the backend listens on this computer only.
 > **Free Tier Privacy Notice:** Unlike Paid Tier 1, Google's Gemini API Free Tier Terms of Service allow Google to use prompts and outputs to improve Google models. `GEMINI_FREE_API_KEY` must come from a separate unbilled Google AI Studio project and is only used when you explicitly click **`Retry with Gemini Free Tier`**.
 
 ### Accessibility & Keyboard Navigation
@@ -143,6 +144,28 @@ The Studio is built to **WCAG 2.1 AA** and works without a mouse.
 | **Testing & Quality** | Python `unittest` + `coverage`, Vitest + V8 Coverage, `cargo test` + `clippy`, `ruff`, `flake8`, `pylint`, `mypy`, `pyright`, ESLint |
 
 ---
+
+## Install from a Release
+
+The installers on the [Releases page](https://github.com/PLLima/career-architect/releases) contain the whole app, the backend included: no Python, Node.js or source code is needed.
+
+1. **Install TeX Live and Poppler** (they build the PDFs):
+   - **Linux:** nothing to do. The `.deb` requires `texlive-latex-base`, `texlive-latex-extra`, `texlive-fonts-recommended`, `lmodern` and `poppler-utils`, and the `.rpm` their Fedora equivalents, so App Center, `sudo apt install ./<downloaded file>.deb` or `dnf` installs them with the app. The `.AppImage` cannot: install them yourself.
+   - **Windows:** install [MiKTeX](https://miktex.org/download) (allow it to install missing packages) and [Poppler for Windows](https://github.com/oschwartz10612/poppler-windows/releases), and add Poppler's `bin` folder to `PATH`.
+   - **macOS:** install [MacTeX](https://www.tug.org/mactex/) (or BasicTeX) and `brew install poppler`.
+   - **Optional:** [Ollama](https://ollama.com/) for Local Mode and `tesseract` for offline text recognition.
+2. **Install the app:** the `.deb` (App Center or `apt`), `.rpm`, `.AppImage`, `.msi` or `.exe` (Windows), or the `.dmg` (macOS). The builds are not signed yet: Windows SmartScreen asks you to confirm (**More info** → **Run anyway**), and macOS asks you to open the app from **System Settings → Privacy & Security** the first time.
+3. **Start Career Architect once.** It creates your settings file from [`.env.example`](.env.example), readable only by you:
+
+   | System | Settings file | Documents and cached images |
+   | :--- | :--- | :--- |
+   | Linux | `~/.config/com.pllima.career-architect/.env` | `~/.local/share/com.pllima.career-architect/` |
+   | Windows | `%APPDATA%\com.pllima.career-architect\.env` | `%LOCALAPPDATA%\com.pllima.career-architect\` |
+   | macOS | `~/Library/Application Support/com.pllima.career-architect/.env` | the same folder |
+
+4. **Fill in the settings file** (at least `MONGODB_URI` and `GEMINI_API_KEY`; [Configure `.env`](#2-configure-env) explains each setting), save it, and restart Career Architect.
+
+Updating the app keeps the settings file and your documents. If a backend from a source checkout is already running on port 8000, the installed app uses it instead of starting its own.
 
 ## Quick Start
 
@@ -228,7 +251,7 @@ The badges at the top of this README mirror the automated monitoring architectur
 
 | Stack | Suites & Scope |
 | :--- | :--- |
-| **Python (`tests/`, 42 modules)** | `test_api`, `test_api_repair`, `test_shared_selection` (same entries in every language), `test_dated_entry_order` (one order for the same dates in every language), `test_shown_skills` (one-page resumes list only proven skills), `test_local_export`, `test_local_downloads` (folder checks, cleaned names, never replacing a file), `test_local_scaffold_and_prompts`, `test_agents`, `test_prompts` (prompt-doc sync & formatting rules), `test_sanitizer`, `test_compiler`, `test_pii_shield`, `test_db_client`, `test_cloudinary`, `test_github_deploy`, `test_health_probes`, `test_company_research`, `test_gemini_research`, `test_document_corpus`, `test_clarification`, `test_jd_image_extractor`, `test_networking_context`, `test_ci_scripts`, `test_profile_crud`, `test_website_slots` (website project cap), `test_entry_similarity` (name- and link-based duplicate check), `test_media_manager`, `test_career_intake` (STAR rules, follow-up questions, PII masking, OCR vs. vision, multi-entry drafts), `test_intake_changes` (updates and deletes of stored entries), `test_github_profile` (repository import client and routes), `test_repository_suggestions`, `test_linkedin_drafts`, `test_fact_checks` (numbers a draft may not invent), `test_structured_llm` (masked model requests), `test_local_access` (who may call the API), `test_http_errors` (no credentials in messages), `test_tauri_config` (window policy), `test_repository_privacy` (no credentials in tracked files), `test_user_facing_texts` (no setup details and no common English slips in what users read), `test_latex_renderer`, `test_end_to_end_system` |
+| **Python (`tests/`, 44 modules)** | `test_api`, `test_api_repair`, `test_shared_selection` (same entries in every language), `test_dated_entry_order` (one order for the same dates in every language), `test_shown_skills` (one-page resumes list only proven skills), `test_local_export`, `test_local_downloads` (folder checks, cleaned names, never replacing a file), `test_local_scaffold_and_prompts`, `test_agents`, `test_prompts` (prompt-doc sync & formatting rules), `test_sanitizer`, `test_compiler`, `test_pii_shield`, `test_db_client`, `test_cloudinary`, `test_github_deploy`, `test_health_probes`, `test_company_research`, `test_gemini_research`, `test_document_corpus`, `test_clarification`, `test_jd_image_extractor`, `test_networking_context`, `test_ci_scripts`, `test_profile_crud`, `test_website_slots` (website project cap), `test_entry_similarity` (name- and link-based duplicate check), `test_media_manager`, `test_career_intake` (STAR rules, follow-up questions, PII masking, OCR vs. vision, multi-entry drafts), `test_intake_changes` (updates and deletes of stored entries), `test_github_profile` (repository import client and routes), `test_repository_suggestions`, `test_linkedin_drafts`, `test_fact_checks` (numbers a draft may not invent), `test_structured_llm` (masked model requests), `test_local_access` (who may call the API), `test_http_errors` (no credentials in messages), `test_tauri_config` (window policy), `test_repository_privacy` (no credentials in tracked files), `test_desktop_settings` (the installed app's settings file and its template), `test_desktop_backend` (the bundled backend, its build and the installers' dependencies), `test_user_facing_texts` (no setup details and no common English slips in what users read), `test_latex_renderer`, `test_end_to_end_system` |
 | **Frontend (`frontend/src/`, 72 files)** | `App.test.tsx` (end-to-end Studio workflows, category isolation, error recovery, Free Tier retry, deferred attachment reads, local export, batch publish), `accessibility.test.tsx` (axe-core on every view, section and form), `MainMenuHome.test.tsx` (every destination once), `theme.test.ts` (contrast), `useAppNavigation.test.tsx` and `useDialog.test.tsx` (keyboard), Career Database suites (`CareerDatabaseView`, `ProfileCoreEditor`, `LocalizedFields`, `SectionModalForms`, `sectionBrowse`, `RichTextEditor`, `ArchivedDocumentsView`, `MediaManagerView`, `DuplicateEntryDialog`, `savedChanges` next-steps notice), `Lightbox.test.tsx` (selectable PDF text), `SelectMenu.test.tsx`, `MultimodalIntakeView.test.tsx`, `GitHubImportDialog.test.tsx`, `GitHubSyncView.test.tsx`, `LinkedInExportView.test.tsx`, `AttachmentChips.test.tsx`, `useAttachmentList.test.ts`, `useTextHistory.test.tsx`, `jobContextAttachments.test.ts`, `StudioComponents.test.tsx`, `PdfPreview.test.tsx`, `client.test.ts`, and pure-utility suites (`editHistory`, `richClipboard`, `localAttachments`, `pagination`, `translationReference`, `websiteSlots`, `similarEntries`, `githubReadme`, `readmePreview` (sanitized Markdown, badges on request), `repositoryDetails`, `linkedinDrafts`, `linkedinPosts`, `profileExport`, `linkedinExport`, `linkedinSnapshot`, `wordDiff`, `byteSize`, `starFollowUps`, `careerRichText`, `fileEncoding`, `formValidation`, and more) |
 | **Rust (`src-tauri/src/`)** | `backend.rs` (sidecar `.venv` discovery, port probe, Unix process-group tree termination) and `lib.rs` (external URL scheme validation, native dialog title sanitization, local folder validation, local attachment path validation) |
 
@@ -244,9 +267,9 @@ The badges at the top of this README mirror the automated monitoring architectur
 | `src/utils/` | Sanitizer & skill sorter, PII shield, deterministic LaTeX scaffold (`latex_scaffold.py`), one choice of entries for every language (`shared_selection.py`, `blueprint_composer.py`), the skills a one-page resume can prove (`shown_skills.py`), `pdflatex`/Poppler compiler, Gemini & DDG company research, historical corpus advisor, clarification detector, image OCR, networking context extractor, LinkedIn and repository drafting with fact checks, Cloudinary & GitHub deploy clients, health probes |
 | `src/db/` | PyMongo client (`client.py`) enforcing baseline singleton replacement, `ObjectId` normalization, and idempotent saves |
 | `frontend/src/` | React 19 Studio UI (`App.tsx`, `StudioHeader`, `JobConfigSidebar`, `WorkspaceToolbar`, `WorkspaceBanners`, `WorkspaceContent`, `StrategyBanner`, `BlueprintViewer`, `LatexEditor`, `PdfPreview`, `DiagnosticsDrawer`, `ErrorAlertBanner`, `ClarificationDialog`), Career Database (`components/database/`), Career Intake (`components/intake/`) and external profile (`components/sync/`) views, shared `AttachmentChips`, reusable hooks (`hooks/useStudioHealth.ts`, `hooks/useSystemTheme.ts`, `hooks/useAttachmentList.ts`, `hooks/useTextHistory.ts`, `hooks/useDialog.ts`, `hooks/useAppNavigation.ts`, `hooks/useCopyFeedback.ts`), and pure utilities (`utils/studioRequests.ts`, `utils/workspaceState.ts`, `utils/editHistory.ts`, `utils/richClipboard.ts`, `utils/localAttachments.ts`, `utils/jobContextAttachments.ts`, etc.) |
-| `frontend/scripts/` | Tauri CLI launcher (`run-tauri.mjs`) and post-build static chunk cycle guard (`verify-bundle.mjs`) |
-| `src-tauri/src/` | Native Tauri 2 bootstrap (`lib.rs` — external URL opener, cross-platform native folder picker/opener, `read_local_attachment` for files pasted or dropped from a file manager), native clipboard reads for pastes WebKitGTK hides from the page (`clipboard.rs` — PrintScreen images and copied files on Linux) and Python sidecar manager (`backend.rs`) |
-| `scripts/` | CI test runner (`run_python_tests.py`), Rust log parser (`parse_rust_tests.py`), Shields.io badge generator (`generate_badges.py`), Markdown Job Summary formatter (`ci_summary.py`) |
+| `frontend/scripts/` | Tauri CLI launcher (`run-tauri.mjs`), backend freezer for `tauri:build` (`build-backend.mjs`) and post-build static chunk cycle guard (`verify-bundle.mjs`) |
+| `src-tauri/src/` | Native Tauri 2 bootstrap (`lib.rs` — external URL opener, cross-platform native folder picker/opener, `read_local_attachment` for files pasted or dropped from a file manager), native clipboard reads for pastes WebKitGTK hides from the page (`clipboard.rs` — PrintScreen images and copied files on Linux) and backend manager (`backend.rs` — starts the bundled backend with the user's settings file and data folder, or a checkout's Python sources in development) |
+| `scripts/` | CI test runner (`run_python_tests.py`), Rust log parser (`parse_rust_tests.py`), Shields.io badge generator (`generate_badges.py`), Markdown Job Summary formatter (`ci_summary.py`), backend freezer for the installers (`build_desktop_backend.py`) and its startup check (`smoke_desktop_backend.py`) |
 | `.github/workflows/` | Automated multi-stack CI & badge publishing (`ci.yml`) and tag-driven desktop releases (`release.yml`) |
 
 <details>
@@ -278,13 +301,14 @@ The highest part that applies goes up by one, and the parts after it return to 0
 To release a version:
 
 1. Change the version in `frontend/package.json`, `frontend/package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src/api/app.py`, update the docs that name it, and commit it alone as `chore(release): vX.Y.Z`. `tests/test_tauri_config.py` fails if any of them differs.
-2. Merge into `main` and wait for CI to pass.
+2. Merge into `main` and wait for CI to pass. To check that the three installers still build before tagging, run **Release Desktop App** by hand (`workflow_dispatch`) with **draft** on, then delete the draft release.
 3. Tag that commit on `main` and push the tag: `git tag -a vX.Y.Z && git push origin vX.Y.Z`. The tag's message starts with `Release vX.Y.Z` and lists what changed.
 
 A pushed tag is never moved, deleted or reused: a faulty release is fixed by the next PATCH.
 
 - **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag prepares a single draft GitHub Release, builds native installers on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`), and automatically publishes the release once all 3 platform builds succeed (leaving it in draft if any OS build fails).
-- **Local Release Builds:** Running `npm --prefix frontend run tauri:build` outputs ready-to-install platform packages under `src-tauri/target/release/bundle/`.
+- **Bundled Backend:** Each installer carries the backend frozen by PyInstaller into one program (`scripts/build_desktop_backend.py`, shipped as the Tauri sidecar `career-architect-backend` through `src-tauri/tauri.bundle.conf.json`). The release workflow builds it on each system and starts it once (`scripts/smoke_desktop_backend.py`) before building the installers. The desktop shell starts it with the user's settings file and data folder; a development build keeps running the checkout's Python sources.
+- **Local Release Builds:** `pip install -r requirements-build.txt`, then `npm --prefix frontend run tauri:build` freezes the backend and outputs ready-to-install platform packages under `src-tauri/target/release/bundle/` (add `-- --bundles deb` for one format).
 
 ---
 

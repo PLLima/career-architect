@@ -1,10 +1,11 @@
 pub mod backend;
 pub mod clipboard;
 
-use backend::BackendProcess;
+use backend::{AppFolders, BackendProcess};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use tauri::{Manager, RunEvent};
+use tauri::path::PathResolver;
+use tauri::{Manager, RunEvent, Runtime};
 
 /// Validate that a URL opened from the desktop Studio uses an allowed external scheme
 /// (`https://`, `http://`, `mailto:`, or `tel:`) and contains no control characters.
@@ -13,7 +14,10 @@ pub fn validate_external_url(raw: &str) -> Result<String, String> {
     if trimmed.is_empty() {
         return Err("Empty URL".to_string());
     }
-    if trimmed.chars().any(|ch| ch.is_control() || ch.is_whitespace()) {
+    if trimmed
+        .chars()
+        .any(|ch| ch.is_control() || ch.is_whitespace())
+    {
         return Err("URL contains invalid control or whitespace characters".to_string());
     }
     let lower = trimmed.to_ascii_lowercase();
@@ -306,6 +310,15 @@ fn open_local_folder(path: String) -> Result<(), String> {
         .map_err(|err| format!("Failed to open local folder: {err}"))
 }
 
+/// The installed app's settings folder and its folder for documents and cached
+/// images, in each system's usual place for them.
+fn app_folders<R: Runtime>(paths: &PathResolver<R>) -> Option<AppFolders> {
+    Some(AppFolders {
+        settings: paths.app_config_dir().ok()?,
+        data: paths.app_local_data_dir().ok()?,
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -319,9 +332,10 @@ pub fn run() {
             clipboard::read_clipboard_image
         ])
         .setup(|app| {
+            let folders = app_folders(app.path());
             let backend = app.state::<BackendProcess>();
-            if let Err(err) = backend.start_if_needed() {
-                eprintln!("[ai-resume-studio] Warning: {err}");
+            if let Err(err) = backend.start_if_needed(folders.as_ref()) {
+                eprintln!("[ai-resume-studio] Warning: {}", err.detail);
             }
             Ok(())
         })

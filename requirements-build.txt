@@ -1,0 +1,2 @@
+# Freezes the backend for the desktop installers (scripts/build_desktop_backend.py).
+pyinstaller==6.22.3

@@ -84,11 +84,11 @@ jobs:
       matrix:
         include:
           - platform: ubuntu-24.04
-            args: ""
+            args: "--config src-tauri/tauri.bundle.conf.json"
           - platform: macos-latest
-            args: ""
+            args: "--config src-tauri/tauri.bundle.conf.json"
           - platform: windows-latest
-            args: ""
+            args: "--config src-tauri/tauri.bundle.conf.json"
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout repository
@@ -123,6 +123,29 @@ jobs:
 
       - name: Install Frontend dependencies
         run: npm ci --prefix frontend
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-build.txt
+
+      # The installers bundle the backend as one program, so people who
+      # install a release need neither Python nor the source code.
+      - name: Build the bundled backend
+        run: python -m scripts.build_desktop_backend
+
+      - name: Smoke-test the bundled backend
+        shell: bash
+        run: python -m scripts.smoke_desktop_backend src-tauri/binaries/career-architect-backend-*
 
       - name: Build Tauri bundles & upload to GitHub Release
         uses: tauri-apps/tauri-action@v0

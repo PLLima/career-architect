@@ -1,3 +1,6 @@
+use std::ffi::OsString;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -85,59 +88,231 @@ pub fn is_backend_reachable(addr: SocketAddr) -> bool {
     TcpStream::connect_timeout(&addr, HEALTH_CONNECT_TIMEOUT).is_ok()
 }
 
-/// Owns the optional child process handle for the local Python FastAPI server.
+/// Name of the backend program the installers bundle (`scripts/build_desktop_backend.py`).
+pub const BUNDLED_BACKEND_NAME: &str = "career-architect-backend";
+/// Tells the backend which settings file to read (`src/config.py`).
+pub const SETTINGS_FILE_ENV: &str = "CAREER_ARCHITECT_SETTINGS_FILE";
+/// The settings file in the user's settings folder.
+pub const SETTINGS_FILE_NAME: &str = ".env";
+/// The commented template a new settings file starts from.
+pub const SETTINGS_TEMPLATE: &str = include_str!("../../.env.example");
+
+/// Where macOS keeps TeX and Homebrew tools. Apps opened from the Finder get a
+/// short PATH without them, so the backend would not find `pdflatex`.
+pub const MACOS_TOOL_DIRS: &[&str] =
+    &["/Library/TeX/texbin", "/opt/homebrew/bin", "/usr/local/bin"];
+
+/// What people read when the background service cannot run.
+pub const BACKEND_MISSING: &str =
+    "The background service is missing from this installation. Reinstall Career Architect.";
+pub const SETTINGS_FOLDER_FAILED: &str = "Career Architect could not create its settings folder. Check that your user folder has free space and can be written to.";
+pub const BACKEND_START_FAILED: &str =
+    "The background service could not start. Restart Career Architect, and reinstall it if that does not help.";
+pub const BACKEND_STOPPED: &str = "The background service stopped. Check the values in the settings file, save it, then restart Career Architect.";
+
+/// Per-user folders of an installed copy: its settings, and its documents and cache.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppFolders {
+    pub settings: PathBuf,
+    pub data: PathBuf,
+}
+
+/// How the backend is started.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BackendLaunch {
+    /// The program bundled next to the app's executable (installed copies).
+    Bundled(PathBuf),
+    /// The Python sources of a checkout, run with its `.venv` (development).
+    Source(PathBuf),
+}
+
+/// A failed start: a sentence for people and the details for the log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartError {
+    pub message: &'static str,
+    pub detail: String,
+}
+
+impl StartError {
+    fn new(message: &'static str, detail: impl Into<String>) -> Self {
+        Self {
+            message,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// The bundled backend program in `exe_dir`, where Tauri installs sidecars.
+pub fn bundled_backend_path(exe_dir: &Path) -> Option<PathBuf> {
+    let candidate = exe_dir.join(format!(
+        "{BUNDLED_BACKEND_NAME}{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    candidate.is_file().then_some(candidate)
+}
+
+/// Pick how to start the backend. A development build prefers the checkout it
+/// runs from, so Python edits apply; a release build prefers its bundled program.
+pub fn choose_launch(
+    cwd: Option<&Path>,
+    exe_dir: Option<&Path>,
+    prefer_source: bool,
+) -> Option<BackendLaunch> {
+    let source = cwd
+        .and_then(resolve_project_root)
+        .or_else(|| exe_dir.and_then(resolve_project_root))
+        .map(BackendLaunch::Source);
+    let bundled = exe_dir
+        .and_then(bundled_backend_path)
+        .map(BackendLaunch::Bundled);
+    if prefer_source {
+        source.or(bundled)
+    } else {
+        bundled.or(source)
+    }
+}
+
+/// Create the settings folder and, on first run, a settings file from the
+/// template that only the user can read. An existing file is never replaced,
+/// and a link in its place is not followed.
+pub fn ensure_settings_file(settings_dir: &Path) -> std::io::Result<PathBuf> {
+    fs::create_dir_all(settings_dir)?;
+    let file = settings_dir.join(SETTINGS_FILE_NAME);
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    match options.open(&file) {
+        Ok(mut handle) => handle.write_all(SETTINGS_TEMPLATE.as_bytes())?,
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(err) => return Err(err),
+    }
+    Ok(file)
+}
+
+/// `current` with each of `extra` appended unless it is already there.
+pub fn with_extra_path_dirs(current: Option<OsString>, extra: &[&str]) -> Option<OsString> {
+    let mut dirs: Vec<PathBuf> = current
+        .as_deref()
+        .map(|value| std::env::split_paths(value).collect())
+        .unwrap_or_default();
+    for dir in extra {
+        let dir = PathBuf::from(dir);
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    std::env::join_paths(dirs).ok()
+}
+
+/// Build the command that starts the backend, with the folder it reads its
+/// settings from.
+fn backend_command(
+    launch: &BackendLaunch,
+    folders: Option<&AppFolders>,
+) -> Result<(Command, PathBuf), StartError> {
+    match launch {
+        BackendLaunch::Source(project_root) => {
+            let python_bin = resolve_python_executable(project_root);
+            let mut command = Command::new(python_bin);
+            command
+                .args(build_uvicorn_args(
+                    BACKEND_HOST,
+                    BACKEND_PORT,
+                    cfg!(debug_assertions),
+                ))
+                .current_dir(project_root);
+            Ok((command, project_root.clone()))
+        }
+        BackendLaunch::Bundled(program) => {
+            let folders = folders.ok_or_else(|| {
+                StartError::new(SETTINGS_FOLDER_FAILED, "No per-user folders were resolved")
+            })?;
+            let settings_file = ensure_settings_file(&folders.settings).map_err(|err| {
+                StartError::new(
+                    SETTINGS_FOLDER_FAILED,
+                    format!("Settings file in {}: {err}", folders.settings.display()),
+                )
+            })?;
+            fs::create_dir_all(&folders.data).map_err(|err| {
+                StartError::new(
+                    SETTINGS_FOLDER_FAILED,
+                    format!("Data folder {}: {err}", folders.data.display()),
+                )
+            })?;
+            let mut command = Command::new(program);
+            command
+                .env(SETTINGS_FILE_ENV, settings_file)
+                // Documents and cached images are written relative to this folder.
+                .current_dir(&folders.data);
+            if cfg!(target_os = "macos") {
+                if let Some(path) = with_extra_path_dirs(std::env::var_os("PATH"), MACOS_TOOL_DIRS)
+                {
+                    command.env("PATH", path);
+                }
+            }
+            Ok((command, folders.settings.clone()))
+        }
+    }
+}
+
+/// Owns the backend process this app started, and what went wrong if it could not.
 #[derive(Default)]
 pub struct BackendProcess {
     child: Mutex<Option<Child>>,
+    problem: Mutex<Option<&'static str>>,
+    settings_dir: Mutex<Option<PathBuf>>,
 }
 
 impl BackendProcess {
     pub fn new() -> Self {
-        Self {
-            child: Mutex::new(None),
-        }
+        Self::default()
     }
 
-    /// Start the local FastAPI server if port 8000 is not already serving requests.
-    /// Returns `Ok(true)` when a new child process was spawned, or `Ok(false)` when
-    /// reusing an already-running backend.
-    pub fn start_if_needed(&self) -> Result<bool, String> {
+    /// Start the backend if port 8000 is not already serving requests.
+    /// Returns `Ok(true)` when a new process was started, or `Ok(false)` when
+    /// an already-running backend is reused. A failure is kept for [`Self::problem`].
+    pub fn start_if_needed(&self, folders: Option<&AppFolders>) -> Result<bool, StartError> {
+        let result = self.start(folders);
+        if let Err(err) = &result {
+            if let Ok(mut problem) = self.problem.lock() {
+                *problem = Some(err.message);
+            }
+        }
+        result
+    }
+
+    fn start(&self, folders: Option<&AppFolders>) -> Result<bool, StartError> {
         let addr: SocketAddr = format!("{BACKEND_HOST}:{BACKEND_PORT}")
             .parse()
-            .map_err(|err| format!("Invalid backend address: {err}"))?;
-
+            .map_err(|err| StartError::new(BACKEND_START_FAILED, format!("{err}")))?;
         if is_backend_reachable(addr) {
             return Ok(false);
         }
 
-        let project_root = std::env::current_dir()
-            .ok()
-            .and_then(|cwd| resolve_project_root(&cwd))
-            .or_else(|| {
-                std::env::current_exe()
-                    .ok()
-                    .and_then(|exe| exe.parent().and_then(resolve_project_root))
-            })
-            .ok_or_else(|| {
-                "Could not locate project root containing src/api/app.py".to_string()
-            })?;
+        let cwd = std::env::current_dir().ok();
+        let exe = std::env::current_exe().ok();
+        let launch = choose_launch(
+            cwd.as_deref(),
+            exe.as_deref().and_then(Path::parent),
+            cfg!(debug_assertions),
+        )
+        .ok_or_else(|| StartError::new(BACKEND_MISSING, "No bundled backend or checkout found"))?;
 
-        let python_bin = resolve_python_executable(&project_root);
-        let args = build_uvicorn_args(BACKEND_HOST, BACKEND_PORT, cfg!(debug_assertions));
-
-        let mut command = Command::new(&python_bin);
+        let (mut command, settings_dir) = backend_command(&launch, folders)?;
         command
-            .args(&args)
-            .current_dir(&project_root)
             .stdin(Stdio::null())
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit());
 
         #[cfg(unix)]
         {
-            // Place uvicorn --reload and its spawned worker fork into a dedicated
-            // process group so stop() terminates the entire tree without leaving
-            // stale orphaned workers holding port 8000.
+            // Place uvicorn --reload and its spawned worker fork (or the frozen
+            // program's unpacked child) into a dedicated process group so stop()
+            // terminates the entire tree without leaving workers holding port 8000.
             command.process_group(0);
         }
 
@@ -148,21 +323,43 @@ impl BackendProcess {
         }
 
         let spawned = command.spawn().map_err(|err| {
-            format!(
-                "Failed to spawn FastAPI backend using '{}': {err}",
-                python_bin.display()
+            StartError::new(
+                BACKEND_START_FAILED,
+                format!("Failed to start the backend ({launch:?}): {err}"),
             )
         })?;
 
+        if let Ok(mut dir) = self.settings_dir.lock() {
+            *dir = Some(settings_dir);
+        }
         let mut guard = self
             .child
             .lock()
-            .map_err(|_| "BackendProcess lock poisoned".to_string())?;
+            .map_err(|_| StartError::new(BACKEND_START_FAILED, "BackendProcess lock poisoned"))?;
         *guard = Some(spawned);
         Ok(true)
     }
 
-    /// Terminate and reap the managed FastAPI child process tree if this app spawned it.
+    /// Why the background service is not running, in words for people: a
+    /// failed start, or a process that has since stopped.
+    pub fn problem(&self) -> Option<&'static str> {
+        if let Some(message) = self.problem.lock().ok().and_then(|guard| *guard) {
+            return Some(message);
+        }
+        let mut guard = self.child.lock().ok()?;
+        let child = guard.as_mut()?;
+        matches!(child.try_wait(), Ok(Some(_))).then_some(BACKEND_STOPPED)
+    }
+
+    /// The folder holding the settings file the started backend reads.
+    pub fn settings_dir(&self) -> Option<PathBuf> {
+        self.settings_dir
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
+    }
+
+    /// Terminate and reap the managed backend process tree if this app started it.
     pub fn stop(&self) {
         if let Ok(mut guard) = self.child.lock() {
             if let Some(mut child) = guard.take() {
@@ -311,6 +508,208 @@ mod tests {
                 "src",
             ]
         );
+    }
+
+    fn fake_bundled_backend(dir: &Path) -> PathBuf {
+        let program = dir.join(format!(
+            "{BUNDLED_BACKEND_NAME}{}",
+            std::env::consts::EXE_SUFFIX
+        ));
+        fs::write(&program, "").expect("write fake backend");
+        program
+    }
+
+    fn fake_checkout(dir: &Path) {
+        let app_py = dir.join("src").join("api").join("app.py");
+        fs::create_dir_all(app_py.parent().expect("parent")).expect("create src/api");
+        fs::write(&app_py, "# app").expect("write app.py");
+    }
+
+    #[test]
+    fn finds_the_bundled_backend_next_to_the_executable() {
+        let exe_dir = make_temp_dir("bundled");
+        assert_eq!(bundled_backend_path(&exe_dir), None);
+        let program = fake_bundled_backend(&exe_dir);
+        assert_eq!(bundled_backend_path(&exe_dir), Some(program));
+        let _ = fs::remove_dir_all(&exe_dir);
+    }
+
+    #[test]
+    fn release_builds_prefer_the_bundled_backend_and_development_builds_the_checkout() {
+        let checkout = make_temp_dir("checkout");
+        fake_checkout(&checkout);
+        let exe_dir = make_temp_dir("installed");
+        let program = fake_bundled_backend(&exe_dir);
+
+        let both = (Some(checkout.as_path()), Some(exe_dir.as_path()));
+        assert_eq!(
+            choose_launch(both.0, both.1, false),
+            Some(BackendLaunch::Bundled(program.clone()))
+        );
+        assert_eq!(
+            choose_launch(both.0, both.1, true),
+            Some(BackendLaunch::Source(checkout.clone()))
+        );
+        // Each falls back to the other, and an app with neither cannot start.
+        assert_eq!(
+            choose_launch(None, Some(&exe_dir), true),
+            Some(BackendLaunch::Bundled(program))
+        );
+        assert_eq!(
+            choose_launch(Some(&checkout), None, false),
+            Some(BackendLaunch::Source(checkout.clone()))
+        );
+        let empty = make_temp_dir("empty");
+        assert_eq!(choose_launch(Some(&empty), Some(&empty), false), None);
+
+        for dir in [checkout, exe_dir, empty] {
+            let _ = fs::remove_dir_all(dir);
+        }
+    }
+
+    #[test]
+    fn writes_the_settings_template_once_and_never_replaces_the_file() {
+        let root = make_temp_dir("settings");
+        let settings_dir = root.join("nested").join("config");
+        let file = ensure_settings_file(&settings_dir).expect("create settings file");
+        assert_eq!(file, settings_dir.join(SETTINGS_FILE_NAME));
+        assert_eq!(fs::read_to_string(&file).expect("read"), SETTINGS_TEMPLATE);
+        assert!(SETTINGS_TEMPLATE.contains("MONGODB_URI="));
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&file).expect("metadata").permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "only the user may read the settings");
+        }
+
+        fs::write(&file, "MONGODB_URI=mine\n").expect("edit settings");
+        ensure_settings_file(&settings_dir).expect("run again");
+        assert_eq!(
+            fs::read_to_string(&file).expect("read"),
+            "MONGODB_URI=mine\n"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn does_not_write_the_template_through_a_link() {
+        let root = make_temp_dir("settings-link");
+        let elsewhere = root.join("elsewhere.txt");
+        fs::write(&elsewhere, "keep").expect("write target");
+        std::os::unix::fs::symlink(&elsewhere, root.join(SETTINGS_FILE_NAME)).expect("link");
+        ensure_settings_file(&root).expect("leave the link alone");
+        assert_eq!(fs::read_to_string(&elsewhere).expect("read"), "keep");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn adds_missing_tool_folders_to_the_path_once() {
+        let current = std::env::join_paths(["/usr/bin", "/opt/homebrew/bin"]).expect("join");
+        let extended = with_extra_path_dirs(Some(current), MACOS_TOOL_DIRS).expect("valid path");
+        let dirs: Vec<PathBuf> = std::env::split_paths(&extended).collect();
+        let expected: Vec<PathBuf> = [
+            "/usr/bin",
+            "/opt/homebrew/bin",
+            "/Library/TeX/texbin",
+            "/usr/local/bin",
+        ]
+        .iter()
+        .map(PathBuf::from)
+        .collect();
+        assert_eq!(dirs, expected);
+        let from_nothing = with_extra_path_dirs(None, &["/usr/local/bin"]).expect("valid path");
+        assert_eq!(from_nothing, OsString::from("/usr/local/bin"));
+    }
+
+    #[test]
+    fn the_bundled_backend_reads_the_user_settings_and_writes_in_the_data_folder() {
+        let root = make_temp_dir("bundled-command");
+        let program = fake_bundled_backend(&root);
+        let folders = AppFolders {
+            settings: root.join("config"),
+            data: root.join("data"),
+        };
+        let (command, settings_dir) =
+            backend_command(&BackendLaunch::Bundled(program.clone()), Some(&folders))
+                .expect("command");
+        assert_eq!(settings_dir, folders.settings);
+        assert_eq!(command.get_program(), program.as_os_str());
+        assert_eq!(command.get_current_dir(), Some(folders.data.as_path()));
+        assert!(folders.data.is_dir());
+        let settings_file = folders.settings.join(SETTINGS_FILE_NAME);
+        assert!(command.get_envs().any(
+            |(key, value)| key == SETTINGS_FILE_ENV && value == Some(settings_file.as_os_str())
+        ));
+        assert!(command.get_args().next().is_none());
+
+        let missing =
+            backend_command(&BackendLaunch::Bundled(program), None).expect_err("needs folders");
+        assert_eq!(missing.message, SETTINGS_FOLDER_FAILED);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_checkout_reads_its_own_settings() {
+        let checkout = make_temp_dir("source-command");
+        fake_checkout(&checkout);
+        let (command, settings_dir) =
+            backend_command(&BackendLaunch::Source(checkout.clone()), None).expect("command");
+        assert_eq!(settings_dir, checkout);
+        assert_eq!(command.get_current_dir(), Some(checkout.as_path()));
+        assert!(command.get_envs().all(|(key, _)| key != SETTINGS_FILE_ENV));
+        let _ = fs::remove_dir_all(&checkout);
+    }
+
+    #[test]
+    fn an_unwritable_settings_folder_is_reported_in_plain_words() {
+        let root = make_temp_dir("blocked");
+        let program = fake_bundled_backend(&root);
+        // A file where the folder should be cannot become a folder.
+        let blocked = root.join("config");
+        fs::write(&blocked, "").expect("block the folder");
+        let folders = AppFolders {
+            settings: blocked,
+            data: root.join("data"),
+        };
+        let err = backend_command(&BackendLaunch::Bundled(program), Some(&folders))
+            .expect_err("cannot create the settings folder");
+        assert_eq!(err.message, SETTINGS_FOLDER_FAILED);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_a_backend_that_stopped() {
+        let _guard = SUBPROCESS_FD_LOCK.lock().expect("acquire test lock");
+        let backend = BackendProcess::new();
+        assert_eq!(backend.problem(), None);
+        let mut child = Command::new("sh")
+            .args(["-c", "exit 3"])
+            .spawn()
+            .expect("spawn");
+        let _ = child.wait();
+        *backend.child.lock().expect("lock") = Some(child);
+        assert_eq!(backend.problem(), Some(BACKEND_STOPPED));
+
+        *backend.problem.lock().expect("lock") = Some(BACKEND_MISSING);
+        assert_eq!(backend.problem(), Some(BACKEND_MISSING));
+        assert_eq!(backend.settings_dir(), None);
+    }
+
+    #[test]
+    fn messages_for_people_name_no_files_or_settings() {
+        for message in [
+            BACKEND_MISSING,
+            SETTINGS_FOLDER_FAILED,
+            BACKEND_START_FAILED,
+            BACKEND_STOPPED,
+        ] {
+            assert!(!message.contains(".env"), "{message}");
+            assert!(!message.contains('/'), "{message}");
+            assert!(message.ends_with('.'), "{message}");
+        }
     }
 
     #[test]

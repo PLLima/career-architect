@@ -237,3 +237,6 @@ frontend/dist/
 *.tsbuildinfo
 src-tauri/target/
 src-tauri/gen/schemas/
+
+# Backend frozen for the desktop installers (scripts/build_desktop_backend.py)
+src-tauri/binaries/

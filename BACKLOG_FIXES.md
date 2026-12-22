@@ -20,6 +20,11 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **LinkedIn:** paste each block into LinkedIn and confirm the limits still match its editor; check the "Changed since last copy" flags after editing an entry.
 - **Desktop input on real WebKitGTK:** `Ctrl+V` of copied files and screenshots and drag-and-drop from the file manager (automated tests only simulate the webview events).
 
+### ⏳ Manual Follow-Up — Installing a Release on Each System
+- **Checked automatically on Linux (December 22, 2026):** the `.deb` holds the frozen backend next to the app and requires TeX Live and Poppler; run from outside the checkout, the app started the backend in about 2 seconds, wrote the settings template (mode `600`) and kept documents in its data folder. With real settings, the frozen backend reached MongoDB Atlas, Gemini, Cloudinary and GitHub.
+- **Still to try by hand:** install the `.deb` through App Center and check that it installs TeX Live and Poppler; the `.rpm` on Fedora; the `.msi`/`.exe` on Windows (SmartScreen, MiKTeX, Poppler on `PATH`) and the `.dmg` on macOS (Gatekeeper, MacTeX and Homebrew tools found from the Finder); fill in the settings file, restart, and generate a resume on each.
+- **Known limitation:** if the app is killed instead of closed (a crash or `SIGTERM`), the backend keeps running, and the next start reuses it with the settings it read before. Closing the window stops it. A later fix can make the backend stop when the app's process is gone.
+
 ### 📌 Decision — GitHub Repository Settings Are Suggestions Only (Implemented)
 - **Owner's decision (December 18, 2026):** the system must **never write a project's `briefDescription` to a repository description automatically**. Since the third QA round, **External Profiles → GitHub → Repository Details** suggests a description, topics, website and name per repository; the user picks, edits and confirms.
 - **Suggestion style:** general and product-level, not the career-entry wording (the prompt holds the owner's reference example).

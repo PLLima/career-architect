@@ -6,3 +6,14 @@ export function localIsoTime(now: Date = new Date()): string {
   const shifted = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
   return shifted.toISOString().slice(0, 19);
 }
+
+/**
+ * The day, in the computer's time zone, of a stored time stamp ("2026-12-22T23:35:36+00:00"
+ * is December 23 in Paris). One without a time zone already holds the local time.
+ */
+export function localIsoDate(timestamp: string): string {
+  const time = timestamp.length > 10 ? new Date(timestamp) : null;
+  return time && !Number.isNaN(time.getTime())
+    ? localIsoTime(time).slice(0, 10)
+    : timestamp.slice(0, 10);
+}

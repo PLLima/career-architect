@@ -4,6 +4,7 @@ import {
   formatEnumLabel,
   normalizeTemplateKey,
 } from '../../utils/careerRichText';
+import { localIsoDate } from '../../utils/localTime';
 
 export type ArchiveSortField =
   | 'date'
@@ -63,7 +64,7 @@ export function getDocumentTypeLabel(doc: ArchivedDocument): string {
 }
 
 export function getDocumentIsoDate(doc: ArchivedDocument): string {
-  return (doc.generated_at ?? '').slice(0, 10);
+  return localIsoDate(doc.generated_at ?? '');
 }
 
 export function collectDistinctValues(

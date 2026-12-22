@@ -16,6 +16,7 @@ from src.prompts.strategy_rules import (
     GENERALIST_ONLINE_RESUME_STRATEGY,
     MASTER_CV_STRATEGY,
     NETWORKING_RESUME_STRATEGY,
+    POSTING_IS_NOT_PROOF,
     TARGETED_RESUME_STRATEGY,
     get_default_profile_photo,
     get_strategy_rules,
@@ -684,6 +685,15 @@ class TestCoverLetterFocus(unittest.TestCase):
             self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
         self.assertIn("first in the work the posting describes", COVER_LETTER_STRATEGY)
 
+    def test_the_rules_keep_facts_whole_when_they_are_shortened(self) -> None:
+        """A letter said "I co-developed in a 2-person team" and merged two selections into one."""
+        for phrase in (
+            "never `I co-developed in a 2-person team`",
+            "keep `including` before a partial list",
+            "never as one ranking",
+        ):
+            self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
+
     def test_resume_prompts_do_not_carry_cover_letter_rules(self) -> None:
         """Resumes keep their own length rules."""
         data = {"name": "Ada Lovelace"}
@@ -694,6 +704,35 @@ class TestCoverLetterFocus(unittest.TestCase):
             get_local_coder_prompt("BLUEPRINT", cloud_quality=True),
         ):
             self.assertNotIn("350 to 450 words", prompt)
+
+
+class TestPostingIsNotProof(unittest.TestCase):
+    """
+    The Citadel resume and letter of December 22, 2026 claimed "independent research
+    experience": the posting asked for it, and no entry of the database says it.
+    """
+
+    def test_every_prompt_that_reads_a_posting_carries_the_rule(self) -> None:
+        """Targeted and networking resumes and cover letters, full and compact prompts."""
+        data = {"name": "Ada Lovelace"}
+        for strategy, document_type in (
+            ("targeted_resume", "resume"),
+            ("networking_resume", "resume"),
+            ("targeted_resume", "cover_letter"),
+        ):
+            for name, prompt in {
+                "full": get_reasoner_prompt("JD", data, strategy, document_type),
+                "compact": get_local_reasoner_prompt("JD", data, strategy, document_type),
+            }.items():
+                with self.subTest(strategy=strategy, document=document_type, prompt=name):
+                    self.assertEqual(prompt.count(POSTING_IS_NOT_PROOF), 1)
+
+    def test_resumes_without_a_posting_do_not_carry_it(self) -> None:
+        """The Master CV and the public resume answer no posting."""
+        for strategy in ("master_cv", "generalist_online_resume"):
+            with self.subTest(strategy=strategy):
+                prompt = get_local_reasoner_prompt("JD", {}, strategy)
+                self.assertNotIn(POSTING_IS_NOT_PROOF, prompt)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,13 @@
 Module containing strategy rules for different types of resumes and cover letters.
 """
 
+POSTING_IS_NOT_PROOF = (
+    "POSTING IS NOT PROOF (MANDATORY): the posting says what the employer wants, never what "
+    "the candidate did. Describe each experience in the candidate JSON's own terms, and NEVER "
+    "add a qualifier the posting asks for (`independent research`, `extensive`, `senior`, "
+    "`production`) unless the JSON says it of that experience."
+)
+
 MASTER_CV_STRATEGY = r"""Strategy Rules for Master CV:
 1. Length Constraint: There is NO page limit. This document serves as a comprehensive reference containing everything about the professional.
 2. Section Ordering & Titling: The order MUST be: `Professional Summary` (NEVER bare `Summary` or `Professional Objective`; localized: `Professional Summary` [EN] | `Profil professionnel` [FR] | `Resumo Profissional` [PT-BR]) -> `Skills & Languages` -> `Education` -> `Projects` -> `Experience` -> `Volunteering` -> `Achievements` -> `Interests`. Standardize the skills title to 'Skills & Languages' (localized). Begin the `Professional Summary` paragraph with a subtle first-line indentation tab (`\noindent\hspace*{1.2em}`), NEVER prepend `SEEKING ...` availability headlines (strictly reserved for `networking_resume`), and NEVER render `focusAreas` / focus-area lists or lead-in `tagline` lines anywhere in the CV.
@@ -49,7 +56,7 @@ TARGETED_RESUME_STRATEGY = r"""Strategy Rules for Targeted Resumes (ATS/Online):
    5) `Experience` (`Experience` [EN] | `Expérience professionnelle` [FR] | `Experiência Profissional` [PT-BR])
    6) `Achievements` (`Achievements` [EN] | `Distinctions` [FR] | `Conquistas` [PT-BR])
    7) `Interests` — ONLY on Continental Standard resumes (`Interests` [EN] | `Centres d'intérêt` [FR] | `Interesses` [PT-BR]).
-3. Professional Summary: Keep it concise (2–4 lines max), starting the paragraph with a subtle first-line indentation tab (`\noindent\hspace*{1.2em}`). State the target role, availability/duration if specified in natural prose, and apply Markdown bold ('**bold**') to highlight 3 to 5 core competencies directly matching the job posting. NEVER prepend an uppercase `SEEKING ...` availability headline line (strictly reserved for `networking_resume`), and NEVER render `focusAreas` / focus-area lists anywhere in the resume.
+3. Professional Summary: Keep it concise (2–4 lines max), starting the paragraph with a subtle first-line indentation tab (`\noindent\hspace*{1.2em}`). State the target role, availability/duration if specified in natural prose, and apply Markdown bold ('**bold**') to highlight 3 to 5 core competencies directly matching the job posting. NEVER prepend an uppercase `SEEKING ...` availability headline line (strictly reserved for `networking_resume`), and NEVER render `focusAreas` / focus-area lists anywhere in the resume. """ + POSTING_IS_NOT_PROOF + r"""
 4. Projects & Experiences Selection & 1-Page Content Budget (CRITICAL): Sort by descending relevance to the target job description. NEVER truncate or abridge `resumeDescription`, `briefDescription`, or `detailedDescription` bullet sentences from the candidate data. Strictly enforce the following density budgets by Geographical Standard:
  - **Continental Standard (1-Flagship Budget):** Because the circular photo and mandatory `Interests` / `Centres d'intérêt` section consume ~110–120 pt of vertical height, you MUST select **EXACTLY 3 projects and 3 experiences** (6 entries total), ONLY the latest/highest education level (ongoing university degree(s), max 2; omit high-school/technical diplomas), and at most 2 achievements. The Reasoner MUST tag **AT MOST 1 flagship entry** (either 1 project OR 1 experience, max 3 bullets) as `[TARGET MATCH]` (`detailedDescription`), and tag ALL remaining 5 entries as `[SECONDARY ENTRY]` (`briefDescription`, 1 bullet each). NEVER tag 2 or more entries as `[TARGET MATCH]` on a Continental Standard targeted resume.
  - **Anglo-Saxon Standard:** Select **3 projects and 3 experiences** (6 entries total), ONLY the latest/highest education level (ongoing university degree(s), max 2; omit high-school/technical diplomas), and 2–3 achievements. Tag AT MOST 2 entries as `[TARGET MATCH]` (`detailedDescription`) and the remaining 4 as `[SECONDARY ENTRY]` (`briefDescription`), OR render all 6 using `briefDescription` if total bullet lines would threaten the 1-page ceiling.
@@ -100,7 +107,7 @@ NETWORKING_RESUME_STRATEGY = r"""Strategy Rules for Networking Resumes (In-Perso
    5) `Technical Projects`
    6) `Interests` — ONLY on Continental Standard resumes.
 3. Data Mapping: Strictly render the complete, unabridged 'briefDescription' string (a 1-bullet STAR summary, preserving all `**bold**` markers) for ALL `experiences`, `projects`, and `volunteering` to save vertical space. Ignore the Reasoner's Match Rule tags for description length.
-4. Professional Summary: Title the section `Professional Summary` (NEVER `Professional Objective`). Begin flush-left (`\noindent`, NO first-line indentation tab on `networking_resume`) with a bold uppercase modular availability line separated strictly by en-dashes `--` (e.g., `\noindent\textbf{SEEKING CÉSURE / OFF-CYCLE INTERNSHIP: [TARGET ROLE] -- 5--6 MONTHS -- START: JUL/AUG 2027} \\`) followed immediately by a concise 2-line pitch highlighting core competencies in bold. NEVER use em-dashes (`---`) in the headline, project titles, or date/duration ranges, and NEVER render `focusAreas` lists.
+4. Professional Summary: Title the section `Professional Summary` (NEVER `Professional Objective`). Begin flush-left (`\noindent`, NO first-line indentation tab on `networking_resume`) with a bold uppercase modular availability line separated strictly by en-dashes `--` (e.g., `\noindent\textbf{SEEKING CÉSURE / OFF-CYCLE INTERNSHIP: [TARGET ROLE] -- 5--6 MONTHS -- START: JUL/AUG 2027} \\`) followed immediately by a concise 2-line pitch highlighting core competencies in bold. NEVER use em-dashes (`---`) in the headline, project titles, or date/duration ranges, and NEVER render `focusAreas` lists. """ + POSTING_IS_NOT_PROOF + r"""
 5. Selection & Page-Fill Density (CRITICAL):
  - Education Scope: Include ONLY the candidate's latest/highest education level (ongoing university/higher-education degree(s), max 2 entries); omit earlier high-school or technical-high-school diplomas to save vertical space.
  - Anglo-Saxon Standard (`\small` global font, no photo, no interests): Select **8 entries total** — either **5 projects and 3 experiences** OR **4 projects and 4 experiences**, depending on which combination best matches the specific target role.
@@ -179,8 +186,8 @@ LINGUISTIC & FORMATTING DIRECTIVES:
 # words them: defaults a later setup wizard will make configurable, kept here so
 # the full and the compact prompts give the same rules.
 COVER_LETTER_FOCUS_RULES = (
-    "- LENGTH (MANDATORY): 350 to 450 words from the salutation to the sign-off, so the "
-    "letter fits one page as generated. Tell at most 4 projects or experiences in the whole "
+    "- LENGTH (MANDATORY): 350 to 450 words from the salutation to the sign-off (aim for "
+    "400), so the letter fits one page as generated. Tell at most 4 projects or experiences in the whole "
     "letter (at most 2 per paragraph), choose those closest to the job, and name each one "
     "only once; the resume lists the rest.\n"
     "- STATE ONCE: give the availability window, the spoken languages and the degrees once "
@@ -190,6 +197,11 @@ COVER_LETTER_FOCUS_RULES = (
     "- FAITHFUL ROLES (MANDATORY): keep each fact's role and team exactly as the candidate "
     "JSON states it. When an entry says the candidate collaborated, co-developed or worked "
     "in a team, NEVER write `I led`, `I owned` or `I spearheaded`; `co-led` stays `co-led`.\n"
+    f"- {POSTING_IS_NOT_PROOF}\n"
+    "- WHOLE FACTS: when shortening a stored sentence, keep the object of its verb (`I "
+    "co-developed a strategy game in a 2-person team`, never `I co-developed in a 2-person "
+    "team`), keep `including` before a partial list, and give two results of different "
+    "selections as two facts, never as one ranking.\n"
     "- MOTIVATION FROM THE POSTING: ground the motivation in the work the posting describes "
     "(the team's tasks, data and methods, and how its results are used), then in verified "
     "research about them; NEVER rest it on the employer's size, assets under management, "

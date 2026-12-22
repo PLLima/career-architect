@@ -16,7 +16,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from src.prompts.strategy_rules import COVER_LETTER_FOCUS_RULES
+from src.prompts.strategy_rules import COVER_LETTER_FOCUS_RULES, POSTING_IS_NOT_PROOF
 from src.utils.latex_formatting import get_locale_bundle
 from src.utils.skill_sorter import format_target_language, normalize_language_code
 
@@ -222,7 +222,8 @@ def _compact_strategy_brief(
             "- Begin summary flush-left with uppercase bold headline: SEEKING ... -- <DURATION> -- START: <DATE>, followed by a 2-line pitch.\n"
             f"- Budget: latest university education only (max 2), {budget}, NO Achievements, NO soft skills.\n"
             "- Render complete briefDescription (1 bullet per entry)."
-            f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}"
+            f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}\n"
+            f"- {POSTING_IS_NOT_PROOF}"
         )
 
     if strategy == "generalist_online_resume":
@@ -258,7 +259,8 @@ def _compact_strategy_brief(
         f"{locale.experience_title} -> {locale.achievements_title}{interests_suffix}\n"
         f"- {budget}\n"
         "- NEVER prepend a 'SEEKING ...' line, render focusAreas or list soft skills."
-        f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}{_NON_REDUNDANT_RULE}"
+        f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}{_NON_REDUNDANT_RULE}\n"
+        f"- {POSTING_IS_NOT_PROOF}"
     )
 
 

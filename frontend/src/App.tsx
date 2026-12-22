@@ -113,28 +113,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const [profileCounts, setProfileCounts] =
     useState<ProfileSectionCounts | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    if (typeof api.fetchProfile !== 'function') {
-      return undefined;
-    }
-    void api
-      .fetchProfile()
-      .then((resp) => {
-        if (!active || !resp?.profile) {
-          return;
-        }
-        setProfileSummary(resp.profile);
-        setProfileCounts(resp.counts);
-      })
-      .catch(() => {
-        // Profile summary on Main Menu is best-effort; full diagnostics appear in Career Database.
-      });
-    return () => {
-      active = false;
-    };
-  }, [api]);
-
   const handleOpenDatabase = useCallback((section?: DatabaseNavKey) => {
     if (section) {
       setDatabaseSection(section);
@@ -179,6 +157,31 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     loadHealth,
     handleProviderChange,
   } = useStudioHealth(api);
+
+  // Loaded once the background service answers: it may still be starting
+  // when the window opens.
+  const backendAnswered = health !== null;
+  useEffect(() => {
+    let active = true;
+    if (!backendAnswered || typeof api.fetchProfile !== 'function') {
+      return undefined;
+    }
+    void api
+      .fetchProfile()
+      .then((resp) => {
+        if (!active || !resp?.profile) {
+          return;
+        }
+        setProfileSummary(resp.profile);
+        setProfileCounts(resp.counts);
+      })
+      .catch(() => {
+        // Profile summary on Main Menu is best-effort; full diagnostics appear in Career Database.
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, backendAnswered]);
 
   const [form, setForm] = useState<StudioFormState>(INITIAL_FORM);
   const activeCategory = getWorkspaceCategory(form);

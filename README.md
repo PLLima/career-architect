@@ -163,7 +163,7 @@ The installers on the [Releases page](https://github.com/PLLima/career-architect
    | Windows | `%APPDATA%\com.pllima.career-architect\.env` | `%LOCALAPPDATA%\com.pllima.career-architect\` |
    | macOS | `~/Library/Application Support/com.pllima.career-architect/.env` | the same folder |
 
-4. **Fill in the settings file** (at least `MONGODB_URI` and `GEMINI_API_KEY`; [Configure `.env`](#2-configure-env) explains each setting), save it, and restart Career Architect.
+4. **Fill in the settings file** (at least `MONGODB_URI` and `GEMINI_API_KEY`; [Configure `.env`](#2-configure-env) explains each setting), save it, and restart Career Architect. Until then the header shows what is missing: its **System Diagnostics** offer **Open settings folder**, which shows the file in your file manager, and say why the background service is not running if it could not start.
 
 Updating the app keeps the settings file and your documents. If a backend from a source checkout is already running on port 8000, the installed app uses it instead of starting its own.
 

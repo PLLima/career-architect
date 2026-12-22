@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { AppView } from './appViews';
 import { StrategyBanner } from './components/StrategyBanner';
+import { StudioHeader } from './components/StudioHeader';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { accessibilityProblems } from './test/axe';
 import { EXPORT_PROFILE } from './test/exportProfile';
@@ -112,6 +113,28 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
       </main>,
     );
     expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in the desktop diagnostics with the settings folder', async () => {
+    const win = window as Window & { __TAURI_INTERNALS__?: { invoke?: unknown } };
+    win.__TAURI_INTERNALS__ = { invoke: vi.fn(async () => null) };
+    try {
+      render(
+        <StudioHeader
+          health={null}
+          healthError="The background service stopped."
+          checkingHealth={false}
+          provider="gemini"
+          onProviderChange={vi.fn()}
+          onRefreshHealth={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('system-diagnostics-trigger'));
+      expect(screen.getByRole('button', { name: 'Open settings folder' })).toBeInTheDocument();
+      expect(await accessibilityProblems(screen.getByRole('dialog'))).toEqual([]);
+    } finally {
+      delete win.__TAURI_INTERNALS__;
+    }
   });
 
   it('has no known problem in the list of shortcuts', async () => {

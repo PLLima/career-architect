@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Cloud,
   Cpu,
+  FolderOpen,
   Keyboard,
   MinusCircle,
   RefreshCw,
@@ -17,6 +18,8 @@ import type {
   LLMProvider,
 } from '../api/types';
 import { APP_VIEWS, type AppView } from '../appViews';
+import { hasSettingsFolder, openSettingsFolder } from '../utils/desktopSettings';
+import { errorMessage } from '../utils/errorMessage';
 import { focusMainContent } from '../utils/mainContent';
 
 interface StudioHeaderProps {
@@ -142,6 +145,17 @@ export function StudioHeader({
   onOpenShortcuts,
 }: StudioHeaderProps) {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [settingsFolderError, setSettingsFolderError] = useState<string | null>(null);
+  // Only the desktop app keeps its settings in a file the user fills in.
+  const showSettingsFolder = hasSettingsFolder();
+  const handleOpenSettingsFolder = () => {
+    setSettingsFolderError(null);
+    openSettingsFolder().catch((err: unknown) => {
+      setSettingsFolderError(
+        errorMessage(err, 'The settings folder could not be opened.'),
+      );
+    });
+  };
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -472,7 +486,32 @@ export function StudioHeader({
               </ul>
             )}
 
-            <div className="mt-2.5 flex justify-end border-t border-border-subtle pt-2">
+            {showSettingsFolder && (
+              <p className="mt-2.5 cursor-text select-text text-[11px] leading-snug text-text-muted">
+                To set up the database or Cloud Mode, fill in the settings file, save it,
+                and restart Career Architect.
+              </p>
+            )}
+            {settingsFolderError && (
+              <p
+                role="alert"
+                className="mt-1.5 cursor-text select-text text-[11px] leading-snug text-danger"
+              >
+                {settingsFolderError}
+              </p>
+            )}
+
+            <div className="mt-2.5 flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-2">
+              {showSettingsFolder && (
+                <button
+                  type="button"
+                  onClick={handleOpenSettingsFolder}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs font-medium text-text-primary hover:border-accent/50"
+                >
+                  <FolderOpen aria-hidden="true" className="h-3 w-3" />
+                  Open settings folder
+                </button>
+              )}
               <button
                 type="button"
                 disabled={checkingHealth}

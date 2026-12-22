@@ -1,11 +1,14 @@
 pub mod backend;
 pub mod clipboard;
 
-use backend::{AppFolders, BackendProcess};
+use backend::{
+    ensure_settings_file, AppFolders, BackendProcess, SETTINGS_FOLDER_FAILED,
+    SETTINGS_FOLDER_UNOPENED,
+};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use tauri::path::PathResolver;
-use tauri::{Manager, RunEvent, Runtime};
+use tauri::{AppHandle, Manager, RunEvent, Runtime, State};
 
 /// Validate that a URL opened from the desktop Studio uses an allowed external scheme
 /// (`https://`, `http://`, `mailto:`, or `tel:`) and contains no control characters.
@@ -280,34 +283,54 @@ async fn pick_local_folder(title: Option<String>) -> Result<Option<String>, Stri
 #[tauri::command]
 fn open_local_folder(path: String) -> Result<(), String> {
     let safe_dir = validate_local_folder_path(&path)?;
+    open_in_file_manager(&safe_dir).map_err(|err| format!("Failed to open local folder: {err}"))
+}
 
+/// Show `dir` in the system's file manager.
+fn open_in_file_manager(dir: &Path) -> std::io::Result<()> {
     #[cfg(target_os = "linux")]
-    let mut cmd = {
-        let mut c = Command::new("xdg-open");
-        c.arg(&safe_dir);
-        c
-    };
+    let mut cmd = Command::new("xdg-open");
 
     #[cfg(target_os = "macos")]
-    let mut cmd = {
-        let mut c = Command::new("open");
-        c.arg(&safe_dir);
-        c
-    };
+    let mut cmd = Command::new("open");
 
     #[cfg(target_os = "windows")]
-    let mut cmd = {
-        let mut c = Command::new("explorer");
-        c.arg(&safe_dir);
-        c
-    };
+    let mut cmd = Command::new("explorer");
 
-    cmd.stdin(Stdio::null())
+    cmd.arg(dir)
+        .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .map(|_| ())
-        .map_err(|err| format!("Failed to open local folder: {err}"))
+}
+
+/// Why the background service is not running, in words for people, or nothing.
+#[tauri::command]
+fn backend_problem(backend: State<'_, BackendProcess>) -> Option<String> {
+    backend.problem().map(str::to_string)
+}
+
+/// Show the folder of the settings file the background service reads. When no
+/// started service names one, that is the installed app's settings folder,
+/// which gets the template if it has no settings file yet.
+#[tauri::command]
+fn open_settings_folder<R: Runtime>(
+    app: AppHandle<R>,
+    backend: State<'_, BackendProcess>,
+) -> Result<(), String> {
+    let folder = match backend.settings_dir() {
+        Some(dir) => dir,
+        None => {
+            let dir = app
+                .path()
+                .app_config_dir()
+                .map_err(|_| SETTINGS_FOLDER_FAILED.to_string())?;
+            ensure_settings_file(&dir).map_err(|_| SETTINGS_FOLDER_FAILED.to_string())?;
+            dir
+        }
+    };
+    open_in_file_manager(&folder).map_err(|_| SETTINGS_FOLDER_UNOPENED.to_string())
 }
 
 /// The installed app's settings folder and its folder for documents and cached
@@ -327,6 +350,8 @@ pub fn run() {
             open_external_url,
             pick_local_folder,
             open_local_folder,
+            open_settings_folder,
+            backend_problem,
             read_local_attachment,
             clipboard::read_clipboard_file_paths,
             clipboard::read_clipboard_image

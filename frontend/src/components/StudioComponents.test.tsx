@@ -292,6 +292,44 @@ describe('Studio UI Components', () => {
     expect(screen.queryByTestId('system-diagnostics-popover')).not.toBeInTheDocument();
   });
 
+  it('offers the settings folder in the desktop app only, and says when it cannot open', async () => {
+    const win = window as Window & { __TAURI_INTERNALS__?: { invoke?: unknown } };
+    const header = (
+      <StudioHeader
+        health={null}
+        healthError="The background service stopped."
+        checkingHealth={false}
+        provider="gemini"
+        onProviderChange={vi.fn()}
+        onRefreshHealth={vi.fn()}
+      />
+    );
+    const { unmount } = render(header);
+    fireEvent.click(screen.getByTestId('system-diagnostics-trigger'));
+    expect(screen.getByText('The background service stopped.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open settings folder' })).not.toBeInTheDocument();
+    unmount();
+
+    const invoke = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce('The settings folder could not be opened. The README says where to find it.');
+    win.__TAURI_INTERNALS__ = { invoke };
+    try {
+      render(header);
+      fireEvent.click(screen.getByTestId('system-diagnostics-trigger'));
+      expect(screen.getByText(/fill in the settings file, save it/)).toBeInTheDocument();
+      const open = screen.getByRole('button', { name: 'Open settings folder' });
+      fireEvent.click(open);
+      expect(invoke).toHaveBeenCalledWith('open_settings_folder');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(open);
+      expect(await screen.findByRole('alert')).toHaveTextContent(/README says where to find it/);
+    } finally {
+      delete win.__TAURI_INTERNALS__;
+    }
+  });
+
   it('covers DiagnosticsDrawer tabs, collapse/expand, jump-to-line, auto-repaired badge, and batch fix', () => {
     const onJump = vi.fn();
     const onRunFix = vi.fn();

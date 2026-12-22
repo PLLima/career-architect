@@ -108,6 +108,8 @@ pub const BACKEND_MISSING: &str =
 pub const SETTINGS_FOLDER_FAILED: &str = "Career Architect could not create its settings folder. Check that your user folder has free space and can be written to.";
 pub const BACKEND_START_FAILED: &str =
     "The background service could not start. Restart Career Architect, and reinstall it if that does not help.";
+pub const SETTINGS_FOLDER_UNOPENED: &str =
+    "The settings folder could not be opened. The README says where to find it.";
 pub const BACKEND_STOPPED: &str = "The background service stopped. Check the values in the settings file, save it, then restart Career Architect.";
 
 /// Per-user folders of an installed copy: its settings, and its documents and cache.
@@ -705,6 +707,7 @@ mod tests {
             SETTINGS_FOLDER_FAILED,
             BACKEND_START_FAILED,
             BACKEND_STOPPED,
+            SETTINGS_FOLDER_UNOPENED,
         ] {
             assert!(!message.contains(".env"), "{message}");
             assert!(!message.contains('/'), "{message}");

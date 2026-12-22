@@ -38,6 +38,15 @@ export function makeScenes(page, address) {
       await goTo(1);
       await button(/Inspect system diagnostics/).click();
     },
+    // In the desktop app the diagnostics also offer the settings folder.
+    diagnosticsDesktop: async () => {
+      await page.evaluate(() => {
+        window.__TAURI_INTERNALS__ = { invoke: async () => null };
+      });
+      await goTo(1);
+      await button(/Inspect system diagnostics/).click();
+      await button('Open settings folder').waitFor();
+    },
     shortcuts: async () => {
       await goTo(1);
       await button('Keyboard shortcuts').click();

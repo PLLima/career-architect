@@ -288,6 +288,14 @@ const ANSWERS = {
     components: [
       problem('mongodb', 'Career Database', 'The connection was refused.'),
       problem('gemini', 'Gemini API', 'The check failed. Verify the network access.'),
+      // The longest detail: a setting filled in behind a "#" in the settings file.
+      problem(
+        'cloudinary',
+        'Cloudinary',
+        'Cloudinary not configured; compiled PDFs remain local. A value for it in the settings ' +
+          'file is on a line that starts with "#", which the app ignores: delete the "#", save ' +
+          'the file, and restart Career Architect.',
+      ),
     ],
   },
   '/api/profile': { profile, counts },

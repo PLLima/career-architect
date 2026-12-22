@@ -19,12 +19,22 @@ from google import genai
 from google.genai import types
 from pymongo import MongoClient
 
-from src.config import Config
+from src.config import Config, switched_off_settings
 from src.utils.cloudinary_client import CloudinaryClient
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.jd_image_extractor import is_tesseract_available
 
 ComponentStatus = Literal["ok", "degraded", "error", "unconfigured"]
+
+_SWITCHED_OFF = (
+    ' A value for it in the settings file is on a line that starts with "#", which the '
+    'app ignores: delete the "#", save the file, and restart Career Architect.'
+)
+
+
+def _unset_detail(detail: str, *keys: str) -> str:
+    """`detail`, and what to do when the setting is filled in behind a "#"."""
+    return f"{detail}{_SWITCHED_OFF}" if switched_off_settings(*keys) else detail
 
 
 @dataclass(frozen=True)
@@ -39,8 +49,8 @@ class ComponentProbeResult:
 
 
 def _probe_mongodb(live_probe: bool, timeout_ms: int = 2500) -> ComponentProbeResult:
-    if not live_probe:
-        configured = bool(Config.MONGODB_URI.strip())
+    configured = bool(Config.MONGODB_URI.strip())
+    if not live_probe or not configured:
         return ComponentProbeResult(
             component_id="mongodb",
             name="MongoDB",
@@ -48,7 +58,7 @@ def _probe_mongodb(live_probe: bool, timeout_ms: int = 2500) -> ComponentProbeRe
             detail=(
                 f"Configured for database '{Config.DB_NAME}' (live ping not requested)."
                 if configured
-                else "The database connection is not set up."
+                else _unset_detail("The database connection is not set up.", "MONGODB_URI")
             ),
             required=True,
         )
@@ -87,7 +97,7 @@ def _probe_gemini(live_probe: bool) -> ComponentProbeResult:
             component_id="gemini",
             name="Gemini API",
             status="unconfigured",
-            detail="Not set up (Cloud Mode needs it).",
+            detail=_unset_detail("Not set up (Cloud Mode needs it).", "GEMINI_API_KEY"),
             required=False,
         )
     if not live_probe:
@@ -321,7 +331,13 @@ def _probe_cloudinary(
             component_id="cloudinary",
             name="Cloudinary",
             status="unconfigured",
-            detail="Cloudinary not configured; compiled PDFs remain local.",
+            detail=_unset_detail(
+                "Cloudinary not configured; compiled PDFs remain local.",
+                "CLOUDINARY_URL",
+                "CLOUDINARY_CLOUD_NAME",
+                "CLOUDINARY_API_KEY",
+                "CLOUDINARY_API_SECRET",
+            ),
             required=False,
         )
     if not live_probe:
@@ -351,7 +367,11 @@ def _probe_github_deploy(
             component_id="github_deploy",
             name="pllima.com Auto-Deploy",
             status="unconfigured",
-            detail="GitHub Actions auto-deploy token/repo not configured.",
+            detail=_unset_detail(
+                "GitHub Actions auto-deploy token/repo not configured.",
+                "GITHUB_DEPLOY_TOKEN",
+                "GITHUB_PORTFOLIO_REPO",
+            ),
             required=False,
         )
     if not live_probe:

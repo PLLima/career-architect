@@ -5,15 +5,22 @@ Unit tests for live and static backend component health probes.
 import os
 import tempfile
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import httpx
 
-from src.config import Config, load_project_env
+from src.config import (
+    SETTINGS_FILE_ENV,
+    Config,
+    load_project_env,
+    switched_off_settings,
+)
 from src.utils.cloudinary_client import CloudinaryClient, CloudinaryCredentials
 from src.utils.github_deploy import GitHubDeployClient
-from src.utils.health_probes import run_health_probes
+from src.utils.health_probes import _probe_mongodb, run_health_probes
 
 
 class TestHealthProbes(unittest.TestCase):
@@ -383,6 +390,96 @@ class TestHealthProbes(unittest.TestCase):
         ):
             self.assertFalse(load_project_env(Path(tmp) / "nope.env"))
             mock_load.assert_called_once_with()
+
+
+_KEYS = (
+    "MONGODB_URI",
+    "GEMINI_API_KEY",
+    "GEMINI_FREE_API_KEY",
+    "CLOUDINARY_URL",
+    "GITHUB_DEPLOY_TOKEN",
+    "GITHUB_PORTFOLIO_REPO",
+)
+# What the app read at start, emptied so every service reads as unset.
+_CONFIG_ATTRIBUTES = (
+    "MONGODB_URI",
+    "GEMINI_API_KEY",
+    "GEMINI_FREE_API_KEY",
+    "CLOUDINARY_URL",
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET",
+)
+
+
+class TestSwitchedOffSettings(unittest.TestCase):
+    """
+    The owner pasted their Cloudinary address after `# CLOUDINARY_URL=`: the app
+    ignored it and only said that Cloudinary was not configured.
+    """
+
+    def _settings(self, text: str, **values: str) -> Any:
+        """A settings file holding `text`, with every key unset unless `values` sets it."""
+        folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / ".env"
+        path.write_text(text, encoding="utf-8")
+        env = {key: values.get(key, "") for key in _KEYS}
+        return patch.dict(os.environ, {SETTINGS_FILE_ENV: str(path), **env})
+
+    def test_a_filled_in_note_is_found_and_a_template_example_is_not(self) -> None:
+        """A value behind "#" counts unless it is empty, an old example or set elsewhere."""
+        text = (
+            "# --- Cloudinary ---\n"
+            "# CLOUDINARY_URL=cloudinary://key:secret@demo\n"
+            "# GITHUB_PORTFOLIO_REPO=owner/repository\n"
+            "# GITHUB_DEPLOY_TOKEN=\n"
+            '#GEMINI_API_KEY="abc"\n'
+            "# MONGODB_URI=mongodb+srv://elsewhere\n"
+        )
+        with self._settings(text, MONGODB_URI="mongodb+srv://set"):
+            self.assertEqual(
+                switched_off_settings(*_KEYS), frozenset({"CLOUDINARY_URL", "GEMINI_API_KEY"})
+            )
+            self.assertEqual(switched_off_settings("GITHUB_DEPLOY_TOKEN"), frozenset())
+
+    def test_a_missing_or_unreadable_file_finds_nothing(self) -> None:
+        """The diagnostics never fail because of the file."""
+        with self._settings(""), patch("src.config.settings_file_path") as where:
+            folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+            self.addCleanup(folder.cleanup)
+            where.return_value = Path(folder.name) / "missing.env"
+            self.assertEqual(switched_off_settings(*_KEYS), frozenset())
+            garbled = Path(folder.name) / "garbled.env"
+            garbled.write_bytes(b"# CLOUDINARY_URL=\xff\xfe")
+            where.return_value = garbled
+            self.assertEqual(switched_off_settings(*_KEYS), frozenset())
+
+    @patch("src.utils.health_probes.MongoClient")
+    def test_each_unset_service_says_what_to_do(self, mongo: MagicMock) -> None:
+        """The detail names the "#" for each setting behind one, and nothing else."""
+        text = "".join(f"# {key}=value-{key.lower()}\n" for key in _KEYS)
+        with ExitStack() as unset:
+            unset.enter_context(self._settings(text))
+            for attribute in _CONFIG_ATTRIBUTES:
+                unset.enter_context(patch.object(Config, attribute, ""))
+            results = run_health_probes(
+                cloudinary_client=CloudinaryClient(credentials=None),
+                github_deploy=GitHubDeployClient(
+                    token="", repo="", workflow="deploy.yml", ref="main"
+                ),
+                live_probe=False,
+            )
+            live_database = _probe_mongodb(live_probe=True)
+        details = {item.component_id: item.detail for item in results}
+        for component in ("mongodb", "gemini", "cloudinary", "github_deploy"):
+            self.assertIn('starts with "#", which the app ignores', details[component])
+        self.assertEqual(live_database.detail, details["mongodb"])
+        mongo.assert_not_called()
+
+        with self._settings(""), patch.object(Config, "MONGODB_URI", ""):
+            plain = _probe_mongodb(live_probe=False).detail
+        self.assertEqual(plain, "The database connection is not set up.")
 
 
 if __name__ == "__main__":

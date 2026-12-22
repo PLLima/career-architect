@@ -3,6 +3,7 @@ Configuration module for the AI Resume Agent.
 """
 
 import os
+import re
 from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote, urlparse
@@ -40,6 +41,33 @@ def load_project_env(dotenv_path: Path | None = None) -> bool:
 
 # Load environment variables from the settings file
 load_project_env()
+
+# A setting written as a note, `# KEY=value`, which the settings file ignores.
+_NOTE_RE = re.compile(r"^\s*#\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$")
+# The examples that earlier templates showed in such notes: never a value of the user's.
+_TEMPLATE_EXAMPLES = frozenset({"cloudinary://API_KEY:API_SECRET@CLOUD_NAME", "owner/repository"})
+
+
+def switched_off_settings(*keys: str) -> frozenset[str]:
+    """
+    Those of `keys` that are unset although the settings file gives them a value on
+    a line that starts with "#", which it reads as a note.
+    """
+    path = settings_file_path()
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    except (OSError, UnicodeDecodeError):
+        return frozenset()
+    found: set[str] = set()
+    for line in lines:
+        note = _NOTE_RE.match(line)
+        if note is None or note[1] not in keys or os.getenv(note[1], "").strip():
+            continue
+        value = note[2].strip("\"'")
+        if value and value not in _TEMPLATE_EXAMPLES:
+            found.add(note[1])
+    return frozenset(found)
+
 
 LLMProviderName = Literal["gemini", "ollama"]
 GeminiTierName = Literal["paid", "free"]

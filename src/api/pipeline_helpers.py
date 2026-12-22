@@ -60,6 +60,7 @@ from src.utils.latex_scaffold import (
     format_localized_full_date,
     normalize_https_url,
 )
+from src.utils.layout_fit import fit_on_pages
 from src.utils.networking_context import assemble_networking_job_description
 from src.utils.pdf_compiler import (
     CompileResult,
@@ -638,9 +639,9 @@ def stream_compile_with_auto_repair(
     result_holder: list[CompileResponse] | None = None,
 ) -> Iterator[str]:
     """
-    Compile LaTeX and automatically invoke bounded `CoderAgent.fix_latex()` passes
-    whenever `pdflatex` reports compile errors or page-limit overflow, streaming
-    transparent `status`, `latex`, and final `compiled` SSE events.
+    Compile LaTeX, tighten the spacing of a document that runs past its last page, and
+    invoke bounded `CoderAgent.fix_latex()` passes for compile errors and for text that
+    is still too long, streaming `status`, `latex`, and final `compiled` SSE events.
     """
     target = spec.target
     policy = spec.policy
@@ -657,8 +658,18 @@ def stream_compile_with_auto_repair(
             "message": f"Compiling {doc_label} ({lang_tag}) PDF with pdflatex...",
         },
     )
-    compile_response = spec.compile_fn(current_latex)
+    first_response = spec.compile_fn(current_latex)
+    compile_response = fit_on_pages(spec.compile_fn, first_response, target.document_type)
     current_latex = compile_response.sanitized_latex
+    if compile_response is not first_response:
+        yield format_sse_event(
+            "latex",
+            {
+                "document_type": target.document_type,
+                "language": target.language,
+                "latex_code": current_latex,
+            },
+        )
 
     attempt = 0
     while attempt < policy.max_attempts and _is_repairable_compile_outcome(

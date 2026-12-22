@@ -72,6 +72,15 @@ class SettingsTemplateTest(unittest.TestCase):
             if key.endswith(("_URI", "_KEY", "_TOKEN", "_SECRET")):
                 self.assertEqual(value, "", key)
 
+    def test_it_says_where_the_photo_and_signature_come_from(self) -> None:
+        """
+        An installed app with only the required settings had no signature to
+        download, and its letters lost it; the file must say what Cloudinary does.
+        """
+        cloudinary = self.text.split("# --- Cloudinary", 1)[1].split("# ---", 1)[0]
+        self.assertIn("photo and signature", cloudinary)
+        self.assertIn("Visual Media", cloudinary)
+
     def test_it_is_named_in_the_readme(self) -> None:
         """The setup steps point to it."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

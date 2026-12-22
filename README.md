@@ -164,6 +164,7 @@ The installers on the [Releases page](https://github.com/PLLima/career-architect
    | macOS | `~/Library/Application Support/com.pllima.career-architect/.env` | the same folder |
 
 4. **Fill in the settings file** (at least `MONGODB_URI` and `GEMINI_API_KEY`; [Configure `.env`](#2-configure-env) explains each setting), save it, and restart Career Architect. Until then the header shows what is missing: its **System Diagnostics** offer **Open settings folder**, which shows the file in your file manager, and say why the background service is not running if it could not start.
+5. **Add your photo and signature:** with Cloudinary set up, documents use the ones stored there; without it, upload them in **Visual Media**, or documents are made without them.
 
 Updating the app keeps the settings file and your documents. If a backend from a source checkout is already running on port 8000, the installed app uses it instead of starting its own.
 

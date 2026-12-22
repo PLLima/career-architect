@@ -1,6 +1,9 @@
 """
 The blueprint of a resume's other languages: the entries the first language chose,
 in the Career Database's own words, with the translated summary and reasons.
+
+The first language's lists come from here too: its skills, and its achievements as
+the database words them, without those that another section already tells.
 """
 
 from __future__ import annotations
@@ -285,7 +288,8 @@ def without_told_achievements(
     lines = lead.text.splitlines()
     span = _section_span(lines, _ACHIEVEMENTS_TITLE_RE)
     start, end = span or (len(lines), len(lines))
-    elsewhere = f" {_words(chr(10).join(lines[:start] + lines[end:]))} "
+    other_sections = "\n".join(lines[:start] + lines[end:])
+    elsewhere = f" {_words(other_sections)} "
     offered = entries_by_ref(candidate, "achievements")
     norm_lang = normalize_language_code(language)
     events = {
@@ -297,9 +301,7 @@ def without_told_achievements(
     if not told:
         return lead
     refs = tuple(ref for ref in lead.refs if ref not in told)
-    text = lead.text
-    if span and not offered.keys() & set(refs):
-        text = "\n".join([*lines[:start], *lines[end:]]).strip()
+    text = other_sections.strip() if span and not offered.keys() & set(refs) else lead.text
     titles = {ref: title for ref, title in lead.titles.items() if ref not in told}
     return replace(lead, text=text, refs=refs, titles=titles)
 

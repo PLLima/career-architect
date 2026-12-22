@@ -50,6 +50,8 @@ const ARCHIVE_LAYOUTS: readonly LayoutOption<ArchiveViewMode>[] = [
 ];
 
 interface ArchivedDocumentsViewProps {
+  /** The section open first. */
+  initialCollection?: DocumentArchiveCollection;
   resumes: ArchivedDocument[];
   coverLetters: ArchivedDocument[];
   loading: boolean;
@@ -83,6 +85,7 @@ function buildMetadataLine(doc: ArchivedDocument): string {
 }
 
 export function ArchivedDocumentsView({
+  initialCollection = 'resumes',
   resumes,
   coverLetters,
   loading,
@@ -95,7 +98,7 @@ export function ArchivedDocumentsView({
 }: ArchivedDocumentsViewProps) {
   const saving = useLocalSave();
   const [activeCollection, setActiveCollection] =
-    useState<DocumentArchiveCollection>('resumes');
+    useState<DocumentArchiveCollection>(initialCollection);
   const [viewMode, setViewMode] = useState<ArchiveViewMode>('list');
   const [filtersByTab, setFiltersByTab] = useState<
     Record<DocumentArchiveCollection, ArchiveFilterState>

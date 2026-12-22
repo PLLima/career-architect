@@ -4,6 +4,7 @@ import { countOf } from './utils/countOf';
 import type { AppView } from './appViews';
 import { StudioApiClient, studioApi } from './api/client';
 import type {
+  DocumentArchiveCollection,
   ProfessionalProfile,
   ProfileSectionCounts,
 } from './api/profileTypes';
@@ -106,6 +107,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     useAppNavigation(activeView, setActiveView);
   // The Career Database section last open, reopened when the user comes back.
   const [databaseSection, setDatabaseSection] = useState<DatabaseNavKey>('core');
+  const [documentsCollection, setDocumentsCollection] =
+    useState<DocumentArchiveCollection>('resumes');
   const [profileSummary, setProfileSummary] =
     useState<ProfessionalProfile | null>(null);
   const [profileCounts, setProfileCounts] =
@@ -139,6 +142,14 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
     setActiveView('database');
   }, []);
+
+  const handleOpenSavedDocuments = useCallback(
+    (collection: DocumentArchiveCollection) => {
+      setDocumentsCollection(collection);
+      handleOpenDatabase('documents');
+    },
+    [handleOpenDatabase],
+  );
 
   const handleRequestBaselineRebuild = useCallback(
     (strategy: BaselineRebuildStrategy) => {
@@ -1444,7 +1455,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           return {
             slotKey,
             label: getSlotDisplayLabel(slotKey),
-            pdfUrl: res.pdf_url,
             uploadedToCloudinary: res.uploaded_to_cloudinary,
           };
         })
@@ -1672,6 +1682,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             api={api}
             section={databaseSection}
             onSectionChange={setDatabaseSection}
+            documentsCollection={documentsCollection}
             githubDeployConfigured={Boolean(health?.github_deploy_configured)}
             provider={provider}
             geminiTier={activeGeminiTier}
@@ -1868,6 +1879,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               singleSaveResult={currentDoc.saveResult}
               localExportSummary={localExportSummary}
               onDismissLocalExport={() => setLocalExportSummary(null)}
+              onOpenSavedDocuments={handleOpenSavedDocuments}
             />
 
             <WorkspaceContent

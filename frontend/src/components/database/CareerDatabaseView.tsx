@@ -75,6 +75,8 @@ interface CareerDatabaseViewProps {
   /** The open section when the app remembers it; otherwise the view keeps its own. */
   section?: DatabaseNavKey;
   onSectionChange?: (section: DatabaseNavKey) => void;
+  /** The section Saved Documents opens at. */
+  documentsCollection?: DocumentArchiveCollection;
   githubDeployConfigured: boolean;
   /** The model that writes suggestions in External Profiles. */
   provider?: LLMProvider;
@@ -99,6 +101,7 @@ export function CareerDatabaseView({
   api,
   section: openSection = 'core',
   onSectionChange,
+  documentsCollection,
   githubDeployConfigured,
   provider,
   geminiTier,
@@ -668,6 +671,7 @@ export function CareerDatabaseView({
               />
             ) : activeNav === 'documents' ? (
               <ArchivedDocumentsView
+                initialCollection={documentsCollection}
                 onSaveDocuments={(docs) => saveArchivedDocuments(api, docs)}
                 resumes={archivedResumes}
                 coverLetters={archivedLetters}

@@ -207,7 +207,7 @@ describe('App Studio Workspace', () => {
     await user.click(screen.getByRole('button', { name: /Save & Publish/i }));
     await waitFor(() => {
       expect(
-        screen.getByText('Resume saved'),
+        screen.getByText('Saved Resume to Saved Documents.'),
       ).toBeInTheDocument();
     });
   });
@@ -1640,30 +1640,30 @@ describe('App Studio Workspace', () => {
 
       // First save only the active Resume via Save & Publish
       await user.click(screen.getByRole('button', { name: /Save & Publish/i }));
-      const openSingle = await screen.findByRole('link', {
-        name: /Open PDF$/i,
-      });
-      await user.click(openSingle);
-      expect(invoke).toHaveBeenCalledWith('open_external_url', {
-        url: 'https://res.cloudinary.com/demo/raw/upload/portfolio/resumes/en/r.pdf',
-      });
+      expect(
+        await screen.findByText('Saved Resume to Saved Documents.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Open Cover Letters' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Open Resumes & CVs' })).toBeInTheDocument();
 
       // Then click Save Both: Resume must NOT be re-saved, only Cover Letter is saved
       await user.click(screen.getByRole('button', { name: /Save Both/i }));
       const batchBanner = await screen.findByTestId('batch-save-banner');
       expect(batchBanner).toHaveTextContent(
-        /Saved Resume & Cover Letter/i,
+        'Saved Resume and Cover Letter to Saved Documents.',
       );
       expect(saveSpy).toHaveBeenCalledTimes(2);
       expect(saveSpy.mock.calls[0][0].document_type).toBe('resume');
       expect(saveSpy.mock.calls[1][0].document_type).toBe('cover_letter');
 
+      // Each kind of document opens where Saved Documents keeps it.
       await user.click(
-        screen.getByRole('link', { name: /Open Cover Letter PDF/i }),
+        within(batchBanner).getByRole('button', { name: 'Open Cover Letters' }),
       );
-      expect(invoke).toHaveBeenCalledWith('open_external_url', {
-        url: 'https://res.cloudinary.com/demo/raw/upload/portfolio/cover-letters/en/cl.pdf',
-      });
+      expect(
+        await screen.findByRole('tab', { name: /Cover Letters/, selected: true }),
+      ).toBeInTheDocument();
+      expect(invoke).not.toHaveBeenCalledWith('open_external_url', expect.anything());
     } finally {
       win.__TAURI_INTERNALS__ = prevTauri;
     }
@@ -2677,7 +2677,7 @@ describe('App Studio Workspace', () => {
     await screen.findByText(/Save batch timeout/i);
     await user.click(screen.getByRole('button', { name: /Save All \(2\)/i }));
     const banner = await screen.findByTestId('batch-save-banner');
-    expect(banner).toHaveTextContent(/not published online/);
+    expect(banner).toHaveTextContent(/Not published online: .+\./);
   });
 
   it('keeps Gemini Free Tier active on Fix with AI and escalates Free Tier failure to Local Mode', async () => {

@@ -61,6 +61,7 @@ from src.utils.latex_scaffold import (
     normalize_https_url,
 )
 from src.utils.layout_fit import fit_on_pages
+from src.utils.letter_editing import finish_letter
 from src.utils.networking_context import assemble_networking_job_description
 from src.utils.pdf_compiler import (
     CompileResult,
@@ -507,7 +508,8 @@ def generate_stage2_latex(
 ) -> str:
     """
     Run Stage 2 Coder, assemble the deterministic LaTeX scaffold when active
-    (Local Ollama always; Cloud Gemini when `USE_LATEX_SCAFFOLD=True`), and sanitize.
+    (Local Ollama always; Cloud Gemini when `USE_LATEX_SCAFFOLD=True`), edit the wording
+    of a cover letter, and sanitize.
     """
     use_scaffold = spec.provider == "ollama" or Config.USE_LATEX_SCAFFOLD
     target = spec.target
@@ -542,6 +544,8 @@ def generate_stage2_latex(
             profile_photo_filename=target.profile_photo_filename,
         )
         restored = assemble_local_latex_document(scaffold, restored)
+    if target.document_type == "cover_letter":
+        restored = finish_letter(restored, spec.coder, spec.shield, target.language)
     return spec.clean_fn(restored)
 
 

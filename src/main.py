@@ -32,6 +32,7 @@ from src.utils.latex_scaffold import (
     assemble_local_latex_document,
     build_local_latex_scaffold,
 )
+from src.utils.letter_editing import finish_letter
 from src.utils.pdf_compiler import CompileResult, PDFCompiler
 from src.utils.pii_shield import PIIShield
 from src.utils.target_context import describe_target, readable_name
@@ -283,6 +284,8 @@ def _generate_cli_outputs(
             profile_photo_filename=run_cfg.profile_photo,
         )
         latex_output = assemble_local_latex_document(scaffold, latex_output)
+    if target.document_type == "cover_letter":
+        latex_output = finish_letter(latex_output, coder, pii_shield, target.language)
     return blueprint, latex_output
 
 

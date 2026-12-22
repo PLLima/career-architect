@@ -5,6 +5,7 @@ Coder Agent module for generating LaTeX code.
 from src.agents.base import AgentFactory
 from src.config import Config, GeminiTierName
 from src.prompts.coder_prompts import get_coder_prompt, get_coder_retry_prompt
+from src.prompts.letter_editor_prompt import get_letter_editor_prompt
 from src.prompts.local_prompts import (
     get_local_coder_prompt,
     get_local_coder_retry_prompt,
@@ -175,3 +176,14 @@ class CoderAgent:
 
         print(f"\n✅ {self.model_name} LaTeX repair completed.")
         return repaired_latex
+
+    def edit_letter(self, paragraphs: str, target_language: str = "en") -> str:
+        """
+        Corrects the wording of a finished letter's numbered paragraphs.
+        """
+        print(f"✏️ STARTING LETTER EDIT: {self.model_name}")
+        return self.llm.generate(
+            prompt=get_letter_editor_prompt(paragraphs, target_language),
+            model_name=self.model_name,
+            thinking_level="medium",
+        )

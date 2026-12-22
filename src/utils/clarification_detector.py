@@ -20,7 +20,7 @@ _PLACEHOLDER_VALUES: frozenset[str] = frozenset(
     {"", "none", "unknown", "unknown-company", "unknown-country", "n/a", "na"}
 )
 
-_MONTH_PATTERN = (
+MONTH_PATTERN = (
     r"(?:jan(?:uary|vier|v\.?|eiro)?|feb(?:ruary)?|f[ée]v(?:rier|r\.?|ereiro)?|"
     r"mar(?:ch|s|[çc]o)?|apr(?:il)?|avr(?:il|\.)?|abr(?:il)?|may|mai(?:o)?|"
     r"jun(?:e|ho)?|juin|jul(?:y|ho)?|juil(?:let|\.)?|aug(?:ust)?|ao[ûu]t|ago(?:sto)?|"
@@ -73,9 +73,9 @@ _FULL_TIME_RE = re.compile(r"\b(full[- ]?time|temps\s+plein|tempo\s+integral)\b"
 # "From July 2027 to December 2027", "De juillet à décembre 2027").
 _FIXED_DATE_RANGE_RE = re.compile(
     rf"(?:"
-    rf"\b{_MONTH_PATTERN}\s*(?:de\s+)?(?:20\d{{2}})?\s*"
+    rf"\b{MONTH_PATTERN}\s*(?:de\s+)?(?:20\d{{2}})?\s*"
     rf"(?:[-–—]|to|[àa]|until|jusqu['’][àa]|at[ée])\s*"
-    rf"{_MONTH_PATTERN}\s*(?:de\s+)?20\d{{2}}\b"
+    rf"{MONTH_PATTERN}\s*(?:de\s+)?20\d{{2}}\b"
     rf"|\b{_NUMERIC_DATE_PATTERN}\s*(?:[-–—]|to|[àa])\s*{_NUMERIC_DATE_PATTERN}\b"
     rf")",
     re.IGNORECASE,
@@ -87,7 +87,7 @@ _EXPLICIT_START_RE = re.compile(
     rf"join(?:ing)?|intake|commenc(?:e|ing)|d[èe]s|[àa]\s+partir\s+d[eu'’]|"
     rf"d[ée]but(?:ant)?|date\s+de\s+d[ée]but|in[íi]cio|come[çc]ando|"
     rf"from)\b.{{0,30}}"
-    rf"(?:{_MONTH_PATTERN}|{_NUMERIC_DATE_PATTERN}|q[1-4]\s*20\d{{2}}|20\d{{2}}|"
+    rf"(?:{MONTH_PATTERN}|{_NUMERIC_DATE_PATTERN}|q[1-4]\s*20\d{{2}}|20\d{{2}}|"
     rf"spring|summer|fall|autumn|winter|"
     rf"asap|immediate(?:ly)?|imm[ée]diat(?:ement)?|imediato)"
     rf"|\b(?:spring|summer|fall|autumn|winter)\s+20\d{{2}}\b"

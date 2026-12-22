@@ -1,12 +1,16 @@
 """
 Unit tests for CI badge generation (`scripts/generate_badges.py`),
 Markdown Job Summary formatting (`scripts/ci_summary.py`), and the Vite
-post-build circular chunk import guard (`frontend/scripts/verify-bundle.mjs`).
+post-build circular chunk import guard (`frontend/scripts/verify-bundle.mjs`),
+and the package installer of the workflows (`.github/scripts/apt-install.sh`).
 """
 
 import io
 import json
+import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +29,81 @@ from scripts.generate_badges import main as generate_badges_main
 from scripts.parse_rust_tests import main as parse_rust_main
 from scripts.parse_rust_tests import parse_cargo_test_output
 from scripts.run_python_tests import run_suite
+
+ROOT = Path(__file__).resolve().parent.parent
+APT_INSTALL = ROOT / ".github" / "scripts" / "apt-install.sh"
+
+
+@unittest.skipUnless(sys.platform == "linux", "The script runs on Ubuntu runners only.")
+class TestAptInstall(unittest.TestCase):
+    """
+    Installing the packages held the CI run of v2.1.0 for 18 minutes, until it was
+    canceled by hand; the step takes about 80 seconds.
+    """
+
+    def _run(self, *packages: str, stalls: int = 0) -> tuple[int, list[str]]:
+        """Run the script with a stand-in `apt-get` whose first downloads never end."""
+        with tempfile.TemporaryDirectory() as folder:
+            tools = Path(folder)
+            calls = tools / "calls.log"
+            commands = {
+                "sudo": 'exec "$@"',
+                # The real `timeout`, with a limit of a fraction of a second.
+                "timeout": f'shift 2; exec {shutil.which("timeout")} 0.2 "$@"',
+                "sleep": "exit 0",
+                "apt-get": (
+                    f'echo "$*" >> {calls}\n'
+                    'case "$*" in *--download-only*) ;; *) exit 0 ;; esac\n'
+                    f'[ "$(grep -c -e --download-only {calls})" -gt {stalls} ] || '
+                    f'exec {shutil.which("sleep")} 30'
+                ),
+            }
+            for name, body in commands.items():
+                command = tools / name
+                command.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                command.chmod(0o755)
+            result = subprocess.run(
+                ["bash", str(APT_INSTALL), *packages],
+                env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"},
+                capture_output=True,
+                timeout=20,
+                check=False,
+            )
+            lines = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+            return result.returncode, lines
+
+    def test_a_stalled_download_is_stopped_and_tried_again(self) -> None:
+        """The index and the packages are asked for again, then installed once."""
+        options = "install -y --no-install-recommends"
+        download = ["update", f"{options} --download-only lmodern patchelf"]
+        install = [f"{options} lmodern patchelf"]
+        for stalls in (0, 2):
+            with self.subTest(stalls=stalls):
+                code, calls = self._run("lmodern", "patchelf", stalls=stalls)
+                self.assertEqual(code, 0)
+                self.assertEqual(calls, download * (stalls + 1) + install)
+
+    def test_it_gives_up_after_three_attempts_without_installing(self) -> None:
+        """A mirror that stays down fails the step in minutes."""
+        code, calls = self._run("lmodern", stalls=3)
+        self.assertEqual(code, 1)
+        self.assertEqual(sum("--download-only" in call for call in calls), 3)
+        self.assertIn("--download-only", calls[-1])
+
+    def test_it_needs_a_package(self) -> None:
+        """An empty list is a mistake in the workflow."""
+        self.assertEqual(self._run(), (2, []))
+
+    def test_both_workflows_install_through_it_within_a_time_limit(self) -> None:
+        """No workflow calls apt-get by itself."""
+        for name in ("ci.yml", "release.yml"):
+            with self.subTest(workflow=name):
+                text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+                self.assertNotIn("apt-get", text)
+                self.assertRegex(
+                    text,
+                    r"timeout-minutes: 15\n\s+run: \|\n\s+bash \.github/scripts/apt-install\.sh ",
+                )
 
 
 class TestCiMonitoringScripts(unittest.TestCase):

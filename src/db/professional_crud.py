@@ -26,6 +26,7 @@ from src.db.archive_preview import (
     THUMBNAIL_DPI,
     build_archived_pdf_filename,
     count_archived_pages,
+    find_published_pdf,
     render_archived_page_png,
     resolve_archived_pdf_bytes,
 )
@@ -569,6 +570,19 @@ class ProfessionalRepository:
             cache_dir=cache_dir,
             output_root=output_root,
         )
+
+    def find_published_document(
+        self,
+        collection_name: DocumentArchiveCollection,
+        doc_id: str,
+        *,
+        professional_id: str | None = None,
+    ) -> str | None:
+        """The public address of an archived PDF, or None when only a local copy opens."""
+        existing = self._find_archived_doc(
+            collection_name, doc_id, professional_id=professional_id
+        )
+        return find_published_pdf(existing, doc_id)
 
     def get_archived_document_pdf_bytes(
         self,

@@ -311,6 +311,14 @@ export class StudioApiClient {
     return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/pdf${suffix}`;
   }
 
+  /** Opens the published PDF, or the local copy of a document that is not published. */
+  public getArchivedDocumentOpenUrl(
+    collection: DocumentArchiveCollection,
+    docId: string,
+  ): string {
+    return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/open`;
+  }
+
   /** Copies saved documents into a folder picked in the desktop app; never replaces a file. */
   public async saveArchivedDocumentsToFolder(
     payload: SaveArchivedDocumentsRequest,

@@ -23,6 +23,7 @@ from src.utils.cloudinary_client import (
     optimize_cached_profile_photo,
     optimize_cached_profile_photo_file,
     parse_cloudinary_url,
+    published_pdf_addresses,
     sign_cloudinary_params,
     strip_cloudinary_version,
 )
@@ -285,6 +286,40 @@ class TestCloudinaryClient(unittest.TestCase):
             "2026-12-07_old_resume",
         )
         self.assertEqual(legacy_call.kwargs["data"]["invalidate"], "true")
+
+    def test_a_pdf_is_found_and_deleted_where_older_uploads_put_it(self):
+        """A record can name a folder that the public ID of an image upload does not have."""
+        cloud = "https://res.cloudinary.com/demo"
+        name = "2026-11-18_21-25-00_analyst_acme_france_en_resume"
+        stored = f"{cloud}/raw/upload/v17/portfolio/resumes/en/{name}.pdf"
+        self.assertEqual(
+            published_pdf_addresses(stored),
+            [
+                stored,
+                f"{cloud}/image/upload/v17/portfolio/resumes/en/{name}.pdf",
+                f"{cloud}/image/upload/{name}.pdf",
+            ],
+        )
+        self.assertEqual(
+            published_pdf_addresses(f"{cloud}/image/upload/{name}.pdf"),
+            [f"{cloud}/image/upload/{name}.pdf", f"{cloud}/raw/upload/{name}.pdf"],
+        )
+        # Only a resume or a letter is looked for without its folder, never an image.
+        self.assertEqual(
+            len(published_pdf_addresses(f"{cloud}/raw/upload/portfolio/images/signature.pdf")), 2
+        )
+        self.assertEqual(published_pdf_addresses("output/a.pdf"), ["output/a.pdf"])
+
+        http = MagicMock(spec=httpx.Client)
+        http.post.return_value.json.side_effect = [
+            {"result": "not found"}, {"result": "not found"}, {"result": "ok"}
+        ]
+        credentials = CloudinaryCredentials("demo", "key123", "secret456")
+        client = CloudinaryClient(credentials=credentials, http_client=http)
+        self.assertTrue(client.delete_document_by_url(stored))
+        last = http.post.call_args
+        self.assertTrue(last.args[0].endswith("/demo/image/destroy"))
+        self.assertEqual(last.kwargs["data"]["public_id"], name)
 
     def test_sync_latex_assets_downloads_and_caches_profile_and_signature_files(
         self,

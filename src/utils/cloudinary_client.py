@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 _VERSION_SEGMENT_RE = re.compile(r"(/(?:raw|image)/upload)/v\d+/")
 _ASSET_AFTER_UPLOAD_RE = re.compile(r"/(raw|image)/upload/(?:v\d+/)?(.+)$")
 
+_DOCUMENT_NAME_RE = re.compile(r"_(?:resume|cover-letter)\.pdf$", re.IGNORECASE)
+
 _BASELINE_ASSET_TOKENS: dict[str, tuple[str, ...]] = {
     "master_cv": ("_master-cv_", "_master-curriculum-vitae_"),
     "generalist_online_resume": (
@@ -346,6 +348,25 @@ def extract_asset_info_from_url(url: str) -> tuple[str, str] | None:
     return (resource_type, public_id)
 
 
+def published_pdf_addresses(url: str) -> list[str]:
+    """
+    Where the PDF saved under `url` can be, most likely first.
+
+    Some records name the folder in the address of a PDF that was uploaded as an image, whose
+    public ID has no folder: the stored address finds nothing, and the last one here does.
+    """
+    asset = extract_asset_info_from_url(url)
+    if asset is None:
+        return [url]
+    kind, other = ("raw", "image") if asset[0] == "raw" else ("image", "raw")
+    addresses = [url, url.replace(f"/{kind}/upload/", f"/{other}/upload/", 1)]
+    root, _, path = strip_cloudinary_version(url).partition(f"/{kind}/upload/")
+    folder, _, name = path.rpartition("/")
+    if folder and _DOCUMENT_NAME_RE.search(name):
+        addresses.append(f"{root}/image/upload/{name}")
+    return addresses
+
+
 def extract_public_id_from_url(url: str) -> str | None:
     """Extract the Cloudinary `public_id` from a raw or image PDF delivery URL."""
     asset_info = extract_asset_info_from_url(url)
@@ -562,16 +583,16 @@ class CloudinaryClient:
 
     def delete_document_by_url(self, asset_url: str) -> bool:
         """
-        Delete a superseded PDF asset from Cloudinary given its delivery URL
-        (supports both `/raw/upload/` and legacy `/image/upload/` URLs).
-        Returns True if deleted, or False if the URL is not a Cloudinary asset.
+        Delete a PDF from Cloudinary given its delivery URL, wherever
+        `published_pdf_addresses` finds it, so that no public copy is left behind.
+        Returns True if deleted, or False if Cloudinary has no such file.
         """
-        asset_info = extract_asset_info_from_url(asset_url)
-        if asset_info is None:
-            return False
-
-        resource_type, public_id = asset_info
-        return self._destroy_asset(resource_type=resource_type, public_id=public_id)
+        assets = map(extract_asset_info_from_url, published_pdf_addresses(asset_url))
+        return any(
+            self._destroy_asset(resource_type=asset[0], public_id=asset[1])
+            for asset in assets
+            if asset is not None
+        )
 
     def cleanup_superseded_baseline_assets(
         self,

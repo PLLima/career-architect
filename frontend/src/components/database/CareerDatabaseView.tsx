@@ -682,6 +682,9 @@ export function CareerDatabaseView({
                 getPdfUrl={(collection, docId) =>
                   api.getArchivedDocumentPdfUrl(collection, docId)
                 }
+                getOpenUrl={(collection, docId) =>
+                  api.getArchivedDocumentOpenUrl(collection, docId)
+                }
                 getPageUrl={(collection, docId, page) =>
                   api.getArchivedDocumentPageUrl(collection, docId, page)
                 }

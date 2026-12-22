@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from typing import Annotated, Any
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from pydantic import ValidationError
 
 from src.api.http_errors import format_validation_error
@@ -178,6 +178,24 @@ def _register_archive_and_deploy_routes(
                 "Content-Disposition": f'{disposition}; filename="{filename}"',
                 "Cache-Control": "private, max-age=3600",
             },
+        )
+
+    @api.get("/api/profile/documents/{collection}/{doc_id}/open")
+    def open_archived_document(
+        collection: DocumentArchiveCollection,
+        doc_id: str,
+        professional_id: str | None = None,
+    ) -> Response:
+        """Lead to the published PDF, or show the local copy when none is published."""
+        with archived_document_errors():
+            address = repo_factory().find_published_document(
+                collection, doc_id, professional_id=professional_id
+            )
+        if address is None:
+            return get_archived_document_pdf(collection, doc_id, professional_id)
+        return RedirectResponse(
+            address,
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
         )
 
     @api.post("/api/profile/documents/save-local", response_model=LocalSaveResponse)

@@ -329,6 +329,7 @@ describe('ArchivedDocumentsView', () => {
         loading={false}
         getPreviewUrl={(_col, id) => `http://127.0.0.1:8000/${id}/preview.png`}
         getPdfUrl={(_col, id) => `http://127.0.0.1:8000/${id}/pdf`}
+        getOpenUrl={(_col, id) => `http://127.0.0.1:8000/${id}/open`}
         getPageUrl={(_col, id, page) => `http://127.0.0.1:8000/${id}/pages/${page}.png`}
         fetchPageCount={fetchPageCount}
         onDelete={vi.fn()}
@@ -356,7 +357,7 @@ describe('ArchivedDocumentsView', () => {
     );
     expect(
       screen.getByRole('link', { name: 'Open PDF: Quant Research Analyst' }),
-    ).toHaveAttribute('href', 'http://127.0.0.1:8000/r-jp/pdf');
+    ).toHaveAttribute('href', 'http://127.0.0.1:8000/r-jp/open');
     expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:8000/r-jp/pdf', expect.anything());
     vi.unstubAllGlobals();
   });

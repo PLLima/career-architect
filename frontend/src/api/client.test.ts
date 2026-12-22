@@ -769,6 +769,9 @@ describe('StudioApiClient', () => {
     expect(client.getArchivedDocumentPdfUrl('resumes', 'res-1')).toBe(
       'http://127.0.0.1:8000/api/profile/documents/resumes/res-1/pdf',
     );
+    expect(client.getArchivedDocumentOpenUrl('coverLetters', 'cl 1')).toBe(
+      'http://127.0.0.1:8000/api/profile/documents/coverLetters/cl%201/open',
+    );
     expect(client.getArchivedDocumentPdfUrl('coverLetters', 'cl 1', true)).toBe(
       'http://127.0.0.1:8000/api/profile/documents/coverLetters/cl%201/pdf?download=true',
     );

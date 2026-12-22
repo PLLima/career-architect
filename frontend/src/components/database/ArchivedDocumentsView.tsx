@@ -63,6 +63,11 @@ interface ArchivedDocumentsViewProps {
     collection: DocumentArchiveCollection,
     docId: string,
   ) => string;
+  /** What "Open PDF" opens; `getPdfUrl` is the local copy the enlarged view reads. */
+  getOpenUrl?: (
+    collection: DocumentArchiveCollection,
+    docId: string,
+  ) => string;
   /** One page as an image, and how many there are, for the enlarged view. */
   getPageUrl?: (collection: DocumentArchiveCollection, docId: string, page: number) => string;
   fetchPageCount?: (collection: DocumentArchiveCollection, docId: string) => Promise<number>;
@@ -91,6 +96,7 @@ export function ArchivedDocumentsView({
   loading,
   getPreviewUrl,
   getPdfUrl,
+  getOpenUrl,
   getPageUrl,
   fetchPageCount,
   onDelete,
@@ -228,8 +234,8 @@ export function ArchivedDocumentsView({
   };
 
   const resolvePdfOpenUrl = (doc: ArchivedDocument): string => {
-    if ((doc.pdf_url || doc.has_latex) && getPdfUrl) {
-      return getPdfUrl(doc.collection, doc.id);
+    if (hasArchivedPdf(doc) && getOpenUrl) {
+      return getOpenUrl(doc.collection, doc.id);
     }
     return doc.pdf_url || '';
   };

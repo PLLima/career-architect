@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 import httpx
 
 from src.api.profile_schemas import DocumentArchiveCollection
+from src.utils.cloudinary_client import published_pdf_addresses
 from src.utils.pdf_compiler import (
     PDFCompiler,
     get_pdf_page_count,
@@ -53,7 +54,8 @@ def _cache_digest(
     raw_latex: str,
 ) -> str:
     latex_sig = hashlib.sha256(raw_latex.encode("utf-8", errors="ignore")).hexdigest()[:12]
-    key = f"{collection_name}:{doc_id}:{pdf_url}:{latex_sig}"
+    # The prefix changes when the same record can lead to another file than before.
+    key = f"published:{collection_name}:{doc_id}:{pdf_url}:{latex_sig}"
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
 
 
@@ -83,15 +85,6 @@ def _resolve_preview_source(
     return ("local", str(resolved_target))
 
 
-def _candidate_cloudinary_urls(primary_url: str) -> list[str]:
-    urls = [primary_url]
-    if "/raw/upload/" in primary_url:
-        urls.append(primary_url.replace("/raw/upload/", "/image/upload/", 1))
-    elif "/image/upload/" in primary_url:
-        urls.append(primary_url.replace("/image/upload/", "/raw/upload/", 1))
-    return urls
-
-
 def _fetch_single_cloudinary_pdf(client: httpx.Client, url: str) -> bytes | None:
     current = url
     for _ in range(3):
@@ -117,7 +110,7 @@ def _download_cloudinary_pdf(primary_url: str) -> bytes:
     last_error: RuntimeError | None = None
     try:
         with httpx.Client(timeout=10.0, follow_redirects=False) as client:
-            for candidate in _candidate_cloudinary_urls(primary_url):
+            for candidate in published_pdf_addresses(primary_url):
                 try:
                     data = _fetch_single_cloudinary_pdf(client, candidate)
                 except RuntimeError as exc:
@@ -181,6 +174,21 @@ def _document_source(doc: dict[str, Any], doc_id: str) -> tuple[str, str]:
             f"Archived document '{doc_id}' has no PDF URL or LaTeX source to preview."
         )
     return pdf_url, raw_latex
+
+
+def find_published_pdf(doc: dict[str, Any], doc_id: str) -> str | None:
+    """The public Cloudinary address that opens a document's PDF, if there is one now."""
+    pdf_url, _ = _document_source(doc, doc_id)
+    if not _is_allowed_cloudinary_https(pdf_url):
+        return None
+    try:
+        with httpx.Client(timeout=5.0, follow_redirects=False) as client:
+            for address in published_pdf_addresses(pdf_url):
+                if client.head(address).status_code == 200:
+                    return address
+    except httpx.HTTPError as exc:
+        logger.info("Cloudinary cannot be reached; opening the local copy: %s", exc)
+    return None
 
 
 def resolve_archived_pdf_bytes(

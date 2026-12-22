@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -57,6 +58,9 @@ _LATEX_ESCAPE_RE = re.compile(r"\\([&%#_$])")
 _SKILLS_TITLE_RE = re.compile(r"skills|competences\b.*\bl[ai]ng|competencias\b.*\bidiom")
 _ACHIEVEMENTS_TITLE_RE = re.compile(r"achievements|awards|distinctions|conquistas|premios")
 _SUMMARY_TITLE_RE = re.compile(r"summary|\bprofil\b|resumo|perfil")
+# "2026 Airbus & IBM Hackathon" names the "Airbus & IBM Hackathon 2026".
+_YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+_WORD_RE = re.compile(r"[^\W_]+|&")
 
 
 def _plain(latex_text: str) -> str:
@@ -262,6 +266,42 @@ def with_listed_achievements(
         if ref in offered
     ]
     return _with_body(lines, span, listed) if listed else blueprint
+
+
+def _words(text: str) -> str:
+    """The words a reader sees, for comparing names: no case, accents, emphasis, years or reasons."""
+    shown = _YEAR_RE.sub(" ", nfkd_key(WHY_LINK_RE.sub(" ", text)))
+    return " ".join(_WORD_RE.findall(shown))
+
+
+def without_told_achievements(
+    lead: LeadBlueprint, candidate: dict[str, Any], language: str
+) -> LeadBlueprint:
+    """
+    The choice without the achievements whose event another section already names,
+    as a project built for a hackathon or a degree that won a scholarship does; the
+    section goes when none is left.
+    """
+    lines = lead.text.splitlines()
+    span = _section_span(lines, _ACHIEVEMENTS_TITLE_RE)
+    start, end = span or (len(lines), len(lines))
+    elsewhere = f" {_words(chr(10).join(lines[:start] + lines[end:]))} "
+    offered = entries_by_ref(candidate, "achievements")
+    norm_lang = normalize_language_code(language)
+    events = {
+        ref: _words(extract_localized_str(offered[ref].get("event"), norm_lang))
+        for ref in lead.refs
+        if ref in offered
+    }
+    told = {ref for ref, event in events.items() if event and f" {event} " in elsewhere}
+    if not told:
+        return lead
+    refs = tuple(ref for ref in lead.refs if ref not in told)
+    text = lead.text
+    if span and not offered.keys() & set(refs):
+        text = "\n".join([*lines[:start], *lines[end:]]).strip()
+    titles = {ref: title for ref, title in lead.titles.items() if ref not in told}
+    return replace(lead, text=text, refs=refs, titles=titles)
 
 
 def _section_refs(section: str, lead: LeadBlueprint, offered: Iterable[str]) -> list[str]:

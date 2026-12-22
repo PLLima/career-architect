@@ -201,11 +201,21 @@ class TestStrategyRules(unittest.TestCase):
         """Verify generalist_online_resume Rule 2 enforces up to 3 non-redundant achievements."""
         rules = get_strategy_rules("generalist_online_resume")
         self.assertIn("up to 3 non-redundant achievements", rules)
-        self.assertIn(
-            "excluding awards already stated in Education's `resumeDescription`, "
-            "such as the BRAFITEC scholarship",
-            rules,
-        )
+        self.assertIn("excluding any award whose event a selected entry already names", rules)
+        self.assertNotIn("BRAFITEC", rules)
+
+    def test_compact_one_page_plans_say_what_a_redundant_achievement_is(self):
+        """The resumes that list achievements say so; the Master CV keeps them all."""
+        rule = "Achievements: NEVER one whose event a selected entry already names"
+        for strategy, expected in (
+            ("targeted_resume", True),
+            ("generalist_online_resume", True),
+            ("master_cv", False),
+            ("networking_resume", False),
+        ):
+            with self.subTest(strategy=strategy):
+                prompt = get_local_reasoner_prompt("JD", {}, strategy)
+                self.assertIs(rule in prompt, expected)
 
     def test_exact_sync_with_agent_system_prompts_doc(self):
         """Verify zero drift between agent-system-prompts.md and Python prompt constants."""

@@ -28,6 +28,7 @@ from src.utils.blueprint_composer import (
     summary_of,
     with_listed_achievements,
     with_listed_skills,
+    without_told_achievements,
 )
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.pii_shield import PIIShield
@@ -172,12 +173,7 @@ def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
 
 
 def _with_proven_skills(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint:
-    """
-    A one-page resume lists the skills its own entries and its summary prove,
-    whatever the model listed.
-    """
-    if job.strategy == "master_cv":
-        return lead
+    """The skills the shown entries and the summary prove, whatever the model listed."""
     stored = with_entry_refs(job.sanitized)
     shown = [
         entry
@@ -194,6 +190,16 @@ def _with_proven_skills(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint
     return replace(lead, text=text, skill_ids=skill_ids)
 
 
+def _one_page_choice(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint:
+    """
+    A one-page resume lists the skills its entries prove, and no achievement that one
+    of its entries already tells; a Master CV keeps everything.
+    """
+    if job.strategy == "master_cv":
+        return lead
+    return without_told_achievements(_with_proven_skills(job, lead), job.candidate, job.language)
+
+
 def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) -> str:
     """
     Write a blueprint. The first resume of `shared` chooses the entries and the
@@ -204,7 +210,7 @@ def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) ->
     shared = shared or SharedSelection()
     if shared.lead is None:
         raw_blueprint = _choose_entries(job, SELECTION_RECORD_RULE)
-        lead = _with_proven_skills(
+        lead = _one_page_choice(
             job, read_lead_blueprint(raw_blueprint, job.candidate, job.sanitized, job.language)
         )
         # Its achievements read as the other languages' do, from the database.

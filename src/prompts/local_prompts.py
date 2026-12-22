@@ -232,7 +232,7 @@ def _compact_strategy_brief(
             f"{locale.projects_title} -> {locale.experience_title} -> "
             f"{locale.achievements_title}{interests_suffix}\n"
             "- Budget: latest university education only (max 2), 3 projects + 3 experiences (briefDescription, 1 bullet each), up to 3 non-redundant achievements, NO soft skills."
-            f"{_PROVEN_SKILLS_RULE.format(extra='')}"
+            f"{_PROVEN_SKILLS_RULE.format(extra='')}{_NON_REDUNDANT_RULE}"
         )
 
     # Default: targeted_resume
@@ -258,7 +258,7 @@ def _compact_strategy_brief(
         f"{locale.experience_title} -> {locale.achievements_title}{interests_suffix}\n"
         f"- {budget}\n"
         "- NEVER prepend a 'SEEKING ...' line, render focusAreas or list soft skills."
-        f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}"
+        f"{_PROVEN_SKILLS_RULE.format(extra=_ASKED_SKILLS)}{_NON_REDUNDANT_RULE}"
     )
 
 
@@ -268,6 +268,11 @@ _PROVEN_SKILLS_RULE = (
 )
 
 _ASKED_SKILLS = ", plus those the job description names"
+
+_NON_REDUNDANT_RULE = (
+    "\n- Achievements: NEVER one whose event a selected entry already names (the hackathon a "
+    "project was built for, a scholarship in a degree's text): choose another or leave it out."
+)
 
 _CLOUD_LINGUISTIC_RIGOR = (
     "- Linguistic & Stylistic Mastery: Ensure native-level fluency with zero morphological, "

@@ -17,7 +17,11 @@ from src.api.app import create_app
 from src.api.blueprint_stage import BlueprintJob, write_blueprint
 from src.api.service import DocumentStudioService
 from src.prompts.local_prompts import get_section_titles
-from src.utils.blueprint_composer import compose_blueprint, with_listed_achievements
+from src.utils.blueprint_composer import (
+    compose_blueprint,
+    with_listed_achievements,
+    without_told_achievements,
+)
 from src.utils.data_sanitizer import (
     compact_professional_data_for_llm,
     sanitize_professional_data,
@@ -341,6 +345,75 @@ class TestWriteBlueprint(unittest.TestCase):
         call = stub.calls[0]
         self.assertEqual((call["model_name"], call["think"]), ("m", False))
         self.assertEqual(call["keep_alive"], "5m")
+
+
+TOLD = "- Top 10 at the *2026 AIRBUS & IBM Hackathon*."
+
+
+def _told(answer: str = LEAD_ANSWER, bullet: str = TOLD) -> str:
+    """The answer whose project bullet is `bullet`."""
+    return answer.replace("- Forecasting across 4,000+ rows.", bullet)
+
+
+class TestToldAchievements(unittest.TestCase):
+    """A one-page resume does not list again an achievement that one of its entries tells."""
+
+    def setUp(self) -> None:
+        self.prepared = _candidate("en", standard="anglo_saxon")[1]
+
+    def test_an_event_a_project_names_leaves_the_achievements(self) -> None:
+        """Years, case and emphasis aside; with none left the section goes too."""
+        lead = without_told_achievements(_lead(_told()), self.prepared, "en")
+        self.assertEqual(lead.refs, ("edu-1", "proj-2", "exp-1"))
+        self.assertNotIn("award-1", lead.titles)
+        self.assertNotIn("## Achievements", lead.text)
+        self.assertTrue(lead.text.endswith('[Why?](#why "Real users.")'))
+
+    def test_the_other_achievements_stay(self) -> None:
+        """Only the told one goes; the rest are listed from the database as before."""
+        both = _told(LEAD_ANSWER.replace("award-1 -->", "award-1, award-2 -->"))
+        lead = without_told_achievements(_lead(both), self.prepared, "en")
+        self.assertEqual(lead.refs[-1], "award-2")
+        shown = with_listed_achievements(lead.text, lead.refs, self.prepared, "en")
+        self.assertIn("- [**BRAFITEC Excellence Scholarship**](https://brafitec.test)", shown)
+        self.assertNotIn("Top 10 Finalist", shown)
+
+    def test_a_reason_or_a_part_of_the_name_tells_nothing(self) -> None:
+        """Readers never see a reason, and a degree naming BRAFITEC alone keeps the award."""
+        both = LEAD_ANSWER.replace("award-1 -->", "award-1, award-2 -->")
+        for bullet in (
+            '- Rows. [Why?](#why "Like the Airbus & IBM Hackathon.")',
+            "- Built for the Airbus & IBM Hackathons league.",
+            "- Awarded the BRAFITEC scholarship.",
+        ):
+            with self.subTest(bullet=bullet):
+                lead = _lead(_told(both, bullet))
+                self.assertIs(without_told_achievements(lead, self.prepared, "en"), lead)
+
+    def test_without_a_section_only_the_choice_changes(self) -> None:
+        """The other languages then leave the achievement out as well."""
+        answer = _told().replace(
+            '## Achievements\n- **Airbus & IBM Hackathon** [Why?](#why "Recent teamwork.")', ""
+        )
+        lead = _lead(answer)
+        self.assertIn("award-1", lead.refs)
+        trimmed = without_told_achievements(lead, self.prepared, "en")
+        self.assertEqual((trimmed.text, trimmed.refs[-1]), (lead.text, "exp-1"))
+
+    def test_every_language_of_a_one_page_resume_leaves_it_out(self) -> None:
+        """The first blueprint and the next languages lose it; a Master CV keeps it."""
+        reasoner = MagicMock()
+        reasoner.analyze_and_filter.return_value = _told()
+        reasoner.translate_blueprint.return_value = json.dumps({"summary": "Résumé."})
+        shared = SharedSelection()
+        english = write_blueprint(_job(reasoner, "en"), shared)
+        french = write_blueprint(_job(reasoner, "fr"), shared)
+        self.assertIn("AIRBUS & IBM Hackathon", english)
+        self.assertNotIn("## Achievements", english)
+        self.assertNotIn("Top 10 Finalist", french)
+        self.assertNotIn(get_section_titles("fr")["achievements"], french)
+        master = replace(_job(reasoner, "en"), strategy="master_cv")
+        self.assertIn("| *Top 10 Finalist* |", write_blueprint(master))
 
 
 class TestMultiLanguageRun(unittest.TestCase):

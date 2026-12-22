@@ -185,6 +185,7 @@ class TestCloudinaryClient(unittest.TestCase):
         )
         for strategy in ("targeted_resume", "networking_resume", "cover_letter"):
             self.assertIsNone(build_baseline_filename(strategy, "en"))
+        self.assertIsNone(build_baseline_filename("generalist_online_resume", "en", "cover_letter"))
 
     def test_a_fixed_name_overwrites_invalidates_and_keeps_the_version(self) -> None:
         """

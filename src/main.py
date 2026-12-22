@@ -334,10 +334,8 @@ def _publish_cli_result(
             compile_result.pdf_path,
             document_type=target.document_type,
             language=target.language,
-            public_filename=(
-                build_baseline_filename(target.strategy, target.language)
-                if target.document_type == "resume"
-                else None
+            public_filename=build_baseline_filename(
+                target.strategy, target.language, target.document_type
             ),
         )
         published_pdf_url = upload_res.secure_url

@@ -308,12 +308,14 @@ def build_cloudinary_public_id(
     return f"{asset_folder}/{filename}"
 
 
-def build_baseline_filename(strategy: str, language: str) -> str | None:
+def build_baseline_filename(
+    strategy: str, language: str, document_type: str = "resume"
+) -> str | None:
     """
     The fixed file name of a resume kept once per language, such as
     `generalist-online-resume_en_resume.pdf`, or None for every other document.
     """
-    slug = _BASELINE_PUBLIC_NAMES.get(strategy)
+    slug = _BASELINE_PUBLIC_NAMES.get(strategy) if document_type == "resume" else None
     if slug is None:
         return None
     normalized_lang = language.strip().lower().replace("_", "-")

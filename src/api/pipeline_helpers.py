@@ -859,10 +859,8 @@ def persist_compiled_document(
             pdf_path,
             document_type=req.document_type,
             language=req.language,
-            public_filename=(
-                build_baseline_filename(req.strategy, req.language)
-                if req.document_type == "resume"
-                else None
+            public_filename=build_baseline_filename(
+                req.strategy, req.language, req.document_type
             ),
         )
         pdf_url = upload_result.secure_url

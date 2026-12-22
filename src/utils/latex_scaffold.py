@@ -697,7 +697,7 @@ def _deduplicate_cover_letter_signature(body: str, candidate_name: str) -> str:
     return pattern.sub(r"\1", body)
 
 
-COVER_LETTER_SIGNATURE = r"\includegraphics[height=1.4cm]{Signature.pdf}"
+_COVER_LETTER_SIGNATURE = r"\includegraphics[height=1.4cm]{Signature.pdf}"
 
 
 def _restore_cover_letter_signature(body: str, candidate_name: str) -> str:
@@ -719,9 +719,9 @@ def _restore_cover_letter_signature(body: str, candidate_name: str) -> str:
     if match is None:
         return body
     if match.group("line_break"):
-        signature = f"\\\\[1.5mm]\n{COVER_LETTER_SIGNATURE}\\\\\n"
+        signature = f"\\\\[1.5mm]\n{_COVER_LETTER_SIGNATURE}\\\\\n"
     else:
-        signature = f"{match.group('gap')}\\par\\noindent{COVER_LETTER_SIGNATURE}\\par\\noindent "
+        signature = f"{match.group('gap')}\\par\\noindent{_COVER_LETTER_SIGNATURE}\\par\\noindent "
     return f"{body[:match.start()]}{signature}{match.group('name')}"
 
 

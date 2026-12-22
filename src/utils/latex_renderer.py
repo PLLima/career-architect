@@ -347,7 +347,7 @@ def _select_by_ids(
         return []
     dicts = [item for item in entries if isinstance(item, dict)]
     if not selected_ids:
-        return sort_entries_antichronological(dicts, language)
+        return sort_entries_antichronological(dicts)
 
     by_id: dict[str, dict[str, Any]] = {}
     by_title: dict[str, dict[str, Any]] = {}
@@ -397,11 +397,11 @@ def build_default_generalist_selection(
         e for e in raw_edu
         if isinstance(e.get("metadata"), dict) and e["metadata"].get("ongoing") is True
     ]
-    chosen_edu = sort_entries_antichronological(ongoing_edu or raw_edu, norm_lang)[:2]
+    chosen_edu = sort_entries_antichronological(ongoing_edu or raw_edu)[:2]
 
     raw_projects = [p for p in sanitized_data.get("projects", []) if isinstance(p, dict)]
     ranked_projects = sorted(
-        sort_entries_antichronological(raw_projects, norm_lang),
+        sort_entries_antichronological(raw_projects),
         key=lambda p: int(
             (p.get("metadata") or {}).get("priorityScore", 0)
             if isinstance(p.get("metadata"), dict)
@@ -411,12 +411,10 @@ def build_default_generalist_selection(
     )
     chosen_projects = ranked_projects[:3]
     chosen_exp = sort_entries_antichronological(
-        [e for e in sanitized_data.get("experiences", []) if isinstance(e, dict)],
-        norm_lang,
+        [e for e in sanitized_data.get("experiences", []) if isinstance(e, dict)]
     )[:3]
     chosen_ach = sort_entries_antichronological(
-        [a for a in sanitized_data.get("achievements", []) if isinstance(a, dict)],
-        norm_lang,
+        [a for a in sanitized_data.get("achievements", []) if isinstance(a, dict)]
     )[:3]
     raw_int = [i for i in sanitized_data.get("interests", []) if isinstance(i, dict)]
     chosen_int = raw_int[:3] if cultural_standard == "continental" else []
@@ -461,8 +459,7 @@ def render_deterministic_master_cv(
     )
     sorted_sec = {
         key: sort_entries_antichronological(
-            [item for item in sanitized_data.get(key, []) if isinstance(item, dict)],
-            norm_lang,
+            [item for item in sanitized_data.get(key, []) if isinstance(item, dict)]
         )
         for key in ("education", "projects", "experiences", "volunteering", "achievements")
     }

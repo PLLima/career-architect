@@ -53,7 +53,7 @@ Engineer of calibrated ML systems, tested on 4,000+ rows.
 
 ## Achievements
 - **Airbus & IBM Hackathon** [Why?](#why "Recent teamwork.")"""
-LEAD_ANSWER = f"{LEAD_TEXT}\n\n<!-- selection: edu-1, proj-2, exp-1, award-2 -->"
+LEAD_ANSWER = f"{LEAD_TEXT}\n\n<!-- selection: edu-1, proj-2, exp-1, award-1 -->"
 # The first blueprint as shown: its achievements in the database's words, as in every language.
 LEAD_SHOWN = LEAD_TEXT.replace(
     "\n- **Airbus & IBM Hackathon** [Why?]",
@@ -103,13 +103,13 @@ class TestReadingTheChoice(unittest.TestCase):
             self.assertEqual([p["ref"] for p in prepared["projects"]], ["proj-1", "proj-2"])
             self.assertEqual([e["ref"] for e in prepared["education"]], ["edu-1"])
             by_event = {a["event"]: a["ref"] for a in prepared["achievements"]}
-            self.assertEqual(by_event["Airbus & IBM Hackathon"], "award-2")
+            self.assertEqual(by_event["Airbus & IBM Hackathon"], "award-1")
         self.assertEqual(with_entry_refs({"projects": ["text"]})["projects"], ["text"])
 
     def test_the_record_is_read_and_never_shown(self) -> None:
         """The hidden line gives the entries; no ref is left in the text people read."""
         lead = _lead()
-        self.assertEqual(lead.refs, ("edu-1", "proj-2", "exp-1", "award-2"))
+        self.assertEqual(lead.refs, ("edu-1", "proj-2", "exp-1", "award-1"))
         self.assertEqual(lead.text, LEAD_TEXT)
         self.assertEqual(lead.titles["exp-1"], "Acme Systems | Software Engineer")
         self.assertEqual(lead.skill_ids, {"sk-1", "sk-2"})
@@ -126,10 +126,10 @@ class TestReadingTheChoice(unittest.TestCase):
 
     def test_unknown_refs_are_ignored_and_titles_complete_the_record(self) -> None:
         """Entries with a reason next to their title count, even when the record forgets them."""
-        forgetful = LEAD_ANSWER.replace("exp-1, award-2", "exp-9")
-        self.assertEqual(_lead(forgetful).refs, ("edu-1", "proj-2", "exp-1", "award-2"))
+        forgetful = LEAD_ANSWER.replace("exp-1, award-1", "exp-9")
+        self.assertEqual(_lead(forgetful).refs, ("edu-1", "proj-2", "exp-1", "award-1"))
         without_record = _lead(f"{LEAD_TEXT}\nStudies at CentraleSupélec, Master of Engineering.")
-        self.assertEqual(without_record.refs, ("edu-1", "proj-2", "exp-1", "award-2"))
+        self.assertEqual(without_record.refs, ("edu-1", "proj-2", "exp-1", "award-1"))
         # A title named inside another entry's reason is not a choice.
         self.assertNotIn("proj-1", _lead(LEAD_ANSWER.replace(
             "Shows forecasting.", "Better than Aircraft Corrosion Risk Model."
@@ -149,8 +149,8 @@ class TestReadingTheChoice(unittest.TestCase):
 
     def test_entries_are_ordered_newest_first(self) -> None:
         """The order comes from the stored dates, so ties are the same in every language."""
-        lead = _lead("<!-- selection: proj-2, proj-1, award-1, award-2, exp-1 -->")
-        self.assertEqual(lead.refs, ("proj-1", "proj-2", "exp-1", "award-1", "award-2"))
+        lead = _lead("<!-- selection: proj-2, proj-1, award-2, award-1, exp-1 -->")
+        self.assertEqual(lead.refs, ("proj-1", "proj-2", "exp-1", "award-2", "award-1"))
 
 
 class TestOtherLanguages(unittest.TestCase):
@@ -190,7 +190,7 @@ class TestOtherLanguages(unittest.TestCase):
             "- Forecasting across 4,000+ rows.",
             '- Built for the Airbus & IBM Hackathon [Why?](#why "Not this one.")',
         )
-        shown = with_listed_achievements(blueprint, ("proj-2", "award-2"), prepared, "en")
+        shown = with_listed_achievements(blueprint, ("proj-2", "award-1"), prepared, "en")
         self.assertIn(
             '- **Airbus & IBM Hackathon** | *Top 10 Finalist* | Jun 2026 [Why?](#why "Recent',
             shown,
@@ -199,13 +199,13 @@ class TestOtherLanguages(unittest.TestCase):
         self.assertNotIn("**Airbus & IBM Hackathon** [Why?]", shown)
         without_reason = LEAD_TEXT.replace(' [Why?](#why "Recent teamwork.")', "")
         self.assertTrue(
-            with_listed_achievements(without_reason, ("award-2",), prepared, "en").endswith(
+            with_listed_achievements(without_reason, ("award-1",), prepared, "en").endswith(
                 "| Jun 2026"
             )
         )
         no_section = LEAD_TEXT.split("## Achievements", maxsplit=1)[0].strip()
         self.assertEqual(
-            with_listed_achievements(no_section, ("award-2",), prepared, "en"), no_section
+            with_listed_achievements(no_section, ("award-1",), prepared, "en"), no_section
         )
         unchosen = with_listed_achievements(LEAD_TEXT, ("proj-2",), prepared, "en")
         self.assertEqual(unchosen, LEAD_TEXT)
@@ -216,7 +216,7 @@ class TestOtherLanguages(unittest.TestCase):
         lead = LeadBlueprint(
             language="en",
             text="",
-            refs=("edu-1", "edu-2", "proj-1", "exp-1", "vol-1", "award-1", "int-1"),
+            refs=("edu-1", "edu-2", "proj-1", "exp-1", "vol-1", "award-2", "int-1"),
             sections_offered=frozenset({"interests"}),
         )
         text = compose_blueprint(

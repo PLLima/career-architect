@@ -101,17 +101,37 @@ class TestLatexRendererHelpers(unittest.TestCase):
         self.assertEqual(format_achievement_dates([], "en"), "")
 
     def test_sort_entries_antichronological_places_ongoing_first(self) -> None:
-        """Ongoing entries precede dated ones, tie-breaking alphabetically."""
+        """Ongoing entries precede dated ones; the same dates keep the order they come in."""
         items: list[dict[str, Any]] = [
             {"name": {"en": "Beta"}, "timeline": {"startDate": "2025-01", "endDate": "2026-01"}},
             {"name": {"en": "Alpha"}, "timeline": {"startDate": "2025-01", "endDate": "2026-01"}},
             {"name": {"en": "Current"}, "timeline": {"startDate": "2024-01", "endDate": None}},
         ]
-        ordered = sort_entries_antichronological(items, "en")
+        ordered = sort_entries_antichronological(items)
         self.assertEqual(
             [item["name"]["en"] for item in ordered],
-            ["Current", "Alpha", "Beta"],
+            ["Current", "Beta", "Alpha"],
         )
+
+    def test_entries_with_the_same_dates_keep_one_order_in_every_language(self) -> None:
+        """Ties follow the English titles, even where a translation sorts the other way."""
+        profile = trilingual_profile()
+        station, rover = profile["projects"][:2]
+        rover["name"] = {"en": "Lunar Rover", "fr": "Rover lunaire", "pt-br": "Rover lunar"}
+        station["name"] = {
+            "en": "Weather Station",
+            "fr": "Abri météo",
+            "pt-br": "Estação meteorológica",
+        }
+        for project in (rover, station):
+            project["timeline"] = {"startDate": "2025-11", "endDate": "2025-11"}
+        for language in ("en", "fr", "pt-br"):
+            with self.subTest(language=language):
+                data = sanitize_professional_data(profile, "master_cv", target_language=language)
+                latex = render_deterministic_master_cv(data, language=language)
+                self.assertLess(
+                    latex.index(rover["name"][language]), latex.index(station["name"][language])
+                )
 
 
 class TestDeterministicLatexCompilation(unittest.TestCase):

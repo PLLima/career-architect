@@ -7,6 +7,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from src.utils.latex_formatting import order_dated_entries
 from src.utils.skill_sorter import (
     is_soft_skill_category,
     normalize_language_code,
@@ -426,15 +427,8 @@ def _format_achievement_date_issued(raw_dates: Any) -> Any:
 def _compact_achievements(entries: Any) -> list[Any] | Any:
     if not isinstance(entries, list):
         return entries
-    by_title = sorted(
-        entries,
-        key=lambda item: (
-            _extract_first_str(item.get("event")).casefold()
-            if isinstance(item, dict)
-            else ""
-        ),
-    )
-    ordered = sorted(by_title, key=_achievement_latest_date, reverse=True)
+    # Same dates keep the order the sanitizer gave them, the same in every language.
+    ordered = sorted(entries, key=_achievement_latest_date, reverse=True)
     compacted: list[Any] = []
     for item in ordered:
         if not isinstance(item, dict):
@@ -804,6 +798,9 @@ def sanitize_professional_data(
     """
     Returns a deep copy of professional_data sanitized for the active strategy.
 
+    Dated sections list the latest entries first, and entries with the same date in
+    the order of their English titles, so every language has the same order.
+
     When `target_language` is provided:
     - Sorts `skills`, `languages`, and experience/project `techStackRefs` in strict
       case-insensitive, accent-aware alphabetical order in the target language across
@@ -828,6 +825,7 @@ def sanitize_professional_data(
         )
     else:
         sanitized = copy.deepcopy(professional_data)
+    sanitized = order_dated_entries(sanitized)
 
     if strategy == "generalist_online_resume":
         contact = sanitized.get("contact")

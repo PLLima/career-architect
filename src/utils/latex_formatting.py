@@ -368,12 +368,30 @@ def entry_title_key(entry: dict[str, Any], language: str) -> str:
     return ""
 
 
-def sort_entries_antichronological(
-    entries: list[dict[str, Any]], language: str
-) -> list[dict[str, Any]]:
-    """Sort entries by latest date descending with NFKD alphabetical tie-break."""
-    by_title = sorted(entries, key=lambda item: entry_title_key(item, language))
-    return sorted(by_title, key=entry_sort_date, reverse=True)
+# Entries with the same dates follow their English titles, so every language lists
+# them in one order. A document's data keeps only its own language, so the order is
+# set first, while every translation is there (`order_dated_entries`).
+_TIE_BREAK_LANGUAGE = "en"
+DATED_SECTIONS = ("education", "projects", "experiences", "volunteering", "achievements")
+
+
+def sort_entries_antichronological(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Latest date first; entries with the same date keep the order they come in."""
+    return sorted(entries, key=entry_sort_date, reverse=True)
+
+
+def order_dated_entries(data: dict[str, Any]) -> dict[str, Any]:
+    """
+    A copy of the profile whose dated sections list the latest first, and entries
+    with the same date in the order of their English titles.
+    """
+    ordered = dict(data)
+    for section in DATED_SECTIONS:
+        entries = data.get(section)
+        if isinstance(entries, list) and all(isinstance(entry, dict) for entry in entries):
+            by_title = sorted(entries, key=lambda item: entry_title_key(item, _TIE_BREAK_LANGUAGE))
+            ordered[section] = sort_entries_antichronological(by_title)
+    return ordered
 
 
 def format_black_link(label: str, raw_url: Any, *, bold: bool = True) -> str:

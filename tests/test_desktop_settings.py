@@ -18,6 +18,12 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / ".env.example"
 _TEMPLATE_KEY = re.compile(r"^#?\s*([A-Z][A-Z0-9_]+)=(.*)$", re.MULTILINE)
 _CONFIG_KEY = re.compile(r"(?:getenv|_parse_bool_env)\(\s*\"([A-Z][A-Z0-9_]+)\"")
+_CONFIG_DEFAULT = re.compile(r"getenv\(\s*\"([A-Z][A-Z0-9_]+)\",\s*\"([^\"]*)\"")
+
+
+def _config_defaults() -> dict[str, str]:
+    """The value the app uses for each setting the settings file leaves out."""
+    return dict(_CONFIG_DEFAULT.findall((ROOT / "src" / "config.py").read_text(encoding="utf-8")))
 
 
 class SettingsFileTest(unittest.TestCase):
@@ -86,8 +92,7 @@ class SettingsTemplateTest(unittest.TestCase):
         The owner pasted a Cloudinary address after `# CLOUDINARY_URL=` and the app
         ignored it: every setting to fill in is an active line, empty means unset.
         """
-        config = (ROOT / "src" / "config.py").read_text(encoding="utf-8")
-        defaults = dict(re.findall(r"getenv\(\s*\"([A-Z][A-Z0-9_]+)\",\s*\"([^\"]*)\"", config))
+        defaults = _config_defaults()
         active = dict(re.findall(r"^([A-Z][A-Z0-9_]+)=(.*)$", self.text, re.MULTILINE))
         optional = (
             "GEMINI_FREE_API_KEY",
@@ -102,8 +107,7 @@ class SettingsTemplateTest(unittest.TestCase):
 
     def test_a_note_with_a_value_shows_the_default(self) -> None:
         """Leaving a note as it is changes nothing."""
-        config = (ROOT / "src" / "config.py").read_text(encoding="utf-8")
-        defaults = dict(re.findall(r"getenv\(\s*\"([A-Z][A-Z0-9_]+)\",\s*\"([^\"]*)\"", config))
+        defaults = _config_defaults()
         notes = re.findall(r"^#\s*([A-Z][A-Z0-9_]+)=(.*)$", self.text, re.MULTILINE)
         self.assertTrue(notes)
         for key, value in notes:

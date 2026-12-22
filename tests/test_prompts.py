@@ -691,7 +691,13 @@ class TestCoverLetterFocus(unittest.TestCase):
             "never `I co-developed in a 2-person team`",
             "keep `including` before a partial list",
             "never as one ranking",
+            "a hackathon or a laboratory is never `coursework`",
         ):
+            self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
+
+    def test_the_rules_limit_sentences_as_well_as_words(self) -> None:
+        """Told only a word count, a letter ran to 490 words with a sentence of 66."""
+        for phrase in ("at most 3 sentences per paragraph", "at most 30 words"):
             self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
 
     def test_resume_prompts_do_not_carry_cover_letter_rules(self) -> None:

@@ -190,6 +190,9 @@ COVER_LETTER_FOCUS_RULES = (
     "400), so the letter fits one page as generated. Tell at most 4 projects or experiences "
     "in the whole letter (at most 2 per paragraph), choose those closest to the job, and "
     "name each one only once; the resume lists the rest.\n"
+    "- SHORT SENTENCES (MANDATORY): at most 3 sentences per paragraph, each with one main "
+    "point and at most 30 words. When a paragraph needs more, leave out its least relevant "
+    "fact; the first paragraph gives at most 2 results from the studies.\n"
     "- STATE ONCE: give the availability window, the spoken languages and the degrees once "
     "each, in plain words (`fluent in English and French`, never `fluent in English "
     "(Fluent -- C1)`), and turn shorthand from the data into full phrases (`a GPA of "
@@ -200,8 +203,10 @@ COVER_LETTER_FOCUS_RULES = (
     f"- {POSTING_IS_NOT_PROOF}\n"
     "- WHOLE FACTS: when shortening a stored sentence, keep the object of its verb (`I "
     "co-developed a strategy game in a 2-person team`, never `I co-developed in a 2-person "
-    "team`), keep `including` before a partial list, and give two results of different "
-    "selections as two facts, never as one ranking.\n"
+    "team`), keep `including` before a partial list, keep each tool and number with the noun "
+    "it belongs to, and give two results of different selections as two facts, never as one "
+    "ranking. Call each entry what the JSON calls it: a hackathon or a laboratory is never "
+    "`coursework`.\n"
     "- MOTIVATION FROM THE POSTING: ground the motivation in the work the posting describes "
     "(the team's tasks, data and methods, and how its results are used), then in verified "
     "research about them; NEVER rest it on the employer's size, assets under management, "
@@ -210,7 +215,8 @@ COVER_LETTER_FOCUS_RULES = (
     "posting gives. If they do not match, say so once, plainly, with the candidate's own "
     "dates, and ask whether a later start or another length is possible; NEVER hide the gap "
     "in vague wording such as `under your flexible timing option`, and NEVER promise dates "
-    "the candidate JSON does not give.\n"
+    "the candidate JSON does not give. Say it in plain words (`I am available from July 2027. "
+    "As the program runs from June to August, would a later start be possible?`).\n"
 )
 
 COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:

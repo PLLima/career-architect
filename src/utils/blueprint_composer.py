@@ -204,12 +204,8 @@ def _section_span(lines: list[str], title_re: re.Pattern[str]) -> tuple[int, int
     return start, end
 
 
-def _with_section(blueprint: str, title_re: re.Pattern[str], listed: list[str]) -> str:
-    """The blueprint with the body of the section `title_re` finds replaced by `listed`."""
-    lines = blueprint.splitlines()
-    span = _section_span(lines, title_re)
-    if span is None or not listed:
-        return blueprint
+def _with_body(lines: list[str], span: tuple[int, int], listed: list[str]) -> str:
+    """The blueprint's lines with the body of the section at `span` replaced by `listed`."""
     start, end = span
     return "\n".join([*lines[: start + 1], "", *listed, "", *lines[end:]]).strip()
 
@@ -218,12 +214,12 @@ def with_listed_skills(
     blueprint: str, skill_ids: frozenset[str], sanitized: dict[str, Any], language: str
 ) -> str:
     """The blueprint with its skills section listing these skills, as the database words them."""
-    if not skill_ids:
-        return blueprint
+    lines = blueprint.splitlines()
+    span = _section_span(lines, _SKILLS_TITLE_RE)
     listed = _skill_lines(
         skill_ids, sanitized, normalize_language_code(language), include_soft_skills=False
     )
-    return _with_section(blueprint, _SKILLS_TITLE_RE, listed)
+    return _with_body(lines, span, listed) if span and skill_ids and listed else blueprint
 
 
 def with_listed_achievements(
@@ -236,7 +232,10 @@ def with_listed_achievements(
     norm_lang = normalize_language_code(language)
     offered = entries_by_ref(candidate, "achievements")
     lines = blueprint.splitlines()
-    start, end = _section_span(lines, _ACHIEVEMENTS_TITLE_RE) or (0, 0)
+    span = _section_span(lines, _ACHIEVEMENTS_TITLE_RE)
+    if span is None:
+        return blueprint
+    start, end = span
     section = lines[start:end]
 
     def reason(entry: dict[str, Any]) -> str:
@@ -251,7 +250,7 @@ def with_listed_achievements(
         for ref in refs
         if ref in offered
     ]
-    return _with_section(blueprint, _ACHIEVEMENTS_TITLE_RE, listed)
+    return _with_body(lines, span, listed) if listed else blueprint
 
 
 def _section_refs(section: str, lead: LeadBlueprint, offered: Iterable[str]) -> list[str]:

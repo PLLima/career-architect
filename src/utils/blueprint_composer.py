@@ -24,6 +24,7 @@ from src.utils.latex_formatting import (
 from src.utils.latex_scaffold import extract_localized_str, normalize_https_url
 from src.utils.shared_selection import (
     ENTRY_NAMES,
+    WHY_LINK_RE,
     LeadBlueprint,
     WrittenParts,
     entries_by_ref,
@@ -54,6 +55,7 @@ _MAX_DEFAULT_INTERESTS = 3
 _LATEX_ESCAPE_RE = re.compile(r"\\([&%#_$])")
 # The title in any of the languages, accents aside ("Core Competencies" is one of its lines).
 _SKILLS_TITLE_RE = re.compile(r"skills|competences\b.*\bl[ai]ng|competencias\b.*\bidiom")
+_ACHIEVEMENTS_TITLE_RE = re.compile(r"achievements|awards|distinctions|conquistas|premios")
 _PORTUGUESE_DATE_RE = re.compile(r"\b([A-Z][a-z]{2}) (\d{4})\b")
 
 
@@ -141,9 +143,8 @@ def _entry_block(
     )
 
 
-def _achievement_line(
-    ref: str, entry: dict[str, Any], written: WrittenParts, language: str
-) -> str:
+def _achievement_text(entry: dict[str, Any], language: str) -> str:
+    """Event | *award* | issuer (left out when the event names it) | date."""
     event = extract_localized_str(entry.get("event"), language)
     award = extract_localized_str(entry.get("awardOrRole"), language)
     issuer = extract_localized_str(entry.get("issuer"), language)
@@ -153,7 +154,13 @@ def _achievement_line(
         issuer if nfkd_key(issuer) not in nfkd_key(event) else "",
         _localized_date(format_achievement_dates(entry.get("dateIssued"), language), language),
     ]
-    return f"- {' | '.join(part for part in parts if part)}{_why(written, ref)}"
+    return " | ".join(part for part in parts if part)
+
+
+def _achievement_line(
+    ref: str, entry: dict[str, Any], written: WrittenParts, language: str
+) -> str:
+    return f"- {_achievement_text(entry, language)}{_why(written, ref)}"
 
 
 def _interest_line(entry: dict[str, Any], language: str) -> str:
@@ -188,24 +195,69 @@ def _heading_rank(line: str) -> int:
     return (len(heading[1]) if heading[1] else 7) if heading else 0
 
 
+def _section_span(lines: list[str], title_re: re.Pattern[str]) -> tuple[int, int] | None:
+    """Where the section `title_re` finds starts (its heading) and ends, if it is there."""
+    ranks = [_heading_rank(line) for line in lines]
+    start = next(
+        (i for i, line in enumerate(lines) if ranks[i] and title_re.search(nfkd_key(line))),
+        None,
+    )
+    if start is None:
+        return None
+    end = next(
+        (i for i in range(start + 1, len(lines)) if 0 < ranks[i] <= ranks[start]), len(lines)
+    )
+    return start, end
+
+
+def _with_section(blueprint: str, title_re: re.Pattern[str], listed: list[str]) -> str:
+    """The blueprint with the body of the section `title_re` finds replaced by `listed`."""
+    lines = blueprint.splitlines()
+    span = _section_span(lines, title_re)
+    if span is None or not listed:
+        return blueprint
+    start, end = span
+    return "\n".join([*lines[: start + 1], "", *listed, "", *lines[end:]]).strip()
+
+
 def with_listed_skills(
     blueprint: str, skill_ids: frozenset[str], sanitized: dict[str, Any], language: str
 ) -> str:
     """The blueprint with its skills section listing these skills, as the database words them."""
-    norm_lang = normalize_language_code(language)
-    lines = blueprint.splitlines()
-    ranks = [_heading_rank(line) for line in lines]
-    start = next(
-        (i for i, line in enumerate(lines) if ranks[i] and _SKILLS_TITLE_RE.search(nfkd_key(line))),
-        None,
-    )
-    if start is None or not skill_ids:
+    if not skill_ids:
         return blueprint
-    end = next(
-        (i for i in range(start + 1, len(lines)) if 0 < ranks[i] <= ranks[start]), len(lines)
+    listed = _skill_lines(
+        skill_ids, sanitized, normalize_language_code(language), include_soft_skills=False
     )
-    listed = _skill_lines(skill_ids, sanitized, norm_lang, include_soft_skills=False)
-    return "\n".join([*lines[: start + 1], "", *listed, "", *lines[end:]]).strip()
+    return _with_section(blueprint, _SKILLS_TITLE_RE, listed)
+
+
+def with_listed_achievements(
+    blueprint: str, refs: Iterable[str], candidate: dict[str, Any], language: str
+) -> str:
+    """
+    The blueprint with its chosen achievements as the database words them, as in
+    the other languages; each keeps the reason the model gave on its line.
+    """
+    norm_lang = normalize_language_code(language)
+    offered = entries_by_ref(candidate, "achievements")
+    lines = blueprint.splitlines()
+    start, end = _section_span(lines, _ACHIEVEMENTS_TITLE_RE) or (0, 0)
+    section = lines[start:end]
+
+    def reason(entry: dict[str, Any]) -> str:
+        event = nfkd_key(extract_localized_str(entry.get("event"), norm_lang))
+        links = (
+            WHY_LINK_RE.search(line) for line in section if event and event in nfkd_key(line)
+        )
+        return next((f" {link[0]}" for link in links if link), "")
+
+    listed = [
+        f"- {_achievement_text(offered[ref], norm_lang)}{reason(offered[ref])}"
+        for ref in refs
+        if ref in offered
+    ]
+    return _with_section(blueprint, _ACHIEVEMENTS_TITLE_RE, listed)
 
 
 def _section_refs(section: str, lead: LeadBlueprint, offered: Iterable[str]) -> list[str]:

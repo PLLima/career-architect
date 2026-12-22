@@ -17,7 +17,7 @@ from src.api.app import create_app
 from src.api.blueprint_stage import BlueprintJob, write_blueprint
 from src.api.service import DocumentStudioService
 from src.prompts.local_prompts import get_section_titles
-from src.utils.blueprint_composer import compose_blueprint
+from src.utils.blueprint_composer import compose_blueprint, with_listed_achievements
 from src.utils.data_sanitizer import (
     compact_professional_data_for_llm,
     sanitize_professional_data,
@@ -54,6 +54,11 @@ Engineer of calibrated ML systems, tested on 4,000+ rows.
 ## Achievements
 - **Airbus & IBM Hackathon** [Why?](#why "Recent teamwork.")"""
 LEAD_ANSWER = f"{LEAD_TEXT}\n\n<!-- selection: edu-1, proj-2, exp-1, award-2 -->"
+# The first blueprint as shown: its achievements in the database's words, as in every language.
+LEAD_SHOWN = LEAD_TEXT.replace(
+    "\n- **Airbus & IBM Hackathon** [Why?]",
+    "\n\n- **Airbus & IBM Hackathon** | *Top 10 Finalist* | Jun 2026 [Why?]",
+)
 
 
 def _candidate(
@@ -178,6 +183,33 @@ class TestOtherLanguages(unittest.TestCase):
         # The first language shows no interests by rule, so the first stored ones are used.
         self.assertIn("- **Échecs\u00a0:** Tactique de tournoi", text)
 
+    def test_the_first_language_lists_its_achievements_from_the_database(self) -> None:
+        """Each keeps the reason on its own line; a project naming the event lends none."""
+        _, prepared = _candidate("en", standard="anglo_saxon")
+        blueprint = LEAD_TEXT.replace(
+            "- Forecasting across 4,000+ rows.",
+            '- Built for the Airbus & IBM Hackathon [Why?](#why "Not this one.")',
+        )
+        shown = with_listed_achievements(blueprint, ("proj-2", "award-2"), prepared, "en")
+        self.assertIn(
+            '- **Airbus & IBM Hackathon** | *Top 10 Finalist* | Jun 2026 [Why?](#why "Recent',
+            shown,
+        )
+        self.assertEqual(shown.count("Not this one."), 1)
+        self.assertNotIn("**Airbus & IBM Hackathon** [Why?]", shown)
+        without_reason = LEAD_TEXT.replace(' [Why?](#why "Recent teamwork.")', "")
+        self.assertTrue(
+            with_listed_achievements(without_reason, ("award-2",), prepared, "en").endswith(
+                "| Jun 2026"
+            )
+        )
+        no_section = LEAD_TEXT.split("## Achievements", maxsplit=1)[0].strip()
+        self.assertEqual(
+            with_listed_achievements(no_section, ("award-2",), prepared, "en"), no_section
+        )
+        unchosen = with_listed_achievements(LEAD_TEXT, ("proj-2",), prepared, "en")
+        self.assertEqual(unchosen, LEAD_TEXT)
+
     def test_compose_covers_the_master_cv_sections(self) -> None:
         """A Master CV written by the model keeps volunteering, details and soft skills."""
         sanitized, prepared = _candidate("pt-br", "master_cv")
@@ -251,7 +283,7 @@ class TestWriteBlueprint(unittest.TestCase):
     def test_the_first_language_chooses_and_the_next_one_translates(self) -> None:
         """One selection call, one short translation call, contact data masked in both."""
         shared = SharedSelection()
-        self.assertEqual(write_blueprint(_job(self.reasoner, "en"), shared), LEAD_TEXT)
+        self.assertEqual(write_blueprint(_job(self.reasoner, "en"), shared), LEAD_SHOWN)
         lead_call = self.reasoner.analyze_and_filter.call_args.kwargs
         self.assertIn("SELECTION RECORD", lead_call["job_description"])
         self.assertNotIn("ada@example.com", lead_call["job_description"])
@@ -292,7 +324,7 @@ class TestWriteBlueprint(unittest.TestCase):
 
     def test_a_single_language_also_says_what_it_chose(self) -> None:
         """The record names the entries shown, which decide the skills; a letter needs none."""
-        self.assertEqual(write_blueprint(_job(self.reasoner, "en")), LEAD_TEXT)
+        self.assertEqual(write_blueprint(_job(self.reasoner, "en")), LEAD_SHOWN)
         context = self.reasoner.analyze_and_filter.call_args.kwargs["job_description"]
         self.assertIn("SELECTION RECORD", context)
         letter = replace(_job(self.reasoner, "en"), document_type="cover_letter")

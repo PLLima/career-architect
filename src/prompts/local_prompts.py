@@ -487,7 +487,7 @@ def get_local_coder_prompt(
         "\n"
         r"  - Flat list (Skills, Interests ONLY — keep each subcategory on its own `\item \textbf{Category:} ...` line): `\begin{itemize}[leftmargin=0pt, label={}, topsep=1.5pt, partopsep=0pt, itemsep=1pt, parsep=0pt] \item \textbf{Category:} ... \end{itemize}`"
         "\n"
-        r"  - Achievement line (outside itemize): `\resumeAchievement{\href{<link>}{\textcolor{black}{\textbf{Event}}} \textbar{} \textit{Award/Role}}{Date}` (omit `\href` if no link; keeps Date flush-right even when long lines wrap)."
+        r"  - Achievement line (outside itemize): `\resumeAchievement{\href{<link>}{\textcolor{black}{\textbf{Event}}} \textbar{} \textit{Award/Role} \textbar{} Issuer}{Date}` (omit `\href` if no link and `\textbar{} Issuer` if the blueprint names none; keeps Date flush-right even when long lines wrap)."
         "\n"
         "- STRICT REVERSE-CHRONOLOGICAL ORDER: Keep Projects, Experience, and Achievements ordered newest-first (`Present` first) exactly as in the blueprint.\n"
         f"{github_note}"

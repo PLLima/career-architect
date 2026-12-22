@@ -23,7 +23,11 @@ from src.prompts.local_prompts import (
     get_blueprint_translation_prompt,
     get_same_entries_rule,
 )
-from src.utils.blueprint_composer import compose_blueprint, with_listed_skills
+from src.utils.blueprint_composer import (
+    compose_blueprint,
+    with_listed_achievements,
+    with_listed_skills,
+)
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import (
@@ -194,9 +198,12 @@ def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) ->
     shared = shared or SharedSelection()
     if shared.lead is None:
         raw_blueprint = _choose_entries(job, SELECTION_RECORD_RULE)
-        shared.lead = _with_proven_skills(
+        lead = _with_proven_skills(
             job, read_lead_blueprint(raw_blueprint, job.candidate, job.sanitized, job.language)
         )
+        # Its achievements read as the other languages' do, from the database.
+        text = with_listed_achievements(lead.text, lead.refs, job.candidate, job.language)
+        shared.lead = replace(lead, text=text)
         return shared.lead.text
     lead = shared.lead
     if lead.refs and (blueprint := _write_same_entries(job, lead)):

@@ -48,7 +48,8 @@ _RECORD_RE = re.compile(
 _REF_RE = re.compile(_REF, re.IGNORECASE)
 _LOOSE_REF_RE = re.compile(rf"[ \t]*[(\[`]+(?:ref:?\s*)?{_REF}[)\]`]+", re.IGNORECASE)
 _COMMENT_RE = re.compile(r"<!--.*?-->[ \t]*\n?", re.DOTALL)
-_WHY_RE = re.compile(r"\[[^\]\n]*\]\(#why[^\n]*?[\"”]\s*\)")
+# A reason link, as blueprints write it: [Why?](#why "...").
+WHY_LINK_RE = re.compile(r"\[[^\]\n]*\]\(#why[^\n]*?[\"”]\s*\)")
 
 
 @dataclass(frozen=True)
@@ -117,7 +118,7 @@ def _named_entries(
     text: str, section: str, offered: dict[str, dict[str, Any]], language: str
 ) -> dict[str, int]:
     """The entries whose names all appear in `text`, with the length of those names."""
-    text_key = nfkd_key(_WHY_RE.sub("", text))
+    text_key = nfkd_key(WHY_LINK_RE.sub("", text))
     found: dict[str, int] = {}
     for ref, entry in offered.items():
         names = [nfkd_key(name) for name in _entry_names(section, entry, language)]

@@ -20,6 +20,7 @@ from src.api.blueprint_stage import BlueprintJob, write_blueprint
 from src.api.pipeline_helpers import (
     format_verified_header_block,
     prepare_llm_candidate_data,
+    resolve_role,
 )
 from src.api.schemas import DocumentType
 from src.config import Config
@@ -34,12 +35,6 @@ from src.utils.latex_scaffold import (
 from src.utils.pdf_compiler import CompileResult, PDFCompiler
 from src.utils.pii_shield import PIIShield
 from src.utils.target_context import describe_target, readable_name
-
-_DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
-    "networking_resume": "general-tech-in-person-networking",
-    "master_cv": "master-cv",
-    "generalist_online_resume": "generalist-online-resume",
-}
 
 _STRATEGY_ALIASES: dict[str, str] = {
     "online_ats": "targeted_resume",
@@ -162,9 +157,7 @@ def _parse_run_config() -> _CliRunConfig:
     )
     raw_strategy: str = str(args.strategy)
     strategy: str = _STRATEGY_ALIASES.get(raw_strategy, raw_strategy)
-    role: str = args.role or _DEFAULT_ROLE_BY_STRATEGY.get(
-        strategy, "software-engineer-embedded-linux"
-    )
+    role = resolve_role(args.role, strategy)
     target_role = describe_target(role, args.company, args.country)
     return _CliRunConfig(
         target=_DocumentTarget(

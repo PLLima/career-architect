@@ -187,9 +187,9 @@ LINGUISTIC & FORMATTING DIRECTIVES:
 # the full and the compact prompts give the same rules.
 COVER_LETTER_FOCUS_RULES = (
     "- LENGTH (MANDATORY): 350 to 450 words from the salutation to the sign-off (aim for "
-    "400), so the letter fits one page as generated. Tell at most 4 projects or experiences in the whole "
-    "letter (at most 2 per paragraph), choose those closest to the job, and name each one "
-    "only once; the resume lists the rest.\n"
+    "400), so the letter fits one page as generated. Tell at most 4 projects or experiences "
+    "in the whole letter (at most 2 per paragraph), choose those closest to the job, and "
+    "name each one only once; the resume lists the rest.\n"
     "- STATE ONCE: give the availability window, the spoken languages and the degrees once "
     "each, in plain words (`fluent in English and French`, never `fluent in English "
     "(Fluent -- C1)`), and turn shorthand from the data into full phrases (`a GPA of "

@@ -129,6 +129,9 @@ class TestDeterministicLatexCompilation(unittest.TestCase):
                 )
                 latex = render_deterministic_master_cv(sanitized, language=lang)
                 self.assertIn(r"\needspace{8em}", latex)
+                # Like every other resume, the summary's first line steps in.
+                summary = latex.split(r"\section{", 2)[1]
+                self.assertIn("\n" + r"\noindent\hspace*{1.2em}", summary)
                 self.assertIn(expected_section, latex)
                 self.assertIn(expected_soft, latex)
                 self.assertIn(r"2025 \& 2026", latex)
@@ -198,6 +201,11 @@ class TestDeterministicLatexCompilation(unittest.TestCase):
         self.assertNotIn("+33 6 12 34 56 78", gen_latex)
         self.assertNotIn("Soft Skills", gen_latex)
         self.assertNotIn(r"\section{Interests}", gen_latex)
+        self.assertIn(r"\noindent\hspace*{1.2em}", gen_latex)
+        handout = render_resume_from_selection(
+            san_en, gen_sel, strategy="networking_resume", language="en"
+        )
+        self.assertNotIn(r"\noindent\hspace*{1.2em}", handout)
 
         san_fr = sanitize_professional_data(
             profile, "targeted_resume", target_language="fr"

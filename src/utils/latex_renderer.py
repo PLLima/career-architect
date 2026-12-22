@@ -105,16 +105,22 @@ def _render_skills_section(
     return "\n".join(lines)
 
 
+# The summary's first line steps in, as in the documents the coder writes.
+SUMMARY_INDENT = r"\noindent\hspace*{1.2em}"
+
+
 def _render_summary_section(
-    summary_text: str, language: str, *, with_needspace: bool
+    summary_text: str, language: str, *, with_needspace: bool, indent: bool = True
 ) -> str:
+    """The summary section; only the networking handout's starts flush left."""
     cleaned = summary_text.strip()
     if not cleaned:
         return ""
     bundle = get_locale_bundle(language)
     lines: list[str] = [r"\needspace{6em}"] if with_needspace else []
     lines.append(rf"\section{{{bundle.sections['summary']}}}")
-    lines.append(markdown_to_latex_inline(cleaned, language=language))
+    text = markdown_to_latex_inline(cleaned, language=language)
+    lines.append(f"{SUMMARY_INDENT}{text}" if indent else text)
     return "\n".join(lines)
 
 
@@ -560,7 +566,12 @@ def render_resume_from_selection(
     shown_skills = keep_skills(skills, proven_skill_ids([*projects, *experiences], skills))
     parts.extend(
         [
-            _render_summary_section(summary_text, norm_lang, with_needspace=False),
+            _render_summary_section(
+                summary_text,
+                norm_lang,
+                with_needspace=False,
+                indent=strategy != "networking_resume",
+            ),
             _render_education_section(
                 _select_by_ids(
                     sanitized_data.get("education"), selection.education_ids, norm_lang

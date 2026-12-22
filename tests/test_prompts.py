@@ -644,7 +644,7 @@ class TestPromptGenerators(unittest.TestCase):
 
 class TestCoverLetterFocus(unittest.TestCase):
     """
-    The Citadel letter of December 22, 2026 ran to 633 words over about twelve
+    A letter of December 22, 2026 ran to 633 words over about twelve
     entries and turned "collaborated in a 5-person team" into "I led".
     """
 
@@ -729,7 +729,7 @@ class TestCoverLetterFocus(unittest.TestCase):
 
 class TestRulesForReadingAPosting(unittest.TestCase):
     """
-    The Citadel documents of December 22, 2026 claimed "independent research experience"
+    Two documents of December 22, 2026 claimed "independent research experience"
     that only the posting asked for, and turned the start date "Jul/Aug 2027" into
     "available in July and August 2027".
     """

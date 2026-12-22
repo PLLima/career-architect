@@ -807,7 +807,7 @@ class TestCoverLetterSignature(unittest.TestCase):
         return letter.split("I apply for the role.", 1)[1].split("\\end{document}", 1)[0].strip()
 
     def test_a_signature_the_model_left_out_comes_back_above_the_name(self) -> None:
-        """The Citadel letter of December 22, 2026 ended this way."""
+        """A letter of December 22, 2026 ended this way."""
         letter = self._assemble("\\vspace{1.5mm}\nSincerely,\\\\[5mm]\nAda Lovelace\n")
         self.assertEqual(
             self._ending(letter),
@@ -877,7 +877,7 @@ class TestCoverLetterDate(unittest.TestCase):
         )
 
     def test_a_date_the_model_repeats_is_removed(self) -> None:
-        """The Citadel letter of December 22, 2026 showed its date twice."""
+        """A letter of December 22, 2026 showed its date twice."""
         expected = self._assemble(self.RECIPIENT)
         for repeated in (
             "December 22, 2026\n\n\\vspace{3mm}\n",

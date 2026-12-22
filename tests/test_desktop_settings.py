@@ -81,6 +81,34 @@ class SettingsTemplateTest(unittest.TestCase):
         self.assertIn("photo and signature", cloudinary)
         self.assertIn("Visual Media", cloudinary)
 
+    def test_a_value_pasted_after_its_equals_sign_is_used(self) -> None:
+        """
+        The owner pasted a Cloudinary address after `# CLOUDINARY_URL=` and the app
+        ignored it: every setting to fill in is an active line, empty means unset.
+        """
+        config = (ROOT / "src" / "config.py").read_text(encoding="utf-8")
+        defaults = dict(re.findall(r"getenv\(\s*\"([A-Z][A-Z0-9_]+)\",\s*\"([^\"]*)\"", config))
+        active = dict(re.findall(r"^([A-Z][A-Z0-9_]+)=(.*)$", self.text, re.MULTILINE))
+        optional = (
+            "GEMINI_FREE_API_KEY",
+            "CLOUDINARY_URL",
+            "GITHUB_DEPLOY_TOKEN",
+            "GITHUB_PORTFOLIO_REPO",
+            "GITHUB_USERNAME",
+            "GITHUB_PROFILE_TOKEN",
+        )
+        for key in optional:
+            self.assertEqual((active.get(key), defaults.get(key)), ("", ""), key)
+
+    def test_a_note_with_a_value_shows_the_default(self) -> None:
+        """Leaving a note as it is changes nothing."""
+        config = (ROOT / "src" / "config.py").read_text(encoding="utf-8")
+        defaults = dict(re.findall(r"getenv\(\s*\"([A-Z][A-Z0-9_]+)\",\s*\"([^\"]*)\"", config))
+        notes = re.findall(r"^#\s*([A-Z][A-Z0-9_]+)=(.*)$", self.text, re.MULTILINE)
+        self.assertTrue(notes)
+        for key, value in notes:
+            self.assertEqual(value, defaults.get(key), key)
+
     def test_it_is_named_in_the_readme(self) -> None:
         """The setup steps point to it."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

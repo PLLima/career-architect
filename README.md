@@ -189,7 +189,7 @@ npm install --prefix frontend
 
 ### 2. Configure `.env`
 
-Copy `.env.example` to `.env` and fill it in: it lists the settings below with a comment for each. The installed app writes the same template to your settings folder on first run (see [Install from a Release](#install-from-a-release)).
+Copy `.env.example` to `.env` and fill it in: it lists the settings below with a comment for each. Paste each value right after its `=`; a setting left empty is not used. A line that starts with `#` is a note that the app ignores, so a value pasted on such a line does nothing. A note with a value shows a default: to change it, delete the `#` first. The installed app writes the same template to your settings folder on first run (see [Install from a Release](#install-from-a-release)), and never replaces a file you already have: one written by an earlier version keeps its optional settings behind `#`.
 
 | Variable Group | Keys | Required |
 | :--- | :--- | :---: |

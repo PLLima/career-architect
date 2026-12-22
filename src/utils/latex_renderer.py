@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from src.utils.latex_formatting import (
+    DATED_SECTIONS,
     collect_grouped_skills,
     entry_title_key,
     extract_localized_list,
@@ -461,7 +462,7 @@ def render_deterministic_master_cv(
         key: sort_entries_antichronological(
             [item for item in sanitized_data.get(key, []) if isinstance(item, dict)]
         )
-        for key in ("education", "projects", "experiences", "volunteering", "achievements")
+        for key in DATED_SECTIONS
     }
     interests = [i for i in sanitized_data.get("interests", []) if isinstance(i, dict)]
 

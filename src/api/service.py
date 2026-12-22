@@ -22,12 +22,17 @@ from src.api.deterministic_pipeline import (
     stream_deterministic_master_cv,
 )
 from src.api.http_errors import describe_error
-from src.api.pipeline_helpers import (
-    NO_PROFILE_MESSAGE,
+from src.api.latex_stage import (
     AutoRepairSpec,
     RepairPolicy,
     RepairTarget,
     Stage2RenderSpec,
+    compile_with_auto_repair,
+    generate_stage2_latex,
+    stream_compile_with_auto_repair,
+)
+from src.api.pipeline_helpers import (
+    NO_PROFILE_MESSAGE,
     StageModels,
     StreamContext,
     StreamProgress,
@@ -36,11 +41,8 @@ from src.api.pipeline_helpers import (
     build_health_response,
     build_job_description,
     build_stream_context,
-    compile_with_auto_repair,
     enrich_networking_context,
-    format_sse_event,
     format_verified_header_block,
-    generate_stage2_latex,
     load_historical_corpus,
     normalize_document_scope,
     persist_compiled_document,
@@ -49,8 +51,6 @@ from src.api.pipeline_helpers import (
     resolve_photo_for_standard,
     resolve_target_documents,
     resolve_target_languages,
-    stream_compile_with_auto_repair,
-    stream_with_keepalive,
     to_strategy_schema,
 )
 from src.api.schemas import (
@@ -70,6 +70,7 @@ from src.api.schemas import (
     SaveDocumentResponse,
     StrategyResolutionSchema,
 )
+from src.api.sse import format_sse_event, stream_with_keepalive
 from src.config import Config, LLMProviderName
 from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient

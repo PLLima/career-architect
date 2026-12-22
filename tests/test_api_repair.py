@@ -14,9 +14,9 @@ from src.api.pipeline_helpers import (
     format_verified_header_block,
     resolve_photo_for_document,
     resolve_photo_for_standard,
-    stream_with_keepalive,
 )
 from src.api.service import DocumentStudioService
+from src.api.sse import stream_with_keepalive
 from src.utils.company_research import CompanyProfile, StrategyResolution
 from src.utils.pdf_compiler import PDFCompiler
 from tests.shared_fixtures import LocalClient

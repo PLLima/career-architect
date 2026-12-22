@@ -264,7 +264,7 @@ The badges at the top of this README mirror the automated monitoring architectur
 
 | Path | Responsibility |
 | :--- | :--- |
-| `src/api/` | FastAPI app factory (`app.py`), orchestration service (`service.py`), Pydantic contracts (`schemas.py`), Stage 1 blueprints (`blueprint_stage.py`), pure SSE/repair/export helpers (`pipeline_helpers.py`), and the guard that answers only this computer (`local_access.py`) |
+| `src/api/` | FastAPI app factory (`app.py`), orchestration service (`service.py`), Pydantic contracts (`schemas.py`), Stage 1 blueprints (`blueprint_stage.py`), Stage 2 LaTeX, PDF and repair (`latex_stage.py`), the event stream of a run (`sse.py`), context and export helpers (`pipeline_helpers.py`), and the guard that answers only this computer (`local_access.py`) |
 | `src/agents/` | Multi-provider LLM base (`base.py` — `GeminiAgent`, `OllamaAgent`, `AgentFactory`), Stage 1 `ReasonerAgent`, Stage 2 `CoderAgent` |
 | `src/prompts/` | Full canonical prompt templates (`reasoner_prompts.py`, `coder_prompts.py`), 5-tier strategy directives (`strategy_rules.py`), and compact target-language-isolated prompts (`local_prompts.py`, default for Local & cost-optimized Cloud) |
 | `src/utils/` | Sanitizer & skill sorter, PII shield, deterministic LaTeX scaffold (`latex_scaffold.py`), one choice of entries for every language (`shared_selection.py`, `blueprint_composer.py`), the skills a one-page resume can prove (`shown_skills.py`), `pdflatex`/Poppler compiler, Gemini & DDG company research, historical corpus advisor, clarification detector, image OCR, networking context extractor, LinkedIn and repository drafting with fact checks, Cloudinary & GitHub deploy clients, health probes |

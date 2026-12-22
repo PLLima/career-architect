@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from src.agents.coder import CoderAgent
-from src.api.pipeline_helpers import (
+from src.api.latex_stage import (
     RepairTarget,
     Stage2RenderSpec,
     generate_stage2_latex,

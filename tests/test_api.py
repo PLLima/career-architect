@@ -14,11 +14,9 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from src.api.app import create_app
-from src.api.pipeline_helpers import (
-    format_verified_header_block,
-    stream_with_keepalive,
-)
+from src.api.pipeline_helpers import format_verified_header_block
 from src.api.service import DocumentStudioService
+from src.api.sse import stream_with_keepalive
 from src.config import Config
 from src.utils.cloudinary_client import CloudinaryUploadResult
 from src.utils.company_research import (

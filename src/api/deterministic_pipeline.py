@@ -14,7 +14,6 @@ from src.api.pipeline_helpers import (
     NO_PROFILE_MESSAGE,
     StreamContext,
     StreamProgress,
-    format_sse_event,
     resolve_photo_for_document,
     to_strategy_schema,
 )
@@ -27,6 +26,7 @@ from src.api.schemas import (
     LatexGenerationResponse,
     StrategyType,
 )
+from src.api.sse import format_sse_event
 from src.config import Config
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.latex_renderer import (

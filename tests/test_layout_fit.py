@@ -6,12 +6,12 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock
 
-from src.api.pipeline_helpers import (
+from src.api.latex_stage import (
     AutoRepairSpec,
     RepairTarget,
-    build_compile_response,
     compile_with_auto_repair,
 )
+from src.api.pipeline_helpers import build_compile_response
 from src.api.schemas import CompileResponse, DocumentType
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,

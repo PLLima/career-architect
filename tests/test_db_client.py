@@ -482,6 +482,26 @@ class TestBaselineSingletonRetention(unittest.TestCase):
             )
         self.assertEqual(len(self.fake_db.coverLetters.docs), 2)
 
+    def test_a_new_version_of_the_kept_file_never_deletes_it(self) -> None:
+        """
+        A resume kept once per language is overwritten under one name: the older
+        record names the same file with another version, so it must not be deleted.
+        """
+        deleted: list[str] = []
+        client = DatabaseClient(db=self.fake_db, cloudinary_cleanup=deleted.append)
+        folder = "https://res.cloudinary.com/demo/raw/upload/{}portfolio/resumes/en/"
+        file_url = folder + "generalist.pdf"
+        legacy = folder.format("") + "2026-12-13_x.pdf"
+        for url in (legacy, file_url.format("v1/"), file_url.format("v2/")):
+            client.save_resume(
+                _make_resume(template_used="generalist_online_resume", pdf_url=url)
+            )
+        self.assertEqual(deleted, [legacy])
+        self.assertEqual(
+            [doc["finalOutput"]["pdfUrl"] for doc in self.fake_db.resumes.docs],
+            [file_url.format("v2/")],
+        )
+
     def test_superseded_url_logging_and_cleanup_resilience(self) -> None:
         """Verify superseded PDF URLs are logged and cleanup failures never break saves."""
         self.db_client.save_resume(

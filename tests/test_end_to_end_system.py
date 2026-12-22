@@ -11,7 +11,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from unittest.mock import MagicMock, patch
 
 from bson.objectid import ObjectId
@@ -34,9 +34,29 @@ _MINIMAL_LATEX = r"""\documentclass[10pt,a4paper]{article}
 """
 
 
-def _build_e2e_client(
-    tmp_dir: str,
-) -> tuple[TestClient, ObjectId, ObjectId, list[str], list[str]]:
+_EMPTY_SECTIONS = (
+    "languages",
+    "experiences",
+    "education",
+    "projects",
+    "volunteering",
+    "achievements",
+    "interests",
+)
+
+
+class E2EClient(NamedTuple):
+    """The app under test and what its fake services saw."""
+
+    client: TestClient
+    prof_oid: ObjectId
+    skill_oid: ObjectId
+    uploaded_urls: list[str]
+    deleted_urls: list[str]
+    fake_db: FakeDB
+
+
+def _build_e2e_client(tmp_dir: str) -> E2EClient:
     prof_oid = ObjectId()
     skill_oid = ObjectId()
     fake_db = FakeDB(
@@ -70,13 +90,7 @@ def _build_e2e_client(
                         "metadata": {"displayOrder": 1},
                     }
                 ],
-                "languages": [],
-                "experiences": [],
-                "education": [],
-                "projects": [],
-                "volunteering": [],
-                "achievements": [],
-                "interests": [],
+                **{section: [] for section in _EMPTY_SECTIONS},
             }
         ]
     )
@@ -88,13 +102,16 @@ def _build_e2e_client(
         *,
         document_type: str,
         language: str,
-        public_id_override: str | None = None,
+        public_filename: str | None = None,
     ) -> CloudinaryUploadResult:
-        name = public_id_override or Path(local_pdf_path).name
-        if not name.endswith(".pdf"):
-            name = f"{name}.pdf"
+        # Like Cloudinary: a fixed name is overwritten and its link names a new version.
+        name = public_filename or Path(local_pdf_path).name
         folder = "resumes" if document_type == "resume" else "cover-letters"
-        url = f"https://res.cloudinary.com/demo/raw/upload/portfolio/{folder}/{language}/{name}"
+        version = f"v{1000 + len(uploaded_urls)}/" if public_filename else ""
+        url = (
+            "https://res.cloudinary.com/demo/raw/upload/"
+            f"{version}portfolio/{folder}/{language}/{name}"
+        )
         uploaded_urls.append(url)
         return CloudinaryUploadResult(
             secure_url=url,
@@ -123,18 +140,41 @@ def _build_e2e_client(
         cloudinary_client=mock_cloudinary,
         github_deploy_client=mock_github,
     )
-    return (LocalClient(create_app(service)), prof_oid, skill_oid, uploaded_urls, deleted_urls)
+    return E2EClient(
+        LocalClient(create_app(service)), prof_oid, skill_oid, uploaded_urls, deleted_urls, fake_db
+    )
 
 
 class TestEndToEndSystemWorkflow(unittest.TestCase):
     """Exercise database mutations, compile, Cloudinary save/cleanup, previews, and deploy."""
 
+    def _publish_again(
+        self, env: E2EClient, compile_payload: dict[str, Any], save_payload: dict[str, Any]
+    ) -> str:
+        """
+        Publishing the generalist resume again overwrites the same file: links the
+        website or anyone else kept still work, so nothing is deleted from Cloudinary.
+        """
+        republish = env.client.post("/api/latex/compile", json=compile_payload)
+        save_again = env.client.post(
+            "/api/documents/save",
+            json={**save_payload, "artifact_id": republish.json()["artifact_id"]},
+        )
+        self.assertEqual(save_again.status_code, 200)
+        body: dict[str, Any] = save_again.json()
+        self.assertIn("/v1001/portfolio/resumes/en/", body["pdf_url"])
+        self.assertEqual(env.deleted_urls, [])
+        self.assertEqual(
+            [doc["finalOutput"]["pdfUrl"] for doc in env.fake_db.resumes.docs],
+            [body["pdf_url"]],
+        )
+        return str(body["record_id"])
+
     def test_full_database_crud_compile_publish_preview_and_deploy_lifecycle(self) -> None:
         """Verify DB CRUD, skill unlink, real compile, Cloudinary, fallback preview, and deploy."""
         with tempfile.TemporaryDirectory() as tmp_dir:
-            client, prof_oid, skill_oid, uploaded_urls, deleted_urls = (
-                _build_e2e_client(tmp_dir)
-            )
+            env = _build_e2e_client(tmp_dir)
+            client, prof_oid, skill_oid, uploaded_urls, deleted_urls, _ = env
             # 1. Profile Core update
             core_resp = client.put(
                 "/api/profile/core",
@@ -199,42 +239,39 @@ class TestEndToEndSystemWorkflow(unittest.TestCase):
             if shutil.which("pdflatex") is None:
                 self.skipTest("pdflatex not installed in test environment")
 
-            compile_resp = client.post(
-                "/api/latex/compile",
-                json={
-                    "latex_code": _MINIMAL_LATEX,
-                    "document_type": "resume",
-                    "language": "en",
-                    "role": "Generalist Online Resume",
-                    "company": "none",
-                    "country": "none",
-                    "strategy": "generalist_online_resume",
-                },
-            )
+            compile_payload = {
+                "latex_code": _MINIMAL_LATEX,
+                "document_type": "resume",
+                "language": "en",
+                "role": "Generalist Online Resume",
+                "company": "none",
+                "country": "none",
+                "strategy": "generalist_online_resume",
+            }
+            compile_resp = client.post("/api/latex/compile", json=compile_payload)
             self.assertEqual(compile_resp.status_code, 200)
             artifact_id = compile_resp.json()["artifact_id"]
 
+            save_payload = {
+                **compile_payload,
+                "professional_id": str(prof_oid),
+                "trigger_portfolio_deploy": True,
+            }
             save_resp = client.post(
-                "/api/documents/save",
-                json={
-                    "artifact_id": artifact_id,
-                    "latex_code": _MINIMAL_LATEX,
-                    "document_type": "resume",
-                    "language": "en",
-                    "role": "Generalist Online Resume",
-                    "company": "none",
-                    "country": "none",
-                    "strategy": "generalist_online_resume",
-                    "professional_id": str(prof_oid),
-                    "trigger_portfolio_deploy": True,
-                },
+                "/api/documents/save", json={**save_payload, "artifact_id": artifact_id}
             )
             self.assertEqual(save_resp.status_code, 200)
             save_body: dict[str, Any] = save_resp.json()
             self.assertTrue(save_body["uploaded_to_cloudinary"])
             self.assertTrue(save_body["portfolio_deploy_triggered"])
             self.assertEqual(len(uploaded_urls), 1)
-            saved_doc_id = save_body["record_id"]
+            self.assertEqual(
+                save_body["pdf_url"],
+                "https://res.cloudinary.com/demo/raw/upload/v1000/"
+                "portfolio/resumes/en/generalist-online-resume_en_resume.pdf",
+            )
+
+            saved_doc_id = self._publish_again(env, compile_payload, save_payload)
 
             # 4. Preview & /pdf succeed via local rawLatexCode fallback on Cloudinary 404
             mock_404 = MagicMock()

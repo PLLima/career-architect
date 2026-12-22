@@ -31,6 +31,14 @@ _BASELINE_ASSET_TOKENS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# Resumes kept once per language are published under one name each, overwritten
+# at every publish: links to them, older ones included, open the newest PDF
+# instead of a file the previous publish deleted.
+_BASELINE_PUBLIC_NAMES: dict[str, str] = {
+    "master_cv": "master-cv",
+    "generalist_online_resume": "generalist-online-resume",
+}
+
 
 @dataclass(frozen=True)
 class CloudinaryLatexAssetSpec:
@@ -300,6 +308,18 @@ def build_cloudinary_public_id(
     return f"{asset_folder}/{filename}"
 
 
+def build_baseline_filename(strategy: str, language: str) -> str | None:
+    """
+    The fixed file name of a resume kept once per language, such as
+    `generalist-online-resume_en_resume.pdf`, or None for every other document.
+    """
+    slug = _BASELINE_PUBLIC_NAMES.get(strategy)
+    if slug is None:
+        return None
+    normalized_lang = language.strip().lower().replace("_", "-")
+    return f"{slug}_{normalized_lang}_resume.pdf"
+
+
 def strip_cloudinary_version(url: str) -> str:
     """Remove `/v<digits>/` version segments from Cloudinary delivery URLs."""
     return _VERSION_SEGMENT_RE.sub(r"\1/", url, count=1)
@@ -444,10 +464,17 @@ class CloudinaryClient:
         document_type: str,
         language: str,
         overwrite: bool = True,
+        public_filename: str | None = None,
     ) -> CloudinaryUploadResult:
         """
         Upload a compiled PDF to Cloudinary with `resource_type="raw"` and return
         a versionless delivery URL matching def-cloudinary-structure.md.
+
+        With `public_filename` (see `build_baseline_filename`) the PDF replaces the
+        one published under that name and the CDN copy is invalidated. Its URL then
+        keeps the `/v<version>/` segment: Cloudinary serves the newest file whatever
+        version a link names, and the new segment keeps browsers, which may cache a
+        raw file for 30 days, from showing the previous PDF.
         """
         creds = self._require_credentials()
         if not os.path.exists(pdf_path):
@@ -459,7 +486,7 @@ class CloudinaryClient:
             root_folder=self.root_folder,
         )
         public_id = build_cloudinary_public_id(
-            pdf_path=pdf_path,
+            pdf_path=public_filename or pdf_path,
             document_type=document_type,
             language=language,
             root_folder=self.root_folder,
@@ -471,6 +498,8 @@ class CloudinaryClient:
             "public_id": public_id,
             "timestamp": timestamp,
         }
+        if public_filename:
+            signed_params["invalidate"] = "true"
         signature = sign_cloudinary_params(signed_params, creds.api_secret)
 
         endpoint = (
@@ -499,7 +528,7 @@ class CloudinaryClient:
         if not raw_url:
             raise RuntimeError("Cloudinary upload response omitted secure_url.")
 
-        clean_url = strip_cloudinary_version(raw_url)
+        clean_url = raw_url if public_filename else strip_cloudinary_version(raw_url)
         raw_bytes = payload.get("bytes")
         return CloudinaryUploadResult(
             public_id=str(payload.get("public_id") or public_id),

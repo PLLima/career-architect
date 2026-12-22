@@ -10,6 +10,7 @@ from bson.objectid import ObjectId
 from pymongo import MongoClient
 
 from src.config import Config
+from src.utils.cloudinary_client import strip_cloudinary_version
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +168,8 @@ class DatabaseClient:
         """
         Logs or cleans up superseded baseline PDF URLs and removes prior baseline
         documents matching `singleton_filter` before inserting or updating the replacement.
-        Never deletes `exclude_pdf_url` from Cloudinary or `exclude_doc_id` from MongoDB.
+        Never deletes `exclude_pdf_url` (whatever version its link names) from
+        Cloudinary or `exclude_doc_id` from MongoDB.
         """
         delete_filter: dict[str, Any] = dict(singleton_filter)
         if exclude_doc_id is not None:
@@ -176,9 +178,12 @@ class DatabaseClient:
         superseded_docs = list(
             self.db.resumes.find(delete_filter, {"finalOutput.pdfUrl": 1})
         )
+        kept_file = strip_cloudinary_version(exclude_pdf_url) if exclude_pdf_url else ""
         for doc in superseded_docs:
             pdf_url = _extract_pdf_url(doc) if isinstance(doc, dict) else ""
-            if not pdf_url or (exclude_pdf_url and pdf_url == exclude_pdf_url):
+            # A resume kept once per language is overwritten under the same name,
+            # so an older version of the kept file is the kept file itself.
+            if not pdf_url or (kept_file and strip_cloudinary_version(pdf_url) == kept_file):
                 continue
 
             if self.cloudinary_cleanup is not None:

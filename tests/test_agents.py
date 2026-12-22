@@ -830,12 +830,17 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         ):
             run_cli_main()
         mock_cloudinary.upload_document.assert_called_once()
+        self.assertEqual(
+            mock_cloudinary.upload_document.call_args.kwargs["public_filename"],
+            "generalist-online-resume_en_resume.pdf",
+        )
         mock_github.trigger_portfolio_deploy.assert_called_once()
 
         # 3. Cover letter save branch & compile failure branch
         with patch("sys.argv", ["main.py", "cover_letter", "en", "--provider", "ollama"]):
             run_cli_main()
         mock_db.save_cover_letter.assert_called_once()
+        self.assertIsNone(mock_cloudinary.upload_document.call_args.kwargs["public_filename"])
 
         mock_compiler.compile_detailed.return_value = CompileResult(
             success=False,

@@ -2,8 +2,8 @@
 In-memory stand-ins for the MongoDB collections the repository touches.
 
 They support exactly the query and update operators the app uses: equality,
-`$in` and `$regex` filters (including `section.field` matches on embedded
-arrays), and `$set` (plain keys or `section.$` positional replacement),
+`$in`, `$ne` and `$regex` filters (including `section.field` matches on
+embedded arrays), a top-level `$or`, and `$set` (plain keys or `section.$` positional replacement),
 `$push` and `$pull` updates.
 """
 
@@ -24,7 +24,9 @@ from tests.shared_fixtures import LocalClient, python_skill
 
 
 def matches_value(actual: Any, expected: Any) -> bool:
-    """Compare a field with a filter value (equality, `$in` or `$regex`)."""
+    """Compare a field with a filter value (equality, `$in`, `$ne` or `$regex`)."""
+    if isinstance(expected, dict) and "$ne" in expected:
+        return actual != expected["$ne"]
     if isinstance(expected, dict) and "$in" in expected:
         return actual in expected["$in"]
     if isinstance(expected, dict) and "$regex" in expected:
@@ -41,6 +43,10 @@ class FakeCollection:
 
     def _matches(self, doc: dict[str, Any], filt: dict[str, Any]) -> bool:
         for key, expected in filt.items():
+            if key == "$or":
+                if not any(self._matches(doc, branch) for branch in expected):
+                    return False
+                continue
             if "." in key:
                 sec, field = key.split(".", 1)
                 arr = doc.get(sec)

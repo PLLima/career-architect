@@ -33,7 +33,7 @@ from src.api.schemas import (
 )
 from src.config import Config, LLMProviderName
 from src.db.client import DatabaseClient
-from src.utils.cloudinary_client import CloudinaryClient
+from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
 from src.utils.company_research import (
     ResolvedLanguage,
     StrategyResolution,
@@ -859,6 +859,11 @@ def persist_compiled_document(
             pdf_path,
             document_type=req.document_type,
             language=req.language,
+            public_filename=(
+                build_baseline_filename(req.strategy, req.language)
+                if req.document_type == "resume"
+                else None
+            ),
         )
         pdf_url = upload_result.secure_url
         uploaded_public_id = upload_result.public_id

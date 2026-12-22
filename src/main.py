@@ -24,7 +24,7 @@ from src.api.pipeline_helpers import (
 from src.api.schemas import DocumentType
 from src.config import Config
 from src.db.client import DatabaseClient
-from src.utils.cloudinary_client import CloudinaryClient
+from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.latex_scaffold import (
@@ -334,6 +334,11 @@ def _publish_cli_result(
             compile_result.pdf_path,
             document_type=target.document_type,
             language=target.language,
+            public_filename=(
+                build_baseline_filename(target.strategy, target.language)
+                if target.document_type == "resume"
+                else None
+            ),
         )
         published_pdf_url = upload_res.secure_url
         print(f"☁️ Uploaded PDF to Cloudinary: {published_pdf_url}")

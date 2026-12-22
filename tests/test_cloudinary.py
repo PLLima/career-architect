@@ -15,6 +15,7 @@ from src.config import Config
 from src.utils.cloudinary_client import (
     CloudinaryClient,
     CloudinaryCredentials,
+    build_baseline_filename,
     build_cloudinary_asset_folder,
     build_cloudinary_public_id,
     extract_asset_info_from_url,
@@ -172,6 +173,73 @@ class TestCloudinaryClient(unittest.TestCase):
             "https://res.cloudinary.com/demo/raw/upload/portfolio/resumes/en/sample_resume.pdf",
         )
         self.assertEqual(result.bytes_uploaded, 42000)
+
+    def test_resumes_kept_once_per_language_get_one_fixed_name(self) -> None:
+        """Every publish of the generalist resume or the Master CV replaces one file."""
+        self.assertEqual(
+            build_baseline_filename("generalist_online_resume", "en"),
+            "generalist-online-resume_en_resume.pdf",
+        )
+        self.assertEqual(
+            build_baseline_filename("master_cv", "pt_BR"), "master-cv_pt-br_resume.pdf"
+        )
+        for strategy in ("targeted_resume", "networking_resume", "cover_letter"):
+            self.assertIsNone(build_baseline_filename(strategy, "en"))
+
+    def test_a_fixed_name_overwrites_invalidates_and_keeps_the_version(self) -> None:
+        """
+        Links the website or anyone else kept still open the newest PDF, and the
+        new version in the link keeps a browser from showing a cached older one.
+        """
+        captured: dict[str, bytes] = {}
+        stored_url = (
+            "https://res.cloudinary.com/demo/raw/upload/v1766400000/"
+            "portfolio/resumes/en/generalist-online-resume_en_resume.pdf"
+        )
+
+        def _handler(request: httpx.Request) -> httpx.Response:
+            captured["body"] = request.read()
+            return httpx.Response(
+                200,
+                json={
+                    "public_id": "portfolio/resumes/en/generalist-online-resume_en_resume.pdf",
+                    "secure_url": stored_url,
+                },
+            )
+
+        creds = CloudinaryCredentials("demo", "key123", "secret456")
+        with (
+            tempfile.TemporaryDirectory() as tmp_dir,
+            httpx.Client(transport=httpx.MockTransport(_handler)) as mock_http,
+        ):
+            pdf_file = Path(tmp_dir) / "2026-12-22_04-04-45_generalist_en_resume.pdf"
+            pdf_file.write_bytes(b"%PDF-1.4 mock")
+            client = CloudinaryClient(credentials=creds, http_client=mock_http)
+            with patch("src.utils.cloudinary_client.time.time", return_value=1766400000):
+                result = client.upload_document(
+                    str(pdf_file),
+                    document_type="resume",
+                    language="en",
+                    public_filename="generalist-online-resume_en_resume.pdf",
+                )
+
+        body = captured["body"].decode("utf-8", errors="replace")
+        self.assertIn("portfolio/resumes/en/generalist-online-resume_en_resume.pdf", body)
+        self.assertNotIn("2026-12-22_04-04-45", body.split('name="file"')[0])
+        self.assertIn('name="invalidate"\r\n\r\ntrue', body)
+        self.assertIn('name="overwrite"\r\n\r\ntrue', body)
+        expected_signature = sign_cloudinary_params(
+            {
+                "asset_folder": "portfolio/resumes/en",
+                "invalidate": "true",
+                "overwrite": "true",
+                "public_id": "portfolio/resumes/en/generalist-online-resume_en_resume.pdf",
+                "timestamp": "1766400000",
+            },
+            "secret456",
+        )
+        self.assertIn(expected_signature, body)
+        self.assertEqual(result.secure_url, stored_url)
 
     def test_delete_document_by_url_handles_cloudinary_and_local_paths(self):
         """Verify delete_document_by_url destroys Cloudinary URLs and ignores local paths."""

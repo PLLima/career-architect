@@ -225,6 +225,19 @@ COVER_LETTER_FOCUS_RULES = (
     "in vague wording such as `under your flexible timing option`, and NEVER promise dates "
     "the candidate did not give. Say it in plain words (`I am available from July 2027. "
     "As the program runs from June to August, would a later start be possible?`).\n"
+    "- WHO DOES WHAT (MANDATORY): the subject after an opening phrase is whoever does it "
+    "(`Calibrating three models, I cut the error`, never `Calibrating three models, our "
+    "best model cut the error`).\n"
+    "- NATURAL PROSE: write what a fluent native speaker would say aloud. Name the employer "
+    "or write `your`, never both for one thing (`in your Lisbon office` or `in Acme's Lisbon "
+    "office`, never `at Acme in your Lisbon office`); join two sentences only when they "
+    "belong together (`Thank you for your time. I would welcome a conversation.`); and use "
+    "the dictionary spelling even when the posting has another (`backtest`, never `back "
+    "test`).\n"
+    "- PROOFREAD LAST (MANDATORY): before you answer, reread every sentence as a strict "
+    "editor and rewrite each one that breaks a rule above or sounds translated, also when it "
+    "comes from the blueprint, keeping its facts, numbers and bold phrases. Never mention "
+    "the proofreading.\n"
 )
 
 COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:

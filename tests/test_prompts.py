@@ -696,6 +696,20 @@ class TestCoverLetterFocus(unittest.TestCase):
         ):
             self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
 
+    def test_the_rules_ask_for_natural_proofread_prose(self) -> None:
+        """
+        Slips the audits kept finding: "Calibrating XGBoost, our model reached", "at
+        Acme in your Lisbon office", "back test".
+        """
+        for phrase in (
+            "the subject after an opening phrase is whoever does it",
+            "Name the employer or write `your`, never both",
+            "use the dictionary spelling even when the posting has another",
+            "PROOFREAD LAST (MANDATORY)",
+            "also when it comes from the blueprint, keeping its facts, numbers",
+        ):
+            self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
+
     def test_the_rules_limit_sentences_as_well_as_words(self) -> None:
         """Told only a word count, a letter ran to 490 words with a sentence of 66."""
         for phrase in ("at most 3 sentences per paragraph", "at most 30 words"):

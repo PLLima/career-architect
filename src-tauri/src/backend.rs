@@ -197,6 +197,22 @@ pub fn ensure_settings_file(settings_dir: &Path) -> std::io::Result<PathBuf> {
     Ok(file)
 }
 
+/// The settings file of an installed copy, written from the template if it is
+/// missing. It runs before the app looks for a backend that already answers, so
+/// the file is there to fill in even when no backend is started. Failures are
+/// left to the start itself, which reports them.
+pub fn prepare_installed_settings(
+    launch: Option<&BackendLaunch>,
+    folders: Option<&AppFolders>,
+) -> Option<PathBuf> {
+    match (launch, folders) {
+        (Some(BackendLaunch::Bundled(_)), Some(folders)) => {
+            ensure_settings_file(&folders.settings).ok()
+        }
+        _ => None,
+    }
+}
+
 /// `current` with each of `extra` appended unless it is already there.
 pub fn with_extra_path_dirs(current: Option<OsString>, extra: &[&str]) -> Option<OsString> {
     let mut dirs: Vec<PathBuf> = current
@@ -301,10 +317,6 @@ impl BackendProcess {
         let addr: SocketAddr = format!("{BACKEND_HOST}:{BACKEND_PORT}")
             .parse()
             .map_err(|err| StartError::new(BACKEND_START_FAILED, format!("{err}")))?;
-        if is_backend_reachable(addr) {
-            return Ok(false);
-        }
-
         let cwd = std::env::current_dir().ok();
         let exe = std::env::current_exe().ok();
         let launch = choose_launch(
@@ -312,8 +324,15 @@ impl BackendProcess {
             exe.as_deref().and_then(Path::parent),
             resource_dir,
             cfg!(debug_assertions),
-        )
-        .ok_or_else(|| StartError::new(BACKEND_MISSING, "No bundled backend or checkout found"))?;
+        );
+        prepare_installed_settings(launch.as_ref(), folders);
+        if is_backend_reachable(addr) {
+            return Ok(false);
+        }
+
+        let launch = launch.ok_or_else(|| {
+            StartError::new(BACKEND_MISSING, "No bundled backend or checkout found")
+        })?;
 
         let (mut command, settings_dir) = backend_command(&launch, folders)?;
         command
@@ -604,6 +623,43 @@ mod tests {
 
         fs::write(&file, "MONGODB_URI=mine\n").expect("edit settings");
         ensure_settings_file(&settings_dir).expect("run again");
+        assert_eq!(
+            fs::read_to_string(&file).expect("read"),
+            "MONGODB_URI=mine\n"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_installed_copy_writes_its_settings_even_when_it_starts_no_backend() {
+        let root = make_temp_dir("settings-before-reuse");
+        let program = fake_bundled_backend(&root);
+        let folders = AppFolders {
+            settings: root.join("config"),
+            data: root.join("data"),
+        };
+        let checkout = BackendLaunch::Source(root.clone());
+        assert_eq!(
+            prepare_installed_settings(Some(&checkout), Some(&folders)),
+            None
+        );
+        assert_eq!(prepare_installed_settings(None, Some(&folders)), None);
+        assert!(
+            !folders.settings.exists(),
+            "a checkout reads its own settings"
+        );
+
+        let installed = BackendLaunch::Bundled(program);
+        let file = folders.settings.join(SETTINGS_FILE_NAME);
+        assert_eq!(
+            prepare_installed_settings(Some(&installed), Some(&folders)),
+            Some(file.clone())
+        );
+        assert_eq!(fs::read_to_string(&file).expect("read"), SETTINGS_TEMPLATE);
+        assert_eq!(prepare_installed_settings(Some(&installed), None), None);
+
+        fs::write(&file, "MONGODB_URI=mine\n").expect("edit settings");
+        prepare_installed_settings(Some(&installed), Some(&folders));
         assert_eq!(
             fs::read_to_string(&file).expect("read"),
             "MONGODB_URI=mine\n"

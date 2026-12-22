@@ -457,7 +457,7 @@ def get_local_coder_prompt(
             "Body Layout Rules (in exact order):\n"
             f"{rigor_block}"
             f"{date_note}"
-            "1. Recipient block: ONLY line 1 (team/hiring manager) in `\\textbf{...}`, followed by the real company name and city from Target Context in regular weight (`\\\\`), then `\\vspace{3mm}`.\n"
+            "1. Recipient block: ONLY line 1 (team/hiring manager) in `\\textbf{...}`, followed by the real company name and city from Target Context in regular weight (`\\\\`), then `\\vspace{3mm}`. Line 1 never repeats the company's name.\n"
             "2. Formal localized salutation (use the real company/team name — NEVER print internal archetypes like `quant_ib`).\n"
             "3. Exactly 5 well-paced narrative paragraphs using `\\textbf{...}` on key anchors and spaced ` -- ` en-dashes for parenthetical clauses (never `---` or unspaced `word--word`). Use ONLY real facts/metrics from the blueprint (NEVER append `.00` to integers or use hollow filler like `seamlessly`/`robust`).\n"
             "4. Formal closing salutation (`Sincerely,` / `Cordialement,` / `Atenciosamente,`), followed by `\\\\[1.5mm]\\includegraphics[height=1.4cm]{Signature.pdf}\\\\` and the candidate's real full name ONCE below the signature (NEVER repeat the candidate name above the signature or write placeholders).\n"

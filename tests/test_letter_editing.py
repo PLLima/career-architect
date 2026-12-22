@@ -154,6 +154,45 @@ class TestLetterEditing(unittest.TestCase):
         self.assertIn("(2025--2026)", letter)
         self.assertIn(r"\textbf{Acme Recruitment Team}\\", letter)
 
+    def test_a_list_of_what_the_resume_contains_is_removed(self) -> None:
+        """A letter promised "coursework" that the attached resume did not have."""
+        ask = "I can start in July or August 2027; would a later start than June be possible?"
+        thanks = "Thank you for your time and consideration of my application."
+        for language, tour in (
+            ("en", "My attached resume lists my coursework, a 3.9/4.0 GPA and Node.js projects."),
+            ("en", "The resume gives more details."),
+            ("fr", "Mon CV ci-joint détaille mes cours et mes projets."),
+            ("pt-br", "Meu currículo em anexo apresenta meus projetos."),
+        ):
+            with self.subTest(tour=tour):
+                for text in (f"{ask} {tour} {thanks}", f"{tour} {ask} {thanks}"):
+                    letter = finish_letter(text, _coder("", "ollama"), PIIShield(), language)
+                    self.assertEqual(letter, f"{ask} {thanks}")
+        # A sentence that says more than that is left alone.
+        both = f"{ask} My resume is attached; I would welcome an interview with your team."
+        self.assertEqual(finish_letter(both, _coder("", "ollama"), PIIShield(), "en"), both)
+
+    def test_a_university_gets_its_article_in_english(self) -> None:
+        """The editor left "at Federal University of ..." as it was."""
+        text = (
+            "I study at Federal University of Acre, moved from University of Lisbon and met "
+            "people of Delft University of Technology and the University of Porto."
+        )
+        fixed = text.replace("at Federal", "at the Federal").replace("from Univ", "from the Univ")
+        self.assertEqual(finish_letter(text, _coder("", "ollama"), PIIShield(), "en"), fixed)
+        self.assertEqual(finish_letter(text, _coder("", "ollama"), PIIShield(), "fr"), text)
+
+    def test_the_address_names_the_company_once(self) -> None:
+        """The team's line repeated the company of the line below it."""
+        letter = _LETTER.replace("Research\\\\", "Acme\\\\")
+        self.assertIn("\\textbf{Acme Recruitment Team}\\\\\nAcme\\\\", letter)
+        finished = finish_letter(letter, _coder("", "ollama"), PIIShield(), "en")
+        self.assertIn("\\textbf{Recruitment Team}\\\\\nAcme\\\\\nLisbon", finished)
+        alone = letter.replace("{Acme Recruitment Team}", "{Acme}")
+        self.assertIn(
+            "\\textbf{Acme}\\\\", finish_letter(alone, _coder("", "ollama"), PIIShield(), "en")
+        )
+
     def test_bold_with_commands_inside_is_unwrapped_whole(self) -> None:
         """Nested braces and escaped ones keep the paragraph balanced."""
         bold = " ".join([r"\textbf{one}"] * 3)

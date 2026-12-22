@@ -709,6 +709,7 @@ class TestCoverLetterFocus(unittest.TestCase):
             "use the dictionary spelling even when the posting has another",
             "give each result as a full phrase",
             f"at most {LETTER_BOLD_PER_PARAGRAPH} per paragraph",
+            "write every article a name needs",
         ):
             self.assertIn(phrase, LETTER_PROSE_RULES)
         self.assertIn(LETTER_PROSE_RULES, COVER_LETTER_FOCUS_RULES)
@@ -720,6 +721,15 @@ class TestCoverLetterFocus(unittest.TestCase):
             "NEVER that the tasks match, reflect or build on the candidate's background",
         ):
             self.assertIn(phrase, LETTER_PROSE_RULES)
+
+    def test_the_letter_never_says_what_the_resume_contains(self) -> None:
+        """And the address gives the company's name once."""
+        self.assertIn("NEVER say what the resume contains", COVER_LETTER_FOCUS_RULES)
+        self.assertIn("line 1 never repeats the company's name", COVER_LETTER_STRATEGY)
+        self.assertIn(
+            "Line 1 never repeats the company's name",
+            self._cover_letter_prompts()["compact writing"],
+        )
 
     def test_the_rules_limit_sentences_as_well_as_words(self) -> None:
         """Told only a word count, a letter ran to 490 words with a sentence of 66."""

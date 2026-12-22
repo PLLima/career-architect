@@ -206,6 +206,8 @@ LETTER_PROSE_RULES = (
     "never `0.21 half-hourly test error`; `we were Top 5 finalists`, never `we placed Top 5 "
     "Finalist`), and never put facts that do not belong together, such as an address and the "
     "spoken languages, in one sentence.\n"
+    "- ARTICLES: write every article a name needs, as in `at the Technical University of "
+    "Munich`, never `at Technical University of Munich`.\n"
     "- NATURAL PROSE: write what a fluent native speaker would say aloud. Name the employer "
     "or write `your`, never both for one thing (`in your Lisbon office` or `in Acme's Lisbon "
     "office`, never `at Acme in your Lisbon office`); join two sentences only when they "
@@ -242,6 +244,9 @@ COVER_LETTER_FOCUS_RULES = (
     "it belongs to, and give two results of different selections as two facts, never as one "
     "ranking. Call each entry what the JSON calls it: a hackathon or a laboratory is never "
     "`coursework`.\n"
+    "- NO TOUR OF THE RESUME (MANDATORY): NEVER say what the resume contains (`My attached "
+    "resume details my coursework`). The reader has it, and a list written from memory names "
+    "things it does not have.\n"
     "- MOTIVATION FROM THE POSTING: ground the motivation in the work the posting describes "
     "(the team's tasks, data and methods, and how its results are used), then in verified "
     "research about them; NEVER rest it on the employer's size, assets under management, "
@@ -259,7 +264,7 @@ COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:
 1. Narrative Architecture (Strict 1-Page Prose, 5 Paragraphs): Write a cohesive, persuasive business letter — NEVER a bulleted resume, skills catalog, or tagged CV entry list. Do NOT use `[TARGET MATCH]` or `[SECONDARY ENTRY]` tags. Keep paragraphs balanced and scannable (4 substantive paragraphs + 1 crisp 2-sentence closing paragraph), applying selective **bold** (`\textbf{...}`) to anchor the target role, start date, flagship project names, key technologies, and leadership titles.
 2. Header, Date & Recipient Block (CRITICAL):
  - Header: Use the exact clean 2-line centered black-name header matching the Anglo-Saxon resume (NO `fontawesome5` icons): Line 1 = `\textcolor{darkgray}{Location \quad \textbar \quad Phone \quad \textbar \quad \href{mailto:...}{...}} \\`; Line 2 = `\textcolor{darkgray}{\href{https://...}{linkedin.com/in/...} \quad \textbar \quad \href{https://...}{github.com/...} \quad \textbar \quad \href{https://...}{pllima.com}}` — copying ALL contact values verbatim from `Verified Candidate Header Metadata` (NEVER invent emails/handles or replace display URLs with generic words like `LinkedIn`/`GitHub`), followed by `\vspace{-2mm}\textcolor{primary}{\hrule}\vspace{6mm}`.
- - Date & Recipient: Print the explicit localized full date from `Verified Candidate Header Metadata` (e.g., `November 30, 2026` [EN] | `30 novembre 2026` [FR] | `30 de novembro de 2026` [PT-BR]; NEVER bare `\today`), followed by `\vspace{3mm}`, then a 3-line recipient block where **ONLY line 1 (team/department name)** is `\textbf{...}` and lines 2–3 (company legal name and city/country) are regular weight, followed by `\vspace{3mm}` and localized formal salutation (`Dear Hiring Team,` [EN] | `Madame, Monsieur,` [FR] | `Prezada equipe de recrutamento,` [PT-BR]).
+ - Date & Recipient: Print the explicit localized full date from `Verified Candidate Header Metadata` (e.g., `November 30, 2026` [EN] | `30 novembre 2026` [FR] | `30 de novembro de 2026` [PT-BR]; NEVER bare `\today`), followed by `\vspace{3mm}`, then a 3-line recipient block where **ONLY line 1 (team/department name)** is `\textbf{...}` and lines 2–3 (company legal name and city/country) are regular weight; line 1 never repeats the company's name (`Quantitative Research Recruitment Team`, then the company), followed by `\vspace{3mm}` and localized formal salutation (`Dear Hiring Team,` [EN] | `Madame, Monsieur,` [FR] | `Prezada equipe de recrutamento,` [PT-BR]).
 3. Paragraph Blueprint:
  - Paragraph 1 (Opening Hook & Positioning): Name the exact target role in **bold** (and Job ID if present), establish the candidate's Franco-Brazilian double-degree positioning (CentraleSupélec + UFRGS), relevant milestone/GPA, language fluency, work authorization, and **bold** start date.
  - Paragraph 2 (Core Technical Proof): Connect the 2 most relevant verified candidate projects or experiences (highlighting project names and flagship technologies in **bold** with concrete metrics from the database) directly to the employer's technical stack, domain problems, and web-researched engineering themes — explaining how the work transfers rather than recapping resume bullets.

@@ -34,6 +34,17 @@ _COMBINING = {"'": "\u0301", "`": "\u0300", "^": "\u0302", '"': "\u0308", "~": "
 _COMMAND_RE = re.compile(r"\\([A-Za-z]+)\*?")
 _BOLD_OPEN = r"\textbf{"
 _YEARS_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})\s+(?:-{1,3}|[–—])\s+((?:19|20)\d{2})(?!\d)")
+# A whole sentence about what the resume contains, in the three languages of the app.
+_RESUME_TOUR_RE = re.compile(
+    r"(?:\A|(?<=[.!?])\s+)(?:My|The|Mon|Le|Meu|O)\s+(?:\w+\s+)?"
+    r"(?:resume|résumé|CV|curriculum vitae|currículo)\b(?:[^.!?;]|[.!?](?=\S))*[.!?](?=\s|\Z)"
+)
+# "of Technology" is left out: "at Delft University of Technology" has no article.
+_BARE_UNIVERSITY_RE = re.compile(
+    r"\b((?i:at|by|for|from|in|of|to|with)) ((?:(?:Autonomous|Catholic|Federal|Free|National|Open|"
+    r"Pontifical|State|Technical) )*University of (?!Technology\b))"
+)
+_ADDRESS_RE = re.compile(r"\\textbf\{([^{}\n]+)\}(\s*\\\\\s*)([^\\\n]+?)(?=\s*\\\\)")
 
 _ANSWER_MARK_RE = re.compile(r"^[ \t]*\[(\d+)\][ \t]*", re.MULTILINE)
 _MARKDOWN_BOLD_RE = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
@@ -116,9 +127,26 @@ def _limit_bold(paragraph: str) -> str:
     return paragraph
 
 
-def _tidy(paragraph: str) -> str:
-    """The corrections that need no model: little bold, and years joined as in `2025--2026`."""
-    return _YEARS_RE.sub(r"\1--\2", _limit_bold(paragraph))
+def _tidy(paragraph: str, language: str) -> str:
+    """
+    The corrections that need no model: no list of what the resume contains, "the" before a
+    university, little bold, and years joined as in `2025--2026`.
+    """
+    text = _RESUME_TOUR_RE.sub("", paragraph).lstrip()
+    if language == "en":
+        text = _BARE_UNIVERSITY_RE.sub(r"\1 the \2", text)
+    return _YEARS_RE.sub(r"\1--\2", _limit_bold(text))
+
+
+def _name_company_once(before_prose: str) -> str:
+    """The address without the company's name in the team's line, when the next line gives it."""
+
+    def shorten(match: re.Match[str]) -> str:
+        team, line_break, company = match.groups()
+        team = team.removeprefix(f"{company} ")
+        return rf"\textbf{{{team}}}{line_break}{company}"
+
+    return _ADDRESS_RE.sub(shorten, before_prose, count=1)
 
 
 def _why_refused(original: str, edited: str) -> str:
@@ -178,7 +206,7 @@ def _edit(paragraphs: list[str], coder: CoderAgent, shield: PIIShield, language:
 
 def finish_letter(latex: str, coder: CoderAgent, shield: PIIShield, language: str) -> str:
     """
-    Correct the wording of a finished letter and tidy its typography.
+    Correct the wording of a finished letter and tidy its address and typography.
 
     Only cloud models edit: a local one takes minutes and is too small to do it well.
     """
@@ -187,5 +215,5 @@ def finish_letter(latex: str, coder: CoderAgent, shield: PIIShield, language: st
     if paragraphs and coder.provider == "gemini":
         paragraphs = _edit(paragraphs, coder, shield, language)
     for place, text in zip(places, paragraphs, strict=True):
-        pieces[place] = _tidy(text)
-    return "".join(pieces)
+        pieces[place] = _tidy(text, language)
+    return _name_company_once("".join(pieces))

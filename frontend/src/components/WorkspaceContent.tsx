@@ -219,6 +219,9 @@ export function WorkspaceContent({
     );
   }
 
+  // Side by side, the PDF sets the height and the code scrolls within it; one
+  // above the other, or alone, the code shows whole.
+  const sideBySide = splitMode === 'split';
   return (
     // The panes share the height there is, but never less than they need to be
     // read: in a small window the workspace scrolls instead.
@@ -231,26 +234,33 @@ export function WorkspaceContent({
         }`}
       >
         {splitMode !== 'preview' && (
-          <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border-subtle px-3 py-2">
-              <span className="cursor-text select-text text-xs font-semibold text-text-primary">
-                {getSlotDisplayLabel(activeSlot)} LaTeX Source (
-                {activeSlotLanguage.toUpperCase()} • CodeMirror 6)
-              </span>
-              <span className="cursor-text select-text text-[11px] text-text-muted">
-                {isBusy ? 'Read-only during active run' : 'Ctrl+Enter to recompile'}
-              </span>
-            </div>
-            <div className="min-h-0 flex-1">
-              <LatexEditor
-                value={currentDoc.latexCode}
-                onChange={onChangeLatex}
-                diagnostics={currentDoc.compileResult?.diagnostics ?? []}
-                isDark={isDark}
-                readOnly={isBusy}
-                focusRequest={currentDoc.focusRequest}
-                onCompileShortcut={onCompileShortcut}
-              />
+          <div className="relative min-h-0">
+            <div
+              data-testid="latex-pane"
+              className={`flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel ${
+                sideBySide ? 'xl:absolute xl:inset-0' : ''
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border-subtle px-3 py-2">
+                <span className="cursor-text select-text text-xs font-semibold text-text-primary">
+                  {getSlotDisplayLabel(activeSlot)} LaTeX Source (
+                  {activeSlotLanguage.toUpperCase()} • CodeMirror 6)
+                </span>
+                <span className="cursor-text select-text text-[11px] text-text-muted">
+                  {isBusy ? 'Read-only during active run' : 'Ctrl+Enter to recompile'}
+                </span>
+              </div>
+              <div className="min-h-0 flex-1">
+                <LatexEditor
+                  value={currentDoc.latexCode}
+                  onChange={onChangeLatex}
+                  diagnostics={currentDoc.compileResult?.diagnostics ?? []}
+                  isDark={isDark}
+                  readOnly={isBusy}
+                  focusRequest={currentDoc.focusRequest}
+                  onCompileShortcut={onCompileShortcut}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -265,6 +275,7 @@ export function WorkspaceContent({
             compileSuccess={
               currentDoc.compileResult ? currentDoc.compileResult.success : null
             }
+            pagedBeside={sideBySide}
           />
         )}
       </div>

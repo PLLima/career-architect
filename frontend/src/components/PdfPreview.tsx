@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { countOf } from '../utils/countOf';
+import { PageButtons } from './PaginationControls';
 import {
   buildPopplerPageUrl,
   extractSafePdfLinks,
@@ -22,7 +23,16 @@ interface PdfPreviewProps {
   isSinglePageStrategy: boolean;
   maxPages?: number | null;
   compileSuccess: boolean | null;
+  /**
+   * Beside the code, from the `xl` width where the Studio splits side by side,
+   * one page shows at a time with page buttons below it, so the pane stays as
+   * tall as one page. Narrower, or alone, every page shows one under the other.
+   */
+  pagedBeside?: boolean;
 }
+
+/** Hides a page beside the code; Tailwind finds the class here. */
+const HIDDEN_BESIDE = 'xl:hidden';
 
 const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 2.0;
@@ -76,9 +86,17 @@ export function PdfPreview({
   isSinglePageStrategy,
   maxPages,
   compileSuccess,
+  pagedBeside = false,
 }: PdfPreviewProps) {
   const [zoom, setZoom] = useState(1.0);
   const [renderedPages, setRenderedPages] = useState<number>(0);
+  const [chosenPage, setChosenPage] = useState(1);
+  // A new PDF, such as one compiled again, keeps the open page while it still has it.
+  const openPage = Math.min(chosenPage, Math.max(renderedPages, 1));
+  const openPageRef = useRef(openPage);
+  openPageRef.current = openPage;
+  const pagedRef = useRef(pagedBeside);
+  pagedRef.current = pagedBeside;
   const [loading, setLoading] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
@@ -152,10 +170,15 @@ export function PdfPreview({
 
             const pageWrapper = document.createElement('div');
             pageWrapper.dataset.testid = 'pdf-page-container';
+            pageWrapper.dataset.page = String(pageNum);
             pageWrapper.className =
               'relative mx-auto rounded-md bg-white shadow-lg ring-1 ring-black/10';
             pageWrapper.style.width = `${pageWidth}px`;
             pageWrapper.style.height = `${pageHeight}px`;
+            pageWrapper.classList.toggle(
+              HIDDEN_BESIDE,
+              pagedRef.current && pageNum !== openPageRef.current,
+            );
 
             let renderedViaPoppler = false;
             if (popplerAvailable) {
@@ -289,6 +312,15 @@ export function PdfPreview({
     };
   }, [pdfUrl, zoom, availableWidth]);
 
+  useEffect(() => {
+    for (const page of Array.from(pagesContainerRef.current?.children ?? [])) {
+      const shown = (page as HTMLElement).dataset.page === String(openPage);
+      page.classList.toggle(HIDDEN_BESIDE, pagedBeside && !shown);
+    }
+  }, [openPage, pagedBeside, renderedPages]);
+
+  const showPageButtons = pagedBeside && renderedPages > 1;
+
   const effectivePages = pageCount ?? (renderedPages > 0 ? renderedPages : null);
   const resolvedMaxPages =
     maxPages !== undefined ? maxPages : isSinglePageStrategy ? 1 : null;
@@ -417,9 +449,21 @@ export function PdfPreview({
         <div
           ref={pagesContainerRef}
           data-testid="pdf-pages-container"
-          className={pdfUrl ? 'space-y-4' : 'hidden'}
+          className={pdfUrl ? `space-y-4 ${pagedBeside ? 'xl:space-y-0' : ''}` : 'hidden'}
         />
       </div>
+
+      {showPageButtons && (
+        <nav
+          aria-label="PDF page"
+          className="hidden flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-border-subtle px-3 py-2 xl:flex"
+        >
+          <p className="cursor-text select-text text-xs text-text-muted" aria-live="polite">
+            Page {openPage} of {renderedPages}
+          </p>
+          <PageButtons page={openPage} pageCount={renderedPages} onPageChange={setChosenPage} />
+        </nav>
+      )}
     </div>
   );
 }

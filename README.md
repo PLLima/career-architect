@@ -115,7 +115,7 @@ The Studio is built to **WCAG 2.1 AA** and works without a mouse.
 
 - **Focus:** a "Skip to main content" button, one visible focus ring, and dialogs that keep the keyboard inside and give it back when they close.
 - **Color:** text reaches 4.5:1 and field borders 3:1 in both themes, which follow the system; `prefers-reduced-motion` is respected.
-- **Window size:** every view fits from a small window (480 × 480, or 320 pixels wide when zoomed in) to a very large one. As the window narrows, header labels become icons, the Career Database's sections fold into a menu, and the PDF preview keeps fitting its pane.
+- **Window size:** every view fits from a small window (480 × 480, or 320 pixels wide when zoomed in) to a very large one. As the window narrows, header labels become icons, the Career Database's sections fold into a menu, and the PDF preview keeps fitting its pane. In a wide window, the Studio's split view puts the LaTeX beside the PDF: the PDF shows one page at a time with page buttons below it, and the LaTeX scrolls within that height. Narrower, or in **Editor only** and **Preview only**, the code and every page show whole, one under the other.
 - **Checked in the test suite:** [axe-core](https://github.com/dequelabs/axe-core) runs on every view, Career Database section and entry form, and the contrast of both themes is computed from the stylesheet.
 
 ### Security & Privacy

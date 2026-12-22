@@ -2408,7 +2408,10 @@ describe('App Studio Workspace', () => {
     // Click diagnostic line jump & switch layout to Editor only
     const jumpBtn = await screen.findByRole('button', { name: /L3/i });
     await user.click(jumpBtn);
+    // Beside the PDF, the code scrolls within the PDF's height; alone it shows whole.
+    expect(screen.getByTestId('latex-pane')).toHaveClass('xl:absolute');
     await user.click(screen.getByRole('button', { name: 'Editor only' }));
+    expect(screen.getByTestId('latex-pane')).not.toHaveClass('xl:absolute');
 
     // Edit AI repair instructions -> Fix with AI inherits sticky Free Tier automatically
     const fixInput = screen.getByLabelText('AI repair instructions');

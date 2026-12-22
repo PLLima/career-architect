@@ -5,6 +5,7 @@ import { buildPopplerPageUrl } from '../utils/pdfLinks';
 import { PdfPreview } from './PdfPreview';
 
 const mockRender = vi.fn(() => ({ promise: Promise.resolve() }));
+const pdfPages = vi.hoisted(() => ({ count: 1 }));
 const mockGetAnnotations = vi.fn(async () => [] as unknown[]);
 const textLayer = vi.hoisted(() => ({
   render: vi.fn((container: HTMLElement) => {
@@ -30,7 +31,7 @@ vi.mock('pdfjs-dist', () => ({
   getDocument: vi.fn(() => ({
     destroy: vi.fn(async () => undefined),
     promise: Promise.resolve({
-      numPages: 1,
+      numPages: pdfPages.count,
       getPage: vi.fn(async () => ({
         getViewport: ({ scale = 1 }: { scale?: number } = {}) => ({
           width: 595 * scale,
@@ -52,6 +53,43 @@ describe('PdfPreview', () => {
     mockRender.mockClear();
     mockGetAnnotations.mockReset();
     mockGetAnnotations.mockResolvedValue([]);
+    pdfPages.count = 1;
+  });
+
+  it('shows one page at a time beside the code, with page buttons below it', async () => {
+    pdfPages.count = 3;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => new Response(new Uint8Array([0x25]))),
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      {} as unknown as CanvasRenderingContext2D,
+    );
+    const props = {
+      pdfUrl: 'http://127.0.0.1:8000/files/cv',
+      pageCount: 3,
+      pageOverflow: false,
+      isSinglePageStrategy: false,
+      compileSuccess: true,
+    };
+    const hiddenBeside = () =>
+      screen.getAllByTestId('pdf-page-container').map((page) => page.classList.contains('xl:hidden'));
+    const { rerender } = render(<PdfPreview {...props} pagedBeside />);
+    await waitFor(() => expect(screen.getAllByTestId('pdf-page-container')).toHaveLength(3));
+    expect(hiddenBeside()).toEqual([false, true, true]);
+    const pages = screen.getByRole('navigation', { name: 'PDF page' });
+    expect(pages).toHaveTextContent('Page 1 of 3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(hiddenBeside()).toEqual([true, false, true]);
+    fireEvent.click(screen.getByRole('button', { name: 'Page 3' }));
+    expect(hiddenBeside()).toEqual([true, true, false]);
+    expect(screen.getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page');
+
+    // Alone, or above the code, every page shows.
+    rerender(<PdfPreview {...props} />);
+    expect(hiddenBeside()).toEqual([false, false, false]);
+    expect(screen.queryByRole('navigation', { name: 'PDF page' })).not.toBeInTheDocument();
   });
 
   it('derives Poppler page PNG URLs only for artifact /pdf endpoints', () => {

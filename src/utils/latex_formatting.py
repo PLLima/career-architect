@@ -257,7 +257,10 @@ def format_year_month(raw_value: Any, language: str) -> str:
         return year
     month_idx = int(month_str)
     if 1 <= month_idx <= 12:
-        return f"{get_locale_bundle(language).months[month_idx - 1]} {year}"
+        month = get_locale_bundle(language).months[month_idx - 1]
+        # Portuguese joins the month to its year: "Dez de 2026".
+        joint = " de " if normalize_language_code(language) == "pt-br" else " "
+        return f"{month}{joint}{year}"
     return year
 
 

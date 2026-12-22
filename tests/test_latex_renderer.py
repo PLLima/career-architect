@@ -55,7 +55,8 @@ class TestLatexRendererHelpers(unittest.TestCase):
     def test_date_formatters_handle_locales_and_edge_cases(self) -> None:
         """Verify localized month names, ongoing coursework dates, and multi-date achievements."""
         self.assertEqual(format_year_month("2026-02", "fr"), "Févr. 2026")
-        self.assertEqual(format_year_month("2026-02", "pt-br"), "Fev 2026")
+        # Portuguese joins the month to its year, as every Portuguese document does.
+        self.assertEqual(format_year_month("2026-02", "pt-br"), "Fev de 2026")
         self.assertEqual(format_year_month("2026", "en"), "2026")
         self.assertEqual(format_year_month("", "en"), "")
         self.assertEqual(format_year_month("Spring 2026", "en"), "Spring 2026")
@@ -84,7 +85,7 @@ class TestLatexRendererHelpers(unittest.TestCase):
                 {"timeline": {"endDate": "2023-05"}, "metadata": {"ongoing": False}},
                 "pt-br",
             ),
-            "Concluído: Mai 2023",
+            "Concluído: Mai de 2023",
         )
 
         self.assertEqual(
@@ -93,6 +94,10 @@ class TestLatexRendererHelpers(unittest.TestCase):
         )
         self.assertEqual(format_achievement_dates("2025 & 2026", "en"), r"2025 \& 2026")
         self.assertEqual(format_achievement_dates(["2026-06"], "fr"), "Juin 2026")
+        self.assertEqual(
+            format_entry_timeline({"startDate": "2024-01", "endDate": "2025-03"}, "pt-br"),
+            "Jan de 2024 -- Mar de 2025",
+        )
         self.assertEqual(format_achievement_dates([], "en"), "")
 
     def test_sort_entries_antichronological_places_ongoing_first(self) -> None:

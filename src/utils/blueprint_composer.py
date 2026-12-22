@@ -56,7 +56,6 @@ _LATEX_ESCAPE_RE = re.compile(r"\\([&%#_$])")
 # The title in any of the languages, accents aside ("Core Competencies" is one of its lines).
 _SKILLS_TITLE_RE = re.compile(r"skills|competences\b.*\bl[ai]ng|competencias\b.*\bidiom")
 _ACHIEVEMENTS_TITLE_RE = re.compile(r"achievements|awards|distinctions|conquistas|premios")
-_PORTUGUESE_DATE_RE = re.compile(r"\b([A-Z][a-z]{2}) (\d{4})\b")
 
 
 def _plain(latex_text: str) -> str:
@@ -67,11 +66,6 @@ def _plain(latex_text: str) -> str:
 def _label(text: str, language: str) -> str:
     """A bold label with its colon, which French sets apart with a non-breaking space."""
     return f"**{_plain(text + get_locale_bundle(language).colon)}**"
-
-
-def _localized_date(text: str, language: str) -> str:
-    plain = _plain(text)
-    return _PORTUGUESE_DATE_RE.sub(r"\1 de \2", plain) if language == "pt-br" else plain
 
 
 def _education_date(entry: dict[str, Any], language: str) -> str:
@@ -122,7 +116,7 @@ def _entry_block(
         (
             extract_localized_str(entry.get(role_key), language),
             extract_localized_str(entry.get(place_key), language),
-            _localized_date(date, language),
+            _plain(date),
         ),
         strict=True,
     )
@@ -152,7 +146,7 @@ def _achievement_text(entry: dict[str, Any], language: str) -> str:
         _titled(event, entry.get("link")),
         f"*{award}*" if award else "",
         issuer if nfkd_key(issuer) not in nfkd_key(event) else "",
-        _localized_date(format_achievement_dates(entry.get("dateIssued"), language), language),
+        _plain(format_achievement_dates(entry.get("dateIssued"), language)),
     ]
     return " | ".join(part for part in parts if part)
 

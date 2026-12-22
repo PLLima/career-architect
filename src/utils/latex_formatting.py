@@ -38,7 +38,12 @@ _SKILL_SUBCATEGORY_ORDER: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class LocaleBundle:
-    """Localized section titles, date labels, skill headings, and footer copy."""
+    """
+    Localized section titles, date labels, skill headings, and footer copy.
+
+    The one table of section titles and skill labels: the Master CV, the
+    blueprints and the prompts of every other document read them from here.
+    """
 
     months: tuple[str, ...]
     date_labels: dict[str, str]
@@ -95,22 +100,23 @@ _LOCALE_BUNDLES: dict[str, LocaleBundle] = {
             "coursework": "Fin de cours~:",
             "completed": "Diplôme obtenu~:",
         },
+        # French titles take a capital on their first word only, and "et", not "&".
         sections={
-            "summary": "Profil Professionnel",
+            "summary": "Profil professionnel",
             "education": "Formation",
-            "skills": r"Compétences Techniques \& Linguistiques",
-            "projects": "Projets Techniques",
-            "experience": "Expériences Professionnelles",
-            "volunteering": r"Engagement Associatif \& Bénévolat",
+            "skills": "Compétences techniques et linguistiques",
+            "projects": "Projets techniques",
+            "experience": "Expérience professionnelle",
+            "volunteering": "Engagement associatif et bénévolat",
             "achievements": "Distinctions",
-            "interests": "Centres d'Intérêt",
+            "interests": "Centres d'intérêt",
             "spoken_languages": "Langues",
         },
         skill_labels={
             "Languages": "Langages de programmation",
-            "Frameworks & Libraries": r"Frameworks \& Bibliothèques",
-            "Tools & Environments": r"Outils \& Environnements",
-            "Core Competencies": "Compétences Clés",
+            "Frameworks & Libraries": "Frameworks et bibliothèques",
+            "Tools & Environments": "Outils et environnements",
+            "Core Competencies": "Compétences clés",
             "Soft Skills": "Savoir-être",
         },
         footnote=(
@@ -133,24 +139,24 @@ _LOCALE_BUNDLES: dict[str, LocaleBundle] = {
         sections={
             "summary": "Resumo Profissional",
             "education": "Formação Acadêmica",
-            "skills": r"Habilidades Técnicas \& Idiomas",
+            "skills": "Competências Técnicas e Idiomas",
             "projects": "Projetos Técnicos",
             "experience": "Experiência Profissional",
-            "volunteering": r"Voluntariado \& Liderança",
+            "volunteering": "Voluntariado e Liderança",
             "achievements": "Conquistas",
             "interests": "Interesses",
             "spoken_languages": "Idiomas",
         },
         skill_labels={
             "Languages": "Linguagens",
-            "Frameworks & Libraries": r"Frameworks \& Bibliotecas",
-            "Tools & Environments": r"Ferramentas \& Ambientes",
+            "Frameworks & Libraries": "Frameworks e Bibliotecas",
+            "Tools & Environments": "Ferramentas e Ambientes",
             "Core Competencies": "Competências Técnicas",
             "Soft Skills": "Competências Comportamentais",
         },
         footnote=(
-            "* Projetos adicionais e códigos-fonte disponíveis no meu ",
-            "perfil do GitHub",
+            "* Projetos adicionais e códigos-fonte completos estão disponíveis no meu ",
+            "perfil no GitHub",
         ),
         colon=":",
     ),

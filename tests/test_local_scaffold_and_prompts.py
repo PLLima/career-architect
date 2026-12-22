@@ -9,12 +9,15 @@ from datetime import date
 
 from src.prompts.coder_prompts import get_coder_prompt
 from src.prompts.local_prompts import (
+    get_blueprint_translation_prompt,
     get_local_coder_prompt,
     get_local_coder_retry_prompt,
     get_local_reasoner_prompt,
+    get_section_titles,
 )
 from src.prompts.reasoner_prompts import get_reasoner_prompt
 from src.utils.data_sanitizer import compact_professional_data_for_llm
+from src.utils.latex_formatting import get_locale_bundle
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,
     build_local_latex_scaffold,
@@ -110,6 +113,29 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
         )
         self.assertIn("Current Compiled Page Count: 2", retry_prompt)
         self.assertIn("Undefined control sequence", retry_prompt)
+
+    def test_every_document_names_its_sections_from_one_table(self) -> None:
+        """The prompts, the blueprints and the Master CV say each title the same way."""
+        for language in ("en", "fr", "pt-br"):
+            sections = get_locale_bundle(language).sections
+            titles = get_section_titles(language)
+            for key, title in titles.items():
+                shared = sections["experience" if key == "experiences" else key]
+                self.assertEqual(title, shared.replace(r"\&", "&"), (language, key))
+        french = get_section_titles("fr")
+        self.assertEqual(french["experiences"], "Expérience professionnelle")
+        self.assertEqual(french["volunteering"], "Engagement associatif et bénévolat")
+        self.assertEqual(get_section_titles("pt-br")["volunteering"], "Voluntariado e Liderança")
+
+    def test_models_keep_skill_names_as_the_database_writes_them(self) -> None:
+        """No language asks the model to recase a skill."""
+        for language in ("en", "fr", "pt-br"):
+            prompt = get_blueprint_translation_prompt(
+                "## Skills", {}, "", source_language="en", target_language=language
+            )
+            self.assertIn("skill names exactly as the blueprint writes them", prompt)
+            self.assertNotIn("Title Case skills", prompt)
+            self.assertNotIn("lowercase", prompt)
 
     def test_scaffold_enforces_gold_standard_variants_and_privacy(self) -> None:
         """Verify crimson identity, black name, privacy phone omission, and cover-letter header."""

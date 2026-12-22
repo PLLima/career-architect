@@ -16,6 +16,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+from src.utils.latex_formatting import get_locale_bundle
 from src.utils.skill_sorter import format_target_language, normalize_language_code
 
 
@@ -39,46 +40,51 @@ class _LocaleProfile:
     github_footnote: str
 
 
+# The GitHub profile the footnote under Projects links to.
+_GITHUB_PROFILE_URL = "https://github.com/PLLima/"
+
+
+def _profile(language: str, **own: str) -> _LocaleProfile:
+    """
+    A language's prompt wording: titles, months and the footnote come from the
+    one table the Master CV uses, so every document says them the same way.
+    """
+    bundle = get_locale_bundle(language)
+    prefix, link = bundle.footnote
+    return _LocaleProfile(
+        summary_title=bundle.sections["summary"],
+        education_title=bundle.sections["education"],
+        skills_title=bundle.sections["skills"],
+        soft_skills_label=bundle.skill_labels["Soft Skills"],
+        projects_title=bundle.sections["projects"],
+        experience_title=bundle.sections["experience"],
+        volunteering_title=bundle.sections["volunteering"],
+        achievements_title=bundle.sections["achievements"],
+        interests_title=bundle.sections["interests"],
+        month_abbrs=", ".join(bundle.months),
+        github_footnote=rf"{prefix}\href{{{_GITHUB_PROFILE_URL}}}{{{link}}}.",
+        **own,
+    )
+
+
 _LOCALE_PROFILES: dict[str, _LocaleProfile] = {
-    "en": _LocaleProfile(
-        summary_title="Professional Summary",
-        education_title="Education",
-        skills_title=r"Technical \& Language Skills",
+    "en": _profile(
+        "en",
         master_skills_title=r"Skills \& Languages",
-        soft_skills_label="Soft Skills",
-        projects_title="Technical Projects",
         master_projects_title="Projects",
-        experience_title="Experience",
-        volunteering_title="Volunteering",
-        achievements_title="Achievements",
-        interests_title="Interests",
-        month_abbrs="Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec",
         edu_expected="Expected: <Mon> <Year> (e.g., Expected: Jun 2027)",
         edu_completed="Completed: <Mon> <Year>",
         style_directive=(
             "Write strictly in idiomatic English. Use strong action verbs, US "
             "number formatting (e.g., 4,000+, 50%, 0.18266 — NEVER append .00 to "
-            "whole integers), Title Case skills, and zero AI filler "
+            "whole integers), skill names exactly as the blueprint writes them, and zero AI filler "
             "(NEVER use 'seamlessly', 'successfully', 'robust', 'cutting-edge', 'leveraging')."
         ),
-        github_footnote=(
-            r"* Additional projects and full source code are available on my "
-            r"\href{https://github.com/PLLima/}{GitHub profile}."
-        ),
     ),
-    "fr": _LocaleProfile(
-        summary_title="Profil professionnel",
-        education_title="Formation",
-        skills_title="Compétences techniques et linguistiques",
+    "fr": _profile(
+        "fr",
         master_skills_title="Compétences et langues",
-        soft_skills_label="Compétences transversales",
-        projects_title="Projets techniques",
         master_projects_title="Projets",
-        experience_title="Expérience professionnelle",
-        volunteering_title="Engagement associatif",
-        achievements_title="Distinctions",
-        interests_title="Centres d'intérêt",
-        month_abbrs="Janv., Févr., Mars, Avr., Mai, Juin, Juil., Août, Sept., Oct., Nov., Déc.",
         edu_expected="Diplôme attendu : <Mois> <Année> (ex. Diplôme attendu : Juin 2027)",
         edu_completed="Diplôme obtenu : <Mois> <Année>",
         style_directive=(
@@ -87,37 +93,22 @@ _LOCALE_PROFILES: dict[str, _LocaleProfile] = {
             "enforce elision (d'apprentissage), use French number formatting "
             "(e.g., 4~000+, 50~%, 0,18266 — NEVER append ,00 to whole integers), "
             "put a non-breaking space (~: / ~;) before ':' and ';', use French guillemets "
-            "(« ... »), lowercase non-proper skills in lists, and use zero AI filler."
-        ),
-        github_footnote=(
-            r"* Projets complémentaires et codes sources disponibles sur mon "
-            r"\href{https://github.com/PLLima/}{profil GitHub}."
+            "(« ... »), keep skill names exactly as the blueprint writes them, and use zero AI "
+            "filler."
         ),
     ),
-    "pt-br": _LocaleProfile(
-        summary_title="Resumo Profissional",
-        education_title="Formação Acadêmica",
-        skills_title="Competências Técnicas e Idiomas",
+    "pt-br": _profile(
+        "pt-br",
         master_skills_title="Competências e Idiomas",
-        soft_skills_label="Competências Comportamentais",
-        projects_title="Projetos Técnicos",
         master_projects_title="Projetos",
-        experience_title="Experiência Profissional",
-        volunteering_title="Voluntariado",
-        achievements_title="Conquistas",
-        interests_title="Interesses",
-        month_abbrs="Jan, Fev, Mar, Abr, Mai, Jun, Jul, Ago, Set, Out, Nov, Dez",
         edu_expected="Previsão: <Mês> de <Ano> (ex.: Previsão: Jun de 2027)",
         edu_completed="Concluído: <Mês> de <Ano>",
         style_directive=(
             "Write strictly in native Brazilian Portuguese. Start bullets with "
             "1st-person past active verbs (Projetei, Desenvolvi, Implementei), "
             "use Brazilian number formatting (e.g., 4.000+, 50%, 0,18266 — NEVER append "
-            ",00 to whole integers), Title Case skills, and zero AI filler."
-        ),
-        github_footnote=(
-            r"* Projetos adicionais e códigos-fonte completos estão disponíveis no meu "
-            r"\href{https://github.com/PLLima/}{perfil no GitHub}."
+            ",00 to whole integers), skill names exactly as the blueprint writes them, and zero "
+            "AI filler."
         ),
     ),
 }

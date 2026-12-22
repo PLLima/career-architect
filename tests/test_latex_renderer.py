@@ -121,8 +121,8 @@ class TestDeterministicLatexCompilation(unittest.TestCase):
             compiler = PDFCompiler(output_dir=tmp_dir)
             for lang, expected_section, expected_soft in (
                 ("en", r"\section{Volunteering \& Leadership}", "Soft Skills"),
-                ("fr", r"\section{Engagement Associatif \& Bénévolat}", "Savoir-être"),
-                ("pt-br", r"\section{Voluntariado \& Liderança}", "Competências Comportamentais"),
+                ("fr", r"\section{Engagement associatif et bénévolat}", "Savoir-être"),
+                ("pt-br", r"\section{Voluntariado e Liderança}", "Competências Comportamentais"),
             ):
                 sanitized = sanitize_professional_data(
                     profile, "master_cv", target_language=lang
@@ -230,7 +230,7 @@ class TestDeterministicLatexCompilation(unittest.TestCase):
         )
         self.assertIn("RECHERCHE~: STAGE QUANTITATIF", targeted_latex)
         self.assertIn("Modèle \\textbf{XGBoost} calibré", targeted_latex)
-        self.assertIn(r"\section{Centres d'Intérêt}", targeted_latex)
+        self.assertIn(r"\section{Centres d'intérêt}", targeted_latex)
         self.assertIn("profil GitHub", targeted_latex)
 
         if shutil.which("pdflatex") is not None:

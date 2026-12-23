@@ -37,6 +37,10 @@ ResolvedStrategy = Literal[
 ]
 
 
+# Resumes for no particular job: nothing is researched, and one run can write several languages.
+BASELINE_STRATEGIES = frozenset({"generalist_online_resume", "master_cv"})
+
+
 def resolve_application_tier(
     requested_strategy: str, role: str = ""
 ) -> ResolvedStrategy:

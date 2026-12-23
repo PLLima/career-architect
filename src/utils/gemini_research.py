@@ -14,6 +14,7 @@ from typing import Any
 from src.agents.base import GeminiAgent
 from src.config import Config
 from src.utils.company_research import (
+    BASELINE_STRATEGIES,
     CompanyProfile,
     CompanyResearchClient,
     CompanyType,
@@ -206,7 +207,7 @@ class GeminiCompanyResearcher:
 
         if any(
             (
-                resolved_strategy in {"master_cv", "generalist_online_resume"},
+                resolved_strategy in BASELINE_STRATEGIES,
                 cleaned_company.lower() in _PLACEHOLDER_COMPANIES,
                 not Config.GEMINI_USE_GOOGLE_SEARCH,
             )

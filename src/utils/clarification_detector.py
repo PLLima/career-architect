@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from src.utils.company_research import resolve_application_tier
+from src.utils.company_research import BASELINE_STRATEGIES, resolve_application_tier
 
 _PLACEHOLDER_VALUES: frozenset[str] = frozenset(
     {"", "none", "unknown", "unknown-company", "unknown-country", "n/a", "na"}
@@ -323,7 +323,7 @@ def detect_clarification_questions(
     clean_jd = job_description.strip()
 
     resolved_tier = resolve_application_tier(strategy, clean_role)
-    if resolved_tier in {"master_cv", "generalist_online_resume"}:
+    if resolved_tier in BASELINE_STRATEGIES:
         return []
     if "[candidate clarifications]" in clean_jd.lower():
         return []

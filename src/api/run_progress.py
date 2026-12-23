@@ -14,6 +14,7 @@ from typing import NamedTuple
 from src.api.schemas import CompileResponse, DocumentType
 from src.api.sse import format_sse_event
 from src.config import LLMProviderName
+from src.utils.company_research import BASELINE_STRATEGIES
 from src.utils.count_of import count_of
 
 _LANGUAGE_NAMES = {"en": "English", "fr": "French", "pt-br": "Portuguese"}
@@ -49,7 +50,7 @@ class StepText(NamedTuple):
 
 def researching(company: str, strategy: str, *, reads_links: bool = False) -> StepText:
     """The first step: who the documents are for."""
-    if strategy in {"generalist_online_resume", "master_cv"}:
+    if strategy in BASELINE_STRATEGIES:
         return StepText(
             "strategy",
             "Choosing the layout...",

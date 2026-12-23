@@ -83,6 +83,7 @@ from src.config import Config, LLMProviderName
 from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient
 from src.utils.company_research import (
+    BASELINE_STRATEGIES,
     CompanyResearchClient,
     StrategyResolution,
     format_strategy_context_block,
@@ -109,7 +110,7 @@ def _documents_of_run(req: GenerateRequest) -> list[RunDocument]:
     strategy = resolve_application_tier(req.strategy, req.role or "")
     languages = (
         resolve_target_languages(req, "en")
-        if strategy in {"generalist_online_resume", "master_cv"}
+        if strategy in BASELINE_STRATEGIES
         else ["en"]
     )
     documents: list[DocumentType] = (
@@ -898,7 +899,7 @@ class DocumentStudioService:
             progress = StreamProgress(steps)
             is_multi_lang_baseline = all(
                 (
-                    resolution.strategy in {"generalist_online_resume", "master_cv"},
+                    resolution.strategy in BASELINE_STRATEGIES,
                     len(target_languages) > 1,
                 )
             )

@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from src.utils.company_research import (
+    BASELINE_STRATEGIES,
     CulturalStandard,
     ResolvedLanguage,
     StrategyResolution,
@@ -263,7 +264,7 @@ def calibrate_resolution_with_corpus(
     while weak web signals OR strong same-company resume consensus (>= 2 docs,
     >= 75% agreement outside strict Anglo-Saxon markets) calibrate CV standard.
     """
-    if resolution.strategy in {"master_cv", "generalist_online_resume"}:
+    if resolution.strategy in BASELINE_STRATEGIES:
         return resolution
 
     all_docs: list[_TaggedDoc] = [

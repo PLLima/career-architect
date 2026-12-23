@@ -5,10 +5,9 @@ FastAPI application factory exposing the Document Studio REST and SSE endpoints.
 import logging
 import os
 
-import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from src.api.deterministic_pipeline import register_deterministic_latex_routes
 from src.api.github_routes import register_github_routes
@@ -20,6 +19,7 @@ from src.api.local_downloads import local_save_errors
 from src.api.media_routes import register_media_manager_routes
 from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.profile_routes import register_profile_routes
+from src.api.safe_to_stop import SafeToStopMiddleware
 from src.api.schemas import (
     BlueprintResponse,
     ClarificationCheckRequest,
@@ -48,6 +48,7 @@ from src.api.service import (
     DocumentStudioService,
     ProfessionalNotFoundError,
 )
+from src.api.sse import EventStreamResponse
 from src.utils.clarification_detector import detect_clarification_questions
 from src.utils.github_profile import GitHubProfileClient
 from src.utils.networking_context import extract_text_from_uploaded_file
@@ -165,6 +166,7 @@ def create_app(
         ),
     )
 
+    api.add_middleware(SafeToStopMiddleware)
     api.add_middleware(
         CORSMiddleware,
         allow_origins=LOCAL_ALLOWED_ORIGINS,
@@ -254,26 +256,12 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @api.post("/api/pipeline/latex/stream")
-    def stream_latex(req: GenerateLatexRequest) -> StreamingResponse:
-        return StreamingResponse(
-            studio.stream_stage2_latex(req),
-            media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-cache",
-                "X-Accel-Buffering": "no",
-            },
-        )
+    def stream_latex(req: GenerateLatexRequest) -> EventStreamResponse:
+        return EventStreamResponse(studio.stream_stage2_latex(req))
 
     @api.post("/api/pipeline/stream")
-    def stream_pipeline(req: GenerateRequest) -> StreamingResponse:
-        return StreamingResponse(
-            studio.stream_full_pipeline(req),
-            media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-cache",
-                "X-Accel-Buffering": "no",
-            },
-        )
+    def stream_pipeline(req: GenerateRequest) -> EventStreamResponse:
+        return EventStreamResponse(studio.stream_full_pipeline(req))
 
     @api.post("/api/latex/compile", response_model=CompileResponse)
     def compile_latex(req: CompileLatexRequest) -> CompileResponse:
@@ -300,7 +288,3 @@ def create_app(
 
 
 app = create_app()
-
-
-if __name__ == "__main__":
-    uvicorn.run("src.api.app:app", host="127.0.0.1", port=8000, reload=False)

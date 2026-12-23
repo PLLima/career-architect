@@ -14,6 +14,7 @@ from google import genai
 from google.genai import types as genai_types
 
 from src.config import Config
+from src.utils.running_work import raise_if_stopped
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +110,7 @@ class OllamaAgent(BaseAgent):
     def _invoke_generate(
         self, kwargs: dict[str, Any], model_name: str
     ) -> Any:
+        raise_if_stopped()
         try:
             return self.client.generate(**kwargs)
         except Exception as exc:
@@ -231,7 +233,10 @@ class GeminiAgent(BaseAgent):
                 "Cloud Mode is not set up: the Gemini API key is missing. Follow the "
                 "setup steps in the README, or switch to Local Mode."
             )
-        self.client = genai.Client(api_key=resolved_key)
+        self.client = genai.Client(
+            api_key=resolved_key,
+            http_options=genai_types.HttpOptions(timeout=Config.GEMINI_TIMEOUT_MS),
+        )
 
     @staticmethod
     def _build_thinking_config(
@@ -301,6 +306,7 @@ class GeminiAgent(BaseAgent):
     ) -> str:
         """Generate a text response from the Gemini API."""
         _ = keep_alive  # Cloud models are stateless; parameter kept for BaseAgent parity.
+        raise_if_stopped()
         try:
             thinking_cfg = self._build_thinking_config(
                 think, model_name, thinking_level=thinking_level
@@ -331,6 +337,7 @@ class GeminiAgent(BaseAgent):
         """
         Generate a response grounded with Google Search and return `(text, urls)`.
         """
+        raise_if_stopped()
         try:
             thinking_cfg = self._build_thinking_config(think, model_name)
             config = genai_types.GenerateContentConfig(

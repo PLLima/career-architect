@@ -136,7 +136,9 @@ The Studio is built to **WCAG 2.1 AA** and works without a mouse.
 - **Database changes are whole or absent:** a change to the career profile is one write, whatever it touches: an entry goes in with its new skills and with the projects hidden to make room on the website, and a deleted skill leaves with every reference to it. A change made elsewhere at the same moment is never undone (`_change_sections` in `db/professional_crud.py`).
 - **Replacements come first:** a new Master CV or Generalist Resume is stored before the record and the PDF it replaces are removed. Interrupted in between, an extra copy stays until the next save of that resume, never a gap.
 - **No half files:** documents, copies saved to your folders, the photo and signature, and cached previews are written under a temporary name, confirmed on the disk, and only then take their name (`utils/safe_files.py`). A new photo or signature reaches Cloudinary before it replaces the one on this computer.
-- **Nothing runs on its own:** TeX and Poppler have a time limit and end with the service that started them (`utils/external_tools.py`).
+- **A save is always finished:** when the app closes, the service takes no new work, finishes what is being saved (for up to 70 seconds) and ends everything else at once. Every endpoint that changes something counts as a save unless `api/safe_to_stop.py` lists it as work that can end anywhere, and a test names the kind of each one.
+- **Nothing runs on its own:** the service also stops when the app is killed or crashes, because the system then closes the input that the app holds open (`desktop_backend.py`, `backend.rs`). TeX and Poppler have a time limit and end with the service (`utils/external_tools.py`). A service that stopped while the app is open is started again on the next check.
+- **Stop means stop:** a run ends before its next question to a model once you press **Stop** or close the page, so it costs nothing more than the answer being written (`utils/running_work.py`). A cloud answer that never comes is given up after ten minutes.
 - **Confirmed means kept:** MongoDB confirms a write once it would survive a power cut, and an operation gives up after a minute instead of waiting forever for a lost network.
 
 ---
@@ -225,7 +227,7 @@ npm --prefix frontend run tauri:build
 
 ```bash
 # Standalone FastAPI server (Swagger UI at http://127.0.0.1:8000/docs)
-.venv/bin/uvicorn src.api.app:app --host 127.0.0.1 --port 8000 --reload
+.venv/bin/python -m src.desktop_backend --reload
 
 # Standalone React UI (http://127.0.0.1:5173)
 npm --prefix frontend run dev

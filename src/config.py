@@ -103,6 +103,8 @@ class Config:
     # Local Ollama Configurations (RAM-safe defaults for 14-16 GiB CPU hosts with q8_0 KV cache)
     OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
     OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "600.0"))  # 10 minutes default
+    # The longest answers take a few minutes; without a limit a lost connection waits forever.
+    GEMINI_TIMEOUT_MS = 600_000
     OLLAMA_NUM_CTX = int(
         os.getenv("OLLAMA_NUM_CTX", "8192")
     )  # Full headroom for compact local prompts + LaTeX body (<1 GiB KV cache w/ q8_0)

@@ -62,23 +62,12 @@ pub fn resolve_python_executable(project_root: &Path) -> PathBuf {
     }
 }
 
-/// Build arguments to run the FastAPI backend bound strictly to localhost.
-/// Enables `--reload --reload-dir src` in development builds so Python edits
-/// take effect immediately alongside Vite HMR.
-pub fn build_uvicorn_args(host: &str, port: u16, reload: bool) -> Vec<String> {
-    let mut args = vec![
-        "-m".to_string(),
-        "uvicorn".to_string(),
-        "src.api.app:app".to_string(),
-        "--host".to_string(),
-        host.to_string(),
-        "--port".to_string(),
-        port.to_string(),
-    ];
+/// Arguments that run the backend of a checkout: the same program the installers
+/// bundle, restarted in development builds when a Python file changes.
+pub fn source_backend_args(reload: bool) -> Vec<&'static str> {
+    let mut args = vec!["-m", "src.desktop_backend"];
     if reload {
-        args.push("--reload".to_string());
-        args.push("--reload-dir".to_string());
-        args.push("src".to_string());
+        args.push("--reload");
     }
     args
 }
@@ -93,6 +82,12 @@ pub fn is_backend_reachable(addr: SocketAddr) -> bool {
 pub const BUNDLED_BACKEND_NAME: &str = "career-architect-backend";
 /// Tells the backend which settings file to read (`src/config.py`).
 pub const SETTINGS_FILE_ENV: &str = "CAREER_ARCHITECT_SETTINGS_FILE";
+/// Tells the backend to stop once its standard input ends (`src/desktop_backend.py`).
+/// The system closes our end of it even when the app is killed.
+pub const STOP_WITH_APP_ENV: &str = "CAREER_ARCHITECT_STOP_WITH_APP";
+/// How long the backend may take to finish what it is saving: a little longer than
+/// `SAVE_LIMIT_SECONDS` in `src/desktop_backend.py`. Without a save it leaves at once.
+const LEAVE_LIMIT: Duration = Duration::from_secs(75);
 /// The settings file in the user's settings folder.
 pub const SETTINGS_FILE_NAME: &str = ".env";
 /// The commented template a new settings file starts from.
@@ -182,6 +177,21 @@ pub fn choose_launch(
 pub fn ensure_settings_file(settings_dir: &Path) -> std::io::Result<PathBuf> {
     fs::create_dir_all(settings_dir)?;
     let file = settings_dir.join(SETTINGS_FILE_NAME);
+    if fs::symlink_metadata(&file).is_ok() {
+        return Ok(file);
+    }
+    // Written whole under another name first: an interruption never leaves half a
+    // file, which later starts would keep.
+    let draft = settings_dir.join(format!("{SETTINGS_FILE_NAME}.{}.part", std::process::id()));
+    let _ = fs::remove_file(&draft);
+    let written = write_private_file(&draft, SETTINGS_TEMPLATE.as_bytes())
+        .and_then(|()| give_free_name(&draft, &file));
+    let _ = fs::remove_file(&draft);
+    written.map(|()| file)
+}
+
+/// Write a new file that only the user can read, and confirm it on the disk.
+fn write_private_file(path: &Path, content: &[u8]) -> std::io::Result<()> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -189,12 +199,19 @@ pub fn ensure_settings_file(settings_dir: &Path) -> std::io::Result<PathBuf> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    match options.open(&file) {
-        Ok(mut handle) => handle.write_all(SETTINGS_TEMPLATE.as_bytes())?,
-        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
-        Err(err) => return Err(err),
+    let mut handle = options.open(path)?;
+    handle.write_all(content)?;
+    handle.sync_all()
+}
+
+/// Give a complete file its name, unless something already has it.
+fn give_free_name(draft: &Path, file: &Path) -> std::io::Result<()> {
+    match fs::hard_link(draft, file) {
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        // Some drives have no hard links.
+        Err(_) if fs::symlink_metadata(file).is_err() => fs::rename(draft, file),
+        other => other,
     }
-    Ok(file)
 }
 
 /// The settings file of an installed copy, written from the template if it is
@@ -239,11 +256,7 @@ fn backend_command(
             let python_bin = resolve_python_executable(project_root);
             let mut command = Command::new(python_bin);
             command
-                .args(build_uvicorn_args(
-                    BACKEND_HOST,
-                    BACKEND_PORT,
-                    cfg!(debug_assertions),
-                ))
+                .args(source_backend_args(cfg!(debug_assertions)))
                 .current_dir(project_root);
             Ok((command, project_root.clone()))
         }
@@ -301,10 +314,8 @@ impl BackendProcess {
         resource_dir: Option<&Path>,
     ) -> Result<bool, StartError> {
         let result = self.start(folders, resource_dir);
-        if let Err(err) = &result {
-            if let Ok(mut problem) = self.problem.lock() {
-                *problem = Some(err.message);
-            }
+        if let Ok(mut problem) = self.problem.lock() {
+            *problem = result.as_ref().err().map(|err| err.message);
         }
         result
     }
@@ -326,7 +337,7 @@ impl BackendProcess {
             cfg!(debug_assertions),
         );
         prepare_installed_settings(launch.as_ref(), folders);
-        if is_backend_reachable(addr) {
+        if self.is_running() || is_backend_reachable(addr) {
             return Ok(false);
         }
 
@@ -336,13 +347,14 @@ impl BackendProcess {
 
         let (mut command, settings_dir) = backend_command(&launch, folders)?;
         command
-            .stdin(Stdio::null())
+            .env(STOP_WITH_APP_ENV, "1")
+            .stdin(Stdio::piped())
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit());
 
         #[cfg(unix)]
         {
-            // Place uvicorn --reload and its spawned worker fork into a dedicated
+            // Place the --reload watcher and its worker fork into a dedicated
             // process group so stop() terminates the entire tree without leaving
             // stale orphaned workers holding port 8000.
             command.process_group(0);
@@ -372,6 +384,21 @@ impl BackendProcess {
         Ok(true)
     }
 
+    /// Whether the backend this app started still runs, answering already or not.
+    /// One that has stopped is forgotten, so it is no longer reported as a problem.
+    fn is_running(&self) -> bool {
+        let Ok(mut guard) = self.child.lock() else {
+            return false;
+        };
+        let runs = guard
+            .as_mut()
+            .is_some_and(|child| matches!(child.try_wait(), Ok(None)));
+        if !runs {
+            *guard = None;
+        }
+        runs
+    }
+
     /// Why the background service is not running, in words for people: a
     /// failed start, or a process that has since stopped.
     pub fn problem(&self) -> Option<&'static str> {
@@ -391,17 +418,29 @@ impl BackendProcess {
             .and_then(|guard| guard.clone())
     }
 
-    /// Terminate and reap the managed backend process tree if this app started it.
+    /// Stop the backend if this app started it: let it finish what it is saving, then
+    /// end whatever is left of it.
     pub fn stop(&self) {
-        if let Ok(mut guard) = self.child.lock() {
-            if let Some(mut child) = guard.take() {
-                terminate_process_tree(&mut child);
-            }
+        let child = self.child.lock().ok().and_then(|mut guard| guard.take());
+        if let Some(mut child) = child {
+            wait_until_it_leaves(&mut child, LEAVE_LIMIT);
+            terminate_process_tree(&mut child);
         }
     }
 }
 
-/// Terminate both the root process and any worker children (such as uvicorn --reload forks).
+/// Close the backend's standard input, which asks it to leave, and wait until it has.
+fn wait_until_it_leaves(child: &mut Child, limit: Duration) {
+    if child.stdin.take().is_none() {
+        return;
+    }
+    let deadline = Instant::now() + limit;
+    while Instant::now() < deadline && matches!(child.try_wait(), Ok(None)) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Terminate both the root process and any worker children (such as --reload forks).
 fn terminate_process_tree(child: &mut Child) {
     #[cfg(unix)]
     {
@@ -512,33 +551,11 @@ mod tests {
     }
 
     #[test]
-    fn builds_localhost_uvicorn_args() {
+    fn a_checkout_runs_the_same_program_as_the_installers() {
+        assert_eq!(source_backend_args(false), ["-m", "src.desktop_backend"]);
         assert_eq!(
-            build_uvicorn_args("127.0.0.1", 8000, false),
-            vec![
-                "-m",
-                "uvicorn",
-                "src.api.app:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                "8000",
-            ]
-        );
-        assert_eq!(
-            build_uvicorn_args("127.0.0.1", 8000, true),
-            vec![
-                "-m",
-                "uvicorn",
-                "src.api.app:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                "8000",
-                "--reload",
-                "--reload-dir",
-                "src",
-            ]
+            source_backend_args(true),
+            ["-m", "src.desktop_backend", "--reload"]
         );
     }
 
@@ -767,10 +784,75 @@ mod tests {
         let _ = child.wait();
         *backend.child.lock().expect("lock") = Some(child);
         assert_eq!(backend.problem(), Some(BACKEND_STOPPED));
+        assert!(!backend.is_running());
+        assert_eq!(
+            backend.problem(),
+            None,
+            "a new start replaces the old problem"
+        );
 
         *backend.problem.lock().expect("lock") = Some(BACKEND_MISSING);
         assert_eq!(backend.problem(), Some(BACKEND_MISSING));
         assert_eq!(backend.settings_dir(), None);
+    }
+
+    #[test]
+    fn a_settings_file_that_could_not_be_finished_is_not_left_behind() {
+        let root = make_temp_dir("settings-draft");
+        let leftover = root.join(format!("{SETTINGS_FILE_NAME}.{}.part", std::process::id()));
+        fs::write(&leftover, "half").expect("leftover of an interrupted start");
+        let file = ensure_settings_file(&root).expect("create settings file");
+        assert_eq!(fs::read_to_string(&file).expect("read"), SETTINGS_TEMPLATE);
+        assert_eq!(fs::read_dir(&root).expect("list").count(), 1);
+
+        let draft = root.join("draft");
+        fs::write(&draft, "mine").expect("draft");
+        give_free_name(&draft, &file).expect("an existing file is kept");
+        assert_eq!(fs::read_to_string(&file).expect("read"), SETTINGS_TEMPLATE);
+        assert!(give_free_name(&root.join("missing"), &root.join("new")).is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A backend stand-in: `script` runs when its standard input ends.
+    #[cfg(unix)]
+    fn backend_that_leaves_with(script: &str) -> BackendProcess {
+        let child = Command::new("sh")
+            .args(["-c", &format!("cat > /dev/null; {script}")])
+            .stdin(Stdio::piped())
+            .process_group(0)
+            .spawn()
+            .expect("spawn");
+        let backend = BackendProcess::new();
+        *backend.child.lock().expect("lock") = Some(child);
+        backend
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stopping_waits_for_what_is_being_saved() {
+        let _guard = SUBPROCESS_FD_LOCK.lock().expect("acquire test lock");
+        let root = make_temp_dir("stop-after-save");
+        let saved = root.join("saved");
+        // Longer than the 400 ms a terminated process gets.
+        let backend = backend_that_leaves_with(&format!("sleep 1; touch '{}'", saved.display()));
+        assert!(backend.is_running());
+        backend.stop();
+        assert!(saved.is_file());
+        assert!(!backend.is_running());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_backend_that_never_leaves_is_ended_after_the_limit() {
+        let _guard = SUBPROCESS_FD_LOCK.lock().expect("acquire test lock");
+        let backend = backend_that_leaves_with("sleep 30");
+        let mut child = backend.child.lock().expect("lock").take().expect("child");
+        let started = Instant::now();
+        wait_until_it_leaves(&mut child, Duration::from_millis(100));
+        terminate_process_tree(&mut child);
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(matches!(child.try_wait(), Ok(Some(_))));
     }
 
     #[test]

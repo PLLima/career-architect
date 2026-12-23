@@ -169,7 +169,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
 
             free_agent = AgentFactory.create_agent("gemini", gemini_tier="free")
             self.assertIsInstance(free_agent, GeminiAgent)
-            mock_genai_cls.assert_called_once_with(api_key="free-project-key")
+            self.assertEqual(mock_genai_cls.call_args.kwargs["api_key"], "free-project-key")
 
             free_agent.generate("Reason", "gemini-2.5-flash", think=True)
             cfg_25_hi = mock_client.models.generate_content.call_args.kwargs["config"]

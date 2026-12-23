@@ -7,6 +7,7 @@ import os
 import uuid
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from src.agents.coder import CoderAgent
@@ -183,7 +184,7 @@ class DocumentStudioService:
             gemini_research=resolved_gemini_research,
             jd_image_extractor=jd_image_extractor or JobDescriptionImageExtractor(),
         )
-        self._db_factory = db_factory or self._default_db
+        self._db_factory = db_factory or (lambda: self._shared_db)
         self._reasoner_factory = reasoner_factory
         self._coder_factory = coder_factory
         self._compiler = compiler or PDFCompiler(
@@ -297,7 +298,9 @@ class DocumentStudioService:
             language=language,
         )
 
-    def _default_db(self) -> DatabaseClient:
+    @cached_property
+    def _shared_db(self) -> DatabaseClient:
+        """One connection pool for the whole service, opened when first needed."""
         cleanup = (
             self._integrations.cloudinary.delete_document_by_url
             if self._integrations.cloudinary.is_configured()

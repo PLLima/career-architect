@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import datetime
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +36,9 @@ from src.db.website_slots import hidden_copy, plan_project_visibility
 
 logger = logging.getLogger(__name__)
 
+# How often a change is worked out again when another one was stored meanwhile.
+MAX_WRITE_ATTEMPTS = 5
+
 
 class ProfileNotFoundError(LookupError):
     """Raised when no matching `professionals` document exists in MongoDB."""
@@ -43,6 +46,16 @@ class ProfileNotFoundError(LookupError):
 
 class ProfileItemNotFoundError(LookupError):
     """Raised when an embedded item or archived document ID cannot be located."""
+
+
+class ProfileBusyError(RuntimeError):
+    """Raised when other changes keep being stored while one is worked out."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Your Career Database is being changed by something else. Nothing was saved: "
+            "try again in a moment."
+        )
 
 
 def serialize_bson_value(value: Any) -> Any:
@@ -73,6 +86,29 @@ def serialize_professional_doc(raw_doc: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(serialized.get(section), list):
             serialized[section] = []
     return serialized
+
+
+def _item_position(raw_doc: Mapping[str, Any], section: str, item_id: str) -> int:
+    """Where the entry with `item_id` is in its section; raises when it is not there."""
+    items = raw_doc.get(section)
+    for position, entry in enumerate(items if isinstance(items, list) else []):
+        if isinstance(entry, dict) and str(entry.get("_id") or "") == item_id:
+            return position
+    raise ProfileItemNotFoundError(f"Item '{item_id}' not found in '{section}'.")
+
+
+def _without_skill(entries: Any, skill_id: str) -> tuple[list[Any], int]:
+    """The entries without references to a skill, and how many references were removed."""
+    kept_entries: list[Any] = []
+    removed = 0
+    for entry in entries if isinstance(entries, list) else []:
+        refs = entry.get("techStackRefs") if isinstance(entry, dict) else None
+        if isinstance(refs, list):
+            kept = [ref for ref in refs if str(ref).strip() != skill_id]
+            removed += len(refs) - len(kept)
+            entry = {**entry, "techStackRefs": kept}
+        kept_entries.append(entry)
+    return kept_entries, removed
 
 
 def _build_id_match(item_id: str) -> Any:
@@ -212,48 +248,59 @@ class ProfessionalRepository:
         )
         return self.get_profile_snapshot(str(prof_oid))
 
-    def _plan_website_hides(
+    def _change_sections[T](
+        self,
+        professional_id: str | None,
+        change: Callable[[dict[str, Any]], tuple[dict[str, list[Any]], T]],
+    ) -> tuple[Any, T]:
+        """
+        Store what `change` makes of the profile's sections in one write, so that being
+        stopped at any moment leaves either all of the change or none of it.
+
+        The write asks for the sections as they were read: when another change was stored
+        meanwhile, this one is worked out again instead of undoing it.
+        """
+        for _ in range(MAX_WRITE_ATTEMPTS):
+            raw_doc = self._require_professional(professional_id)
+            sections, result = change(raw_doc)
+            as_read = {name: raw_doc.get(name, {"$exists": False}) for name in sections}
+            written = self._db_client.db.professionals.update_one(
+                {"_id": raw_doc["_id"], **as_read}, {"$set": sections}
+            )
+            if written.matched_count:
+                return raw_doc["_id"], result
+        raise ProfileBusyError
+
+    def _with_item(
         self,
         raw_doc: Mapping[str, Any],
         section: ProfileSectionName,
-        validated_item: Mapping[str, Any],
+        item: dict[str, Any],
         *,
-        item_id: str | None,
+        position: int | None,
         hide_on_website: Iterable[str],
-    ) -> list[dict[str, Any]]:
-        """Projects to hide so the save keeps the website within its project cap."""
-        if section != "projects":
-            return []
-        return plan_project_visibility(
-            raw_doc, validated_item, item_id=item_id, hide_ids=hide_on_website
-        )
-
-    def _hide_on_website(self, prof_oid: Any, projects: list[dict[str, Any]]) -> None:
-        for project in projects:
-            self._db_client.db.professionals.update_one(
-                {"_id": prof_oid, "projects._id": project["_id"]},
-                {"$set": {"projects.$": hidden_copy(project)}},
+    ) -> list[Any]:
+        """
+        The section with `item` added, or put at `position`, and with the projects hidden
+        that keep the website within its cap.
+        """
+        entries = list(raw_doc.get(section) or [])
+        if section == "projects":
+            to_hide = plan_project_visibility(
+                raw_doc,
+                item,
+                item_id=None if position is None else str(item["_id"]),
+                hide_ids=hide_on_website,
             )
-
-    def check_website_slots(
-        self,
-        section: ProfileSectionName,
-        raw_payload: dict[str, Any],
-        *,
-        item_id: str | None = None,
-        hide_on_website: Iterable[str] = (),
-        professional_id: str | None = None,
-    ) -> None:
-        """
-        Raise `WebsiteProjectLimitError` if saving this item (a new one, or
-        `item_id`) would exceed the website's project cap; used before
-        multi-step saves such as intake.
-        """
-        raw_doc = self._require_professional(professional_id)
-        validated_item = validate_section_item_payload(section, raw_payload)
-        self._plan_website_hides(
-            raw_doc, section, validated_item, item_id=item_id, hide_on_website=hide_on_website
-        )
+            hidden_ids = {str(project["_id"]) for project in to_hide}
+            entries = [
+                hidden_copy(entry) if str(entry.get("_id")) in hidden_ids else entry
+                for entry in entries
+            ]
+        if position is None:
+            return [*entries, item]
+        entries[position] = item
+        return entries
 
     def find_similar_entries(
         self,
@@ -282,21 +329,13 @@ class ProfessionalRepository:
         A project shown on a full website needs `hide_on_website` (see
         `website_slots`), whose projects are then hidden.
         """
-        raw_doc = self._require_professional(professional_id)
-        prof_oid = raw_doc["_id"]
-        validated_item = validate_section_item_payload(section, raw_payload)
-        to_hide = self._plan_website_hides(
-            raw_doc, section, validated_item, item_id=None, hide_on_website=hide_on_website
+        item, profile, counts = self.save_item_with_skills(
+            section,
+            raw_payload,
+            professional_id=professional_id,
+            hide_on_website=hide_on_website,
         )
-        self._hide_on_website(prof_oid, to_hide)
-        new_oid = ObjectId()
-        stored_item = {"_id": new_oid, **validated_item}
-
-        self._db_client.db.professionals.update_one(
-            {"_id": prof_oid}, {"$push": {section: stored_item}}
-        )
-        profile, counts = self.get_profile_snapshot(str(prof_oid))
-        return (str(new_oid), serialize_bson_value(stored_item), profile, counts)
+        return (str(item["_id"]), item, profile, counts)
 
     def update_section_item(
         self,
@@ -311,83 +350,48 @@ class ProfessionalRepository:
         Validate and replace an existing embedded item in place while preserving
         `_id`. Switching a project onto a full website needs `hide_on_website`.
         """
-        raw_doc = self._require_professional(professional_id)
-        prof_oid = raw_doc["_id"]
-        items = raw_doc.get(section)
-        if not isinstance(items, list):
-            raise ProfileItemNotFoundError(
-                f"Item '{item_id}' not found in '{section}'."
-            )
-
-        target_str = item_id.strip()
-        existing_entry = next(
-            (
-                entry
-                for entry in items
-                if isinstance(entry, dict) and str(entry.get("_id") or "") == target_str
-            ),
-            None,
+        return self.save_item_with_skills(
+            section,
+            raw_payload,
+            item_id=item_id,
+            professional_id=professional_id,
+            hide_on_website=hide_on_website,
         )
-        if existing_entry is None:
-            raise ProfileItemNotFoundError(
-                f"Item '{item_id}' not found in '{section}'."
-            )
 
+    def save_item_with_skills(  # pylint: disable=too-many-arguments
+        self,
+        section: ProfileSectionName,
+        raw_payload: dict[str, Any],
+        *,
+        item_id: str | None = None,
+        new_skills: Sequence[dict[str, Any]] = (),
+        professional_id: str | None = None,
+        hide_on_website: Iterable[str] = (),
+    ) -> tuple[dict[str, Any], dict[str, Any], ProfileSectionCounts]:
+        """
+        Add an entry, or replace the one with `item_id`, together with the new skills it
+        uses (each with its `_id`): all of them are stored, or none.
+        """
         validated_item = validate_section_item_payload(section, raw_payload)
-        to_hide = self._plan_website_hides(
-            raw_doc, section, validated_item, item_id=target_str, hide_on_website=hide_on_website
-        )
-        self._hide_on_website(prof_oid, to_hide)
-        preserved_id = existing_entry["_id"]
-        updated_entry = {"_id": preserved_id, **validated_item}
+        hide_ids = list(hide_on_website)
+        new_oid = ObjectId()
+        target = (item_id or "").strip()
 
-        self._db_client.db.professionals.update_one(
-            {"_id": prof_oid, f"{section}._id": preserved_id},
-            {"$set": {f"{section}.$": updated_entry}},
-        )
-        profile, counts = self.get_profile_snapshot(str(prof_oid))
-        return (serialize_bson_value(updated_entry), profile, counts)
-
-    def _cleanup_dangling_skill_refs(
-        self, raw_doc: dict[str, Any], removed_skill_id: str
-    ) -> int:
-        """Remove deleted skill IDs from `experiences` and `projects` `techStackRefs`."""
-        cleaned_count = 0
-        updates: dict[str, Any] = {}
-        for ref_section in ("experiences", "projects"):
-            entries = raw_doc.get(ref_section)
-            if not isinstance(entries, list):
-                continue
-            section_changed = False
-            new_entries: list[Any] = []
-            for entry in entries:
-                if not isinstance(entry, dict) or not isinstance(
-                    entry.get("techStackRefs"), list
-                ):
-                    new_entries.append(entry)
-                    continue
-                filtered = [
-                    ref
-                    for ref in entry["techStackRefs"]
-                    if str(ref).strip() != removed_skill_id
-                ]
-                removed_here = len(entry["techStackRefs"]) - len(filtered)
-                if removed_here > 0:
-                    cleaned_count += removed_here
-                    section_changed = True
-                    updated_entry = dict(entry)
-                    updated_entry["techStackRefs"] = filtered
-                    new_entries.append(updated_entry)
-                else:
-                    new_entries.append(entry)
-            if section_changed:
-                updates[ref_section] = new_entries
-
-        if updates:
-            self._db_client.db.professionals.update_one(
-                {"_id": raw_doc["_id"]}, {"$set": updates}
+        def with_item(raw_doc: dict[str, Any]) -> tuple[dict[str, list[Any]], dict[str, Any]]:
+            position = _item_position(raw_doc, section, target) if target else None
+            stored_id = new_oid if position is None else raw_doc[section][position]["_id"]
+            stored_item = {"_id": stored_id, **validated_item}
+            if new_skills:
+                raw_doc = {**raw_doc, "skills": [*(raw_doc.get("skills") or []), *new_skills]}
+            changed: dict[str, list[Any]] = {"skills": raw_doc["skills"]} if new_skills else {}
+            changed[section] = self._with_item(
+                raw_doc, section, stored_item, position=position, hide_on_website=hide_ids
             )
-        return cleaned_count
+            return changed, stored_item
+
+        prof_oid, stored_item = self._change_sections(professional_id, with_item)
+        profile, counts = self.get_profile_snapshot(str(prof_oid))
+        return (serialize_bson_value(stored_item), profile, counts)
 
     def delete_section_item(
         self,
@@ -396,29 +400,24 @@ class ProfessionalRepository:
         *,
         professional_id: str | None = None,
     ) -> tuple[int, dict[str, Any], ProfileSectionCounts]:
-        """Remove an embedded item by ID and clean up dangling skill references if needed."""
-        raw_doc = self._require_professional(professional_id)
-        prof_oid = raw_doc["_id"]
-        items = raw_doc.get(section)
-        target_str = item_id.strip()
-        found = isinstance(items, list) and any(
-            isinstance(entry, dict) and str(entry.get("_id") or "") == target_str
-            for entry in items
-        )
-        if not found:
-            raise ProfileItemNotFoundError(
-                f"Item '{item_id}' not found in '{section}'."
-            )
+        """Remove an embedded item by ID, and with a skill every reference to it."""
+        target = item_id.strip()
 
-        self._db_client.db.professionals.update_one(
-            {"_id": prof_oid},
-            {"$pull": {section: {"_id": _build_id_match(target_str)}}},
-        )
-        cleaned_refs = (
-            self._cleanup_dangling_skill_refs(raw_doc, target_str)
-            if section == "skills"
-            else 0
-        )
+        def without_item(raw_doc: dict[str, Any]) -> tuple[dict[str, list[Any]], int]:
+            position = _item_position(raw_doc, section, target)
+            entries = raw_doc[section]
+            following = position + 1
+            changed: dict[str, list[Any]] = {section: entries[:position] + entries[following:]}
+            cleaned = 0
+            if section == "skills":
+                for user in ("experiences", "projects"):
+                    kept, removed = _without_skill(raw_doc.get(user), target)
+                    if removed:
+                        changed[user] = kept
+                        cleaned += removed
+            return changed, cleaned
+
+        prof_oid, cleaned_refs = self._change_sections(professional_id, without_item)
         profile, counts = self.get_profile_snapshot(str(prof_oid))
         return (cleaned_refs, profile, counts)
 

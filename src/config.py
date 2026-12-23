@@ -97,6 +97,8 @@ class Config:
 
     MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
     DB_NAME = os.getenv("DB_NAME", "portfolio")
+    # How long one database operation may take before it reports a failure.
+    MONGODB_TIMEOUT_MS = 60_000
 
     # Local Ollama Configurations (RAM-safe defaults for 14-16 GiB CPU hosts with q8_0 KV cache)
     OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")

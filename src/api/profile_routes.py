@@ -38,6 +38,7 @@ from src.api.service import DocumentStudioService
 from src.db.archive_preview import FULL_PAGE_DPI
 from src.db.professional_crud import (
     ProfessionalRepository,
+    ProfileBusyError,
     ProfileItemNotFoundError,
     ProfileNotFoundError,
 )
@@ -52,8 +53,8 @@ HideOnWebsiteQuery = Annotated[list[str] | None, Query()]
 def profile_mutation_errors() -> Iterator[None]:
     """
     Map profile write failures to HTTP errors: a missing profile or entry is a
-    404, a full website (project cap) a 409 with the shown projects, and an
-    invalid entry a 422.
+    404, a full website (project cap) a 409 with the shown projects, an
+    invalid entry a 422, and a profile that keeps changing a 503.
     """
     try:
         yield
@@ -63,6 +64,8 @@ def profile_mutation_errors() -> Iterator[None]:
         raise HTTPException(status_code=409, detail=exc.to_detail()) from exc
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=format_validation_error(exc)) from exc
+    except ProfileBusyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @contextmanager

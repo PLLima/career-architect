@@ -2,9 +2,8 @@
 In-memory stand-ins for the MongoDB collections the repository touches.
 
 They support exactly the query and update operators the app uses: equality,
-`$in`, `$ne` and `$regex` filters (including `section.field` matches on
-embedded arrays), a top-level `$or`, and `$set` (plain keys or `section.$` positional replacement),
-`$push` and `$pull` updates.
+`$in`, `$ne`, `$exists` and `$regex` filters (including `section.field` matches on
+embedded arrays), a top-level `$or`, and `$set` updates of whole fields.
 """
 
 from __future__ import annotations
@@ -24,7 +23,9 @@ from tests.shared_fixtures import LocalClient, python_skill
 
 
 def matches_value(actual: Any, expected: Any) -> bool:
-    """Compare a field with a filter value (equality, `$in`, `$ne` or `$regex`)."""
+    """Compare a field with a filter value (equality or one of the operators above)."""
+    if isinstance(expected, dict) and "$exists" in expected:
+        return (actual is not None) is expected["$exists"]
     if isinstance(expected, dict) and "$ne" in expected:
         return actual != expected["$ne"]
     if isinstance(expected, dict) and "$in" in expected:
@@ -40,6 +41,7 @@ class FakeCollection:
     def __init__(self, docs: list[dict[str, Any]] | None = None) -> None:
         self.docs: list[dict[str, Any]] = [copy.deepcopy(d) for d in (docs or [])]
         self.find_projections: list[dict[str, Any] | None] = []
+        self.writes = 0
 
     def _matches(self, doc: dict[str, Any], filt: dict[str, Any]) -> bool:
         for key, expected in filt.items():
@@ -98,41 +100,14 @@ class FakeCollection:
                 values.append(doc.get(key))
         return values
 
-    @staticmethod
-    def _apply_set(
-        doc: dict[str, Any], filt: dict[str, Any], set_ops: dict[str, Any]
-    ) -> None:
-        for key, val in set_ops.items():
-            if not key.endswith(".$"):
-                doc[key] = copy.deepcopy(val)
-                continue
-            section = key[:-2]
-            target_id = filt.get(f"{section}._id")
-            arr = doc.get(section, [])
-            for idx, item in enumerate(arr):
-                if isinstance(item, dict) and matches_value(item.get("_id"), target_id):
-                    arr[idx] = copy.deepcopy(val)
-                    break
-
-    def update_one(self, filt: dict[str, Any], update: dict[str, Any]) -> None:
-        """Apply `$set`, `$push`, and `$pull` updates to the first matching doc."""
+    def update_one(self, filt: dict[str, Any], update: dict[str, Any]) -> Any:
+        """Apply a `$set` to the first matching doc; the result says whether there was one."""
         for doc in self.docs:
-            if not self._matches(doc, filt):
-                continue
-            if "$set" in update:
-                self._apply_set(doc, filt, update["$set"])
-            for key, val in update.get("$push", {}).items():
-                doc.setdefault(key, []).append(copy.deepcopy(val))
-            for key, crit in update.get("$pull", {}).items():
-                id_crit = crit.get("_id")
-                doc[key] = [
-                    item
-                    for item in doc.get(key, [])
-                    if not (
-                        isinstance(item, dict) and matches_value(item.get("_id"), id_crit)
-                    )
-                ]
-            return
+            if self._matches(doc, filt):
+                doc.update(copy.deepcopy(update["$set"]))
+                self.writes += 1
+                return MagicMock(matched_count=1)
+        return MagicMock(matched_count=0)
 
     def insert_one(self, doc: dict[str, Any]) -> Any:
         """Insert a document copy and return an object with `inserted_id`."""

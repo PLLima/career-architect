@@ -132,6 +132,11 @@ The Studio is built to **WCAG 2.1 AA** and works without a mouse.
 - **Downloads stay where you put them:** files are saved only to the folder you pick, which must exist and be writable; names are cleaned of path parts and characters Windows refuses, and an existing file is never replaced or followed through a link.
 - **Nothing is fetched silently:** the README preview turns Markdown into cleaned HTML and loads badge images only after **Load badges**, from img.shields.io only (the one image host the desktop window allows besides your own media); no address of the app is sent with them.
 
+### Safe to Close, Stop or Lose Power
+- **Database changes are whole or absent:** a change to the career profile is one write, whatever it touches: an entry goes in with its new skills and with the projects hidden to make room on the website, and a deleted skill leaves with every reference to it. A change made elsewhere at the same moment is never undone (`_change_sections` in `db/professional_crud.py`).
+- **Replacements come first:** a new Master CV or Generalist Resume is stored before the record and the PDF it replaces are removed. Interrupted in between, an extra copy stays until the next save of that resume, never a gap.
+- **Confirmed means kept:** MongoDB confirms a write once it would survive a power cut, and an operation gives up after a minute instead of waiting forever for a lost network.
+
 ---
 
 ## Tech Stack

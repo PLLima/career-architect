@@ -124,6 +124,17 @@ def build_baseline_singleton_filter(
     }
 
 
+def connect_to_mongodb() -> Any:
+    """
+    A connection whose writes are confirmed once they would survive a power cut
+    (`journal`), and whose operations give up instead of waiting forever for a network
+    that went away.
+    """
+    return MongoClient(
+        Config.MONGODB_URI, journal=True, timeoutMS=Config.MONGODB_TIMEOUT_MS
+    )
+
+
 class DatabaseClient:
     """
     Client for interacting with the MongoDB database containing professional data.
@@ -139,9 +150,7 @@ class DatabaseClient:
             self.client: Any = client
             self.db: Any = db
         else:
-            self.client = (
-                client if client is not None else MongoClient(Config.MONGODB_URI)
-            )
+            self.client = client if client is not None else connect_to_mongodb()
             self.db = self.client[Config.DB_NAME]
         self.cloudinary_cleanup = cloudinary_cleanup
 
@@ -158,27 +167,23 @@ class DatabaseClient:
             return self.db.professionals.find_one({"_id": ObjectId(professional_id)})
         return self.db.professionals.find_one()
 
-    def _cleanup_superseded_baselines(
-        self,
-        singleton_filter: dict[str, Any],
-        *,
-        exclude_pdf_url: str = "",
-        exclude_doc_id: Any | None = None,
+    def _remove_superseded_baselines(
+        self, singleton_filter: dict[str, Any], *, kept_id: Any, kept_pdf_url: str
     ) -> int:
         """
-        Logs or cleans up superseded baseline PDF URLs and removes prior baseline
-        documents matching `singleton_filter` before inserting or updating the replacement.
-        Never deletes `exclude_pdf_url` (whatever version its link names) from
-        Cloudinary or `exclude_doc_id` from MongoDB.
-        """
-        delete_filter: dict[str, Any] = dict(singleton_filter)
-        if exclude_doc_id is not None:
-            delete_filter["_id"] = {"$ne": exclude_doc_id}
+        Remove the baseline records that the stored one, `kept_id`, replaces, then their
+        PDFs. Never deletes `kept_pdf_url` (whatever version its link names) from
+        Cloudinary.
 
+        Being stopped halfway leaves an extra record or file, never a missing one, and the
+        next save of the same resume removes what is left.
+        """
+        superseded_filter = {**singleton_filter, "_id": {"$ne": kept_id}}
         superseded_docs = list(
-            self.db.resumes.find(delete_filter, {"finalOutput.pdfUrl": 1})
+            self.db.resumes.find(superseded_filter, {"finalOutput.pdfUrl": 1})
         )
-        kept_file = strip_cloudinary_version(exclude_pdf_url) if exclude_pdf_url else ""
+        delete_result = self.db.resumes.delete_many(superseded_filter)
+        kept_file = strip_cloudinary_version(kept_pdf_url) if kept_pdf_url else ""
         for doc in superseded_docs:
             pdf_url = _extract_pdf_url(doc) if isinstance(doc, dict) else ""
             # A resume kept once per language is overwritten under the same name,
@@ -199,8 +204,6 @@ class DatabaseClient:
                 logger.info(
                     "Superseding prior baseline resume PDF URL: %s", pdf_url
                 )
-
-        delete_result = self.db.resumes.delete_many(delete_filter)
         return int(getattr(delete_result, "deleted_count", len(superseded_docs)))
 
     @staticmethod
@@ -238,28 +241,16 @@ class DatabaseClient:
             self.db.resumes, payload.get("professionalId"), pdf_url
         )
 
+        if existing is not None:
+            kept_id = existing["_id"]
+            self.db.resumes.update_one({"_id": kept_id}, {"$set": payload})
+        else:
+            kept_id = self.db.resumes.insert_one(payload).inserted_id
         if singleton_filter is not None:
-            if existing is not None:
-                self._cleanup_superseded_baselines(
-                    singleton_filter,
-                    exclude_pdf_url=pdf_url,
-                    exclude_doc_id=existing["_id"],
-                )
-                self.db.resumes.update_one(
-                    {"_id": existing["_id"]}, {"$set": payload}
-                )
-                return str(existing["_id"])
-            self._cleanup_superseded_baselines(
-                singleton_filter, exclude_pdf_url=pdf_url
+            self._remove_superseded_baselines(
+                singleton_filter, kept_id=kept_id, kept_pdf_url=pdf_url
             )
-        elif existing is not None:
-            self.db.resumes.update_one(
-                {"_id": existing["_id"]}, {"$set": payload}
-            )
-            return str(existing["_id"])
-
-        result = self.db.resumes.insert_one(payload)
-        return str(result.inserted_id)
+        return str(kept_id)
 
     def save_cover_letter(self, cover_letter_data: dict[str, Any]) -> str:
         """

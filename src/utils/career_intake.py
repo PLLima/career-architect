@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
+from bson.objectid import ObjectId
 from pydantic import ValidationError
 
 from src.agents.base import BaseAgent
@@ -26,7 +27,7 @@ from src.api.profile_schemas import (
 )
 from src.config import Config
 from src.db.entry_similarity import entry_label, find_similar_entries
-from src.db.professional_crud import ProfessionalRepository, ProfileItemNotFoundError
+from src.db.professional_crud import ProfessionalRepository
 from src.utils.intake_changes import (
     PROFILE_CHARS,
     ChangeRequest,
@@ -777,35 +778,28 @@ def _skill_ids_by_name(skills: Sequence[Any]) -> dict[str, str]:
     return by_name
 
 
-def _create_or_link_skills(
-    repo: ProfessionalRepository,
-    new_skills: Sequence[dict[str, Any]],
-    existing_by_name: dict[str, str],
-    *,
-    professional_id: str | None,
-) -> tuple[list[str], list[str]]:
+def _new_and_linked_skills(
+    new_skills: Sequence[dict[str, Any]], existing_by_name: dict[str, str]
+) -> tuple[list[dict[str, Any]], list[str]]:
     """
-    Create the approved new skills, reusing a stored skill with the same English
-    name. Returns (created ids, ids to link), each id once.
+    The approved skills to create, each with its `_id`, reusing a stored skill with the
+    same English name. Returns (skills to create, ids to link), each once.
     """
-    created_skill_ids: list[str] = []
+    to_create: list[dict[str, Any]] = []
     linked_skill_ids: list[str] = []
     for skill_payload in new_skills:
         validated_skill = validate_section_item_payload("skills", dict(skill_payload))
         en_name = str(validated_skill.get("name", {}).get("en") or "").strip().lower()
-        if en_name and en_name in existing_by_name:
-            existing_id = existing_by_name[en_name]
-            if existing_id not in linked_skill_ids:
-                linked_skill_ids.append(existing_id)
-            continue
-        skill_id, _, _, _ = repo.create_section_item(
-            "skills", validated_skill, professional_id=professional_id
-        )
-        created_skill_ids.append(skill_id)
-        linked_skill_ids.append(skill_id)
-        if en_name:
-            existing_by_name[en_name] = skill_id
-    return created_skill_ids, linked_skill_ids
+        skill_id = existing_by_name.get(en_name) if en_name else None
+        if skill_id is None:
+            new_oid = ObjectId()
+            to_create.append({"_id": new_oid, **validated_skill})
+            skill_id = str(new_oid)
+            if en_name:
+                existing_by_name[en_name] = skill_id
+        if skill_id not in linked_skill_ids:
+            linked_skill_ids.append(skill_id)
+    return to_create, linked_skill_ids
 
 
 def commit_intake_draft(
@@ -822,28 +816,13 @@ def commit_intake_draft(
     Commit approved new skills (deduplicated) and the drafted career record
     to MongoDB, automatically linking newly created skill IDs into `techStackRefs`.
     With `item_id`, the record replaces that existing entry instead of being
-    added. The target entry and the website's project cap are checked first,
-    so a refused commit creates no skills.
+    added. Skills and record are one write: a refused or interrupted commit
+    stores neither.
     """
     profile_snapshot, _ = repo.get_profile_snapshot(professional_id)
     target_id = (item_id or "").strip() or None
-    if target_id and not any(
-        isinstance(entry, Mapping) and str(entry.get("_id") or "") == target_id
-        for entry in profile_snapshot.get(section) or []
-    ):
-        raise ProfileItemNotFoundError(f"Item '{target_id}' not found in '{section}'.")
-    repo.check_website_slots(
-        section,
-        dict(item),
-        item_id=target_id,
-        hide_on_website=hide_on_website,
-        professional_id=professional_id,
-    )
-    created_skill_ids, linked_skill_ids = _create_or_link_skills(
-        repo,
-        new_skills,
-        _skill_ids_by_name(profile_snapshot.get("skills") or []),
-        professional_id=professional_id,
+    to_create, linked_skill_ids = _new_and_linked_skills(
+        new_skills, _skill_ids_by_name(profile_snapshot.get("skills") or [])
     )
 
     payload_to_save = dict(item)
@@ -858,27 +837,19 @@ def commit_intake_draft(
                 refs.append(sid)
         payload_to_save["techStackRefs"] = refs
 
-    if target_id:
-        saved_item, updated_profile, updated_counts = repo.update_section_item(
-            section,
-            target_id,
-            payload_to_save,
-            professional_id=professional_id,
-            hide_on_website=hide_on_website,
-        )
-        saved_id = target_id
-    else:
-        saved_id, saved_item, updated_profile, updated_counts = repo.create_section_item(
-            section,
-            payload_to_save,
-            professional_id=professional_id,
-            hide_on_website=hide_on_website,
-        )
+    saved_item, updated_profile, updated_counts = repo.save_item_with_skills(
+        section,
+        payload_to_save,
+        item_id=target_id,
+        new_skills=to_create,
+        professional_id=professional_id,
+        hide_on_website=hide_on_website,
+    )
     return IntakeCommitResult(
         section=section,
-        item_id=saved_id,
+        item_id=str(saved_item["_id"]),
         item=saved_item,
-        created_skill_ids=created_skill_ids,
+        created_skill_ids=[str(skill["_id"]) for skill in to_create],
         profile=updated_profile,
         counts=updated_counts,
         updated=bool(target_id),

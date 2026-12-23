@@ -30,6 +30,8 @@ class RunDocument(NamedTuple):
     strategy: str = ""
     # Laid out straight from the Career Database, without a model.
     from_database: bool = False
+    # An earlier run left its blueprint, so only the text is written.
+    is_planned: bool = False
 
     @property
     def name(self) -> str:
@@ -61,6 +63,15 @@ def researching(company: str, strategy: str, *, reads_links: bool = False) -> St
         "strategy",
         f"Researching {company.strip() or 'the company'}...",
         f"{sources} what the company does and how it hires, to choose the layout and the tone.",
+    )
+
+
+def continuing() -> StepText:
+    """The first step of a run that goes on from an earlier one."""
+    return StepText(
+        "strategy",
+        "Continuing...",
+        "What is already finished is kept, so only the rest is written.",
     )
 
 
@@ -170,7 +181,7 @@ def count_steps(documents: Sequence[RunDocument], provider: LLMProviderName) -> 
         if document.from_database:
             return 2  # writing and PDF
         proofread = document.document_type == "cover_letter" and provider == "gemini"
-        return 4 if proofread else 3
+        return 3 + proofread - document.is_planned
 
     return sum(map(steps, documents))
 
@@ -190,7 +201,7 @@ class RunSteps:
     @classmethod
     def from_blueprint(cls, document: RunDocument, provider: LLMProviderName) -> RunSteps:
         """A run that starts from a blueprint, so nothing is planned."""
-        return cls(count_steps([document], provider) - 1)
+        return cls(count_steps([document._replace(is_planned=True)], provider))
 
     def begin(self, text: StepText, document: RunDocument | None = None) -> str:
         """Report the next step."""

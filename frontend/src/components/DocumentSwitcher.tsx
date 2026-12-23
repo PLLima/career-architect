@@ -8,6 +8,8 @@ export interface DocumentTab {
   key: string;
   label: string;
   status: ProcessItemStatus;
+  /** Only its blueprint was written before the run ended. */
+  isPlanned?: boolean;
   /** Pages of the compiled PDF, or null before it compiles. */
   pageCount: number | null;
   /** Longer than the strategy allows. */
@@ -75,7 +77,9 @@ export function DocumentSwitcher({ documents, activeKey, onSelect }: DocumentSwi
     >
       {documents.map((document) => {
         const selected = document.key === activeKey;
-        const ready = document.status === 'ready' || document.status === 'error';
+        const ready =
+          document.status === 'ready' || document.status === 'error' || document.isPlanned;
+        const status = document.isPlanned ? 'only planned' : STATUS_TEXT[document.status];
         const badge = badgeOf(document);
         return (
           <button
@@ -83,7 +87,7 @@ export function DocumentSwitcher({ documents, activeKey, onSelect }: DocumentSwi
             type="button"
             role="tab"
             data-testid={`document-tab-${document.key}`}
-            aria-label={[document.label, STATUS_TEXT[document.status], badge?.spoken]
+            aria-label={[document.label, status, badge?.spoken]
               .filter(Boolean)
               .join(', ')}
             aria-selected={selected}

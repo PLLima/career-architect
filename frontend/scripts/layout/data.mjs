@@ -265,9 +265,11 @@ export function runningEvents() {
   const detail =
     'The PDF could not be built because of 3 errors in the document, so the AI model is ' +
     'correcting it (attempt 1 of 2).';
-  return asStream(
-    messages.map(([step, message]) => ['status', { stage: 'any', message, detail, step, step_count: 9 }]),
-  );
+  const statuses = messages.map(([step, message]) => [
+    'status',
+    { stage: 'any', message, detail, step, step_count: 9 },
+  ]);
+  return asStream([statuses[0], ['strategy', strategy], ...statuses.slice(1)]);
 }
 
 const draft = (index, change) => ({

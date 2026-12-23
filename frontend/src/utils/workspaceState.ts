@@ -10,6 +10,7 @@ import type { EditorFocusRequest } from '../components/LatexEditor';
 import type { LocalExportResult } from './localExport';
 import type { StudioFormState } from './formValidation';
 import type { RunProgress } from './runProgress';
+import type { StudioRun } from './studioRun';
 
 export type WorkspaceTab = 'blueprint' | 'latex';
 export type SplitMode = 'split' | 'editor' | 'preview';
@@ -57,6 +58,8 @@ export interface CategoryWorkspace {
   activeSlot: WorkspaceSlotKey;
   activeTab: WorkspaceTab;
   activeBatchSlots: WorkspaceSlotKey[];
+  /** The last run started here, which goes on where it was when it ended early. */
+  run: StudioRun | null;
   strategyResolution: StrategyResolution | null;
   resolvedRole: string;
   statusMessage: string | null;
@@ -100,6 +103,7 @@ function createCategoryWorkspace(
     activeSlot: isBaseline ? 'baseline:en' : 'resume',
     activeTab: 'blueprint',
     activeBatchSlots: [],
+    run: null,
     strategyResolution: null,
     resolvedRole:
       category === 'master'

@@ -17,7 +17,7 @@ from src.api.pipeline_helpers import (
     build_job_description,
     prepare_llm_candidate_data,
 )
-from src.api.schemas import DocumentType
+from src.api.schemas import DocumentType, FinishedDocument
 from src.config import Config
 from src.prompts.local_prompts import (
     get_blueprint_translation_prompt,
@@ -32,7 +32,7 @@ from src.utils.blueprint_composer import (
     with_results_first,
     without_told_achievements,
 )
-from src.utils.kept_entries import KEEPING_STRATEGY, written_parts_of
+from src.utils.kept_entries import KEEPING_STRATEGY, shown_entries, written_parts_of
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import (
@@ -304,10 +304,31 @@ def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) ->
         return _choose_entries(job)
     shared = shared or SharedSelection()
     blueprint = _write_resume_blueprint(job, shared)
-    if shared.lead is not None and job.strategy == KEEPING_STRATEGY:
-        ids = _stored_ids(job)
-        shared.entry_ids = tuple(ids[ref] for ref in shared.lead.refs if ids.get(ref))
+    if shared.lead is not None:
+        shared.entry_ids = _chosen_ids(job, shared.lead)
     return blueprint
+
+
+def go_on_from(job: BlueprintJob, finished: FinishedDocument, shared: SharedSelection) -> None:
+    """
+    Take the entries of a resume that an earlier run planned as the choice of this one. They
+    are read by `_id`, or from the text when it was edited by hand since.
+    """
+    if shared.lead is not None:
+        return
+    shown = finished.entry_ids or shown_entries(finished.blueprint, job.sanitized, job.language)
+    refs = [ref for ref, entry_id in _stored_ids(job).items() if entry_id in shown]
+    text = f"{finished.blueprint}\n\nselection: {' '.join(refs)}" if refs else finished.blueprint
+    shared.lead = read_lead_blueprint(text, job.candidate, job.sanitized, job.language)
+    shared.entry_ids = _chosen_ids(job, shared.lead)
+
+
+def _chosen_ids(job: BlueprintJob, lead: LeadBlueprint) -> tuple[str, ...]:
+    """The `_id` of each entry shown, which only a resume that can be made again needs."""
+    if job.strategy != KEEPING_STRATEGY:
+        return ()
+    ids = _stored_ids(job)
+    return tuple(ids[ref] for ref in lead.refs if ids.get(ref))
 
 
 def _write_resume_blueprint(job: BlueprintJob, shared: SharedSelection) -> str:

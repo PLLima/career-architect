@@ -2,6 +2,7 @@ import type { LanguageCode, StrategyResolution } from '../api/types';
 import { ALL_BASELINE_LANGUAGES, type StudioFormState } from './formValidation';
 import { isRecord, loadStoredObject } from './storedRecord';
 import { INITIAL_FORM } from './studioRequests';
+import { type StudioRun, documentsLeft, hasText, readRun } from './studioRun';
 import {
   type CategoryWorkspace,
   type DocumentSlotState,
@@ -17,10 +18,14 @@ import {
  */
 export const UNSAVED_DOCUMENTS_KEY = 'career-architect:unsaved-documents:v1';
 
-type KeptDocument = Pick<DocumentSlotState, 'blueprint' | 'latexCode'>;
+type KeptDocument = Pick<
+  DocumentSlotState,
+  'blueprint' | 'latexCode' | 'entryIds' | 'strategyResolution'
+>;
 
 interface KeptWorkspace {
   docs: Partial<Record<WorkspaceSlotKey, KeptDocument>>;
+  run: StudioRun | null;
   resolvedRole: string;
   strategyResolution: StrategyResolution | null;
 }
@@ -36,9 +41,6 @@ const isPublished = (doc: DocumentSlotState): boolean =>
   doc.savedArtifactId === doc.compileResult?.artifact_id &&
   doc.latexCode === doc.compileResult.sanitized_latex;
 
-const hasText = (doc: KeptDocument): boolean =>
-  doc.latexCode.trim() !== '' || doc.blueprint.trim() !== '';
-
 const entriesOf = <K extends string, V>(record: Partial<Record<K, V>>) =>
   Object.entries(record) as [K, V][];
 
@@ -49,15 +51,18 @@ export function collectUnsavedDocuments(
 ): UnsavedDocuments | null {
   const kept: UnsavedDocuments['workspaces'] = {};
   for (const [category, workspace] of entriesOf(workspaces)) {
+    const { resolvedRole, run, strategyResolution: research } = workspace;
+    // A run that can go on needs its finished documents too, published or not.
+    const canGoOn = documentsLeft(workspace).length > 0;
     const docs: KeptWorkspace['docs'] = {};
     for (const [slot, doc] of entriesOf(workspace.docs)) {
-      if (hasText(doc) && !isPublished(doc)) {
-        docs[slot] = { blueprint: doc.blueprint, latexCode: doc.latexCode };
+      if (hasText(doc) && (!isPublished(doc) || (canGoOn && run?.slots.includes(slot)))) {
+        const { blueprint, latexCode, entryIds, strategyResolution } = doc;
+        docs[slot] = { blueprint, latexCode, entryIds, strategyResolution };
       }
     }
-    if (Object.keys(docs).length > 0) {
-      const { resolvedRole, strategyResolution } = workspace;
-      kept[category] = { docs, resolvedRole, strategyResolution };
+    if (canGoOn || Object.keys(docs).length > 0) {
+      kept[category] = { docs, run, resolvedRole, strategyResolution: research };
     }
   }
   return Object.keys(kept).length > 0 ? { form, workspaces: kept } : null;
@@ -77,6 +82,9 @@ function readForm(stored: unknown): StudioFormState {
     : ALL_BASELINE_LANGUAGES;
   return { ...form, baselineLanguages: [...languages] };
 }
+
+const readResolution = (stored: unknown): StrategyResolution | null =>
+  isRecord(stored) ? (stored as unknown as StrategyResolution) : null;
 
 export interface RestoredStudio {
   form: StudioFormState;
@@ -103,30 +111,34 @@ export function restoreStudio(): RestoredStudio {
         isRecord(doc) &&
         typeof doc.blueprint === 'string' &&
         typeof doc.latexCode === 'string' &&
-        hasText(doc as unknown as KeptDocument)
+        hasText({ blueprint: doc.blueprint, latexCode: doc.latexCode })
       ) {
         workspace.docs[slot] = {
           ...createEmptyDocSlot(),
           status: doc.latexCode.trim() ? 'ready' : 'idle',
           blueprint: doc.blueprint,
           latexCode: doc.latexCode,
+          entryIds: Array.isArray(doc.entryIds)
+            ? doc.entryIds.filter((id) => typeof id === 'string')
+            : [],
+          strategyResolution: readResolution(doc.strategyResolution),
         };
         restored.push(slot);
       }
     }
-    if (restored.length === 0) {
-      continue;
+    workspace.run = readRun(
+      keptWorkspace.run,
+      Object.keys(workspace.docs) as WorkspaceSlotKey[],
+    );
+    if (restored.length > 0) {
+      count += restored.length;
+      workspace.activeSlot = restored[0];
+      workspace.activeTab = workspace.docs[restored[0]].latexCode.trim() ? 'latex' : 'blueprint';
     }
-    count += restored.length;
-    workspace.activeSlot = restored[0];
-    workspace.activeTab = workspace.docs[restored[0]].latexCode.trim() ? 'latex' : 'blueprint';
     if (typeof keptWorkspace.resolvedRole === 'string') {
       workspace.resolvedRole = keptWorkspace.resolvedRole;
     }
-    if (isRecord(keptWorkspace.strategyResolution)) {
-      workspace.strategyResolution =
-        keptWorkspace.strategyResolution as unknown as StrategyResolution;
-    }
+    workspace.strategyResolution = readResolution(keptWorkspace.strategyResolution);
   }
-  return { form: count > 0 ? readForm(stored.form) : INITIAL_FORM, workspaces, count };
+  return { form: isRecord(stored.form) ? readForm(stored.form) : INITIAL_FORM, workspaces, count };
 }

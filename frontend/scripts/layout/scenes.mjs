@@ -5,7 +5,7 @@ const WIDE = { width: 1440, height: 900 };
 /** Where the Studio shows its settings and its results one at a time. */
 const COMPACT_BELOW = 1024;
 const RESULTS = ['generating', 'result', 'letter', 'blueprint', 'editor', 'pdf'];
-const SETTINGS = ['studio', 'baseline', 'baselineKept', 'network'];
+const SETTINGS = ['studio', 'baseline', 'baselineKept', 'network', 'stopped'];
 
 export function makeScenes(page, address) {
   const button = (name, exact) => page.getByRole('button', { name, exact });
@@ -91,6 +91,12 @@ export function makeScenes(page, address) {
       }, runningEvents());
       await fillJob('Rust and C++ simulation. '.repeat(20));
       await page.getByRole('progressbar', { name: 'Progress' }).waitFor();
+    },
+    // Stopped halfway: the settings offer to go on.
+    stopped: async () => {
+      await scenes.generating();
+      await button('Stop', true).click();
+      await button(/^Continue \(/).waitFor();
     },
     // The app was closed before the documents were published.
     restored: async () => {

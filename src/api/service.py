@@ -5,7 +5,7 @@ Application service orchestrating the Document Studio API endpoints and SSE stre
 import logging
 import os
 import uuid
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
@@ -16,8 +16,10 @@ from src.api.blueprint_stage import (
     BlueprintJob,
     build_blueprint_context,
     build_blueprint_job,
+    go_on_from,
     write_blueprint,
 )
+from src.api.continued_run import documents_of_run, finished_document, known_strategy
 from src.api.deterministic_pipeline import (
     should_use_deterministic_master_cv,
     stream_deterministic_master_cv,
@@ -60,6 +62,7 @@ from src.api.pipeline_helpers import (
 from src.api.run_progress import (
     RunDocument,
     RunSteps,
+    continuing,
     planning,
     reading_database,
     researching,
@@ -90,7 +93,6 @@ from src.utils.company_research import (
     CompanyResearchClient,
     StrategyResolution,
     format_strategy_context_block,
-    resolve_application_tier,
 )
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.document_corpus import (
@@ -105,26 +107,6 @@ from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
 
 logger = logging.getLogger(__name__)
-
-
-def _documents_of_run(req: GenerateRequest) -> list[RunDocument]:
-    """The documents a run writes, in order, to say how far it is."""
-    strategy = resolve_application_tier(req.strategy, req.role or "")
-    languages = (
-        resolve_target_languages(req, "en")
-        if strategy in BASELINE_STRATEGIES
-        else ["en"]
-    )
-    documents: list[DocumentType] = (
-        ["resume"] if len(languages) > 1 else resolve_target_documents(req)
-    )
-    return [
-        RunDocument(
-            document, language, strategy, should_use_deterministic_master_cv(strategy, document)
-        )
-        for language in languages
-        for document in documents
-    ]
 
 
 class ProfessionalNotFoundError(LookupError):
@@ -704,6 +686,46 @@ class DocumentStudioService:
             compile_result=compile_response,
         )
 
+    def _stream_blueprint(
+        self,
+        ctx: StreamContext,
+        models: StageModels,
+        progress: StreamProgress,
+        doc_type: DocumentType,
+        strategy_sections: list[str],
+    ) -> Generator[str, None, str]:
+        """Stage 1 of a document: stream its step and its blueprint, and return the latter."""
+        shared = progress.shared_selection
+        language = ctx.resolution.resolved_language
+        document = RunDocument(doc_type, language, ctx.resolution.strategy)
+        yield progress.steps.begin(
+            planning(
+                document,
+                same_entries=doc_type == "resume" and shared.lead is not None,
+                kept=shared.kept_from_earlier(language),
+            ),
+            document,
+        )
+        doc_jd = build_blueprint_context(
+            ctx, doc_type, strategy_sections, progress.resume_blueprint
+        )
+        blueprint = write_blueprint(build_blueprint_job(ctx, models, doc_type, doc_jd), shared)
+        if doc_type == "resume":
+            progress.resume_blueprint = blueprint
+        payload = BlueprintResponse(
+            professional_id=ctx.candidate.prof_id,
+            blueprint=blueprint,
+            resolved_role=ctx.resolved_role,
+            job_description_used=doc_jd,
+            language=language,
+            strategy=ctx.resolution.strategy,
+            document_type=doc_type,
+            strategy_resolution=to_strategy_schema(ctx.resolution),
+            entry_ids=list(shared.entry_ids),
+        )
+        yield format_sse_event("blueprint", payload.model_dump())
+        return blueprint
+
     def _stream_single_document(
         self,
         ctx: StreamContext,
@@ -713,7 +735,10 @@ class DocumentStudioService:
         *,
         is_last_doc: bool,
     ) -> Iterator[str]:
+        finished = finished_document(ctx.req, doc_type, ctx.resolution.resolved_language)
         if should_use_deterministic_master_cv(ctx.resolution.strategy, doc_type):
+            if finished is not None and finished.is_written:
+                return
             compile_fn = self._build_compile_fn(
                 document_type="resume", language=ctx.resolution.resolved_language,
                 strategy="master_cv", role=ctx.resolved_role,
@@ -727,20 +752,14 @@ class DocumentStudioService:
 
         active_strategy = ctx.resolution.strategy
         active_language = ctx.resolution.resolved_language
-        strategy_schema = to_strategy_schema(ctx.resolution)
+        shared = progress.shared_selection
+        if finished is not None and doc_type == "resume":
+            go_on_from(build_blueprint_job(ctx, models, doc_type, ""), finished, shared)
+            progress.resume_blueprint = finished.blueprint
+        if finished is not None and finished.is_written:
+            return
         strategy_context = format_strategy_context_block(
             ctx.resolution, document_type=doc_type
-        )
-
-        shared = progress.shared_selection
-        document = RunDocument(doc_type, active_language, active_strategy)
-        yield progress.steps.begin(
-            planning(
-                document,
-                same_entries=doc_type == "resume" and shared.lead is not None,
-                kept=shared.kept_from_earlier(active_language),
-            ),
-            document,
         )
         active_provider = Config.resolve_provider(ctx.req.provider)
         exemplar_block = build_exemplar_for_provider(
@@ -757,32 +776,12 @@ class DocumentStudioService:
             ctx.corpus,
             gemini_tier=ctx.req.gemini_tier,
         )
-        doc_strategy_sections = [strategy_context]
-        if exemplar_block:
-            doc_strategy_sections.append(exemplar_block)
-        doc_jd = build_blueprint_context(
-            ctx, doc_type, doc_strategy_sections, progress.resume_blueprint
-        )
         shield = ctx.candidate.pii_shield
-        blueprint = write_blueprint(
-            build_blueprint_job(ctx, models, doc_type, doc_jd),
-            shared,
-        )
-        if doc_type == "resume":
-            progress.resume_blueprint = blueprint
-
-        blueprint_payload = BlueprintResponse(
-            professional_id=ctx.candidate.prof_id,
-            blueprint=blueprint,
-            resolved_role=ctx.resolved_role,
-            job_description_used=doc_jd,
-            language=active_language,
-            strategy=active_strategy,
-            document_type=doc_type,
-            strategy_resolution=strategy_schema,
-            entry_ids=list(shared.entry_ids),
-        )
-        yield format_sse_event("blueprint", blueprint_payload.model_dump())
+        if finished is not None:
+            blueprint = finished.blueprint
+        else:
+            sections = [strategy_context, exemplar_block] if exemplar_block else [strategy_context]
+            blueprint = yield from self._stream_blueprint(ctx, models, progress, doc_type, sections)
 
         coder_keep_alive: float | str = 0 if is_last_doc else models.warm_keep_alive
         photo_for_doc = resolve_photo_for_document(
@@ -847,10 +846,12 @@ class DocumentStudioService:
     def _iter_full_pipeline_events(self, req: GenerateRequest) -> Iterator[str]:
         try:
             active_provider = Config.resolve_provider(req.provider)
-            documents = _documents_of_run(req)
+            documents = documents_of_run(req)
             steps = RunSteps.of_run(documents, active_provider)
             yield steps.begin(
-                researching(
+                continuing()
+                if req.finished
+                else researching(
                     req.company, documents[0].strategy, reads_links=bool(req.event_urls)
                 )
             )
@@ -862,7 +863,8 @@ class DocumentStudioService:
             )
             if enriched_jd != req.job_description:
                 req = req.model_copy(update={"job_description": enriched_jd})
-            raw_resolution = self._resolve_company_strategy(
+            known_resolution = known_strategy(req)
+            raw_resolution = known_resolution or self._resolve_company_strategy(
                 provider=active_provider,
                 company=req.company,
                 role=req.role or "",
@@ -882,7 +884,7 @@ class DocumentStudioService:
 
             raw_prof_id = professional_data.get("_id")
             corpus = load_historical_corpus(db_client, raw_prof_id)
-            resolution = calibrate_resolution_with_corpus(
+            resolution = known_resolution or calibrate_resolution_with_corpus(
                 raw_resolution,
                 CorpusQuery(
                     company=req.company,

@@ -176,6 +176,30 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     }
   });
 
+  it('has no known problem in the Studio when a run that ended early can go on', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    vi.spyOn(api, 'streamPipeline').mockImplementation(async (_request, onEvent) => {
+      onEvent({
+        event: 'blueprint',
+        data: {
+          professional_id: 'prof-1',
+          blueprint: '## Projects',
+          resolved_role: 'generalist',
+          job_description_used: '',
+          language: 'en',
+          strategy: 'generalist_online_resume',
+          document_type: 'resume',
+        },
+      });
+      onEvent({ event: 'error', data: { message: 'The model is not available.' } });
+    });
+    render(<App api={api} initialView="studio" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Baseline CVs' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Generate Generalist Resumes/ }));
+    await screen.findByRole('button', { name: 'Continue (3 left)' });
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('has no known problem in the notice about restored documents and its question', async () => {
     render(
       <RestoredDocumentsNotice

@@ -40,7 +40,7 @@ import { WorkspaceBanners } from './components/WorkspaceBanners';
 import { FileDropLayer } from './components/ui/FileDropLayer';
 import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
-import { needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
+import { isAttachmentPending, needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { useEarlierResume } from './hooks/useEarlierResume';
 import { useKeptCopy } from './hooks/useKeptCopy';
@@ -72,10 +72,19 @@ import {
 } from './utils/studioRequests';
 import { advanceProgress } from './utils/runProgress';
 import {
+  type StudioRun,
+  documentsLeft,
+  finishedWork,
+  hasLatex,
+  hasText,
+  runKey,
+} from './utils/studioRun';
+import {
   type BatchSaveSummary,
   type CategoryWorkspace,
   type CompactPane,
   type DocumentSlotState,
+  type ProcessItemStatus,
   type SplitMode,
   type WorkspaceCategory,
   type WorkspaceSlotKey,
@@ -100,6 +109,10 @@ import { announcementRegion } from './utils/announce';
 import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { errorMessage } from './utils/errorMessage';
 import { handleTabListKeys } from './utils/tabListKeys';
+
+/** Where a document stands when nothing is done with it any more. */
+const restingStatus = (doc: DocumentSlotState): ProcessItemStatus =>
+  hasLatex(doc) ? 'ready' : 'idle';
 
 interface AppProps {
   api?: StudioApiClient;
@@ -237,6 +250,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   } | null>(null);
 
   const activeWs = workspaces[activeCategory];
+  // For what goes on after its page was drawn, such as a retry of a failed run.
+  const workspacesRef = useRef(workspaces);
+  useEffect(() => {
+    workspacesRef.current = workspaces;
+  }, [workspaces]);
   const {
     docs,
     activeSlot,
@@ -671,7 +689,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       const next = { ...prev };
       for (const key of Object.keys(next) as WorkspaceSlotKey[]) {
         if (next[key].status === 'queued' || next[key].status === 'running') {
-          next[key] = { ...next[key], status: 'idle' };
+          next[key] = { ...next[key], status: restingStatus(next[key]) };
         }
       }
       return next;
@@ -703,7 +721,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           next[key] = attachRepairHint(next[key]);
           markedRunning = true;
         } else if (next[key].status === 'queued') {
-          next[key] = { ...next[key], status: 'idle' };
+          next[key] = { ...next[key], status: restingStatus(next[key]) };
         }
       }
       if (!markedRunning) {
@@ -873,6 +891,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       }));
       focusTab('latex');
     } else if (evt.event === 'done') {
+      completeRun();
       const firstSlot = activeBatchRef.current[0];
       if (firstSlot && !userPinnedSlotRef.current) {
         setActiveSlot(firstSlot);
@@ -905,17 +924,82 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
-  const queueBatchSlots = (targetSlots: WorkspaceSlotKey[]) => {
-    setActiveBatchSlots(targetSlots);
-    activeBatchRef.current = targetSlots;
-    setActiveSlot(targetSlots[0]);
-    setDocs((prev) => {
-      const next = { ...prev };
-      for (const slot of targetSlots) {
-        next[slot] = { ...createEmptyDocSlot(), status: 'queued' };
-      }
-      return next;
+  /** The documents as they are now, also for a retry of something that failed earlier. */
+  const latestDocs = () => workspacesRef.current[activeCategoryRef.current].docs;
+
+  const completeRun = () => {
+    updateWorkspace(targetCategory(), (prev) => ({
+      ...prev,
+      run: prev.run && { ...prev.run, isComplete: true },
+    }));
+  };
+
+  /** Write every document of a new run, or only what one that ended early still misses. */
+  const writeRun = async (
+    run: StudioRun,
+    { isNew = false, execOverride }: { isNew?: boolean; execOverride?: ExecutionOverride } = {},
+  ) => {
+    const before = { ...workspacesRef.current[activeCategoryRef.current], run };
+    const left = isNew ? run.slots : run.slots.filter((slot) => !before.docs[slot].compileResult);
+    if (left.length === 0) {
+      // Everything is written: it failed while the model was correcting a document.
+      await handleFixBatchWithAi(run.slots, execOverride);
+      return;
+    }
+    const controller = startOperation();
+    setWorkspaceGeminiTier(execOverride?.geminiTier === 'free' ? 'free' : 'paid');
+    const { activeProvider, activeTier } = beginExecTracking(execOverride, (nextOverride) => {
+      void writeRun(run, { execOverride: nextOverride });
     });
+    activeBatchRef.current = run.slots;
+    updateWorkspace(targetCategory(), (prev) => ({
+      ...prev,
+      run,
+      activeBatchSlots: run.slots,
+      activeSlot: left[0] ?? run.slots[0],
+      strategyResolution: isNew ? null : prev.strategyResolution,
+      docs: {
+        ...prev.docs,
+        ...Object.fromEntries(
+          left.map((slot) => [
+            slot,
+            { ...(isNew ? createEmptyDocSlot() : prev.docs[slot]), status: 'queued' as const },
+          ]),
+        ),
+      },
+    }));
+    setCompactPane('workspace');
+    const verb = isNew ? 'Starting' : 'Continuing';
+    setStatusMessage(
+      activeTier === 'free' ? `${verb} with the Gemini Free Tier...` : `${verb}...`,
+    );
+
+    try {
+      const toCompile = isNew ? [] : left.filter((slot) => hasLatex(before.docs[slot]));
+      await compileSlots(toCompile, before.docs, controller.signal);
+      if (toCompile.length < left.length) {
+        await api.streamPipeline(
+          {
+            ...run.request,
+            provider: activeProvider,
+            gemini_tier: activeTier === 'free' ? 'free' : undefined,
+            finished: isNew ? undefined : finishedWork(before),
+          },
+          handleStreamEvent,
+          controller.signal,
+        );
+      } else {
+        completeRun();
+      }
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        markActiveBatchFailed('Pipeline failed.');
+        setErrorBanner(errorMessage(err, 'Pipeline failed.'));
+        void loadHealth();
+      }
+    } finally {
+      finishOperation(true);
+    }
   };
 
   const executeFullPipeline = async (
@@ -926,33 +1010,16 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     if (getMissingRequiredFields(sourceForm).length > 0) {
       return;
     }
-    const controller = startOperation();
-    setWorkspaceGeminiTier(execOverride?.geminiTier === 'free' ? 'free' : 'paid');
-    const { activeTier } = beginExecTracking(execOverride, (nextOverride) => {
-      void executeFullPipeline(sourceForm, clarificationBlock, nextOverride);
-    });
-    const request = buildGenerateRequest(sourceForm, clarificationBlock, execOverride);
-    const targetSlots = resolveTargetSlotsForForm(sourceForm, request.document_mode);
-    queueBatchSlots(targetSlots);
-    setCompactPane('workspace');
-    setStrategyResolution(null);
-    setStatusMessage(
-      activeTier === 'free'
-        ? 'Starting again with the Gemini Free Tier...'
-        : 'Starting...',
+    const request = buildGenerateRequest(sourceForm, clarificationBlock);
+    await writeRun(
+      {
+        key: runKey(buildGenerateRequest(sourceForm)),
+        slots: resolveTargetSlotsForForm(sourceForm, request.document_mode),
+        request,
+        isComplete: false,
+      },
+      { isNew: true, execOverride },
     );
-
-    try {
-      await api.streamPipeline(request, handleStreamEvent, controller.signal);
-    } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
-        markActiveBatchFailed('Pipeline failed.');
-        setErrorBanner(errorMessage(err, 'Pipeline failed.'));
-        void loadHealth();
-      }
-    } finally {
-      finishOperation(true);
-    }
   };
 
   /**
@@ -1183,34 +1250,46 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
-  const handleCompile = async () => {
-    if (isBusy || !currentDoc.latexCode.trim()) {
-      return;
-    }
-    const targetSlot = activeSlot;
-    const controller = startOperation();
-    setStatusMessage(
-      `Creating the PDF of ${getSlotDisplayLabel(targetSlot)}...`,
-    );
-    try {
+  /** Make PDFs from the LaTeX of `source`, one after the other, without a model. */
+  const compileSlots = async (
+    slots: readonly WorkspaceSlotKey[],
+    source: Record<WorkspaceSlotKey, DocumentSlotState>,
+    signal: AbortSignal,
+  ) => {
+    for (const slot of slots) {
+      signal.throwIfAborted();
+      focusSlot(slot);
+      const label = getSlotDisplayLabel(slot);
+      setStatusMessage(`Creating the PDF of ${label}...`);
       const res = await api.compileLatex(
         {
-          latex_code: currentDoc.latexCode,
-          document_type: getSlotDocumentType(targetSlot),
-          language: getSlotLanguage(targetSlot, resolvedAppLanguage),
+          latex_code: source[slot].latexCode,
+          document_type: getSlotDocumentType(slot),
+          language: getSlotLanguage(slot, resolvedAppLanguage),
           strategy: effectiveStrategy,
           role: effectiveRole,
           company: effectiveCompany,
           country: effectiveCountry,
         },
-        controller.signal,
+        signal,
       );
-      applyCompileOutcome(targetSlot, res);
+      applyCompileOutcome(slot, res);
+      updateDoc(slot, (prev) => ({ ...prev, status: res.success ? 'ready' : 'error' }));
       setStatusMessage(
         res.success
-          ? `${getSlotDisplayLabel(targetSlot)} compiled (${res.page_count === null ? '? pages' : countOf(res.page_count, 'page')}).`
+          ? `${label} compiled (${res.page_count === null ? '? pages' : countOf(res.page_count, 'page')}).`
           : `Compilation reported ${countOf(res.diagnostics.length, 'error')}.`,
       );
+    }
+  };
+
+  const handleCompile = async () => {
+    if (isBusy || !hasLatex(currentDoc)) {
+      return;
+    }
+    const controller = startOperation();
+    try {
+      await compileSlots([activeSlot], docs, controller.signal);
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         setStatusMessage('Compilation failed.');
@@ -1230,7 +1309,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     overrideFeedback?: string,
     execOverride?: ExecutionOverride,
   ): Promise<CompileResponse | null> => {
-    const slotDoc = docs[targetSlot];
+    const slotDoc = latestDocs()[targetSlot];
     const feedback =
       overrideFeedback?.trim() ||
       slotDoc.fixFeedback.trim() ||
@@ -1322,7 +1401,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     execOverride?: ExecutionOverride,
   ) => {
     const repairableSlots = targetSlots.filter((key) => {
-      const slot = docs[key];
+      const slot = latestDocs()[key];
       const feedback =
         slot.fixFeedback.trim() ||
         (slot.compileResult ? buildDefaultFixFeedback(slot.compileResult) : '');
@@ -1596,6 +1675,19 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const isSinglePageStrategy =
     activeDocType === 'cover_letter' || effectiveStrategy !== 'master_cv';
 
+  // What the last run still misses, while the form asks for the same documents.
+  const leftSlots = documentsLeft(activeWs);
+  const canContinue =
+    leftSlots.length > 0 &&
+    !jdAttachments.items.some((item) => needsProcessing(item) || isAttachmentPending(item)) &&
+    activeWs.run?.key ===
+      runKey(
+        buildGenerateRequest({
+          ...form,
+          jobDescription: composeJobContext(form.jobDescription, jdAttachments.items),
+        }),
+      );
+
   const isSlotCompleted = (slotKey: WorkspaceSlotKey): boolean => {
     const slot = docs[slotKey];
     return slot.status === 'ready' || slot.status === 'error';
@@ -1665,7 +1757,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   // at its blueprint.
   const handleSelectDocument = (rawKey: string) => {
     const slotKey = rawKey as WorkspaceSlotKey;
-    if (!docs[slotKey] || !isSlotCompleted(slotKey)) {
+    if (!docs[slotKey] || !(isSlotCompleted(slotKey) || (!isBusy && hasText(docs[slotKey])))) {
       return;
     }
     if (isBusy) {
@@ -1691,13 +1783,16 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
 
   // During a run, its documents, each with how far it is; afterwards, every
   // finished document of the category.
-  const documentKeys: WorkspaceSlotKey[] = isBusy ? relevantBatchKeys : completedCategorySlots;
+  const documentKeys: WorkspaceSlotKey[] = isBusy
+    ? relevantBatchKeys
+    : categorySlots.filter((key) => isSlotCompleted(key) || hasText(docs[key]));
   const documentTabs: DocumentTab[] =
     documentKeys.length > 1
       ? documentKeys.map((key) => ({
           key,
           label: getSlotDisplayLabel(key),
           status: docs[key].status,
+          isPlanned: !isBusy && !hasLatex(docs[key]) && hasText(docs[key]),
           pageCount: docs[key].compileResult?.page_count ?? null,
           pageOverflow: Boolean(docs[key].compileResult?.page_overflow),
           compileFailed: docs[key].compileResult?.success === false,
@@ -1858,6 +1953,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             earlierResume={earlierResume}
             attachments={jdAttachments}
             onImportError={setErrorBanner}
+            documentsLeft={canContinue ? leftSlots.length : 0}
+            onContinue={() => activeWs.run && void writeRun(activeWs.run)}
             onRunFullPipeline={() => void handleRunFullPipeline()}
           />
 

@@ -114,6 +114,26 @@ class HealthResponse(BaseModel):
     components: list[ComponentHealthSchema] = Field(default_factory=list)
 
 
+class FinishedDocument(BaseModel):
+    """A document that a run had planned, or written, when it ended early."""
+
+    document_type: DocumentType = "resume"
+    language: ResolvedLanguageCode
+    blueprint: str = Field(..., min_length=1)
+    entry_ids: list[Annotated[str, Field(max_length=64)]] = Field(
+        default_factory=list, max_length=100
+    )
+    # Its whole text is written, and not only its blueprint.
+    is_written: bool = False
+
+
+class FinishedWork(BaseModel):
+    """What a run finished before it ended early, so that the next one goes on from there."""
+
+    strategy_resolution: StrategyResolutionSchema | None = None
+    documents: list[FinishedDocument] = Field(default_factory=list, max_length=4)
+
+
 class GenerateRequest(BaseModel):
     """Input payload for full pipeline execution or Stage 1 blueprint generation."""
 
@@ -134,6 +154,7 @@ class GenerateRequest(BaseModel):
     gemini_tier: GeminiTierType | None = None
     # Shows the entries of the last saved Generalist Online Resume instead of choosing again.
     keep_entries: bool = False
+    finished: FinishedWork | None = None
 
     @model_validator(mode="after")
     def _keeps_entries_of_a_generalist_resume(self) -> Self:

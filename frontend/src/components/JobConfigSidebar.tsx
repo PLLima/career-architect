@@ -51,6 +51,9 @@ interface JobConfigSidebarProps {
   attachments: AttachmentList;
   /** Report files that cannot be attached (unsupported, unreadable). */
   onImportError?: (message: string) => void;
+  /** How many documents the last run still misses, when it can go on; otherwise 0. */
+  documentsLeft?: number;
+  onContinue?: () => void;
   onRunFullPipeline: () => void;
 }
 
@@ -112,6 +115,8 @@ export function JobConfigSidebar({
   earlierResume,
   attachments,
   onImportError,
+  documentsLeft = 0,
+  onContinue,
   onRunFullPipeline,
 }: JobConfigSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -137,16 +142,20 @@ export function JobConfigSidebar({
     !isProcessingAttachments &&
     // Whether the entries stay is only known, and shown, once the last resume is read.
     !(offersEntries && earlierResume.status === 'loading');
+  const continues = documentsLeft > 0;
+  const generate = continues && onContinue ? onContinue : onRunFullPipeline;
+  const generateLabel = continues
+    ? `Continue (${documentsLeft} left)`
+    : getGenerateButtonLabel(form);
   const jdInput = useTextHistory<HTMLTextAreaElement>({
     value: form.jobDescription,
     onChange: (jobDescription) => onChange({ jobDescription }),
     onSubmit: () => {
       if (canGenerate) {
-        onRunFullPipeline();
+        generate();
       }
     },
   });
-  const generateLabel = getGenerateButtonLabel(form);
   const resumeLocked = form.includeResume && !form.includeCoverLetter;
   const coverLetterLocked = form.includeCoverLetter && !form.includeResume;
 
@@ -669,7 +678,7 @@ export function JobConfigSidebar({
         <button
           type="button"
           disabled={!canGenerate}
-          onClick={onRunFullPipeline}
+          onClick={generate}
           title={isBusy ? undefined : `${generateLabel} (${submitShortcutLabel()})`}
           className="flex w-full cursor-pointer select-none items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
         >
@@ -680,6 +689,19 @@ export function JobConfigSidebar({
           )}
           {isBusy ? 'Working…' : generateLabel}
         </button>
+        {!isBusy && continues && (
+          <p className="cursor-text select-text text-[11px] leading-snug text-text-muted">
+            What is already written is kept.{' '}
+            <button
+              type="button"
+              disabled={!canGenerate}
+              onClick={onRunFullPipeline}
+              className="cursor-pointer rounded font-semibold text-accent underline underline-offset-2 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Start over
+            </button>
+          </p>
+        )}
       </div>
     </section>
   );

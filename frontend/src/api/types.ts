@@ -108,6 +108,20 @@ export interface GenerateRequest {
   gemini_tier?: GeminiTier;
   /** Keep the entries of the last resume saved (Generalist Online Resume only). */
   keep_entries?: boolean;
+  finished?: FinishedWork;
+}
+
+/** What a run left when it ended early, so that the next one goes on from there. */
+export interface FinishedWork {
+  strategy_resolution: StrategyResolution | null;
+  documents: Array<{
+    document_type: DocumentType;
+    language: LanguageCode;
+    blueprint: string;
+    entry_ids: string[];
+    /** Its whole text is written, and not only its blueprint. */
+    is_written: boolean;
+  }>;
 }
 
 /** What the next Generalist Online Resume can keep of the last one saved. */

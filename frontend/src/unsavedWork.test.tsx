@@ -35,7 +35,7 @@ describe('documents nobody has published yet', () => {
     const doc = workspaces.master.docs['baseline:fr'];
     doc.latexCode = LATEX;
     expect(collectUnsavedDocuments(FORM, workspaces)?.workspaces.master?.docs).toEqual({
-      'baseline:fr': { latexCode: LATEX, blueprint: '' },
+      'baseline:fr': { latexCode: LATEX, blueprint: '', entryIds: [], strategyResolution: null },
     });
     doc.compileResult = { artifact_id: 'a1', sanitized_latex: LATEX } as CompileResponse;
     doc.savedArtifactId = 'a1';

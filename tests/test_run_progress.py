@@ -6,6 +6,7 @@ import unittest
 from typing import Any
 from unittest.mock import MagicMock
 
+from src.api.continued_run import documents_of_run
 from src.api.latex_stage import (
     AutoRepairSpec,
     RepairTarget,
@@ -17,6 +18,7 @@ from src.api.run_progress import (
     RunDocument,
     RunSteps,
     StepText,
+    continuing,
     creating_pdf,
     fitting,
     planning,
@@ -27,7 +29,6 @@ from src.api.run_progress import (
     writing,
 )
 from src.api.schemas import CompileResponse, DiagnosticSchema, GenerateRequest
-from src.api.service import _documents_of_run
 from src.config import LLMProviderName
 from src.utils.pii_shield import PIIShield
 
@@ -90,7 +91,7 @@ class TestRunProgress(unittest.TestCase):
             ({"strategy": "generalist_online_resume", "languages": ["fr"]}, ["resume (FR)"]),
         ):
             with self.subTest(request=request):
-                documents = _documents_of_run(GenerateRequest.model_validate(request))
+                documents = documents_of_run(GenerateRequest.model_validate(request))
                 self.assertEqual([document.name for document in documents], names)
 
     def test_every_text_is_plain_and_says_what_happens(self) -> None:
@@ -105,6 +106,7 @@ class TestRunProgress(unittest.TestCase):
             repairing(_RESUME, failed, 1, 2),
             repairing(_LETTER, _compiled(page_count=2, page_overflow=True), 2, 2),
             planning(_MASTER, same_entries=True),
+            continuing(),
             planning(RunDocument("resume", "en", "generalist_online_resume")),
             *(
                 step(document)

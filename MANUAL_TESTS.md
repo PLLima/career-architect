@@ -1,0 +1,335 @@
+# Manual Tests of the Installed App
+
+This guide checks every feature of Career Architect the way a person uses it: in the installed app, with a real window, real files, a real model and real accounts. The automated tests cannot do that, because they imitate the window, the network and the models.
+
+Use it to try the app on another operating system, before a release, or after a change that touches a feature. No knowledge of the code is needed.
+
+- [How to use it](#how-to-use-it)
+- [Prepare](#prepare)
+- [Quick check](#quick-check)
+- [Full check](#full-check): [Install](#1-install-and-first-start-ins) · [Window and keyboard](#2-window-navigation-and-keyboard-nav) · [Profile Core](#3-profile-core-cor) · [Career sections](#4-career-sections-sec) · [Visual Media](#5-visual-media-med) · [Career Intake](#6-career-intake-int) · [Job application](#7-job-application-app) · [Networking handout](#8-networking-handout-net) · [Baseline CVs](#9-baseline-cvs-bas) · [Plan, LaTeX and PDF](#10-plan-latex-and-pdf-edt) · [Export and publish](#11-export-publish-and-saved-documents-pub) · [Clearing the inputs](#12-clearing-the-inputs-clr) · [Stop, close and crash](#13-stop-close-and-crash-saf) · [Problems and Local Mode](#14-problems-free-tier-and-local-mode-err) · [GitHub](#15-github-git) · [LinkedIn](#16-linkedin-lin) · [Update and uninstall](#17-update-and-uninstall-upd)
+- [Read the documents](#read-the-documents)
+- [Known limits](#known-limits)
+- [What to test after a change](#what-to-test-after-a-change)
+- [Report](#report)
+
+---
+
+## How to use it
+
+1. Copy this file, or print it, and tick each box as you go: ✅ it did what the table says, ❌ it did not. Write down the number of each ❌, such as `APP-4`.
+2. Follow the order within a section, because a test often uses what the one before it made. The sections can be done on different days.
+3. Marks next to a number:
+   - **€** a paid model is called.
+   - **🌐** something changes online: Cloudinary, GitHub or the website.
+   - **💻** it depends on the operating system, so do it again on each one.
+
+**On another operating system**, do the [Quick check](#quick-check) and every test marked 💻. The rest behaves the same everywhere.
+
+**Cost.** Known costs with `gemini-helium`: about €0.03 for a Career Intake request, €0.12 to €0.15 for a Generalist Online Resume in three languages, €0.26 to €0.29 for a targeted resume with its letter, and €0.05 for the LinkedIn headline and About. Added up, a full check should cost about €1 to €2; nobody has measured it as a whole. The Master CV costs nothing.
+
+## Prepare
+
+### Protect your real data
+The app works on the database named in its settings file. Choose one way:
+
+- **A copy (safest).** In MongoDB Compass, create a database named `portfolio_test` and import the collections of `portfolio` that you exported as JSON (`professionals`, `resumes`, `coverLetters`). In the settings file, set `DB_NAME=portfolio_test`, and leave the Cloudinary and website update settings empty, because a published Generalist Online Resume or Master CV replaces the real one online even when the database is a copy. Publishing then saves in the copy only. Leave out the other tests marked 🌐: MED-2, MED-3, PUB-4, PUB-9, GIT-4 and GIT-6.
+- **Your own database.** Start the name of everything you add with `TEST`, and delete it at the end. Do the 🌐 tests only when you are happy to replace what is online.
+
+### Files to have ready
+| Name used here | What it is |
+| :--- | :--- |
+| **Posting** | The text below, copied as text |
+| **Screenshot** | A picture (PNG) of the posting, with its title, company and country visible |
+| **PDF** | Any PDF with text that can be selected, such as a certificate |
+| **Notes file** | A short `.md` or `.txt` file about something you did |
+| **Wrong file** | A file the app does not read, such as a `.zip` or an `.mp3` |
+| **Photo** | A portrait from a phone (JPEG), which holds its place and camera data |
+
+> Software Engineering Intern, Example Robotics, Paris, France. Internship of 6 months with a flexible start date. You will build simulation tools in Python and C++ for mobile robots, write tests, and present your results to the team. You are studying computer science or engineering and enjoy working with others.
+
+---
+
+## Quick check
+
+About 15 checks that show whether the app works on a computer. Do them in this order.
+
+| ✓ | Test | In short |
+| :---: | :--- | :--- |
+| ☐ | [INS-1](#1-install-and-first-start-ins) to INS-4 | It installs, starts, and is healthy with a settings file |
+| ☐ | NAV-1, NAV-2 | The four views open, by mouse and by keyboard |
+| ☐ | SEC-1, SEC-8 | An entry can be added and deleted |
+| ☐ | INT-2, INT-4 | Files can be dropped and pasted, and become a draft |
+| ☐ | BAS-1 | A Master CV is made in three languages, for free |
+| ☐ | EDT-4, EDT-6 | The PDF is sharp, and its links open in the browser |
+| ☐ | PUB-1 | A PDF is saved in a folder you choose |
+| ☐ | SAF-3, SAF-5 | Closing asks first, and a killed app loses nothing |
+| ☐ | APP-1 to APP-4 | A resume and a letter are written for a posting |
+
+---
+
+## Full check
+
+### 1. Install and first start (INS)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | INS-1 💻 | Install as the README says ("Install from a Release"). **Linux:** the `.deb` or `.rpm`. **Windows:** MiKTeX and Poppler first, then the `.msi` or `.exe`. **macOS:** MacTeX and Poppler first, then the `.dmg`. | It installs. On Linux, TeX Live and Poppler come with it. Windows and macOS warn once, because the app is not signed, and let you go on. |
+| ☐ | INS-2 💻 | Start the app from the system's menu, without a settings file. | The window opens on the **Main Menu**. The header names a problem, and opening it shows **System Diagnostics** with what is missing. |
+| ☐ | INS-3 💻 | Select **Open settings folder**. | Your file manager opens at the settings file. |
+| ☐ | INS-4 💻 | Fill in the database and Gemini settings, save the file, and start the app again. | Your name is on the Main Menu, with the number of entries of each section. The header shows no problem. |
+| ☐ | INS-5 | Disconnect from the internet and select **Check the connections again** in the header. Connect and select it again. | The problems are named in plain words, then go away. No setting, key or address is shown. |
+| ☐ | INS-6 💻 | Look at the settings file's permissions. | Only you can read it (Linux and macOS: `-rw-------`). |
+
+### 2. Window, navigation and keyboard (NAV)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | NAV-1 | From the Main Menu, open each tile, and come back each time. | Each one opens its own place: Document Studio, Career Intake, Profile Core, the nine sections, Saved Documents, Visual Media, GitHub, LinkedIn. |
+| ☐ | NAV-2 💻 | Press `Alt`+`1` to `Alt`+`4` (`Option` on a Mac). | The four views open in the order of the header. |
+| ☐ | NAV-3 💻 | Press `?`, then `/` in the Career Database. In the list of shortcuts, turn the single keys off and try again. | The list opens with the keys of your system; `/` goes to the search box. Turned off, the two keys do nothing, also after a restart. |
+| ☐ | NAV-4 | Put the mouse away. With `Tab`, `Enter`, the arrow keys and `Esc`, open a section, edit an entry, and close without saving. | You always see where you are. The dialog keeps the keyboard inside, asks before it drops a change, and gives the keyboard back to where you were. |
+| ☐ | NAV-5 💻 | Make the window as small as it goes, then fill the largest screen you have. Visit each view. | Nothing is cut off or covered, and nothing scrolls sideways. |
+| ☐ | NAV-6 💻 | Switch the system between light and dark. | The app follows at once, and all text is easy to read. |
+| ☐ | NAV-7 💻 | Turn on the system's screen reader (Orca, Narrator or VoiceOver) and go through the Document Studio form. | Every field and button says what it is, and messages are read when they appear. |
+| ☐ | NAV-8 💻 | Select any link that leaves the app, such as **Open my LinkedIn profile**. | It opens in your browser, and the app stays where it was. |
+| ☐ | NAV-9 💻 | On the Main Menu, drop a file onto the window. | The app says where files can be attached. It does not open the file. |
+
+### 3. Profile Core (COR)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | COR-1 | Open **Profile Core** and try to type. Then select **Edit Profile Core**. | It is locked until you ask to edit. |
+| ☐ | COR-2 | Change the tagline in English, look at it in French, and select **Cancel**. | Each language has its own text, with the default language below it while you translate. Cancel brings the old text back. |
+| ☐ | COR-3 | Change one word of the tagline and save. Then change it back. | The saved changes notice names the change and offers the next steps, such as the LinkedIn export. |
+| ☐ | COR-4 | Empty the email address and save. Then cancel. | It is refused with the reason, and the stored address stays. |
+
+### 4. Career sections (SEC)
+
+Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the other eight sections, and in each one add, edit and delete one `TEST` entry.
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | SEC-1 | Select **Add Project** and fill in the name, dates and two bullets in English. Select **Create Entry**. | The project is in the list. One notice names the change and offers to recreate the documents it reaches. |
+| ☐ | SEC-2 💻 | Edit it. In a bullet, make a word bold and another italic with the keyboard, undo, and redo. Paste formatted text from a browser or an office program. | The formatting works, undo goes back word by word, and pasted text keeps only its bold and italics. |
+| ☐ | SEC-3 | Add the French and Portuguese texts. | The default language is shown below each field while you translate. |
+| ☐ | SEC-4 | In the project, link an existing skill, and create a new one named `TEST Skill`. Then delete `TEST Skill` in **Skills**. | The new skill is linked and listed. The notice says that the deleted one was unlinked from the project. |
+| ☐ | SEC-5 | Add the same project again, then one with a slightly different name. | The first is refused as already there. For the second, the app offers to update the stored one or to add it anyway. |
+| ☐ | SEC-6 | Show one project more on the website than Profile Core allows. | The app asks which one to hide, or saves the new one without showing it. |
+| ☐ | SEC-7 | In each section, search, filter, sort in both directions, clear the filters, and change the page size. | The list follows, and only filters that can narrow it are offered. |
+| ☐ | SEC-8 | Delete the `TEST` entry. | It asks first. The notice reminds you that LinkedIn keeps the entry. |
+| ☐ | SEC-9 | In a **Focus Area**, search for an icon and choose it. In a **Language**, choose a framework and a level. In an **Achievement**, look at **Outcome**. | Icons are found by name, levels come with their text in three languages, and the outcome can be left for the app to decide. |
+
+### 5. Visual Media (MED)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | MED-1 💻 | Enlarge the photo and the signature, then **Download** one, and **Download all shown**. | They open large, and are saved in the folder you choose. **Open Folder** shows them. |
+| ☐ | MED-2 🌐 | Select **Upload Profile Photo** and choose the photo from your phone. | Two versions are made, and the notice says that the camera and place data were removed. Upload your usual photo again afterwards. |
+| ☐ | MED-3 🌐 | Select **Upload Signature** with a picture of a signature. | It is turned into the format the letters use. Upload your usual one again afterwards. |
+| ☐ | MED-4 | Select **Sync from Cloud**. | It says how many files it downloaded. |
+
+### 6. Career Intake (INT)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | INT-1 | Type a sentence about something you did. | **Clear All** appears next to the title of the notes. |
+| ☐ | INT-2 💻 | Drag the PDF and the notes file from your file manager onto the window. | The window says where they will go, and each becomes a chip with its name, type and size. |
+| ☐ | INT-3 💻 | Take a screenshot and press `Ctrl`+`V` (`⌘`+`V`) in the notes. Then copy a file in the file manager and paste it. | Both become chips. Selecting the picture enlarges it. |
+| ☐ | INT-4 € | Start the notes with `TEST`, and select **Draft Entry**. | The files are read, then one card for each entry is shown in three languages, with nothing you did not write. |
+| ☐ | INT-5 | Drop the wrong file. | It is refused with the reason, and the rest stays. |
+| ☐ | INT-6 | Change a sentence in a card. If a card asks questions, select **Answer in notes**. | The change stays, and the questions are written into the notes, ready to be answered. |
+| ☐ | INT-7 | Look at the suggested skills of a card, turn one off, open **Raw JSON**, and select **Commit to Career Database**. | The entry is in the database with only the skills you left on. |
+| ☐ | INT-8 € | Describe a project that won a prize. Save everything with **Commit All to Database**. | The project and its achievement are drafted in two cards, and both are saved. |
+| ☐ | INT-9 € | Ask to change the end date of a `TEST` entry, then ask to delete one. | A card shows the changed entry, and another asks before it deletes. Nothing changes until you confirm. |
+| ☐ | INT-10 € | Ask: "Are my projects up to date with the rest of my profile?" | You get an answer, even when nothing needs to change. |
+| ☐ | INT-11 € | Choose **Tagline & About** and ask for a shorter tagline. Discard the draft. | The card shows the new texts in three languages, and Profile Core stays as it was. |
+| ☐ | INT-12 € | Select **Import from GitHub**, search, show the forks, and attach a repository. Select **Draft Entry**. | Repositories that are in the database already are marked. The draft holds facts from the README only. |
+
+### 7. Job application (APP)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | APP-1 € | In the **Document Studio**, choose **Resume** and **Cover Letter**, leave the job title, company and country empty, and attach the screenshot. Select **Generate Resume + Cover Letter**. | The screenshot is read, and the three empty fields are filled in from it. |
+| ☐ | APP-2 | Read the questions. Answer the start date, such as "July or August 2027", and select **Apply & Generate**. | Questions are asked only about what the posting leaves open. **Skip & Generate** would go on without an answer. |
+| ☐ | APP-3 | Watch the run, open another view, and come back. Once the resume is ready, read it while the letter is written, then select **Follow live**. | Each step is named in plain words with its number and time. The run goes on while you are away, and the Main Menu says so. |
+| ☐ | APP-4 | When it ends, open both documents with their tabs. | Each has one page. A line says what the document is, for whom, and why this format was chosen. Then do [Read the documents](#read-the-documents). |
+| ☐ | APP-5 🌐 | While both documents are unpublished, type another company in the form and publish the resume. | In **Saved Documents**, the resume is stored under the company it was **written for**. Put the first company back. |
+| ☐ | APP-6 | Paste the posting as text, and attach the PDF and the notes file by dropping them. | They become chips below the description, and nothing is added to the text. |
+| ☐ | APP-7 € | Generate a resume for a posting written in French, in France. | The resume is in French, and the line about the format says why. |
+
+### 8. Networking handout (NET)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | NET-1 | Turn on **Networking Handout (In-Person)**. | The form asks about the event. Only the company and the place are required, and there is no letter. |
+| ☐ | NET-2 € | Enter a real company, its country, an event name, and the address of its career page in the notes. Generate. | The page is read, and a one-page resume names roles that the company really offers. |
+| ☐ | NET-3 | Turn the handout off and on again. | The documents of the job application and the handout do not mix. |
+
+### 9. Baseline CVs (BAS)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | BAS-1 💻 | Choose **Baseline CVs** and **Master Reference CV** in three languages, and generate. | Three PDFs with every entry of the database, with no model used. |
+| ☐ | BAS-2 € | Choose **Generalist Online Resume**, **Let AI choose again** if it is offered, and three languages. Generate. | Three resumes of one page with the **same entries**, and no phone number. |
+| ☐ | BAS-3 🌐 | Publish the three (this replaces the ones online), correct one word of a listed entry in the database, and select **Recreate Generalist Resume** in the notice. | The form opens with **Keep the same entries** chosen, and lists them with the date of the last resume. |
+| ☐ | BAS-4 € | Generate. | Only the corrected word is different, and the plans are ready almost at once, because no model chooses anything. |
+
+### 10. Plan, LaTeX and PDF (EDT)
+
+Use the documents of the last section.
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | EDT-1 | Open **1. Blueprint** and point at **Why?** next to an entry, or reach it with `Tab`. | The plan is easy to read, and the reason for each choice is shown. |
+| ☐ | EDT-2 € | Select **Edit Raw**, remove a line, and select **Generate LaTeX from Blueprint**. | The new document leaves that line out. |
+| ☐ | EDT-3 💻 | Open **2. LaTeX & PDF**, change a word, and press `Ctrl`+`Enter` (`⌘`+`Enter`). | The PDF is built again with the new word. |
+| ☐ | EDT-4 💻 | Zoom in and out, change pages, and switch between **Editor only**, **Split view** and **Preview only**. | Pages stay sharp, and nothing overlaps. |
+| ☐ | EDT-5 💻 | Select text in the preview, copy it, and paste it elsewhere. | The copied text is what you selected, accents included. |
+| ☐ | EDT-6 💻 | Select a link in the preview. | It opens in your browser. |
+| ☐ | EDT-7 | Break the LaTeX (delete a `}`), and select **Recompile**. | The error is named with its line, and selecting it goes to that line. Undo brings the good text back. |
+| ☐ | EDT-8 € | Break it again, and select **Fix with AI & Recompile**. | The document compiles, with only that change. When several documents need a repair, one button repairs them all. |
+
+### 11. Export, publish and Saved Documents (PUB)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | PUB-1 💻 | Select **Export PDF** and choose a folder. Do it a second time in the same folder. Then cancel a third one. | The system's own folder window opens. The second file gets ` (2)`, nothing is replaced, and canceling changes nothing. |
+| ☐ | PUB-2 💻 | Select **Export All PDFs**, then **Open Folder**. | Every PDF is there under a readable name, and opens in your PDF program. |
+| ☐ | PUB-3 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved and opens it in **Saved Documents**. Without Cloudinary, it says that the document is not online. |
+| ☐ | PUB-4 🌐 | Publish the three Generalist Online Resumes with **Save & Publish All**. | The website update starts once. Some minutes later, the website shows the new resume, and the old link opens it too. |
+| ☐ | PUB-5 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Filter by company, language and date, and sort. | The list follows, and each card shows the first page. The date is your local day. |
+| ☐ | PUB-6 💻 | Enlarge a document, turn its pages with the arrow keys, and copy a sentence. Then **Open PDF**. | It works like a book, and the published PDF opens in your browser. |
+| ☐ | PUB-7 💻 | Filter the list and select **Download all shown**. | Only the documents that are shown are saved. |
+| ☐ | PUB-8 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. |
+| ☐ | PUB-9 🌐 | Select **Deploy pllima.com** in the Career Database. | It says that the update started, and GitHub shows it running. |
+
+### 12. Clearing the inputs (CLR)
+
+What you type and attach stays until it has done its work.
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | CLR-1 | In a job application, type in every field and attach a file. Select **Clear All**, next to the first field, and then **Undo**. | Everything goes, the attachment included, and all of it comes back. |
+| ☐ | CLR-2 € | Generate a resume for a `TEST` company, only **export** the PDF, open the Main Menu, and come back. | Everything is still there. |
+| ☐ | CLR-3 🌐 | **Publish** it. Before you leave, look at the form. Then open the Main Menu and come back. | Nothing goes while you look at it. After you come back, the form and the document are gone, and the form says **Cleared after publishing**. The document is in Saved Documents. |
+| ☐ | CLR-4 | Select **Undo**, open the Main Menu, and come back. | The details, the file and the document are back, and stay this time. |
+| ☐ | CLR-5 | Change the job description, open the Main Menu, and come back. | Everything stays, because the text is new. |
+| ☐ | CLR-6 € 🌐 | Generate a resume and a letter, publish only the resume, leave, and come back. Then publish the letter, leave, and come back. | Everything stays the first time, and is cleared the second time. |
+| ☐ | CLR-7 🌐 | With a document that is not published, select **Clear All**, and publish the document. | The document stays when the form is cleared, and is stored with its own company, role and country. |
+| ☐ | CLR-8 | Do CLR-1 for a networking handout and for the notes of a Career Intake. | The same. In Career Intake, the target sections are cleared too. |
+| ☐ | CLR-9 € | In Career Intake, have two `TEST` entries drafted. Save one, close the app, open it, and discard the other. | The notes and files stay until the last card is gone, then they are cleared. |
+| ☐ | CLR-10 € | Have one `TEST` entry drafted, add a sentence to the notes, and save the entry. | The notes and files stay, because the sentence was not used yet. |
+
+### 13. Stop, close and crash (SAF)
+
+To kill the app, use the system's own tool: **System Monitor** on Linux, **Task Manager** on Windows (**End task**), **Activity Monitor** on macOS (**Force Quit**).
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | SAF-1 € | Generate the Generalist Online Resume in three languages, with **Let AI choose again**. Select **Stop** once the first is finished. | It stops at once. The button now says **Continue (2 left)**. |
+| ☐ | SAF-2 € | Select it. | The first document is not written again, and the other two show the same entries. |
+| ☐ | SAF-3 € 💻 | During a run, close the window. Select **Keep it open**. Close it again, and select **Close when finished**. | The app names what is running. First nothing changes; then the app closes by itself at the end. |
+| ☐ | SAF-4 💻 | Open the app again. | A notice says that the documents are back. **Recompile All** builds their PDFs, without a model. |
+| ☐ | SAF-5 💻 | Fill in a job application with a file, and the notes of a Career Intake with a screenshot. Wait two seconds and kill the app. Open it again. | Both notices say what is back, and all of it is there, files included. |
+| ☐ | SAF-6 💻 | Kill the app again, and look for `career-architect-backend` in the list of processes. | It is gone after a few seconds. |
+| ☐ | SAF-7 🌐 | Publish a document and close the window during it. | The app asks, and the document is whole in Saved Documents afterwards. |
+| ☐ | SAF-8 € 💻 | Restart the computer during a run, without closing the app first. | The app starts normally, finished documents are back, and the run can go on. |
+| ☐ | SAF-9 | In a notice about the last session, select **Discard**. | It asks first. What was published or saved stays. |
+
+### 14. Problems, Free Tier and Local Mode (ERR)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | ERR-1 | Disconnect from the internet and generate a document. | The problem is explained in plain words. Connect, and **Continue** or **Generate** works again. |
+| ☐ | ERR-2 | Put a wrong Gemini key in the settings file, start the app again, and generate. Put the right one back afterwards. | A message says what is wrong, offers what can be done, and does not show the key. |
+| ☐ | ERR-3 | With a Free Tier key set, select **Retry with Gemini Free Tier** when it is offered (it is when the paid account has no credit left). | The privacy note is shown first, and only what failed is written again. |
+| ☐ | ERR-4 💻 | With Ollama installed, choose **Local** and generate a resume. | It is slow (about 7 minutes for a document without a graphics card), but it works, and nothing goes to Gemini. |
+| ☐ | ERR-5 💻 | In **Local**, draft a Career Intake from a screenshot. | The text of the picture is read on your computer. |
+
+### 15. GitHub (GIT)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | GIT-1 | In **GitHub**, change the language, the projects to feature and the sections of the README. | The suggested README follows. |
+| ☐ | GIT-2 | Compare **Suggested**, **Current on GitHub** and **Side by side**, as **Markdown** and as **Preview**. Scroll one side. | The other side follows. Badges are text until you select **Load badges**. |
+| ☐ | GIT-3 💻 | Edit the text, and select **Copy Markdown**. Then **Discard my edits**. | The clipboard holds your version, then the suggested one is back. |
+| ☐ | GIT-4 🌐 | Select **Publish to GitHub**. | It asks first. On GitHub, only the part made by the app changed. |
+| ☐ | GIT-5 € | In **Repository Details**, search and filter, open a repository, and select **Suggest improvements**. | The suggestions describe the product, with no number or link that is not in the repository. |
+| ☐ | GIT-6 🌐 | Pick one field and select **Update on GitHub**. | It asks first, and only that field changes. A new name is never picked for you. |
+
+### 16. LinkedIn (LIN)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | LIN-1 💻 | In **Profile sections**, copy the About and paste it into LinkedIn, without saving it there. | The empty lines between the sections are kept, and it fits the limit. |
+| ☐ | LIN-2 | Copy one skill, then **Copy all**. | One word, then the whole list. |
+| ☐ | LIN-3 | Change a copied entry in the database, and come back. | It is marked **Changed since last copy**, and **Show changes** marks the words. |
+| ☐ | LIN-4 € | Select **Write with AI in all languages** for the headline and About, and compare the three languages. | They tell the same facts in the same order, and each fits. **Use my Career Database text in all languages** goes back. |
+| ☐ | LIN-5 | Search, and filter by section, copy status and year. | Only filters that fit the section are offered. |
+| ☐ | LIN-6 € 💻 | In **Announcement post**, choose an entry, add notes, have it written, and make a word bold. Copy it and paste it into LinkedIn, without posting it. | Bold and italics are kept. Nothing was sent to LinkedIn by the app. |
+| ☐ | LIN-7 | Close the app and open it again. | The written texts are still there. |
+
+### 17. Update and uninstall (UPD)
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | UPD-1 💻 | With unpublished work in the app, install a newer version over the old one. | The version in the header is new. The settings and the unpublished work are still there. |
+| ☐ | UPD-2 💻 | Uninstall the app. | It is gone from the system's menu. Your settings and documents stay in their folders, unless the uninstaller offers to delete them and you agree. |
+
+---
+
+## Read the documents
+
+The app never sends a document for you, so the last check is always a person reading it. Compare it with the Career Database.
+
+- ☐ Every number, date, name and link is stored there. Nothing was invented, not even a skill that only the posting asks for.
+- ☐ Nothing is listed twice, such as a prize that its project already names.
+- ☐ Results come before events you only took part in.
+- ☐ A resume or letter has one page, with no large empty space. The Master CV leaves nothing out.
+- ☐ The three languages show the same entries, and each reads naturally, with its own accents and dates.
+- ☐ The Generalist Online Resume has no phone number.
+- ☐ The letter gives your start date as you wrote it, tells your interest as an interest and not as experience, names the company correctly, and carries your signature and one date.
+- ☐ The photo is there in countries where it is usual, and missing where it is not (the United States, the United Kingdom).
+
+## Known limits
+
+These are not faults:
+
+- The answer a model is writing when you press **Stop**, or when the app ends, is lost.
+- An app that is killed can lose about the last second of typing.
+- The reading of attachments before a run cannot be stopped.
+- **Undo** after clearing lasts until the app closes, and PDFs have to be built again after a restart.
+- An entry drafted under another title than the stored one may not be recognized as a duplicate.
+- A document made without the photo or signature, because none is stored, does not say so.
+- The app is not signed, so Windows and macOS warn when it is installed.
+
+## What to test after a change
+
+| Changed | Test again |
+| :--- | :--- |
+| The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
+| A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
+| What is kept or cleared | CLR and SAF |
+| What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
+| The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
+| Saving, Cloudinary or the website | PUB and SAF-7 |
+| A new feature | Add its tests here, in the same change |
+
+## Report
+
+Copy this for each run:
+
+| | |
+| :--- | :--- |
+| Date and person | |
+| App version (in the header) | |
+| System and version | |
+| Installer used | |
+| Database | copy / own |
+| Quick or full check | |
+| Tests that failed | |
+| Tests left out, and why | |
+| Cost, if you know it | |
+
+For each failure, write what you did, what you saw, and what you expected, with a picture if it helps. Leave out keys, the settings file and personal data.

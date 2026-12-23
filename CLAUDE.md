@@ -6,7 +6,7 @@ The owner expects these steps every time, without having to ask:
 1. **Audit first.** Read the code, tests and docs involved and find the root cause before editing.
 2. **Code carefully**, one concern at a time.
 3. **Test.** Add or update tests with every change. Coverage stays **≥ 95%** on each stack (Python, frontend).
-4. **Document** in the same change: `README.md`, `ROADMAP.md`, and the regression ledger in `BACKLOG_FIXES.md`.
+4. **Document** in the same change: `README.md`, `ROADMAP.md`, the regression ledger in `BACKLOG_FIXES.md`, and `MANUAL_TESTS.md` (every feature has a test a person can do in the installed app; `tests/test_manual_tests_guide.py` finds labels that are no longer in the app).
 5. **Commit atomically**: one fix or feature per commit, with its tests and docs, in Conventional Commits style.
 6. **When everything is done**, do one overhaul refactor of what changed, update the docs once more, and make one final commit.
 7. **Say when it is ready to test**, and list what could not be verified automatically. Propose the next version as "Semantic Versioning" below says. Releases (version bumps, tags, pushes) wait for the owner's go-ahead.

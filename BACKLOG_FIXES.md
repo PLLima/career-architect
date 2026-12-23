@@ -39,7 +39,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Owner's three Generalist Online Resumes and three Master CVs of `v2.2.0` (December 23, 2026):** ✅ every sentence, date and skill matches the Career Database in its language, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and the published PDFs are the ones audited. The last page of the French Master CV held only the interests, because short pages before it left room unused (`0788a38` fills each page before starting the next: that CV goes from six pages to five).
 - **LinkedIn texts in three languages (December 23, 2026):** the owner found that the About of one language named a project that another left out (`a73aaf2`), and two of the headlines did not say "student" (`4e02ee0`). What was still open then is under "LinkedIn Export" below.
 - **Records with an old address (corrected December 23, 2026):** 49 saved records of November 18 to December 3, 2026 named a folder that the public ID of their PDF does not have. With the owner's go-ahead, their stored addresses were corrected in the database after a backup, and nothing else in the 74 records changed: 73 addresses opened directly. The PDF of the other one, a letter of November 30, was not on Cloudinary: at the owner's request it was built again from its stored LaTeX and uploaded under the address its record already had.
-- **Still to try by hand**, on each system: install, fill in the settings file, restart, and generate a resume. Since `eca01ba` and `546fd5d`, also close the window during a run, and kill the app and check that the background service stops.
+- **Still to try by hand**, on each system: the quick check and the tests marked 💻 in [MANUAL_TESTS.md](MANUAL_TESTS.md), which include closing the window during a run and killing the app.
   - ⏳ **Fedora:** the `.rpm`, and that it installs TeX Live and Poppler.
   - ⏳ **Windows:** the `.msi` and the `.exe` (SmartScreen, MiKTeX, Poppler on `PATH`).
   - ⏳ **macOS:** the `.dmg` (Gatekeeper, MacTeX and Homebrew tools found from the Finder).
@@ -72,15 +72,27 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ⏳ Manual Follow-Up — Going On Where the Work Ended (Implemented December 23, 2026, to Confirm in the Installed App)
+### ⏳ Manual Follow-Up — When Typed Text and Attachments Are Cleared (`9a1fbd2`, `e037509`, Implemented December 23, 2026, to Confirm in the Installed App)
+- **Owner's rules:** data is kept by default. Once everything is published (or the drafts are saved), it is cleared the next time the section is entered; exporting a PDF does not count. A button offers to clear all of it, attachments included.
+- **Decided where the rules left a gap:**
+  - *Only part of it is published:* everything stays until each document that was asked for is published, and while another document for the same company is open.
+  - *Changed after publishing:* a new text, file, plan or kind of document means more work is coming, so nothing is cleared.
+  - *Career Intake:* the notes go as soon as the last draft is closed and at least one was saved, because the view starts again there. Notes or files added since the drafts were written stay.
+  - *Clear All* removes what was typed and attached, never a document or draft that is not saved. Each document keeps the position it was written for, so it can still be published.
+  - *Mistakes:* **Undo** brings everything back, and what came back is not cleared again until something is generated or published.
+  - *Baseline CVs* have nothing typed, so nothing is cleared there.
+- **To try by hand:** the tests CLR-1 to CLR-10 and APP-5 of [MANUAL_TESTS.md](MANUAL_TESTS.md).
+- **Known limitation:** Undo lasts until the app closes.
+
+### ✅ Manual Follow-Up — Going On Where the Work Ended (Done by the Owner December 23, 2026)
+- **Status:** ✅ the owner tested the new features and fixes in the installed app: "they work pretty well".
 - **The decisions taken:**
   - *One button:* **Stop** stays next to the progress, because it also stops a PDF, a correction and a publication. The form shows "Working…" meanwhile.
   - *Continue:* after Stop, an error, a closed window or a crash, **Generate** reads **Continue (2 left)** while the settings are the same; another setting asks for another run. Finished documents, plans and the company research are kept, and **Start over** is next to it. The answer being written when a run ends is lost.
   - *Job details:* they come back until every document written for them is published. Their files, and those of Career Intake, are kept on this computer only and are removed when the work is saved, published or discarded.
   - *Recompile All:* it shows only while two or more documents have a text and no PDF, so it never stands next to Export All and Save & Publish All.
 - **Checked automatically:** the stored files and texts survive `kill -9` in the web engine that the Linux app uses (WebKitGTK), when it comes at least half a second after the last change.
-- **Still to try by hand:** stop a paid run of three languages after the first one and continue it (the same entries, and a lower cost than a new run); kill the app with job details, a screenshot and intake notes on the screen and open it again.
-- **Known limitation:** the reading of attachments before a run cannot be stopped.
+- **Known limitations:** the answer a model is writing when a run ends is lost, a killed app can lose about the last second of typing, and the reading of attachments before a run cannot be stopped.
 
 ### ✅ Manual Follow-Up — First Publish Under the Fixed Names (`3e94d80`, Done December 22, 2026)
 - **Published by the owner:** the Generalist Online Resume and the Master CV in `en`, `fr` and `pt-br`. Each of the six fixed addresses opens the new PDF, Saved Documents holds one record per language for each, and no dated record is left.
@@ -90,6 +102,10 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Owner's decision (December 18, 2026):** the system must **never write a project's `briefDescription` to a repository description automatically**. Since the third QA round, **External Profiles → GitHub → Repository Details** suggests a description, topics, website and name per repository; the user picks, edits and confirms.
 - **Suggestion style:** general and product-level, not the career-entry wording (the prompt holds the owner's reference example).
 - **Limit:** neither the REST nor the GraphQL API exposes the Releases/Deployments/Packages sidebar toggles, so those stay advice with a link. Keep the confirmation dialog for every write.
+
+### Email Address in Profile Core (Observation, Not Implemented)
+- **Found while the manual test guide was written (December 23, 2026):** Profile Core refuses an empty email address but accepts any other text, so a typing mistake would reach every resume.
+- **Option:** check the form of the address when it is saved, with the reason next to the field.
 
 ### Duplicate Check Beyond Names (Known Limitation)
 - **Today:** similar entries are found by comparing name fields (similarity ≥ 0.8) and links. It works for GitHub imports, but entries drafted from CVs, certificates or reports with another title are often missed (third QA round).
@@ -340,6 +356,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **A Run Goes On** | Generate after Stop, an error or a restart started the whole run again: the company research, the choice of the entries and every text, although some documents were finished and paid for. A failed run tried with another model did the same. | `7f0346b`, `d57c93e` | `test_continued_run.py`, `continueRun.test.tsx`, `studioRun.test.ts`, layout view `stopped` |
 | **Job Details and Attachments Come Back** | Only unpublished documents and the notes of a Career Intake were kept, so an app killed before the first document lost everything typed, and no attachment ever came back. Changes made by hand in a Career Intake draft were lost too. | `dbf10b7`, `ac4b901` | `keptAttachments.test.tsx`, `unsavedWork.test.tsx`, layout view `restored` |
 | **Every Missing PDF at Once** | Documents that came back had to be compiled one by one, and one that was only planned could not be opened. | `7f0346b`, `fa756a8` | `continueRun.test.tsx`, layout view `recompile` |
+| **Documents Keep Their Position** | A document was compiled, repaired and published under the job title, company and country in the form at that moment, so one written for a first company was stored under the next one once the form had changed. | `9a1fbd2` | `documentDetails.test.tsx` |
+| **Cleared Once Finished** | Since job details and attachments come back, they stayed after their documents were published and had to be emptied field by field. In Career Intake, saving the last draft also emptied notes typed after it was written. | `e037509` | `clearedInputs.test.tsx`, `finishedInputs.test.ts`, layout views `cleared`, `intakeCleared` |
 | **Heading of the Failure Notice** | It skipped a heading level, which a screen reader announces as a missing section. | `4cf8fef` | `accessibility.test.tsx` |
 | **Same Entries When Made Again** | Making a resume again for one corrected sentence also changed its entries, because the model chose them in every run. | `2b4069f` | `test_kept_entries.py`, `keptEntries.test.tsx`, `KeepEntriesChoice.test.tsx`, `useEarlierResume.test.ts` |
 

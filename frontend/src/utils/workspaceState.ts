@@ -8,6 +8,7 @@ import type {
 } from '../api/types';
 import type { EditorFocusRequest } from '../components/LatexEditor';
 import type { LocalExportResult } from './localExport';
+import type { DocumentTarget } from './documentDetails';
 import type { StudioFormState } from './formValidation';
 import type { RunProgress } from './runProgress';
 import type { StudioRun } from './studioRun';
@@ -32,6 +33,8 @@ export type ProcessItemStatus = 'idle' | 'queued' | 'running' | 'ready' | 'error
 
 export interface DocumentSlotState {
   status: ProcessItemStatus;
+  /** The position or event it was written for, which the form may no longer describe. */
+  target: DocumentTarget | null;
   strategyResolution: StrategyResolution | null;
   blueprint: string;
   /** The entries the blueprint was written with; none once it is edited by hand. */
@@ -73,9 +76,10 @@ export interface CategoryWorkspace {
   localExportSummary: LocalExportResult | null;
 }
 
-export function createEmptyDocSlot(): DocumentSlotState {
+export function createEmptyDocSlot(target: DocumentTarget | null = null): DocumentSlotState {
   return {
     status: 'idle',
+    target,
     strategyResolution: null,
     blueprint: '',
     entryIds: [],

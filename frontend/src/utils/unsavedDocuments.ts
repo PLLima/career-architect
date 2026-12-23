@@ -1,4 +1,5 @@
 import type { LanguageCode, StrategyResolution } from '../api/types';
+import { readTarget, targetOf } from './documentDetails';
 import { ALL_BASELINE_LANGUAGES, type StudioFormState } from './formValidation';
 import { isRecord, loadStoredObject } from './storedRecord';
 import { INITIAL_FORM } from './studioRequests';
@@ -21,7 +22,7 @@ export const UNSAVED_DOCUMENTS_KEY = 'career-architect:unsaved-documents:v1';
 
 type KeptDocument = Pick<
   DocumentSlotState,
-  'blueprint' | 'latexCode' | 'entryIds' | 'strategyResolution'
+  'blueprint' | 'latexCode' | 'entryIds' | 'strategyResolution' | 'target'
 >;
 
 interface KeptWorkspace {
@@ -74,8 +75,8 @@ export function collectUnsavedDocuments(
     const docs: KeptWorkspace['docs'] = {};
     for (const [slot, doc] of entriesOf(workspace.docs)) {
       if (hasText(doc) && (!isPublished(doc) || (canGoOn && run?.slots.includes(slot)))) {
-        const { blueprint, latexCode, entryIds, strategyResolution } = doc;
-        docs[slot] = { blueprint, latexCode, entryIds, strategyResolution };
+        const { blueprint, latexCode, entryIds, strategyResolution, target } = doc;
+        docs[slot] = { blueprint, latexCode, entryIds, strategyResolution, target };
       }
     }
     if (canGoOn || Object.keys(docs).length > 0) {
@@ -128,6 +129,11 @@ export function restoreStudio(): RestoredStudio {
     if (!isRecord(keptWorkspace) || !isRecord(keptWorkspace.docs)) {
       continue;
     }
+    workspace.run = readRun(
+      keptWorkspace.run,
+      Object.keys(workspace.docs) as WorkspaceSlotKey[],
+    );
+    const { run } = workspace;
     const restored: WorkspaceSlotKey[] = [];
     for (const slot of Object.keys(workspace.docs) as WorkspaceSlotKey[]) {
       const doc = keptWorkspace.docs[slot];
@@ -138,7 +144,10 @@ export function restoreStudio(): RestoredStudio {
         hasText({ blueprint: doc.blueprint, latexCode: doc.latexCode })
       ) {
         workspace.docs[slot] = {
-          ...createEmptyDocSlot(),
+          // One kept by an earlier version does not say its position, but its run does.
+          ...createEmptyDocSlot(
+            readTarget(doc.target) ?? (run?.slots.includes(slot) ? targetOf(run.request) : null),
+          ),
           status: doc.latexCode.trim() ? 'ready' : 'idle',
           blueprint: doc.blueprint,
           latexCode: doc.latexCode,
@@ -150,10 +159,6 @@ export function restoreStudio(): RestoredStudio {
         restored.push(slot);
       }
     }
-    workspace.run = readRun(
-      keptWorkspace.run,
-      Object.keys(workspace.docs) as WorkspaceSlotKey[],
-    );
     if (restored.length > 0) {
       count += restored.length;
       workspace.activeSlot = restored[0];

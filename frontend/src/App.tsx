@@ -19,7 +19,6 @@ import type {
   PipelineStatusEvent,
   SaveDocumentResponse,
   StrategyResolution,
-  StrategyType,
   StreamEvent,
 } from './api/types';
 import { ClarificationDialog } from './components/ClarificationDialog';
@@ -97,7 +96,6 @@ import {
   createInitialWorkspaces,
   getCategoryEmptyCopy,
   getSlotDisplayLabel,
-  getSlotDocumentType,
   getSlotLanguage,
   getWorkspaceCategory,
   isBaselineSlot,
@@ -111,6 +109,7 @@ import {
   withoutJobDetails,
 } from './utils/unsavedDocuments';
 import { announcementRegion } from './utils/announce';
+import { documentDetails, targetOf } from './utils/documentDetails';
 import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { errorMessage } from './utils/errorMessage';
 import { keepAttachments } from './utils/keptAttachments';
@@ -269,7 +268,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     activeTab,
     activeBatchSlots,
     strategyResolution,
-    resolvedRole,
     statusMessage,
     progress,
     errorBanner,
@@ -573,33 +571,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
-  const effectiveStrategy: StrategyType =
-    form.workflowMode === 'baseline'
-      ? form.baselineStrategy
-      : strategyResolution?.strategy ??
-        (form.includeResume && form.networkingHandout
-          ? 'networking_resume'
-          : 'targeted_resume');
-
-  const resolvedAppLanguage: LanguageCode =
-    strategyResolution?.resolved_language ?? 'en';
-  const activeDocType = getSlotDocumentType(activeSlot);
-  const activeSlotLanguage = getSlotLanguage(activeSlot, resolvedAppLanguage);
-
-  const effectiveCompany =
-    form.workflowMode === 'baseline'
-      ? 'none'
-      : form.company.trim() || 'unknown-company';
-
-  const effectiveCountry =
-    form.workflowMode === 'baseline'
-      ? 'none'
-      : form.country.trim() || 'unknown-country';
-
-  const effectiveRole =
-    form.workflowMode === 'baseline'
-      ? resolvedRole
-      : form.role.trim() || resolvedRole;
+  const detailsOf = (slot: WorkspaceSlotKey, doc: DocumentSlotState = docs[slot]) =>
+    documentDetails(slot, doc, activeWs, form);
+  const activeDetails = detailsOf(activeSlot);
+  const activeDocType = activeDetails.document_type;
+  const activeSlotLanguage = activeDetails.language;
 
   const applyCompileOutcome = useCallback(
     (slotKey: WorkspaceSlotKey, result: CompileResponse | null) => {
@@ -1025,7 +1001,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       activeSlot: left[0],
       strategyResolution: isNew ? null : prev.strategyResolution,
       docs: isNew
-        ? { ...prev.docs, ...Object.fromEntries(left.map((slot) => [slot, createEmptyDocSlot()])) }
+        ? {
+            ...prev.docs,
+            ...Object.fromEntries(
+              left.map((slot) => [slot, createEmptyDocSlot(targetOf(run.request))]),
+            ),
+          }
         : prev.docs,
     }));
     queueSlots(left);
@@ -1150,12 +1131,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     await api.streamGenerateLatex(
       {
         blueprint: slotDoc.blueprint,
-        document_type: getSlotDocumentType(targetSlot),
-        language: getSlotLanguage(targetSlot, resolvedAppLanguage),
-        strategy: slotResolution?.strategy ?? effectiveStrategy,
-        role: effectiveRole,
-        company: effectiveCompany,
-        country: effectiveCountry,
+        ...detailsOf(targetSlot, slotDoc),
         cultural_standard: slotResolution?.cultural_standard ?? null,
         compile_pdf: true,
         provider: activeProvider,
@@ -1326,12 +1302,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       const res = await api.compileLatex(
         {
           latex_code: source[slot].latexCode,
-          document_type: getSlotDocumentType(slot),
-          language: getSlotLanguage(slot, resolvedAppLanguage),
-          strategy: effectiveStrategy,
-          role: effectiveRole,
-          company: effectiveCompany,
-          country: effectiveCountry,
+          ...detailsOf(slot, source[slot]),
         },
         signal,
       );
@@ -1419,12 +1390,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       {
         latex_code: slotDoc.latexCode,
         error_feedback: feedback,
-        document_type: getSlotDocumentType(targetSlot),
-        language: getSlotLanguage(targetSlot, resolvedAppLanguage),
-        strategy: slotResolution?.strategy ?? effectiveStrategy,
-        role: effectiveRole,
-        company: effectiveCompany,
-        country: effectiveCountry,
+        ...detailsOf(targetSlot, slotDoc),
         cultural_standard: slotResolution?.cultural_standard ?? null,
         page_count: slotDoc.compileResult?.page_count ?? null,
         compile_pdf: true,
@@ -1577,12 +1543,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     const res = await api.saveDocument(
       {
         professional_id: professionalId,
-        document_type: getSlotDocumentType(targetSlot),
-        language: getSlotLanguage(targetSlot, resolvedAppLanguage),
-        strategy: effectiveStrategy,
-        role: effectiveRole,
-        company: effectiveCompany,
-        country: effectiveCountry,
+        ...detailsOf(targetSlot),
         blueprint: slot.blueprint,
         latex_code: slot.latexCode,
         artifact_id: artifactId,
@@ -1757,7 +1718,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     ? api.getArtifactPdfUrl(currentDoc.compileResult.artifact_id)
     : null;
   const isSinglePageStrategy =
-    activeDocType === 'cover_letter' || effectiveStrategy !== 'master_cv';
+    activeDocType === 'cover_letter' || activeDetails.strategy !== 'master_cv';
 
   // What the last run still misses, while the form asks for the same documents.
   const leftSlots = documentsLeft(activeWs);

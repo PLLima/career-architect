@@ -27,7 +27,7 @@ const profile = {
   name: 'Ada Lovelace',
   contact: {
     email: 'ada@example.com',
-    phone: '+44 20 0000 0000',
+    phone: '+44 20 7946 0000',
     website: 'ada.example',
     linkedin: 'linkedin.com/in/ada',
     github: 'github.com/ada',

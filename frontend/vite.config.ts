@@ -30,6 +30,9 @@ export default defineConfig({
           if (id.includes('node_modules/marked') || id.includes('node_modules/dompurify')) {
             return 'markdown';
           }
+          if (id.includes('node_modules/libphonenumber-js')) {
+            return 'phone-numbers';
+          }
           if (
             id.includes('node_modules/react') ||
             id.includes('node_modules/lucide-react')

@@ -105,6 +105,9 @@ About 15 checks that show whether the app works on a computer. Do them in this o
 | ☐ | COR-4 | Empty the email address and save. Then type `ada@example`, which has no ending such as `.com`, and save. Then cancel. | Each one is refused, with the reason below the field, and the keyboard goes there. The stored address stays. |
 | ☐ | COR-5 | Paste the addresses of your LinkedIn and GitHub profiles as your browser shows them, and leave each field. | Each becomes its short form, such as `linkedin.com/in/ada`. |
 | ☐ | COR-6 | Type `my site` as the website, the address of a GitHub repository instead of your profile, and `photo.jpg` as the **Profile Picture Path**. Save, correct one of them, and cancel. | All three say what to enter, the first of them has the keyboard, and nothing is saved. The reason goes away as soon as a value is right. |
+| ☐ | COR-7 💻 | Open the country next to **Phone (Optional)**, type `braz`, and press `Enter`. Look at the example in the empty field, type a Brazilian number, and leave the field. | The list finds a country by its name or its code (`55`). The example and your number are written as in Brazil. |
+| ☐ | COR-8 | Paste a number of another country with its `+` code, such as `+44 20 7946 0000`. Then remove a digit and save. Then cancel. | The country changes by itself. The number without a digit is refused, because it does not exist there. |
+| ☐ | COR-9 | Choose your own country, type your own number, and save. Make a Master CV. | Profile Core and the document show it in its international form, such as `+33 6 12 34 56 78`. |
 
 ### 4. Career sections (SEC)
 
@@ -316,7 +319,7 @@ These are not faults:
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR and SAF |
-| How an address or a link is checked | COR-4 to COR-6, SEC-10, GIT-7 and LIN-8 |
+| How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, GIT-7 and LIN-8 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB and SAF-7 |

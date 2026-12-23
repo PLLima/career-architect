@@ -1,6 +1,6 @@
 """
-Checks for what people reach the candidate by: the email address, and the links of the
-profile and of its entries.
+Checks for what people reach the candidate by: the email address, the phone number, and
+the links of the profile and of its entries.
 
 Each check returns the value as it is stored ("" for an empty one) and raises a
 `ValueError` that says what to enter. The interface checks the same before saving
@@ -15,6 +15,7 @@ MAX_LINK_CHARS = 512
 MAX_EMAIL_CHARS = 254
 
 EMAIL_HINT = "Enter a complete email address, such as name@example.com."
+PHONE_HINT = "Enter the phone number with its country code, such as +33 1 23 45 67 89."
 LINK_HINT = "Enter a complete web address, such as https://example.com."
 PICTURE_HINT = (
     "Enter the full web address of the picture, such as https://example.com/photo.jpg."
@@ -43,6 +44,8 @@ _GITHUB_RE = re.compile(
     r"(?:(?:https?://)?(?:www\.)?github\.com/|@?)([a-z0-9](?:[a-z0-9-]{0,38}))/?(?:[?#]\S*)?",
     re.IGNORECASE,
 )
+_PHONE_RE = re.compile(r"\+[1-9][\d\s().-]*")
+_PHONE_DIGITS = range(8, 16)
 
 
 def check_email(raw: str) -> str:
@@ -53,6 +56,19 @@ def check_email(raw: str) -> str:
     if len(email) > MAX_EMAIL_CHARS or not _EMAIL_RE.fullmatch(email):
         raise ValueError(EMAIL_HINT)
     return email
+
+
+def check_phone(raw: str) -> str:
+    """
+    A phone number in its international form. The interface also knows how many digits
+    each country uses.
+    """
+    phone = " ".join(raw.split())
+    if not phone:
+        return ""
+    if not _PHONE_RE.fullmatch(phone) or len(re.sub(r"\D", "", phone)) not in _PHONE_DIGITS:
+        raise ValueError(PHONE_HINT)
+    return phone
 
 
 def check_link(raw: str, hint: str = LINK_HINT) -> str:

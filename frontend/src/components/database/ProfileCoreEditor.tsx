@@ -1,6 +1,7 @@
 import { ExternalLink, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CheckedField, FIELD_INPUT_CLASS } from '../ui/CheckedField';
+import { PhoneField } from '../ui/PhoneField';
 import { SelectMenu } from '../ui/SelectMenu';
 import { FORM_GRID_2_CLASS, FORM_GRID_3_CLASS } from './SectionModalHelpers';
 import {
@@ -327,13 +328,10 @@ export function ProfileCoreEditor({
               required
               onChange={(email) => setContact({ email })}
             />
-            <CheckedField
+            <PhoneField
               id="core-phone"
               label="Phone (Optional)"
               value={draft.contact.phone ?? ''}
-              check={(value) => ({ value })}
-              inputMode="tel"
-              autoComplete="tel"
               onChange={(phone) => setContact({ phone })}
             />
             <CheckedField

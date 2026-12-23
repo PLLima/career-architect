@@ -7,12 +7,14 @@ import {
   checkLink,
   checkLinkedIn,
   checkName,
+  checkPhone,
   checkPictureLink,
   checkWebsite,
 } from './contactChecks';
 
 const CHECKS: Record<keyof typeof examples, Check> = {
   email: checkEmail,
+  phone: checkPhone,
   link: checkLink,
   picture: checkPictureLink,
   website: checkWebsite,
@@ -40,7 +42,7 @@ describe('contact checks', () => {
     for (const typed of examples[kind].invalid) {
       const { value, error } = CHECKS[kind](typed);
       expect(value, typed).toBeUndefined();
-      expect(error, typed).toMatch(/^Enter .+, such as .+\.$/);
+      expect(error, typed).toMatch(/^(Enter .+, such as .+|Choose .+|This number .+)\.$/);
     }
   });
 
@@ -48,6 +50,15 @@ describe('contact checks', () => {
     expect(checkName('  ')).toEqual({ error: 'Enter your name.' });
     expect(checkName(' Ada ')).toEqual({ value: 'Ada' });
     expect(checkEmail(' ')).toEqual({ error: 'Enter your email address.' });
+  });
+
+  it('knows how the numbers of a country look, and writes them in one form', () => {
+    expect(checkPhone('+33612345678')).toEqual({ value: '+33 6 12 34 56 78' });
+    expect(checkPhone('+1 (415) 555-2671')).toEqual({ value: '+1 415 555 2671' });
+    // The right length, but no French number starts like this.
+    expect(checkPhone('+33 0 12 34 56 78').error).toMatch(/does not exist/);
+    expect(checkPhone('+999 123 456 789').error).toMatch(/does not exist/);
+    expect(checkPhone('call +33 6 12 34 56 78').error).toMatch(/Choose the country/);
   });
 
   it('refuses long texts at once', () => {

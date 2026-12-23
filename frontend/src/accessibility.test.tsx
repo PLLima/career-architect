@@ -225,14 +225,20 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     }
   });
 
-  it('has no known problem in the contact details and their errors', async () => {
+  it('has no known problem in the contact details, their errors and the list of countries', async () => {
     await renderApp('database');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Profile Core' }));
-    for (const label of ['Email *', 'Website', 'LinkedIn URL']) {
+    for (const label of ['Email *', 'Phone (Optional)', 'LinkedIn URL']) {
       fireEvent.change(screen.getByLabelText(label), { target: { value: 'no' } });
     }
     fireEvent.click(screen.getByRole('button', { name: 'Save Core Profile' }));
     expect(screen.getAllByRole('alert')).toHaveLength(3);
+    expect(await accessibilityProblems()).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Country of the phone number/ }));
+    const search = screen.getByRole('combobox', { name: 'Search by country or code' });
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.change(search, { target: { value: 'nowhere' } });
     expect(await accessibilityProblems()).toEqual([]);
   });
 

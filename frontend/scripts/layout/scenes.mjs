@@ -169,11 +169,16 @@ export function makeScenes(page, address) {
     // Every checked field is wrong, and says so.
     coreErrors: async () => {
       await scenes.coreForm();
-      for (const label of ['Email *', 'Website', 'LinkedIn URL', 'GitHub URL']) {
+      for (const label of ['Email *', 'Phone (Optional)', 'Website', 'LinkedIn URL', 'GitHub URL']) {
         await page.getByLabel(label, { exact: true }).fill('not a real one');
       }
       await button('Save Core Profile').click();
-      await page.getByRole('alert').nth(3).waitFor();
+      await page.getByRole('alert').nth(4).waitFor();
+    },
+    phoneCountry: async () => {
+      await scenes.coreForm();
+      await button(/^Country of the phone number/).click();
+      await page.getByRole('option', { name: /^France/ }).waitFor();
     },
     media: () => openSection('Visual Media'),
     projects: () => openSection(/^Projects/),

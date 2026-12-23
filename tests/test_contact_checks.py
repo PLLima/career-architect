@@ -1,4 +1,4 @@
-"""Emails and links are checked however they reach the Career Database."""
+"""Emails, phone numbers and links are checked however they reach the Career Database."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ EXAMPLES = json.loads(
 )
 CHECKS: dict[str, Callable[[str], str]] = {
     "email": checks.check_email,
+    "phone": checks.check_phone,
     "link": checks.check_link,
     "picture": checks.check_picture_link,
     "website": checks.check_website,
@@ -86,6 +87,7 @@ class CheckedProfileTest(unittest.TestCase):
         """The message says what to enter, without names of fields or of error types."""
         wrong = {
             "email": checks.EMAIL_HINT,
+            "phone": checks.PHONE_HINT,
             "website": checks.LINK_HINT,
             "linkedin": checks.LINKEDIN_HINT,
             "github": checks.GITHUB_HINT,

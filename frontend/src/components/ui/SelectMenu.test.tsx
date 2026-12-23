@@ -177,9 +177,9 @@ describe('SelectMenu', () => {
         toJSON: () => ({}),
       });
     fireEvent.click(trigger());
-    const listbox = screen.getByRole('listbox');
-    expect(listbox.style.bottom).not.toBe('');
-    expect(listbox.style.top).toBe('');
+    const popover = screen.getByRole('listbox').parentElement as HTMLElement;
+    expect(popover.style.bottom).not.toBe('');
+    expect(popover.style.top).toBe('');
     act(() => {
       window.dispatchEvent(new Event('resize'));
     });
@@ -202,5 +202,122 @@ describe('SelectMenu', () => {
     expect(empty).toHaveClass('bg-surface-elevated');
     fireEvent.click(empty);
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  describe('with a search field', () => {
+    const COUNTRIES: SelectOption[] = [
+      { value: 'ZA', label: 'South Africa', detail: '+27' },
+      { value: 'CW', label: 'Curaçao', detail: '+599' },
+      { value: 'FR', label: 'France', detail: '+33' },
+      { value: 'GF', label: 'French Guiana', detail: '+594' },
+    ];
+
+    function setup(initial = '') {
+      const onChange = vi.fn();
+      function Searchable() {
+        const [value, setValue] = useState(initial);
+        return (
+          <>
+            <SelectMenu
+              value={value}
+              options={COUNTRIES}
+              ariaLabel="Country"
+              placeholder="Choose one"
+              searchLabel="Search countries"
+              onChange={(next) => {
+                setValue(next);
+                onChange(next);
+              }}
+            />
+            <input aria-label="Next field" />
+          </>
+        );
+      }
+      render(<Searchable />);
+      const button = screen.getByRole('button', { name: /^Country: / });
+      const type = (text: string) =>
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: text } });
+      const shown = () => screen.queryAllByRole('option').map((option) => option.textContent);
+      return { onChange, button, type, shown };
+    }
+
+    it('finds options by name, code and detail, without accents, best matches first', () => {
+      const { button, type, shown, onChange } = setup();
+      expect(button).toHaveAccessibleName('Country: Choose one');
+      fireEvent.click(button);
+      expect(shown()).toHaveLength(4);
+      type('fr');
+      expect(shown()).toEqual(['France+33', 'French Guiana+594', 'South Africa+27']);
+      type('curacao');
+      expect(shown()).toEqual(['Curaçao+599']);
+      type('+59');
+      expect(shown()).toEqual(['Curaçao+599', 'French Guiana+594']);
+      type('nowhere');
+      expect(shown()).toEqual([]);
+      expect(screen.getByRole('status')).toHaveTextContent('No matches');
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('follows its button when the layout settles after the window was resized', () => {
+      let settle: () => void = () => {};
+      const disconnect = vi.fn();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            settle = callback;
+          }
+          observe() {}
+          disconnect() {
+            disconnect();
+          }
+        },
+      );
+      try {
+        const { button } = setup();
+        fireEvent.click(button);
+        vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 100, 200, 32));
+        act(() => settle());
+        expect(screen.getByRole('dialog', { name: 'Country' })).toHaveStyle({
+          left: '40px',
+          top: '136px',
+        });
+        fireEvent.click(button);
+        expect(disconnect).toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('is worked with the keyboard and gives the focus back', () => {
+      const { button, onChange } = setup('FR');
+      expect(button).toHaveAccessibleName('Country: France (+33)');
+      button.focus();
+      // Typing on the closed menu starts the search.
+      fireEvent.keyDown(button, { key: 's' });
+      const search = screen.getByRole('combobox', { name: 'Search countries' });
+      expect(search).toHaveFocus();
+      expect(search).toHaveValue('s');
+      const active = screen.getByRole('option', { name: /South Africa/ });
+      expect(search).toHaveAttribute('aria-activedescendant', active.id);
+      // These move inside the search field instead of the list.
+      expect(fireEvent.keyDown(search, { key: 'Home' })).toBe(true);
+      expect(fireEvent.keyDown(search, { key: ' ' })).toBe(true);
+      fireEvent.keyDown(search, { key: 'Enter' });
+      expect(onChange).toHaveBeenCalledWith('ZA');
+      expect(button).toHaveFocus();
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+      fireEvent.click(button);
+      expect(screen.getByRole('combobox')).toHaveValue('');
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+      expect(button).toHaveFocus();
+      fireEvent.click(button);
+      // Tab goes on from the menu, not from the end of the page.
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Tab' });
+      expect(button).toHaveFocus();
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
   });
 });

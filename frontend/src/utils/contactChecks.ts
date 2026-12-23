@@ -1,8 +1,9 @@
 /**
- * Checks for what people reach the candidate by: the email address, and the links of
- * the profile and of its entries. The service checks the same when it saves
+ * Checks for what people reach the candidate by: the email address, the phone number, and
+ * the links of the profile and of its entries. The service checks the same when it saves
  * (`src/utils/contact_checks.py`); `tests/contact_examples.json` keeps both alike.
  */
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 
 /** A value as it is stored, or what to enter instead. */
 export type Checked = { value: string; error?: undefined } | { value?: undefined; error: string };
@@ -88,3 +89,18 @@ export const checkGitHub = optional(GITHUB_HINT, MAX_LINK_CHARS, (text) => {
   const name = GITHUB_RE.exec(text)?.[1];
   return name && `github.com/${name}`;
 });
+
+/** A phone number in its international form, with as many digits as its country uses. */
+export const checkPhone: Check = (raw) => {
+  const text = raw.trim();
+  if (!text) {
+    return { value: '' };
+  }
+  if (!text.startsWith('+')) {
+    return { error: 'Choose the country of the phone number.' };
+  }
+  const phone = parsePhoneNumberFromString(text, { extract: false });
+  return phone?.isValid()
+    ? { value: phone.formatInternational() }
+    : { error: 'This number does not exist in the chosen country. Check its digits.' };
+};

@@ -310,6 +310,7 @@ describe('ProfileCoreEditor', () => {
       [/^LinkedIn/, 'linkedin.com/company/ada', 'link to your LinkedIn profile'],
       [/^GitHub/, 'github.com/ada/engine', 'link to your GitHub profile'],
       [/Profile Picture Path/, 'photo.jpg', 'full web address of the picture'],
+      [/^Phone/, '123', 'does not exist in the chosen country'],
     ])('refuses to save a wrong value in %s', async (label, text, message) => {
       const { onSave, save, retype, user } = await edit();
       const field = await retype(label, text);
@@ -352,6 +353,55 @@ describe('ProfileCoreEditor', () => {
       const website = await retype(/^Website/, 'https://ada.dev');
       await user.tab();
       expect(website).toHaveValue('ada.dev');
+    });
+
+    it('takes a phone number by its country', async () => {
+      const { user, onSave, save, retype } = await edit({ phone: '' });
+      const country = screen.getByRole('button', { name: 'Country of the phone number: Country' });
+      const phone = await retype(/^Phone/, '51999991234');
+      await user.tab();
+      expect(phone).toHaveAccessibleDescription('Choose the country of the phone number.');
+
+      await user.click(country);
+      const search = screen.getByRole('combobox', { name: 'Search by country or code' });
+      expect(search).toHaveFocus();
+      await user.type(search, 'braz');
+      await user.keyboard('{Enter}');
+      expect(country).toHaveAccessibleName('Country of the phone number: Brazil (+55)');
+      expect(country).toHaveFocus();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await user.click(phone);
+      await user.tab();
+      expect(phone).toHaveValue('(51) 99999-1234');
+      await save();
+      expect(onSave.mock.calls[0][0].contact.phone).toBe('+55 51 99999 1234');
+    });
+
+    it('chooses the country of a pasted number, and can go without one', async () => {
+      const { user, onSave, save, retype } = await edit();
+      const phone = screen.getByLabelText(/^Phone/);
+      expect(phone).toHaveValue('06 00 00 00 00');
+      await user.clear(phone);
+      expect(phone).toHaveAttribute('placeholder', '06 12 34 56 78');
+      await user.paste('+44 20 7946 0000');
+      expect(
+        screen.getByRole('button', { name: 'Country of the phone number: United Kingdom (+44)' }),
+      ).toBeInTheDocument();
+      await user.tab();
+      expect(phone).toHaveValue('020 7946 0000');
+
+      await retype(/^Phone/, '');
+      await save();
+      expect(onSave.mock.calls[0][0].contact.phone).toBe('');
+    });
+
+    it('keeps a stored number it cannot read, and asks to correct it', async () => {
+      const { save, onSave } = await edit({ phone: '555 0100' });
+      expect(screen.getByLabelText(/^Phone/)).toHaveValue('555 0100');
+      await save();
+      expect(onSave).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent('Choose the country');
     });
   });
 });

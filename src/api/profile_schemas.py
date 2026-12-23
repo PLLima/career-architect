@@ -23,6 +23,7 @@ from src.utils.contact_checks import (
     check_github,
     check_link,
     check_linkedin,
+    check_phone,
     check_picture_link,
     check_website,
 )
@@ -155,7 +156,7 @@ class ContactInput(BaseModel):
     """Candidate contact block matching `professionals.contact`."""
 
     email: Annotated[str, Field(max_length=MAX_EMAIL_CHARS), _checked(_required_email)]
-    phone: str | None = Field(default=None, max_length=64)
+    phone: Annotated[str, Field(max_length=64), _checked(check_phone)] | None = None
     website: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_website)] = ""
     linkedin: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_linkedin)] = ""
     github: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_github)] = ""
@@ -163,7 +164,7 @@ class ContactInput(BaseModel):
     @field_validator("phone")
     @classmethod
     def _no_blank_phone(cls, val: str | None) -> str | None:
-        return (val or "").strip() or None
+        return val or None
 
 
 class ProfessionalMetadataInput(BaseModel):

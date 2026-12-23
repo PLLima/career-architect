@@ -85,7 +85,7 @@ def planning(
             "Your last saved resume gives the entries and the summary, without an AI model."
         )
     elif kept == "entries" and not same_entries:
-        detail = "Your last saved resume gives the entries. The AI model is updating its summary."
+        detail = "Your last saved resume gives the entries. The AI model is checking its summary."
     elif same_entries:
         language = _LANGUAGE_NAMES.get(document.language, document.language.upper())
         detail = f"The AI model is writing the same entries in {language}."

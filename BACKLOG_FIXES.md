@@ -55,10 +55,10 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - *Where:* the Baseline CVs form, under **Entries**. **Recreate Generalist Resume** in the saved changes notice opens that form, so both ways lead to the same choice.
   - *Default:* keep, until an entry is added to or deleted from the Career Database; then **Let AI choose again** is preselected. The choice counts for one resume and starts from its default after a publication.
   - *Which resume:* the last Generalist Online Resume saved, named with its date, with its entries listed. The form also names the entries added since (left out) and deleted since (their place stays empty).
-  - *Summary:* it stays word for word while the About text and its numbers are unchanged, which makes the plan free. Otherwise one short call corrects it, and one translates it into a language the saved resume did not have. The form says which of these will happen.
+  - *Summary:* it stays word for word while the About text and its numbers are unchanged, which makes the plan free. Otherwise one short call checks and corrects it, and one translates it into a language the saved resume did not have. The form says which of these will happen.
   - *Other documents:* the Master CV already holds every entry. Targeted resumes, networking handouts and letters answer one posting or event, so they do not offer it.
   - *Skills and page fit:* the skills still come from the entries shown, and a longer text still goes through the one-page fit.
-  - *Resumes saved before this* are read from their text, so the ones already published can be kept.
+  - *Resumes saved before this* are read from their text, so the ones already published can be kept. They do not say which About text their summary was written from, so the first run checks it.
 - **Achievements with a result come before plain participation (`5cf6603`).** The decisions taken:
   - *Telling them apart:* a new **Outcome** field of an achievement (decided by the app, a result, or took part only). Left alone, only an award or role that is nothing but "Participant", in any of the three languages, counts as a participation, so "Selected Participant (100+ Builders)" stays a selection.
   - *Old result or recent participation:* a result always comes first. A check without the model puts the latest result not shown yet in the place of a participation, which only fills a place that would stay empty.

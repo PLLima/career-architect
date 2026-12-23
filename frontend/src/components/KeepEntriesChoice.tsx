@@ -16,7 +16,7 @@ function dayOf(timestamp: string): string {
 /** What happens to the professional summary of a resume that keeps its entries. */
 function summaryNote(resume: EarlierResume, languages: readonly LanguageCode[]): string {
   if (!resume.summary_kept) {
-    return 'AI updates the professional summary, which no longer matches the Career Database.';
+    return 'AI checks the professional summary and corrects what the Career Database no longer says.';
   }
   const missing = languages.filter((language) => !resume.summary_languages.includes(language));
   return missing.length === 0

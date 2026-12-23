@@ -255,7 +255,7 @@ class KeepingTheEntriesTest(unittest.TestCase):
         self.assertEqual(self.studio.reasoner.translate_blueprint.call_count, 1)
         self.assertIn("Résumé court.", alone["fr"]["blueprint"])
         self.assertIn(
-            "Your last saved resume gives the entries. The AI model is updating its summary.",
+            "Your last saved resume gives the entries. The AI model is checking its summary.",
             alone["status"],
         )
 
@@ -356,7 +356,7 @@ class PlanningTextTest(unittest.TestCase):
         """With and without a model."""
         document = RunDocument("resume", "fr", KEEPING_STRATEGY)
         self.assertIn("without an AI model", planning(document, kept="all").detail)
-        self.assertIn("updating its summary", planning(document, kept="entries").detail)
+        self.assertIn("checking its summary", planning(document, kept="entries").detail)
         self.assertIn(
             "the same entries in French",
             planning(document, same_entries=True, kept="entries").detail,

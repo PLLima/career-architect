@@ -100,7 +100,7 @@ describe('KeepEntriesChoice', () => {
     expect(screen.getByText(/AI translates it into FR and PT-BR\./)).toBeInTheDocument();
 
     rerender(<Form resume={{ ...RESUME, summary_kept: false }} />);
-    expect(screen.getByText(/AI updates the professional summary/)).toBeInTheDocument();
+    expect(screen.getByText(/AI checks the professional summary/)).toBeInTheDocument();
   });
 
   it('offers nothing without an earlier resume, and says when it cannot be read', () => {

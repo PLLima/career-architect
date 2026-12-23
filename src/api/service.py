@@ -35,6 +35,7 @@ from src.api.latex_stage import (
 )
 from src.api.pipeline_helpers import (
     NO_PROFILE_MESSAGE,
+    NOTHING_TO_KEEP_MESSAGE,
     StageModels,
     StreamContext,
     StreamProgress,
@@ -53,6 +54,7 @@ from src.api.pipeline_helpers import (
     resolve_photo_for_standard,
     resolve_target_documents,
     resolve_target_languages,
+    start_selection,
     to_strategy_schema,
 )
 from src.api.run_progress import (
@@ -98,10 +100,10 @@ from src.utils.document_corpus import (
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.jd_image_extractor import JobDescriptionImageExtractor
+from src.utils.kept_entries import KEEPING_STRATEGY
 from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
-from src.utils.shared_selection import SharedSelection
 
 logger = logging.getLogger(__name__)
 
@@ -463,10 +465,15 @@ class DocumentStudioService:
         llm_candidate = prepare_llm_candidate_data(
             sanitized, active_strategy, target_doc,
             cultural_standard=resolution.cultural_standard,
-            local_budget_jd=enriched_jd if active_provider == "ollama" else None,
+            local_budget_jd=(
+                enriched_jd if active_provider == "ollama" and not req.keep_entries else None
+            ),
             collapse_coursework_end_date=is_free_gemini,
         )
 
+        shared = start_selection(req, db_client, professional_data)
+        if shared is None:
+            raise ValueError(NOTHING_TO_KEEP_MESSAGE)
         blueprint = write_blueprint(
             BlueprintJob(
                 reasoner=self._create_reasoner(active_provider, gemini_tier=req.gemini_tier),
@@ -479,7 +486,8 @@ class DocumentStudioService:
                 language=active_language,
                 keep_alive=keep_alive,
                 asked_for=f"{req.role or ''}\n{req.job_description}",
-            )
+            ),
+            shared,
         )
 
         return BlueprintResponse(
@@ -491,6 +499,7 @@ class DocumentStudioService:
             strategy=active_strategy,
             document_type=target_doc,
             strategy_resolution=to_strategy_schema(resolution),
+            entry_ids=list(shared.entry_ids) if active_strategy == KEEPING_STRATEGY else [],
         )
 
     def compile_latex(
@@ -726,8 +735,14 @@ class DocumentStudioService:
 
         shared = progress.shared_selection
         document = RunDocument(doc_type, active_language, active_strategy)
-        same_entries = shared is not None and shared.lead is not None
-        yield progress.steps.begin(planning(document, same_entries=same_entries), document)
+        yield progress.steps.begin(
+            planning(
+                document,
+                same_entries=doc_type == "resume" and shared.lead is not None,
+                kept=shared.kept_from_earlier(active_language),
+            ),
+            document,
+        )
         active_provider = Config.resolve_provider(ctx.req.provider)
         exemplar_block = build_exemplar_for_provider(
             active_provider,
@@ -766,6 +781,7 @@ class DocumentStudioService:
             strategy=active_strategy,
             document_type=doc_type,
             strategy_resolution=strategy_schema,
+            entry_ids=list(shared.entry_ids) if active_strategy == KEEPING_STRATEGY else [],
         )
         yield format_sse_event("blueprint", blueprint_payload.model_dump())
 
@@ -899,7 +915,11 @@ class DocumentStudioService:
                 models = StageModels(
                     reasoner=reasoner, coder=coder, warm_keep_alive=warm_keep_alive
                 )
-            progress = StreamProgress(steps)
+            selection = start_selection(req, db_client, professional_data)
+            if selection is None:
+                yield format_sse_event("error", {"message": NOTHING_TO_KEEP_MESSAGE})
+                return
+            progress = StreamProgress(steps, shared_selection=selection)
             is_multi_lang_baseline = all(
                 (
                     resolution.strategy in BASELINE_STRATEGIES,
@@ -907,7 +927,6 @@ class DocumentStudioService:
                 )
             )
             if is_multi_lang_baseline:
-                progress.shared_selection = SharedSelection()
                 for idx, lang in enumerate(target_languages):
                     lang_resolution = self._resolve_company_strategy(
                         provider=active_provider, company=req.company,

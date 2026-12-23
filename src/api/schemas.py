@@ -2,9 +2,9 @@
 Pydantic v2 request and response schemas for the FastAPI Document Studio API.
 """
 
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 DocumentType = Literal["resume", "cover_letter"]
 DocumentMode = Literal["resume", "cover_letter", "both"]
@@ -132,6 +132,14 @@ class GenerateRequest(BaseModel):
     professional_id: str | None = None
     provider: LLMProviderType | None = None
     gemini_tier: GeminiTierType | None = None
+    # Shows the entries of the last saved Generalist Online Resume instead of choosing again.
+    keep_entries: bool = False
+
+    @model_validator(mode="after")
+    def _keeps_entries_of_a_generalist_resume(self) -> Self:
+        if self.keep_entries and self.strategy != "generalist_online_resume":
+            raise ValueError("Only a Generalist Online Resume can keep its entries.")
+        return self
 
 
 class BlueprintResponse(BaseModel):
@@ -145,6 +153,8 @@ class BlueprintResponse(BaseModel):
     strategy: StrategyType
     document_type: DocumentType
     strategy_resolution: StrategyResolutionSchema | None = None
+    # The `_id` of each entry shown, sent back when the document is saved.
+    entry_ids: list[str] = Field(default_factory=list)
 
 
 class CompileLatexRequest(BaseModel):
@@ -229,6 +239,10 @@ class SaveDocumentRequest(BaseModel):
     company: str = "unknown-company"
     country: str = "unknown-country"
     blueprint: str = ""
+    # The `_id` of each entry shown; empty when the blueprint was edited by hand.
+    entry_ids: list[Annotated[str, Field(max_length=64)]] = Field(
+        default_factory=list, max_length=100
+    )
     latex_code: str = Field(..., min_length=1)
     artifact_id: str = Field(..., min_length=1)
     upload_to_cloudinary: bool = True

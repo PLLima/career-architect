@@ -33,6 +33,8 @@ from src.db.archive_preview import (
 from src.db.client import DatabaseClient, build_professional_id_match
 from src.db.entry_similarity import SimilarEntry, find_similar_entries
 from src.db.website_slots import hidden_copy, plan_project_visibility
+from src.utils.kept_entries import KEEPING_STRATEGY, read_earlier_resume
+from src.utils.shared_selection import EarlierResume
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +155,14 @@ def _format_archived_doc(
     )
 
 
+def find_earlier_resume(
+    db_client: DatabaseClient, profile: Mapping[str, Any]
+) -> EarlierResume | None:
+    """The last saved Generalist Online Resume whose entries the next one can keep, if any."""
+    records = db_client.get_baseline_resumes(KEEPING_STRATEGY, profile.get("_id"))
+    return read_earlier_resume(records, profile)
+
+
 class ProfessionalRepository:
     """High-level CRUD operations for a user's `professionals` document & archives."""
 
@@ -212,6 +222,12 @@ class ProfessionalRepository:
         serialized = serialize_professional_doc(raw_doc)
         counts = self._build_counts(serialized, raw_doc.get("_id"))
         return (serialized, counts)
+
+    def get_earlier_resume(self, professional_id: str | None = None) -> EarlierResume | None:
+        """What the next Generalist Online Resume can keep of the last one saved, if any."""
+        return find_earlier_resume(
+            self._db_client, self._require_professional(professional_id)
+        )
 
     def update_core(
         self,

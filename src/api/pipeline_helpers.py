@@ -30,6 +30,7 @@ from src.api.schemas import (
 )
 from src.config import Config, LLMProviderName
 from src.db.client import DatabaseClient
+from src.db.professional_crud import find_earlier_resume
 from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
 from src.utils.company_research import (
     ResolvedLanguage,
@@ -49,6 +50,7 @@ from src.utils.document_corpus import (
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
 from src.utils.jd_image_extractor import is_tesseract_available
+from src.utils.kept_entries import KEEPING_STRATEGY, choice_to_store
 from src.utils.latex_scaffold import (
     extract_localized_str,
     format_localized_full_date,
@@ -65,6 +67,10 @@ from src.utils.target_context import describe_target
 logger = logging.getLogger(__name__)
 
 NO_PROFILE_MESSAGE = "No professional data found. Fill in your Career Database first."
+
+NOTHING_TO_KEEP_MESSAGE = (
+    "No saved Generalist Online Resume has entries to keep. Let AI choose the entries instead."
+)
 
 _DEFAULT_ROLE_BY_STRATEGY: dict[str, str] = {
     "networking_resume": "general-tech-in-person-networking",
@@ -400,6 +406,14 @@ def build_exemplar_for_provider(
     return build_exemplar_block(doc_type, language, query, corpus, max_chars=1000)
 
 
+def start_selection(
+    req: GenerateRequest, db_client: DatabaseClient, profile: dict[str, Any]
+) -> SharedSelection | None:
+    """The choice a run starts from; None when it should keep one and none is saved."""
+    earlier = find_earlier_resume(db_client, profile) if req.keep_entries else None
+    return None if req.keep_entries and earlier is None else SharedSelection(earlier=earlier)
+
+
 def load_historical_corpus(
     db_client: DatabaseClient, professional_id: Any | None = None
 ) -> HistoricalCorpus:
@@ -442,7 +456,7 @@ class StreamProgress:
     steps: RunSteps
     resume_blueprint: str = ""
     all_succeeded: bool = True
-    shared_selection: SharedSelection | None = None
+    shared_selection: SharedSelection = field(default_factory=SharedSelection)
 
 
 def build_document_record(
@@ -536,12 +550,17 @@ def persist_compiled_document(
         uploaded = True
 
     professional_id: Any = req.professional_id
-    if not professional_id:
-        prof_doc = db_client.get_professional_data()
-        if prof_doc is not None:
-            professional_id = prof_doc.get("_id")
+    profile: dict[str, Any] | None = None
+    if not professional_id or req.strategy == KEEPING_STRATEGY:
+        profile = db_client.get_professional_data(professional_id)
+    if not professional_id and profile is not None:
+        professional_id = profile.get("_id")
 
     metadata = build_document_record(req, professional_id, pdf_url)
+    if req.strategy == KEEPING_STRATEGY and profile is not None:
+        metadata["resumeChoice"] = choice_to_store(
+            profile, req.blueprint, req.language, req.entry_ids
+        )
     if req.document_type == "resume":
         record_id = db_client.save_resume(metadata)
         if uploaded:

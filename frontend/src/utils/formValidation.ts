@@ -16,6 +16,8 @@ export interface StudioFormState {
   networkingHandout: boolean;
   baselineStrategy: BaselineStrategyType;
   baselineLanguages: LanguageCode[];
+  /** Keep the entries of the last resume saved; not chosen yet when absent. */
+  keepEntries?: boolean;
   role: string;
   company: string;
   country: string;

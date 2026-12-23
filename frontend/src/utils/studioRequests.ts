@@ -8,6 +8,7 @@ import type {
   RequestedStrategyType,
 } from '../api/types';
 import { mergeClarificationsIntoJd } from './clarification';
+import { canKeepEntries } from './earlierResume';
 import {
   ALL_BASELINE_LANGUAGES,
   type StudioFormState,
@@ -109,6 +110,7 @@ export function buildGenerateRequest(
       job_description: '',
       provider: activeProvider,
       ...freeTierPatch,
+      ...(canKeepEntries(form) && form.keepEntries ? { keep_entries: true } : {}),
     };
   }
 

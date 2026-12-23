@@ -202,15 +202,14 @@ def _heading_rank(line: str) -> int:
     return (len(heading[1]) if heading[1] else 7) if heading else 0
 
 
-def _section_span(lines: list[str], title_re: re.Pattern[str]) -> tuple[int, int] | None:
+def section_span(lines: list[str], title_re: re.Pattern[str]) -> tuple[int, int] | None:
     """Where the section `title_re` finds starts (its heading) and ends, if it is there."""
     ranks = [_heading_rank(line) for line in lines]
-    start = next(
-        (i for i, line in enumerate(lines) if ranks[i] and title_re.search(nfkd_key(line))),
-        None,
-    )
-    if start is None:
+    titled = [i for i, line in enumerate(lines) if ranks[i] and title_re.search(nfkd_key(line))]
+    if not titled:
         return None
+    # An entry may be called like a section ("UX Experience Lab"): the section's is higher.
+    start = min(titled, key=ranks.__getitem__)
     end = next(
         (i for i in range(start + 1, len(lines)) if 0 < ranks[i] <= ranks[start]), len(lines)
     )
@@ -226,7 +225,7 @@ def _with_body(lines: list[str], span: tuple[int, int], listed: list[str]) -> st
 def summary_of(blueprint: str) -> str:
     """The text of the blueprint's summary; empty when it has none."""
     lines = blueprint.splitlines()
-    span = _section_span(lines, _SUMMARY_TITLE_RE)
+    span = section_span(lines, _SUMMARY_TITLE_RE)
     if span is None:
         return ""
     start, end = span
@@ -238,7 +237,7 @@ def with_listed_skills(
 ) -> str:
     """The blueprint with its skills section listing these skills, as the database words them."""
     lines = blueprint.splitlines()
-    span = _section_span(lines, _SKILLS_TITLE_RE)
+    span = section_span(lines, _SKILLS_TITLE_RE)
     listed = _skill_lines(
         skill_ids, sanitized, normalize_language_code(language), include_soft_skills=False
     )
@@ -255,7 +254,7 @@ def with_listed_achievements(
     norm_lang = normalize_language_code(language)
     offered = entries_by_ref(candidate, "achievements")
     lines = blueprint.splitlines()
-    span = _section_span(lines, _ACHIEVEMENTS_TITLE_RE)
+    span = section_span(lines, _ACHIEVEMENTS_TITLE_RE)
     if span is None:
         return blueprint
     start, end = span
@@ -284,7 +283,7 @@ def _words(text: str) -> str:
 
 def _without_achievements(blueprint: str) -> str:
     lines = blueprint.splitlines()
-    start, end = _section_span(lines, _ACHIEVEMENTS_TITLE_RE) or (len(lines), len(lines))
+    start, end = section_span(lines, _ACHIEVEMENTS_TITLE_RE) or (len(lines), len(lines))
     return "\n".join(lines[:start] + lines[end:]).strip()
 
 

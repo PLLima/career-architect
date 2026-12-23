@@ -87,6 +87,17 @@ def _extract_pdf_url(doc: dict[str, Any]) -> str:
     return ""
 
 
+def _baseline_filter(tier: str, professional_id: Any) -> dict[str, Any]:
+    """The records of a baseline resume, in every language."""
+    return {
+        "professionalId": build_professional_id_match(professional_id),
+        "$or": [
+            {"metadata.templateUsed": {"$regex": f"^{tier}(?:_|$)"}},
+            {"metadata.targetRole": {"$in": list(_BASELINE_ROLE_ALIASES[tier])}},
+        ],
+    }
+
+
 def build_baseline_singleton_filter(
     resume_data: dict[str, Any],
 ) -> dict[str, Any] | None:
@@ -115,12 +126,8 @@ def build_baseline_singleton_filter(
         return None
 
     return {
-        "professionalId": build_professional_id_match(professional_id),
+        **_baseline_filter(tier, professional_id),
         "metadata.targetLanguage": target_language,
-        "$or": [
-            {"metadata.templateUsed": {"$regex": f"^{tier}(?:_|$)"}},
-            {"metadata.targetRole": {"$in": list(_BASELINE_ROLE_ALIASES[tier])}},
-        ],
     }
 
 
@@ -251,6 +258,16 @@ class DatabaseClient:
                 singleton_filter, kept_id=kept_id, kept_pdf_url=pdf_url
             )
         return str(kept_id)
+
+    def get_baseline_resumes(self, tier: str, professional_id: Any) -> list[dict[str, Any]]:
+        """The saved records of a baseline resume, one per language, the latest first."""
+        projection = {"metadata": 1, "finalOutput.latexPromptContext": 1, "resumeChoice": 1}
+        docs = list(self.db.resumes.find(_baseline_filter(tier, professional_id), projection))
+        return sorted(
+            docs,
+            key=lambda doc: str((doc.get("metadata") or {}).get("generatedAt") or ""),
+            reverse=True,
+        )
 
     def save_cover_letter(self, cover_letter_data: dict[str, Any]) -> str:
         """

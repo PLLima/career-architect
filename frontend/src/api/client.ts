@@ -36,6 +36,7 @@ import type {
   ClarificationCheckResponse,
   CompileLatexRequest,
   CompileResponse,
+  EarlierResume,
   ExportLocalPdfRequest,
   ExportLocalPdfResponse,
   LocalSaveResponse,
@@ -554,6 +555,11 @@ export class StudioApiClient {
   ): Promise<ProfessionalProfileResponse> {
     const response = await this.performFetch('/api/profile', { signal });
     return parseJsonResponse<ProfessionalProfileResponse>(response);
+  }
+
+  public async fetchEarlierResume(signal?: AbortSignal): Promise<EarlierResume> {
+    const response = await this.performFetch('/api/profile/earlier-resume', { signal });
+    return parseJsonResponse<EarlierResume>(response);
   }
 
   public async updateProfileCore(

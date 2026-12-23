@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import type { LanguageCode } from './api/types';
 import type { AppView } from './appViews';
 import { CloseGuard } from './components/CloseGuard';
+import { KeepEntriesChoice } from './components/KeepEntriesChoice';
 import { RestoredDocumentsNotice } from './components/RestoredDocumentsNotice';
 import { StrategyBanner } from './components/StrategyBanner';
 import { StudioHeader } from './components/StudioHeader';
@@ -123,6 +125,30 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
             status: (['ready', 'running', 'queued'] as const)[index],
           }))}
         />
+      </main>,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in the choice of keeping the entries of a resume', async () => {
+    const resume = {
+      saved_at: '2026-12-23T12:00:00+00:00',
+      entries: [{ section: 'projects', title: 'Chess Engine' }],
+      removed: ['Old Internship'],
+      added: [{ section: 'projects', title: 'Drone Swarm' }],
+      summary_languages: ['en'],
+      summary_kept: true,
+    };
+    const props = { languages: ['en', 'fr'] as LanguageCode[], disabled: false, onChange: vi.fn() };
+    const { rerender } = render(
+      <main>
+        <KeepEntriesChoice {...props} earlier={{ status: 'ready', resume }} keep />
+      </main>,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
+    rerender(
+      <main>
+        <KeepEntriesChoice {...props} earlier={{ status: 'ready', resume }} keep={false} disabled />
       </main>,
     );
     expect(await accessibilityProblems()).toEqual([]);

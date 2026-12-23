@@ -509,7 +509,7 @@ class TestMultiLanguageRun(unittest.TestCase):
                         self.assertIn(chosen, blueprint)
                     for left_out in ("Corrosion", "BRAFITEC Excellence", "selection:", "proj-2"):
                         self.assertNotIn(left_out, blueprint)
-                self.assertIn("writing the entries it already chose in French", stream)
+                self.assertIn("writing the same entries in French", stream)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ resume's other languages, from the entries the first language chose.
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -22,6 +22,7 @@ from src.config import Config
 from src.prompts.local_prompts import (
     get_blueprint_translation_prompt,
     get_same_entries_rule,
+    get_summary_update_prompt,
 )
 from src.utils.blueprint_composer import (
     compose_blueprint,
@@ -31,14 +32,20 @@ from src.utils.blueprint_composer import (
     with_results_first,
     without_told_achievements,
 )
+from src.utils.kept_entries import written_parts_of
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import (
+    ENTRY_NAMES,
     SELECTION_RECORD_RULE,
+    EarlierResume,
     LeadBlueprint,
     SharedSelection,
+    WrittenParts,
     check_written_parts,
     entries_by_ref,
+    entry_names,
+    listed_skill_ids,
     read_lead_blueprint,
     strip_selection_marks,
     with_entry_refs,
@@ -114,7 +121,12 @@ def build_blueprint_job(
             strategy,
             document_type,
             cultural_standard=ctx.resolution.cultural_standard,
-            local_budget_jd=ctx.req.job_description if provider == "ollama" else None,
+            # The entries of an earlier resume are all kept, whatever the local budget.
+            local_budget_jd=(
+                ctx.req.job_description
+                if provider == "ollama" and not ctx.req.keep_entries
+                else None
+            ),
             collapse_coursework_end_date=provider == "gemini" and ctx.req.gemini_tier == "free",
         ),
         sanitized=sanitized,
@@ -140,29 +152,27 @@ def _choose_entries(job: BlueprintJob, extra_rule: str = "") -> str:
     return job.shield.restore_text(raw_blueprint)
 
 
-def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
-    """Translate the first blueprint's summary and reasons, and take the rest from the data."""
+def _about_text(job: BlueprintJob) -> str:
+    """The profile's own summary in the job's language."""
     profile_texts = job.sanitized.get("i18n_strings")
     about = profile_texts.get("about") if isinstance(profile_texts, dict) else None
-    reference = extract_localized_str(about, job.language)
-    prompt = get_blueprint_translation_prompt(
-        lead.text,
-        dict(lead.titles),
-        reference,
-        source_language=lead.language,
-        target_language=job.language,
-    )
+    return extract_localized_str(about, job.language)
+
+
+def _ask_for_parts(job: BlueprintJob, prompt: str) -> Mapping[str, Any]:
+    """The JSON of a short call that writes parts of a blueprint and chooses nothing."""
     raw_answer = job.reasoner.translate_blueprint(
         job.shield.mask_text(prompt), keep_alive=job.keep_alive
     )
     try:
-        answer = extract_json_object(job.shield.restore_text(raw_answer))
+        return extract_json_object(job.shield.restore_text(raw_answer))
     except ValueError:
-        logger.warning("Unreadable blueprint translation: using the stored summary instead.")
-        answer = {}
-    written = check_written_parts(answer, lead, reference)
-    if not written.summary:
-        return ""
+        logger.warning("Unreadable blueprint parts: using the stored summary instead.")
+        return {}
+
+
+def _composed(job: BlueprintJob, lead: LeadBlueprint, written: WrittenParts) -> str:
+    """The blueprint of the chosen entries in the job's language, from the database."""
     return compose_blueprint(
         lead,
         written,
@@ -173,18 +183,45 @@ def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
     )
 
 
-def _with_proven_skills(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint:
-    """The skills the shown entries and the summary prove, whatever the model listed."""
+def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
+    """Translate the first blueprint's summary and reasons, and take the rest from the data."""
+    reference = _about_text(job)
+    prompt = get_blueprint_translation_prompt(
+        lead.text,
+        dict(lead.titles),
+        reference,
+        source_language=lead.language,
+        target_language=job.language,
+    )
+    written = check_written_parts(_ask_for_parts(job, prompt), lead, reference)
+    return _composed(job, lead, written) if written.summary else ""
+
+
+def _stored_ids(job: BlueprintJob) -> dict[str, str]:
+    """The `_id` of every stored entry, by its `ref`; both are the same in every language."""
+    stored = with_entry_refs(job.sanitized)
+    return {
+        ref: str(entry.get("_id") or "")
+        for section in ENTRY_NAMES
+        for ref, entry in entries_by_ref(stored, section).items()
+    }
+
+
+def _proven_skills(job: BlueprintJob, refs: Sequence[str], summary: str) -> frozenset[str]:
+    """The skills that these entries and the summary prove."""
     stored = with_entry_refs(job.sanitized)
     shown = [
         entry
         for section in PROVING_SECTIONS
         for ref, entry in entries_by_ref(stored, section).items()
-        if ref in lead.refs
+        if ref in refs
     ]
-    skill_ids = proven_skill_ids(
-        shown, job.sanitized.get("skills"), job.asked_for, summary=summary_of(lead.text)
-    )
+    return proven_skill_ids(shown, job.sanitized.get("skills"), job.asked_for, summary=summary)
+
+
+def _with_proven_skills(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint:
+    """The skills the shown entries and the summary prove, whatever the model listed."""
+    skill_ids = _proven_skills(job, lead.refs, summary_of(lead.text))
     if not skill_ids:
         return lead
     text = with_listed_skills(lead.text, skill_ids, job.sanitized, job.language)
@@ -202,14 +239,81 @@ def _one_page_choice(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint:
     return with_results_first(lead, job.candidate, job.language)
 
 
+def _kept_parts(job: BlueprintJob, saved_blueprint: str, refs: Sequence[str]) -> WrittenParts:
+    """What a saved blueprint of the job's language says about the entries of `refs`."""
+    by_id = {entry_id: ref for ref, entry_id in _stored_ids(job).items() if ref in refs}
+    return written_parts_of(saved_blueprint, job.sanitized, job.language, by_id)
+
+
+def _keep_entries(job: BlueprintJob, earlier: EarlierResume, kept_text: str) -> LeadBlueprint:
+    """
+    The first blueprint of a run that keeps an earlier resume's entries: their texts as the
+    Career Database words them now, with the saved summary, which a model corrects or
+    translates when it cannot stay as it is.
+    """
+    kept_ids = {entry.entry_id for entry in earlier.entries}
+    refs = tuple(ref for ref, entry_id in _stored_ids(job).items() if entry_id in kept_ids)
+    stored = with_entry_refs(job.sanitized)
+    entries = {
+        ref: (section, entry)
+        for section in ENTRY_NAMES
+        for ref, entry in entries_by_ref(stored, section).items()
+        if ref in refs
+    }
+    lead = LeadBlueprint(
+        language=job.language,
+        text="",
+        refs=refs,
+        titles={
+            ref: " | ".join(entry_names(section, entry, job.language))
+            for ref, (section, entry) in entries.items()
+        },
+        sections_offered=frozenset(section for section, _ in entries.values()),
+    )
+    saved = earlier.texts.get(job.language) or next(iter(earlier.texts.values()), "")
+    if kept_text:
+        written = _kept_parts(job, kept_text, refs)
+    else:
+        reference = _about_text(job)
+        current = _composed(job, lead, WrittenParts(summary=reference))
+        prompt = get_summary_update_prompt(
+            summary_of(saved) or reference, current, reference, target_language=job.language
+        )
+        answer = {"summary": _ask_for_parts(job, prompt).get("summary")}
+        summary = check_written_parts(answer, replace(lead, text=current), reference).summary
+        same_language = earlier.texts.get(job.language, "")
+        written = replace(_kept_parts(job, same_language, refs), summary=summary)
+    # Entries that prove no stored skill leave the ones the saved resume listed.
+    skill_ids = _proven_skills(job, refs, written.summary) or listed_skill_ids(
+        saved, job.sanitized.get("skills"), job.language
+    )
+    lead = replace(lead, skill_ids=skill_ids)
+    lead = without_told_achievements(
+        replace(lead, text=_composed(job, lead, written)), job.candidate, job.language
+    )
+    return replace(lead, text=_composed(job, lead, written))
+
+
 def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) -> str:
     """
-    Write a blueprint. The first resume of `shared` chooses the entries and the
-    next ones, in other languages, keep them and their skills.
+    Write a blueprint. The first resume of `shared` chooses the entries, or keeps those of
+    an earlier resume, and the next ones, in other languages, keep them and their skills.
     """
     if job.document_type != "resume":
         return _choose_entries(job)
     shared = shared or SharedSelection()
+    blueprint = _write_resume_blueprint(job, shared)
+    if shared.lead is not None:
+        ids = _stored_ids(job)
+        shared.entry_ids = tuple(ids[ref] for ref in shared.lead.refs if ids.get(ref))
+    return blueprint
+
+
+def _write_resume_blueprint(job: BlueprintJob, shared: SharedSelection) -> str:
+    kept_text = shared.kept_text(job.language)
+    if shared.lead is None and shared.earlier is not None:
+        shared.lead = _keep_entries(job, shared.earlier, kept_text)
+        return shared.lead.text
     if shared.lead is None:
         raw_blueprint = _choose_entries(job, SELECTION_RECORD_RULE)
         lead = _one_page_choice(
@@ -220,6 +324,8 @@ def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) ->
         shared.lead = replace(lead, text=text)
         return shared.lead.text
     lead = shared.lead
+    if kept_text:
+        return _composed(job, lead, _kept_parts(job, kept_text, lead.refs))
     if lead.refs and (blueprint := _write_same_entries(job, lead)):
         return blueprint
     rewritten = strip_selection_marks(_choose_entries(job, get_same_entries_rule(lead.text)))

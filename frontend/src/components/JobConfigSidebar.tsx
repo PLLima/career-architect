@@ -10,8 +10,10 @@ import {
 import { useRef } from 'react';
 import type { LanguageCode } from '../api/types';
 import { type AttachmentList, toAttachmentChip } from '../hooks/useAttachmentList';
+import type { EarlierResumeState } from '../hooks/useEarlierResume';
 import { useFileDropTarget } from '../hooks/useFileDropTarget';
 import { submitShortcutLabel, useTextHistory } from '../hooks/useTextHistory';
+import { canKeepEntries, keepsEntries } from '../utils/earlierResume';
 import { extractLocalImagePathsFromText } from '../utils/fileEncoding';
 import {
   ALL_BASELINE_LANGUAGES,
@@ -33,6 +35,7 @@ import {
 } from '../utils/localAttachments';
 import { appendContextBlock } from '../utils/studioRequests';
 import { AttachmentChips } from './AttachmentChips';
+import { KeepEntriesChoice } from './KeepEntriesChoice';
 import { SelectMenu } from './ui/SelectMenu';
 
 interface JobConfigSidebarProps {
@@ -42,6 +45,8 @@ interface JobConfigSidebarProps {
   isProcessingAttachments: boolean;
   className?: string;
   onChange: (patch: Partial<StudioFormState>) => void;
+  /** The last Generalist Online Resume saved, whose entries the next one can keep. */
+  earlierResume: EarlierResumeState;
   /** Job context attachments, processed by the app when Generate is clicked. */
   attachments: AttachmentList;
   /** Report files that cannot be attached (unsupported, unreadable). */
@@ -105,6 +110,7 @@ export function JobConfigSidebar({
   isProcessingAttachments,
   className = '',
   onChange,
+  earlierResume,
   attachments,
   onImportError,
   onRunFullPipeline,
@@ -125,10 +131,13 @@ export function JobConfigSidebar({
   // Unread screenshots may still fill Job Title / Company / Country.
   const fieldsFromScreenshots =
     !isBaseline && missingFields.length > 0 && screenshotsMayFillFields(attachments.items);
+  const offersEntries = canKeepEntries(form);
   const canGenerate =
     (missingFields.length === 0 || fieldsFromScreenshots) &&
     !attaching &&
-    !isProcessingAttachments;
+    !isProcessingAttachments &&
+    // Whether the entries stay is only known, and shown, once the last resume is read.
+    !(offersEntries && earlierResume.status === 'loading');
   const jdInput = useTextHistory<HTMLTextAreaElement>({
     value: form.jobDescription,
     onChange: (jobDescription) => onChange({ jobDescription }),
@@ -355,6 +364,15 @@ export function JobConfigSidebar({
                 })}
               </div>
             </div>
+            {offersEntries && (
+              <KeepEntriesChoice
+                earlier={earlierResume}
+                languages={form.baselineLanguages}
+                keep={keepsEntries(form, earlierResume.resume)}
+                disabled={isBusy}
+                onChange={(keepEntries) => onChange({ keepEntries })}
+              />
+            )}
           </>
         ) : (
           <>

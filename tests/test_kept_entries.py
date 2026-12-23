@@ -1,0 +1,367 @@
+"""Tests for a resume made again with the entries of the last one saved."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+from bson import ObjectId
+
+from src.api.app import create_app
+from src.api.run_progress import RunDocument, planning
+from src.api.service import DocumentStudioService
+from src.db.client import DatabaseClient
+from src.utils.kept_entries import (
+    KEEPING_STRATEGY,
+    choice_to_store,
+    read_earlier_resume,
+    shown_entries,
+)
+from src.utils.pdf_compiler import PDFCompiler
+from tests.fake_mongo import FakeDB
+from tests.shared_fixtures import LocalClient, trilingual_profile
+from tests.test_shared_selection import LEAD_ANSWER
+
+LANGUAGES = ("en", "fr", "pt-br")
+PROFILE_ID = ObjectId()
+SAVED_AT = datetime(2026, 12, 20, 9, tzinfo=UTC)
+CORRECTED = "Forecasting demand across 4,000+ rows."
+KEPT_IDS = ["proj-2", "exp-1", "ach-2"]
+
+
+def _profile() -> dict[str, Any]:
+    profile = trilingual_profile()
+    profile["_id"] = PROFILE_ID
+    profile["projects"][0]["name"] = {"en": "Corrosion Model"}
+    return profile
+
+
+def _choice_text(profile: dict[str, Any]) -> str:
+    """The model's first blueprint, with a degree, and a project named in a position's bullet."""
+    school = profile["education"][0]["institution"]["en"]
+    return LEAD_ANSWER.replace(
+        "## Technical & Language Skills", f"## Education\n### **{school}**\n\n## Skills"
+    ).replace("\n\n## Achievements", "\n- Reused the **Corrosion Model**.\n\n## Achievements")
+
+
+class Studio:
+    """The whole service with stubbed models and a database in memory."""
+
+    def __init__(self, profile: dict[str, Any]) -> None:
+        self.db = FakeDB(professionals=[profile])
+        self.profile = self.db.professionals.docs[0]
+        self.client = DatabaseClient(db=self.db)
+        self.reasoner = MagicMock(model_name="m")
+        self.reasoner.analyze_and_filter.return_value = _choice_text(profile)
+        self.reasoner.translate_blueprint.return_value = json.dumps(
+            {"summary": "Résumé court.", "reasons": {"exp-1": "Raison."}}
+        )
+        self.coder = MagicMock(model_name="m")
+        self.coder.generate_latex.return_value = "\\section{Resume}\nOne page."
+
+    def http(self, folder: str) -> LocalClient:
+        """A client of the app."""
+        return LocalClient(
+            create_app(
+                DocumentStudioService(
+                    db_factory=lambda: self.client,
+                    reasoner_factory=lambda: self.reasoner,
+                    coder_factory=lambda: self.coder,
+                    compiler=PDFCompiler(output_dir=folder),
+                )
+            )
+        )
+
+    def run(self, languages: tuple[str, ...] = LANGUAGES, **options: Any) -> dict[str, Any]:
+        """The blueprint event of each language, and any error, of one run."""
+        self.reasoner.reset_mock()
+        # What is planned matters here, not its PDF.
+        no_pdf = patch("src.api.service.stream_compile_with_auto_repair", return_value=())
+        with no_pdf, tempfile.TemporaryDirectory() as folder:
+            response = self.http(folder).post(
+                "/api/pipeline/stream",
+                json={
+                    "strategy": KEEPING_STRATEGY,
+                    "languages": list(languages),
+                    "language": languages[0],
+                    "provider": "ollama",
+                    **options,
+                },
+            )
+        events: dict[str, Any] = {"status": []}
+        for block in response.text.split("\n\n"):
+            name, _, data = block.partition("\ndata: ")
+            if name == "event: blueprint":
+                payload = json.loads(data)
+                events[payload["language"]] = payload
+            elif name == "event: error":
+                events["error"] = json.loads(data)["message"]
+            elif name == "event: status":
+                events["status"].append(json.loads(data).get("detail", ""))
+        return events
+
+    def save(self, events: dict[str, Any], languages: tuple[str, ...] = LANGUAGES) -> None:
+        """Store the blueprints of a run as saving each document does."""
+        for minutes, language in enumerate(languages):
+            payload = events[language]
+            self.client.save_resume(
+                {
+                    "professionalId": PROFILE_ID,
+                    "metadata": {
+                        "generatedAt": (SAVED_AT + timedelta(minutes=minutes)).isoformat(),
+                        "targetLanguage": language,
+                        "templateUsed": KEEPING_STRATEGY,
+                    },
+                    "finalOutput": {
+                        "latexPromptContext": payload["blueprint"],
+                        "pdfUrl": f"https://res.example/{language}.pdf",
+                    },
+                    "resumeChoice": choice_to_store(
+                        self.profile, payload["blueprint"], language, payload["entry_ids"]
+                    ),
+                }
+            )
+
+
+class ReadingTheChoiceTest(unittest.TestCase):
+    """The entries a blueprint shows, and what a saved resume remembers of them."""
+
+    def test_entries_are_read_from_their_title_lines(self) -> None:
+        """A name in a bullet is not an entry, whatever its emphasis."""
+        shown = shown_entries(_choice_text(_profile()), _profile(), "en")
+        self.assertEqual(set(shown), {"edu-cs", *KEPT_IDS})
+        self.assertNotIn("proj-1", shown)
+        self.assertEqual(shown["exp-1"][0], "experiences")
+
+    def test_the_longest_name_on_a_line_wins(self) -> None:
+        """ "Forecasting" is not the entry of a line titled "UK Energy Forecasting"."""
+        profile = _profile()
+        profile["projects"].append({"_id": "proj-3", "name": {"en": "Energy Forecasting"}})
+        self.assertNotIn("proj-3", shown_entries(_choice_text(profile), profile, "en"))
+
+    def test_positions_at_one_company_are_told_apart(self) -> None:
+        """The title under the company says which one is shown."""
+        profile = _profile()
+        profile["experiences"].append(
+            {"_id": "exp-2", "company": {"en": "Acme Systems"}, "title": {"en": "Intern"}}
+        )
+        shown = shown_entries(_choice_text(profile), profile, "en")
+        self.assertIn("exp-1", shown)
+        self.assertNotIn("exp-2", shown)
+
+    def test_the_choice_holds_ids_and_the_about_text(self) -> None:
+        """The run's own ids count; without them, the blueprint is read."""
+        profile = _profile()
+        text = _choice_text(profile)
+        given = choice_to_store(profile, text, "fr", ["proj-1", "gone"])
+        self.assertEqual([entry["id"] for entry in given["entries"]], ["proj-1"])
+        self.assertEqual(given["about"], profile["i18n_strings"]["about"]["fr"])
+        read = choice_to_store(profile, text, "en", [])
+        self.assertLessEqual(set(KEPT_IDS), {entry["id"] for entry in read["entries"]})
+        self.assertIn(
+            {"section": "experiences", "id": "exp-1", "title": "Acme Systems"}, read["entries"]
+        )
+
+
+class KeepingTheEntriesTest(unittest.TestCase):
+    """The next run shows the same entries, with the texts of the Career Database."""
+
+    def setUp(self) -> None:
+        self.studio = Studio(_profile())
+        self.first = self.studio.run()
+        self.studio.save(self.first)
+
+    def test_only_a_corrected_text_changes_and_no_model_plans(self) -> None:
+        """Entries, summary and reasons stay as saved, in every language."""
+        self.studio.profile["projects"][1]["briefDescription"] = {"en": CORRECTED}
+        # The model would now choose something else.
+        self.studio.reasoner.analyze_and_filter.return_value = "## Technical Projects\nOther"
+        again = self.studio.run(keep_entries=True)
+        self.studio.reasoner.analyze_and_filter.assert_not_called()
+        self.studio.reasoner.translate_blueprint.assert_not_called()
+        for language in ("fr", "pt-br"):
+            before, after = self.first[language]["blueprint"], again[language]["blueprint"]
+            self.assertEqual(
+                before.replace("Forecasting across 4,000+ rows.", CORRECTED), after
+            )
+        english = again["en"]["blueprint"]
+        self.assertIn(CORRECTED, english)
+        self.assertIn("Engineer of calibrated ML systems", english)
+        self.assertIn('[TARGET MATCH] [Why?](#why "Shows forecasting.")', english)
+        self.assertEqual(again["en"]["entry_ids"], self.first["en"]["entry_ids"])
+        self.assertLessEqual(set(KEPT_IDS), set(again["fr"]["entry_ids"]))
+        self.assertIn(
+            "Your last saved resume gives the entries and the summary, without an AI model.",
+            again["status"],
+        )
+
+    def test_a_new_position_in_the_list_does_not_change_the_entries(self) -> None:
+        """A newer project moves the others down, and the same ones are still shown."""
+        self.studio.profile["projects"].insert(
+            0,
+            {
+                "_id": "proj-9",
+                "name": {"en": "Newest Project"},
+                "timeline": {"startDate": "2026-10", "endDate": "2026-11"},
+            },
+        )
+        again = self.studio.run(keep_entries=True)
+        self.assertEqual(again["fr"]["entry_ids"], self.first["fr"]["entry_ids"])
+        self.assertNotIn("Newest Project", again["fr"]["blueprint"])
+
+    def test_a_changed_about_has_its_summary_corrected_then_translated(self) -> None:
+        """One short call corrects the first summary, without choosing entries."""
+        self.studio.profile["i18n_strings"]["about"]["en"] = "Engineer, now of robots."
+        self.studio.reasoner.translate_blueprint.side_effect = [
+            json.dumps({"summary": "Engineer of robots."}),
+            json.dumps({"summary": "Ingénieure en robotique."}),
+        ]
+        again = self.studio.run(("en", "fr"), keep_entries=True)
+        self.studio.reasoner.analyze_and_filter.assert_not_called()
+        correction = self.studio.reasoner.translate_blueprint.call_args_list[0].args[0]
+        self.assertIn("Engineer of calibrated ML systems", correction)
+        self.assertIn("now of robots", correction)
+        self.assertIn("Engineer of robots.", again["en"]["blueprint"])
+        self.assertIn('[Why?](#why "Shows forecasting.")', again["en"]["blueprint"])
+        self.assertIn("Ingénieure en robotique.", again["fr"]["blueprint"])
+        self.assertIn("The AI model is writing the same entries in French.", again["status"])
+
+    def test_a_number_that_changed_is_not_kept_in_the_summary(self) -> None:
+        """The saved summary names 4,000 rows, which no entry says any more."""
+        for project in self.studio.profile["projects"]:
+            project["briefDescription"] = {"en": "Forecasting across 5,000 rows."}
+        self.studio.reasoner.translate_blueprint.return_value = "not JSON"
+        again = self.studio.run(("en",), keep_entries=True)
+        self.assertNotIn("4,000", again["en"]["blueprint"])
+        # The profile's own About text stands in for an answer nobody can read.
+        self.assertIn("**calibrated** ML & C# systems.", again["en"]["blueprint"])
+
+    def test_a_language_never_saved_is_translated(self) -> None:
+        """The saved languages keep their text; the missing one follows the first."""
+        self.studio.db.resumes.docs = [
+            doc
+            for doc in self.studio.db.resumes.docs
+            if doc["metadata"]["targetLanguage"] == "en"
+        ]
+        again = self.studio.run(("en", "fr"), keep_entries=True)
+        self.assertEqual(self.studio.reasoner.translate_blueprint.call_count, 1)
+        self.assertIn("Résumé court.", again["fr"]["blueprint"])
+
+        alone = self.studio.run(("fr",), keep_entries=True)
+        self.assertEqual(self.studio.reasoner.translate_blueprint.call_count, 1)
+        self.assertIn("Résumé court.", alone["fr"]["blueprint"])
+        self.assertIn(
+            "Your last saved resume gives the entries. The AI model is updating its summary.",
+            alone["status"],
+        )
+
+    def test_nothing_to_keep_is_said_before_any_model_call(self) -> None:
+        """A run asked to keep entries never chooses others on its own."""
+        self.studio.db.resumes.docs = []
+        events = self.studio.run(keep_entries=True)
+        self.assertIn("No saved Generalist Online Resume", events["error"])
+        self.studio.reasoner.analyze_and_filter.assert_not_called()
+        with tempfile.TemporaryDirectory() as folder:
+            client = self.studio.http(folder)
+            body = {"strategy": KEEPING_STRATEGY, "provider": "ollama", "keep_entries": True}
+            self.assertEqual(client.post("/api/pipeline/blueprint", json=body).status_code, 400)
+            body["strategy"] = "master_cv"
+            self.assertEqual(client.post("/api/pipeline/blueprint", json=body).status_code, 422)
+
+    def test_the_blueprint_alone_keeps_the_entries_too(self) -> None:
+        """The separate planning endpoint follows the same resume."""
+        with tempfile.TemporaryDirectory() as folder:
+            response = self.studio.http(folder).post(
+                "/api/pipeline/blueprint",
+                json={
+                    "strategy": KEEPING_STRATEGY,
+                    "provider": "ollama",
+                    "language": "en",
+                    "keep_entries": True,
+                },
+            )
+        self.assertEqual(response.json()["entry_ids"], self.first["en"]["entry_ids"])
+
+
+class EarlierResumeTest(unittest.TestCase):
+    """What the app says about the earlier resume before the run."""
+
+    def setUp(self) -> None:
+        self.studio = Studio(_profile())
+        self.studio.save(self.studio.run())
+
+    def _answer(self) -> Any:
+        with tempfile.TemporaryDirectory() as folder:
+            return self.studio.http(folder).get("/api/profile/earlier-resume")
+
+    def test_it_names_the_entries_and_the_date(self) -> None:
+        """The latest record gives the date; unchanged facts keep every summary."""
+        answer = self._answer().json()
+        self.assertEqual(answer["saved_at"], (SAVED_AT + timedelta(minutes=2)).isoformat())
+        self.assertIn({"section": "projects", "title": "UK Energy Forecasting"}, answer["entries"])
+        self.assertEqual((answer["removed"], answer["added"]), ([], []))
+        self.assertEqual(answer["summary_languages"], ["en", "fr", "pt-br"])
+        self.assertTrue(answer["summary_kept"])
+
+    def test_deleted_and_new_entries_are_named(self) -> None:
+        """An entry's own id says when it was added."""
+        profile = self.studio.profile
+        profile["achievements"] = [a for a in profile["achievements"] if a["_id"] != "ach-2"]
+        before, after = (
+            ObjectId.from_datetime(SAVED_AT + timedelta(days=days)) for days in (-1, 1)
+        )
+        profile["projects"] += [
+            {"_id": before, "name": {"en": "Left Out Then"}},
+            {"_id": after, "name": {"en": "New Project"}},
+        ]
+        answer = self._answer().json()
+        self.assertEqual(answer["removed"], ["Airbus & IBM Hackathon"])
+        self.assertEqual(answer["added"], [{"section": "projects", "title": "New Project"}])
+
+    def test_a_resume_saved_before_choices_were_kept_is_read_from_its_text(self) -> None:
+        """Its entries are found by name, and its summary is checked by the model."""
+        for doc in self.studio.db.resumes.docs:
+            doc.pop("resumeChoice")
+            doc["metadata"]["generatedAt"] = "2026-12-20 (evening)"
+        answer = self._answer().json()
+        titles = {entry["title"] for entry in answer["entries"]}
+        self.assertLessEqual(
+            {"UK Energy Forecasting", "Acme Systems", "Airbus & IBM Hackathon"}, titles
+        )
+        self.assertFalse(answer["summary_kept"])
+        self.assertEqual(answer["added"], [])
+
+    def test_no_resume_or_no_entry_left_means_nothing_to_keep(self) -> None:
+        """Without a project or an experience there is no resume to follow."""
+        profile = self.studio.profile
+        records = self.studio.client.get_baseline_resumes(KEEPING_STRATEGY, PROFILE_ID)
+        self.assertIsNotNone(read_earlier_resume(records, profile))
+        self.assertIsNone(
+            read_earlier_resume(records, {**profile, "projects": [], "experiences": []})
+        )
+        self.studio.db.resumes.docs = []
+        self.assertEqual(self._answer().json()["entries"], [])
+        self.studio.db.professionals.docs = []
+        self.assertEqual(self._answer().status_code, 404)
+
+
+class PlanningTextTest(unittest.TestCase):
+    """What people read while a run keeps its entries."""
+
+    def test_the_step_says_what_is_kept(self) -> None:
+        """With and without a model."""
+        document = RunDocument("resume", "fr", KEEPING_STRATEGY)
+        self.assertIn("without an AI model", planning(document, kept="all").detail)
+        self.assertIn("updating its summary", planning(document, kept="entries").detail)
+        self.assertIn(
+            "the same entries in French",
+            planning(document, same_entries=True, kept="entries").detail,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

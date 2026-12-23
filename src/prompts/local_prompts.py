@@ -175,6 +175,24 @@ def get_blueprint_translation_prompt(
     )
 
 
+def get_summary_update_prompt(
+    summary: str, blueprint: str, about: str, *, target_language: str
+) -> str:
+    """Ask for a saved resume's summary, corrected where the Career Database changed, as JSON."""
+    return (
+        "You update the summary of a resume whose entries stay the same. Keep its wording, "
+        "length and `**bold**` spans, and change ONLY what the current entries and About text "
+        "below no longer support or say differently.\n"
+        f"Write it in: {format_target_language(target_language)}\n"
+        f"Language Rule: {_get_locale(target_language).style_directive} NEVER mix languages.\n\n"
+        'Return ONLY this JSON object:\n{"summary": "..."}\n'
+        "- NEVER add a number, date, name or claim that is not stated below.\n\n"
+        f"Summary to update:\n{summary}\n\n"
+        f"Current About text:\n{about}\n\n"
+        f"Current entries:\n{blueprint}"
+    )
+
+
 def get_same_entries_rule(blueprint: str) -> str:
     """Tie a blueprint to the entries another language's blueprint already chose."""
     return (

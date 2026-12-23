@@ -321,6 +321,19 @@ const ANSWERS = {
     ],
   },
   '/api/profile': { profile, counts },
+  // Entries came and went since, and one language has no summary to keep.
+  '/api/profile/earlier-resume': {
+    saved_at: '2026-12-22T23:35:36+00:00',
+    entries: [
+      ...list(3, (index) => ({ section: 'projects', title: `Compilers and Formal Methods for Embedded Systems ${index + 1}` })),
+      { section: 'experiences', title: 'Laboratoire de Recherche en Sciences Aérospatiales' },
+      { section: 'achievements', title: 'Airbus & IBM Hackathon' },
+    ],
+    removed: ['Supercalifragilisticexpialidocious-Simulation-Toolkit-for-Embedded-Systems'],
+    added: [{ section: 'projects', title: 'Drone Swarm Coordination with Reinforcement Learning' }],
+    summary_languages: ['en'],
+    summary_kept: true,
+  },
   '/api/profile/documents': {
     resumes: list(13, savedDocument('resumes')),
     cover_letters: list(6, savedDocument('coverLetters')),

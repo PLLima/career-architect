@@ -5,7 +5,7 @@ profile document, embedded career sections, archived documents, and portfolio de
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import Annotated, Any
 
@@ -25,8 +25,10 @@ from src.api.profile_schemas import (
     DeleteArchivedDocumentResponse,
     DeployPortfolioResponse,
     DocumentArchiveCollection,
+    EarlierResumeResponse,
     EmbeddedItemDeleteResponse,
     EmbeddedItemMutationResponse,
+    KeptEntrySchema,
     ProfessionalCoreUpdateRequest,
     ProfessionalProfileResponse,
     ProfileSectionName,
@@ -43,6 +45,7 @@ from src.db.professional_crud import (
     ProfileNotFoundError,
 )
 from src.db.website_slots import WebsiteProjectLimitError
+from src.utils.shared_selection import KeptEntry
 
 # Repeatable `?hide_on_website=<project id>`: shown projects to hide when a save
 # would exceed the website's project cap (see `src/db/website_slots.py`).
@@ -268,6 +271,28 @@ def register_profile_routes(
         except ProfileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         return ProfessionalProfileResponse(profile=profile, counts=counts)
+
+    @api.get("/api/profile/earlier-resume", response_model=EarlierResumeResponse)
+    def get_earlier_resume(professional_id: str | None = None) -> EarlierResumeResponse:
+        """The entries the next Generalist Online Resume can keep; empty when there are none."""
+        try:
+            earlier = _repo().get_earlier_resume(professional_id)
+        except ProfileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if earlier is None:
+            return EarlierResumeResponse()
+
+        def listed(entries: Sequence[KeptEntry]) -> list[KeptEntrySchema]:
+            return [KeptEntrySchema(section=e.section, title=e.title) for e in entries]
+
+        return EarlierResumeResponse(
+            saved_at=earlier.saved_at,
+            entries=listed(earlier.entries),
+            removed=list(earlier.removed),
+            added=listed(earlier.added),
+            summary_languages=sorted(earlier.texts),
+            summary_kept=earlier.summary_kept,
+        )
 
     @api.put("/api/profile/core", response_model=ProfessionalProfileResponse)
     def update_profile_core(

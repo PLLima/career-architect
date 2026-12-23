@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from src.utils.fact_checks import unsourced_numbers
 from src.utils.latex_formatting import entry_sort_date, nfkd_key
@@ -64,11 +64,52 @@ class LeadBlueprint:
     sections_offered: frozenset[str] = frozenset()
 
 
+@dataclass(frozen=True)
+class KeptEntry:
+    """An entry of the Career Database, with the English title people know it by."""
+
+    entry_id: str
+    section: str
+    title: str
+
+
+@dataclass(frozen=True)
+class EarlierResume:
+    """A saved resume whose entries the next one can keep (see `kept_entries.py`)."""
+
+    saved_at: str
+    entries: tuple[KeptEntry, ...]
+    # Titles of its entries that were deleted since, and the entries stored since.
+    removed: tuple[str, ...] = ()
+    added: tuple[KeptEntry, ...] = ()
+    # The saved blueprint of each language that shows these entries.
+    texts: Mapping[str, str] = field(default_factory=dict)
+    # Whether the summaries still say what the Career Database says.
+    summary_kept: bool = False
+
+
 @dataclass
 class SharedSelection:
-    """The choice shared by one run's languages; empty until the first one is written."""
+    """
+    The choice shared by one run's languages; empty until the first one is written, unless
+    the run keeps the entries of an `earlier` resume.
+    """
 
     lead: LeadBlueprint | None = None
+    earlier: EarlierResume | None = None
+    # The `_id` of each entry chosen, to remember with a saved resume.
+    entry_ids: tuple[str, ...] = ()
+
+    def kept_from_earlier(self, language: str) -> Literal["", "all", "entries"]:
+        """What this language keeps of an earlier resume: its entries, or its summary too."""
+        if self.earlier is None:
+            return ""
+        return "all" if self.kept_text(language) else "entries"
+
+    def kept_text(self, language: str) -> str:
+        """The saved blueprint whose summary this language keeps; empty when a model writes it."""
+        kept = self.earlier if self.earlier and self.earlier.summary_kept else None
+        return kept.texts.get(language, "") if kept else ""
 
 
 @dataclass(frozen=True)
@@ -109,7 +150,7 @@ def strip_selection_marks(blueprint: str) -> str:
     return _LOOSE_REF_RE.sub("", text).strip()
 
 
-def _entry_names(section: str, entry: dict[str, Any], language: str) -> list[str]:
+def entry_names(section: str, entry: dict[str, Any], language: str) -> list[str]:
     texts = [extract_localized_str(entry.get(key), language) for key in ENTRY_NAMES[section]]
     return [name for name in texts if name]
 
@@ -121,7 +162,7 @@ def _named_entries(
     text_key = nfkd_key(WHY_LINK_RE.sub("", text))
     found: dict[str, int] = {}
     for ref, entry in offered.items():
-        names = [nfkd_key(name) for name in _entry_names(section, entry, language)]
+        names = [nfkd_key(name) for name in entry_names(section, entry, language)]
         if names and all(name in text_key for name in names):
             found[ref] = sum(map(len, names))
     return found
@@ -156,7 +197,7 @@ def _hard_skill_names(skills: Any, language: str) -> dict[str, str]:
     }
 
 
-def _listed_skill_ids(text: str, skills: Any, language: str) -> frozenset[str]:
+def listed_skill_ids(text: str, skills: Any, language: str) -> frozenset[str]:
     """Ids of the skills on the lines that are mostly a list of skills."""
     ids_by_name = _hard_skill_names(skills, language)
     chosen: set[str] = set()
@@ -192,7 +233,7 @@ def read_lead_blueprint(
         chosen = _chosen_in_section(section, offered, recorded, text, language)
         dates = {ref: entry_sort_date(entry) for ref, entry in entries_by_ref(dated, section).items()}
         refs += sorted(chosen, key=dates.__getitem__, reverse=True)
-        titles |= {ref: " | ".join(_entry_names(section, offered[ref], language)) for ref in chosen}
+        titles |= {ref: " | ".join(entry_names(section, offered[ref], language)) for ref in chosen}
     if not any(ref.startswith(("proj-", "exp-")) for ref in refs):
         refs = []
     return LeadBlueprint(
@@ -200,7 +241,7 @@ def read_lead_blueprint(
         text=text,
         refs=tuple(refs),
         titles=titles,
-        skill_ids=_listed_skill_ids(text, sanitized.get("skills"), language),
+        skill_ids=listed_skill_ids(text, sanitized.get("skills"), language),
         sections_offered=frozenset(s for s in _REF_PREFIXES if entries_by_ref(candidate, s)),
     )
 

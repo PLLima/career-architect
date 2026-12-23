@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { StudioApiClient } from '../api/client';
 import type { ProfessionalProfile } from '../api/profileTypes';
-import type { HealthResponse } from '../api/types';
+import type { EarlierResume, HealthResponse } from '../api/types';
 
 const SMALL_PROFILE: ProfessionalProfile = {
   _id: 'prof-1',
@@ -28,6 +28,15 @@ const SMALL_PROFILE: ProfessionalProfile = {
   volunteering: [],
   achievements: [],
   interests: [],
+};
+
+const NO_EARLIER_RESUME: EarlierResume = {
+  saved_at: '',
+  entries: [],
+  removed: [],
+  added: [],
+  summary_languages: [],
+  summary_kept: false,
 };
 
 /** A client whose health check, profile and clarification check answer at once. */
@@ -65,6 +74,7 @@ export function createMockApi(
     ...overrides,
   };
   vi.spyOn(api, 'fetchHealth').mockResolvedValue(health);
+  vi.spyOn(api, 'fetchEarlierResume').mockResolvedValue(NO_EARLIER_RESUME);
   vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
   vi.spyOn(api, 'fetchProfile').mockResolvedValue({
     profile,

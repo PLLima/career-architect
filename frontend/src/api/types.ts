@@ -106,6 +106,23 @@ export interface GenerateRequest {
   professional_id?: string | null;
   provider?: LLMProvider;
   gemini_tier?: GeminiTier;
+  /** Keep the entries of the last resume saved (Generalist Online Resume only). */
+  keep_entries?: boolean;
+}
+
+/** What the next Generalist Online Resume can keep of the last one saved. */
+export interface EarlierResume {
+  saved_at: string;
+  /** Its entries that are still stored; empty when there is nothing to keep. */
+  entries: Array<{ section: string; title: string }>;
+  /** Titles of its entries deleted since. */
+  removed: string[];
+  /** Entries stored since. */
+  added: Array<{ section: string; title: string }>;
+  /** The languages it was saved in with a summary. */
+  summary_languages: string[];
+  /** False when the Career Database no longer says what its summary says. */
+  summary_kept: boolean;
 }
 
 export interface BlueprintResponse {
@@ -117,6 +134,8 @@ export interface BlueprintResponse {
   strategy: StrategyType;
   document_type: DocumentType;
   strategy_resolution?: StrategyResolution | null;
+  /** The entries the blueprint shows, for the saved resume to remember. */
+  entry_ids?: string[];
 }
 
 export interface CompileLatexRequest {
@@ -191,6 +210,7 @@ export interface SaveDocumentRequest {
   blueprint: string;
   latex_code: string;
   artifact_id: string;
+  entry_ids?: string[];
   upload_to_cloudinary: boolean;
   trigger_portfolio_deploy: boolean;
 }

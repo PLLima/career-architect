@@ -5,7 +5,7 @@ const WIDE = { width: 1440, height: 900 };
 /** Where the Studio shows its settings and its results one at a time. */
 const COMPACT_BELOW = 1024;
 const RESULTS = ['generating', 'result', 'letter', 'blueprint', 'editor', 'pdf'];
-const SETTINGS = ['studio', 'baseline', 'network'];
+const SETTINGS = ['studio', 'baseline', 'baselineKept', 'network'];
 
 export function makeScenes(page, address) {
   const button = (name, exact) => page.getByRole('button', { name, exact });
@@ -57,6 +57,13 @@ export function makeScenes(page, address) {
     baseline: async () => {
       await goTo(2);
       await button('Baseline CVs').click();
+      await page.getByRole('group', { name: 'Entries' }).waitFor();
+    },
+    baselineKept: async () => {
+      await goTo(2);
+      await button('Baseline CVs').click();
+      await page.getByRole('radio', { name: 'Keep the same entries' }).check();
+      await page.getByText('5 entries kept').click();
     },
     network: async () => {
       await goTo(2);

@@ -1,0 +1,256 @@
+"""
+The entries of a saved resume, so that the next one can keep them.
+
+A saved Generalist Online Resume remembers the entries it shows by their `_id` (a `ref`
+is only a position in a list, which moves when an entry is added) and the About text its
+summary was written from. Making it again can then change nothing but the texts that
+changed in the Career Database.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+from bson import ObjectId
+
+from src.prompts.local_prompts import get_section_titles
+from src.utils.blueprint_composer import section_span, summary_of
+from src.utils.fact_checks import unsourced_numbers
+from src.utils.latex_formatting import nfkd_key
+from src.utils.latex_scaffold import extract_localized_str
+from src.utils.shared_selection import (
+    ENTRY_NAMES,
+    WHY_LINK_RE,
+    EarlierResume,
+    KeptEntry,
+    WrittenParts,
+    entry_names,
+)
+from src.utils.shown_skills import prose_of
+from src.utils.skill_sorter import normalize_language_code
+
+# The one resume whose entries are chosen again for no reason but a corrected text: a
+# Master CV holds every entry, and the others answer to one posting or event.
+KEEPING_STRATEGY = "generalist_online_resume"
+_REASON_RE = re.compile(r"\(#why\s+[\"“](.*)[\"”]\s*\)")
+# Sections whose entries are single bullets; the others start with a title line.
+_LISTED_SECTIONS = frozenset({"achievements", "interests"})
+
+
+def _entries_by_id(data: Mapping[str, Any], section: str) -> dict[str, dict[str, Any]]:
+    entries = data.get(section)
+    return {
+        str(entry["_id"]): entry
+        for entry in (entries if isinstance(entries, list) else [])
+        if isinstance(entry, dict) and entry.get("_id")
+    }
+
+
+def _title_lines(blueprint: str, section: str, language: str) -> list[tuple[str, str]]:
+    """The lines of a section that name an entry, each with the line of details under it."""
+    lines = blueprint.splitlines()
+    titles = {get_section_titles(language, master=master)[section] for master in (False, True)}
+    span = section_span(lines, re.compile("|".join(re.escape(nfkd_key(t)) for t in titles)))
+    if span is None:
+        return []
+    start, end = span
+    body = [line for line in lines[start:end][1:] if line.strip()]
+    return [
+        (line, f"{line}\n{below}")
+        for line, below in zip(body, [*body[1:], ""], strict=False)
+        if section in _LISTED_SECTIONS or "(#why" in line or not line.lstrip().startswith("- ")
+    ]
+
+
+def _named_on(
+    line: str, with_details: str, stored: Mapping[str, dict[str, Any]], section: str, language: str
+) -> dict[str, int]:
+    """
+    The entries whose title is on a line, with the length of the names found. Entries that
+    share a title, as two positions at one company do, also need their other names below it.
+    """
+    line_key, details_key = nfkd_key(WHY_LINK_RE.sub("", line)), nfkd_key(with_details)
+    names = {
+        entry_id: [nfkd_key(name) for name in entry_names(section, entry, language)]
+        for entry_id, entry in stored.items()
+    }
+    titles = [keys[0] for keys in names.values() if keys]
+    return {
+        entry_id: sum(len(name) for name in keys if name in details_key)
+        for entry_id, keys in names.items()
+        if keys and keys[0] in line_key
+        if titles.count(keys[0]) == 1 or all(name in details_key for name in keys)
+    }
+
+
+def shown_entries(
+    blueprint: str, data: Mapping[str, Any], language: str
+) -> dict[str, tuple[str, str]]:
+    """The entries a blueprint shows, by `_id`: the section of each, and its title line."""
+    norm_lang = normalize_language_code(language)
+    shown: dict[str, tuple[str, str]] = {}
+    for section in ENTRY_NAMES:
+        stored = _entries_by_id(data, section)
+        for line, with_details in _title_lines(blueprint, section, norm_lang):
+            named = _named_on(line, with_details, stored, section, norm_lang)
+            if named:
+                # A title may hold a shorter one ("Chess" in "Chess Engine").
+                shown.setdefault(max(named, key=named.__getitem__), (section, line))
+    return shown
+
+
+def _about(data: Mapping[str, Any], language: str) -> str:
+    texts = data.get("i18n_strings")
+    about = texts.get("about") if isinstance(texts, Mapping) else None
+    return extract_localized_str(about, normalize_language_code(language))
+
+
+def choice_to_store(
+    profile: Mapping[str, Any], blueprint: str, language: str, entry_ids: Sequence[str]
+) -> dict[str, Any]:
+    """
+    What a saved resume remembers of its choice. The entries are `entry_ids`, or those the
+    blueprint names when it was edited by hand since the entries were chosen.
+    """
+    known = set(entry_ids) or set(shown_entries(blueprint, profile, language))
+    return {
+        "entries": [
+            {
+                "section": section,
+                "id": entry_id,
+                "title": extract_localized_str(entry.get(ENTRY_NAMES[section][0]), "en"),
+            }
+            for section in ENTRY_NAMES
+            for entry_id, entry in _entries_by_id(profile, section).items()
+            if entry_id in known
+        ],
+        "about": _about(profile, language),
+    }
+
+
+def _choice_of(record: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored choice; a resume saved before choices were kept is read from its text."""
+    choice = record.get("resumeChoice")
+    if isinstance(choice, dict) and isinstance(choice.get("entries"), list):
+        return choice
+    read = choice_to_store(profile, _blueprint_of(record), _language_of(record), ())
+    return {"entries": read["entries"]}
+
+
+def _blueprint_of(record: Mapping[str, Any]) -> str:
+    output = record.get("finalOutput")
+    return str(output.get("latexPromptContext") or "") if isinstance(output, Mapping) else ""
+
+
+def _metadata_of(record: Mapping[str, Any], key: str) -> str:
+    metadata = record.get("metadata")
+    return str(metadata.get(key) or "") if isinstance(metadata, Mapping) else ""
+
+
+def _language_of(record: Mapping[str, Any]) -> str:
+    return normalize_language_code(_metadata_of(record, "targetLanguage") or "en")
+
+
+def _facts(profile: Mapping[str, Any]) -> str:
+    """Every text and date of the profile, to check the numbers of a kept summary."""
+    dates = [
+        str(entry.get("timeline"))
+        for section in ENTRY_NAMES
+        for entry in _entries_by_id(profile, section).values()
+    ]
+    return "\n".join([prose_of(profile), *dates])
+
+
+def _stored_after(entry_id: str, moment: datetime) -> bool:
+    """An `ObjectId` holds the date it was made; another kind of id tells nothing."""
+    return ObjectId.is_valid(entry_id) and ObjectId(entry_id).generation_time > moment
+
+
+def _added_since(profile: Mapping[str, Any], saved_at: str, kept: set[str]) -> list[KeptEntry]:
+    """The entries stored after the resume was saved."""
+    try:
+        saved = datetime.fromisoformat(saved_at)
+    except ValueError:
+        return []
+    saved = saved if saved.tzinfo else saved.replace(tzinfo=UTC)
+    return [
+        KeptEntry(entry_id, section, extract_localized_str(entry.get(names[0]), "en"))
+        for section, names in ENTRY_NAMES.items()
+        if section not in {"interests", "volunteering"}
+        for entry_id, entry in _entries_by_id(profile, section).items()
+        if entry_id not in kept and _stored_after(entry_id, saved)
+    ]
+
+
+def _compared(choice: Mapping[str, Any]) -> frozenset[str]:
+    """The entries that make two languages the same resume: only some of them show interests."""
+    return frozenset(e["id"] for e in choice["entries"] if e["section"] != "interests")
+
+
+def read_earlier_resume(
+    records: Sequence[Mapping[str, Any]], profile: Mapping[str, Any]
+) -> EarlierResume | None:
+    """
+    The latest saved resume (`records`, newest first, one per language) as the next one can
+    keep it, or None when there is none with a project or an experience still stored.
+    """
+    if not records:
+        return None
+    choices = [_choice_of(record, profile) for record in records]
+    chosen = [
+        KeptEntry(str(entry["id"]), str(entry["section"]), str(entry.get("title") or ""))
+        for entry in choices[0]["entries"]
+    ]
+    entries = [
+        entry
+        for entry in chosen
+        if entry.section in ENTRY_NAMES and entry.entry_id in _entries_by_id(profile, entry.section)
+    ]
+    if not any(entry.section in {"projects", "experiences"} for entry in entries):
+        return None
+    same = [
+        (_language_of(record), _blueprint_of(record), choice)
+        for record, choice in zip(records, choices, strict=True)
+        if _compared(choice) == _compared(choices[0]) and summary_of(_blueprint_of(record))
+    ]
+    facts = _facts(profile)
+    # The languages translate one another: one summary to correct means all of them.
+    summary_kept = bool(same) and not any(
+        choice.get("about") != _about(profile, language) or unsourced_numbers(summary_of(text), facts)
+        for language, text, choice in same
+    )
+    saved_at = _metadata_of(records[0], "generatedAt")
+    return EarlierResume(
+        saved_at=saved_at,
+        entries=tuple(entries),
+        removed=tuple(entry.title for entry in chosen if entry not in entries),
+        added=tuple(_added_since(profile, saved_at, {entry.entry_id for entry in entries})),
+        texts={language: text for language, text, _ in reversed(same)},
+        summary_kept=summary_kept,
+    )
+
+
+def written_parts_of(
+    blueprint: str, data: Mapping[str, Any], language: str, refs: Mapping[str, str]
+) -> WrittenParts:
+    """
+    The summary, reasons and tags of a saved blueprint, for the entries of `refs` (`_id` to
+    `ref`); a reason with a number the profile no longer holds is left out.
+    """
+    lines = {
+        refs[entry_id]: line
+        for entry_id, (_, line) in shown_entries(blueprint, data, language).items()
+        if entry_id in refs
+    }
+    facts = _facts(data)
+    reasons = {ref: match[1] for ref, line in lines.items() if (match := _REASON_RE.search(line))}
+    return WrittenParts(
+        summary=summary_of(blueprint),
+        reasons={
+            ref: reason for ref, reason in reasons.items() if not unsourced_numbers(reason, facts)
+        },
+        target_matches=frozenset(ref for ref, line in lines.items() if "[TARGET MATCH]" in line),
+    )

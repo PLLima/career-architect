@@ -743,8 +743,10 @@ describe('StudioApiClient', () => {
     await client.fetchArchivedDocuments();
     await client.deleteArchivedDocument('resumes', 'res-1');
     await client.deployPortfolio();
+    await client.fetchEarlierResume();
 
-    expect(mockFetch).toHaveBeenCalledTimes(8);
+    expect(mockFetch).toHaveBeenCalledTimes(9);
+    expect(mockFetch.mock.calls[8][0]).toBe('http://127.0.0.1:8000/api/profile/earlier-resume');
     expect(mockFetch.mock.calls[0][0]).toBe('http://127.0.0.1:8000/api/profile');
     expect(mockFetch.mock.calls[1][0]).toBe('http://127.0.0.1:8000/api/profile/core');
     expect(mockFetch.mock.calls[2][0]).toBe(

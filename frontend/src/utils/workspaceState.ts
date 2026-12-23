@@ -33,6 +33,8 @@ export interface DocumentSlotState {
   status: ProcessItemStatus;
   strategyResolution: StrategyResolution | null;
   blueprint: string;
+  /** The entries the blueprint was written with; none once it is edited by hand. */
+  entryIds: string[];
   latexCode: string;
   compileResult: CompileResponse | null;
   saveResult: SaveDocumentResponse | null;
@@ -73,6 +75,7 @@ export function createEmptyDocSlot(): DocumentSlotState {
     status: 'idle',
     strategyResolution: null,
     blueprint: '',
+    entryIds: [],
     latexCode: '',
     compileResult: null,
     saveResult: null,

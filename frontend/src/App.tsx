@@ -42,6 +42,7 @@ import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
 import { useAppNavigation } from './hooks/useAppNavigation';
+import { useEarlierResume } from './hooks/useEarlierResume';
 import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useExternalLinks } from './hooks/useExternalLinks';
@@ -96,6 +97,7 @@ import {
   restoreStudio,
 } from './utils/unsavedDocuments';
 import { announcementRegion } from './utils/announce';
+import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { errorMessage } from './utils/errorMessage';
 import { handleTabListKeys } from './utils/tabListKeys';
 
@@ -149,6 +151,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         workflowMode: 'baseline',
         baselineStrategy: strategy,
         baselineLanguages: [...ALL_BASELINE_LANGUAGES],
+        keepEntries: undefined,
       }));
       setActiveView('studio');
       setCompactPane('config');
@@ -211,6 +214,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const [splitMode, setSplitMode] = useState<SplitMode>('split');
   const [compactPane, setCompactPane] = useState<CompactPane>('config');
   const [isBusy, setIsBusy] = useState(false);
+  const earlierResume = useEarlierResume(
+    api,
+    activeView === 'studio' && canKeepEntries(form),
+    isBusy,
+  );
   // Count (not flag) of running context imports, so a Free Tier retry and the
   // sidebar's import queue never clear each other's "importing" state.
   const [activeImportCount, setActiveImportCount] = useState(0);
@@ -595,10 +603,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     clarificationBlock = '',
     execOverride?: ExecutionOverride,
   ) =>
-    buildStudioGenerateRequest(sourceForm, provider, {
-      clarificationBlock,
-      execOverride,
-    });
+    buildStudioGenerateRequest(
+      { ...sourceForm, keepEntries: keepsEntries(sourceForm, earlierResume.resume) },
+      provider,
+      { clarificationBlock, execOverride },
+    );
 
   const beginExecTracking = (
     execOverride?: ExecutionOverride,
@@ -836,6 +845,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         strategyResolution:
           evt.data.strategy_resolution ?? prev.strategyResolution,
         blueprint: evt.data.blueprint,
+        entryIds: evt.data.entry_ids ?? [],
         saveResult: null,
       }));
     } else if (evt.event === 'latex') {
@@ -1413,6 +1423,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         blueprint: slot.blueprint,
         latex_code: slot.latexCode,
         artifact_id: artifactId,
+        entry_ids: slot.entryIds,
         upload_to_cloudinary: true,
         trigger_portfolio_deploy: triggerPortfolioDeploy,
       },
@@ -1423,6 +1434,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       saveResult: res,
       savedArtifactId: artifactId,
     }));
+    if (isBaselineSlot(targetSlot)) {
+      // The choice was for this resume: the next one starts from its own default.
+      setForm((prev) => ({ ...prev, keepEntries: undefined }));
+    }
     return res;
   };
 
@@ -1840,6 +1855,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             isProcessingAttachments={isProcessingAttachments}
             className={compactPane === 'config' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}
             onChange={handleFormChange}
+            earlierResume={earlierResume}
             attachments={jdAttachments}
             onImportError={setErrorBanner}
             onRunFullPipeline={() => void handleRunFullPipeline()}
@@ -1954,7 +1970,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               needsFixBatchSlots={needsFixBatchSlots}
               batchFixLabel={batchFixLabel}
               onChangeBlueprint={(nextValue) =>
-                updateDoc(activeSlot, (prev) => ({ ...prev, blueprint: nextValue }))
+                updateDoc(activeSlot, (prev) => ({ ...prev, blueprint: nextValue, entryIds: [] }))
               }
               onChangeLatex={(value) =>
                 updateDoc(activeSlot, (prev) => ({ ...prev, latexCode: value }))

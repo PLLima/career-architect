@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from src.api.schemas import CompileResponse, DocumentType
 from src.api.sse import format_sse_event
@@ -73,11 +73,22 @@ def reading_database() -> StepText:
     )
 
 
-def planning(document: RunDocument, *, same_entries: bool = False) -> StepText:
-    """Stage 1: what the document tells."""
-    if same_entries:
+def planning(
+    document: RunDocument, *, same_entries: bool = False, kept: Literal["", "all", "entries"] = ""
+) -> StepText:
+    """
+    Stage 1: what the document tells. `kept` says what it keeps of an earlier resume: its
+    entries, or its summary too.
+    """
+    if kept == "all":
+        detail = (
+            "Your last saved resume gives the entries and the summary, without an AI model."
+        )
+    elif kept == "entries" and not same_entries:
+        detail = "Your last saved resume gives the entries. The AI model is updating its summary."
+    elif same_entries:
         language = _LANGUAGE_NAMES.get(document.language, document.language.upper())
-        detail = f"The AI model is writing the entries it already chose in {language}."
+        detail = f"The AI model is writing the same entries in {language}."
     elif document.document_type == "cover_letter":
         detail = "The AI model is choosing what the letter tells, and in which order."
     elif document.strategy == "generalist_online_resume":

@@ -521,6 +521,30 @@ class ProfileSectionCounts(BaseModel):
     coverLetters: int = 0
 
 
+class KeptEntrySchema(BaseModel):
+    """An entry of the Career Database, by the title people know it by."""
+
+    section: str
+    title: str
+
+
+class EarlierResumeResponse(BaseModel):
+    """
+    What the next Generalist Online Resume can keep of the last one saved; without
+    `entries` there is none.
+    """
+
+    saved_at: str = ""
+    entries: list[KeptEntrySchema] = Field(default_factory=list)
+    # Titles of its entries deleted since, and the entries added since.
+    removed: list[str] = Field(default_factory=list)
+    added: list[KeptEntrySchema] = Field(default_factory=list)
+    # The languages whose saved summary can stay as it is.
+    summary_languages: list[str] = Field(default_factory=list)
+    # False when a summary no longer says what the Career Database says.
+    summary_kept: bool = False
+
+
 class ProfessionalProfileResponse(BaseModel):
     """Complete serialized `professionals` profile snapshot with section counts."""
 

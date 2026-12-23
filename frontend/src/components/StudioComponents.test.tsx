@@ -24,16 +24,22 @@ function StudioDropLayer({ children }: { children: ReactNode }) {
 
 type SidebarHarnessProps = Omit<
   ComponentProps<typeof JobConfigSidebar>,
-  'attachments' | 'isProcessingAttachments'
-> & { isProcessingAttachments?: boolean };
+  'attachments' | 'isProcessingAttachments' | 'earlierResume'
+> &
+  Partial<Pick<ComponentProps<typeof JobConfigSidebar>, 'isProcessingAttachments' | 'earlierResume'>>;
 
 /** The sidebar with its own attachment list, as App provides it. */
-function SidebarHarness({ isProcessingAttachments = false, ...props }: SidebarHarnessProps) {
+function SidebarHarness({
+  isProcessingAttachments = false,
+  earlierResume = { status: 'ready', resume: null },
+  ...props
+}: SidebarHarnessProps) {
   const attachments = useAttachmentList();
   return (
     <JobConfigSidebar
       {...props}
       isProcessingAttachments={isProcessingAttachments}
+      earlierResume={earlierResume}
       attachments={attachments}
     />
   );
@@ -727,6 +733,25 @@ describe('Studio UI Components', () => {
     fireEvent.drop(aside, { dataTransfer: { files: [], getData: () => '' } });
     fireEvent.click(screen.getByRole('button', { name: /Stop Active Run/i }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the last resume before JobConfigSidebar makes a new one', () => {
+    const props = { isBusy: false, onChange: vi.fn(), onRunFullPipeline: vi.fn(), onCancel: vi.fn() };
+    const loading = { status: 'loading', resume: null } as const;
+    const { rerender } = render(
+      <SidebarHarness {...props} form={makeForm({ workflowMode: 'baseline' })} earlierResume={loading} />,
+    );
+    const generate = () => screen.getByRole('button', { name: /^Generate/ });
+    expect(generate()).toBeDisabled();
+
+    rerender(<SidebarHarness {...props} form={makeForm({ workflowMode: 'baseline' })} />);
+    expect(generate()).toBeEnabled();
+
+    // A Master CV holds every entry: there is nothing to wait for, or to choose.
+    const master = makeForm({ workflowMode: 'baseline', baselineStrategy: 'master_cv' });
+    rerender(<SidebarHarness {...props} form={master} earlierResume={loading} />);
+    expect(generate()).toBeEnabled();
+    expect(screen.queryByText(/last resume saved/)).not.toBeInTheDocument();
   });
 
   it('lets JobConfigSidebar generate from attachments alone and waits while they attach', async () => {

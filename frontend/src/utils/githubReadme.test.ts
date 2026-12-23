@@ -116,15 +116,19 @@ ${README_MARKER_END}
       education: degrees.map((item) => ({ ...item, briefDescription: {} })),
     });
     expect(buildProfileReadme(both, 'fr', ALL)).toContain(
-      '<p><strong>Double diplôme : Bachelor of Computing &amp; Master of Engineering</strong></p>',
+      '<p><strong>Double diplôme en cours\u00a0: Bachelor of Computing &amp; Master of Engineering</strong></p>',
     );
     expect(buildProfileReadme(both, 'fr', ALL)).toContain('En **double diplôme** entre **Paris School**');
-    expect(buildProfileReadme(both, 'pt-br', ALL)).toContain('<p><strong>Duplo diploma: ');
+    expect(buildProfileReadme(both, 'pt-br', ALL)).toContain('<p><strong>Estudante de duplo diploma: ');
     expect(buildProfileReadme(both, 'pt-br', ALL)).toContain('Cursando um **duplo diploma** entre');
 
     const single = withProfile({ education: [degrees[1]] });
-    expect(buildProfileReadme(single, 'fr', ALL)).toContain('<p><strong>Bachelor of Computing</strong></p>');
-    expect(buildProfileReadme(single, 'pt-br', ALL)).toContain('<p><strong>Bachelor of Computing</strong></p>');
+    expect(buildProfileReadme(single, 'fr', ALL)).toContain(
+      '<p><strong>Bachelor of Computing (en cours)</strong></p>',
+    );
+    expect(buildProfileReadme(single, 'pt-br', ALL)).toContain(
+      '<p><strong>Estudante de Bachelor of Computing</strong></p>',
+    );
   });
 
   it('localizes headings and leaves out empty or unselected parts', () => {

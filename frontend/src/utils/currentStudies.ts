@@ -1,21 +1,40 @@
-import type { EducationItem, ProfessionalProfile, ProfileLocale } from '../api/profileTypes';
+import {
+  PROFILE_LOCALES,
+  type EducationItem,
+  type ProfessionalProfile,
+  type ProfileLocale,
+} from '../api/profileTypes';
 import { byRecency, localized } from './profileExport';
 
 /** What the person does now, for the introductions of their public profiles. */
 
+/** "Étudiant" or "Étudiante", as the French texts of the profile say it; "" when they do not. */
+function frenchStudent(profile: ProfessionalProfile): string {
+  const [word = ''] = /étudiante?(?=\s+en\b)/i.exec(profile.i18n_strings?.about?.fr ?? '') ?? [];
+  return word.toLowerCase().replace(/^é/, 'É');
+}
+
 const DOUBLE_DEGREE_RE = /double degree|dual degree|double diplôme|duplo diploma|dupla diplomação/i;
 
+// Every language says that the degree is in progress, never that the person holds it.
 const STUDENT: Record<ProfileLocale, (degree: string) => string> = {
   en: (degree) => `${degree} Student`,
-  fr: (degree) => degree,
-  'pt-br': (degree) => degree,
+  fr: (degree) => `${degree} (en cours)`,
+  'pt-br': (degree) => `Estudante de ${degree}`,
 };
 
-const DOUBLE_DEGREE: Record<ProfileLocale, (degrees: string[]) => string> = {
+const DOUBLE_DEGREE: Record<
+  ProfileLocale,
+  (degrees: string[], profile: ProfessionalProfile) => string
+> = {
   en: (degrees) =>
     `${degrees.map((d) => d.replace(/^Bachelor of (?!Science|Arts)/i, '')).join(' & ')} Double Degree Student`,
-  fr: (degrees) => `Double diplôme : ${degrees.join(' & ')}`,
-  'pt-br': (degrees) => `Duplo diploma: ${degrees.join(' & ')}`,
+  fr: (degrees, profile) => {
+    const student = frenchStudent(profile);
+    const title = student ? `${student} en double diplôme` : 'Double diplôme en cours';
+    return `${title}\u00a0: ${degrees.join(' & ')}`;
+  },
+  'pt-br': (degrees) => `Estudante de duplo diploma: ${degrees.join(' & ')}`,
 };
 
 /** Degrees in progress, the one started first leading. */
@@ -25,16 +44,15 @@ export function ongoingDegrees(profile: ProfessionalProfile): EducationItem[] {
     .reverse();
 }
 
-/** True when the profile itself says the two ongoing degrees form a double degree. */
-export function isDoubleDegree(
-  profile: ProfessionalProfile,
-  degrees: EducationItem[],
-  locale: ProfileLocale,
-): boolean {
+/**
+ * True when the profile itself says, in any language, that the two ongoing degrees form a
+ * double degree, so that every language says the same.
+ */
+export function isDoubleDegree(profile: ProfessionalProfile, degrees: EducationItem[]): boolean {
   return (
     degrees.length === 2 &&
     [profile.i18n_strings?.about, ...degrees.map((degree) => degree.briefDescription)].some(
-      (text) => DOUBLE_DEGREE_RE.test(localized(text, locale)),
+      (text) => PROFILE_LOCALES.some((locale) => DOUBLE_DEGREE_RE.test(localized(text, locale))),
     )
   );
 }
@@ -53,8 +71,8 @@ export function currentRole(
   const names = degrees.map((item) => localized(item.degree, locale)).filter(Boolean);
   if (names.length > 0) {
     return {
-      role: isDoubleDegree(profile, degrees, locale)
-        ? DOUBLE_DEGREE[locale](names)
+      role: isDoubleDegree(profile, degrees)
+        ? DOUBLE_DEGREE[locale](names, profile)
         : STUDENT[locale](names.join(' & ')),
       // The current school leads, as it does on a CV.
       places: [...degrees]

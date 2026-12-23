@@ -247,7 +247,7 @@ function introLines(
 function educationBullet(profile: ProfessionalProfile, locale: ProfileLocale): string {
   const t = TEXTS[locale];
   const degrees = ongoingDegrees(profile);
-  const isDouble = isDoubleDegree(profile, degrees, locale);
+  const isDouble = isDoubleDegree(profile, degrees);
   const place = (item: EducationItem) => {
     const country = localized(item.country, locale);
     return `**${escapeMarkdown(localized(item.institution, locale))}**${country ? ` (${escapeMarkdown(country)})` : ''}`;

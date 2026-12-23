@@ -1,5 +1,10 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
 import { beforeEach, vi } from 'vitest';
+
+// How long a test waits for something to appear. One second, the default, is too short for work
+// of several steps (reading an attachment, then a whole run) while every suite runs at once.
+configure({ asyncUtilTimeout: 10_000 });
 
 // No test reaches a real server: the app's own backend may be running on this
 // computer, and a call a test forgot to mock would read or change its data.

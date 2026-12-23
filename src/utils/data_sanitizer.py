@@ -437,6 +437,8 @@ def _compact_achievements(entries: Any) -> list[Any] | Any:
         entry = dict(item)
         if "dateIssued" in entry:
             entry["dateIssued"] = _format_achievement_date_issued(entry["dateIssued"])
+        if isinstance(entry.get("metadata"), dict) and not any(entry["metadata"].values()):
+            entry.pop("metadata")
         compacted.append(entry)
     return compacted
 

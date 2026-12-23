@@ -19,6 +19,7 @@ from typing import Any
 from src.prompts.strategy_rules import (
     COVER_LETTER_FOCUS_RULES,
     POSTING_IS_NOT_PROOF,
+    RESULTS_COME_FIRST,
     START_DATE_IS_NOT_A_PERIOD,
 )
 from src.utils.latex_formatting import get_locale_bundle
@@ -279,7 +280,8 @@ _ASKED_SKILLS = ", plus those the job description names"
 
 _NON_REDUNDANT_RULE = (
     "\n- Achievements: NEVER one whose event a selected entry already names (the hackathon a "
-    "project was built for, a scholarship in a degree's text): choose another or leave it out."
+    "project was built for, a scholarship in a degree's text): choose another or leave it out. "
+    f"{RESULTS_COME_FIRST}"
 )
 
 _CLOUD_LINGUISTIC_RIGOR = (

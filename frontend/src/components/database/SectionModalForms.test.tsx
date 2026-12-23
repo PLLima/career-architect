@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProfileLocale, ProfileSectionName } from '../../api/profileTypes';
+import { chooseOption } from '../../test/selectMenu';
 import { ReferenceLocaleContext } from './referenceLocaleContext';
 import { SectionFormFields } from './SectionModalForms';
 
@@ -53,6 +54,15 @@ describe('SectionFormFields layout', () => {
     const checkboxLabel = screen.getByLabelText(/Show on website/i).closest('label');
     expect(checkboxLabel).toHaveClass('h-8', 'sm:mt-6');
     expect(checkboxLabel?.closest('.grid')).toHaveClass('items-start');
+  });
+
+  it('lets an achievement say whether it shows a result', () => {
+    const { onSetNested } = renderForm('achievements', { metadata: {} });
+    const outcome = screen.getByRole('combobox', { name: /Outcome/ });
+    expect(outcome).toHaveTextContent('Decided from the award or role');
+    expect(screen.getByText(/One-page resumes list results first/)).toBeInTheDocument();
+    chooseOption(outcome, 'Took part only');
+    expect(onSetNested).toHaveBeenCalledWith('metadata', 'outcome', 'participation');
   });
 
   it('shows the formatting hint and language pills on bullet editors', () => {

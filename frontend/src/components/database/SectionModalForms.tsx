@@ -14,6 +14,7 @@ import {
 import { LucideIconPicker } from './LucideIconPicker';
 import {
   ALIGNED_CHECKBOX_CLASS,
+  AchievementOutcomeSelect,
   DisplayOrderInput,
   EducationTypeSelect,
   FORM_GRID_2_CLASS,
@@ -536,6 +537,10 @@ export function SectionFormFields({
               onChange={(v) => onSetField('eventType', v)}
             />
           </div>
+          <AchievementOutcomeSelect
+            value={String(metadata.outcome ?? '')}
+            onChange={(next) => onSetNested('metadata', 'outcome', next)}
+          />
           <div className="space-y-1">
             <label htmlFor="ach-link" className={MODAL_LABEL_CLASS}>
               Proof / Project Link

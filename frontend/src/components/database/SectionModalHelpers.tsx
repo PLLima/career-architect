@@ -39,6 +39,12 @@ const EDUCATION_TYPE_OPTIONS = [
   { value: 'certification', label: 'Certification' },
 ];
 
+const ACHIEVEMENT_OUTCOME_OPTIONS = [
+  { value: '', label: 'Decided from the award or role' },
+  { value: 'result', label: 'Prize, medal, ranking or selection' },
+  { value: 'participation', label: 'Took part only' },
+];
+
 const SKILL_CATEGORY_OPTIONS = [
   { value: 'hard_skill', label: 'Hard Skill' },
   { value: 'soft_skill', label: 'Soft Skill' },
@@ -157,6 +163,33 @@ export function EducationTypeSelect({
           ...EDUCATION_TYPE_OPTIONS,
         ]}
       />
+    </div>
+  );
+}
+
+/** Whether an achievement shows a result, which one-page resumes put first. */
+export function AchievementOutcomeSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor="ach-outcome" className={MODAL_LABEL_CLASS}>
+        Outcome
+      </label>
+      <SelectMenu
+        id="ach-outcome"
+        value={value}
+        onChange={onChange}
+        options={ACHIEVEMENT_OUTCOME_OPTIONS}
+      />
+      <p className="text-[11px] text-text-muted">
+        One-page resumes list results first. An entry that only says you took part fills a place
+        that would stay empty.
+      </p>
     </div>
   );
 }

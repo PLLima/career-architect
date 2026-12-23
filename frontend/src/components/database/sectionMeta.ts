@@ -230,6 +230,7 @@ export function createEmptySectionItem(
           displayTitle: emptyLocalizedString(),
           linkText: emptyLocalizedString(),
           showOnWebsite: true,
+          outcome: '',
         },
         event: emptyLocalizedString(),
         eventType: emptyLocalizedString(),
@@ -494,9 +495,10 @@ export function summarizeSectionItem(
           .join(' • '),
         period: (it.dateIssued ?? []).join(', '),
         description: '',
-        badges: eventTypeLabel
-          ? [{ label: formatEnumLabel(eventTypeLabel) }]
-          : [],
+        badges: [
+          ...(eventTypeLabel ? [{ label: formatEnumLabel(eventTypeLabel) }] : []),
+          ...(it.metadata?.outcome === 'participation' ? [{ label: 'Took part only' }] : []),
+        ],
         techStackRefs: [],
         linkUrl: it.link || '',
         websiteSettings,

@@ -20,6 +20,7 @@ from src.prompts.local_prompts import get_section_titles
 from src.utils.blueprint_composer import (
     compose_blueprint,
     with_listed_achievements,
+    with_results_first,
     without_told_achievements,
 )
 from src.utils.data_sanitizer import (
@@ -399,6 +400,45 @@ class TestToldAchievements(unittest.TestCase):
         self.assertIn("award-1", lead.refs)
         trimmed = without_told_achievements(lead, self.prepared, "en")
         self.assertEqual((trimmed.text, trimmed.refs[-1]), (lead.text, "exp-1"))
+
+    def _with_role(self, ref: str, role: str = "Participant", outcome: str = "") -> None:
+        """Change what one offered achievement says about its result."""
+        for entry in self.prepared["achievements"]:
+            if entry["ref"] == ref:
+                entry["awardOrRole"] = role
+                entry["metadata"] = {"outcome": outcome}
+
+    def test_a_result_takes_the_place_of_a_plain_participation(self) -> None:
+        """An older medal or scholarship goes before a recent "Participant"."""
+        self._with_role("award-1")
+        lead = with_results_first(_lead(), self.prepared, "en")
+        self.assertEqual(lead.refs, ("edu-1", "proj-2", "exp-1", "award-2"))
+        self.assertEqual(lead.titles["award-2"], "BRAFITEC Excellence Scholarship")
+        self.assertNotIn("award-1", lead.titles)
+        shown = with_listed_achievements(lead.text, lead.refs, self.prepared, "en")
+        self.assertIn("BRAFITEC", shown)
+        self.assertNotIn("Airbus & IBM Hackathon", shown)
+
+    def test_the_outcome_field_decides_before_the_words(self) -> None:
+        """A selection is a result, and the owner's choice counts more than the text."""
+        for role, outcome, stays in (
+            ("Selected Participant (100+ Builders)", "", True),
+            ("Participant", "result", True),
+            ("Team Member", "participation", False),
+            ("Participação 2026", "", False),
+        ):
+            with self.subTest(role=role, outcome=outcome):
+                self._with_role("award-1", role, outcome)
+                lead = with_results_first(_lead(), self.prepared, "en")
+                self.assertIs("award-1" in lead.refs, stays)
+
+    def test_a_participation_fills_a_place_that_would_stay_empty(self) -> None:
+        """It stays when every result is shown already, or told by another entry."""
+        self._with_role("award-1")
+        both = _lead(LEAD_ANSWER.replace("award-1 -->", "award-1, award-2 -->"))
+        self.assertIs(with_results_first(both, self.prepared, "en"), both)
+        told = _lead(_told(bullet="- Won the BRAFITEC Excellence Scholarship."))
+        self.assertIs(with_results_first(told, self.prepared, "en"), told)
 
     def test_every_language_of_a_one_page_resume_leaves_it_out(self) -> None:
         """The first blueprint and the next languages lose it; a Master CV keeps it."""

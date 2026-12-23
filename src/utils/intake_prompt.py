@@ -85,7 +85,8 @@ _SECTION_SCHEMAS_HINT: dict[str, str] = {
     "achievements": (
         '{"link": "", "dateIssued": ["YYYY-MM"], '
         '"metadata": {"displayTitle": {"en": "", "fr": "", "pt-br": ""}, '
-        '"linkText": {"en": "", "fr": "", "pt-br": ""}, "showOnWebsite": true}, '
+        '"linkText": {"en": "", "fr": "", "pt-br": ""}, "showOnWebsite": true, '
+        '"outcome": "result|participation"}, '
         '"event": {"en": "", "fr": "", "pt-br": ""}, '
         '"eventType": {"en": "", "fr": "", "pt-br": ""}, '
         '"awardOrRole": {"en": "", "fr": "", "pt-br": ""}, '
@@ -196,6 +197,12 @@ def _star_rules(sections: Sequence[IntakeTargetName]) -> str:
         rules.append(
             f"   - OPTIONAL for {', '.join(optional)}: when the input gives a result or "
             "ranking (e.g. *2nd of 40 teams*), state it; otherwise keep the facts plain.\n"
+        )
+    if "achievements" in optional:
+        rules.append(
+            "   - An achievement's `metadata.outcome` is \"result\" for a prize, medal, ranking, "
+            "scholarship, grant or competitive selection, and \"participation\" when the input "
+            "only says that the person took part.\n"
         )
     if plain:
         rules.append(

@@ -28,6 +28,7 @@ from src.utils.blueprint_composer import (
     summary_of,
     with_listed_achievements,
     with_listed_skills,
+    with_results_first,
     without_told_achievements,
 )
 from src.utils.latex_scaffold import extract_localized_str
@@ -192,12 +193,13 @@ def _with_proven_skills(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint
 
 def _one_page_choice(job: BlueprintJob, lead: LeadBlueprint) -> LeadBlueprint:
     """
-    A one-page resume lists the skills its entries prove, and no achievement that one
-    of its entries already tells; a Master CV keeps everything.
+    A one-page resume lists the skills its entries prove, no achievement that one of its
+    entries already tells, and those with a result first; a Master CV keeps everything.
     """
     if job.strategy == "master_cv":
         return lead
-    return without_told_achievements(_with_proven_skills(job, lead), job.candidate, job.language)
+    lead = without_told_achievements(_with_proven_skills(job, lead), job.candidate, job.language)
+    return with_results_first(lead, job.candidate, job.language)
 
 
 def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) -> str:

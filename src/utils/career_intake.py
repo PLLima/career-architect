@@ -283,6 +283,8 @@ def _normalize_section_payload(
             fallback=item["event"].get("en", ""),
         )
         meta["linkText"] = _fill_localized_str(meta.get("linkText"))
+        if meta.get("outcome") not in {"result", "participation"}:
+            meta["outcome"] = ""
         item["metadata"] = meta
 
     return validate_section_item_payload(section, item)

@@ -64,6 +64,11 @@ _SUMMARY_TITLE_RE = re.compile(r"summary|\bprofil\b|resumo|perfil")
 # "2026 Airbus & IBM Hackathon" names the "Airbus & IBM Hackathon 2026".
 _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 _WORD_RE = re.compile(r"[^\W_]+|&")
+# An award or role that is only one of these words names no result ("Selected
+# Participant" does), in the three languages, accents aside.
+_TOOK_PART = frozenset(
+    {"participant", "participante", "participation", "participacao", "attendee", "contestant"}
+)
 
 
 def _plain(latex_text: str) -> str:
@@ -277,6 +282,24 @@ def _words(text: str) -> str:
     return " ".join(_WORD_RE.findall(shown))
 
 
+def _without_achievements(blueprint: str) -> str:
+    lines = blueprint.splitlines()
+    start, end = _section_span(lines, _ACHIEVEMENTS_TITLE_RE) or (len(lines), len(lines))
+    return "\n".join(lines[:start] + lines[end:]).strip()
+
+
+def _told_elsewhere(
+    lead: LeadBlueprint, offered: dict[str, dict[str, Any]], language: str
+) -> set[str]:
+    """The offered achievements whose event another section of the blueprint already names."""
+    elsewhere = f" {_words(_without_achievements(lead.text))} "
+    events = {
+        ref: _words(extract_localized_str(entry.get("event"), language))
+        for ref, entry in offered.items()
+    }
+    return {ref for ref, event in events.items() if event and f" {event} " in elsewhere}
+
+
 def without_told_achievements(
     lead: LeadBlueprint, candidate: dict[str, Any], language: str
 ) -> LeadBlueprint:
@@ -285,25 +308,59 @@ def without_told_achievements(
     as a project built for a hackathon or a degree that won a scholarship does; the
     section goes when none is left.
     """
-    lines = lead.text.splitlines()
-    span = _section_span(lines, _ACHIEVEMENTS_TITLE_RE)
-    start, end = span or (len(lines), len(lines))
-    other_sections = "\n".join(lines[:start] + lines[end:])
-    elsewhere = f" {_words(other_sections)} "
     offered = entries_by_ref(candidate, "achievements")
-    norm_lang = normalize_language_code(language)
-    events = {
-        ref: _words(extract_localized_str(offered[ref].get("event"), norm_lang))
-        for ref in lead.refs
-        if ref in offered
-    }
-    told = {ref for ref, event in events.items() if event and f" {event} " in elsewhere}
+    told = _told_elsewhere(lead, offered, normalize_language_code(language)) & set(lead.refs)
     if not told:
         return lead
     refs = tuple(ref for ref in lead.refs if ref not in told)
-    text = other_sections.strip() if span and not offered.keys() & set(refs) else lead.text
+    text = lead.text if offered.keys() & set(refs) else _without_achievements(lead.text)
     titles = {ref: title for ref, title in lead.titles.items() if ref not in told}
     return replace(lead, text=text, refs=refs, titles=titles)
+
+
+def _only_took_part(entry: dict[str, Any], language: str) -> bool:
+    """
+    Whether an achievement has no result to show: what its owner says, or else an award
+    or role that is nothing but "Participant".
+    """
+    metadata = entry.get("metadata")
+    outcome = metadata.get("outcome") if isinstance(metadata, dict) else ""
+    if outcome:
+        return bool(outcome == "participation")
+    return _words(extract_localized_str(entry.get("awardOrRole"), language)) in _TOOK_PART
+
+
+def with_results_first(
+    lead: LeadBlueprint, candidate: dict[str, Any], language: str
+) -> LeadBlueprint:
+    """
+    The choice with each achievement that only says the person took part replaced by the
+    latest one with a result, unless the resume tells it already; it stays when none is left.
+    """
+    norm_lang = normalize_language_code(language)
+    offered = entries_by_ref(candidate, "achievements")
+    chosen = [ref for ref in lead.refs if ref in offered]
+    weak = [ref for ref in chosen if _only_took_part(offered[ref], norm_lang)]
+    if not weak:
+        return lead
+    passed_over = set(chosen) | _told_elsewhere(lead, offered, norm_lang)
+    with_result = [
+        ref
+        for ref, entry in offered.items()
+        if ref not in passed_over and not _only_took_part(entry, norm_lang)
+    ]
+    # Entries are offered newest first: the oldest participation goes first.
+    new_for_old = dict(zip(reversed(weak), with_result, strict=False))
+    if not new_for_old:
+        return lead
+    kept = {new_for_old.get(ref, ref) for ref in chosen}
+    in_order = iter(ref for ref in offered if ref in kept)
+    refs = tuple(next(in_order) if ref in offered else ref for ref in lead.refs)
+    titles = {ref: title for ref, title in lead.titles.items() if ref not in new_for_old} | {
+        ref: extract_localized_str(offered[ref].get("event"), norm_lang)
+        for ref in new_for_old.values()
+    }
+    return replace(lead, refs=refs, titles=titles)
 
 
 def _section_refs(section: str, lead: LeadBlueprint, offered: Iterable[str]) -> list[str]:

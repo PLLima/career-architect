@@ -235,6 +235,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
                     "eventType": {"en": "Hackathon"},
                     "awardOrRole": {"en": "Top 10 Finalist"},
                     "issuer": {"en": "Airbus"},
+                    "metadata": {"outcome": "finalist"},
                 },
                 "rationale": "Certificate OCR detected hackathon award.",
             }
@@ -260,6 +261,8 @@ class TestCareerIntakeLogic(unittest.TestCase):
         self.assertEqual(entry.section, "achievements")
         self.assertEqual(entry.item["dateIssued"], ["2026-01"])
         self.assertEqual(entry.item["event"]["fr"], "Airbus Hackathon")
+        # An outcome the form does not know leaves the app to tell from the award.
+        self.assertEqual(entry.item["metadata"]["outcome"], "")
 
     def test_validation_and_error_paths(self) -> None:
         """Empty input, too many attachments, or malformed JSON should raise ValueError."""
@@ -401,11 +404,13 @@ class TestCareerIntakeLogic(unittest.TestCase):
             "REQUIRED for projects, experiences, education, volunteering:", everything
         )
         self.assertIn("OPTIONAL for achievements, profileCore:", everything)
+        self.assertIn("An achievement's `metadata.outcome` is", everything)
         self.assertIn("NOT used for languages, interests, focusAreas:", everything)
         plain = build_intake_prompt(
             context_text="I speak Italian.", existing_skills=[], target_sections=["languages"]
         )
         self.assertNotIn("REQUIRED for", plain)
+        self.assertNotIn("metadata.outcome", plain)
         self.assertIn("NOT used for languages:", plain)
 
         raw = json.dumps(

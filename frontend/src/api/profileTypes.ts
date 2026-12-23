@@ -118,6 +118,8 @@ export interface VolunteeringItem {
   detailedDescription: LocalizedArray;
 }
 
+export type AchievementOutcome = '' | 'result' | 'participation';
+
 export interface AchievementItem {
   _id: string;
   link: string;
@@ -126,6 +128,8 @@ export interface AchievementItem {
     displayTitle: LocalizedString;
     linkText: LocalizedString;
     showOnWebsite: boolean;
+    /** Whether it shows a result; "" or missing lets the app tell from the award or role. */
+    outcome?: AchievementOutcome;
   };
   event: LocalizedString;
   eventType: LocalizedString;

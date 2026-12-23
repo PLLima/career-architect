@@ -225,6 +225,8 @@ class AchievementMetadata(BaseModel):
     displayTitle: dict[str, str] = Field(default_factory=dict)
     linkText: dict[str, str] = Field(default_factory=dict)
     showOnWebsite: bool = True
+    # Whether it shows a result or only that the person took part; "" lets the app tell.
+    outcome: Literal["", "result", "participation"] = ""
 
     @field_validator("displayTitle", "linkText", mode="before")
     @classmethod

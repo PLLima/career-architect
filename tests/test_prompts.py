@@ -698,6 +698,10 @@ class TestCoverLetterFocus(unittest.TestCase):
         ):
             self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
 
+    def test_a_partial_list_says_that_it_is_partial(self) -> None:
+        """A resume listed 5 of "12+ models" as if they were all of them."""
+        self.assertIn("Keep `including` before a list", POSTING_IS_NOT_PROOF)
+
     def test_the_rules_ask_for_natural_prose(self) -> None:
         """
         Slips the audits kept finding: "Calibrating XGBoost, our model reached", "at

@@ -6,7 +6,8 @@ POSTING_IS_NOT_PROOF = (
     "POSTING IS NOT PROOF (MANDATORY): the posting says what the employer wants, never what "
     "the candidate did. Describe each experience in the candidate JSON's own terms, and NEVER "
     "add a qualifier the posting asks for (`independent research`, `extensive`, `senior`, "
-    "`production`) unless the JSON says it of that experience."
+    "`production`) unless the JSON says it of that experience. Keep `including` before a list "
+    "that names only part of what is counted (`12+ models (including XGBoost and CatBoost)`)."
 )
 
 START_DATE_IS_NOT_A_PERIOD = (

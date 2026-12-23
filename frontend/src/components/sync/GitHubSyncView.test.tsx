@@ -407,9 +407,9 @@ describe('GitHubSyncView', () => {
     expect(within(card).getByRole('alert')).toHaveTextContent('longer than 350 characters');
     fireEvent.change(description, { target: { value: 'My notes' } });
     fireEvent.change(within(card).getByRole('textbox', { name: 'Website' }), {
-      target: { value: 'notes.example' },
+      target: { value: 'my notes' },
     });
-    expect(within(card).getByRole('alert')).toHaveTextContent('must start with https://');
+    expect(within(card).getByRole('alert')).toHaveTextContent('Enter a complete web address');
     fireEvent.change(within(card).getByRole('textbox', { name: 'Website' }), {
       target: { value: 'https://notes.example' },
     });

@@ -6,13 +6,25 @@ Manager CRUD API, mirroring `def-database-structure.md` verbatim.
 from __future__ import annotations
 
 import re
-from typing import Any, Literal
+from collections.abc import Callable
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from src.db.website_slots import (
     DEFAULT_WEBSITE_MAX_PROJECTS,
     WEBSITE_MAX_PROJECTS_LIMIT,
+)
+from src.utils.contact_checks import (
+    MAX_EMAIL_CHARS,
+    MAX_LINK_CHARS,
+    check_email,
+    check_github,
+    check_link,
+    check_linkedin,
+    check_picture_link,
+    check_website,
 )
 
 ProfileSectionName = Literal[
@@ -40,7 +52,33 @@ EMBEDDED_SECTION_NAMES: tuple[ProfileSectionName, ...] = (
     "interests",
 )
 
+# The field that holds an entry's web address, in the sections that have one.
+LINK_FIELDS: dict[ProfileSectionName, str] = {
+    "experiences": "companyUrl",
+    "education": "institutionUrl",
+    "projects": "url",
+    "volunteering": "organizationUrl",
+    "achievements": "link",
+}
+
 _YEAR_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+# The kind of error whose message says by itself what to enter, and where.
+ENTERED_VALUE_ERROR = "entered_value"
+
+
+def _checked(check: Callable[[str], str]) -> AfterValidator:
+    """A check of `contact_checks`, with its message as the whole error."""
+
+    def validate(value: str) -> str:
+        try:
+            return check(value)
+        except ValueError as exc:
+            raise PydanticCustomError(ENTERED_VALUE_ERROR, "{hint}", {"hint": str(exc)}) from exc
+
+    return AfterValidator(validate)
+
+
+_Link = Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_link)]
 
 
 def _clean_localized_str(raw: Any) -> dict[str, str]:
@@ -106,27 +144,26 @@ def _clean_str_list(raw: Any) -> list[str]:
     return seen
 
 
+def _required_email(raw: str) -> str:
+    email = check_email(raw)
+    if not email:
+        raise ValueError("Enter your email address.")
+    return email
+
+
 class ContactInput(BaseModel):
     """Candidate contact block matching `professionals.contact`."""
 
-    email: str = Field(..., min_length=1, max_length=256)
+    email: Annotated[str, Field(max_length=MAX_EMAIL_CHARS), _checked(_required_email)]
     phone: str | None = Field(default=None, max_length=64)
-    website: str = Field(default="", max_length=512)
-    linkedin: str = Field(default="", max_length=512)
-    github: str = Field(default="", max_length=512)
-
-    @field_validator("email", "website", "linkedin", "github")
-    @classmethod
-    def _strip_required_strings(cls, val: str) -> str:
-        return val.strip()
+    website: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_website)] = ""
+    linkedin: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_linkedin)] = ""
+    github: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_github)] = ""
 
     @field_validator("phone")
     @classmethod
-    def _strip_optional_phone(cls, val: str | None) -> str | None:
-        if val is None:
-            return None
-        cleaned = val.strip()
-        return cleaned or None
+    def _no_blank_phone(cls, val: str | None) -> str | None:
+        return (val or "").strip() or None
 
 
 class ProfessionalMetadataInput(BaseModel):
@@ -134,7 +171,9 @@ class ProfessionalMetadataInput(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
-    profilePicturePath: str = Field(default="", max_length=512)
+    profilePicturePath: Annotated[
+        str, Field(max_length=MAX_LINK_CHARS), _checked(check_picture_link)
+    ] = ""
     defaultLanguage: str = Field(default="en", min_length=2, max_length=16)
     resumeMaxPages: int | None = Field(default=None, ge=1, le=2)
     # Most projects the portfolio website shows (see `src/db/website_slots.py`).
@@ -323,7 +362,7 @@ class LanguageItemInput(BaseModel):
 class ExperienceItemInput(BaseModel):
     """Schema for `professionals.experiences[]`."""
 
-    companyUrl: str = Field(default="", max_length=512)
+    companyUrl: _Link = ""
     timeline: TimelineInput
     metadata: ShowOnWebsiteMetadata = Field(default_factory=ShowOnWebsiteMetadata)
     title: dict[str, str] = Field(default_factory=dict)
@@ -352,7 +391,7 @@ class ExperienceItemInput(BaseModel):
 class EducationItemInput(BaseModel):
     """Schema for `professionals.education[]`."""
 
-    institutionUrl: str = Field(default="", max_length=512)
+    institutionUrl: _Link = ""
     timeline: EducationTimelineInput
     metadata: EducationMetadata = Field(default_factory=EducationMetadata)
     degree: dict[str, str] = Field(default_factory=dict)
@@ -384,7 +423,7 @@ class EducationItemInput(BaseModel):
 class ProjectItemInput(BaseModel):
     """Schema for `professionals.projects[]`."""
 
-    url: str = Field(default="", max_length=512)
+    url: _Link = ""
     timeline: TimelineInput
     metadata: ProjectMetadata = Field(default_factory=ProjectMetadata)
     name: dict[str, str] = Field(default_factory=dict)
@@ -411,7 +450,7 @@ class ProjectItemInput(BaseModel):
 class VolunteeringItemInput(BaseModel):
     """Schema for `professionals.volunteering[]`."""
 
-    organizationUrl: str = Field(default="", max_length=512)
+    organizationUrl: _Link = ""
     timeline: TimelineInput
     metadata: ShowOnWebsiteMetadata = Field(default_factory=ShowOnWebsiteMetadata)
     roleTitle: dict[str, str] = Field(default_factory=dict)
@@ -436,7 +475,7 @@ class VolunteeringItemInput(BaseModel):
 class AchievementItemInput(BaseModel):
     """Schema for `professionals.achievements[]`."""
 
-    link: str = Field(default="", max_length=512)
+    link: _Link = ""
     dateIssued: list[str] = Field(..., min_length=1)
     metadata: AchievementMetadata = Field(default_factory=AchievementMetadata)
     event: dict[str, str] = Field(default_factory=dict)

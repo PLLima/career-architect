@@ -225,6 +225,17 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     }
   });
 
+  it('has no known problem in the contact details and their errors', async () => {
+    await renderApp('database');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Profile Core' }));
+    for (const label of ['Email *', 'Website', 'LinkedIn URL']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'no' } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Save Core Profile' }));
+    expect(screen.getAllByRole('alert')).toHaveLength(3);
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('has no known problem in the notices about restored work and their question', async () => {
     const actions = { onOpen: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn() };
     render(

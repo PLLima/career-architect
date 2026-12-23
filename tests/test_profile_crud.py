@@ -182,7 +182,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
             },
             "location": {"en": "London, UK", "fr": "Londres, Royaume-Uni"},
             "metadata": {
-                "profilePicturePath": "profile-photo-default.jpg",
+                "profilePicturePath": "https://img.example.com/ada/photo.jpg",
                 "defaultLanguage": "fr",
                 "resumeMaxPages": 2,
             },
@@ -196,6 +196,10 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
         updated = put_resp.json()["profile"]
         self.assertEqual(updated["name"], "Ada Byron Lovelace")
         self.assertNotIn("phone", updated["contact"])
+        # As the website and the documents use them, which add the `https://` themselves.
+        self.assertEqual(updated["contact"]["website"], "lovelace.org")
+        self.assertEqual(updated["contact"]["linkedin"], "linkedin.com/in/ada")
+        self.assertEqual(updated["contact"]["github"], "github.com/ada")
         self.assertEqual(updated["metadata"]["customTag"], "keep-me")
         self.assertEqual(updated["metadata"]["resumeMaxPages"], 2)
 
@@ -577,7 +581,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
         self.assertEqual(
             empty_client.put(
                 "/api/profile/core",
-                json={"name": "Ada", "contact": {"email": "a@b.c"}},
+                json={"name": "Ada", "contact": {"email": "ada@example.com"}},
             ).status_code,
             404,
         )

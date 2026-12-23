@@ -23,6 +23,7 @@ from src.api.http_errors import call_with_upstream_error_mapping
 from src.api.schemas import GeminiTierType, LLMProviderType
 from src.config import Config
 from src.db.professional_crud import ProfileItemNotFoundError
+from src.utils.contact_checks import check_link
 from src.utils.github_profile import (
     MAX_DESCRIPTION_CHARS,
     GitHubError,
@@ -63,10 +64,7 @@ class UpdateRepositoryRequest(BaseModel):
     @field_validator("homepage")
     @classmethod
     def _valid_homepage(cls, value: str | None) -> str | None:
-        link = (value or "").strip()
-        if link and not link.lower().startswith(("https://", "http://")):
-            raise ValueError("Start the website with https://.")
-        return link if value is not None else None
+        return check_link(value) if value is not None else None
 
     @field_validator("topics")
     @classmethod

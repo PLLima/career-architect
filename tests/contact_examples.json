@@ -1,0 +1,81 @@
+{
+  "email": {
+    "valid": [
+      ["ada@example.com", "ada@example.com"],
+      ["  ada.king+jobs@mail.example.co.uk ", "ada.king+jobs@mail.example.co.uk"],
+      ["o'neil_2@example.museum", "o'neil_2@example.museum"],
+      ["ada@bücher.example", "ada@bücher.example"],
+      ["", ""]
+    ],
+    "invalid": [
+      "ada", "ada@", "@example.com", "ada@example", "ada@example.c", "ada king@example.com",
+      "ada@@example.com", "ada..king@example.com", ".ada@example.com", "ada@-example.com",
+      "ada@example..com", "ada@example.com.", "mailto:ada@example.com", "ada@example.com, b@example.com",
+      "ada@10.0.0.1", "https://example.com"
+    ]
+  },
+  "link": {
+    "valid": [
+      ["https://example.com", "https://example.com"],
+      ["example.com/about", "https://example.com/about"],
+      ["  HTTPS://Example.com/A_b?c=d&e=%20#top ", "https://Example.com/A_b?c=d&e=%20#top"],
+      ["http://example.com:8080/", "http://example.com:8080/"],
+      ["www.example.com", "https://www.example.com"],
+      ["https://example.com/a_(b)", "https://example.com/a_(b)"],
+      ["https://xn--bcher-kva.example/", "https://xn--bcher-kva.example/"],
+      ["https://bücher.example/é", "https://bücher.example/é"],
+      ["", ""]
+    ],
+    "invalid": [
+      "example", "www.example", "http://localhost:3000", "https://10.0.0.1/", "htps://example.com",
+      "https:/example.com", "https://https://example.com", "https//example.com", "ftp://example.com",
+      "javascript:alert(1)", "data:text/html,hi", "file:///etc/passwd", "mailto:ada@example.com",
+      "https://ada:secret@example.com", "https://example.com/a b", "https://example.com/}\\input{x}",
+      "https://example.com/\"onclick", "see example.com", "https://-example.com", "https://example..com", "N/A"
+    ]
+  },
+  "picture": {
+    "valid": [
+      ["https://res.example.com/ada/photo", "https://res.example.com/ada/photo"],
+      ["example.com/photo.jpg", "https://example.com/photo.jpg"],
+      ["", ""]
+    ],
+    "invalid": ["ProfilePhoto.jpg", "photo", "https://example.com/", "C:\\Users\\ada\\photo.jpg", "/home/ada/photo.jpg"]
+  },
+  "website": {
+    "valid": [
+      ["https://ada.dev", "ada.dev"],
+      ["ada.dev/cv", "ada.dev/cv"],
+      ["http://ada.dev", "http://ada.dev"],
+      ["", ""]
+    ],
+    "invalid": ["my website", "ada"]
+  },
+  "linkedin": {
+    "valid": [
+      ["linkedin.com/in/ada-lovelace", "linkedin.com/in/ada-lovelace"],
+      ["https://www.linkedin.com/in/ada-lovelace/", "linkedin.com/in/ada-lovelace"],
+      ["https://fr.linkedin.com/in/ada-lovelace?trk=profile", "linkedin.com/in/ada-lovelace"],
+      ["https://www.linkedin.com/in/ada-lovelace/details/projects/", "linkedin.com/in/ada-lovelace"],
+      ["", ""]
+    ],
+    "invalid": [
+      "ada-lovelace", "linkedin.com", "linkedin.com/in/", "linkedin.com/company/example",
+      "https://notlinkedin.com/in/ada", "https://linkedin.com.example.com/in/ada", "github.com/ada"
+    ]
+  },
+  "github": {
+    "valid": [
+      ["github.com/ada-lovelace", "github.com/ada-lovelace"],
+      ["https://www.github.com/Ada/", "github.com/Ada"],
+      ["https://github.com/ada?tab=repositories", "github.com/ada"],
+      ["ada", "github.com/ada"],
+      ["@ada", "github.com/ada"],
+      ["", ""]
+    ],
+    "invalid": [
+      "github.com", "github.com/", "https://github.com/ada/engine", "https://gitlab.com/ada",
+      "https://notgithub.com/ada", "-ada", "ada lovelace", "ada_lovelace"
+    ]
+  }
+}

@@ -22,7 +22,10 @@ function buildProfile(
       github: 'github.com/ada',
     },
     location: { en: 'Paris Area, France', fr: 'Région parisienne, France' },
-    metadata: { profilePicturePath: 'ProfilePhoto.jpg', defaultLanguage: 'en' },
+    metadata: {
+      profilePicturePath: 'https://img.example.com/ada/photo.jpg',
+      defaultLanguage: 'en',
+    },
     i18n_strings: {
       tagline: { en: 'Systems Engineer', fr: 'Ingénieure systèmes' },
       about: { en: 'Builds *reliable* systems.', fr: 'Conçoit des systèmes.' },
@@ -87,7 +90,13 @@ describe('ProfileCoreEditor', () => {
 
   it('keeps a bare local profile picture filename as plain text', () => {
     render(
-      <ProfileCoreEditor profile={buildProfile()} saving={false} onSave={vi.fn()} />,
+      <ProfileCoreEditor
+        profile={buildProfile({
+          metadata: { profilePicturePath: 'ProfilePhoto.jpg', defaultLanguage: 'en' },
+        })}
+        saving={false}
+        onSave={vi.fn()}
+      />,
     );
     expect(screen.getByText('ProfilePhoto.jpg')).toBeInTheDocument();
     expect(
@@ -131,11 +140,11 @@ describe('ProfileCoreEditor', () => {
     };
     setInput(/Full Name/i, 'Ada King');
     setInput(/^Email/i, 'ada.king@example.com');
-    setInput(/^Phone/i, '+33 7 11 11 11 11');
+    setInput(/^Phone/i, '+33 7 51 11 11 11');
     setInput(/^Website/i, 'adaking.dev');
     setInput(/^LinkedIn/i, 'linkedin.com/in/ada-king');
     setInput(/^GitHub/i, 'github.com/ada-king');
-    setInput(/Profile Picture Path/i, 'ProfilePhoto_light.jpg');
+    setInput(/Profile Picture Path/i, 'https://img.example.com/ada/light.jpg');
     chooseOption(screen.getByLabelText(/Default Lang/i), 'FR');
     chooseOption(screen.getByLabelText(/Page Cap Override/i), '2 pages');
     setInput(/^Location/i, 'London, UK');
@@ -148,13 +157,13 @@ describe('ProfileCoreEditor', () => {
     expect(payload.name).toBe('Ada King');
     expect(payload.contact).toEqual({
       email: 'ada.king@example.com',
-      phone: '+33 7 11 11 11 11',
+      phone: '+33 7 51 11 11 11',
       website: 'adaking.dev',
       linkedin: 'linkedin.com/in/ada-king',
       github: 'github.com/ada-king',
     });
     expect(payload.metadata).toMatchObject({
-      profilePicturePath: 'ProfilePhoto_light.jpg',
+      profilePicturePath: 'https://img.example.com/ada/light.jpg',
       defaultLanguage: 'fr',
       resumeMaxPages: 2,
     });
@@ -269,5 +278,80 @@ describe('ProfileCoreEditor', () => {
     await user.click(screen.getByRole('button', { name: 'fr' }));
     expect(screen.getByText('Région parisienne, France')).toBeInTheDocument();
     expect(screen.getByText('Ingénieure systèmes')).toBeInTheDocument();
+  });
+
+  describe('checks of the contact details', () => {
+    async function edit(contact: Partial<ProfessionalProfile['contact']> = {}) {
+      const user = userEvent.setup();
+      const onSave = vi
+        .fn<(payload: ProfessionalCoreUpdateRequest) => Promise<boolean>>()
+        .mockResolvedValue(true);
+      const profile = buildProfile();
+      profile.contact = { ...profile.contact, ...contact };
+      render(<ProfileCoreEditor profile={profile} saving={false} onSave={onSave} />);
+      await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
+      const save = () => user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
+      const retype = async (label: RegExp, text: string) => {
+        const field = screen.getByLabelText(label);
+        await user.clear(field);
+        if (text) {
+          await user.type(field, text);
+        }
+        return field;
+      };
+      return { user, onSave, save, retype };
+    }
+
+    it.each([
+      [/^Email/, 'ada', 'complete email address'],
+      [/^Email/, '', 'Enter your email address.'],
+      [/Full Name/, ' ', 'Enter your name.'],
+      [/^Website/, 'my site', 'complete web address'],
+      [/^LinkedIn/, 'linkedin.com/company/ada', 'link to your LinkedIn profile'],
+      [/^GitHub/, 'github.com/ada/engine', 'link to your GitHub profile'],
+      [/Profile Picture Path/, 'photo.jpg', 'full web address of the picture'],
+    ])('refuses to save a wrong value in %s', async (label, text, message) => {
+      const { onSave, save, retype, user } = await edit();
+      const field = await retype(label, text);
+      // Nobody is corrected while still typing.
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await save();
+      expect(onSave).not.toHaveBeenCalled();
+      expect(field).toHaveFocus();
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription(expect.stringContaining(message));
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+
+      // What was wrong before is still wrong, and a correct value ends it at once.
+      await user.click(screen.getByRole('button', { name: /^Cancel$/ }));
+      expect(screen.getByTestId('profile-core-readonly')).toBeInTheDocument();
+    });
+
+    it('goes to the first of several errors and shows them all', async () => {
+      const { save, retype, onSave } = await edit();
+      await retype(/^GitHub/, 'no link');
+      const email = await retype(/^Email/, 'ada@');
+      await save();
+      expect(email).toHaveFocus();
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+
+      await retype(/^Email/, 'ada@example.com');
+      await retype(/^GitHub/, '@ada');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await save();
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onSave.mock.calls[0][0].contact.github).toBe('github.com/ada');
+    });
+
+    it('writes pasted links the way the website and the documents use them', async () => {
+      const { retype, user } = await edit();
+      const linkedin = await retype(/^LinkedIn/, 'https://www.linkedin.com/in/ada/?trk=x');
+      await user.tab();
+      expect(linkedin).toHaveValue('linkedin.com/in/ada');
+      const website = await retype(/^Website/, 'https://ada.dev');
+      await user.tab();
+      expect(website).toHaveValue('ada.dev');
+    });
   });
 });

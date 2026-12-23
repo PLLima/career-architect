@@ -166,6 +166,25 @@ describe('StudioApiClient', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows what is wrong with a typed value without the name of its field', async () => {
+    const detail = [
+      { type: 'entered_value', loc: ['body', 'contact', 'email'], msg: 'Enter a complete email.' },
+      { type: 'missing', loc: ['body', 'name'], msg: 'Field required' },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ detail }), { status: 422 }),
+      ),
+    );
+    await expect(
+      new StudioApiClient('http://127.0.0.1:8000').updateProfileCore(
+        {} as Parameters<StudioApiClient['updateProfileCore']>[0],
+      ),
+    ).rejects.toThrow(/^Enter a complete email\. \| body\.name: Field required$/);
+    vi.unstubAllGlobals();
+  });
+
   it('formats FastAPI 422 validation arrays into readable text instead of raw JSON', async () => {
     vi.stubGlobal(
       'fetch',

@@ -5,6 +5,8 @@ import type {
   ProfileSectionName,
   SkillItem,
 } from '../../api/profileTypes';
+import { checkLink } from '../../utils/contactChecks';
+import { CheckedField } from '../ui/CheckedField';
 import {
   DateListEditor,
   LocalizedArrayEditor,
@@ -27,6 +29,22 @@ import {
   TimelineFields,
   WebsiteMetadataSection,
 } from './SectionModalHelpers';
+
+/** The web address of an entry, e.g. of its company or its code. */
+function EntryLinkField(props: {
+  label: string;
+  value: unknown;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <CheckedField
+      {...props}
+      value={String(props.value ?? '')}
+      check={checkLink}
+      inputMode="url"
+    />
+  );
+}
 
 export interface SectionFormFieldsProps {
   section: ProfileSectionName;
@@ -229,18 +247,11 @@ export function SectionFormFields({
               onChange={(v) => onSetField('location', v)}
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="exp-url" className={MODAL_LABEL_CLASS}>
-              Company URL
-            </label>
-            <input
-              id="exp-url"
-              type="url"
-              value={String(draft.companyUrl ?? '')}
-              onChange={(e) => onSetField('companyUrl', e.target.value)}
-              className={MODAL_INPUT_CLASS}
-            />
-          </div>
+          <EntryLinkField
+            label="Company URL"
+            value={draft.companyUrl}
+            onChange={(v) => onSetField('companyUrl', v)}
+          />
           <TimelineFields
             timeline={timeline}
             onChange={(k, v) => onSetNested('timeline', k, v)}
@@ -299,18 +310,11 @@ export function SectionFormFields({
               activeLocale={activeLocale}
               onChange={(v) => onSetField('country', v)}
             />
-            <div className="space-y-1">
-              <label htmlFor="edu-url" className={MODAL_LABEL_CLASS}>
-                Institution URL
-              </label>
-              <input
-                id="edu-url"
-                type="url"
-                value={String(draft.institutionUrl ?? '')}
-                onChange={(e) => onSetField('institutionUrl', e.target.value)}
-                className={MODAL_INPUT_CLASS}
-              />
-            </div>
+            <EntryLinkField
+              label="Institution URL"
+              value={draft.institutionUrl}
+              onChange={(v) => onSetField('institutionUrl', v)}
+            />
             <EducationTypeSelect
               value={String(metadata.type ?? 'degree')}
               onChange={(v) => onSetNested('metadata', 'type', v)}
@@ -377,18 +381,11 @@ export function SectionFormFields({
             activeLocale={activeLocale}
             onChange={(v) => onSetField('name', v)}
           />
-          <div className="space-y-1">
-            <label htmlFor="proj-url" className={MODAL_LABEL_CLASS}>
-              Project / Repository URL
-            </label>
-            <input
-              id="proj-url"
-              type="url"
-              value={String(draft.url ?? '')}
-              onChange={(e) => onSetField('url', e.target.value)}
-              className={MODAL_INPUT_CLASS}
-            />
-          </div>
+          <EntryLinkField
+            label="Project / Repository URL"
+            value={draft.url}
+            onChange={(v) => onSetField('url', v)}
+          />
           <TimelineFields
             timeline={timeline}
             onChange={(k, v) => onSetNested('timeline', k, v)}
@@ -467,18 +464,11 @@ export function SectionFormFields({
               onChange={(v) => onSetField('location', v)}
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="vol-url" className={MODAL_LABEL_CLASS}>
-              Organization URL
-            </label>
-            <input
-              id="vol-url"
-              type="url"
-              value={String(draft.organizationUrl ?? '')}
-              onChange={(e) => onSetField('organizationUrl', e.target.value)}
-              className={MODAL_INPUT_CLASS}
-            />
-          </div>
+          <EntryLinkField
+            label="Organization URL"
+            value={draft.organizationUrl}
+            onChange={(v) => onSetField('organizationUrl', v)}
+          />
           <TimelineFields
             timeline={timeline}
             onChange={(k, v) => onSetNested('timeline', k, v)}
@@ -541,18 +531,11 @@ export function SectionFormFields({
             value={String(metadata.outcome ?? '')}
             onChange={(next) => onSetNested('metadata', 'outcome', next)}
           />
-          <div className="space-y-1">
-            <label htmlFor="ach-link" className={MODAL_LABEL_CLASS}>
-              Proof / Project Link
-            </label>
-            <input
-              id="ach-link"
-              type="url"
-              value={String(draft.link ?? '')}
-              onChange={(e) => onSetField('link', e.target.value)}
-              className={MODAL_INPUT_CLASS}
-            />
-          </div>
+          <EntryLinkField
+            label="Proof / Project Link"
+            value={draft.link}
+            onChange={(v) => onSetField('link', v)}
+          />
           <DateListEditor
             dates={
               Array.isArray(draft.dateIssued)

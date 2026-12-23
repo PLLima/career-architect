@@ -102,7 +102,9 @@ About 15 checks that show whether the app works on a computer. Do them in this o
 | ☐ | COR-1 | Open **Profile Core** and try to type. Then select **Edit Profile Core**. | It is locked until you ask to edit. |
 | ☐ | COR-2 | Change the tagline in English, look at it in French, and select **Cancel**. | Each language has its own text, with the default language below it while you translate. Cancel brings the old text back. |
 | ☐ | COR-3 | Change one word of the tagline and save. Then change it back. | The saved changes notice names the change and offers the next steps, such as the LinkedIn export. |
-| ☐ | COR-4 | Empty the email address and save. Then cancel. | It is refused with the reason, and the stored address stays. |
+| ☐ | COR-4 | Empty the email address and save. Then type `ada@example`, which has no ending such as `.com`, and save. Then cancel. | Each one is refused, with the reason below the field, and the keyboard goes there. The stored address stays. |
+| ☐ | COR-5 | Paste the addresses of your LinkedIn and GitHub profiles as your browser shows them, and leave each field. | Each becomes its short form, such as `linkedin.com/in/ada`. |
+| ☐ | COR-6 | Type `my site` as the website, the address of a GitHub repository instead of your profile, and `photo.jpg` as the **Profile Picture Path**. Save, correct one of them, and cancel. | All three say what to enter, the first of them has the keyboard, and nothing is saved. The reason goes away as soon as a value is right. |
 
 ### 4. Career sections (SEC)
 
@@ -119,6 +121,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | SEC-7 | In each section, search, filter, sort in both directions, clear the filters, and change the page size. | The list follows, and only filters that can narrow it are offered. |
 | ☐ | SEC-8 | Delete the `TEST` entry. | It asks first. The notice reminds you that LinkedIn keeps the entry. |
 | ☐ | SEC-9 | In a **Focus Area**, search for an icon and choose it. In a **Language**, choose a framework and a level. In an **Achievement**, look at **Outcome**. | Icons are found by name, levels come with their text in three languages, and the outcome can be left for the app to decide. |
+| ☐ | SEC-10 | In a `TEST` project, type `example.com/rocket` as **Project / Repository URL** and leave the field. Then type `not a link` and save. | The first gets its `https://`. The second is refused with the reason below the field, and the form stays open with everything you typed. |
 
 ### 5. Visual Media (MED)
 
@@ -257,6 +260,7 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | ☐ | GIT-4 🌐 | Select **Publish to GitHub**. | It asks first. On GitHub, only the part made by the app changed. |
 | ☐ | GIT-5 € | In **Repository Details**, search and filter, open a repository, and select **Suggest improvements**. | The suggestions describe the product, with no number or link that is not in the repository. |
 | ☐ | GIT-6 🌐 | Pick one field and select **Update on GitHub**. | It asks first, and only that field changes. A new name is never picked for you. |
+| ☐ | GIT-7 | In **Repository Details**, type `my site` as the website of a repository, then `example.com`. Do not update it. | The first is refused with the reason. With the second, **Update on GitHub** asks about `https://example.com`. Cancel. |
 
 ### 16. LinkedIn (LIN)
 
@@ -269,6 +273,7 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | ☐ | LIN-5 | Search, and filter by section, copy status and year. | Only filters that fit the section are offered. |
 | ☐ | LIN-6 € 💻 | In **Announcement post**, choose an entry, add notes, have it written, and make a word bold. Copy it and paste it into LinkedIn, without posting it. | Bold and italics are kept. Nothing was sent to LinkedIn by the app. |
 | ☐ | LIN-7 | Close the app and open it again. | The written texts are still there. |
+| ☐ | LIN-8 | In **Announcement post**, add `https://example` below **Links at the end**, leave the field, and complete it to `https://example.com`. | The wrong link is named below the field until it is right. |
 
 ### 17. Update and uninstall (UPD)
 
@@ -311,6 +316,7 @@ These are not faults:
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR and SAF |
+| How an address or a link is checked | COR-4 to COR-6, SEC-10, GIT-7 and LIN-8 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB and SAF-7 |

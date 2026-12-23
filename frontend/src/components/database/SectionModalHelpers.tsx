@@ -10,13 +10,11 @@ import {
   isNativeLanguageLevel,
   matchFrameworkLevelCode,
 } from './languageFrameworks';
+import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { SelectMenu } from '../ui/SelectMenu';
 
-export const MODAL_INPUT_CLASS =
-  'h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none focus:border-accent disabled:opacity-50';
-
-export const MODAL_LABEL_CLASS =
-  'cursor-text select-text block leading-5 text-xs font-medium text-text-secondary';
+export const MODAL_INPUT_CLASS = FIELD_INPUT_CLASS;
+export const MODAL_LABEL_CLASS = FIELD_LABEL_CLASS;
 
 /**
  * Form rows align to the top: every label row is 20px tall, so the inputs

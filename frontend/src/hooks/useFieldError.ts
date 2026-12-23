@@ -1,0 +1,50 @@
+import { type FormEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+
+const CHECKED = 'data-checked';
+
+/**
+ * An error of one input, shown under it once somebody leaves the field or tries to save.
+ * The browser knows about it too, so a form with an error is not sent, and the first wrong
+ * field gets the focus. Its own bubble, which not every system shows, stays away.
+ */
+export function useFieldError(error: string | undefined) {
+  const errorId = useId();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [isShown, setShown] = useState(false);
+  const shownError = isShown ? error : undefined;
+
+  useLayoutEffect(() => {
+    inputRef.current?.setCustomValidity(error ?? '');
+  }, [error]);
+
+  const onInvalid = (event: FormEvent<HTMLInputElement>) => {
+    event.preventDefault();
+    setShown(true);
+    const input = event.currentTarget;
+    const fields = [...(input.form?.elements ?? [])] as HTMLInputElement[];
+    if (fields.find((field) => field.validity && !field.validity.valid) === input) {
+      input.focus();
+    }
+  };
+
+  return {
+    shownError,
+    errorId,
+    showError: () => setShown(true),
+    inputProps: {
+      ref: inputRef,
+      onInvalid,
+      [CHECKED]: true,
+      'aria-invalid': shownError ? true : undefined,
+      'aria-describedby': shownError ? errorId : undefined,
+    },
+  };
+}
+
+/** For fields outside a form: shows their errors, goes to the first one, and tells if any. */
+export function revealFieldErrors(container: HTMLElement | null): boolean {
+  const inputs = container?.querySelectorAll<HTMLInputElement>(`input[${CHECKED}]`) ?? [];
+  const wrong = [...inputs].filter((input) => !input.checkValidity());
+  wrong[0]?.focus();
+  return wrong.length > 0;
+}

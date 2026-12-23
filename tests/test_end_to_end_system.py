@@ -72,7 +72,7 @@ def _build_e2e_client(tmp_dir: str) -> E2EClient:
                 },
                 "location": {"en": "New York, USA"},
                 "metadata": {
-                    "profilePicturePath": "profile-photo-default.jpg",
+                    "profilePicturePath": "https://img.example.com/grace/photo.jpg",
                     "defaultLanguage": "en",
                 },
                 "i18n_strings": {
@@ -188,7 +188,7 @@ class TestEndToEndSystemWorkflow(unittest.TestCase):
                     },
                     "location": {"en": "New York, USA"},
                     "metadata": {
-                        "profilePicturePath": "profile-photo-default.jpg",
+                        "profilePicturePath": "https://img.example.com/grace/photo.jpg",
                         "defaultLanguage": "en",
                     },
                     "i18n_strings": {

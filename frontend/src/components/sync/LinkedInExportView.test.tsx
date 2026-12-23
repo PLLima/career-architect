@@ -457,6 +457,16 @@ describe('LinkedInExportView', () => {
       target: { value: 'https://youtu.be/x' },
     });
     expect(postText()).toHaveTextContent('▶️ Demo: https://youtu.be/x');
+    // A link that leads nowhere is named once the field is left.
+    const links = screen.getByRole('textbox', { name: 'Links at the end (one per line)' });
+    fireEvent.focus(links);
+    fireEvent.change(links, { target: { value: 'https://youtu.be/x https://youtu' } });
+    expect(links).toBeValid();
+    fireEvent.blur(links);
+    expect(links).toBeInvalid();
+    expect(links).toHaveAccessibleDescription('Not a web address: https://youtu');
+    fireEvent.change(links, { target: { value: 'https://youtu.be/x' } });
+    expect(links).toBeValid();
 
     postText().innerHTML = 'My <strong>own</strong> words';
     fireEvent.input(postText());

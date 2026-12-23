@@ -4,6 +4,7 @@ import type {
   RepositorySuggestion,
 } from '../api/githubTypes';
 import { distinctOptions, yesNoFilter, type BrowseConfig } from './browse';
+import { checkLink } from './contactChecks';
 import { loadStoredRecord, saveStoredRecord, sessionStore } from './storedRecord';
 
 /**
@@ -80,7 +81,7 @@ export function buildPatch(
   return {
     ...(applies('description') && { description: draft.description.trim() }),
     ...(applies('topics') && { topics: draft.topics }),
-    ...(applies('homepage') && { homepage: draft.homepage.trim() }),
+    ...(applies('homepage') && { homepage: checkLink(draft.homepage).value ?? draft.homepage }),
     ...(applies('name') && { name: draft.name.trim() }),
   };
 }
@@ -93,10 +94,7 @@ export function patchProblem(patch: RepositoryPatch): string {
   if ((patch.description?.length ?? 0) > REPOSITORY_LIMITS.description) {
     return `The description is longer than ${REPOSITORY_LIMITS.description} characters.`;
   }
-  if (patch.homepage && !/^https?:\/\//i.test(patch.homepage)) {
-    return 'The website must start with https://.';
-  }
-  return '';
+  return checkLink(patch.homepage ?? '').error ?? '';
 }
 
 /** How many of the repository's details have a suggestion waiting. */

@@ -67,8 +67,15 @@ describe('repository drafts', () => {
     expect(patchProblem({})).toBe('');
     expect(patchProblem({ name: 'a b' })).toContain('letters, digits');
     expect(patchProblem({ description: 'd'.repeat(351) })).toContain('350');
-    expect(patchProblem({ homepage: 'ada.dev' })).toContain('https://');
+    expect(patchProblem({ homepage: 'my site' })).toContain('complete web address');
     expect(patchProblem({ homepage: '', name: 'ok' })).toBe('');
+  });
+
+  it('completes a website address typed without https://', () => {
+    const typed = { ...draftFrom(engine, undefined), homepage: 'ada.dev' };
+    expect(buildPatch(engine, typed, new Set(['homepage']))).toEqual({
+      homepage: 'https://ada.dev',
+    });
   });
 });
 

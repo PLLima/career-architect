@@ -34,7 +34,7 @@ function makeSeedProfile(): ProfessionalProfile {
       'pt-br': 'Região de Paris, França',
     },
     metadata: {
-      profilePicturePath: 'profile-photo-default.jpg',
+      profilePicturePath: 'https://img.example.com/ada/photo.jpg',
       defaultLanguage: 'en',
       resumeMaxPages: 1,
     },

@@ -166,6 +166,15 @@ export function makeScenes(page, address) {
       await openSection('Profile Core');
       await button('Edit Profile Core').click();
     },
+    // Every checked field is wrong, and says so.
+    coreErrors: async () => {
+      await scenes.coreForm();
+      for (const label of ['Email *', 'Website', 'LinkedIn URL', 'GitHub URL']) {
+        await page.getByLabel(label, { exact: true }).fill('not a real one');
+      }
+      await button('Save Core Profile').click();
+      await page.getByRole('alert').nth(3).waitFor();
+    },
     media: () => openSection('Visual Media'),
     projects: () => openSection(/^Projects/),
     skills: () => openSection(/^Skills/),

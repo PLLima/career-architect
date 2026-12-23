@@ -58,4 +58,39 @@ describe('SectionItemModal', () => {
       screen.getByText(/list a skill only when an entry they show links it or names it/),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ['experiences', 'Company URL', 'companyUrl'],
+    ['education', 'Institution URL', 'institutionUrl'],
+    ['projects', 'Project / Repository URL', 'url'],
+    ['volunteering', 'Organization URL', 'organizationUrl'],
+    ['achievements', 'Proof / Project Link', 'link'],
+  ] as const)('checks the link of %s before saving', async (section, label, key) => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SectionItemModal
+        section={section}
+        initialItem={createEmptySectionItem(section)}
+        isEditing={false}
+        skills={[]}
+        saving={false}
+        error={null}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const link = screen.getByRole('textbox', { name: label });
+    await user.type(link, 'javascript:alert(1)');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(link).toHaveAccessibleDescription(/Enter a complete web address/);
+
+    await user.clear(link);
+    await user.type(link, 'example.com/ada');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ [key]: 'https://example.com/ada' }),
+    );
+  });
 });

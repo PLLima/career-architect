@@ -103,10 +103,6 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Suggestion style:** general and product-level, not the career-entry wording (the prompt holds the owner's reference example).
 - **Limit:** neither the REST nor the GraphQL API exposes the Releases/Deployments/Packages sidebar toggles, so those stay advice with a link. Keep the confirmation dialog for every write.
 
-### Email Address in Profile Core (Observation, Not Implemented)
-- **Found while the manual test guide was written (December 23, 2026):** Profile Core refuses an empty email address but accepts any other text, so a typing mistake would reach every resume.
-- **Option:** check the form of the address when it is saved, with the reason next to the field.
-
 ### Duplicate Check Beyond Names (Known Limitation)
 - **Today:** similar entries are found by comparing name fields (similarity ≥ 0.8) and links. It works for GitHub imports, but entries drafted from CVs, certificates or reports with another title are often missed (third QA round).
 - **Option:** compare dates, organization, skills and description too, or ask the model, which already sees every stored label, to name the entry a draft repeats.

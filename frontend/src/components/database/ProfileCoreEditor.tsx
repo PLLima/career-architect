@@ -1,5 +1,6 @@
 import { ExternalLink, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CheckedField, FIELD_INPUT_CLASS } from '../ui/CheckedField';
 import { SelectMenu } from '../ui/SelectMenu';
 import { FORM_GRID_2_CLASS, FORM_GRID_3_CLASS } from './SectionModalHelpers';
 import {
@@ -7,6 +8,14 @@ import {
   type ProfessionalProfile,
   type ProfileLocale,
 } from '../../api/profileTypes';
+import {
+  checkEmail,
+  checkGitHub,
+  checkLinkedIn,
+  checkName,
+  checkPictureLink,
+  checkWebsite,
+} from '../../utils/contactChecks';
 import {
   compactLinkLabel,
   isHttpUrl,
@@ -27,9 +36,6 @@ interface ProfileCoreEditorProps {
   saving: boolean;
   onSave: (payload: ProfessionalCoreUpdateRequest) => Promise<boolean>;
 }
-
-const INPUT_CLASS =
-  'h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none focus:border-accent';
 
 /**
  * Profile Core cards stretch to the tallest card in their grid row, so their
@@ -116,6 +122,9 @@ export function ProfileCoreEditor({
     setIsEditing(false);
   };
 
+  const setContact = (change: Partial<ProfessionalCoreUpdateRequest['contact']>) =>
+    setDraft((prev) => ({ ...prev, contact: { ...prev.contact, ...change } }));
+
   const shownProjectCount = getShownWebsiteProjects(profile).length;
 
   const setWebsiteMaxProjects = (raw: string) => {
@@ -188,9 +197,7 @@ export function ProfileCoreEditor({
               </button>
               <button
                 type="submit"
-                disabled={
-                  saving || !draft.name.trim() || !draft.contact.email.trim()
-                }
+                disabled={saving}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-accent-hover disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
@@ -301,126 +308,60 @@ export function ProfileCoreEditor({
             <h3 className="cursor-text select-text text-xs font-semibold uppercase tracking-wide text-text-muted">
               Identity &amp; Contact
             </h3>
-            <div className="space-y-1">
-              <label
-                htmlFor="core-name"
-                className="block leading-5 text-xs font-medium text-text-secondary"
-              >
-                Full Name *
-              </label>
-              <input
-                id="core-name"
-                type="text"
-                required
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                className={INPUT_CLASS}
-              />
-            </div>
+            <CheckedField
+              id="core-name"
+              label="Full Name *"
+              value={draft.name}
+              check={checkName}
+              autoComplete="name"
+              required
+              onChange={(name) => setDraft({ ...draft, name })}
+            />
+            <CheckedField
+              id="core-email"
+              label="Email *"
+              value={draft.contact.email}
+              check={checkEmail}
+              inputMode="email"
+              autoComplete="email"
+              required
+              onChange={(email) => setContact({ email })}
+            />
+            <CheckedField
+              id="core-phone"
+              label="Phone (Optional)"
+              value={draft.contact.phone ?? ''}
+              check={(value) => ({ value })}
+              inputMode="tel"
+              autoComplete="tel"
+              onChange={(phone) => setContact({ phone })}
+            />
+            <CheckedField
+              id="core-website"
+              label="Website"
+              value={draft.contact.website}
+              check={checkWebsite}
+              inputMode="url"
+              autoComplete="url"
+              onChange={(website) => setContact({ website })}
+            />
             <div className={FORM_GRID_2_CLASS}>
-              <div className="space-y-1">
-                <label
-                  htmlFor="core-email"
-                  className="block leading-5 text-xs font-medium text-text-secondary"
-                >
-                  Email *
-                </label>
-                <input
-                  id="core-email"
-                  type="email"
-                  required
-                  value={draft.contact.email}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      contact: { ...draft.contact, email: e.target.value },
-                    })
-                  }
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div className="space-y-1">
-                <label
-                  htmlFor="core-phone"
-                  className="block leading-5 text-xs font-medium text-text-secondary"
-                >
-                  Phone (Optional)
-                </label>
-                <input
-                  id="core-phone"
-                  type="text"
-                  value={draft.contact.phone ?? ''}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      contact: { ...draft.contact, phone: e.target.value },
-                    })
-                  }
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <label
-                htmlFor="core-website"
-                className="block leading-5 text-xs font-medium text-text-secondary"
-              >
-                Website
-              </label>
-              <input
-                id="core-website"
-                type="text"
-                value={draft.contact.website}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    contact: { ...draft.contact, website: e.target.value },
-                  })
-                }
-                className={INPUT_CLASS}
+              <CheckedField
+                id="core-linkedin"
+                label="LinkedIn URL"
+                value={draft.contact.linkedin}
+                check={checkLinkedIn}
+                inputMode="url"
+                onChange={(linkedin) => setContact({ linkedin })}
               />
-            </div>
-            <div className={FORM_GRID_2_CLASS}>
-              <div className="space-y-1">
-                <label
-                  htmlFor="core-linkedin"
-                  className="block leading-5 text-xs font-medium text-text-secondary"
-                >
-                  LinkedIn URL
-                </label>
-                <input
-                  id="core-linkedin"
-                  type="text"
-                  value={draft.contact.linkedin}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      contact: { ...draft.contact, linkedin: e.target.value },
-                    })
-                  }
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div className="space-y-1">
-                <label
-                  htmlFor="core-github"
-                  className="block leading-5 text-xs font-medium text-text-secondary"
-                >
-                  GitHub URL
-                </label>
-                <input
-                  id="core-github"
-                  type="text"
-                  value={draft.contact.github}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      contact: { ...draft.contact, github: e.target.value },
-                    })
-                  }
-                  className={INPUT_CLASS}
-                />
-              </div>
+              <CheckedField
+                id="core-github"
+                label="GitHub URL"
+                value={draft.contact.github}
+                check={checkGitHub}
+                inputMode="url"
+                onChange={(github) => setContact({ github })}
+              />
             </div>
           </div>
 
@@ -460,27 +401,16 @@ export function ProfileCoreEditor({
               }
             />
             <div className={FORM_GRID_3_CLASS}>
-              <div className="space-y-1 sm:col-span-2">
-                <label
-                  htmlFor="core-photo"
-                  className="block leading-5 text-xs font-medium text-text-secondary"
-                >
-                  Profile Picture Path
-                </label>
-                <input
+              <div className="sm:col-span-2">
+                <CheckedField
                   id="core-photo"
-                  type="text"
+                  label="Profile Picture Path"
                   value={draft.metadata.profilePicturePath}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      metadata: {
-                        ...draft.metadata,
-                        profilePicturePath: e.target.value,
-                      },
-                    })
+                  check={checkPictureLink}
+                  inputMode="url"
+                  onChange={(profilePicturePath) =>
+                    setDraft({ ...draft, metadata: { ...draft.metadata, profilePicturePath } })
                   }
-                  className={INPUT_CLASS}
                 />
               </div>
               <div className="space-y-1">
@@ -557,7 +487,7 @@ export function ProfileCoreEditor({
                 aria-describedby="core-website-max-projects-hint"
                 value={draft.metadata.websiteMaxProjects ?? ''}
                 onChange={(e) => setWebsiteMaxProjects(e.target.value)}
-                className={`${INPUT_CLASS} sm:w-32`}
+                className={`${FIELD_INPUT_CLASS} sm:w-32`}
               />
               <p
                 id="core-website-max-projects-hint"

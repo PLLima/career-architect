@@ -1,10 +1,11 @@
 import { Check, Copy } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { ProfessionalProfile, ProfileLocale } from '../../api/profileTypes';
 import { useCopyFeedback } from '../../hooks/useCopyFeedback';
 import { useModelRequest } from '../../hooks/useModelRequest';
 import { careerRichTextToHtml } from '../../utils/careerRichText';
+import { checkLink } from '../../utils/contactChecks';
 import { postMedia } from '../../utils/linkedinMedia';
 import {
   loadSavedPosts,
@@ -27,6 +28,7 @@ import { modelChoiceFields, type ModelChoice } from '../../utils/modelChoice';
 import { richToPlain } from '../../utils/profileExport';
 import { RichTextEditor } from '../database/RichTextEditor';
 import { getSectionLabel } from '../database/sectionMeta';
+import { FieldError } from '../ui/CheckedField';
 import { SelectMenu } from '../ui/SelectMenu';
 import { togglePillClass } from '../ui/togglePill';
 import { CharacterCount } from './LinkedInFieldRow';
@@ -114,6 +116,9 @@ function PostEditor({
   const locales = saved.locales ?? writtenLocales(profile, source);
   const linksText = saved.links ?? postLinks(profile, source).join('\n');
   const links = splitLinks(linksText);
+  const wrongLinksId = useId();
+  const [typingLinks, setTypingLinks] = useState(false);
+  const wrongLinks = typingLinks ? [] : links.filter((link) => checkLink(link).error);
   const content = saved.content ?? storedPost(profile, source);
   const missing = locales.filter((locale) => !content.languages[locale]);
   const post = saved.edit ?? assemblePost(content, source.section, locales, links);
@@ -171,17 +176,27 @@ function PostEditor({
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1">
-          <span className={labelClass}>Links at the end (one per line)</span>
-          <textarea
-            value={linksText}
-            rows={3}
-            disabled={edited || writing}
-            placeholder="Demo video, code, website"
-            onChange={(event) => change({ links: event.target.value })}
-            className={inputClass}
+        <div className="space-y-1">
+          <label className="block space-y-1">
+            <span className={labelClass}>Links at the end (one per line)</span>
+            <textarea
+              value={linksText}
+              rows={3}
+              disabled={edited || writing}
+              placeholder="Demo video, code, website"
+              aria-invalid={wrongLinks.length > 0 || undefined}
+              aria-describedby={wrongLinks.length > 0 ? wrongLinksId : undefined}
+              onChange={(event) => change({ links: event.target.value })}
+              onFocus={() => setTypingLinks(true)}
+              onBlur={() => setTypingLinks(false)}
+              className={inputClass}
+            />
+          </label>
+          <FieldError
+            id={wrongLinksId}
+            error={wrongLinks.length > 0 ? `Not a web address: ${wrongLinks.join(', ')}` : undefined}
           />
-        </label>
+        </div>
         <label className="space-y-1">
           <span className={labelClass}>Anything to include? (optional)</span>
           <textarea

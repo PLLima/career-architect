@@ -110,9 +110,11 @@ function formatValidationDetail(detail: unknown): string | null {
       if (!item || typeof item !== 'object') {
         return String(item);
       }
-      const record = item as { loc?: unknown; msg?: unknown };
-      const loc = Array.isArray(record.loc) ? record.loc.join('.') : '';
+      const record = item as { loc?: unknown; msg?: unknown; type?: unknown };
       const msg = typeof record.msg === 'string' ? record.msg : JSON.stringify(item);
+      // What people typed is explained in full words, which name the field themselves.
+      const loc =
+        Array.isArray(record.loc) && record.type !== 'entered_value' ? record.loc.join('.') : '';
       return loc ? `${loc}: ${msg}` : msg;
     })
     .filter(Boolean);

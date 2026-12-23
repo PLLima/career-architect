@@ -10,6 +10,7 @@ from collections.abc import Callable
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from src.api.profile_schemas import ENTERED_VALUE_ERROR
 from src.config import Config
 
 logger = logging.getLogger(__name__)
@@ -30,8 +31,9 @@ def format_validation_error(exc: ValidationError) -> str:
     parts: list[str] = []
     for err in exc.errors():
         loc = ".".join(str(part) for part in err.get("loc", ()))
-        msg = str(err.get("msg", "Validation error"))
-        parts.append(f"{loc}: {msg}" if loc else msg)
+        msg = str(err.get("msg", "Validation error")).removeprefix("Value error, ")
+        says_where = err.get("type") == ENTERED_VALUE_ERROR
+        parts.append(f"{loc}: {msg}" if loc and not says_where else msg)
     return " | ".join(parts) or str(exc)
 
 

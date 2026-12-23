@@ -29,6 +29,8 @@ interface IntakeCoreCardProps {
   modelUsed: string;
   /** e.g. "1 of 2" when one request drafted several entries. */
   positionLabel?: string;
+  /** The texts as they read after a change, to keep them until they are saved. */
+  onEdit?: (item: IntakeCoreDraft['item']) => void;
   onSaved: (
     result: ProfessionalProfileResponse,
     rebuild: BaselineRebuildRecommendation | null,
@@ -49,15 +51,22 @@ export function IntakeCoreCard({
   providerUsed,
   modelUsed,
   positionLabel,
+  onEdit,
   onSaved,
   onDiscard,
   onAnswerStarGaps,
 }: IntakeCoreCardProps) {
-  const [tagline, setTagline] = useState(draft.item.tagline);
-  const [about, setAbout] = useState(draft.item.about);
+  const [texts, setTexts] = useState(draft.item);
+  const { tagline, about } = texts;
   const [activeLocale, setActiveLocale] = useState<ProfileLocale>('en');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const changeText = (change: Partial<IntakeCoreDraft['item']>) => {
+    const next = { ...texts, ...change };
+    setTexts(next);
+    onEdit?.(next);
+  };
 
   const handleSave = async (): Promise<boolean> => {
     if (!profile) {
@@ -118,7 +127,7 @@ export function IntakeCoreCard({
         label="Tagline"
         value={tagline}
         activeLocale={activeLocale}
-        onChange={setTagline}
+        onChange={(next) => changeText({ tagline: next })}
       />
       <LocalizedStringInput
         label="About / Summary Seed"
@@ -126,7 +135,7 @@ export function IntakeCoreCard({
         activeLocale={activeLocale}
         multiline
         richText
-        onChange={setAbout}
+        onChange={(next) => changeText({ about: next })}
       />
 
       {error && (

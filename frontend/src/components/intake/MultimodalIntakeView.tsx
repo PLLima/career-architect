@@ -12,6 +12,7 @@ import type { StudioApiClient } from '../../api/client';
 import type {
   EmbeddedItemDeleteResponse,
   IntakeCommitResponse,
+  IntakeDraft,
   IntakeEntryDraft,
   IntakeTarget,
   ProfessionalProfile,
@@ -53,7 +54,12 @@ import { GitHubImportDialog } from './GitHubImportDialog';
 import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { CommitAllBar } from './CommitAllBar';
-import { type DraftRound, UNSAVED_INTAKE_KEY, loadUnsavedIntake } from './unsavedIntake';
+import {
+  type DraftRound,
+  UNSAVED_INTAKE_KEY,
+  loadUnsavedIntake,
+  withEdits,
+} from './unsavedIntake';
 import { useCommitAll } from './useCommitAll';
 import { errorMessage as describeError } from '../../utils/errorMessage';
 import { DismissButton } from '../ui/DismissButton';
@@ -134,13 +140,20 @@ export function MultimodalIntakeView({
   // The ref mirrors it for card callbacks that finish after an await.
   const [draftRound, setDraftRoundState] = useState(unsaved.draftRound);
   const draftRoundRef = useRef(unsaved.draftRound);
+  // What was changed in its cards by hand, by the key of each draft.
+  const [edits, setEdits] = useState<Readonly<Record<number, IntakeDraft['item']>>>({});
   useKeptCopy(
     UNSAVED_INTAKE_KEY,
     useMemo(
-      () => (notes.trim() || draftRound ? { notes, targetSections, draftRound } : null),
-      [notes, targetSections, draftRound],
+      () =>
+        notes.trim() || draftRound
+          ? { notes, targetSections, draftRound: draftRound && withEdits(draftRound, edits) }
+          : null,
+      [notes, targetSections, draftRound, edits],
     ),
   );
+  const keepEdit = (key: number) => (item: IntakeDraft['item']) =>
+    setEdits((prev) => ({ ...prev, [key]: item }));
   const roundIdRef = useRef(0);
   // What was saved from the current round of drafts.
   const [savedChanges, setSavedChanges] = useState<SavedChange[]>([]);
@@ -287,6 +300,7 @@ export function MultimodalIntakeView({
       roundIdRef.current += 1;
       savedInRoundRef.current = false;
       setAssistantReply(response.message ?? '');
+      setEdits({});
       setDraftRound(
         response.drafts.length === 0
           ? null
@@ -631,6 +645,7 @@ export function MultimodalIntakeView({
                       providerUsed={draftRound.providerUsed}
                       modelUsed={draftRound.modelUsed}
                       positionLabel={positionLabel}
+                      onEdit={keepEdit(key)}
                       onSaved={(res, rebuild) => handleCoreSaved(key, res, rebuild)}
                       onDiscard={() => removeDraft(key, false)}
                       onAnswerStarGaps={handleAnswerStarGaps}
@@ -657,6 +672,7 @@ export function MultimodalIntakeView({
                     providerUsed={draftRound.providerUsed}
                     modelUsed={draftRound.modelUsed}
                     positionLabel={positionLabel}
+                    onEdit={keepEdit(key)}
                     onCommitted={(res) => handleCommitted(key, res)}
                     onDiscard={() => removeDraft(key, false)}
                     onAnswerStarGaps={handleAnswerStarGaps}

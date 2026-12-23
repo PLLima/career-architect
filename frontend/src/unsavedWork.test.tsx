@@ -161,6 +161,54 @@ describe('an unfinished Career Intake', () => {
     );
   });
 
+  it('comes back with what was changed in its drafts, and only in those', async () => {
+    const core = {
+      ...draft,
+      section: 'profileCore',
+      item: { tagline: { en: 'Engineer' }, about: { en: 'Bio' } },
+    };
+    const api = createMockApi();
+    vi.spyOn(api, 'draftCareerIntake').mockResolvedValue({
+      drafts: [draft, core],
+      provider_used: 'gemini',
+      model_used: 'model',
+      extracted_attachments_count: 0,
+    } as never);
+    const keptItems = () =>
+      loadUnsavedIntake(['projects', 'profileCore']).draftRound?.drafts.map(
+        (entry) => entry.draft.item,
+      );
+    const write = () => fireEvent.click(screen.getByRole('button', { name: /^Draft Entry/ }));
+    render(<App api={api} initialView="intake" />);
+    fireEvent.change(screen.getByPlaceholderText(/^Example:/), { target: { value: 'Notes' } });
+    write();
+
+    const project = await screen.findByTestId('intake-draft-review');
+    fireEvent.change(within(project).getByDisplayValue('Engine'), {
+      target: { value: 'Pricing Engine' },
+    });
+    const tagline = within(screen.getByTestId('intake-core-review')).getByLabelText(/^Tagline/);
+    fireEvent.change(tagline, { target: { value: 'Quant engineer' } });
+    window.dispatchEvent(new Event('pagehide'));
+    cleanup();
+
+    render(<App api={api} initialView="intake" />);
+    expect(
+      within(screen.getByTestId('intake-draft-review')).getByDisplayValue('Pricing Engine'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('intake-core-review')).getByLabelText(/^Tagline/),
+    ).toHaveValue('Quant engineer');
+    expect(keptItems()).toEqual([
+      { name: { ...draft.item.name, en: 'Pricing Engine' } },
+      { tagline: { en: 'Quant engineer' }, about: { en: 'Bio' } },
+    ]);
+
+    // New drafts start from their own texts.
+    write();
+    await waitFor(() => expect(keptItems()).toEqual([draft.item, core.item]));
+  });
+
   it('skips drafts it cannot show', () => {
     const stored = {
       notes: 3,

@@ -46,6 +46,8 @@ interface IntakeDraftCardProps {
   modelUsed: string;
   /** e.g. "1 of 2" when one request drafted several entries. */
   positionLabel?: string;
+  /** The entry as it reads after a change, to keep it until it is saved. */
+  onEdit?: (item: Record<string, unknown>) => void;
   onCommitted: (result: IntakeCommitResponse) => void;
   onDiscard: () => void;
   /** Add the STAR follow-up questions to the notes. */
@@ -73,6 +75,7 @@ export function IntakeDraftCard({
   providerUsed,
   modelUsed,
   positionLabel,
+  onEdit,
   onCommitted,
   onDiscard,
   onAnswerStarGaps,
@@ -125,6 +128,7 @@ export function IntakeDraftCard({
 
   const updateDraftItem = (nextItem: Record<string, unknown>) => {
     setDraftItem(nextItem);
+    onEdit?.(nextItem);
     setRawJsonText(JSON.stringify(nextItem, null, 2));
     setRawJsonError(null);
   };
@@ -135,6 +139,7 @@ export function IntakeDraftCard({
       const parsed: unknown = JSON.parse(nextText);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         setDraftItem(parsed as Record<string, unknown>);
+        onEdit?.(parsed as Record<string, unknown>);
         setRawJsonError(null);
       } else {
         setRawJsonError('JSON root must be an object.');

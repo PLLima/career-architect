@@ -12,6 +12,18 @@ export interface DraftRound {
   drafts: { key: number; draft: IntakeDraft }[];
 }
 
+/** The drafts as they read in their cards, with what was changed there by hand. */
+export const withEdits = (
+  round: DraftRound,
+  edits: Readonly<Record<number, IntakeDraft['item']>>,
+): DraftRound => ({
+  ...round,
+  drafts: round.drafts.map(({ key, draft }) => ({
+    key,
+    draft: key in edits ? ({ ...draft, item: edits[key] } as IntakeDraft) : draft,
+  })),
+});
+
 interface UnsavedIntake {
   notes: string;
   targetSections: IntakeTarget[];

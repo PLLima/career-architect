@@ -53,6 +53,7 @@ export function documentsLeft(workspace: CategoryWorkspace): WorkspaceSlotKey[] 
 export const isPublished = (doc: DocumentSlotState): boolean =>
   doc.savedArtifactId !== null &&
   doc.savedArtifactId === doc.compileResult?.artifact_id &&
+  doc.savedBlueprint === doc.blueprint &&
   doc.latexCode === doc.compileResult.sanitized_latex;
 
 /** Whether everything that the settings of `key` ask for was written and published. */

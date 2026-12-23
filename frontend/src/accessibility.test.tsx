@@ -204,6 +204,27 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('has no known problem in inputs that can be cleared and brought back', async () => {
+    render(<App api={createMockApi()} initialView="studio" />);
+    const labels: [string, RegExp, string][] = [
+      ['Document Studio', /Job Description/, 'job details and attachments'],
+      ['Career Intake', /Career Update Notes/, 'notes and attachments'],
+    ];
+    for (const [view, input, what] of labels) {
+      fireEvent.click(
+        within(screen.getByTestId('studio-header')).getByRole('button', { name: view }),
+      );
+      fireEvent.change(screen.getByLabelText(input), { target: { value: 'Python' } });
+      const clear = screen.getByRole('button', { name: `Clear all ${what}` });
+      expect(await accessibilityProblems()).toEqual([]);
+      clear.focus();
+      fireEvent.click(clear);
+      // The keyboard stays on the button, which now brings everything back.
+      expect(screen.getByRole('button', { name: `Undo: bring back the ${what}` })).toHaveFocus();
+      expect(await accessibilityProblems()).toEqual([]);
+    }
+  });
+
   it('has no known problem in the notices about restored work and their question', async () => {
     const actions = { onOpen: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn() };
     render(

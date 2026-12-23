@@ -10,6 +10,7 @@ import {
 import { useRef } from 'react';
 import type { LanguageCode } from '../api/types';
 import { type AttachmentList, toAttachmentChip } from '../hooks/useAttachmentList';
+import type { ClearedBy } from '../hooks/useClearableInputs';
 import type { EarlierResumeState } from '../hooks/useEarlierResume';
 import { useFileDropTarget } from '../hooks/useFileDropTarget';
 import { submitShortcutLabel, useTextHistory } from '../hooks/useTextHistory';
@@ -34,7 +35,9 @@ import {
   readDesktopClipboard,
 } from '../utils/localAttachments';
 import { appendContextBlock } from '../utils/studioRequests';
+import { hasJobDetails } from '../utils/unsavedDocuments';
 import { AttachmentChips } from './AttachmentChips';
+import { ClearInputs } from './ClearInputs';
 import { KeepEntriesChoice } from './KeepEntriesChoice';
 import { SelectMenu } from './ui/SelectMenu';
 
@@ -51,6 +54,10 @@ interface JobConfigSidebarProps {
   attachments: AttachmentList;
   /** Report files that cannot be attached (unsupported, unreadable). */
   onImportError?: (message: string) => void;
+  /** Why the details and attachments are empty, while they can be brought back. */
+  clearedBy: ClearedBy | null;
+  onClear: () => void;
+  onUndoClear: () => void;
   /** How many documents the last run still misses, when it can go on; otherwise 0. */
   documentsLeft?: number;
   onContinue?: () => void;
@@ -115,6 +122,9 @@ export function JobConfigSidebar({
   earlierResume,
   attachments,
   onImportError,
+  clearedBy,
+  onClear,
+  onUndoClear,
   documentsLeft = 0,
   onContinue,
   onRunFullPipeline,
@@ -128,6 +138,10 @@ export function JobConfigSidebar({
   const isBaseline = form.workflowMode === 'baseline';
   const networking = isNetworkingMode(form);
   const contextOptional = isContextOptional(form);
+  // The event has a field of its own only while a handout is written.
+  const hasInputs =
+    attachments.items.length > 0 ||
+    hasJobDetails(networking ? form : { ...form, eventName: '' });
   const missingFields = getMissingRequiredFields(form, {
     contextAttached: hasContextAttachments(attachments.items),
   });
@@ -258,6 +272,19 @@ export function JobConfigSidebar({
               }
             },
           },
+  );
+
+  // Next to the first field, where it is seen without scrolling.
+  const clearDetails = (
+    <ClearInputs
+      hasInputs={hasInputs}
+      clearedBy={clearedBy}
+      what={`${networking ? 'event' : 'job'} details and attachments`}
+      doneNote="Cleared after publishing."
+      disabled={isBusy || isProcessingAttachments || attaching}
+      onClear={onClear}
+      onUndo={onUndoClear}
+    />
   );
 
   return (
@@ -489,12 +516,15 @@ export function JobConfigSidebar({
             >
               {networking && (
                 <div className="space-y-1 sm:col-span-2">
-                  <span
-                    id="event-name-input-label"
-                    className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
-                  >
-                    Event / Occasion (Optional)
-                  </span>
+                  <div className="flex flex-wrap items-center">
+                    <span
+                      id="event-name-input-label"
+                      className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+                    >
+                      Event / Occasion (Optional)
+                    </span>
+                    {clearDetails}
+                  </div>
                   <input
                     id="event-name-input"
                     aria-labelledby="event-name-input-label"
@@ -510,12 +540,15 @@ export function JobConfigSidebar({
 
               {!networking && (
                 <div className="space-y-1 sm:col-span-2">
-                  <span
-                    id="role-input-label"
-                    className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
-                  >
-                    Job Title <span className="text-accent">*</span>
-                  </span>
+                  <div className="flex flex-wrap items-center">
+                    <span
+                      id="role-input-label"
+                      className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+                    >
+                      Job Title <span className="text-accent">*</span>
+                    </span>
+                    {clearDetails}
+                  </div>
                   <input
                     id="role-input"
                     aria-labelledby="role-input-label"

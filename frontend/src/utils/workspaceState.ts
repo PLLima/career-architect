@@ -43,6 +43,8 @@ export interface DocumentSlotState {
   compileResult: CompileResponse | null;
   saveResult: SaveDocumentResponse | null;
   savedArtifactId: string | null;
+  /** The plan as it was saved: one edited since is work that nobody has published. */
+  savedBlueprint: string | null;
   fixFeedback: string;
   focusRequest: EditorFocusRequest | null;
 }
@@ -87,6 +89,7 @@ export function createEmptyDocSlot(target: DocumentTarget | null = null): Docume
     compileResult: null,
     saveResult: null,
     savedArtifactId: null,
+    savedBlueprint: null,
     fixFeedback: '',
     focusRequest: null,
   };

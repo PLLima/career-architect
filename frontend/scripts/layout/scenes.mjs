@@ -5,7 +5,7 @@ const WIDE = { width: 1440, height: 900 };
 /** Where the Studio shows its settings and its results one at a time. */
 const COMPACT_BELOW = 1024;
 const RESULTS = ['generating', 'result', 'letter', 'blueprint', 'editor', 'pdf', 'recompile'];
-const SETTINGS = ['studio', 'baseline', 'baselineKept', 'network', 'stopped'];
+const SETTINGS = ['studio', 'baseline', 'baselineKept', 'network', 'stopped', 'cleared'];
 
 export function makeScenes(page, address) {
   const button = (name, exact) => page.getByRole('button', { name, exact });
@@ -97,6 +97,13 @@ export function makeScenes(page, address) {
       await scenes.generating();
       await button('Stop', true).click();
       await button(/^Continue \(/).waitFor();
+    },
+    // Emptied, with the offer to bring everything back.
+    cleared: async () => {
+      await scenes.stopped();
+      await button(/^Clear all job details/).click();
+      await button(/^Undo/).waitFor();
+      await button(/Networking Handout/).click();
     },
     // The app was closed before the documents were published and the notes were used.
     restored: async () => {
@@ -203,6 +210,12 @@ export function makeScenes(page, address) {
       await tab('Announcement post').click();
     },
     intake: () => goTo(4),
+    intakeCleared: async () => {
+      await goTo(4);
+      await page.getByPlaceholder(/^Example:/).fill('Built a simulator');
+      await button(/^Clear all notes/).click();
+      await button(/^Undo/).waitFor();
+    },
     drafts: async () => {
       await goTo(4);
       await page.getByPlaceholder(/^Example:/).fill('Built a simulator');

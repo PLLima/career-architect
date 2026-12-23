@@ -46,7 +46,9 @@ const keptNames = async (owner: 'studio' | 'intake') =>
 const fill = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-beforeEach(() => {
+beforeEach(async () => {
+  // What the last test was still keeping is written before the store is replaced.
+  await loadKeptAttachments('studio');
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
 

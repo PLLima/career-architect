@@ -9,6 +9,10 @@ export interface DraftRound {
   id: number;
   providerUsed: string;
   modelUsed: string;
+  /** The notes it was written from: other ones by now hold something new. */
+  notes: string;
+  /** One of its drafts was saved already. */
+  hasSaved: boolean;
   drafts: { key: number; draft: IntakeDraft }[];
 }
 
@@ -40,14 +44,15 @@ export function loadUnsavedIntake(sections: readonly IntakeTarget[]): UnsavedInt
     Array.isArray(value.suggested_new_skills) &&
     typeof value.rationale === 'string';
 
-  const { notes, targetSections, draftRound } = loadStoredObject(UNSAVED_INTAKE_KEY);
+  const { notes: stored, targetSections, draftRound } = loadStoredObject(UNSAVED_INTAKE_KEY);
+  const notes = typeof stored === 'string' ? stored : '';
   const round = isRecord(draftRound) ? draftRound : {};
   const drafts = (Array.isArray(round.drafts) ? round.drafts : [])
     .map((entry: unknown) => (isRecord(entry) ? entry.draft : null))
     .filter(isDraft)
     .map((draft, key) => ({ key, draft }));
   return {
-    notes: typeof notes === 'string' ? notes : '',
+    notes,
     targetSections: Array.isArray(targetSections)
       ? sections.filter((section) => targetSections.includes(section))
       : [],
@@ -57,6 +62,8 @@ export function loadUnsavedIntake(sections: readonly IntakeTarget[]): UnsavedInt
             id: 0,
             providerUsed: String(round.providerUsed ?? ''),
             modelUsed: String(round.modelUsed ?? ''),
+            notes: typeof round.notes === 'string' ? round.notes : notes,
+            hasSaved: round.hasSaved === true,
             drafts,
           }
         : null,

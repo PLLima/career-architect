@@ -46,9 +46,20 @@ const NO_DETAILS = {
   jobDescription: '',
 } satisfies Partial<StudioFormState>;
 
+/** What somebody types about a position or an event. */
+export type JobDetails = Record<keyof typeof NO_DETAILS, string>;
+
+export const jobDetailsOf = ({
+  role,
+  company,
+  country,
+  eventName,
+  jobDescription,
+}: StudioFormState): JobDetails => ({ role, company, country, eventName, jobDescription });
+
 /** Whether somebody described a position or an event. */
 export const hasJobDetails = (form: StudioFormState): boolean =>
-  (Object.keys(NO_DETAILS) as (keyof typeof NO_DETAILS)[]).some((key) => form[key].trim() !== '');
+  Object.values(jobDetailsOf(form)).some((value) => value.trim() !== '');
 
 export const withoutJobDetails = (form: StudioFormState): StudioFormState => ({
   ...form,

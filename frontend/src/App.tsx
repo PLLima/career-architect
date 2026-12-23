@@ -43,6 +43,7 @@ import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { isAttachmentPending, needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { useEarlierResume } from './hooks/useEarlierResume';
+import { useClearableInputs } from './hooks/useClearableInputs';
 import { useKeptAttachments } from './hooks/useKeptAttachments';
 import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
@@ -78,7 +79,6 @@ import {
   finishedWork,
   hasLatex,
   hasText,
-  isRunPublished,
   runKey,
 } from './utils/studioRun';
 import {
@@ -108,8 +108,9 @@ import {
   restoreStudio,
   withoutJobDetails,
 } from './utils/unsavedDocuments';
-import { announcementRegion } from './utils/announce';
+import { announce, announcementRegion } from './utils/announce';
 import { documentDetails, targetOf } from './utils/documentDetails';
+import { isJobFinished, isTypedFor } from './utils/finishedInputs';
 import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { errorMessage } from './utils/errorMessage';
 import { keepAttachments } from './utils/keptAttachments';
@@ -132,8 +133,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   useExternalLinks();
   const isDark = useSystemTheme();
   const [activeView, setActiveView] = useState<AppView>(initialView);
-  const { shortcutsOpen, openShortcuts, closeShortcuts, singleKeys, changeSingleKeys } =
-    useAppNavigation(activeView, setActiveView);
   // The Career Database section last open, reopened when the user comes back.
   const [databaseSection, setDatabaseSection] = useState<DatabaseNavKey>('core');
   const [documentsCollection, setDocumentsCollection] =
@@ -159,25 +158,22 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   );
 
   const handleOpenRestored = () => {
-    setActiveView('studio');
+    openView('studio');
     // Documents are in the workspace, the details of a position in the form.
     setCompactPane(restored.count > 0 ? 'workspace' : 'config');
   };
 
-  const handleRequestBaselineRebuild = useCallback(
-    (strategy: BaselineRebuildStrategy) => {
-      setForm((prev) => ({
-        ...prev,
-        workflowMode: 'baseline',
-        baselineStrategy: strategy,
-        baselineLanguages: [...ALL_BASELINE_LANGUAGES],
-        keepEntries: undefined,
-      }));
-      setActiveView('studio');
-      setCompactPane('config');
-    },
-    [],
-  );
+  const handleRequestBaselineRebuild = (strategy: BaselineRebuildStrategy) => {
+    openView('studio');
+    setForm((prev) => ({
+      ...prev,
+      workflowMode: 'baseline',
+      baselineStrategy: strategy,
+      baselineLanguages: [...ALL_BASELINE_LANGUAGES],
+      keepEntries: undefined,
+    }));
+    setCompactPane('config');
+  };
 
   const handleProfileSynced = useCallback(
     (profile: ProfessionalProfile, counts: ProfileSectionCounts) => {
@@ -245,6 +241,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const isProcessingAttachments = activeImportCount > 0;
   // Job Description & Context attachments, read when Generate is clicked.
   const jdAttachments = useAttachmentList();
+  const { clearedBy, isWanted, clearInputs, clearFinished, undoClear, forgetCleared } =
+    useClearableInputs([form, setForm], [workspaces, setWorkspaces], jdAttachments);
   const beginContextImport = () => setActiveImportCount((count) => count + 1);
   const endContextImport = () =>
     setActiveImportCount((count) => Math.max(0, count - 1));
@@ -623,25 +621,28 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         jobDescription: composeJobContext(form.jobDescription, jdAttachments.items),
       }),
     );
-  const isJobFinished =
+  // What is typed and attached is needed until everything it asked for is published.
+  const isFinished =
+    !isWanted &&
     !hasUnreadAttachments &&
-    isRunPublished(
-      workspaces[form.networkingHandout ? 'networking' : 'targeted'],
+    isJobFinished(
+      workspaces,
+      form.networkingHandout ? 'networking' : 'targeted',
       requestKeyOf('application'),
     );
   useKeptCopy(
     UNSAVED_DOCUMENTS_KEY,
     useMemo(
-      () => collectUnsavedDocuments(form, workspaces, isJobFinished),
-      [form, workspaces, isJobFinished],
+      () => collectUnsavedDocuments(form, workspaces, isFinished),
+      [form, workspaces, isFinished],
     ),
   );
-  const restoredFiles = useKeptAttachments('studio', jdAttachments, isJobFinished);
+  const restoredFiles = useKeptAttachments('studio', jdAttachments, isFinished);
   const studioBack = isStudioBack
     ? [
         ...(restored.count > 0 ? [countOf(restored.count, 'unpublished document')] : []),
-        ...(hasJobDetails(restored.form) ? ['the job details'] : []),
-        ...(restoredFiles > 0 ? [countOf(restoredFiles, 'attachment')] : []),
+        ...(hasJobDetails(restored.form) && !clearedBy ? ['the job details'] : []),
+        ...(restoredFiles > 0 && !clearedBy ? [countOf(restoredFiles, 'attachment')] : []),
       ]
     : [];
 
@@ -649,8 +650,21 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setWorkspaces(createInitialWorkspaces());
     setForm(withoutJobDetails);
     jdAttachments.clear();
+    forgetCleared();
     setIsStudioBack(false);
   };
+
+  /** Open a view. The Studio starts afresh once everything in it is published. */
+  const openView = (view: AppView) => {
+    const isReturning = view === 'studio' && activeView !== 'studio';
+    const isIdle = !isBusy && !isProcessingAttachments && !pendingClarification;
+    if (isReturning && isIdle && clearFinished(isFinished)) {
+      announce('Cleared after publishing');
+    }
+    setActiveView(view);
+  };
+  const { shortcutsOpen, openShortcuts, closeShortcuts, singleKeys, changeSingleKeys } =
+    useAppNavigation(activeView, openView);
 
   const discardIntake = () => {
     saveStoredRecord(UNSAVED_INTAKE_KEY, null);
@@ -681,6 +695,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     runningCategoryRef.current = activeCategoryRef.current;
     isBusyRef.current = true;
     setIsStudioBack(false);
+    if (isTypedFor(runningCategoryRef.current)) {
+      forgetCleared();
+    }
     userPinnedSlotRef.current = false;
     runningSlotRef.current = null;
     activeRetryRef.current = null;
@@ -1557,6 +1574,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       ...prev,
       saveResult: res,
       savedArtifactId: artifactId,
+      savedBlueprint: slot.blueprint,
     }));
     if (isBaselineSlot(targetSlot)) {
       // The choice was for this resume: the next one starts from its own default.
@@ -1871,7 +1889,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           showProviderSwitcher={AI_ENABLED_VIEWS.has(activeView)}
           onRefreshHealth={() => void loadHealth()}
           activeView={activeView}
-          onViewChange={setActiveView}
+          onViewChange={openView}
           onOpenShortcuts={openShortcuts}
         />
 
@@ -1902,7 +1920,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             profile={profileSummary}
             counts={profileCounts}
             studioBusy={isBusy || isProcessingAttachments}
-            onOpenStudio={() => setActiveView('studio')}
+            onOpenStudio={() => openView('studio')}
             onOpenDatabase={handleOpenDatabase}
             onOpenIntake={() => setActiveView('intake')}
           />
@@ -1917,7 +1935,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             githubDeployConfigured={Boolean(health?.github_deploy_configured)}
             provider={provider}
             geminiTier={activeGeminiTier}
-            onOpenStudio={() => setActiveView('studio')}
+            onOpenStudio={() => openView('studio')}
             onRequestBaselineRebuild={handleRequestBaselineRebuild}
             onProfileSynced={handleProfileSynced}
           />
@@ -2019,6 +2037,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             earlierResume={earlierResume}
             attachments={jdAttachments}
             onImportError={setErrorBanner}
+            clearedBy={clearedBy}
+            onClear={clearInputs}
+            onUndoClear={undoClear}
             documentsLeft={canContinue ? leftSlots.length : 0}
             onContinue={() => activeWs.run && void writeRun(activeWs.run)}
             onRunFullPipeline={() => void handleRunFullPipeline()}

@@ -31,12 +31,18 @@ import {
   readDesktopClipboard,
 } from '../../utils/localAttachments';
 import { AttachmentChips } from '../AttachmentChips';
+import { ClearInputs } from '../ClearInputs';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
 import { useKeptAttachments } from '../../hooks/useKeptAttachments';
 import { useKeptCopy } from '../../hooks/useKeptCopy';
 import { useFileDropTarget } from '../../hooks/useFileDropTarget';
 import { submitShortcutLabel, useTextHistory } from '../../hooks/useTextHistory';
-import { toAttachmentChip, useAttachmentList } from '../../hooks/useAttachmentList';
+import {
+  type Attachment,
+  toAttachmentChip,
+  useAttachmentList,
+} from '../../hooks/useAttachmentList';
+import type { ClearedBy } from '../../hooks/useClearableInputs';
 import type {
   BaselineRebuildRecommendation,
   BaselineRebuildStrategy,
@@ -115,6 +121,11 @@ export function MultimodalIntakeView({
     loadUnsavedIntake(INTAKE_SECTIONS.map(({ value }) => value)),
   );
   const [notes, setNotes] = useState(unsaved.notes);
+  // For a card that is closed once its entry is saved, while somebody goes on typing.
+  const latestNotes = useRef(notes);
+  useEffect(() => {
+    latestNotes.current = notes;
+  }, [notes]);
   // Draft one entry for each chosen section; none lets the assistant choose.
   const [targetSections, setTargetSections] = useState<IntakeTarget[]>(unsaved.targetSections);
   const attachmentList = useAttachmentList({
@@ -122,6 +133,12 @@ export function MultimodalIntakeView({
     maxDocuments: MAX_INTAKE_DOCUMENTS,
   });
   const attachments = attachmentList.items;
+  const [cleared, setCleared] = useState<{
+    by: ClearedBy;
+    notes: string;
+    targetSections: IntakeTarget[];
+    attachments: Attachment[];
+  } | null>(null);
   const restoredFiles = useKeptAttachments('intake', attachmentList);
   useEffect(() => {
     const drafts = unsaved.draftRound?.drafts.length ?? 0;
@@ -157,7 +174,6 @@ export function MultimodalIntakeView({
   const roundIdRef = useRef(0);
   // What was saved from the current round of drafts.
   const [savedChanges, setSavedChanges] = useState<SavedChange[]>([]);
-  const savedInRoundRef = useRef(false);
 
   const { committingAll, stoppedAt, commitAll, registerCard } = useCommitAll();
   // The assistant's reply to the last request.
@@ -298,7 +314,6 @@ export function MultimodalIntakeView({
       });
       attachmentList.patch(sendingIds, { phase: 'processed', detail: 'Read for the draft' });
       roundIdRef.current += 1;
-      savedInRoundRef.current = false;
       setAssistantReply(response.message ?? '');
       setEdits({});
       setDraftRound(
@@ -308,6 +323,8 @@ export function MultimodalIntakeView({
               id: roundIdRef.current,
               providerUsed: response.provider_used,
               modelUsed: response.model_used,
+              notes,
+              hasSaved: false,
               drafts: response.drafts.map((draft, index) => ({ key: index, draft })),
             },
       );
@@ -350,19 +367,45 @@ export function MultimodalIntakeView({
     });
   };
 
-  /** Close the round's card `key`; the last one to go clears the notes if anything was saved. */
+  const clearInputs = (by: ClearedBy) => {
+    const files = attachmentList.getItems();
+    if (!latestNotes.current.trim() && files.length === 0) {
+      return;
+    }
+    setCleared({ by, notes: latestNotes.current, targetSections, attachments: files });
+    setNotes('');
+    setTargetSections([]);
+    attachmentList.clear();
+    onRestored?.([]);
+  };
+
+  const undoClear = () => {
+    if (cleared) {
+      setNotes(cleared.notes);
+      setTargetSections(cleared.targetSections);
+      attachmentList.restore(cleared.attachments);
+      setCleared(null);
+    }
+  };
+
+  /**
+   * Close the round's card `key`. With the last one, notes and attachments have done their
+   * work if a draft was saved and nothing was added since the drafts were written.
+   */
   const removeDraft = (key: number, saved: boolean) => {
     const round = draftRoundRef.current;
     if (!round) {
       return;
     }
     onRestored?.([]);
-    savedInRoundRef.current ||= saved;
+    const hasSaved = round.hasSaved || saved;
     const remaining = round.drafts.filter((entry) => entry.key !== key);
-    setDraftRound(remaining.length > 0 ? { ...round, drafts: remaining } : null);
-    if (remaining.length === 0 && savedInRoundRef.current) {
-      setNotes('');
-      attachmentList.clear();
+    setDraftRound(remaining.length > 0 ? { ...round, hasSaved, drafts: remaining } : null);
+    const isAllUsed =
+      latestNotes.current === round.notes &&
+      attachmentList.getItems().every(({ phase }) => phase === 'processed');
+    if (remaining.length === 0 && hasSaved && isAllUsed) {
+      clearInputs('saving');
     }
   };
 
@@ -402,6 +445,7 @@ export function MultimodalIntakeView({
 
   const referenceLocale = resolveProfileLocale(profile?.metadata?.defaultLanguage);
   const draftCount = draftRound?.drafts.length ?? 0;
+  const hasInputs = notes.trim() !== '' || attachments.length > 0;
 
   return (
     <ReferenceLocaleContext.Provider value={referenceLocale}>
@@ -474,7 +518,7 @@ export function MultimodalIntakeView({
           <section
             className="rounded-2xl border border-border-subtle bg-surface-panel p-5 shadow-xs"
           >
-            <div className="mb-2">
+            <div className="mb-2 flex flex-wrap items-center">
               <label
                 htmlFor="intake-notes-input"
                 className="flex items-center gap-1.5 text-xs font-semibold text-text-primary"
@@ -482,6 +526,15 @@ export function MultimodalIntakeView({
                 <MessageSquarePlus className="h-4 w-4 text-accent" />
                 Career Update Notes &amp; Evidence
               </label>
+              <ClearInputs
+                hasInputs={hasInputs}
+                clearedBy={hasInputs ? null : (cleared?.by ?? null)}
+                what="notes and attachments"
+                doneNote="Cleared after saving."
+                disabled={drafting || attaching || committingAll}
+                onClear={() => clearInputs('request')}
+                onUndo={undoClear}
+              />
             </div>
             <div
               role="group"

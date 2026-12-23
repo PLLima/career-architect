@@ -24,7 +24,12 @@ function StudioDropLayer({ children }: { children: ReactNode }) {
 
 type SidebarHarnessProps = Omit<
   ComponentProps<typeof JobConfigSidebar>,
-  'attachments' | 'isProcessingAttachments' | 'earlierResume'
+  | 'attachments'
+  | 'isProcessingAttachments'
+  | 'earlierResume'
+  | 'clearedBy'
+  | 'onClear'
+  | 'onUndoClear'
 > &
   Partial<Pick<ComponentProps<typeof JobConfigSidebar>, 'isProcessingAttachments' | 'earlierResume'>>;
 
@@ -41,6 +46,9 @@ function SidebarHarness({
       isProcessingAttachments={isProcessingAttachments}
       earlierResume={earlierResume}
       attachments={attachments}
+      clearedBy={null}
+      onClear={vi.fn()}
+      onUndoClear={vi.fn()}
     />
   );
 }

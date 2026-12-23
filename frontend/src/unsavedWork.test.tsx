@@ -45,6 +45,7 @@ describe('documents nobody has published yet', () => {
     });
     doc.compileResult = { artifact_id: 'a1', sanitized_latex: LATEX } as CompileResponse;
     doc.savedArtifactId = 'a1';
+    doc.savedBlueprint = '';
     expect(collectUnsavedDocuments(INITIAL_FORM, workspaces)).toBeNull();
     doc.latexCode += ' edited';
     expect(collectUnsavedDocuments(INITIAL_FORM, workspaces)).not.toBeNull();
@@ -225,7 +226,14 @@ describe('an unfinished Career Intake', () => {
     expect(loadUnsavedIntake(['projects'])).toEqual({
       notes: '',
       targetSections: ['projects'],
-      draftRound: { id: 0, providerUsed: '', modelUsed: '', drafts: [{ key: 0, draft }] },
+      draftRound: {
+        id: 0,
+        providerUsed: '',
+        modelUsed: '',
+        notes: '',
+        hasSaved: false,
+        drafts: [{ key: 0, draft }],
+      },
     });
     window.localStorage.setItem(UNSAVED_INTAKE_KEY, '{"draftRound":{"drafts":3}}');
     expect(loadUnsavedIntake(['projects']).draftRound).toBeNull();

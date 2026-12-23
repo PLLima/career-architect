@@ -52,6 +52,18 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - *Known so far:* the app copies the blank lines: pasted into a text editor, the same About keeps them (checked by the owner on December 23, 2026). They are most likely removed by LinkedIn's editor when it takes plain text, the only form this button copies (`useCopyFeedback` without `html`); posts are copied with formatted text too.
   - *To check first:* try a formatted copy with one paragraph per line and an empty paragraph between sections, in the About, position, project and education fields. If LinkedIn removes blank lines whatever the copy holds, say so next to the button or separate the sections in another way.
 
+### ⏳ Resume Entries — To Improve (Noted December 23, 2026, Not Implemented)
+- **Regenerating a resume should be able to keep the same entries.**
+  - *Seen by the owner:* the Generalist Online Resume was regenerated twice only to pick up a corrected sentence, and each run also changed an entry. A research position took the place of a tutoring job, then a hackathon took the place of a medal. The model chooses the entries again in every run.
+  - *Expected:* when a resume of the same kind exists, the user can keep its entries, so that only the texts corrected in the Career Database change. This also saves the model call that chooses them.
+  - *To settle in the design first:* where the choice is offered (**Recreate Generalist Resume** in the saved changes notice, the Baseline CVs form, or both) and which one is the default; which earlier resume it follows, named with its date; what happens when one of its entries was deleted or a new one was added, said to the user before the run; whether the summary is kept too, which could make the run free, or written again; whether targeted resumes, and the letter that goes with them, get the same option.
+  - *Where to start:* the languages of one run already share one choice (`SharedSelection`, `LeadBlueprint`, `compose_blueprint`), so a run could start from a stored one. The stored choice must hold the entries' `_id`: a `ref` such as `exp-2` is only a position in the list and moves when an entry is added. The skills must still come from the entries shown (`proven_skill_ids`), and a longer text must still go through the one-page fit.
+- **Achievements with a result should come before plain participation.**
+  - *Seen by the owner:* with one place left in the section, a run showed a hackathon whose role is only "Participant" and left out a bronze medal.
+  - *Expected:* prizes, medals, rankings and competitive selections are chosen first. An entry that only says that the person took part fills a place that would stay empty.
+  - *To settle in the design first:* how the app tells the two apart in every language. A list of words is fragile ("Selected Participant (100+ Builders)" is a selection, not plain participation), so a field on the achievement may be safer. Also decide how much an old result weighs against a recent participation that matches the role.
+  - *Where to start:* the achievement budgets in `strategy_rules.py` and `local_prompts.py` (with `agent-system-prompts.md` kept in step), and a check without the model after the choice, next to `without_told_achievements`.
+
 ### ✅ Manual Follow-Up — First Publish Under the Fixed Names (`3e94d80`, Done December 22, 2026)
 - **Published by the owner:** the Generalist Online Resume and the Master CV in `en`, `fr` and `pt-br`. Each of the six fixed addresses opens the new PDF, Saved Documents holds one record per language for each, and no dated record is left.
 - **Website:** its published data uses the new links, and its agent pointed the fallback links at the fixed addresses.

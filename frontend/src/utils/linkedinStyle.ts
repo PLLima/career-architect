@@ -5,7 +5,7 @@ import {
   type ProfileLocale,
   type SkillItem,
 } from '../api/profileTypes';
-import { isSoftSkillCategory } from './careerRichText';
+import { escapeHtml, isSoftSkillCategory } from './careerRichText';
 import { currentRole } from './currentStudies';
 import { compactLinkLabel } from './displayLinks';
 import {
@@ -100,6 +100,20 @@ const TEXTS: Record<ProfileLocale, LinkedInTexts> = {
 /** Career rich text as LinkedIn shows it: no markers, and "6--7" as "6–7". */
 export function plainText(text: string): string {
   return richToPlain(text).replace(/(\d)--(?=\d)/g, '$1–').trim();
+}
+
+/**
+ * A plain text of several lines as formatted text, one paragraph per line: pasted as plain
+ * text, LinkedIn's editor drops the empty lines between sections. Undefined for a single
+ * line, which needs no formatting.
+ */
+export function paragraphsHtml(text: string): string | undefined {
+  return text.includes('\n')
+    ? text
+        .split('\n')
+        .map((line) => `<p>${line.trim() ? escapeHtml(line) : '<br>'}</p>`)
+        .join('')
+    : undefined;
 }
 
 /** One "– " line per bullet, in plain text. */

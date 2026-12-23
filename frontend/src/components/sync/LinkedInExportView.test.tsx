@@ -97,6 +97,48 @@ describe('LinkedInExportView', () => {
     expect(within(experience).queryByRole('button', { name: 'Copy Dates' })).not.toBeInTheDocument();
   });
 
+  it('copies texts of several lines with a paragraph per line, so blank lines are kept', async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { write, writeText },
+    });
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        constructor(readonly parts: Record<string, Blob>) {}
+      },
+    );
+    try {
+      render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
+      const intro = within(block(INTRO));
+      fireEvent.click(intro.getByRole('button', { name: 'Copy About' }));
+      await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+      const { parts } = write.mock.calls[0][0][0] as { parts: Record<string, Blob> };
+      const read = (blob: Blob) =>
+        new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsText(blob);
+        });
+      const html = await read(parts['text/html']);
+      const plain = await read(parts['text/plain']);
+      expect(html).toContain('<p>First paragraph with impact.</p><p><br></p><p>Second one.</p>');
+      expect(plain).toContain('First paragraph with impact.\n\nSecond one.');
+
+      // A single line and the list of skills stay plain.
+      fireEvent.click(intro.getByRole('button', { name: 'Copy Headline' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(HEADLINE));
+      fireEvent.click(
+        within(block('Skills: 2 skills')).getByRole('button', { name: 'Copy all Skills' }),
+      );
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('Python\nLeadership'));
+      expect(write).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows what changed since the last copy', async () => {
     window.localStorage.setItem(
       STORAGE_KEY,

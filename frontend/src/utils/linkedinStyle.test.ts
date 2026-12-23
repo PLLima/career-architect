@@ -14,6 +14,7 @@ import {
   buildHeadline,
   educationDescription,
   entryDescription,
+  paragraphsHtml,
   plainText,
   storedAbout,
   type AboutContent,
@@ -96,6 +97,15 @@ describe('LinkedIn headline', () => {
       'Engineer @ Acme | Métiers',
       'Engineer @ Acme | Teares',
     ]);
+  });
+});
+
+describe('Formatted copy', () => {
+  it('has a paragraph per line, with empty ones between sections', () => {
+    expect(paragraphsHtml('Intro\n\n– R&D <3\n– Two')).toBe(
+      '<p>Intro</p><p><br></p><p>– R&amp;D &lt;3</p><p>– Two</p>',
+    );
+    expect(paragraphsHtml('One line')).toBeUndefined();
   });
 });
 

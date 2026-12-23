@@ -15,6 +15,7 @@ import {
   rememberCopied,
   snapshotKey,
 } from '../../utils/linkedinSnapshot';
+import { paragraphsHtml } from '../../utils/linkedinStyle';
 import type { ModelChoice } from '../../utils/modelChoice';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
@@ -86,7 +87,9 @@ export function LinkedInExportView({
 
   const copyField = async (entry: LinkedInEntry, field: LinkedInField) => {
     const key = snapshotKey(locale, entry.id, field.key);
-    if (await clipboard.copy(key, field.text)) {
+    // Skills go in one by one: their list stays plain text.
+    const html = field.pills ? undefined : paragraphsHtml(field.text);
+    if (await clipboard.copy(key, field.text, html)) {
       setSnapshot((prev) => rememberCopied(prev, key, field.text));
     }
   };

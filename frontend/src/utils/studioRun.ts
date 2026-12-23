@@ -64,7 +64,7 @@ export function finishedWork(workspace: CategoryWorkspace): FinishedWork | undef
   const research = researchOf(workspace);
   const fallback: LanguageCode = research?.resolved_language ?? 'en';
   const documents = (workspace.run?.slots ?? [])
-    .filter((slot) => workspace.docs[slot].blueprint.trim())
+    .filter((slot) => hasText(workspace.docs[slot]))
     .map((slot) => {
       const doc = workspace.docs[slot];
       return {

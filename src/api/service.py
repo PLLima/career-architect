@@ -753,7 +753,7 @@ class DocumentStudioService:
         active_strategy = ctx.resolution.strategy
         active_language = ctx.resolution.resolved_language
         shared = progress.shared_selection
-        if finished is not None and doc_type == "resume":
+        if finished is not None and finished.blueprint.strip() and doc_type == "resume":
             go_on_from(build_blueprint_job(ctx, models, doc_type, ""), finished, shared)
             progress.resume_blueprint = finished.blueprint
         if finished is not None and finished.is_written:

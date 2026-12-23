@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from src.api.continued_run import documents_of_run
 from src.api.run_progress import RunSteps
-from src.api.schemas import GenerateRequest
+from src.api.schemas import FinishedDocument, GenerateRequest
 from src.utils.kept_entries import KEEPING_STRATEGY
 from tests.test_kept_entries import LANGUAGES, Studio, _profile
 
@@ -145,6 +145,19 @@ class ContinuedResumesTest(unittest.TestCase):
         self.studio.reasoner.translate_blueprint.assert_not_called()
         self.studio.coder.generate_latex.assert_not_called()
         self.assertEqual(sorted(events), ["done", "status", "strategy"])
+
+    def test_a_text_without_its_plan_is_not_written_again(self) -> None:
+        """The plan was emptied by hand, so the next language chooses the entries."""
+        events = self._go_on(
+            self._finished("en", is_written=True, blueprint=""), languages=["en", "fr"]
+        )
+        self.assertEqual([event["language"] for event in events["latex"]], ["fr"])
+        self.studio.reasoner.analyze_and_filter.assert_called_once()
+
+    def test_a_plan_that_is_missing_is_refused(self) -> None:
+        """Nothing would be left to write the document from."""
+        with self.assertRaisesRegex(ValueError, "needs its blueprint"):
+            FinishedDocument(language="en", blueprint=" ")
 
     def test_a_finished_master_cv_is_not_laid_out_again(self) -> None:
         """The other language is, straight from the Career Database."""

@@ -30,6 +30,9 @@ describe('a run that can go on', () => {
     expect(documentsLeft(targeted)).toEqual(['resume']);
     // An application whose research is missing was written in the usual language.
     expect(finishedWork(targeted)?.documents[0]).toMatchObject({ language: 'en' });
+    // A finished text stays finished when its plan was emptied by hand.
+    targeted.docs.resume = { ...targeted.docs.resume, blueprint: '', latexCode: 'TEX' };
+    expect(finishedWork(targeted)?.documents[0]).toMatchObject({ blueprint: '', is_written: true });
     targeted.run = { ...RUN, isComplete: true };
     expect(documentsLeft(targeted)).toEqual([]);
   });

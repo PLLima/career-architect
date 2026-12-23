@@ -119,12 +119,18 @@ class FinishedDocument(BaseModel):
 
     document_type: DocumentType = "resume"
     language: ResolvedLanguageCode
-    blueprint: str = Field(..., min_length=1)
+    blueprint: str = ""
     entry_ids: list[Annotated[str, Field(max_length=64)]] = Field(
         default_factory=list, max_length=100
     )
     # Its whole text is written, and not only its blueprint.
     is_written: bool = False
+
+    @model_validator(mode="after")
+    def _has_something_finished(self) -> Self:
+        if not self.is_written and not self.blueprint.strip():
+            raise ValueError("A document that is not written yet needs its blueprint.")
+        return self
 
 
 class FinishedWork(BaseModel):

@@ -981,6 +981,15 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
+  /** Show that these documents wait for their turn. */
+  const queueSlots = (slots: readonly WorkspaceSlotKey[]) =>
+    setDocs((prev) => ({
+      ...prev,
+      ...Object.fromEntries(
+        slots.map((slot) => [slot, { ...prev[slot], status: 'queued' as const }]),
+      ),
+    }));
+
   /** The documents as they are now, also for a retry of something that failed earlier. */
   const latestDocs = () => workspacesRef.current[activeCategoryRef.current].docs;
 
@@ -1013,18 +1022,13 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       ...prev,
       run,
       activeBatchSlots: run.slots,
-      activeSlot: left[0] ?? run.slots[0],
+      activeSlot: left[0],
       strategyResolution: isNew ? null : prev.strategyResolution,
-      docs: {
-        ...prev.docs,
-        ...Object.fromEntries(
-          left.map((slot) => [
-            slot,
-            { ...(isNew ? createEmptyDocSlot() : prev.docs[slot]), status: 'queued' as const },
-          ]),
-        ),
-      },
+      docs: isNew
+        ? { ...prev.docs, ...Object.fromEntries(left.map((slot) => [slot, createEmptyDocSlot()])) }
+        : prev.docs,
     }));
+    queueSlots(left);
     setCompactPane('workspace');
     const verb = isNew ? 'Starting' : 'Continuing';
     setStatusMessage(
@@ -1254,13 +1258,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setActiveBatchSlots(validSlots);
     activeBatchRef.current = validSlots;
     setActiveSlot(validSlots[0]);
-    setDocs((prev) => {
-      const next = { ...prev };
-      for (const slot of validSlots) {
-        next[slot] = { ...next[slot], status: 'queued' };
-      }
-      return next;
-    });
+    queueSlots(validSlots);
 
     try {
       let allCompiledOk = true;
@@ -1353,12 +1351,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     const controller = startOperation();
     setActiveBatchSlots(targetSlots);
     activeBatchRef.current = targetSlots;
-    setDocs((prev) => ({
-      ...prev,
-      ...Object.fromEntries(
-        targetSlots.map((slot) => [slot, { ...prev[slot], status: 'queued' as const }]),
-      ),
-    }));
+    queueSlots(targetSlots);
     try {
       const isEveryPdfMade = await compileSlots(targetSlots, docs, controller.signal);
       if (!userPinnedSlotRef.current) {
@@ -1517,13 +1510,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       setActiveBatchSlots(repairableSlots);
       activeBatchRef.current = repairableSlots;
     }
-    setDocs((prev) => {
-      const next = { ...prev };
-      for (const slot of repairableSlots) {
-        next[slot] = { ...next[slot], status: 'queued' };
-      }
-      return next;
-    });
+    queueSlots(repairableSlots);
 
     try {
       let remainingIssues = 0;
@@ -1779,6 +1766,16 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     !hasUnreadAttachments &&
     activeWs.run?.key === requestKeyOf(form.workflowMode);
 
+  const recompileHint =
+    restored.count === 1
+      ? 'Recompile the document to preview or publish its PDF.'
+      : restored.count > 1
+        ? 'Recompile the documents to preview or publish their PDFs.'
+        : undefined;
+  const studioHint = canContinue
+    ? 'Select Continue in Document Studio to finish what was being written.'
+    : recompileHint;
+
   const isSlotCompleted = (slotKey: WorkspaceSlotKey): boolean => {
     const slot = docs[slotKey];
     return slot.status === 'ready' || slot.status === 'error';
@@ -1921,11 +1918,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           <RestoredWorkNotice
             parts={studioBack}
             place="Document Studio"
-            hint={
-              restored.count > 0
-                ? `Recompile the ${restored.count === 1 ? 'document to preview or publish its PDF' : 'documents to preview or publish their PDFs'}.`
-                : undefined
-            }
+            hint={studioHint}
             staying="What you have published stays in Saved Documents."
             onOpen={activeView === 'home' ? handleOpenRestored : undefined}
             onDiscard={discardStudio}

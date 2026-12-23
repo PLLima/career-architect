@@ -110,7 +110,7 @@ export function findLayoutProblems() {
     }
     const onTop = document.elementFromPoint(x, y);
     const cover = onTop?.closest(controls);
-    const dialog = onTop?.closest('[role=dialog],[role=listbox]');
+    const dialog = onTop?.closest('[role=dialog],[role=alertdialog],[role=listbox]');
     if (
       cover &&
       !element.contains(onTop) &&

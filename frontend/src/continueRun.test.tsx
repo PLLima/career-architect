@@ -167,7 +167,9 @@ describe('a run that ended early', () => {
     const later = createMockApi();
     const run = serve(later, [text('fr'), pdf('fr'), ...whole('pt-br'), DONE]);
     const compile = vi.spyOn(later, 'compileLatex').mockResolvedValue(compiled('en'));
-    render(<App api={later} initialView="studio" />);
+    render(<App api={later} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Document Studio' }));
+    expect(await screen.findByText(/Select Continue in Document Studio/)).toBeInTheDocument();
     await press('Continue (3 left)');
     await screen.findByRole('tab', { name: 'PT-BR, ready, 1 page' });
     expect(compile).toHaveBeenCalledTimes(1);

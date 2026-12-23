@@ -698,6 +698,14 @@ class TestCoverLetterFocus(unittest.TestCase):
         ):
             self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
 
+    def test_the_rules_never_tie_separate_facts_together(self) -> None:
+        """A letter made the size of a scene the purpose of a search for paths."""
+        for phrase in (
+            "never make one fact the purpose, cause or means of another unless the JSON does",
+            "NEVER what the employer's systems are `built with`, unless the posting says so",
+        ):
+            self.assertIn(phrase, COVER_LETTER_FOCUS_RULES)
+
     def test_a_partial_list_says_that_it_is_partial(self) -> None:
         """A resume listed 5 of "12+ models" as if they were all of them."""
         self.assertIn("Keep `including` before a list", POSTING_IS_NOT_PROOF)

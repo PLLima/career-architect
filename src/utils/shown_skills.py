@@ -38,16 +38,16 @@ def _names(text: str, alias: str) -> bool:
     return bool(re.search(rf"(?<![\w+#.]){words}(?![\w+#])", nfkd_key(text)))
 
 
-def _prose(value: Any) -> str:
+def prose_of(value: Any) -> str:
     """Every text of an entry, without its links, dates and ids."""
     if isinstance(value, Mapping):
         return "\n".join(
-            _prose(item)
+            prose_of(item)
             for key, item in value.items()
             if key not in _NOT_PROSE and not str(key).endswith("Url")
         )
     if isinstance(value, list):
-        return "\n".join(map(_prose, value))
+        return "\n".join(map(prose_of, value))
     return value if isinstance(value, str) else ""
 
 
@@ -74,7 +74,7 @@ def proven_skill_ids(
     """
     entries = list(shown_entries)
     linked = set().union(*map(_linked_ids, entries))
-    prose = "\n".join([*map(_prose, entries), summary])
+    prose = "\n".join([*map(prose_of, entries), summary])
     proven: set[str] = set()
     asked: set[str] = set()
     for skill in skills if isinstance(skills, list) else []:
@@ -83,7 +83,7 @@ def proven_skill_ids(
         if is_soft_skill_category(skill.get("category")):
             continue
         skill_id = str(skill["_id"])
-        names = _prose(skill.get("name")).splitlines()
+        names = prose_of(skill.get("name")).splitlines()
         aliases = [alias for name in names for alias in _aliases(name)]
         if skill_id in linked or any(_names(prose, alias) for alias in aliases):
             proven.add(skill_id)

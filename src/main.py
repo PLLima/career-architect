@@ -285,7 +285,9 @@ def _generate_cli_outputs(
         )
         latex_output = assemble_local_latex_document(scaffold, latex_output)
     if target.document_type == "cover_letter":
-        latex_output = finish_letter(latex_output, coder, pii_shield, target.language)
+        latex_output = finish_letter(
+            latex_output, coder, pii_shield, target.language, sanitized_data
+        )
     return blueprint, latex_output
 
 

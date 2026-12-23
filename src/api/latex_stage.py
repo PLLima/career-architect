@@ -125,7 +125,9 @@ def stream_stage2_latex(
     if target.document_type == "cover_letter":
         if spec.provider == "gemini":
             yield steps.begin(proofreading(document), document)
-        restored = finish_letter(restored, spec.coder, spec.shield, target.language)
+        restored = finish_letter(
+            restored, spec.coder, spec.shield, target.language, spec.sanitized_data
+        )
     cleaned = spec.clean_fn(restored)
     if result_holder is not None:
         result_holder.append(cleaned)

@@ -86,9 +86,52 @@ class TestLetterEditing(unittest.TestCase):
         self.assertEqual(
             letter, _LETTER.replace(_RESULTS, _GOOD_RESULTS).replace(_START, _GOOD_START)
         )
-        sent, language = coder.edit_letter.call_args.args
+        sent, language, records = coder.edit_letter.call_args.args
         self.assertEqual(sent, f"[1] {_RESULTS}\n\n[2] {_START}")
-        self.assertEqual(language, "en")
+        self.assertEqual((language, records), ("en", ""))
+
+    def test_the_editor_can_separate_facts_that_the_records_keep_apart(self) -> None:
+        """A letter of December 23, 2026 made one fact of a game the purpose of another."""
+        candidate = {
+            "contact": {"email": "ada@example.com"},
+            "projects": [
+                {
+                    "_id": "6a99",
+                    "name": {"en": "Maze Game"},
+                    "briefDescription": {"en": "Built a game."},
+                    "detailedDescription": {
+                        "en": ["Rendered **10,000 polygons**.", "Wrote a search for paths."]
+                    },
+                },
+                {"name": {"en": "Untold"}},
+            ],
+            "experiences": [
+                {
+                    "company": {"en": "Acme"},
+                    "title": {"en": "Tutor"},
+                    "briefDescription": {"en": "Answered ada@example.com."},
+                }
+            ],
+            "volunteering": None,
+        }
+        tied = (
+            "In a 2-person team, I co-developed the Maze Game, and we wrote a search for paths "
+            "to render 10,000 polygons."
+        )
+        apart = (
+            "In a 2-person team, I co-developed the Maze Game. We wrote a search for paths, and "
+            "the game renders 10,000 polygons."
+        )
+        coder = _coder(f"[1] {apart}")
+        shield = PIIShield.from_professional_data(candidate)
+        self.assertEqual(finish_letter(tied, coder, shield, "en", candidate), apart)
+        records = coder.edit_letter.call_args.args[2]
+        self.assertIn(
+            "- Maze Game: Rendered 10,000 polygons. Wrote a search for paths.\n- Acme, Tutor: ",
+            records,
+        )
+        for hidden in ("ada@example.com", "Untold", "6a99", "**"):
+            self.assertNotIn(hidden, records)
 
     def test_an_edit_that_changes_a_fact_is_refused(self) -> None:
         """The other paragraph still gets its edit."""
@@ -230,7 +273,7 @@ class TestLetterEditing(unittest.TestCase):
         shield = PIIShield.from_professional_data({"contact": {"email": "ada@example.com"}})
         text = "Please write to me at ada@example.com at any time, and I will gladly answer you."
         coder = MagicMock(provider="gemini")
-        coder.edit_letter.side_effect = lambda sent, _: sent.replace("Please write", "Write")
+        coder.edit_letter.side_effect = lambda sent, *_: sent.replace("Please write", "Write")
         letter = finish_letter(text, coder, shield, "en")
         self.assertNotIn("ada@example.com", coder.edit_letter.call_args.args[0])
         self.assertEqual(letter, text.replace("Please write", "Write"))
@@ -249,12 +292,17 @@ class TestLetterEditing(unittest.TestCase):
                         shield=PIIShield(),
                         clean_fn=str,
                         target=RepairTarget(document_type, "en", "targeted_resume", None),
-                        sanitized_data={"name": "Ada Lovelace"},
+                        sanitized_data={
+                            "name": "Ada Lovelace",
+                            "projects": [{"name": "Engine", "briefDescription": "Built it."}],
+                        },
                     ),
                     "BLUEPRINT",
                 )
                 self.assertEqual(coder.edit_letter.call_count, calls)
                 self.assertIs(_GOOD_RESULTS in latex, bool(calls))
+                if calls:
+                    self.assertEqual(coder.edit_letter.call_args.args[2], "- Engine: Built it.")
 
     def test_the_editor_reads_the_rules_and_the_letter_only(self) -> None:
         """The same prose rules as the writing steps, with a little thinking."""
@@ -262,6 +310,12 @@ class TestLetterEditing(unittest.TestCase):
         self.assertIn(LETTER_PROSE_RULES, prompt)
         self.assertIn("French", prompt)
         self.assertTrue(prompt.rstrip().endswith("[1] Bonjour."))
+        self.assertNotIn("Records", prompt)
+        with_records = get_letter_editor_prompt("[1] Bonjour.", "fr", "- Engine: Built it.")
+        self.assertIn("FACTS AS RECORDED", with_records)
+        self.assertTrue(
+            with_records.endswith("- Engine: Built it.\n\nLetter:\n[1] Bonjour.\n")
+        )
         with patch("src.agents.coder.AgentFactory.create_agent") as create:
             create.return_value.generate.return_value = "[1] Bonjour !"
             answer = CoderAgent(provider="gemini").edit_letter("[1] Bonjour.", "fr")

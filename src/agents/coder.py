@@ -177,13 +177,14 @@ class CoderAgent:
         print(f"\n✅ {self.model_name} LaTeX repair completed.")
         return repaired_latex
 
-    def edit_letter(self, paragraphs: str, target_language: str = "en") -> str:
+    def edit_letter(self, paragraphs: str, target_language: str = "en", records: str = "") -> str:
         """
-        Corrects the wording of a finished letter's numbered paragraphs.
+        Corrects the wording of a finished letter's numbered paragraphs, and the facts that
+        it ties together and the `records` keep apart.
         """
         print(f"✏️ STARTING LETTER EDIT: {self.model_name}")
         return self.llm.generate(
-            prompt=get_letter_editor_prompt(paragraphs, target_language),
+            prompt=get_letter_editor_prompt(paragraphs, target_language, records),
             model_name=self.model_name,
             thinking_level="medium",
         )

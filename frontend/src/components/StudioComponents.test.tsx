@@ -544,8 +544,7 @@ describe('Studio UI Components', () => {
     const onChange = vi.fn();
     const onImportError = vi.fn();
     const onRun = vi.fn();
-    const onCancel = vi.fn();
-    const props = { isBusy: false, onChange, onImportError, onRunFullPipeline: onRun, onCancel };
+    const props = { isBusy: false, onChange, onImportError, onRunFullPipeline: onRun };
 
     const { rerender } = render(<SidebarHarness form={makeForm()} {...props} />, {
       wrapper: StudioDropLayer,
@@ -720,7 +719,7 @@ describe('Studio UI Components', () => {
     expect(screen.getByTestId('file-drop-overlay')).toHaveTextContent(/Switch to Job Application/);
     fireEvent.drop(aside, { dataTransfer: { files: [], getData: () => '' } });
 
-    // Busy state renders Stop Active Run
+    // While something runs, nothing can be generated; the workspace has the Stop button.
     rerender(
       <SidebarHarness
         form={makeForm({ includeResume: false, includeCoverLetter: true })}
@@ -731,12 +730,12 @@ describe('Studio UI Components', () => {
     fireEvent.dragEnter(aside, { dataTransfer: { types: ['Files'] } });
     expect(screen.getByTestId('file-drop-overlay')).toHaveTextContent(/Wait for the current generation/);
     fireEvent.drop(aside, { dataTransfer: { files: [], getData: () => '' } });
-    fireEvent.click(screen.getByRole('button', { name: /Stop Active Run/i }));
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Working…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /stop/i })).toBeNull();
   });
 
   it('waits for the last resume before JobConfigSidebar makes a new one', () => {
-    const props = { isBusy: false, onChange: vi.fn(), onRunFullPipeline: vi.fn(), onCancel: vi.fn() };
+    const props = { isBusy: false, onChange: vi.fn(), onRunFullPipeline: vi.fn() };
     const loading = { status: 'loading', resume: null } as const;
     const { rerender } = render(
       <SidebarHarness {...props} form={makeForm({ workflowMode: 'baseline' })} earlierResume={loading} />,
@@ -760,7 +759,6 @@ describe('Studio UI Components', () => {
       isBusy: false,
       onChange: vi.fn(),
       onRunFullPipeline: onRun,
-      onCancel: vi.fn(),
     };
     const { rerender } = render(
       <SidebarHarness form={makeForm({ jobDescription: '' })} {...props} />,

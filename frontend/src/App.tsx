@@ -676,7 +676,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       }
       return next;
     });
-    setStatusMessage('Operation aborted.');
+    setStatusMessage('Stopped.');
     finishOperation(true);
     setActiveImportCount(0);
   };
@@ -1859,7 +1859,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             attachments={jdAttachments}
             onImportError={setErrorBanner}
             onRunFullPipeline={() => void handleRunFullPipeline()}
-            onCancel={handleCancel}
           />
 
           <section

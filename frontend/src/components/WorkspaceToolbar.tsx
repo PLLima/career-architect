@@ -243,7 +243,7 @@ export function WorkspaceToolbar({
           className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-red-500/20"
         >
           <Square aria-hidden="true" className="h-3 w-3 fill-current" />
-          Abort
+          Stop
         </button>
       </div>
     );

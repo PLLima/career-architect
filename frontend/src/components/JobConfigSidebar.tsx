@@ -2,9 +2,9 @@ import {
   Briefcase,
   Check,
   FileStack,
+  Loader2,
   Paperclip,
   Sparkles,
-  Square,
   Users,
 } from 'lucide-react';
 import { useRef } from 'react';
@@ -52,7 +52,6 @@ interface JobConfigSidebarProps {
   /** Report files that cannot be attached (unsupported, unreadable). */
   onImportError?: (message: string) => void;
   onRunFullPipeline: () => void;
-  onCancel: () => void;
 }
 
 const BASELINE_STRATEGIES: {
@@ -114,7 +113,6 @@ export function JobConfigSidebar({
   attachments,
   onImportError,
   onRunFullPipeline,
-  onCancel,
 }: JobConfigSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const attaching = attachments.items.some((item) => item.phase === 'attaching');
@@ -133,6 +131,7 @@ export function JobConfigSidebar({
     !isBaseline && missingFields.length > 0 && screenshotsMayFillFields(attachments.items);
   const offersEntries = canKeepEntries(form);
   const canGenerate =
+    !isBusy &&
     (missingFields.length === 0 || fieldsFromScreenshots) &&
     !attaching &&
     !isProcessingAttachments &&
@@ -142,11 +141,12 @@ export function JobConfigSidebar({
     value: form.jobDescription,
     onChange: (jobDescription) => onChange({ jobDescription }),
     onSubmit: () => {
-      if (canGenerate && !isBusy) {
+      if (canGenerate) {
         onRunFullPipeline();
       }
     },
   });
+  const generateLabel = getGenerateButtonLabel(form);
   const resumeLocked = form.includeResume && !form.includeCoverLetter;
   const coverLetterLocked = form.includeCoverLetter && !form.includeResume;
 
@@ -647,49 +647,39 @@ export function JobConfigSidebar({
       </div>
 
       <div className="space-y-2 border-t border-border-subtle bg-surface-panel p-4">
-        {isBusy ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex w-full cursor-pointer select-none items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-500/15 px-4 py-2.5 text-xs font-semibold text-danger transition-colors hover:bg-red-500/25"
+        {!isBusy && missingFields.length > 0 && (
+          <p
+            data-testid="missing-fields-hint"
+            className="cursor-text select-text text-[11px] leading-snug text-text-muted"
           >
-            <Square className="h-3.5 w-3.5 fill-current" />
-            Stop Active Run
-          </button>
-        ) : (
-          <>
-            {missingFields.length > 0 && (
-              <p
-                data-testid="missing-fields-hint"
-                className="cursor-text select-text text-[11px] leading-snug text-text-muted"
-              >
-                {fieldsFromScreenshots
-                  ? `${missingFields.join(', ')} will be read from the attached screenshots when you generate, if they show it.`
-                  : `Fill in the required fields: ${missingFields.join(', ')}.`}
-              </p>
-            )}
-            {(attaching || isProcessingAttachments) && (
-              <p
-                data-testid="imports-pending-hint"
-                className="cursor-text select-text text-[11px] leading-snug text-text-muted"
-              >
-                {attaching
-                  ? 'Waiting for attachments to finish attaching…'
-                  : 'Reading attachments…'}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={!canGenerate}
-              onClick={onRunFullPipeline}
-              title={`${getGenerateButtonLabel(form)} (${submitShortcutLabel()})`}
-              className="flex w-full cursor-pointer select-none items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {getGenerateButtonLabel(form)}
-            </button>
-          </>
+            {fieldsFromScreenshots
+              ? `${missingFields.join(', ')} will be read from the attached screenshots when you generate, if they show it.`
+              : `Fill in the required fields: ${missingFields.join(', ')}.`}
+          </p>
         )}
+        {!isBusy && (attaching || isProcessingAttachments) && (
+          <p
+            data-testid="imports-pending-hint"
+            className="cursor-text select-text text-[11px] leading-snug text-text-muted"
+          >
+            {attaching ? 'Waiting for attachments to finish attaching…' : 'Reading attachments…'}
+          </p>
+        )}
+        {/* What is under way is stopped where its progress is shown. */}
+        <button
+          type="button"
+          disabled={!canGenerate}
+          onClick={onRunFullPipeline}
+          title={isBusy ? undefined : `${generateLabel} (${submitShortcutLabel()})`}
+          className="flex w-full cursor-pointer select-none items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+        >
+          {isBusy ? (
+            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+          )}
+          {isBusy ? 'Working…' : generateLabel}
+        </button>
       </div>
     </section>
   );

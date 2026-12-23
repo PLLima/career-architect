@@ -849,8 +849,9 @@ describe('App Studio Workspace', () => {
       screen.queryByRole('button', { name: /2\. LaTeX & PDF/i }),
     ).not.toBeInTheDocument();
 
-    // Abort unlocks the UI without exposing incomplete FR/PT-BR tabs
-    await user.click(screen.getByRole('button', { name: /^Abort$/i }));
+    // One button stops the run; it unlocks the UI without exposing incomplete FR/PT-BR tabs
+    expect(screen.getByRole('button', { name: 'Working…' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /stop|abort|cancel/i }));
     resolveStream();
     await waitFor(() => {
       expect(screen.queryByTestId('workspace-processing-bar')).not.toBeInTheDocument();

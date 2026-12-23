@@ -1,5 +1,5 @@
 import { FileText, Loader2, SlidersHorizontal } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countOf } from './utils/countOf';
 import { listOf } from './utils/listOf';
 import type { AppView } from './appViews';
@@ -32,6 +32,7 @@ import { MultimodalIntakeView } from './components/intake/MultimodalIntakeView';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
 import { MainMenuHome } from './components/MainMenuHome';
 import type { DocumentTab } from './components/DocumentSwitcher';
+import { RestoredDocumentsNotice } from './components/RestoredDocumentsNotice';
 import { StrategyBanner } from './components/StrategyBanner';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { StudioHeader } from './components/StudioHeader';
@@ -41,6 +42,7 @@ import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
 import { useAppNavigation } from './hooks/useAppNavigation';
+import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useExternalLinks } from './hooks/useExternalLinks';
 import { useSystemTheme } from './hooks/useSystemTheme';
@@ -63,7 +65,6 @@ import {
 } from './utils/localExport';
 import {
   type ExecutionOverride,
-  INITIAL_FORM,
   type RetryExecutor,
   buildGenerateRequest as buildStudioGenerateRequest,
   resolveTargetSlotsForForm,
@@ -89,6 +90,11 @@ import {
   isBaselineSlot,
   workspaceHasOutput,
 } from './utils/workspaceState';
+import {
+  UNSAVED_DOCUMENTS_KEY,
+  collectUnsavedDocuments,
+  restoreStudio,
+} from './utils/unsavedDocuments';
 import { announcementRegion } from './utils/announce';
 import { errorMessage } from './utils/errorMessage';
 import { handleTabListKeys } from './utils/tabListKeys';
@@ -130,6 +136,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     },
     [handleOpenDatabase],
   );
+
+  const handleOpenRestored = useCallback(() => {
+    setActiveView('studio');
+    setCompactPane('workspace');
+  }, []);
 
   const handleRequestBaselineRebuild = useCallback(
     (strategy: BaselineRebuildStrategy) => {
@@ -186,11 +197,17 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     };
   }, [api, backendAnswered]);
 
-  const [form, setForm] = useState<StudioFormState>(INITIAL_FORM);
+  const [restored] = useState(restoreStudio);
+  const [restoredCount, setRestoredCount] = useState(restored.count);
+  const [form, setForm] = useState<StudioFormState>(restored.form);
   const activeCategory = getWorkspaceCategory(form);
   const [workspaces, setWorkspaces] = useState<
     Record<WorkspaceCategory, CategoryWorkspace>
-  >(createInitialWorkspaces);
+  >(restored.workspaces);
+  useKeptCopy(
+    UNSAVED_DOCUMENTS_KEY,
+    useMemo(() => collectUnsavedDocuments(form, workspaces), [form, workspaces]),
+  );
   const [splitMode, setSplitMode] = useState<SplitMode>('split');
   const [compactPane, setCompactPane] = useState<CompactPane>('config');
   const [isBusy, setIsBusy] = useState(false);
@@ -603,6 +620,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     abortRef.current = controller;
     runningCategoryRef.current = activeCategoryRef.current;
     isBusyRef.current = true;
+    setRestoredCount(0);
     userPinnedSlotRef.current = false;
     runningSlotRef.current = null;
     activeRetryRef.current = null;
@@ -1692,6 +1710,18 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           onViewChange={setActiveView}
           onOpenShortcuts={openShortcuts}
         />
+
+        {restoredCount > 0 && (activeView === 'home' || activeView === 'studio') && (
+          <RestoredDocumentsNotice
+            count={restoredCount}
+            onOpenStudio={activeView === 'home' ? handleOpenRestored : undefined}
+            onDiscard={() => {
+              setWorkspaces(createInitialWorkspaces());
+              setRestoredCount(0);
+            }}
+            onDismiss={() => setRestoredCount(0)}
+          />
+        )}
 
         {activeView === 'home' && (
           <MainMenuHome

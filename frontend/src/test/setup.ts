@@ -4,6 +4,8 @@ import { beforeEach, vi } from 'vitest';
 // No test reaches a real server: the app's own backend may be running on this
 // computer, and a call a test forgot to mock would read or change its data.
 beforeEach(() => {
+  // The app keeps unsaved work; no test starts with what another one left.
+  window.localStorage.clear();
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>(async (input) => {

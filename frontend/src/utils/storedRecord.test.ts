@@ -15,6 +15,12 @@ describe('storedRecord', () => {
     expect(loadStoredRecord('k', isNumber, sessionStore())).toEqual({});
   });
 
+  it('removes the record when there is nothing left to keep', () => {
+    saveStoredRecord('k', { a: 1 });
+    saveStoredRecord('k', null);
+    expect(window.localStorage.getItem('k')).toBeNull();
+  });
+
   it('starts empty when the stored text is missing, broken or not a record', () => {
     for (const stored of ['{oops', '[1]', 'null', '3']) {
       window.localStorage.setItem('k', stored);
@@ -30,6 +36,7 @@ describe('storedRecord', () => {
       setItem: () => {
         throw new Error('QuotaExceededError');
       },
+      removeItem: () => undefined,
     };
     expect(() => saveStoredRecord('k', { a: 1 }, full)).not.toThrow();
     expect(() => saveStoredRecord('k', { a: 1 }, null)).not.toThrow();

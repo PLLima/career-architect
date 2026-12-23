@@ -7,12 +7,11 @@ import {
   Paperclip,
   Send,
 } from 'lucide-react';
-import { type ClipboardEvent, useRef, useState } from 'react';
+import { type ClipboardEvent, useMemo, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   EmbeddedItemDeleteResponse,
   IntakeCommitResponse,
-  IntakeDraft,
   IntakeEntryDraft,
   IntakeTarget,
   ProfessionalProfile,
@@ -31,6 +30,7 @@ import {
 } from '../../utils/localAttachments';
 import { AttachmentChips } from '../AttachmentChips';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
+import { useKeptCopy } from '../../hooks/useKeptCopy';
 import { useFileDropTarget } from '../../hooks/useFileDropTarget';
 import { submitShortcutLabel, useTextHistory } from '../../hooks/useTextHistory';
 import { toAttachmentChip, useAttachmentList } from '../../hooks/useAttachmentList';
@@ -51,6 +51,7 @@ import { GitHubImportDialog } from './GitHubImportDialog';
 import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { CommitAllBar } from './CommitAllBar';
+import { type DraftRound, UNSAVED_INTAKE_KEY, loadUnsavedIntake } from './unsavedIntake';
 import { useCommitAll } from './useCommitAll';
 import { errorMessage as describeError } from '../../utils/errorMessage';
 import { DismissButton } from '../ui/DismissButton';
@@ -74,14 +75,6 @@ const INTAKE_SECTIONS: ReadonlyArray<{
 /** Mirrors the sidecar's per-draft limits (`MAX_IMAGES_PER_REQUEST`, `MAX_INTAKE_FILES`). */
 const MAX_INTAKE_IMAGES = 5;
 const MAX_INTAKE_DOCUMENTS = 5;
-
-/** The entries one draft request produced, each reviewed in its own card. */
-interface DraftRound {
-  id: number;
-  providerUsed: string;
-  modelUsed: string;
-  drafts: { key: number; draft: IntakeDraft }[];
-}
 
 interface MultimodalIntakeViewProps {
   api: StudioApiClient;
@@ -107,9 +100,12 @@ export function MultimodalIntakeView({
   onRequestBaselineRebuild,
   onOpenDatabase,
 }: MultimodalIntakeViewProps) {
-  const [notes, setNotes] = useState('');
+  const [unsaved] = useState(() =>
+    loadUnsavedIntake(INTAKE_SECTIONS.map(({ value }) => value)),
+  );
+  const [notes, setNotes] = useState(unsaved.notes);
   // Draft one entry for each chosen section; none lets the assistant choose.
-  const [targetSections, setTargetSections] = useState<IntakeTarget[]>([]);
+  const [targetSections, setTargetSections] = useState<IntakeTarget[]>(unsaved.targetSections);
   const attachmentList = useAttachmentList({
     maxImages: MAX_INTAKE_IMAGES,
     maxDocuments: MAX_INTAKE_DOCUMENTS,
@@ -122,8 +118,15 @@ export function MultimodalIntakeView({
   );
   // The entries drafted by the last request, each reviewed in its own card.
   // The ref mirrors it for card callbacks that finish after an await.
-  const [draftRound, setDraftRoundState] = useState<DraftRound | null>(null);
-  const draftRoundRef = useRef<DraftRound | null>(null);
+  const [draftRound, setDraftRoundState] = useState(unsaved.draftRound);
+  const draftRoundRef = useRef(unsaved.draftRound);
+  useKeptCopy(
+    UNSAVED_INTAKE_KEY,
+    useMemo(
+      () => (notes.trim() || draftRound ? { notes, targetSections, draftRound } : null),
+      [notes, targetSections, draftRound],
+    ),
+  );
   const roundIdRef = useRef(0);
   // What was saved from the current round of drafts.
   const [savedChanges, setSavedChanges] = useState<SavedChange[]>([]);

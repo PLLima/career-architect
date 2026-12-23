@@ -85,6 +85,13 @@ export function makeScenes(page, address) {
       await fillJob('Rust and C++ simulation. '.repeat(20));
       await page.getByRole('progressbar', { name: 'Progress' }).waitFor();
     },
+    // The app was closed before the documents were published.
+    restored: async () => {
+      await generate();
+      await page.waitForFunction(() => localStorage.getItem('career-architect:unsaved-documents:v1'));
+      await page.reload();
+      await page.getByTestId('restored-documents').waitFor();
+    },
     // The desktop window asks before it closes over a run.
     closing: async () => {
       await page.addInitScript(() => {
@@ -183,6 +190,10 @@ export function makeScenes(page, address) {
     names: Object.keys(scenes),
     async open(name) {
       await page.setViewportSize(WIDE);
+      // The app keeps unsaved work: start without what the last scene left.
+      if (page.url().startsWith(address)) {
+        await page.evaluate(() => localStorage.clear());
+      }
       await page.goto(address);
       await page.getByRole('heading', { name: 'Ada Lovelace' }).waitFor();
       await scenes[name]();

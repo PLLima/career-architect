@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { AppView } from './appViews';
 import { CloseGuard } from './components/CloseGuard';
+import { RestoredDocumentsNotice } from './components/RestoredDocumentsNotice';
 import { StrategyBanner } from './components/StrategyBanner';
 import { StudioHeader } from './components/StudioHeader';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
@@ -147,6 +148,20 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     } finally {
       delete win.__TAURI_INTERNALS__;
     }
+  });
+
+  it('has no known problem in the notice about restored documents and its question', async () => {
+    render(
+      <RestoredDocumentsNotice
+        count={2}
+        onOpenStudio={vi.fn()}
+        onDiscard={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(await accessibilityProblems(screen.getByRole('alertdialog'))).toEqual([]);
   });
 
   it('has no known problem in the question before closing over work', async () => {

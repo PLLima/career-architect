@@ -51,7 +51,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - The button says "in all languages"; **Rewrite with AI**, **Stop** and going back to the Career Database text act on all of them; the language switch marks the languages that hold a written text.
   - An answer that leaves a language out changes none. A change in the Career Database marks all of them as outdated. What was copied stays tracked per language.
   - A number that differs between the languages is flagged next to the text.
-- **Blank lines survive the paste (`5fa9586`, ⏳ to confirm in LinkedIn).** Texts of several lines are now copied with formatted text too: one paragraph per line, and an empty one between sections. *Still to check by hand:* paste an About, a position and a project into LinkedIn. If its editor removes the blank lines whatever the copy holds, the next step is to say so next to the button or to separate the sections in another way.
+- **Blank lines survive the paste (`5fa9586`; the owner reported on December 23, 2026 that the LinkedIn changes work well).** Texts of several lines are now copied with formatted text too: one paragraph per line, and an empty one between sections.
 
 ### ✅ Resume Entries — Improved (Noted and Implemented December 23, 2026)
 - **A resume made again can keep the same entries (`2b4069f`).** The decisions taken:
@@ -66,10 +66,21 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - *Telling them apart:* a new **Outcome** field of an achievement (decided by the app, a result, or took part only). Left alone, only an award or role that is nothing but "Participant", in any of the three languages, counts as a participation, so "Selected Participant (100+ Builders)" stays a selection.
   - *Old result or recent participation:* a result always comes first. A check without the model puts the latest result not shown yet in the place of a participation, which only fills a place that would stay empty.
 
-### ⏳ Manual Follow-Up — What Only a Real Run Can Show (December 23, 2026)
-- **One paid Generalist Online Resume that keeps its entries**, after correcting a sentence in the Career Database: the same entries, and only that sentence changed. Then one with the About text changed, to read the corrected summary.
-- **One "Write with AI in all languages"** for the headline and About, and the paste into LinkedIn above.
-- **Closing the desktop app during a run:** the question appears, "Keep the app open" changes nothing, and closing when finished waits for the document. The automated tests cover the page and the window's rules, but no real window was closed on any system, and nothing of this was run on Windows or macOS.
+### ✅ Manual Follow-Up — What Only a Real Run Can Show (Done by the Owner on Linux December 23, 2026)
+- **Making the Generalist Online Resume again** works, and so do the LinkedIn changes: one "Write with AI in all languages" for the headline and About cost about €0.05 (section 2).
+- **Closing the desktop app** during work and during a save works, and an app that is killed breaks nothing.
+- **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
+- **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
+
+### ⏳ Manual Follow-Up — Going On Where the Work Ended (Implemented December 23, 2026, to Confirm in the Installed App)
+- **The decisions taken:**
+  - *One button:* **Stop** stays next to the progress, because it also stops a PDF, a correction and a publication. The form shows "Working…" meanwhile.
+  - *Continue:* after Stop, an error, a closed window or a crash, **Generate** reads **Continue (2 left)** while the settings are the same; another setting asks for another run. Finished documents, plans and the company research are kept, and **Start over** is next to it. The answer being written when a run ends is lost.
+  - *Job details:* they come back until every document written for them is published. Their files, and those of Career Intake, are kept on this computer only and are removed when the work is saved, published or discarded.
+  - *Recompile All:* it shows only while two or more documents have a text and no PDF, so it never stands next to Export All and Save & Publish All.
+- **Checked automatically:** the stored files and texts survive `kill -9` in the web engine that the Linux app uses (WebKitGTK), when it comes at least half a second after the last change.
+- **Still to try by hand:** stop a paid run of three languages after the first one and continue it (the same entries, and a lower cost than a new run); kill the app with job details, a screenshot and intake notes on the screen and open it again.
+- **Known limitation:** the reading of attachments before a run cannot be stopped.
 
 ### ✅ Manual Follow-Up — First Publish Under the Fixed Names (`3e94d80`, Done December 22, 2026)
 - **Published by the owner:** the Generalist Online Resume and the Master CV in `en`, `fr` and `pt-br`. Each of the six fixed addresses opens the new PDF, Saved Documents holds one record per language for each, and no dated record is left.
@@ -108,6 +119,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | Career Intake, drafts from 3 prompts (one with follow-up questions) | ~€0.10 (~€0.03 / prompt) | One structured call per prompt, one more after answering the questions |
 | Generalist Online Resume × 3 languages (`en`, `fr`, `pt-br`) | ~€0.12 (~€0.04 / doc, December 22, 2026) | One selection call, then a short translation per language with `gemini-helium`, with no retry; ~€0.14 twice later that day (once with a paid page-fit retry), ~€0.13 earlier, ~€0.15 on December 21 and ~€0.22 when each language chose its own entries |
 | Master CV × 3 languages (`en`, `fr`, `pt-br`) | €0 | Built from the database without the model (`USE_DETERMINISTIC_MASTER_CV`) |
+| LinkedIn headline + About × 3 languages (`en`, `fr`, `pt-br`) | ~€0.05 (December 23, 2026) | **Write with AI** in all languages: one call for both texts |
 | Targeted resume (`targeted_resume`) | ~€0.16 (December 22, 2026) | Company research, plan and LaTeX for one page |
 | Targeted resume + cover letter | ~€0.23 to ~€0.29 (December 22 and 23, 2026) | No paid retry since `66b1c0e`: small overflows no longer call the model. ~€0.29 with the letter's editing call (`4ebeb97`), against ~€0.27 the run before, so that call costs about €0.02. €0.26 on the next run; since `ba04479` the call also reads the stored projects and experiences (about 3,000 to 4,000 more input tokens, cost not measured yet). Before `66b1c0e`, ~€0.25 with one page-fit retry for each document and ~€0.28 with two for the resume and one for the letter. ~€0.40 earlier that day, when the letter also needed two paid repairs (the missing signature, then a second page), whose causes `9cd480f` and `6f93907` removed |
 
@@ -324,6 +336,11 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **LinkedIn Texts in Every Language at Once** | Each language was written by its own model call, so the texts could tell different facts, in another order. | `cf68e7e` | `test_linkedin_drafts.py`, `linkedinDrafts.test.ts`, `LinkedInExportView.test.tsx` |
 | **Blank Lines in LinkedIn** | LinkedIn's editor drops the empty lines of plain text, the only form the button copied. | `5fa9586` | `linkedinStyle.test.ts`, `LinkedInExportView.test.tsx` |
 | **Results Before Participation** | With one place left, a resume showed a hackathon whose role is only "Participant" and left out a medal. | `5cf6603` | `test_shared_selection.py`, `test_prompts.py`, `SectionModalForms.test.tsx` |
+| **One Stop Button** | **Stop Active Run** and **Abort** did the same thing in two places. | `5d620cf` | `App.test.tsx`, `StudioComponents.test.tsx` |
+| **A Run Goes On** | Generate after Stop, an error or a restart started the whole run again: the company research, the choice of the entries and every text, although some documents were finished and paid for. A failed run tried with another model did the same. | `7f0346b`, `d57c93e` | `test_continued_run.py`, `continueRun.test.tsx`, `studioRun.test.ts`, layout view `stopped` |
+| **Job Details and Attachments Come Back** | Only unpublished documents and the notes of a Career Intake were kept, so an app killed before the first document lost everything typed, and no attachment ever came back. Changes made by hand in a Career Intake draft were lost too. | `dbf10b7`, `ac4b901` | `keptAttachments.test.tsx`, `unsavedWork.test.tsx`, layout view `restored` |
+| **Every Missing PDF at Once** | Documents that came back had to be compiled one by one, and one that was only planned could not be opened. | `7f0346b`, `fa756a8` | `continueRun.test.tsx`, layout view `recompile` |
+| **Heading of the Failure Notice** | It skipped a heading level, which a screen reader announces as a missing section. | `4cf8fef` | `accessibility.test.tsx` |
 | **Same Entries When Made Again** | Making a resume again for one corrected sentence also changed its entries, because the model chose them in every run. | `2b4069f` | `test_kept_entries.py`, `keptEntries.test.tsx`, `KeepEntriesChoice.test.tsx`, `useEarlierResume.test.ts` |
 
 ---

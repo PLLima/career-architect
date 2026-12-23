@@ -100,7 +100,6 @@ from src.utils.document_corpus import (
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.jd_image_extractor import JobDescriptionImageExtractor
-from src.utils.kept_entries import KEEPING_STRATEGY
 from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
@@ -499,7 +498,7 @@ class DocumentStudioService:
             strategy=active_strategy,
             document_type=target_doc,
             strategy_resolution=to_strategy_schema(resolution),
-            entry_ids=list(shared.entry_ids) if active_strategy == KEEPING_STRATEGY else [],
+            entry_ids=list(shared.entry_ids),
         )
 
     def compile_latex(
@@ -781,7 +780,7 @@ class DocumentStudioService:
             strategy=active_strategy,
             document_type=doc_type,
             strategy_resolution=strategy_schema,
-            entry_ids=list(shared.entry_ids) if active_strategy == KEEPING_STRATEGY else [],
+            entry_ids=list(shared.entry_ids),
         )
         yield format_sse_event("blueprint", blueprint_payload.model_dump())
 

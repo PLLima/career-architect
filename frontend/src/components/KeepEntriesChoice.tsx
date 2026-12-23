@@ -4,6 +4,7 @@ import type { EarlierResumeState } from '../hooks/useEarlierResume';
 import { countOf } from '../utils/countOf';
 import { listOf } from '../utils/listOf';
 import { getSectionLabel } from './database/sectionMeta';
+import { choiceCardClass } from './ui/choiceCard';
 
 const DAY = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
 
@@ -57,13 +58,7 @@ function Choice({ name, checked, disabled, label, hint, onChoose }: ChoiceProps)
   const hintId = useId();
   return (
     <label
-      className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
-        disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'
-      } ${
-        checked
-          ? 'border-accent bg-accent/10 text-text-primary'
-          : 'border-border-subtle text-text-secondary hover:border-accent/50'
-      }`}
+      className={`items-start ${choiceCardClass(checked, disabled)}`}
     >
       <input
         type="radio"

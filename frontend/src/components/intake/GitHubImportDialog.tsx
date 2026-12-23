@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { GitHubRepository } from '../../api/githubTypes';
 import { errorMessage } from '../../utils/errorMessage';
+import { choiceCardClass } from '../ui/choiceCard';
 import { primaryButtonClass, quietButtonClass } from '../ui/dialogButtons';
 import { DialogFrame } from '../ui/DialogFrame';
 
@@ -185,11 +186,7 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
               return (
                 <label
                   key={repo.full_name}
-                  className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                    checked
-                      ? 'border-accent bg-accent/10 text-text-primary'
-                      : 'border-border-subtle text-text-secondary hover:border-accent/50'
-                  } ${!checked && full ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                  className={`items-start ${choiceCardClass(checked, !checked && full)}`}
                 >
                   <input
                     type="checkbox"

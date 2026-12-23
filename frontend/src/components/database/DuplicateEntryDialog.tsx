@@ -1,6 +1,7 @@
 import { CopyCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { SimilarEntry } from '../../api/profileTypes';
+import { choiceCardClass } from '../ui/choiceCard';
 import { primaryButtonClass, quietButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { DialogFrame } from '../ui/DialogFrame';
 
@@ -94,11 +95,7 @@ export function DuplicateEntryDialog({
           {matches.map((match) => (
             <label
               key={match.item_id}
-              className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                match.item_id === chosen?.item_id
-                  ? 'border-accent bg-accent/10 text-text-primary'
-                  : 'border-border-subtle text-text-secondary hover:border-accent/50'
-              }`}
+              className={`items-center ${choiceCardClass(match.item_id === chosen?.item_id)}`}
             >
               <input
                 type="radio"

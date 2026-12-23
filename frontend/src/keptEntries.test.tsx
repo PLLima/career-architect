@@ -83,8 +83,8 @@ describe('Making the Generalist Online Resume again', () => {
     expect(run.mock.calls[0][0]).toMatchObject({ keep_entries: true });
 
     await publish();
-    const readBefore = readEarlier.mock.calls.length;
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const readBefore = readEarlier.mock.calls.length;
     expect(save.mock.calls[0][0]).toMatchObject({ entry_ids: ['id-chess'] });
     // The resume just saved is the one the next can keep.
     await waitFor(() => expect(readEarlier).toHaveBeenCalledTimes(readBefore + 1));

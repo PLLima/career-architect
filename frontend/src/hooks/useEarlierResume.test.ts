@@ -25,7 +25,7 @@ function setup(wanted = true) {
 }
 
 describe('useEarlierResume', () => {
-  it('reads the last resume when it is wanted, and again after a run', async () => {
+  it('reads the last resume when it is wanted, and again once a run ends', async () => {
     const { read, result, rerender } = setup(false);
     expect(read).not.toHaveBeenCalled();
 
@@ -35,10 +35,13 @@ describe('useEarlierResume', () => {
 
     rerender({ wanted: true, isBusy: true });
     expect(result.current.resume).toEqual(RESUME);
-    expect(read).toHaveBeenCalledTimes(1);
 
+    const later = { ...RESUME, saved_at: '2026-12-24T12:00:00+00:00' };
+    read.mockResolvedValue(later);
     rerender({ wanted: true, isBusy: false });
-    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    // The choice stays on the screen until the newer answer is there.
+    expect(result.current.resume).toEqual(RESUME);
+    await waitFor(() => expect(result.current.resume).toEqual(later));
   });
 
   it('forgets the last answer once the form is left, because the entries may change', async () => {

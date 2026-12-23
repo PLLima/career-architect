@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { countOf } from '../../utils/countOf';
 import type { WebsiteSlotConflict } from '../../utils/websiteSlots';
 import { pickLocalized } from './sectionMeta';
+import { choiceCardClass } from '../ui/choiceCard';
 import { primaryButtonClass, quietButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { DialogFrame } from '../ui/DialogFrame';
 
@@ -84,11 +85,7 @@ export function WebsiteSlotDialog({
           return (
             <label
               key={project._id}
-              className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                checked
-                  ? 'border-accent bg-accent/10 text-text-primary'
-                  : 'border-border-subtle text-text-secondary hover:border-accent/50'
-              }`}
+              className={`items-center ${choiceCardClass(checked)}`}
             >
               <input
                 type="checkbox"

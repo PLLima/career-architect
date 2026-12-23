@@ -13,7 +13,7 @@ const LOADING: EarlierResumeState = { status: 'loading', resume: null };
 /**
  * The entries that the next Generalist Online Resume can keep. They are read again whenever
  * `wanted` turns true, because the Career Database may have changed in another view, and
- * after each run or save, once the app is no longer busy.
+ * when a run or a save starts or ends, since a save makes another resume the last one.
  */
 export function useEarlierResume(
   api: StudioApiClient,
@@ -25,9 +25,6 @@ export function useEarlierResume(
   useEffect(() => {
     if (!wanted) {
       setState(LOADING);
-      return;
-    }
-    if (isBusy) {
       return;
     }
     const controller = new AbortController();

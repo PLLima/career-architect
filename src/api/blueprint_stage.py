@@ -32,7 +32,7 @@ from src.utils.blueprint_composer import (
     with_results_first,
     without_told_achievements,
 )
-from src.utils.kept_entries import written_parts_of
+from src.utils.kept_entries import KEEPING_STRATEGY, written_parts_of
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import (
@@ -197,24 +197,27 @@ def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
     return _composed(job, lead, written) if written.summary else ""
 
 
-def _stored_ids(job: BlueprintJob) -> dict[str, str]:
-    """The `_id` of every stored entry, by its `ref`; both are the same in every language."""
+def _stored_entries(job: BlueprintJob) -> dict[str, tuple[str, dict[str, Any]]]:
+    """The section and content of every stored entry, by its `ref`."""
     stored = with_entry_refs(job.sanitized)
     return {
-        ref: str(entry.get("_id") or "")
+        ref: (section, entry)
         for section in ENTRY_NAMES
         for ref, entry in entries_by_ref(stored, section).items()
     }
 
 
+def _stored_ids(job: BlueprintJob) -> dict[str, str]:
+    """The `_id` of every stored entry, by its `ref`; both are the same in every language."""
+    return {ref: str(entry.get("_id") or "") for ref, (_, entry) in _stored_entries(job).items()}
+
+
 def _proven_skills(job: BlueprintJob, refs: Sequence[str], summary: str) -> frozenset[str]:
     """The skills that these entries and the summary prove."""
-    stored = with_entry_refs(job.sanitized)
     shown = [
         entry
-        for section in PROVING_SECTIONS
-        for ref, entry in entries_by_ref(stored, section).items()
-        if ref in refs
+        for ref, (section, entry) in _stored_entries(job).items()
+        if ref in refs and section in PROVING_SECTIONS
     ]
     return proven_skill_ids(shown, job.sanitized.get("skills"), job.asked_for, summary=summary)
 
@@ -252,14 +255,12 @@ def _keep_entries(job: BlueprintJob, earlier: EarlierResume, kept_text: str) -> 
     translates when it cannot stay as it is.
     """
     kept_ids = {entry.entry_id for entry in earlier.entries}
-    refs = tuple(ref for ref, entry_id in _stored_ids(job).items() if entry_id in kept_ids)
-    stored = with_entry_refs(job.sanitized)
     entries = {
         ref: (section, entry)
-        for section in ENTRY_NAMES
-        for ref, entry in entries_by_ref(stored, section).items()
-        if ref in refs
+        for ref, (section, entry) in _stored_entries(job).items()
+        if str(entry.get("_id") or "") in kept_ids
     }
+    refs = tuple(entries)
     lead = LeadBlueprint(
         language=job.language,
         text="",
@@ -303,7 +304,7 @@ def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) ->
         return _choose_entries(job)
     shared = shared or SharedSelection()
     blueprint = _write_resume_blueprint(job, shared)
-    if shared.lead is not None:
+    if shared.lead is not None and job.strategy == KEEPING_STRATEGY:
         ids = _stored_ids(job)
         shared.entry_ids = tuple(ids[ref] for ref in shared.lead.refs if ids.get(ref))
     return blueprint

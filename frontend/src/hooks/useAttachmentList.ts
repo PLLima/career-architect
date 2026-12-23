@@ -249,6 +249,21 @@ export function useAttachmentList(limits: AttachmentLimits = {}) {
     [commit],
   );
 
+  /** Put back the attachments of an earlier session, before any attached since. */
+  const restore = useCallback(
+    (kept: readonly Attachment[]) => {
+      commit((prev) => [
+        ...kept.map((item) => ({
+          ...item,
+          previewUrl:
+            item.kind === 'image' && item.file ? createPreviewUrl(item.file) : undefined,
+        })),
+        ...prev,
+      ]);
+    },
+    [commit],
+  );
+
   const patch = useCallback(
     (ids: readonly string[], update: Partial<Attachment>) => {
       commit((prev) => prev.map((item) => (ids.includes(item.id) ? { ...item, ...update } : item)));
@@ -307,6 +322,7 @@ export function useAttachmentList(limits: AttachmentLimits = {}) {
     addFiles,
     addPaths,
     addSidecarImagePaths,
+    restore,
     patch,
     remove,
     clear,

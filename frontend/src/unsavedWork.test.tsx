@@ -31,7 +31,7 @@ function keepUnpublished() {
 describe('documents nobody has published yet', () => {
   it('are kept until they are published, and again once they are edited', () => {
     const workspaces = createInitialWorkspaces();
-    expect(collectUnsavedDocuments(FORM, workspaces)).toBeNull();
+    expect(collectUnsavedDocuments(INITIAL_FORM, workspaces)).toBeNull();
     const doc = workspaces.master.docs['baseline:fr'];
     doc.latexCode = LATEX;
     expect(collectUnsavedDocuments(FORM, workspaces)?.workspaces.master?.docs).toEqual({
@@ -39,9 +39,9 @@ describe('documents nobody has published yet', () => {
     });
     doc.compileResult = { artifact_id: 'a1', sanitized_latex: LATEX } as CompileResponse;
     doc.savedArtifactId = 'a1';
-    expect(collectUnsavedDocuments(FORM, workspaces)).toBeNull();
+    expect(collectUnsavedDocuments(INITIAL_FORM, workspaces)).toBeNull();
     doc.latexCode += ' edited';
-    expect(collectUnsavedDocuments(FORM, workspaces)).not.toBeNull();
+    expect(collectUnsavedDocuments(INITIAL_FORM, workspaces)).not.toBeNull();
   });
 
   it('come back with the settings they were written for', () => {
@@ -89,21 +89,27 @@ describe('documents nobody has published yet', () => {
   it('are announced at the start, opened, and forgotten only after a question', async () => {
     keepUnpublished();
     render(<App api={createMockApi()} />);
-    const notice = screen.getByTestId('restored-documents');
-    expect(notice).toHaveTextContent('2 unpublished documents from your last session are back');
+    const notice = screen.getByTestId('restored-studio');
+    expect(notice).toHaveTextContent(
+      '2 unpublished documents and the job details from your last session are back in Document ' +
+        'Studio. Recompile the documents to preview or publish their PDFs.',
+    );
     fireEvent.click(within(notice).getByRole('button', { name: 'Open Document Studio' }));
     expect(screen.getByLabelText(/Job Title/)).toHaveValue('Engineer');
     expect(screen.queryByRole('button', { name: 'Open Document Studio' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    const question = screen.getByRole('alertdialog', { name: 'Discard 2 unpublished documents?' });
+    const question = screen.getByRole('alertdialog', {
+      name: 'Discard 2 unpublished documents and the job details?',
+    });
     fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
     expect(window.localStorage.getItem(UNSAVED_DOCUMENTS_KEY)).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }),
     );
-    expect(screen.queryByTestId('restored-documents')).toBeNull();
+    expect(screen.queryByTestId('restored-studio')).toBeNull();
+    expect(screen.getByLabelText(/Job Title/)).toHaveValue('');
     await waitFor(() => expect(window.localStorage.getItem(UNSAVED_DOCUMENTS_KEY)).toBeNull());
   });
 
@@ -111,9 +117,9 @@ describe('documents nobody has published yet', () => {
     keepUnpublished();
     render(<App api={createMockApi()} />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss the notice about restored documents' }),
+      screen.getByRole('button', { name: 'Dismiss the notice about Document Studio' }),
     );
-    expect(screen.queryByTestId('restored-documents')).toBeNull();
+    expect(screen.queryByTestId('restored-studio')).toBeNull();
     window.dispatchEvent(new Event('pagehide'));
     expect(restoreStudio().count).toBe(2);
   });

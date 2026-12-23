@@ -7,7 +7,7 @@ import {
   Paperclip,
   Send,
 } from 'lucide-react';
-import { type ClipboardEvent, useMemo, useRef, useState } from 'react';
+import { type ClipboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   EmbeddedItemDeleteResponse,
@@ -19,6 +19,7 @@ import type {
   ProfileSectionCounts,
 } from '../../api/profileTypes';
 import type { GeminiTier, HealthResponse, LLMProvider } from '../../api/types';
+import { countOf } from '../../utils/countOf';
 import { fileToDataUrl } from '../../utils/fileEncoding';
 import { appendStarAnswerTemplate } from '../../utils/starFollowUps';
 import { resolveProfileLocale } from '../../utils/translationReference';
@@ -30,6 +31,7 @@ import {
 } from '../../utils/localAttachments';
 import { AttachmentChips } from '../AttachmentChips';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
+import { useKeptAttachments } from '../../hooks/useKeptAttachments';
 import { useKeptCopy } from '../../hooks/useKeptCopy';
 import { useFileDropTarget } from '../../hooks/useFileDropTarget';
 import { submitShortcutLabel, useTextHistory } from '../../hooks/useTextHistory';
@@ -88,6 +90,8 @@ interface MultimodalIntakeViewProps {
   ) => void;
   onRequestBaselineRebuild: (strategy: BaselineRebuildStrategy) => void;
   onOpenDatabase: (section?: DatabaseNavKey) => void;
+  /** Names what came back from the last session, and nothing once work goes on. */
+  onRestored?: (parts: string[]) => void;
 }
 
 export function MultimodalIntakeView({
@@ -99,6 +103,7 @@ export function MultimodalIntakeView({
   onProfileSynced,
   onRequestBaselineRebuild,
   onOpenDatabase,
+  onRestored,
 }: MultimodalIntakeViewProps) {
   const [unsaved] = useState(() =>
     loadUnsavedIntake(INTAKE_SECTIONS.map(({ value }) => value)),
@@ -111,6 +116,15 @@ export function MultimodalIntakeView({
     maxDocuments: MAX_INTAKE_DOCUMENTS,
   });
   const attachments = attachmentList.items;
+  const restoredFiles = useKeptAttachments('intake', attachmentList);
+  useEffect(() => {
+    const drafts = unsaved.draftRound?.drafts.length ?? 0;
+    onRestored?.([
+      ...(unsaved.notes.trim() ? ['your notes'] : []),
+      ...(restoredFiles > 0 ? [countOf(restoredFiles, 'attachment')] : []),
+      ...(drafts > 0 ? [countOf(drafts, 'draft')] : []),
+    ]);
+  }, [unsaved, restoredFiles, onRestored]);
   const [drafting, setDrafting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [failedGeminiTier, setFailedGeminiTier] = useState<GeminiTier | null>(
@@ -221,6 +235,7 @@ export function MultimodalIntakeView({
     }
 
     setDrafting(true);
+    onRestored?.([]);
     setErrorMessage(null);
     setSavedChanges([]);
     setAssistantReply('');
@@ -327,6 +342,7 @@ export function MultimodalIntakeView({
     if (!round) {
       return;
     }
+    onRestored?.([]);
     savedInRoundRef.current ||= saved;
     const remaining = round.drafts.filter((entry) => entry.key !== key);
     setDraftRound(remaining.length > 0 ? { ...round, drafts: remaining } : null);

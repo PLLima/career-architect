@@ -98,12 +98,18 @@ export function makeScenes(page, address) {
       await button('Stop', true).click();
       await button(/^Continue \(/).waitFor();
     },
-    // The app was closed before the documents were published.
+    // The app was closed before the documents were published and the notes were used.
     restored: async () => {
+      await goTo(4);
+      await page.getByPlaceholder(/^Example:/).fill('Built a simulator');
+      await page
+        .getByLabel('Attach images, PDFs or notes')
+        .setInputFiles({ name: 'award.md', mimeType: 'text/markdown', buffer: Buffer.from('1st') });
       await generate();
       await page.waitForFunction(() => localStorage.getItem('career-architect:unsaved-documents:v1'));
       await page.reload();
-      await page.getByTestId('restored-documents').waitFor();
+      await page.getByTestId('restored-studio').waitFor();
+      await page.getByText('Your notes and 1 attachment').waitFor();
     },
     // The desktop window asks before it closes over a run.
     closing: async () => {
@@ -210,7 +216,10 @@ export function makeScenes(page, address) {
       await page.setViewportSize(WIDE);
       // The app keeps unsaved work: start without what the last scene left.
       if (page.url().startsWith(address)) {
-        await page.evaluate(() => localStorage.clear());
+        await page.evaluate(() => {
+          localStorage.clear();
+          indexedDB.deleteDatabase('career-architect');
+        });
       }
       await page.goto(address);
       await page.getByRole('heading', { name: 'Ada Lovelace' }).waitFor();

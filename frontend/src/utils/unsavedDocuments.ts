@@ -2,7 +2,7 @@ import type { LanguageCode, StrategyResolution } from '../api/types';
 import { ALL_BASELINE_LANGUAGES, type StudioFormState } from './formValidation';
 import { isRecord, loadStoredObject } from './storedRecord';
 import { INITIAL_FORM } from './studioRequests';
-import { type StudioRun, documentsLeft, hasText, readRun } from './studioRun';
+import { type StudioRun, documentsLeft, hasText, isPublished, readRun } from './studioRun';
 import {
   type CategoryWorkspace,
   type DocumentSlotState,
@@ -13,8 +13,9 @@ import {
 } from './workspaceState';
 
 /**
- * Documents a model wrote and nobody has published yet, kept on this computer:
- * writing them again takes minutes and may cost money.
+ * The unfinished work of the Studio, kept on this computer: documents a model wrote and
+ * nobody has published yet, which take minutes and may cost money to write again, and the
+ * details of a position that somebody typed.
  */
 export const UNSAVED_DOCUMENTS_KEY = 'career-architect:unsaved-documents:v1';
 
@@ -31,23 +32,39 @@ interface KeptWorkspace {
 }
 
 export interface UnsavedDocuments {
-  /** The settings the documents were written for. */
+  /** The settings the documents were written for, or are still to be. */
   form: StudioFormState;
   workspaces: Partial<Record<WorkspaceCategory, KeptWorkspace>>;
 }
 
-const isPublished = (doc: DocumentSlotState): boolean =>
-  doc.savedArtifactId !== null &&
-  doc.savedArtifactId === doc.compileResult?.artifact_id &&
-  doc.latexCode === doc.compileResult.sanitized_latex;
+const NO_DETAILS = {
+  role: '',
+  company: '',
+  country: '',
+  eventName: '',
+  jobDescription: '',
+} satisfies Partial<StudioFormState>;
+
+/** Whether somebody described a position or an event. */
+export const hasJobDetails = (form: StudioFormState): boolean =>
+  (Object.keys(NO_DETAILS) as (keyof typeof NO_DETAILS)[]).some((key) => form[key].trim() !== '');
+
+export const withoutJobDetails = (form: StudioFormState): StudioFormState => ({
+  ...form,
+  ...NO_DETAILS,
+});
 
 const entriesOf = <K extends string, V>(record: Partial<Record<K, V>>) =>
   Object.entries(record) as [K, V][];
 
-/** What would be lost if the app ended now, or `null`. */
+/**
+ * What would be lost if the app ended now, or `null`. The details of a position are not once
+ * its documents are published (`isJobFinished`).
+ */
 export function collectUnsavedDocuments(
   form: StudioFormState,
   workspaces: Record<WorkspaceCategory, CategoryWorkspace>,
+  isJobFinished = false,
 ): UnsavedDocuments | null {
   const kept: UnsavedDocuments['workspaces'] = {};
   for (const [category, workspace] of entriesOf(workspaces)) {
@@ -65,7 +82,10 @@ export function collectUnsavedDocuments(
       kept[category] = { docs, run, resolvedRole, strategyResolution: research };
     }
   }
-  return Object.keys(kept).length > 0 ? { form, workspaces: kept } : null;
+  const keptForm = isJobFinished ? withoutJobDetails(form) : form;
+  return Object.keys(kept).length > 0 || hasJobDetails(keptForm)
+    ? { form: keptForm, workspaces: kept }
+    : null;
 }
 
 /** The kept settings, with the usual value for anything missing or of another type. */
@@ -80,7 +100,11 @@ function readForm(stored: unknown): StudioFormState {
   const languages: readonly LanguageCode[] = Array.isArray(form.baselineLanguages)
     ? ALL_BASELINE_LANGUAGES.filter((language) => form.baselineLanguages.includes(language))
     : ALL_BASELINE_LANGUAGES;
-  return { ...form, baselineLanguages: [...languages] };
+  return {
+    ...form,
+    baselineLanguages: [...languages],
+    keepEntries: typeof values.keepEntries === 'boolean' ? values.keepEntries : undefined,
+  };
 }
 
 const readResolution = (stored: unknown): StrategyResolution | null =>

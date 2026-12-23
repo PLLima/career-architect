@@ -50,6 +50,15 @@ export function documentsLeft(workspace: CategoryWorkspace): WorkspaceSlotKey[] 
   return leftSomething ? left : [];
 }
 
+export const isPublished = (doc: DocumentSlotState): boolean =>
+  doc.savedArtifactId !== null &&
+  doc.savedArtifactId === doc.compileResult?.artifact_id &&
+  doc.latexCode === doc.compileResult.sanitized_latex;
+
+/** Whether everything that the settings of `key` ask for was written and published. */
+export const isRunPublished = ({ run, docs }: CategoryWorkspace, key: string): boolean =>
+  run !== null && run.key === key && run.slots.every((slot) => isPublished(docs[slot]));
+
 /** What the service must not write again, or `undefined` when that is nothing. */
 export function finishedWork(workspace: CategoryWorkspace): FinishedWork | undefined {
   const research = researchOf(workspace);

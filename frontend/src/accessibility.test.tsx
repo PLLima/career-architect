@@ -5,7 +5,7 @@ import type { LanguageCode } from './api/types';
 import type { AppView } from './appViews';
 import { CloseGuard } from './components/CloseGuard';
 import { KeepEntriesChoice } from './components/KeepEntriesChoice';
-import { RestoredDocumentsNotice } from './components/RestoredDocumentsNotice';
+import { RestoredWorkNotice } from './components/RestoredWorkNotice';
 import { StrategyBanner } from './components/StrategyBanner';
 import { StudioHeader } from './components/StudioHeader';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
@@ -200,17 +200,27 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it('has no known problem in the notice about restored documents and its question', async () => {
+  it('has no known problem in the notices about restored work and their question', async () => {
+    const actions = { onOpen: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn() };
     render(
-      <RestoredDocumentsNotice
-        count={2}
-        onOpenStudio={vi.fn()}
-        onDiscard={vi.fn()}
-        onDismiss={vi.fn()}
-      />,
+      <>
+        <RestoredWorkNotice
+          {...actions}
+          parts={['2 unpublished documents', 'the job details']}
+          place="Document Studio"
+          hint="Recompile the documents to preview or publish their PDFs."
+          staying="What you have published stays in Saved Documents."
+        />
+        <RestoredWorkNotice
+          {...actions}
+          parts={['your notes']}
+          place="Career Intake"
+          staying="What you have saved stays in your Career Database."
+        />
+      </>,
     );
     expect(await accessibilityProblems()).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    fireEvent.click(screen.getAllByRole('button', { name: /^Discard/ })[0]);
     expect(await accessibilityProblems(screen.getByRole('alertdialog'))).toEqual([]);
   });
 

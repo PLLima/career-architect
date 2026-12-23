@@ -35,3 +35,16 @@ if (typeof Range !== 'undefined' && !Range.prototype.getClientRects) {
 if (typeof Range !== 'undefined' && !Range.prototype.getBoundingClientRect) {
   Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
 }
+
+// Every browser reads a file this way; jsdom only has the older FileReader.
+Blob.prototype.arrayBuffer ??= function arrayBuffer(this: Blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(this);
+  });
+};
+Blob.prototype.text ??= async function text(this: Blob) {
+  return new TextDecoder().decode(await this.arrayBuffer());
+};

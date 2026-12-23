@@ -29,10 +29,11 @@ import type { BaselineRebuildStrategy } from './components/database/baselineImpa
 import type { DatabaseNavKey } from './components/database/sectionMeta';
 import { ErrorAlertBanner } from './components/ErrorAlertBanner';
 import { MultimodalIntakeView } from './components/intake/MultimodalIntakeView';
+import { UNSAVED_INTAKE_KEY } from './components/intake/unsavedIntake';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
 import { MainMenuHome } from './components/MainMenuHome';
 import type { DocumentTab } from './components/DocumentSwitcher';
-import { RestoredDocumentsNotice } from './components/RestoredDocumentsNotice';
+import { RestoredWorkNotice } from './components/RestoredWorkNotice';
 import { StrategyBanner } from './components/StrategyBanner';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { StudioHeader } from './components/StudioHeader';
@@ -43,6 +44,7 @@ import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { isAttachmentPending, needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { useEarlierResume } from './hooks/useEarlierResume';
+import { useKeptAttachments } from './hooks/useKeptAttachments';
 import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useExternalLinks } from './hooks/useExternalLinks';
@@ -77,6 +79,7 @@ import {
   finishedWork,
   hasLatex,
   hasText,
+  isRunPublished,
   runKey,
 } from './utils/studioRun';
 import {
@@ -103,11 +106,15 @@ import {
 import {
   UNSAVED_DOCUMENTS_KEY,
   collectUnsavedDocuments,
+  hasJobDetails,
   restoreStudio,
+  withoutJobDetails,
 } from './utils/unsavedDocuments';
 import { announcementRegion } from './utils/announce';
 import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { errorMessage } from './utils/errorMessage';
+import { keepAttachments } from './utils/keptAttachments';
+import { saveStoredRecord } from './utils/storedRecord';
 import { handleTabListKeys } from './utils/tabListKeys';
 
 /** Where a document stands when nothing is done with it any more. */
@@ -152,10 +159,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     [handleOpenDatabase],
   );
 
-  const handleOpenRestored = useCallback(() => {
+  const handleOpenRestored = () => {
     setActiveView('studio');
-    setCompactPane('workspace');
-  }, []);
+    // Documents are in the workspace, the details of a position in the form.
+    setCompactPane(restored.count > 0 ? 'workspace' : 'config');
+  };
 
   const handleRequestBaselineRebuild = useCallback(
     (strategy: BaselineRebuildStrategy) => {
@@ -214,16 +222,16 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   }, [api, backendAnswered]);
 
   const [restored] = useState(restoreStudio);
-  const [restoredCount, setRestoredCount] = useState(restored.count);
+  // Said until it is dismissed, discarded, or work in that view goes on.
+  const [isStudioBack, setIsStudioBack] = useState(true);
+  const [intakeBack, setIntakeBack] = useState<string[]>([]);
+  // Another number starts the Career Intake again, empty.
+  const [intakeNumber, setIntakeNumber] = useState(0);
   const [form, setForm] = useState<StudioFormState>(restored.form);
   const activeCategory = getWorkspaceCategory(form);
   const [workspaces, setWorkspaces] = useState<
     Record<WorkspaceCategory, CategoryWorkspace>
   >(restored.workspaces);
-  useKeptCopy(
-    UNSAVED_DOCUMENTS_KEY,
-    useMemo(() => collectUnsavedDocuments(form, workspaces), [form, workspaces]),
-  );
   const [splitMode, setSplitMode] = useState<SplitMode>('split');
   const [compactPane, setCompactPane] = useState<CompactPane>('config');
   const [isBusy, setIsBusy] = useState(false);
@@ -627,6 +635,55 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       { clarificationBlock, execOverride },
     );
 
+  // What the form and the attachments that were read ask for, without the model.
+  const hasUnreadAttachments = jdAttachments.items.some(
+    (item) => needsProcessing(item) || isAttachmentPending(item),
+  );
+  const requestKeyOf = (workflowMode: StudioFormState['workflowMode']) =>
+    runKey(
+      buildGenerateRequest({
+        ...form,
+        workflowMode,
+        jobDescription: composeJobContext(form.jobDescription, jdAttachments.items),
+      }),
+    );
+  const isJobFinished =
+    !hasUnreadAttachments &&
+    isRunPublished(
+      workspaces[form.networkingHandout ? 'networking' : 'targeted'],
+      requestKeyOf('application'),
+    );
+  useKeptCopy(
+    UNSAVED_DOCUMENTS_KEY,
+    useMemo(
+      () => collectUnsavedDocuments(form, workspaces, isJobFinished),
+      [form, workspaces, isJobFinished],
+    ),
+  );
+  const restoredFiles = useKeptAttachments('studio', jdAttachments, isJobFinished);
+  const studioBack = isStudioBack
+    ? [
+        ...(restored.count > 0 ? [countOf(restored.count, 'unpublished document')] : []),
+        ...(hasJobDetails(restored.form) ? ['the job details'] : []),
+        ...(restoredFiles > 0 ? [countOf(restoredFiles, 'attachment')] : []),
+      ]
+    : [];
+
+  const discardStudio = () => {
+    setWorkspaces(createInitialWorkspaces());
+    setForm(withoutJobDetails);
+    jdAttachments.clear();
+    setIsStudioBack(false);
+  };
+
+  const discardIntake = () => {
+    saveStoredRecord(UNSAVED_INTAKE_KEY, null);
+    // The empty view reads what is kept, so the files go first.
+    void keepAttachments('intake', []);
+    setIntakeBack([]);
+    setIntakeNumber((number) => number + 1);
+  };
+
   const beginExecTracking = (
     execOverride?: ExecutionOverride,
     retryAction: RetryExecutor | null = null,
@@ -647,7 +704,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     abortRef.current = controller;
     runningCategoryRef.current = activeCategoryRef.current;
     isBusyRef.current = true;
-    setRestoredCount(0);
+    setIsStudioBack(false);
     userPinnedSlotRef.current = false;
     runningSlotRef.current = null;
     activeRetryRef.current = null;
@@ -1679,14 +1736,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const leftSlots = documentsLeft(activeWs);
   const canContinue =
     leftSlots.length > 0 &&
-    !jdAttachments.items.some((item) => needsProcessing(item) || isAttachmentPending(item)) &&
-    activeWs.run?.key ===
-      runKey(
-        buildGenerateRequest({
-          ...form,
-          jobDescription: composeJobContext(form.jobDescription, jdAttachments.items),
-        }),
-      );
+    !hasUnreadAttachments &&
+    activeWs.run?.key === requestKeyOf(form.workflowMode);
 
   const isSlotCompleted = (slotKey: WorkspaceSlotKey): boolean => {
     const slot = docs[slotKey];
@@ -1821,15 +1872,29 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           onOpenShortcuts={openShortcuts}
         />
 
-        {restoredCount > 0 && (activeView === 'home' || activeView === 'studio') && (
-          <RestoredDocumentsNotice
-            count={restoredCount}
-            onOpenStudio={activeView === 'home' ? handleOpenRestored : undefined}
-            onDiscard={() => {
-              setWorkspaces(createInitialWorkspaces());
-              setRestoredCount(0);
-            }}
-            onDismiss={() => setRestoredCount(0)}
+        {studioBack.length > 0 && (activeView === 'home' || activeView === 'studio') && (
+          <RestoredWorkNotice
+            parts={studioBack}
+            place="Document Studio"
+            hint={
+              restored.count > 0
+                ? `Recompile the ${restored.count === 1 ? 'document to preview or publish its PDF' : 'documents to preview or publish their PDFs'}.`
+                : undefined
+            }
+            staying="What you have published stays in Saved Documents."
+            onOpen={activeView === 'home' ? handleOpenRestored : undefined}
+            onDiscard={discardStudio}
+            onDismiss={() => setIsStudioBack(false)}
+          />
+        )}
+        {intakeBack.length > 0 && (activeView === 'home' || activeView === 'intake') && (
+          <RestoredWorkNotice
+            parts={intakeBack}
+            place="Career Intake"
+            staying="What you have saved stays in your Career Database."
+            onOpen={activeView === 'home' ? () => setActiveView('intake') : undefined}
+            onDiscard={discardIntake}
+            onDismiss={() => setIntakeBack([])}
           />
         )}
 
@@ -1874,6 +1939,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           }
         >
           <MultimodalIntakeView
+            key={intakeNumber}
             api={api}
             profile={profileSummary}
             provider={provider}
@@ -1882,6 +1948,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             onProfileSynced={handleProfileSynced}
             onRequestBaselineRebuild={handleRequestBaselineRebuild}
             onOpenDatabase={handleOpenDatabase}
+            onRestored={setIntakeBack}
           />
         </div>
 

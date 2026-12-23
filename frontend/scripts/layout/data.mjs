@@ -373,6 +373,25 @@ const SUGGESTION = {
   model_used: 'model',
 };
 
+const same3 = (text) => ({ en: text, fr: text, 'pt-br': text });
+const WRITTEN = {
+  headline: 'Engineer @ Acme Aerospace Research | Simulation | Embedded Systems | Rust & C++',
+  intro: TEXT,
+  projects: list(4, (i) => ({ title: `Simulation (Project ${i})`, text: TEXT })),
+  experience: list(3, (i) => ({ title: `Acme Aerospace ${i}`, text: TEXT })),
+  tech_stack: ['Python, Rust, C++', 'PyTorch, Docker'],
+  availability: '',
+  context: '',
+  actions: '',
+  results: '',
+  description: '',
+};
+const LINKEDIN_TEXT = {
+  languages: same3(WRITTEN),
+  warnings: ['Compare the French text with the English one: their numbers differ.'],
+  model_used: 'model',
+};
+
 const PICTURE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="620" height="877"><rect width="620" height="877" fill="#fff"/></svg>';
 
@@ -413,6 +432,9 @@ export function answerRequest(route) {
   }
   if (url.pathname.endsWith('/suggestions')) {
     return json(SUGGESTION);
+  }
+  if (url.pathname === '/api/linkedin/texts') {
+    return json(LINKEDIN_TEXT);
   }
   const answer = ANSWERS[url.pathname];
   return answer ? json(answer) : json({ detail: 'Not found' }, 404);

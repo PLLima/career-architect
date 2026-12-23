@@ -43,7 +43,6 @@ class LinkedInTextRequest(_DraftRequest):
 
     section: LinkedInDraftSection
     item_id: str = ""
-    locale: LinkedInLocale = "en"
 
 
 class TitledTextModel(BaseModel):
@@ -53,8 +52,8 @@ class TitledTextModel(BaseModel):
     text: str
 
 
-class LinkedInTextResponse(BaseModel):
-    """The written parts; those that do not belong to the section stay empty."""
+class LinkedInTextModel(BaseModel):
+    """The parts written in one language; those of other sections stay empty."""
 
     headline: str = ""
     intro: str = ""
@@ -66,6 +65,12 @@ class LinkedInTextResponse(BaseModel):
     actions: str = ""
     results: str = ""
     description: str = ""
+
+
+class LinkedInTextResponse(BaseModel):
+    """The same text in every language."""
+
+    languages: dict[LinkedInLocale, LinkedInTextModel]
     warnings: list[str] = Field(default_factory=list)
     model_used: str = ""
 
@@ -136,9 +141,7 @@ def register_linkedin_routes(api: FastAPI, studio: Any) -> None:
         )
         draft, model_used = write(
             "POST /api/linkedin/texts",
-            lambda: draft_linkedin_text(
-                profile, req.section, entry, req.locale, req.model_choice()
-            ),
+            lambda: draft_linkedin_text(profile, req.section, entry, req.model_choice()),
         )
         return LinkedInTextResponse(**asdict(draft), model_used=model_used)
 

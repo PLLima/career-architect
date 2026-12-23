@@ -4,6 +4,8 @@ import { secondaryButton } from './syncStyles';
 interface WriteWithAiButtonProps {
   /** What is written, for screen readers. */
   subject: string;
+  /** What one press writes besides the text on screen, e.g. "in all languages". */
+  scope?: string;
   /** A written text exists already. */
   again: boolean;
   writing: boolean;
@@ -15,6 +17,7 @@ interface WriteWithAiButtonProps {
 /** Asks the model for a draft; while it writes, stops it. */
 export function WriteWithAiButton({
   subject,
+  scope = '',
   again,
   writing,
   disabled = false,
@@ -33,7 +36,7 @@ export function WriteWithAiButton({
       </span>
     );
   }
-  const label = again ? 'Rewrite with AI' : 'Write with AI';
+  const label = `${again ? 'Rewrite with AI' : 'Write with AI'} ${scope}`.trim();
   return (
     <button
       type="button"

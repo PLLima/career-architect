@@ -1,4 +1,4 @@
-import { Plus, Search, Trash2 } from 'lucide-react';
+import { Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   PROFILE_LOCALES,
@@ -8,6 +8,7 @@ import {
   type SkillItem,
 } from '../../api/profileTypes';
 import { isSoftSkillCategory } from '../../utils/careerRichText';
+import { countOf } from '../../utils/countOf';
 import {
   hasBullets,
   hasText,
@@ -28,6 +29,8 @@ interface LocaleToggleGroupProps {
   onChange: (next: ProfileLocale) => void;
   ariaLabel: string;
   compact?: boolean;
+  /** How many texts a model wrote in each language; those that hold any are marked. */
+  written?: Record<ProfileLocale, number>;
 }
 
 export function LocaleToggleGroup({
@@ -35,6 +38,7 @@ export function LocaleToggleGroup({
   onChange,
   ariaLabel,
   compact = false,
+  written,
 }: LocaleToggleGroupProps) {
   return (
     <div
@@ -47,6 +51,7 @@ export function LocaleToggleGroup({
           key={loc}
           type="button"
           aria-pressed={value === loc}
+          title={written?.[loc] ? `${countOf(written[loc], 'text')} written by AI` : undefined}
           onClick={() => onChange(loc)}
           className={`rounded-md px-2 ${
             compact ? 'py-0.5' : 'py-1'
@@ -57,6 +62,9 @@ export function LocaleToggleGroup({
           }`}
         >
           {loc}
+          {Boolean(written?.[loc]) && (
+            <Sparkles aria-hidden="true" className="ml-1 inline h-3 w-3 align-[-1px]" />
+          )}
         </button>
       ))}
     </div>

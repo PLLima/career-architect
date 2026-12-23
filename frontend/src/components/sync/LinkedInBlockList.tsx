@@ -28,8 +28,8 @@ interface LinkedInBlockListProps {
   writingId: string | null;
   onWrite: (entry: LinkedInEntry) => void;
   onStopWriting: () => void;
-  /** Go back to the Career Database text of one field. */
-  onDiscardDraft: (fieldKey: string) => void;
+  /** Go back to the Career Database text of one field, in every language. */
+  onDiscardDraft: (blockId: string, fieldKey: string) => void;
 }
 
 /** One section's blocks (or every section's), searched, filtered, sorted and paged. */
@@ -84,10 +84,11 @@ export function LinkedInBlockList({
                 </p>
               )}
             </div>
-            <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <span className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
               {writableText(entry.id) && (
                 <WriteWithAiButton
                   subject={entry.title}
+                  scope="in all languages"
                   again={entry.fields.some((field) => field.draft)}
                   writing={writingId === entry.id}
                   disabled={writingId !== null}
@@ -117,7 +118,7 @@ export function LinkedInBlockList({
                   field.pills?.find((pill) => clipboard.copiedKey === pillKey(pill)) ?? null
                 }
                 onCopyPill={(pill) => void clipboard.copy(pillKey(pill), pill)}
-                onDiscardDraft={() => onDiscardDraft(key)}
+                onDiscardDraft={() => onDiscardDraft(entry.id, field.key)}
               />
             );
           })}

@@ -6,7 +6,7 @@ import { useCopyFeedback } from '../../hooks/useCopyFeedback';
 import { useLinkedInDrafts } from '../../hooks/useLinkedInDrafts';
 import { normalizeDisplayHref } from '../../utils/displayLinks';
 import type { LinkedInEntry } from '../../utils/linkedinBrowse';
-import { withDrafts } from '../../utils/linkedinDrafts';
+import { byLocale, countWritten, withDrafts } from '../../utils/linkedinDrafts';
 import { type LinkedInField, buildLinkedInGroups } from '../../utils/linkedinExport';
 import {
   type CopiedSnapshot,
@@ -55,10 +55,14 @@ export function LinkedInExportView({
   const clipboard = useCopyFeedback();
 
   const model = { provider, geminiTier };
-  const writer = useLinkedInDrafts({ api, profile, locale, model });
+  const writer = useLinkedInDrafts({ api, profile, model });
   const { drafts } = writer;
 
-  const storedGroups = useMemo(() => buildLinkedInGroups(profile, locale), [profile, locale]);
+  const storedGroups = useMemo(
+    () => byLocale((code) => buildLinkedInGroups(profile, code)),
+    [profile],
+  );
+  const written = useMemo(() => countWritten(storedGroups, drafts), [storedGroups, drafts]);
   const groups = useMemo(
     () => withDrafts(storedGroups, drafts, locale),
     [storedGroups, drafts, locale],
@@ -130,6 +134,7 @@ export function LinkedInExportView({
             onChange={setLocale}
             ariaLabel="Language of the LinkedIn export"
             compact
+            written={written}
           />
         )}
       </div>

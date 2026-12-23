@@ -113,11 +113,11 @@ export function LinkedInFieldRow({
               </span>
               <button
                 type="button"
-                aria-label={`Use my Career Database text for ${field.label}`}
+                aria-label={`Use my Career Database text in all languages for ${field.label}`}
                 onClick={onDiscardDraft}
                 className="cursor-pointer text-[11px] font-medium text-accent underline-offset-2 hover:underline"
               >
-                Use my Career Database text
+                Use my Career Database text in all languages
               </button>
             </>
           )}

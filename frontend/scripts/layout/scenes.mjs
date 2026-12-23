@@ -168,6 +168,11 @@ export function makeScenes(page, address) {
       await button('Suggest again').first().waitFor();
     },
     linkedin: () => openSection('LinkedIn'),
+    linkedinWritten: async () => {
+      await openSection('LinkedIn');
+      await button(/^Write with AI in all languages/).first().click();
+      await page.getByText('Written by AI').first().waitFor();
+    },
     post: async () => {
       await openSection('LinkedIn');
       await tab('Announcement post').click();

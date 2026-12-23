@@ -3,11 +3,12 @@ import {
   PROFILE_LOCALES,
   type EducationItem,
   type ProfessionalProfile,
+  type ProfileLocale,
 } from '../api/profileTypes';
 import { EXPORT_PROFILE } from '../test/exportProfile';
 import {
   LINKEDIN_LIMITS,
-  assembleAbout,
+  assembleAbouts,
   assembleStar,
   buildAbout,
   buildHeadline,
@@ -15,7 +16,11 @@ import {
   entryDescription,
   plainText,
   storedAbout,
+  type AboutContent,
 } from './linkedinStyle';
+
+const assembleAbout = (content: AboutContent, profile: ProfessionalProfile, locale: ProfileLocale) =>
+  assembleAbouts(new Map([[locale, content]]), profile).get(locale) ?? '';
 
 const withProfile = (overrides: object) =>
   ({ ...EXPORT_PROFILE, ...overrides }) as unknown as ProfessionalProfile;

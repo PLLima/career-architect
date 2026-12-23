@@ -6,8 +6,8 @@ export type LinkedInTextSection = 'profileCore' | 'projects' | 'achievements';
 /** Sections an announcement post can be about. */
 export type PostSection = 'projects' | 'experiences' | 'education' | 'achievements' | 'volunteering';
 
-/** The written parts; those that do not belong to the section are empty. */
-export interface LinkedInTextDraft {
+/** The parts written in one language; those that do not belong to the section are empty. */
+export interface LinkedInText {
   headline: string;
   intro: string;
   projects: { title: string; text: string }[];
@@ -18,6 +18,11 @@ export interface LinkedInTextDraft {
   actions: string;
   results: string;
   description: string;
+}
+
+/** One text in every language, each version a translation of the others. */
+export interface LinkedInTextDraft {
+  languages: Record<ProfileLocale, LinkedInText>;
   warnings: string[];
   model_used: string;
 }

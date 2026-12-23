@@ -27,6 +27,11 @@ def unsourced_numbers(text: str, source: str) -> list[str]:
     return [number for number in dict.fromkeys(found) if _digits(number) not in known]
 
 
+def same_numbers(text: str, translation: str) -> bool:
+    """Whether two versions of a text give the same numbers, each in its own notation."""
+    return set(_numbers(text)) == set(_numbers(translation))
+
+
 _WORD_RE = re.compile(r"[^\W_]+[+#]*")
 _SENTENCE_END = (".", "?", "!")
 

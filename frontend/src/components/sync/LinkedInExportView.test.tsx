@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioApiClient } from '../../api/client';
-import type { LinkedInPostDraft, LinkedInTextDraft } from '../../api/linkedinTypes';
+import type { LinkedInPostDraft, LinkedInText, LinkedInTextDraft } from '../../api/linkedinTypes';
 import type { ProfessionalProfile } from '../../api/profileTypes';
 import { EXPORT_PROFILE } from '../../test/exportProfile';
 import { accessibilityProblems } from '../../test/axe';
@@ -14,17 +14,25 @@ const STORAGE_KEY = 'career-architect:linkedin-copied:v1';
 const HEADLINE = 'Engineer @ Acme | Algorithms | Compilers';
 const INTRO = 'Headline & About: Ada Lovelace';
 
-const TEXT_DRAFT: LinkedInTextDraft = {
+const projectText = (context: string, actions: string, results: string): LinkedInText => ({
   headline: '',
   intro: '',
   projects: [],
   experience: [],
   tech_stack: [],
   availability: '',
-  context: 'A 36h sprint.',
-  actions: 'Built an engine.',
-  results: 'Won in 99 ways.',
+  context,
+  actions,
+  results,
   description: '',
+});
+
+const TEXT_DRAFT: LinkedInTextDraft = {
+  languages: {
+    en: projectText('A 36h sprint.', 'Built an engine.', 'Won in 99 ways.'),
+    fr: projectText('Un sprint de 36 h.', 'Moteur construit.', 'Gagné de 99 façons.'),
+    'pt-br': projectText('Um sprint de 36 h.', 'Motor construído.', 'Venceu de 99 formas.'),
+  },
   warnings: ['Check the number 99.'],
   model_used: 'some-model',
 };
@@ -290,49 +298,81 @@ describe('LinkedInExportView', () => {
     expect(screen.getByText('Programmeuse')).toBeInTheDocument();
   });
 
-  it('writes a project as context, actions and results, and can go back', async () => {
+  it('writes a project in every language at once, and can go back in all of them', async () => {
     const { unmount } = render(
-      <LinkedInExportView api={api} profile={EXPORT_PROFILE} provider="gemini" geminiTier="free" />,
+      <main>
+        <LinkedInExportView
+          api={api}
+          profile={EXPORT_PROFILE}
+          provider="gemini"
+          geminiTier="free"
+        />
+      </main>,
     );
     const project = () => within(block('Projects: Engine (v2)'));
     expect(
       within(block('Experience: Engineer')).queryByRole('button', { name: /Write with AI/ }),
     ).not.toBeInTheDocument();
-    fireEvent.click(project().getByRole('button', { name: 'Write with AI: Engine (v2)' }));
+    fireEvent.click(
+      project().getByRole('button', { name: 'Write with AI in all languages: Engine (v2)' }),
+    );
     expect(project().getByRole('status')).toHaveTextContent('Writing');
-    expect(screen.getByRole('button', { name: 'Write with AI: Notes' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Write with AI in all languages: Notes' }),
+    ).toBeDisabled();
+    const language = (name: string) => screen.getByRole('button', { name });
+    expect(language('fr')).not.toHaveAccessibleDescription();
 
     expect(await project().findByText(/Context & Challenge: A 36h sprint/)).toBeInTheDocument();
     expect(draftLinkedInText.mock.calls[0][0]).toEqual({
       section: 'projects',
       item_id: 'p1',
-      locale: 'en',
       provider: 'gemini',
       gemini_tier: 'free',
     });
     expect(project().getByText('Written by AI')).toBeInTheDocument();
     expect(project().getByText('Check the number 99.')).toBeInTheDocument();
-    expect(project().getByRole('button', { name: 'Rewrite with AI: Engine (v2)' })).toBeEnabled();
+    expect(
+      project().getByRole('button', { name: 'Rewrite with AI in all languages: Engine (v2)' }),
+    ).toBeEnabled();
 
-    // The text is still there next time, and says when the entry moved on.
+    // One press wrote every language, and the language switch says so.
+    for (const code of ['en', 'fr', 'pt-br']) {
+      expect(language(code)).toHaveAccessibleDescription('1 text written by AI');
+    }
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(language('fr'));
+    expect(project().getByText(/Contexte et enjeu.*Un sprint de 36 h/)).toBeInTheDocument();
+    expect(project().getByText('Check the number 99.')).toBeInTheDocument();
+    expect(draftLinkedInText).toHaveBeenCalledTimes(1);
+
+    // The texts are still there next time, and a change in one language concerns them all.
     unmount();
+    const [engine] = EXPORT_PROFILE.projects;
     const changed = {
       ...EXPORT_PROFILE,
-      projects: [{ ...EXPORT_PROFILE.projects[0], briefDescription: { en: 'Rewritten.' } }],
+      projects: [
+        { ...engine, briefDescription: { ...engine.briefDescription, fr: 'Réécrit.' } },
+      ],
     } as ProfessionalProfile;
     render(<LinkedInExportView api={api} profile={changed} />);
     expect(project().getByText(/changed in your Career Database since/)).toBeInTheDocument();
     fireEvent.click(
-      project().getByRole('button', { name: 'Use my Career Database text for Description' }),
+      project().getByRole('button', {
+        name: 'Use my Career Database text in all languages for Description',
+      }),
     );
-    expect(project().getByText('Rewritten.')).toBeInTheDocument();
     expect(project().queryByText('Written by AI')).not.toBeInTheDocument();
+    fireEvent.click(language('fr'));
+    expect(project().getByText('Réécrit.')).toBeInTheDocument();
+    expect(language('fr')).not.toHaveAccessibleDescription();
   });
 
   it('says why a text could not be written, and stops on request', async () => {
     draftLinkedInText.mockRejectedValueOnce(new Error('The model returned an empty answer.'));
     render(<LinkedInExportView api={api} profile={EXPORT_PROFILE} />);
-    const write = () => screen.getByRole('button', { name: 'Write with AI: Ada Lovelace' });
+    const write = () =>
+      screen.getByRole('button', { name: 'Write with AI in all languages: Ada Lovelace' });
     fireEvent.click(write());
     expect(await screen.findByRole('alert')).toHaveTextContent('empty answer');
 
@@ -346,6 +386,9 @@ describe('LinkedInExportView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
     await waitFor(() => expect(write()).toBeEnabled());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // Neither a failure nor a stop leaves a text in any language.
+    expect(screen.queryByText('Written by AI')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'fr' })).not.toHaveAccessibleDescription();
   });
 
   const openPosts = () =>

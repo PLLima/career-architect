@@ -869,7 +869,7 @@ describe('StudioApiClient', () => {
     await client.publishGitHubProfileReadme('# Hi');
     await client.updateGitHubRepository('PLLima', 'x', { description: 'New' });
     await client.suggestGitHubRepository('PLLima', 'x', { provider: 'gemini' });
-    await client.draftLinkedInText({ section: 'profileCore', locale: 'en' });
+    await client.draftLinkedInText({ section: 'profileCore' });
     await client.draftLinkedInPost({ section: 'projects', item_id: 'p1', locales: ['en'], notes: '' });
 
     expect(mockFetch.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([
@@ -888,7 +888,6 @@ describe('StudioApiClient', () => {
     expect(JSON.parse(String(mockFetch.mock.calls[6][1]?.body))).toEqual({ provider: 'gemini' });
     expect(JSON.parse(String(mockFetch.mock.calls[7][1]?.body))).toEqual({
       section: 'profileCore',
-      locale: 'en',
     });
 
     vi.unstubAllGlobals();

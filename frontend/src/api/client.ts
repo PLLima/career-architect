@@ -822,12 +822,14 @@ export class StudioApiClient {
     return parseJsonResponse<RepositorySuggestion>(response);
   }
 
-  /** Write the headline and about, a project or an award for LinkedIn; nothing is saved. */
+  /**
+   * Write the headline and about, a project or an award for LinkedIn, in every language
+   * at once; nothing is saved.
+   */
   public draftLinkedInText(
     payload: {
       section: LinkedInTextSection;
       item_id?: string;
-      locale: ProfileLocale;
       provider?: LLMProvider;
       gemini_tier?: GeminiTier;
     },

@@ -206,7 +206,7 @@ function aboutText(
  * experience are left out from the end, in turn, until every language fits LinkedIn's
  * limit: the longest one decides for all, so that they stay translations of one another.
  */
-function assembleAbouts<L extends ProfileLocale>(
+export function assembleAbouts<L extends ProfileLocale>(
   contents: ReadonlyMap<L, AboutContent>,
   profile: ProfessionalProfile,
 ): Map<L, string> {
@@ -240,15 +240,6 @@ function assembleAbouts<L extends ProfileLocale>(
       experience -= 1;
     }
   }
-}
-
-/** The About section of one written text. */
-export function assembleAbout(
-  content: AboutContent,
-  profile: ProfessionalProfile,
-  locale: ProfileLocale,
-): string {
-  return assembleAbouts(new Map([[locale, content]]), profile).get(locale) ?? '';
 }
 
 /** Tools by sub-category, programming languages first, each group as one text. */

@@ -17,6 +17,7 @@ from src.agents.base import BaseAgent
 from src.db.entry_similarity import normalize_link
 from src.utils.fact_checks import unsourced_numbers
 from src.utils.github_profile import MAX_DESCRIPTION_CHARS, GitHubRepository
+from src.utils.link_sources import SHARED_HOST_RE
 from src.utils.structured_llm import ask_for_json
 
 # GitHub's limits for topics.
@@ -29,12 +30,6 @@ TOPIC_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _URL_RE = re.compile(r"https?://[^\s<>()\[\]\"'`|]+", re.IGNORECASE)
 # Names whose symbols GitHub topics cannot hold.
 _TOPIC_NAMES = {"c++": "cpp", "c#": "csharp", "f#": "fsharp", ".net": "dotnet"}
-# Links in a README that are never the project's own website.
-_NOT_A_HOMEPAGE_RE = re.compile(
-    r"(?:^|\.)(?:github\.com|githubusercontent\.com|shields\.io|linkedin\.com|npmjs\.com|"
-    r"pypi\.org|opensource\.org|choosealicense\.com|creativecommons\.org|localhost)$",
-    re.IGNORECASE,
-)
 MAX_HOMEPAGE_CANDIDATES = 12
 
 _PROMPT = """You improve how a GitHub repository presents itself to visitors.
@@ -95,7 +90,7 @@ def homepage_candidates(brief: str, links: Sequence[str] = ()) -> list[str]:
         host = re.sub(r"^https?://|[:/?#].*$", "", url, flags=re.IGNORECASE)
         if not url.lower().startswith(("http://", "https://")):
             continue
-        if host and not _NOT_A_HOMEPAGE_RE.search(host):
+        if host and not SHARED_HOST_RE.search(host):
             found.setdefault(normalize_link(url), url)
     return list(found.values())[:MAX_HOMEPAGE_CANDIDATES]
 

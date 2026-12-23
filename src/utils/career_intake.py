@@ -53,6 +53,7 @@ from src.utils.jd_image_extractor import (
     decode_and_validate_image,
     extract_text_with_tesseract,
 )
+from src.utils.link_sources import KnownLinks, with_known_link
 from src.utils.local_time import local_now
 from src.utils.networking_context import extract_text_from_uploaded_file
 from src.utils.structured_llm import ask_for_json, extract_json_object
@@ -92,6 +93,8 @@ class IntakeEntryDraft:
     item_label: str = ""
     # Suggested on the assistant's own initiative (see `IMPLIED_TARGETS`).
     implied: bool = False
+    # A link the assistant wrote that neither the input nor the profile names.
+    left_out_link: str = ""
 
 
 @dataclass(frozen=True)
@@ -453,6 +456,7 @@ def _star_gaps_for(section: str, answer: Mapping[str, Any]) -> list[str]:
 def _change_draft(
     change: ChangeRequest,
     valid_skill_ids: set[str],
+    known_links: KnownLinks,
 ) -> tuple[IntakeEntryDraft, Mapping[str, Any]]:
     """The draft for an update (stored entry plus the changes) or a delete."""
     answer = change.answer
@@ -474,7 +478,8 @@ def _change_draft(
     changed = answer.get("item")
     merged = merge_update(change.stored, changed if isinstance(changed, Mapping) else {})
     matched_ids = _matched_skill_ids(answer.get("matched_skill_ids"), valid_skill_ids)
-    item = _normalize_section_payload(change.section, merged, valid_skill_ids, matched_ids)
+    linked, left_out = with_known_link(change.section, merged, known_links, change.stored)
+    item = _normalize_section_payload(change.section, linked, valid_skill_ids, matched_ids)
     if change.section in {"projects", "experiences"}:
         matched_ids = list(item.get("techStackRefs", []))
     draft = IntakeEntryDraft(
@@ -487,6 +492,7 @@ def _change_draft(
         action="update",
         item_id=change.item_id,
         item_label=label,
+        left_out_link=left_out,
     )
     return draft, answer
 
@@ -495,12 +501,14 @@ def _create_draft(
     section: ProfileSectionName,
     answer: Mapping[str, Any],
     valid_skill_ids: set[str],
+    known_links: KnownLinks,
 ) -> IntakeEntryDraft:
     matched_ids = _matched_skill_ids(answer.get("matched_skill_ids"), valid_skill_ids)
     rationale = str(answer.get("rationale") or "").strip()
-    item = _normalize_section_payload(
-        section, cast(Mapping[str, Any], answer["item"]), valid_skill_ids, matched_ids
+    linked, left_out = with_known_link(
+        section, cast(Mapping[str, Any], answer["item"]), known_links
     )
+    item = _normalize_section_payload(section, linked, valid_skill_ids, matched_ids)
     if section in {"projects", "experiences"}:
         matched_ids = list(item.get("techStackRefs", []))
     return IntakeEntryDraft(
@@ -510,6 +518,7 @@ def _create_draft(
         suggested_new_skills=[],
         rationale=rationale or "Drafted from your career notes.",
         star_gaps=_star_gaps_for(section, answer),
+        left_out_link=left_out,
     )
 
 
@@ -544,17 +553,20 @@ def parse_and_normalize_intake_draft(
     existing_skills: Sequence[Mapping[str, Any]],
     target_sections: Sequence[IntakeTargetName] = (),
     profile: Mapping[str, Any] | None = None,
+    source_text: str = "",
 ) -> list[IntakeEntryDraft]:
     """
     Parse raw LLM JSON output into schema-validated Career Database drafts: new
     entries, updates or deletes of the stored entries in `profile`, and a
-    rewrite of its tagline and about (`profileCore`).
+    rewrite of its tagline and about (`profileCore`). `source_text` is what the
+    candidate wrote and attached, where a new link must come from.
     """
     return _drafts_from(
         extract_json_object(raw_output),
         existing_skills=existing_skills,
         target_sections=target_sections,
         profile=profile or {},
+        source_text=source_text,
     )
 
 
@@ -564,6 +576,7 @@ def _drafts_from(
     existing_skills: Sequence[Mapping[str, Any]],
     target_sections: Sequence[IntakeTargetName],
     profile: Mapping[str, Any],
+    source_text: str,
 ) -> list[IntakeEntryDraft]:
     """The parsed output's drafts, in its order: the chosen sections, then what it implies."""
     limit = max(MAX_INTAKE_DRAFTS, len(target_sections) + len(IMPLIED_TARGETS))
@@ -576,10 +589,13 @@ def _drafts_from(
     }
     asked = [pair for pair in answers if pair[0] not in implied]
     extra = [pair for pair in answers if pair[0] in implied]
-    ordered = _resolve_answers(asked, profile, target_sections, valid_skill_ids)
+    known_links = KnownLinks(source_text, profile)
+    ordered = _resolve_answers(asked, profile, target_sections, valid_skill_ids, known_links)
     ordered.extend(
         (index, replace(draft, implied=True), answer)
-        for index, draft, answer in _resolve_answers(extra, profile, (), valid_skill_ids)
+        for index, draft, answer in _resolve_answers(
+            extra, profile, (), valid_skill_ids, known_links
+        )
     )
     ordered.sort(key=lambda row: row[0])
 
@@ -613,6 +629,7 @@ def _resolve_answers(
     profile: Mapping[str, Any],
     target_sections: Sequence[IntakeTargetName],
     valid_skill_ids: set[str],
+    known_links: KnownLinks,
 ) -> list[tuple[int, IntakeEntryDraft, Mapping[str, Any]]]:
     """Each answer's draft (position, draft, answer), limited to `target_sections` if given."""
     core_answers = [
@@ -633,7 +650,7 @@ def _resolve_answers(
         _assign_sections(creates, open_targets) if open_targets or not target_sections else []
     )
     resolved: list[tuple[int, IntakeEntryDraft, Mapping[str, Any]]] = [
-        (index, *_change_draft(change, valid_skill_ids)) for index, change in changes
+        (index, *_change_draft(change, valid_skill_ids, known_links)) for index, change in changes
     ]
     if not target_sections or CORE_TARGET in target_sections:
         for index, answer in core_answers:
@@ -641,7 +658,7 @@ def _resolve_answers(
             if core_draft is not None:
                 resolved.append((index, core_draft, answer))
     resolved.extend(
-        (index, _create_draft(section, answer, valid_skill_ids), answer)
+        (index, _create_draft(section, answer, valid_skill_ids, known_links), answer)
         for index, section, answer in assigned
     )
     return resolved
@@ -754,6 +771,7 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         existing_skills=existing_skills,
         target_sections=target_sections,
         profile=professional_data,
+        source_text=combined_context,
     )
     return IntakeDraftResult(
         entries=entries,

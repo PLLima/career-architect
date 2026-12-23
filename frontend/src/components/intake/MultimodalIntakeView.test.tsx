@@ -1576,4 +1576,94 @@ describe('MultimodalIntakeView', () => {
     fireEvent.click(within(card).getByRole('button', { name: /Discard Draft/i }));
     expect(screen.queryByTestId('intake-core-review')).not.toBeInTheDocument();
   });
+
+  describe('links the assistant wrote', () => {
+    const MADE_UP = 'https://github.com/PLLima/order-book-pro';
+    const commit = () => screen.getByRole('button', { name: /^(Commit to|Update in) Career/ });
+    const linkField = () => screen.getByRole('textbox', { name: 'Project / Repository URL' });
+    const savedLinks: unknown[] = [];
+
+    function renderDraft(overrides: Partial<IntakeEntryDraft>, more: IntakeEntryDraft[] = []) {
+      savedLinks.length = 0;
+      return renderIntake({
+        draftCareerIntake: vi.fn().mockResolvedValue(draftResponse(overrides, more)),
+        findSimilarEntries: vi.fn().mockResolvedValue({ section: 'projects', matches: [] }),
+        commitCareerIntake: vi.fn().mockImplementation(async (req) => {
+          savedLinks.push(req.item.url);
+          return {
+            section: 'projects',
+            item_id: 'new',
+            item: req.item,
+            created_skill_ids: [],
+            profile: BASE_PROFILE,
+            counts: BASE_COUNTS,
+          };
+        }),
+      });
+    }
+
+    it('are left out, shown, and used only when the user says so', async () => {
+      renderDraft({ item: { ...SAMPLE_ENTRY.item, url: '' }, left_out_link: MADE_UP });
+      await draftWithNotes();
+      expect(linkField()).toHaveValue('');
+      const notice = screen.getByTestId('intake-left-out-link');
+      expect(notice).toHaveTextContent('not in the text of your notes and files');
+      expect(within(notice).getByRole('link', { name: 'Open Link' })).toHaveAttribute(
+        'href',
+        MADE_UP,
+      );
+      fireEvent.click(within(notice).getByRole('button', { name: 'Use This Link' }));
+      expect(linkField()).toHaveValue(MADE_UP);
+      expect(screen.queryByTestId('intake-left-out-link')).not.toBeInTheDocument();
+      fireEvent.click(commit());
+      await waitFor(() => expect(savedLinks).toEqual([MADE_UP]));
+    });
+
+    it('do not replace the link of a stored entry by themselves', async () => {
+      const stored = String(SAMPLE_ENTRY.item.url);
+      renderDraft({
+        action: 'update',
+        item_id: 'p1',
+        item_label: 'Order Book Simulator',
+        left_out_link: MADE_UP,
+      });
+      await draftWithNotes();
+      expect(linkField()).toHaveValue(stored);
+      fireEvent.click(screen.getByRole('button', { name: 'Use This Link' }));
+      expect(linkField()).toHaveValue(MADE_UP);
+      expect(screen.queryByTestId('intake-left-out-link')).not.toBeInTheDocument();
+    });
+
+    it('are only named when they are no web address', async () => {
+      renderDraft({ item: { ...SAMPLE_ENTRY.item, url: '' }, left_out_link: 'not provided' });
+      await draftWithNotes();
+      const notice = screen.getByTestId('intake-left-out-link');
+      expect(notice).toHaveTextContent('not a web address');
+      expect(notice).toHaveTextContent('not provided');
+      expect(within(notice).queryByRole('button')).not.toBeInTheDocument();
+      expect(within(notice).queryByRole('link')).not.toBeInTheDocument();
+      // One the user types ends it.
+      fireEvent.change(linkField(), { target: { value: 'example.com' } });
+      expect(screen.queryByTestId('intake-left-out-link')).not.toBeInTheDocument();
+    });
+
+    it('are checked like typed ones before a draft is saved, alone or with others', async () => {
+      const { container } = renderDraft({}, [
+        { ...SAMPLE_ENTRY, item: { ...SAMPLE_ENTRY.item, url: '' } },
+      ]);
+      await draftWithNotes();
+      const [first] = screen.getAllByRole('textbox', { name: 'Project / Repository URL' });
+      fireEvent.change(first, { target: { value: 'htps://example.com' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Commit All to Database/ }));
+      expect(await screen.findByText(/needs your attention/)).toBeInTheDocument();
+      expect(savedLinks).toEqual([]);
+      expect(first).toHaveFocus();
+      expect(first).toHaveAccessibleDescription(/Enter a complete web address/);
+
+      fireEvent.change(first, { target: { value: 'example.com' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Commit All to Database/ }));
+      await waitFor(() => expect(savedLinks).toHaveLength(2));
+      expect(container.querySelector('[aria-invalid]')).toBeNull();
+    });
+  });
 });

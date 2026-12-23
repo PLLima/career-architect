@@ -5,7 +5,7 @@ import {
   Loader2,
   Trash2,
 } from 'lucide-react';
-import { type Ref, useId, useImperativeHandle, useMemo, useState } from 'react';
+import { type Ref, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import {
   type IntakeCommitResponse,
@@ -20,6 +20,7 @@ import {
   getSkillBadgeClasses,
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
+import { revealFieldErrors } from '../../hooks/useFieldError';
 import { formatProviderLabel } from '../../utils/providerLabel';
 import { lookupSimilarEntries, mergeEntries } from '../../utils/similarEntries';
 import {
@@ -31,10 +32,16 @@ import { DuplicateEntryDialog } from '../database/DuplicateEntryDialog';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { SectionFormFields } from '../database/SectionModalForms';
 import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
+import { LeftOutLink } from './LeftOutLink';
 import { StarGapsPanel } from './StarGapsPanel';
 import { SuggestedBadge } from './SuggestedBadge';
 import type { IntakeCardHandle } from './useCommitAll';
-import { type DatabaseNavKey, getSectionLabel, pickLocalized } from '../database/sectionMeta';
+import {
+  type DatabaseNavKey,
+  LINK_FIELDS,
+  getSectionLabel,
+  pickLocalized,
+} from '../database/sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
 
 interface IntakeDraftCardProps {
@@ -82,6 +89,7 @@ export function IntakeDraftCard({
   onOpenDatabase,
 }: IntakeDraftCardProps) {
   const rawJsonId = useId();
+  const fieldsRef = useRef<HTMLDivElement | null>(null);
   const [draftItem, setDraftItem] = useState<Record<string, unknown>>(draft.item);
   const [selectedSkillIndices, setSelectedSkillIndices] = useState<Set<number>>(
     () => new Set(draft.suggested_new_skills.map((_, idx) => idx)),
@@ -170,7 +178,7 @@ export function IntakeDraftCard({
     decisions: CommitDecisions = {},
     item: Record<string, unknown> = draftItem,
   ): Promise<boolean> => {
-    if (rawJsonError) {
+    if (rawJsonError || revealFieldErrors(fieldsRef.current)) {
       return false;
     }
     const itemId = updateTarget?.match.item_id;
@@ -217,6 +225,11 @@ export function IntakeDraftCard({
   // Projects and experiences edit their linked skills in the form's picker.
   const hasSkillPicker = draft.section === 'projects' || draft.section === 'experiences';
   const starGaps = draft.star_gaps ?? [];
+  const linkField = LINK_FIELDS[draft.section];
+  const leftOutLink = draft.left_out_link ?? '';
+  const link = linkField && draftItem[linkField];
+  const offersLink =
+    leftOutLink !== '' && (!link || (draft.action === 'update' && link !== leftOutLink));
 
   return (
     <>
@@ -276,7 +289,14 @@ export function IntakeDraftCard({
 
         <StarGapsPanel questions={starGaps} onAnswer={onAnswerStarGaps} />
 
-        <div className="grid grid-cols-1 gap-4">
+        {linkField && offersLink && (
+          <LeftOutLink
+            link={leftOutLink}
+            onUse={(address) => updateDraftItem({ ...draftItem, [linkField]: address })}
+          />
+        )}
+
+        <div ref={fieldsRef} className="grid grid-cols-1 gap-4">
           <SectionFormFields
             section={draft.section}
             draft={draftItem}

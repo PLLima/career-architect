@@ -59,6 +59,9 @@ class IntakeEntryDraftModel(BaseModel):
     # Suggested by the assistant on its own: an award the notes imply, or a
     # stronger tagline/about.
     implied: bool = False
+    # A link the assistant wrote that is in neither the notes and files nor the
+    # profile. It is not in `item`; the user can check it and put it there.
+    left_out_link: str = ""
 
 
 class IntakeDraftResponse(BaseModel):
@@ -139,6 +142,7 @@ def register_intake_routes(api: FastAPI, studio: Any) -> None:
                     item_id=entry.item_id,
                     item_label=entry.item_label,
                     implied=entry.implied,
+                    left_out_link=entry.left_out_link,
                 )
                 for entry in draft.entries
             ],

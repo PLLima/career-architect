@@ -33,6 +33,15 @@ export interface SectionConfig {
   description: string;
 }
 
+/** The field with an entry's web address, in the sections that have one. */
+export const LINK_FIELDS: Partial<Record<ProfileSectionName, string>> = {
+  experiences: 'companyUrl',
+  education: 'institutionUrl',
+  projects: 'url',
+  volunteering: 'organizationUrl',
+  achievements: 'link',
+};
+
 export const PROFILE_SECTIONS: SectionConfig[] = [
   {
     key: 'experiences',

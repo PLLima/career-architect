@@ -235,6 +235,8 @@ export function makeScenes(page, address) {
       await page.getByPlaceholder(/^Example:/).fill('Built a simulator');
       await button(/^Draft Entry/).click();
       await button('Raw JSON').first().waitFor();
+      // One of them comes with a link nothing confirms.
+      await page.getByTestId('intake-left-out-link').scrollIntoViewIfNeeded();
     },
     githubImport: async () => {
       await goTo(4);

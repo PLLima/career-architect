@@ -7,7 +7,7 @@ import time
 import unittest
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from pydantic import ValidationError
 
@@ -15,9 +15,12 @@ from src.api.http_errors import format_validation_error
 from src.api.profile_schemas import (
     LINK_FIELDS,
     ProfessionalCoreUpdateRequest,
+    ProfileSectionName,
     validate_section_item_payload,
 )
 from src.utils import contact_checks as checks
+from src.utils.career_intake import IntakeEntryDraft, parse_and_normalize_intake_draft
+from src.utils.link_sources import KnownLinks
 
 EXAMPLES = json.loads(
     (Path(__file__).with_name("contact_examples.json")).read_text(encoding="utf-8")
@@ -31,6 +34,7 @@ CHECKS: dict[str, Callable[[str], str]] = {
     "linkedin": checks.check_linkedin,
     "github": checks.check_github,
 }
+ENGINE = "https://github.com/ada/engine"
 
 
 def _core(**contact: str) -> dict[str, Any]:
@@ -136,6 +140,142 @@ class CheckedProfileTest(unittest.TestCase):
             format_validation_error(caught.exception),
             "timeline.startDate: Invalid YearMonth '2026'; expected YYYY-MM.",
         )
+
+
+class KnownLinksTest(unittest.TestCase):
+    """Which links the candidate's own text and profile name."""
+
+    TEXT = (
+        f"My [engine]({ENGINE}), see also www.hack-nation.ai/2025?team=1. "
+        "Cloned from https://github.com/ada/tool.git (https://en.example.org/Ada_(name)). "
+        "Write to jane.doe@airbus.example! [https://a.example/x](https://a.example/y)"
+    )
+
+    def test_links_of_the_text_are_known(self) -> None:
+        """Whatever surrounds them, with or without what makes no difference."""
+        known = KnownLinks(self.TEXT)
+        for link in (
+            ENGINE,
+            f"{ENGINE}/",
+            "http://www.github.com/ada/tool",
+            "https://hack-nation.ai/2025?team=1",
+            "https://hack-nation.ai/2025",
+            "https://hack-nation.ai",
+            "https://en.example.org/Ada_(name)",
+            "https://www.airbus.example/",
+            "https://a.example/x",
+            "https://a.example/y",
+        ):
+            self.assertIn(link, known, link)
+
+    def test_links_that_only_look_alike_are_not(self) -> None:
+        """Another page, another query, a longer name, and the start page of a shared site."""
+        known = KnownLinks(self.TEXT)
+        for link in (
+            f"{ENGINE}-pro",
+            "https://github.com/ada/eng",
+            "https://github.com/ada",
+            "https://github.com",
+            "https://hack-nation.ai/2025?team=2",
+            "https://hack-nation.ai/2026",
+            "https://airbus.example.com",
+            "https://example.com",
+        ):
+            self.assertNotIn(link, known, link)
+        self.assertNotIn(ENGINE, KnownLinks())
+
+    def test_links_of_the_profile_are_known(self) -> None:
+        """An achievement may take the link of the project that won it."""
+        known = KnownLinks(
+            "",
+            {
+                "contact": {"github": "github.com/ada", "phone": None},
+                "projects": [{"url": ENGINE}, {"url": None}, "broken"],
+                "education": None,
+            },
+        )
+        self.assertIn(ENGINE, known)
+        self.assertIn("https://github.com/ada", known)
+        self.assertNotIn("https://github.com/bob", known)
+
+    def test_a_long_text_is_read_quickly(self) -> None:
+        """Long attachments do not hold up a draft."""
+        started = time.monotonic()
+        KnownLinks("a.b-c. " * 60_000 + "a" * 200_000 + "." * 200_000)
+        self.assertLess(time.monotonic() - started, 5)
+
+
+class DraftedLinksTest(unittest.TestCase):
+    """A model's link reaches an entry only when the candidate's text or profile names it."""
+
+    STORED: ClassVar[dict[str, Any]] = {
+        "_id": "p1",
+        "url": "https://old.example/engine",
+        "timeline": {"startDate": "2025-01"},
+        "name": {"en": "Engine"},
+    }
+
+    def _draft(
+        self,
+        link: str,
+        *,
+        text: str = "",
+        section: ProfileSectionName = "projects",
+        stored: dict[str, Any] | None = None,
+    ) -> IntakeEntryDraft:
+        entry: dict[str, Any] = {
+            "section": section,
+            "item": {**_entry(section), LINK_FIELDS[section]: link},
+        }
+        if stored is not None:
+            entry |= {"action": "update", "item_id": stored["_id"]}
+        drafts = parse_and_normalize_intake_draft(
+            json.dumps({"entries": [entry]}),
+            existing_skills=[],
+            profile={section: [stored]} if stored else {},
+            source_text=text,
+        )
+        self.assertEqual(len(drafts), 1)
+        return drafts[0]
+
+    def test_a_link_of_the_notes_is_kept(self) -> None:
+        """It gets its `https://` when the notes leave it out."""
+        draft = self._draft("github.com/ada/engine", text="The code is at github.com/ada/engine.")
+        self.assertEqual((draft.item["url"], draft.left_out_link), (ENGINE, ""))
+
+    def test_a_link_the_model_made_up_is_left_out_and_shown(self) -> None:
+        """In every section that has a link."""
+        for section, field in LINK_FIELDS.items():
+            with self.subTest(section=section):
+                draft = self._draft(ENGINE, text="I built an engine.", section=section)
+                self.assertEqual((draft.item[field], draft.left_out_link), ("", ENGINE))
+
+    def test_something_that_is_no_link_does_not_lose_the_draft(self) -> None:
+        """The rest of the paid answer stays, and the text is shown, cut when very long."""
+        draft = self._draft("not provided", text="I built an engine.")
+        self.assertEqual((draft.item["url"], draft.left_out_link), ("", "not provided"))
+        self.assertEqual(len(self._draft("x " * 5_000).left_out_link), checks.MAX_LINK_CHARS)
+
+    def test_an_update_keeps_the_stored_link_instead_of_a_made_up_one(self) -> None:
+        """Only a link of the notes replaces it."""
+        made_up = self._draft(ENGINE, text="Update the engine.", stored=self.STORED)
+        self.assertEqual(
+            (made_up.item["url"], made_up.left_out_link), (self.STORED["url"], ENGINE)
+        )
+        given = self._draft(ENGINE, text=f"It moved to {ENGINE}", stored=self.STORED)
+        self.assertEqual((given.item["url"], given.left_out_link), (ENGINE, ""))
+        untouched = self._draft("", text="Update the engine.", stored=self.STORED)
+        self.assertEqual(
+            (untouched.item["url"], untouched.left_out_link), (self.STORED["url"], "")
+        )
+
+    def test_a_wrong_stored_link_does_not_stop_an_update(self) -> None:
+        """An entry saved before links were checked can still be changed."""
+        broken = {**self.STORED, "url": "my site"}
+        draft = self._draft("", text="Update the engine.", stored=broken)
+        self.assertEqual((draft.item["url"], draft.left_out_link), ("", "my site"))
+        draft = self._draft(ENGINE, text="Update the engine.", stored=broken)
+        self.assertEqual((draft.item["url"], draft.left_out_link), ("", ENGINE))
 
 
 if __name__ == "__main__":

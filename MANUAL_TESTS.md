@@ -151,6 +151,8 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | INT-10 € | Ask: "Are my projects up to date with the rest of my profile?" | You get an answer, even when nothing needs to change. |
 | ☐ | INT-11 € | Choose **Tagline & About** and ask for a shorter tagline. Discard the draft. | The card shows the new texts in three languages, and Profile Core stays as it was. |
 | ☐ | INT-12 € | Select **Import from GitHub**, search, show the forks, and attach a repository. Select **Draft Entry**. | Repositories that are in the database already are marked. The draft holds facts from the README only. |
+| ☐ | INT-13 € | Describe a `TEST` project and write its link as `example.com/rocket`. Select **Draft Entry**. In the card, change the link to `not a link` and select **Commit to Career Database**. Then discard the draft. | The card has the link with its `https://`. The wrong one is refused with the reason below the field, and nothing is saved. |
+| ☐ | INT-14 € | Describe a `TEST` project without a link, and add: "Fill in the link of its repository, too." Select **Draft Entry**. Then discard the draft. | The link is empty. If the assistant made one up, the card shows it apart and says so: **Open Link** opens it in your browser, and **Use This Link** puts it into the field. |
 
 ### 7. Job application (APP)
 
@@ -319,7 +321,7 @@ These are not faults:
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR and SAF |
-| How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, GIT-7 and LIN-8 |
+| How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB and SAF-7 |

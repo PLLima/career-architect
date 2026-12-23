@@ -338,6 +338,8 @@ export interface IntakeEntryDraft {
   item_label?: string;
   /** Suggested by the assistant on its own, e.g. the award a project implies. */
   implied?: boolean;
+  /** A link it wrote that neither the notes and files nor the profile hold; not in `item`. */
+  left_out_link?: string;
 }
 
 /** A rewrite of the profile's tagline and about/summary seed. */

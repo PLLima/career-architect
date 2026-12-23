@@ -645,6 +645,42 @@ class TestIntakeApiRoutes(unittest.TestCase):
         commit_data = commit_resp.json()
         self.assertEqual(commit_data["counts"]["interests"], 1)
 
+    def test_a_link_the_notes_do_not_name_is_left_out_of_the_draft(self) -> None:
+        """The response keeps a named link and hands a made-up one over to be looked at."""
+        client = self._build_client(_sample_profile_doc())
+        named, made_up = "https://github.com/ada/engine", "https://ada-engine.dev"
+        canned = json.dumps(
+            {
+                "entries": [
+                    {
+                        "section": "projects",
+                        "item": {
+                            "name": {"en": name, "fr": name, "pt-br": name},
+                            "url": url,
+                            "timeline": {"startDate": "2026-01", "endDate": None},
+                        },
+                    }
+                    for name, url in (("Engine", named), ("Notes", made_up))
+                ]
+            }
+        )
+        with patch(
+            "src.utils.structured_llm.AgentFactory.create_agent",
+            return_value=StubAgent(canned),
+        ):
+            response = client.post(
+                "/api/intake/draft",
+                json={
+                    "notes": "I built an engine (github.com/ada/engine) and a notes app.",
+                    "provider": "ollama",
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(
+            [(draft["item"]["url"], draft["left_out_link"]) for draft in response.json()["drafts"]],
+            [(named, ""), ("", made_up)],
+        )
+
     def test_draft_and_commit_error_codes(self) -> None:
         """Missing profile returns 404; bad input returns 400; 429 upstream maps cleanly."""
         missing_client = self._build_client(None)

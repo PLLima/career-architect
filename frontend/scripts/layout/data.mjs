@@ -355,7 +355,11 @@ const ANSWERS = {
   '/api/strategy/resolve': strategy,
   '/api/intake/draft': {
     drafts: [
-      draft(1, { star_gaps: ['How many people used the simulator, and over which period?'] }),
+      draft(1, {
+        item: { ...profile.projects[1], url: '' },
+        star_gaps: ['How many people used the simulator, and over which period?'],
+        left_out_link: 'https://github.com/ada/analytical-engine-simulator-with-a-long-name',
+      }),
       draft(0, { action: 'update', item_id: 'p0', requested: false }),
       draft(2, { action: 'delete', item_id: 'p2' }),
     ],

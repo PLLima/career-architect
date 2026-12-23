@@ -1577,6 +1577,24 @@ describe('MultimodalIntakeView', () => {
     expect(screen.queryByTestId('intake-core-review')).not.toBeInTheDocument();
   });
 
+  it('labels the fields of each card on its own when two entries share a section', async () => {
+    const { container } = renderIntake({
+      draftCareerIntake: vi.fn().mockResolvedValue(
+        draftResponse({}, [{ ...SAMPLE_ENTRY, item: { ...SAMPLE_ENTRY.item, url: '' } }]),
+      ),
+    });
+    await draftWithNotes();
+    const cards = screen.getAllByTestId('intake-draft-review');
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      for (const label of [/^Project Name/, /^Project \/ Repository URL/, /^Start Date/, /^End Date/]) {
+        expect(card).toContainElement(within(card).getByRole('textbox', { name: label }));
+      }
+    }
+    const ids = [...container.querySelectorAll('[id]')].map(({ id }) => id);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+  });
+
   describe('links the assistant wrote', () => {
     const MADE_UP = 'https://github.com/PLLima/order-book-pro';
     const commit = () => screen.getByRole('button', { name: /^(Commit to|Update in) Career/ });

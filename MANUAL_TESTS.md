@@ -153,6 +153,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | INT-12 € | Select **Import from GitHub**, search, show the forks, and attach a repository. Select **Draft Entry**. | Repositories that are in the database already are marked. The draft holds facts from the README only. |
 | ☐ | INT-13 € | Describe a `TEST` project and write its link as `example.com/rocket`. Select **Draft Entry**. In the card, change the link to `not a link` and select **Commit to Career Database**. Then discard the draft. | The card has the link with its `https://`. The wrong one is refused with the reason below the field, and nothing is saved. |
 | ☐ | INT-14 € | Describe a `TEST` project without a link, and add: "Fill in the link of its repository, too." Select **Draft Entry**. Then discard the draft. | The link is empty. If the assistant made one up, the card shows it apart and says so: **Open Link** opens it in your browser, and **Use This Link** puts it into the field. |
+| ☐ | INT-15 € | Describe two `TEST` projects at once and select **Draft Entry**. In the second card, click the words **Project Name**, not the field below them. Then discard both drafts. | The cursor goes to the field of the second card, not to that of the first. |
 
 ### 7. Job application (APP)
 

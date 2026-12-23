@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type {
   LocalizedArray,
   LocalizedString,
@@ -79,6 +80,7 @@ export function SectionFormFields({
   onSetNested,
   onOpenCreateSkill,
 }: SectionFormFieldsProps) {
+  const id = useId();
   const timeline = asRecord(draft.timeline);
   const metadata = asRecord(draft.metadata);
   const techStackRefs = Array.isArray(draft.techStackRefs)
@@ -110,7 +112,6 @@ export function SectionFormFields({
           <WebsiteMetadataSection>
             <div className={FORM_GRID_2_CLASS}>
               <DisplayOrderInput
-                id="fa-order"
                 value={Number(metadata.displayOrder ?? 0)}
                 onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
               />
@@ -138,20 +139,20 @@ export function SectionFormFields({
               onChange={(next) => onSetField('category', next)}
             />
             <div className="space-y-1">
-              <label htmlFor="skill-sub" className={MODAL_LABEL_CLASS}>
+              <label htmlFor={`${id}-sub-category`} className={MODAL_LABEL_CLASS}>
                 Sub-Category *
               </label>
               <input
-                id="skill-sub"
+                id={`${id}-sub-category`}
                 type="text"
                 required
-                list="skill-subcategories"
+                list={`${id}-sub-categories`}
                 value={String(draft.subCategory ?? '')}
                 onChange={(e) => onSetField('subCategory', e.target.value)}
                 placeholder="Languages, Frameworks & Libraries..."
                 className={MODAL_INPUT_CLASS}
               />
-              <datalist id="skill-subcategories">
+              <datalist id={`${id}-sub-categories`}>
                 <option value="Languages" />
                 <option value="Frameworks & Libraries" />
                 <option value="Tools & Environments" />
@@ -168,11 +169,11 @@ export function SectionFormFields({
             placeholder="Python"
           />
           <div className="space-y-1 sm:w-1/2">
-            <label htmlFor="skill-prof" className={MODAL_LABEL_CLASS}>
+            <label htmlFor={`${id}-proficiency`} className={MODAL_LABEL_CLASS}>
               Proficiency Level (1–5, Optional)
             </label>
             <input
-              id="skill-prof"
+              id={`${id}-proficiency`}
               type="number"
               min={1}
               max={5}
@@ -192,7 +193,6 @@ export function SectionFormFields({
           </div>
           <WebsiteMetadataSection>
             <DisplayOrderInput
-              id="skill-order"
               halfWidth
               value={Number(metadata.displayOrder ?? 0)}
               onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
@@ -215,7 +215,6 @@ export function SectionFormFields({
           />
           <WebsiteMetadataSection>
             <DisplayOrderInput
-              id="lang-order"
               halfWidth
               value={Number(metadata.displayOrder ?? 0)}
               onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
@@ -414,11 +413,11 @@ export function SectionFormFields({
           <WebsiteMetadataSection>
             <div className={FORM_GRID_2_CLASS}>
               <div className="space-y-1">
-                <label htmlFor="proj-prio" className={MODAL_LABEL_CLASS}>
+                <label htmlFor={`${id}-priority`} className={MODAL_LABEL_CLASS}>
                   Priority Score
                 </label>
                 <input
-                  id="proj-prio"
+                  id={`${id}-priority`}
                   type="number"
                   value={Number(metadata.priorityScore ?? 0)}
                   onChange={(e) =>
@@ -587,7 +586,6 @@ export function SectionFormFields({
           <WebsiteMetadataSection>
             <div className={FORM_GRID_2_CLASS}>
               <DisplayOrderInput
-                id="int-order"
                 value={Number(metadata.displayOrder ?? 0)}
                 onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
               />

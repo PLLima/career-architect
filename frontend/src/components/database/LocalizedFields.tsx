@@ -1,5 +1,5 @@
 import { Plus, Search, Sparkles, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   PROFILE_LOCALES,
   type LocalizedArray,
@@ -169,7 +169,8 @@ export function LocalizedStringInput({
   activeLocale,
 }: LocalizedStringInputProps) {
   const current = value[activeLocale] ?? '';
-  const fieldId = `loc-str-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${activeLocale}`;
+  const fieldId = `${useId()}-${activeLocale}`;
+  const testName = `loc-str-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${activeLocale}`;
   const defaultLocale = useReferenceLocale();
   const referenceLocale = disabled
     ? null
@@ -235,7 +236,7 @@ export function LocalizedStringInput({
           locale={referenceLocale}
           text={(value[referenceLocale] ?? '').trim()}
           richText={richText}
-          testId={`translation-ref-${fieldId}`}
+          testId={`translation-ref-${testName}`}
         />
       )}
     </div>

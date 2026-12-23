@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Globe } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { LocalizedString, ProfileLocale } from '../../api/profileTypes';
 import { formatEnumLabel } from '../../utils/careerRichText';
 import { LocalizedStringInput } from './LocalizedFields';
@@ -65,6 +65,7 @@ export function TimelineFields({
   includeCourseworkEnd = false,
   onChange,
 }: TimelineFieldsProps) {
+  const id = useId();
   const endDate = typeof timeline.endDate === 'string' ? timeline.endDate : '';
   const isPresent = !endDate;
 
@@ -73,11 +74,11 @@ export function TimelineFields({
       className={includeCourseworkEnd ? FORM_GRID_3_CLASS : FORM_GRID_2_CLASS}
     >
       <div className="space-y-1">
-        <label htmlFor="field-start-date" className={MODAL_LABEL_CLASS}>
+        <label htmlFor={`${id}-start`} className={MODAL_LABEL_CLASS}>
           Start Date (YYYY-MM) *
         </label>
         <input
-          id="field-start-date"
+          id={`${id}-start`}
           type="text"
           required
           placeholder="2025-09"
@@ -89,7 +90,7 @@ export function TimelineFields({
       <div className="space-y-1">
         <div className="flex min-h-5 items-center justify-between gap-2">
           <label
-            htmlFor="field-end-date"
+            htmlFor={`${id}-end`}
             className="text-xs font-medium text-text-secondary"
           >
             End Date (YYYY-MM)
@@ -109,7 +110,7 @@ export function TimelineFields({
           </label>
         </div>
         <input
-          id="field-end-date"
+          id={`${id}-end`}
           type="text"
           disabled={isPresent}
           placeholder="2026-06"
@@ -120,11 +121,11 @@ export function TimelineFields({
       </div>
       {includeCourseworkEnd && (
         <div className="space-y-1">
-          <label htmlFor="field-cw-end-date" className={MODAL_LABEL_CLASS}>
+          <label htmlFor={`${id}-coursework-end`} className={MODAL_LABEL_CLASS}>
             Coursework End (Optional)
           </label>
           <input
-            id="field-cw-end-date"
+            id={`${id}-coursework-end`}
             type="text"
             placeholder="2027-06"
             value={String(timeline.courseworkEndDate ?? '')}
@@ -146,14 +147,15 @@ export function EducationTypeSelect({
   value: string;
   onChange: (next: string) => void;
 }) {
+  const id = useId();
   const known = EDUCATION_TYPE_OPTIONS.some((opt) => opt.value === value);
   return (
     <div className="space-y-1">
-      <label htmlFor="edu-type" className={MODAL_LABEL_CLASS}>
+      <label htmlFor={id} className={MODAL_LABEL_CLASS}>
         Education Type
       </label>
       <SelectMenu
-        id="edu-type"
+        id={id}
         value={value}
         onChange={onChange}
         options={[
@@ -173,13 +175,14 @@ export function AchievementOutcomeSelect({
   value: string;
   onChange: (next: string) => void;
 }) {
+  const id = useId();
   return (
     <div className="space-y-1">
-      <label htmlFor="ach-outcome" className={MODAL_LABEL_CLASS}>
+      <label htmlFor={id} className={MODAL_LABEL_CLASS}>
         Outcome
       </label>
       <SelectMenu
-        id="ach-outcome"
+        id={id}
         value={value}
         onChange={onChange}
         options={ACHIEVEMENT_OUTCOME_OPTIONS}
@@ -199,14 +202,15 @@ export function SkillCategorySelect({
   value: string;
   onChange: (next: string) => void;
 }) {
+  const id = useId();
   const known = SKILL_CATEGORY_OPTIONS.some((opt) => opt.value === value);
   return (
     <div className="space-y-1">
-      <label htmlFor="skill-cat" className={MODAL_LABEL_CLASS}>
+      <label htmlFor={id} className={MODAL_LABEL_CLASS}>
         Category *
       </label>
       <SelectMenu
-        id="skill-cat"
+        id={id}
         value={value}
         onChange={onChange}
         options={[
@@ -237,6 +241,7 @@ export function LanguageModalFields({
   onChangeLevel,
   onChangeFramework,
 }: LanguageModalFieldsProps) {
+  const id = useId();
   const isNative = isNativeLanguageLevel(level);
   const spec = findFrameworkSpec(frameworkOrStandard);
   const selectedFrameworkValue = spec
@@ -305,11 +310,11 @@ export function LanguageModalFields({
 
       <div className={FORM_GRID_2_CLASS}>
         <div className="space-y-1">
-          <label htmlFor="lang-fw-select" className={MODAL_LABEL_CLASS}>
+          <label htmlFor={`${id}-framework`} className={MODAL_LABEL_CLASS}>
             Framework / Standard
           </label>
           <SelectMenu
-            id="lang-fw-select"
+            id={`${id}-framework`}
             disabled={isNative}
             value={isNative ? '' : selectedFrameworkValue}
             onChange={handleSelectFramework}
@@ -322,11 +327,11 @@ export function LanguageModalFields({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="lang-level-select" className={MODAL_LABEL_CLASS}>
+          <label htmlFor={`${id}-level`} className={MODAL_LABEL_CLASS}>
             Proficiency Level ({activeLocale.toUpperCase()})
           </label>
           <SelectMenu
-            id="lang-level-select"
+            id={`${id}-level`}
             disabled={isNative || !spec}
             value={isNative ? '' : matchedLevelCode}
             onChange={handleSelectPresetLevel}
@@ -349,11 +354,11 @@ export function LanguageModalFields({
 
       {!isNative && selectedFrameworkValue === '__custom__' && (
         <div className="space-y-1">
-          <label htmlFor="lang-fw-custom" className={MODAL_LABEL_CLASS}>
+          <label htmlFor={`${id}-custom-framework`} className={MODAL_LABEL_CLASS}>
             Custom Framework Name
           </label>
           <input
-            id="lang-fw-custom"
+            id={`${id}-custom-framework`}
             type="text"
             value={frameworkOrStandard}
             onChange={(e) => onChangeFramework(e.target.value)}
@@ -444,16 +449,15 @@ export function ShowOnWebsiteCheckbox({
 }
 
 export function DisplayOrderInput({
-  id,
   value,
   onChange,
   halfWidth = false,
 }: {
-  id: string;
   value: number;
   onChange: (next: number) => void;
   halfWidth?: boolean;
 }) {
+  const id = useId();
   return (
     <div className={`space-y-1 ${halfWidth ? 'sm:w-1/2' : ''}`}>
       <label htmlFor={id} className={MODAL_LABEL_CLASS}>

@@ -72,7 +72,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ⏳ Manual Follow-Up — When Typed Text and Attachments Are Cleared (`9a1fbd2`, `e037509`, Implemented December 23, 2026, to Confirm in the Installed App)
+### ✅ Manual Follow-Up — When Typed Text and Attachments Are Cleared (`9a1fbd2`, `e037509`, Done by the Owner December 24, 2026)
+- **Status:** ✅ the owner did the tests CLR-1 to CLR-10 and APP-5 of [MANUAL_TESTS.md](MANUAL_TESTS.md) in the installed app, and all of them passed.
 - **Owner's rules:** data is kept by default. Once everything is published (or the drafts are saved), it is cleared the next time the section is entered; exporting a PDF does not count. A button offers to clear all of it, attachments included.
 - **Decided where the rules left a gap:**
   - *Only part of it is published:* everything stays until each document that was asked for is published, and while another document for the same company is open.
@@ -81,7 +82,6 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - *Clear All* removes what was typed and attached, never a document or draft that is not saved. Each document keeps the position it was written for, so it can still be published.
   - *Mistakes:* **Undo** brings everything back, and what came back is not cleared again until something is generated or published.
   - *Baseline CVs* have nothing typed, so nothing is cleared there.
-- **To try by hand:** the tests CLR-1 to CLR-10 and APP-5 of [MANUAL_TESTS.md](MANUAL_TESTS.md).
 - **Known limitation:** Undo lasts until the app closes.
 
 ### ✅ Manual Follow-Up — Going On Where the Work Ended (Done by the Owner December 23, 2026)

@@ -6,10 +6,17 @@ The owner expects these steps every time, without having to ask:
 1. **Audit first.** Read the code, tests and docs involved and find the root cause before editing.
 2. **Code carefully**, one concern at a time.
 3. **Test.** Add or update tests with every change. Coverage stays **≥ 95%** on each stack (Python, frontend).
-4. **Document** in the same change: `README.md`, `ROADMAP.md`, the regression ledger in `BACKLOG_FIXES.md`, and `MANUAL_TESTS.md` (every feature has a test a person can do in the installed app; `tests/test_manual_tests_guide.py` finds labels that are no longer in the app).
+4. **Document** in the same change: `README.md`, `ROADMAP.md`, the regression ledger in `BACKLOG_FIXES.md`, and **always** `MANUAL_TESTS.md` (see "The manual tests always match the app").
 5. **Commit atomically**: one fix or feature per commit, with its tests and docs, in Conventional Commits style.
 6. **When everything is done**, do one overhaul refactor of what changed, update the docs once more, and make one final commit.
 7. **Say when it is ready to test**, and list what could not be verified automatically. Propose the next version as "Semantic Versioning" below says. Releases (version bumps, tags, pushes) wait for the owner's go-ahead.
+
+## The manual tests always match the app
+`MANUAL_TESTS.md` is how the owner checks the installed app, here and on other systems. It is updated without being asked, in the same commit as **every** change a person can notice:
+- **Added or changed**: a test says what to do and what should happen, also when something is refused. Change the test that covers it already, or add one at the end of its area, so that known numbers keep their meaning.
+- **Removed or renamed**: its test, the labels and the table "What to test after a change" follow. `tests/test_manual_tests_guide.py` finds labels that are gone, never a test that is missing: look for that yourself.
+- **Handing over**: the final message and the follow-up in `BACKLOG_FIXES.md` name the tests to do for this batch. Results the owner reports are noted there with their date.
+- **Nothing to notice** (a refactor, a test): the guide stays as it is.
 
 ## Never weaken security, privacy or accessibility
 Every feature, fix and refactor leaves all three at least as strong as before:

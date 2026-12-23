@@ -19,6 +19,15 @@ Every feature, fix and refactor leaves all three at least as strong as before:
 
 If a request can only be done by weakening one of them, say so and propose a safer way instead of doing it quietly.
 
+## Safe to close, stop, kill or lose power at any moment
+The app must survive a closed window, a killed process, a crash and a power cut in the middle of anything it does (MongoDB, Cloudinary, GitHub, a model, pdflatex) without losing or half-changing data. Every feature, fix and refactor keeps this; `README.md` ("Safe to Close, Stop or Lose Power") says how it works today.
+- **A save is finished, a run can end anywhere.** Every new endpoint that is not a `GET` is added to one of the two lists in `tests/test_safe_to_stop.py`, and to `describeWork` in the frontend when closing should ask first. Work that can end anywhere writes nothing that needs a second step.
+- **One change, one write.** What belongs together goes into the database in one operation. A replacement is stored before what it replaces is removed, and an upload before the record that points at it. If two systems must change, choose the order in which an interruption leaves an extra copy, never a gap, and make doing it again complete it.
+- **Files are written whole**, through `utils/safe_files.py`. External programs run through `utils/external_tools.py`, with a time limit, and end with the service.
+- **Work that costs money or typing is kept** until it is saved: documents, notes, drafts and forms that would be missed come back after a restart. Stored state is checked when it is read, and anything unreadable is ignored, not fatal.
+- **Closing asks while work is under way** and never traps the user. **Stop** ends the work in the service too, before its next model call.
+- **Test the interruption**, not only the success: stop between two steps and check what is left.
+
 ## Correct English in everything people read
 Applies to interface texts, messages, prompts' visible output and docs, in American English. Read every new or changed text against this list; `tests/test_user_facing_texts.py` only catches the slips a pattern can find.
 1. **Grammar**: subject and verb agree, pronouns match what they stand for; right tense and verb form (present perfect or past simple, base form after modals, gerund or infinitive); right article (`a`, `an`, `the`, none) for countable and uncountable nouns; right preposition ("married to"); right pronoun and modifier (who/whom, affect/effect), with no dangling or misplaced modifier.

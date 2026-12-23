@@ -236,7 +236,7 @@ class TestNetworkingContext(unittest.TestCase):
         # pdftotext missing, timeout, non-zero exit, and empty PDF text
         pdf_b64 = base64.b64encode(b"%PDF-1.4\nbody").decode("ascii")
         with patch(
-            "src.utils.networking_context.subprocess.run",
+            "src.utils.networking_context.run_tool",
             side_effect=FileNotFoundError("no pdftotext"),
         ):
             with self.assertRaises(ValueError) as ctx1:
@@ -244,7 +244,7 @@ class TestNetworkingContext(unittest.TestCase):
             self.assertIn("pdftotext", str(ctx1.exception))
 
         with patch(
-            "src.utils.networking_context.subprocess.run",
+            "src.utils.networking_context.run_tool",
             side_effect=subprocess.TimeoutExpired("pdftotext", 20),
         ):
             with self.assertRaises(ValueError) as ctx2:
@@ -252,7 +252,7 @@ class TestNetworkingContext(unittest.TestCase):
             self.assertIn("timed out", str(ctx2.exception))
 
         with patch(
-            "src.utils.networking_context.subprocess.run",
+            "src.utils.networking_context.run_tool",
             return_value=subprocess.CompletedProcess(
                 args=[], returncode=1, stdout=b"", stderr=b"corrupt pdf"
             ),
@@ -262,7 +262,7 @@ class TestNetworkingContext(unittest.TestCase):
             self.assertIn("corrupt pdf", str(ctx3.exception))
 
         with patch(
-            "src.utils.networking_context.subprocess.run",
+            "src.utils.networking_context.run_tool",
             return_value=subprocess.CompletedProcess(
                 args=[], returncode=0, stdout=b"   ", stderr=b""
             ),
@@ -338,7 +338,7 @@ class TestNetworkingContext(unittest.TestCase):
                 transport=httpx.MockTransport(_handler), follow_redirects=True
             ) as mock_http,
             patch(
-                "src.utils.networking_context.subprocess.run",
+                "src.utils.networking_context.run_tool",
                 return_value=subprocess.CompletedProcess(
                     args=[], returncode=0, stdout=b"PDF career brochure", stderr=b""
                 ),

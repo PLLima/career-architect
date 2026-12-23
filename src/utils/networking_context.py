@@ -18,6 +18,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from src.utils.external_tools import run_tool
+
 logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MiB
@@ -107,13 +109,7 @@ def _extract_pdf_bytes_text(raw_bytes: bytes) -> str:
     if not raw_bytes.startswith(b"%PDF-"):
         raise ValueError("Uploaded PDF file does not start with a valid %PDF- header.")
     try:
-        proc = subprocess.run(
-            ["pdftotext", "-layout", "-", "-"],
-            input=raw_bytes,
-            capture_output=True,
-            timeout=20,
-            check=False,
-        )
+        proc = run_tool(["pdftotext", "-layout", "-", "-"], content=raw_bytes, timeout=20)
     except FileNotFoundError as exc:
         raise ValueError(
             "pdftotext is not installed on this system (install poppler-utils)."

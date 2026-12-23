@@ -26,6 +26,7 @@ from src.utils.pdf_compiler import (
     render_pdf_page_png,
     slugify_filename_segment,
 )
+from src.utils.safe_files import write_file
 
 logger = logging.getLogger(__name__)
 
@@ -241,7 +242,7 @@ def resolve_archived_pdf_bytes(
 
     try:
         target_cache.mkdir(parents=True, exist_ok=True)
-        pdf_cache_file.write_bytes(pdf_bytes)
+        write_file(pdf_cache_file, pdf_bytes)
     except OSError as exc:
         logger.debug("Skipping archive PDF cache write: %s", exc)
     return pdf_bytes
@@ -326,7 +327,7 @@ def render_archived_page_png(  # pylint: disable=too-many-arguments
 
         try:
             target_cache.mkdir(parents=True, exist_ok=True)
-            png_cache_file.write_bytes(png_bytes)
+            write_file(png_cache_file, png_bytes)
         except OSError as exc:
             logger.debug("Skipping archive PNG cache write: %s", exc)
         return png_bytes

@@ -3,8 +3,9 @@ Copies of stored files (saved documents, profile media) written into a folder
 the user picked in the desktop app's native dialog.
 
 The folder must already exist and be writable, every name is reduced to a
-plain file name that Windows, macOS and Linux all accept, and an existing
-file is never replaced: a copy gets " (2)", " (3)" and so on instead.
+plain file name that Windows, macOS and Linux all accept, an existing file is
+never replaced (a copy gets " (2)", " (3)" and so on instead), and no name ever
+stands for half a file.
 """
 
 from __future__ import annotations
@@ -13,10 +14,13 @@ import os
 import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from itertools import chain
 from pathlib import Path
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
+
+from src.utils.safe_files import write_new_file
 
 # Characters no common file system accepts in a name, plus control characters.
 _UNSAFE_CHARACTERS = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
@@ -78,22 +82,17 @@ def save_files_to_folder(
     folder = validated_folder(destination_dir)
     saved: list[str] = []
     for name, content in files:
-        saved.append(_write_new_file(folder, safe_filename(name), content))
+        saved.append(_save_under_free_name(folder, safe_filename(name), content))
     return str(folder), saved
 
 
-def _write_new_file(folder: Path, name: str, content: bytes) -> str:
+def _save_under_free_name(folder: Path, name: str, content: bytes) -> str:
     stem, ext = os.path.splitext(name)
-    for attempt in range(1, _MAX_COPIES + 1):
-        candidate = f"{stem}{ext}" if attempt == 1 else f"{stem} ({attempt}){ext}"
-        try:
-            # "x" creates the file only if nothing, not even a link, has the name.
-            with open(folder / candidate, "xb") as handle:
-                handle.write(content)
-        except FileExistsError:
-            continue
-        return candidate
-    raise ValueError(f"The chosen folder already has {_MAX_COPIES} copies of {name}.")
+    copies = (f"{stem} ({copy}){ext}" for copy in range(2, _MAX_COPIES + 1))
+    saved = write_new_file(folder, chain([name], copies), content)
+    if saved is None:
+        raise ValueError(f"The chosen folder already has {_MAX_COPIES} copies of {name}.")
+    return saved
 
 
 @contextmanager

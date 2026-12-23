@@ -27,6 +27,7 @@ from src.utils.cloudinary_client import (
     prepare_signature_pdf,
 )
 from src.utils.pdf_compiler import render_pdf_page_png
+from src.utils.safe_files import write_file
 
 
 class ManagedMediaAssetSchema(BaseModel):
@@ -109,14 +110,27 @@ def _decode_base64_payload(content_base64: str) -> bytes:
     return raw
 
 
-def _write_local_asset(target_dir: str, filename: str, raw_bytes: bytes) -> str:
+def _store_assets(
+    studio: Any, contents: dict[str, bytes], *, sync_to_cloudinary: bool
+) -> tuple[bool, dict[str, str]]:
+    """
+    Keep new versions of managed files. The cloud takes them first, because this
+    computer's copies are filled from there: an upload that fails or is interrupted
+    leaves the old ones in use here. Returns whether they were uploaded, and the address
+    of each.
+    """
+    cloud = studio.get_cloudinary_client()
+    uploads = sync_to_cloudinary and cloud.is_configured()
+    addresses: dict[str, str] = {}
+    if uploads:
+        for filename, content in contents.items():
+            stored = cloud.upload_profile_asset(content, spec=MANAGED_LATEX_ASSETS[filename])
+            addresses[filename] = stored.secure_url
+    target_dir = _assets_dir_for(studio)
     os.makedirs(target_dir, exist_ok=True)
-    dest_path = os.path.join(target_dir, filename)
-    tmp_path = f"{dest_path}.tmp"
-    with open(tmp_path, "wb") as handle:
-        handle.write(raw_bytes)
-    os.replace(tmp_path, dest_path)
-    return dest_path
+    for filename, content in contents.items():
+        write_file(os.path.join(target_dir, filename), content)
+    return uploads, addresses
 
 
 def _update_profile_picture_url(studio: Any, profile_url: str) -> None:
@@ -226,27 +240,13 @@ def _register_media_write_routes(api: FastAPI, studio: Any) -> None:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        target_dir = _assets_dir_for(studio)
-        _write_local_asset(target_dir, "ProfilePhoto.jpg", default_bytes)
-        _write_local_asset(target_dir, "ProfilePhoto_light.jpg", light_bytes)
-
-        cloud = studio.get_cloudinary_client()
-        uploaded = False
-        profile_url = ""
-        if req.sync_to_cloudinary and cloud.is_configured():
-            default_res = cloud.upload_profile_asset(
-                default_bytes,
-                spec=MANAGED_LATEX_ASSETS["ProfilePhoto.jpg"],
-                target_dir=target_dir,
-            )
-            cloud.upload_profile_asset(
-                light_bytes,
-                spec=MANAGED_LATEX_ASSETS["ProfilePhoto_light.jpg"],
-                target_dir=target_dir,
-            )
-            uploaded = True
-            profile_url = default_res.secure_url
-            _update_profile_picture_url(studio, profile_url)
+        uploaded, addresses = _store_assets(
+            studio,
+            {"ProfilePhoto.jpg": default_bytes, "ProfilePhoto_light.jpg": light_bytes},
+            sync_to_cloudinary=req.sync_to_cloudinary,
+        )
+        profile_url = addresses.get("ProfilePhoto.jpg", "")
+        _update_profile_picture_url(studio, profile_url)
 
         return ProfilePhotoUploadResponse(
             uploaded_to_cloudinary=uploaded,
@@ -265,25 +265,13 @@ def _register_media_write_routes(api: FastAPI, studio: Any) -> None:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        target_dir = _assets_dir_for(studio)
-        _write_local_asset(target_dir, "Signature.pdf", pdf_bytes)
-
-        cloud = studio.get_cloudinary_client()
-        uploaded = False
-        sig_url = ""
-        if req.sync_to_cloudinary and cloud.is_configured():
-            res = cloud.upload_profile_asset(
-                pdf_bytes,
-                spec=MANAGED_LATEX_ASSETS["Signature.pdf"],
-                target_dir=target_dir,
-            )
-            uploaded = True
-            sig_url = res.secure_url
-
+        uploaded, addresses = _store_assets(
+            studio, {"Signature.pdf": pdf_bytes}, sync_to_cloudinary=req.sync_to_cloudinary
+        )
         return SignatureUploadResponse(
             uploaded_to_cloudinary=uploaded,
             bytes_written=len(pdf_bytes),
-            signature_url=sig_url,
+            signature_url=addresses.get("Signature.pdf", ""),
             assets=_serialize_managed_assets(studio),
         )
 

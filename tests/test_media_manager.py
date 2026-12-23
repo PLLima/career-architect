@@ -11,7 +11,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import httpx
 from fastapi.testclient import TestClient
@@ -294,6 +294,25 @@ class TestMediaManagerEndpoints(unittest.TestCase):
             self.assertEqual(outside.status_code, 404)
             self.assertEqual(outside.json()["detail"], "There is no media file named ../../.env.")
             self.assertEqual(sorted(os.listdir(out_dir)), ["ProfilePhoto.jpg", "Signature.pdf"])
+
+    def test_an_upload_that_stops_halfway_leaves_the_old_photo_in_use(self) -> None:
+        """The cloud fills this computer's copies, so it takes a new photo first."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            client, fake_db, _ = self._build_client(tmp_dir)
+            for name in ("ProfilePhoto.jpg", "ProfilePhoto_light.jpg"):
+                Path(tmp_dir, name).write_bytes(b"old")
+            photo_b64 = base64.b64encode(_make_sample_jpeg_with_exif(1200, 1200)).decode()
+            payload = {"filename": "headshot.jpg", "content_base64": photo_b64}
+            with (
+                patch.object(
+                    CloudinaryClient, "upload_profile_asset", side_effect=RuntimeError("offline")
+                ),
+                self.assertRaises(RuntimeError),
+            ):
+                client.post("/api/media/profile-photo", json=payload)
+            for name in ("ProfilePhoto.jpg", "ProfilePhoto_light.jpg"):
+                self.assertEqual(Path(tmp_dir, name).read_bytes(), b"old")
+            fake_db.db["professionals"].update_one.assert_not_called()
 
     def test_saving_media_fetches_a_missing_copy_from_the_cloud(self) -> None:
         """A file only in the cloud is fetched to this computer, then saved to the folder."""

@@ -19,7 +19,9 @@ from src.agents.base import strip_thinking_blocks
 from src.config import Config
 from src.utils.cloudinary_client import optimize_cached_profile_photo_file
 from src.utils.count_of import count_of
+from src.utils.external_tools import run_tool
 from src.utils.local_time import local_now
+from src.utils.safe_files import write_file
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +79,8 @@ SENIOR_RESUME_YOE_THRESHOLD: float = 8.0
 _UNSET_MAX_PAGES: int = -1
 # A resume compiles in a few seconds; a source that loops never ends on its own.
 PDFLATEX_TIMEOUT_SECONDS = 120
+# Reading or drawing a page takes a moment; a damaged PDF can keep the program busy.
+POPPLER_TIMEOUT_SECONDS = 30
 _T1_FONTENC_RE = re.compile(
     r"(^[^\n%]*\\usepackage\s*\[[^\]]*\bT1\b[^\]]*\]\s*\{fontenc\}[^\n]*)",
     re.MULTILINE,
@@ -366,19 +370,17 @@ def get_pdf_page_count(pdf_path: str) -> int | None:
         return None
 
     try:
-        info = subprocess.run(
+        info = run_tool(
             ["pdfinfo", pdf_path],
-            capture_output=True,
-            text=True,
+            timeout=POPPLER_TIMEOUT_SECONDS,
             encoding="utf-8",
             errors="replace",
-            check=False,
         )
         if info.returncode == 0:
             match = _PDFINFO_PAGES_RE.search(info.stdout)
             if match:
                 return int(match.group(1))
-    except FileNotFoundError:
+    except (FileNotFoundError, subprocess.TimeoutExpired):
         pass
 
     try:
@@ -480,7 +482,7 @@ def render_pdf_page_png(
 
     clamped_dpi = max(72, min(300, int(dpi)))
     try:
-        proc = subprocess.run(
+        proc = run_tool(
             [
                 "pdftoppm",
                 "-png",
@@ -493,13 +495,14 @@ def render_pdf_page_png(
                 "-singlefile",
                 pdf_path,
             ],
-            capture_output=True,
-            check=False,
+            timeout=POPPLER_TIMEOUT_SECONDS,
         )
     except FileNotFoundError as exc:
         raise RuntimeError(
             "pdftoppm is not installed on this system."
         ) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"Page {page_number} took too long to draw.") from exc
 
     if proc.returncode != 0 or not proc.stdout.startswith(b"\x89PNG\r\n\x1a\n"):
         stderr_text = proc.stderr.decode("utf-8", errors="replace").strip()
@@ -670,8 +673,7 @@ class PDFCompiler:
         tex_filepath = os.path.join(project_dir, f"{filename_base}.tex")
         pdf_path = os.path.join(project_dir, f"{filename_base}.pdf")
 
-        with open(tex_filepath, "w", encoding="utf-8") as f:
-            f.write(clean_code)
+        write_file(tex_filepath, clean_code.encode("utf-8"))
 
         self._ensure_referenced_assets(clean_code, project_dir)
         compile_env = self._build_pdflatex_env(project_dir)
@@ -683,7 +685,7 @@ class PDFCompiler:
             # Run inside the document's folder and name the file without a path:
             # TeX's paranoid mode refuses names with a folder starting with "."
             # (the installed app keeps documents under ~/.local/share on Linux).
-            result = subprocess.run(
+            result = run_tool(
                 [
                     "pdflatex",
                     "-no-shell-escape",
@@ -691,12 +693,9 @@ class PDFCompiler:
                     os.path.basename(tex_filepath),
                 ],
                 cwd=project_dir,
-                capture_output=True,
-                text=True,
                 encoding="utf-8",
                 errors="replace",
                 env=compile_env,
-                check=False,
                 timeout=PDFLATEX_TIMEOUT_SECONDS,
             )
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:

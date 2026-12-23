@@ -17,6 +17,7 @@ import httpx
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from src.config import Config
+from src.utils.safe_files import write_file
 
 logger = logging.getLogger(__name__)
 
@@ -147,11 +148,8 @@ def optimize_cached_profile_photo_file(file_path: str, filename: str) -> bool:
     if optimized == original:
         return False
 
-    tmp_path = f"{file_path}.opt.tmp"
     try:
-        with open(tmp_path, "wb") as handle:
-            handle.write(optimized)
-        os.replace(tmp_path, file_path)
+        write_file(file_path, optimized)
         logger.info(
             "Optimized local cached asset '%s' (%d -> %d bytes).",
             filename,
@@ -160,8 +158,6 @@ def optimize_cached_profile_photo_file(file_path: str, filename: str) -> bool:
         )
         return True
     except OSError:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
         return False
 
 
@@ -763,7 +759,6 @@ class CloudinaryClient:
                 f"{spec.resource_type}/upload/{spec.cloudinary_name}.{spec.asset_format}"
             )
             dest_path = os.path.join(target_dir, spec.local_filename)
-            tmp_path = f"{dest_path}.tmp"
             try:
                 response = self._get(url)
                 response.raise_for_status()
@@ -776,13 +771,9 @@ class CloudinaryClient:
                 cached_bytes = optimize_cached_profile_photo(
                     raw_bytes, spec.local_filename
                 )
-                with open(tmp_path, "wb") as handle:
-                    handle.write(cached_bytes)
-                os.replace(tmp_path, dest_path)
+                write_file(dest_path, cached_bytes)
                 synced[spec.local_filename] = os.path.abspath(dest_path)
             except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-                if os.path.exists(tmp_path):
-                    os.remove(tmp_path)
                 logger.warning(
                     "Failed to sync LaTeX asset '%s' from Cloudinary: %s",
                     spec.local_filename,
@@ -795,12 +786,11 @@ class CloudinaryClient:
         raw_bytes: bytes,
         *,
         spec: CloudinaryLatexAssetSpec,
-        target_dir: str | None = None,
     ) -> CloudinaryUploadResult:
         """
         Upload a managed profile visual asset (`ProfilePhoto.jpg`,
         `ProfilePhoto_light.jpg`, or `Signature.pdf`) into Cloudinary's
-        `{root}/images/profile` Dynamic Folder and refresh local cache when set.
+        `{root}/images/profile` Dynamic Folder.
         """
         creds = self._require_credentials()
         asset_folder = f"{self.root_folder.strip('/')}/images/profile"
@@ -832,13 +822,6 @@ class CloudinaryClient:
         if not raw_url:
             raise RuntimeError("Cloudinary upload response omitted secure_url.")
         clean_url = strip_cloudinary_version(raw_url)
-        if target_dir:
-            os.makedirs(target_dir, exist_ok=True)
-            dest = os.path.join(target_dir, spec.local_filename)
-            tmp = f"{dest}.upload.tmp"
-            with open(tmp, "wb") as handle:
-                handle.write(raw_bytes)
-            os.replace(tmp, dest)
         raw_bytes_count = payload.get("bytes")
         return CloudinaryUploadResult(
             public_id=str(payload.get("public_id") or spec.cloudinary_name),

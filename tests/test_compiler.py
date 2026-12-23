@@ -132,7 +132,7 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             compiler = PDFCompiler(output_dir=tmp_dir)
             mock_result = MagicMock(returncode=0)
             with patch(
-                "src.utils.pdf_compiler.subprocess.run", return_value=mock_result
+                "src.utils.pdf_compiler.run_tool", return_value=mock_result
             ) as mock_run:
                 compiler.compile(raw_latex, document_type="resume", language="en")
                 mock_run.assert_called_once()
@@ -250,7 +250,7 @@ class TestPDFMetadataSanitization(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             compiler = PDFCompiler(output_dir=tmp_dir)
             with patch(
-                "src.utils.pdf_compiler.subprocess.run",
+                "src.utils.pdf_compiler.run_tool",
                 side_effect=FileNotFoundError(),
             ):
                 result = compiler.compile_detailed(
@@ -555,7 +555,7 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             # Also verify encoding/errors flags are explicitly passed to subprocess.run
             mock_proc = MagicMock(returncode=1, stdout="! Error\n", stderr="")
             with patch(
-                "src.utils.pdf_compiler.subprocess.run", return_value=mock_proc
+                "src.utils.pdf_compiler.run_tool", return_value=mock_proc
             ) as mock_run:
                 compiler.compile_detailed(
                     broken_tex,
@@ -611,14 +611,14 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             fake_pdf = Path(tmp) / "fake.pdf"
             fake_pdf.write_bytes(b"%PDF-1.4\n/Type /Page\n/Type /Page\n")
             with patch(
-                "src.utils.pdf_compiler.subprocess.run",
+                "src.utils.pdf_compiler.run_tool",
                 side_effect=FileNotFoundError("no pdfinfo"),
             ):
                 self.assertEqual(get_pdf_page_count(str(fake_pdf)), 2)
 
             with (
                 patch(
-                    "src.utils.pdf_compiler.subprocess.run",
+                    "src.utils.pdf_compiler.run_tool",
                     side_effect=FileNotFoundError("no pdfinfo"),
                 ),
                 patch("builtins.open", side_effect=OSError("unreadable")),
@@ -629,7 +629,7 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 render_pdf_page_png("/nonexistent/file.pdf", 1)
             with patch(
-                "src.utils.pdf_compiler.subprocess.run",
+                "src.utils.pdf_compiler.run_tool",
                 side_effect=FileNotFoundError("no pdftoppm"),
             ):
                 with self.assertRaises(RuntimeError) as ctx_missing:
@@ -637,7 +637,7 @@ class TestPDFMetadataSanitization(unittest.TestCase):
                 self.assertIn("pdftoppm is not installed", str(ctx_missing.exception))
 
             with patch(
-                "src.utils.pdf_compiler.subprocess.run",
+                "src.utils.pdf_compiler.run_tool",
                 return_value=MagicMock(returncode=1, stdout=b"", stderr=b"bad pdf"),
             ):
                 with self.assertRaises(RuntimeError) as ctx_fail:
@@ -708,7 +708,7 @@ class TestPdflatexFolders(unittest.TestCase):
         """No absolute path reaches TeX, wherever the app keeps its documents."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             with patch(
-                "src.utils.pdf_compiler.subprocess.run", return_value=MagicMock(returncode=1)
+                "src.utils.pdf_compiler.run_tool", return_value=MagicMock(returncode=1)
             ) as mock_run:
                 result = PDFCompiler(output_dir=tmp_dir).compile_detailed(
                     "\\documentclass{article}\\begin{document}x\\end{document}"

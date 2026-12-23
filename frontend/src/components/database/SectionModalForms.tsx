@@ -7,7 +7,7 @@ import type {
   SkillItem,
 } from '../../api/profileTypes';
 import { checkLink } from '../../utils/contactChecks';
-import { CheckedField } from '../ui/CheckedField';
+import { CheckedField, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import {
   DateListEditor,
   LocalizedArrayEditor,
@@ -23,8 +23,6 @@ import {
   FORM_GRID_2_CLASS,
   FORM_GRID_3_CLASS,
   LanguageModalFields,
-  MODAL_INPUT_CLASS,
-  MODAL_LABEL_CLASS,
   ShowOnWebsiteCheckbox,
   SkillCategorySelect,
   TimelineFields,
@@ -139,7 +137,7 @@ export function SectionFormFields({
               onChange={(next) => onSetField('category', next)}
             />
             <div className="space-y-1">
-              <label htmlFor={`${id}-sub-category`} className={MODAL_LABEL_CLASS}>
+              <label htmlFor={`${id}-sub-category`} className={FIELD_LABEL_CLASS}>
                 Sub-Category *
               </label>
               <input
@@ -150,7 +148,7 @@ export function SectionFormFields({
                 value={String(draft.subCategory ?? '')}
                 onChange={(e) => onSetField('subCategory', e.target.value)}
                 placeholder="Languages, Frameworks & Libraries..."
-                className={MODAL_INPUT_CLASS}
+                className={FIELD_INPUT_CLASS}
               />
               <datalist id={`${id}-sub-categories`}>
                 <option value="Languages" />
@@ -169,7 +167,7 @@ export function SectionFormFields({
             placeholder="Python"
           />
           <div className="space-y-1 sm:w-1/2">
-            <label htmlFor={`${id}-proficiency`} className={MODAL_LABEL_CLASS}>
+            <label htmlFor={`${id}-proficiency`} className={FIELD_LABEL_CLASS}>
               Proficiency Level (1–5, Optional)
             </label>
             <input
@@ -188,7 +186,7 @@ export function SectionFormFields({
                   e.target.value ? Number(e.target.value) : null,
                 )
               }
-              className={MODAL_INPUT_CLASS}
+              className={FIELD_INPUT_CLASS}
             />
           </div>
           <WebsiteMetadataSection>
@@ -413,7 +411,7 @@ export function SectionFormFields({
           <WebsiteMetadataSection>
             <div className={FORM_GRID_2_CLASS}>
               <div className="space-y-1">
-                <label htmlFor={`${id}-priority`} className={MODAL_LABEL_CLASS}>
+                <label htmlFor={`${id}-priority`} className={FIELD_LABEL_CLASS}>
                   Priority Score
                 </label>
                 <input
@@ -427,7 +425,7 @@ export function SectionFormFields({
                       Number(e.target.value),
                     )
                   }
-                  className={MODAL_INPUT_CLASS}
+                  className={FIELD_INPUT_CLASS}
                 />
               </div>
               <ShowOnWebsiteCheckbox

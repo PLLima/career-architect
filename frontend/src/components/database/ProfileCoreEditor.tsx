@@ -1,6 +1,6 @@
 import { ExternalLink, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { CheckedField, FIELD_INPUT_CLASS } from '../ui/CheckedField';
+import { CheckedField, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { PhoneField } from '../ui/PhoneField';
 import { SelectMenu } from '../ui/SelectMenu';
 import { FORM_GRID_2_CLASS, FORM_GRID_3_CLASS } from './SectionModalHelpers';
@@ -414,7 +414,7 @@ export function ProfileCoreEditor({
               <div className="space-y-1">
                 <label
                   htmlFor="core-default-lang"
-                  className="block leading-5 text-xs font-medium text-text-secondary"
+                  className={FIELD_LABEL_CLASS}
                 >
                   Default Language
                 </label>
@@ -438,7 +438,7 @@ export function ProfileCoreEditor({
             <div className="space-y-1">
               <label
                 htmlFor="core-max-pages"
-                className="block leading-5 text-xs font-medium text-text-secondary"
+                className={FIELD_LABEL_CLASS}
               >
                 Targeted Resume Page Cap Override
               </label>
@@ -472,7 +472,7 @@ export function ProfileCoreEditor({
             <div className="space-y-1">
               <label
                 htmlFor="core-website-max-projects"
-                className="block leading-5 text-xs font-medium text-text-secondary"
+                className={FIELD_LABEL_CLASS}
               >
                 Projects Shown on Website (max)
               </label>

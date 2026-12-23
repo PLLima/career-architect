@@ -72,6 +72,17 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
+### ⏳ Manual Follow-Up — Checked Addresses, Phone Number and Links (`9b8e5c2`, `5cfd2d6`, `a09b29d`, `fc7105a`, Implemented December 24, 2026, to Confirm in the Installed App)
+- **Owner's request:** Profile Core must not take any text as an email address, every kind of link needs its own check, the phone number is chosen by country, and the same rules apply to what a person types and to what a model drafts.
+- **Decided on the way:**
+  - *One stored form:* the website adds the `https://` to the LinkedIn and GitHub profiles by itself and uses entry links as they are. Profiles are therefore stored as `linkedin.com/in/…` and `github.com/…`, and entry links and the photo with their `https://`. Everything stored today already passes and stays as it is.
+  - *When it speaks:* once a field is left or the form is saved, never while typing.
+  - *Phone number:* the interface knows the numbers of each country. The service, which has no such list, checks only the international form.
+  - *Links from a model:* a draft keeps a link only when the notes, the text of the attachments or the profile name it. Any other is shown apart, to be opened and used only if the user says so. A model cannot change the email address, the phone number or the profile's links at all.
+  - *No link is opened to check it:* that would tell other sites what is being written. A link can therefore have the right form and still lead nowhere.
+- **To try by hand:** the tests COR-4 to COR-9, SEC-10, INT-13 to INT-15, GIT-7 and LIN-8 of [MANUAL_TESTS.md](MANUAL_TESTS.md).
+- **Known limitations:** a link that stands only in a picture sent to a cloud model is not in the text, so it is left out and offered. A link inside the sentences of an entry is not checked.
+
 ### ✅ Manual Follow-Up — When Typed Text and Attachments Are Cleared (`9a1fbd2`, `e037509`, Done by the Owner December 24, 2026)
 - **Status:** ✅ the owner did the tests CLR-1 to CLR-10 and APP-5 of [MANUAL_TESTS.md](MANUAL_TESTS.md) in the installed app, and all of them passed.
 - **Owner's rules:** data is kept by default. Once everything is published (or the drafts are saved), it is cleared the next time the section is entered; exporting a PDF does not count. A button offers to clear all of it, attachments included.
@@ -354,6 +365,10 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Every Missing PDF at Once** | Documents that came back had to be compiled one by one, and one that was only planned could not be opened. | `7f0346b`, `fa756a8` | `continueRun.test.tsx`, layout view `recompile` |
 | **Documents Keep Their Position** | A document was compiled, repaired and published under the job title, company and country in the form at that moment, so one written for a first company was stored under the next one once the form had changed. | `9a1fbd2` | `documentDetails.test.tsx` |
 | **Cleared Once Finished** | Since job details and attachments come back, they stayed after their documents were published and had to be emptied field by field. In Career Intake, saving the last draft also emptied notes typed after it was written. | `e037509` | `clearedInputs.test.tsx`, `finishedInputs.test.ts`, layout views `cleared`, `intakeCleared` |
+| **Addresses and Links Are Checked** | Profile Core took any text as an email address, and any text as a link, so a typing mistake reached every resume. A LinkedIn or GitHub address pasted from the browser broke the website's link, which adds the `https://` by itself, and an entry's link without it did not open. Each is now checked in the form and again when it is saved, and stored in one form. | `9b8e5c2` | `test_contact_checks.py`, `contactChecks.test.ts` (same examples), `ProfileCoreEditor.test.tsx`, `SectionItemModal.test.tsx`, layout view `coreErrors` |
+| **A Phone Number by Its Country** | The phone number was free text, so one without its country code, or with a digit missing, reached every document. Its country is now chosen from a list, and a number that does not exist there is refused. | `5cfd2d6` | `phoneNumbers.test.ts`, `ProfileCoreEditor.test.tsx`, `SelectMenu.test.tsx`, layout view `phoneCountry` |
+| **No Made-Up Links** | A Career Intake draft kept whatever link the model wrote, right or not, and a text that was no link made the whole paid draft fail. | `a09b29d` | `test_contact_checks.py`, `test_career_intake.py`, `MultimodalIntakeView.test.tsx`, layout view `drafts` |
+| **Labels of Each Drafted Entry** | With two drafts of one section, the labels of the second card led to the fields of the first, and a screen reader gave the second card's fields no name. | `fc7105a` | `MultimodalIntakeView.test.tsx` |
 | **Heading of the Failure Notice** | It skipped a heading level, which a screen reader announces as a missing section. | `4cf8fef` | `accessibility.test.tsx` |
 | **Same Entries When Made Again** | Making a resume again for one corrected sentence also changed its entries, because the model chose them in every run. | `2b4069f` | `test_kept_entries.py`, `keptEntries.test.tsx`, `KeepEntriesChoice.test.tsx`, `useEarlierResume.test.ts` |
 

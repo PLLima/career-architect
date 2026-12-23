@@ -14,6 +14,7 @@ import {
   hasText,
   pickReferenceLocale,
 } from '../../utils/translationReference';
+import { FIELD_INPUT_CLASS } from '../ui/CheckedField';
 import { useReferenceLocale } from './referenceLocaleContext';
 import { FormattedCareerText, RichTextEditor } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
@@ -228,7 +229,7 @@ export function LocalizedStringInput({
           value={current}
           onChange={(e) => handleChange(e.target.value)}
           placeholder={placeholder}
-          className="h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none transition focus:border-accent disabled:opacity-60"
+          className={FIELD_INPUT_CLASS}
         />
       )}
       {referenceLocale && (

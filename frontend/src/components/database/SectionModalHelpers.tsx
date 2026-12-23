@@ -13,9 +13,6 @@ import {
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { SelectMenu } from '../ui/SelectMenu';
 
-export const MODAL_INPUT_CLASS = FIELD_INPUT_CLASS;
-export const MODAL_LABEL_CLASS = FIELD_LABEL_CLASS;
-
 /**
  * Form rows align to the top: every label row is 20px tall, so the inputs
  * line up, and a translation reference under one field only grows that
@@ -74,7 +71,7 @@ export function TimelineFields({
       className={includeCourseworkEnd ? FORM_GRID_3_CLASS : FORM_GRID_2_CLASS}
     >
       <div className="space-y-1">
-        <label htmlFor={`${id}-start`} className={MODAL_LABEL_CLASS}>
+        <label htmlFor={`${id}-start`} className={FIELD_LABEL_CLASS}>
           Start Date (YYYY-MM) *
         </label>
         <input
@@ -84,7 +81,7 @@ export function TimelineFields({
           placeholder="2025-09"
           value={String(timeline.startDate ?? '')}
           onChange={(e) => onChange('startDate', e.target.value)}
-          className={`${MODAL_INPUT_CLASS} font-mono`}
+          className={`${FIELD_INPUT_CLASS} font-mono`}
         />
       </div>
       <div className="space-y-1">
@@ -116,12 +113,12 @@ export function TimelineFields({
           placeholder="2026-06"
           value={endDate}
           onChange={(e) => onChange('endDate', e.target.value || null)}
-          className={`${MODAL_INPUT_CLASS} font-mono`}
+          className={`${FIELD_INPUT_CLASS} font-mono`}
         />
       </div>
       {includeCourseworkEnd && (
         <div className="space-y-1">
-          <label htmlFor={`${id}-coursework-end`} className={MODAL_LABEL_CLASS}>
+          <label htmlFor={`${id}-coursework-end`} className={FIELD_LABEL_CLASS}>
             Coursework End (Optional)
           </label>
           <input
@@ -132,7 +129,7 @@ export function TimelineFields({
             onChange={(e) =>
               onChange('courseworkEndDate', e.target.value || null)
             }
-            className={`${MODAL_INPUT_CLASS} font-mono`}
+            className={`${FIELD_INPUT_CLASS} font-mono`}
           />
         </div>
       )}
@@ -151,7 +148,7 @@ export function EducationTypeSelect({
   const known = EDUCATION_TYPE_OPTIONS.some((opt) => opt.value === value);
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className={MODAL_LABEL_CLASS}>
+      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
         Education Type
       </label>
       <SelectMenu
@@ -178,7 +175,7 @@ export function AchievementOutcomeSelect({
   const id = useId();
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className={MODAL_LABEL_CLASS}>
+      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
         Outcome
       </label>
       <SelectMenu
@@ -206,7 +203,7 @@ export function SkillCategorySelect({
   const known = SKILL_CATEGORY_OPTIONS.some((opt) => opt.value === value);
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className={MODAL_LABEL_CLASS}>
+      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
         Category *
       </label>
       <SelectMenu
@@ -310,7 +307,7 @@ export function LanguageModalFields({
 
       <div className={FORM_GRID_2_CLASS}>
         <div className="space-y-1">
-          <label htmlFor={`${id}-framework`} className={MODAL_LABEL_CLASS}>
+          <label htmlFor={`${id}-framework`} className={FIELD_LABEL_CLASS}>
             Framework / Standard
           </label>
           <SelectMenu
@@ -327,7 +324,7 @@ export function LanguageModalFields({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor={`${id}-level`} className={MODAL_LABEL_CLASS}>
+          <label htmlFor={`${id}-level`} className={FIELD_LABEL_CLASS}>
             Proficiency Level ({activeLocale.toUpperCase()})
           </label>
           <SelectMenu
@@ -354,7 +351,7 @@ export function LanguageModalFields({
 
       {!isNative && selectedFrameworkValue === '__custom__' && (
         <div className="space-y-1">
-          <label htmlFor={`${id}-custom-framework`} className={MODAL_LABEL_CLASS}>
+          <label htmlFor={`${id}-custom-framework`} className={FIELD_LABEL_CLASS}>
             Custom Framework Name
           </label>
           <input
@@ -363,7 +360,7 @@ export function LanguageModalFields({
             value={frameworkOrStandard}
             onChange={(e) => onChangeFramework(e.target.value)}
             placeholder="e.g., TOEFL, IELTS, DALF..."
-            className={MODAL_INPUT_CLASS}
+            className={FIELD_INPUT_CLASS}
           />
         </div>
       )}
@@ -460,7 +457,7 @@ export function DisplayOrderInput({
   const id = useId();
   return (
     <div className={`space-y-1 ${halfWidth ? 'sm:w-1/2' : ''}`}>
-      <label htmlFor={id} className={MODAL_LABEL_CLASS}>
+      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
         Display Order
       </label>
       <input
@@ -468,7 +465,7 @@ export function DisplayOrderInput({
         type="number"
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className={MODAL_INPUT_CLASS}
+        className={FIELD_INPUT_CLASS}
       />
     </div>
   );

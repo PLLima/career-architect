@@ -23,6 +23,7 @@ import type {
   StreamEvent,
 } from './api/types';
 import { ClarificationDialog } from './components/ClarificationDialog';
+import { CloseGuard } from './components/CloseGuard';
 import { CareerDatabaseView } from './components/database/CareerDatabaseView';
 import type { BaselineRebuildStrategy } from './components/database/baselineImpact';
 import type { DatabaseNavKey } from './components/database/sectionMeta';
@@ -1676,6 +1677,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         activeView === 'studio' || activeView === 'intake' ? activeView : null
       }
     >
+      <CloseGuard />
       <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-surface-base text-text-primary">
         <StudioHeader
           health={health}

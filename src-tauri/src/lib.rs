@@ -1,5 +1,6 @@
 pub mod backend;
 pub mod clipboard;
+pub mod closing;
 
 use backend::{
     ensure_settings_file, AppFolders, BackendProcess, SETTINGS_FOLDER_FAILED,
@@ -342,27 +343,48 @@ fn app_folders<R: Runtime>(paths: &PathResolver<R>) -> Option<AppFolders> {
     })
 }
 
+/// Start the background service unless it already runs. A failure is logged here and
+/// kept for [`backend_problem`].
+fn start_backend<R: Runtime>(app: &AppHandle<R>) {
+    let folders = app_folders(app.path());
+    let resource_dir = app.path().resource_dir().ok();
+    let backend = app.state::<BackendProcess>();
+    if let Err(err) = backend.start_if_needed(folders.as_ref(), resource_dir.as_deref()) {
+        eprintln!("[ai-resume-studio] Warning: {}", err.detail);
+    }
+}
+
+/// Start the background service again after it stopped: it crashed, or it belonged to
+/// another window of the app that has been closed.
+#[tauri::command]
+async fn restart_backend(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || start_backend(&app))
+        .await
+        .map_err(|err| format!("Failed to restart the background service: {err}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(BackendProcess::new())
+        .manage(closing::Closing::default())
+        .on_window_event(closing::on_window_event)
         .invoke_handler(tauri::generate_handler![
             open_external_url,
             pick_local_folder,
             open_local_folder,
             open_settings_folder,
             backend_problem,
+            restart_backend,
+            closing::set_unfinished_work,
+            closing::close_question_shown,
+            closing::close_window,
             read_local_attachment,
             clipboard::read_clipboard_file_paths,
             clipboard::read_clipboard_image
         ])
         .setup(|app| {
-            let folders = app_folders(app.path());
-            let resource_dir = app.path().resource_dir().ok();
-            let backend = app.state::<BackendProcess>();
-            if let Err(err) = backend.start_if_needed(folders.as_ref(), resource_dir.as_deref()) {
-                eprintln!("[ai-resume-studio] Warning: {}", err.detail);
-            }
+            start_backend(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

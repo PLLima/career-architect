@@ -59,6 +59,8 @@ import type {
   StreamEvent,
 } from './types';
 
+import { trackWork } from '../utils/runningWork';
+
 export const DEFAULT_API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.trim() || 'http://127.0.0.1:8000';
 
@@ -190,11 +192,12 @@ export class StudioApiClient {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
   }
 
-  private async performFetch(
-    path: string,
-    init: RequestInit,
-  ): Promise<Response> {
-    const method = (init.method ?? 'GET').toUpperCase();
+  private performFetch(path: string, init: RequestInit): Promise<Response> {
+    return trackWork(init.method ?? 'GET', path, () => this.sendRequest(path, init));
+  }
+
+  private async sendRequest(path: string, init: RequestInit): Promise<Response> {
+    const method = init.method ?? 'GET';
     const startedAt = Date.now();
     try {
       return await fetch(`${this.baseUrl}${path}`, init);
@@ -212,13 +215,22 @@ export class StudioApiClient {
     }
   }
 
-  private async streamSsePost(
+  private streamSsePost(
     path: string,
     payload: unknown,
     onEvent: (event: StreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    const response = await this.performFetch(path, {
+    return trackWork('POST', path, () => this.readSsePost(path, payload, onEvent, signal));
+  }
+
+  private async readSsePost(
+    path: string,
+    payload: unknown,
+    onEvent: (event: StreamEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const response = await this.sendRequest(path, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

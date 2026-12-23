@@ -25,6 +25,23 @@ export async function openSettingsFolder(): Promise<void> {
 }
 
 /**
+ * Ask the desktop app to start its background service again after it stopped.
+ * Resolves to whether that is worth waiting for: not in a browser tab.
+ */
+export async function restartBackend(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) {
+    return false;
+  }
+  try {
+    await invoke('restart_backend');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Why the desktop app's background service is not running, in words for
  * people, or `null` when it does not know (or in a browser tab).
  */

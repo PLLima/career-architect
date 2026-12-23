@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { AppView } from './appViews';
+import { CloseGuard } from './components/CloseGuard';
 import { StrategyBanner } from './components/StrategyBanner';
 import { StudioHeader } from './components/StudioHeader';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { accessibilityProblems } from './test/axe';
 import { EXPORT_PROFILE } from './test/exportProfile';
 import { createMockApi } from './test/mockStudioApi';
+import { trackWork } from './utils/runningWork';
 import { createEmptyDocSlot } from './utils/workspaceState';
 
 async function renderApp(view: AppView) {
@@ -144,6 +146,30 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
       expect(await accessibilityProblems(screen.getByRole('dialog'))).toEqual([]);
     } finally {
       delete win.__TAURI_INTERNALS__;
+    }
+  });
+
+  it('has no known problem in the question before closing over work', async () => {
+    const callbacks: Array<(event: { payload: null }) => void> = [];
+    vi.stubGlobal('__TAURI_INTERNALS__', {
+      invoke: vi.fn(async () => null),
+      transformCallback: (callback: (typeof callbacks)[number]) => callbacks.push(callback),
+    });
+    let finish = () => {};
+    try {
+      render(<CloseGuard />);
+      act(() => {
+        void trackWork('POST', '/api/pipeline/stream', () => new Promise<void>((resolve) => {
+          finish = resolve;
+        }));
+      });
+      act(() => callbacks.forEach((callback) => callback({ payload: null })));
+      expect(await accessibilityProblems(screen.getByRole('alertdialog'))).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Close when finished' }));
+      expect(await accessibilityProblems(screen.getByRole('alertdialog'))).toEqual([]);
+    } finally {
+      await act(async () => finish());
+      vi.unstubAllGlobals();
     }
   });
 

@@ -92,4 +92,28 @@ describe('useStudioHealth', () => {
     expect(result.current.health).toBeNull();
     expect(result.current.healthError).toBe('Backend down');
   });
+
+  it('starts a service that stopped while the app was open, once, and waits for it', async () => {
+    const invoke = vi.fn().mockResolvedValue(null);
+    (window as TauriWindow).__TAURI_INTERNALS__ = { invoke };
+    const fetchHealth = vi.fn<() => Promise<HealthResponse>>().mockResolvedValue(healthy);
+    const { result } = renderHook(({ api }) => useStudioHealth(api), {
+      initialProps: { api: apiWith(fetchHealth) },
+    });
+    await waitFor(() => expect(result.current.health).toEqual(healthy));
+    expect(invoke).not.toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    fetchHealth
+      .mockRejectedValueOnce(new Error('Connection refused'))
+      .mockRejectedValueOnce(new Error('Connection refused'));
+    await act(async () => {
+      const checked = result.current.loadHealth();
+      await vi.advanceTimersByTimeAsync(STARTUP_RETRY_DELAY_MS * 2);
+      await checked;
+    });
+    expect(invoke.mock.calls.filter(([command]) => command === 'restart_backend')).toHaveLength(1);
+    expect(result.current.health).toEqual(healthy);
+    expect(result.current.healthError).toBeNull();
+  });
 });

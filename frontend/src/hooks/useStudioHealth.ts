@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioApiClient } from '../api/client';
 import type { HealthResponse, LLMProvider } from '../api/types';
-import { fetchBackendProblem } from '../utils/desktopSettings';
+import { fetchBackendProblem, restartBackend } from '../utils/desktopSettings';
 import { errorMessage } from '../utils/errorMessage';
 
 /**
@@ -28,8 +28,10 @@ export function useStudioHealth(api: StudioApiClient): StudioHealthState {
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [provider, setProvider] = useState<LLMProvider>('gemini');
   const userPickedProviderRef = useRef(false);
+  const answeredBeforeRef = useRef(false);
 
   const applyHealth = useCallback((result: HealthResponse) => {
+    answeredBeforeRef.current = true;
     setHealth(result);
     setHealthError(null);
     if (!userPickedProviderRef.current) {
@@ -47,6 +49,7 @@ export function useStudioHealth(api: StudioApiClient): StudioHealthState {
   const checkHealth = useCallback(
     async (attempts: number, isActive: () => boolean = () => true) => {
       setCheckingHealth(true);
+      let limit = attempts;
       try {
         for (let attempt = 1; ; attempt += 1) {
           try {
@@ -56,12 +59,19 @@ export function useStudioHealth(api: StudioApiClient): StudioHealthState {
             }
             return;
           } catch (err) {
+            if (answeredBeforeRef.current) {
+              // It ran and is gone: start it again, and give it the time of a first start.
+              answeredBeforeRef.current = false;
+              if (await restartBackend()) {
+                limit = STARTUP_ATTEMPTS;
+              }
+            }
             // The desktop shell knows when the service cannot start at all.
             const problem = await fetchBackendProblem();
             if (!isActive()) {
               return;
             }
-            if (problem || attempt >= attempts) {
+            if (problem || attempt >= limit) {
               setHealth(null);
               setHealthError(
                 problem ?? errorMessage(err, 'The background service did not answer.'),

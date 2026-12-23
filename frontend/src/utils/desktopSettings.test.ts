@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchBackendProblem, hasSettingsFolder, openSettingsFolder } from './desktopSettings';
+import { fetchBackendProblem, hasSettingsFolder, openSettingsFolder, restartBackend } from './desktopSettings';
 
 type TauriWindow = Window & { __TAURI_INTERNALS__?: { invoke?: unknown } };
 
@@ -51,5 +51,16 @@ describe('desktop settings', () => {
       throw new Error('unknown command');
     });
     await expect(fetchBackendProblem()).resolves.toBeNull();
+  });
+
+  it('asks the shell to start the background service again', async () => {
+    await expect(restartBackend()).resolves.toBe(false);
+    const invoke = mockTauriInvoke(async () => null);
+    await expect(restartBackend()).resolves.toBe(true);
+    expect(invoke).toHaveBeenCalledWith('restart_backend');
+    mockTauriInvoke(async () => {
+      throw new Error('unknown command');
+    });
+    await expect(restartBackend()).resolves.toBe(false);
   });
 });

@@ -85,6 +85,26 @@ export function makeScenes(page, address) {
       await fillJob('Rust and C++ simulation. '.repeat(20));
       await page.getByRole('progressbar', { name: 'Progress' }).waitFor();
     },
+    // The desktop window asks before it closes over a run.
+    closing: async () => {
+      await page.addInitScript(() => {
+        if (!sessionStorage.getItem('desktop')) {
+          return;
+        }
+        const callbacks = [];
+        window.__TAURI_INTERNALS__ = {
+          invoke: async () => null,
+          transformCallback: (callback) => callbacks.push(callback),
+        };
+        window.requestClose = () => callbacks.forEach((callback) => callback({ payload: null }));
+      });
+      await page.evaluate(() => sessionStorage.setItem('desktop', 'yes'));
+      await page.reload();
+      await page.evaluate(() => sessionStorage.removeItem('desktop'));
+      await scenes.generating();
+      await page.evaluate(() => window.requestClose());
+      await page.getByRole('alertdialog').waitFor();
+    },
     result: generate,
     letter: async () => {
       await generate();

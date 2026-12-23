@@ -52,7 +52,7 @@ flowchart LR
 
 | Tier | Strategy Key | Page Limit | Profile Photo | MongoDB Retention | Primary Use Case |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| **Master CV** | `master_cv` | Unbounded | `ProfilePhoto.jpg` | Singleton / language (`en`, `fr`, `pt-br`) | Complete archival record; anti-chronological; `\needspace` pagination |
+| **Master CV** | `master_cv` | Unbounded | `ProfilePhoto.jpg` | Singleton / language (`en`, `fr`, `pt-br`) | Complete archival record; anti-chronological; pages filled before the next one starts, with no entry's title left alone at the bottom |
 | **Targeted Resume** | `targeted_resume` | 1 page (`2` at ≥ 8 years of full-time experience) | `ProfilePhoto_light.jpg` (Continental) / None (Anglo-Saxon) | Append-only (`resumes`) | Online ATS job applications tailored to a posting |
 | **Networking Handout** | `networking_resume` | Strict 1 page | `ProfilePhoto.jpg` (Continental) / None (Anglo-Saxon) | Append-only (`resumes`) | In-person career fairs & forums; resume-only; open-role web discovery |
 | **Generalist Online** | `generalist_online_resume` | Strict 1 page | `ProfilePhoto_light.jpg` (Continental) / None (Anglo-Saxon) | Singleton / language (`en`, `fr`, `pt-br`) | Privacy-hardened public CV (phone stripped); auto-deploys `pllima.com` |

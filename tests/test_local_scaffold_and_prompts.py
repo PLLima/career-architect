@@ -178,6 +178,7 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
             target_language="pt-br",
         )
         self.assertIn(r"\usepackage{needspace}", master.prefix)
+        self.assertIn(r"\let\needspace\Needspace", master.prefix)
         self.assertIn(r"\usepackage[brazil]{babel}", master.prefix)
         self.assertIn("ProfilePhoto.jpg", master.prefix)
 

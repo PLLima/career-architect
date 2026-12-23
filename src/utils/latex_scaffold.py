@@ -564,6 +564,9 @@ def build_local_latex_scaffold(
         lines.extend(
             [
                 r"\usepackage{needspace}",
+                # The plain command also breaks well before the space runs out, which left
+                # pages short. This form breaks only when the entry does not fit.
+                r"\let\needspace\Needspace",
                 r"\widowpenalty=10000",
                 r"\clubpenalty=10000",
             ]

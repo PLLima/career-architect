@@ -4,7 +4,9 @@ Unit and real-pdflatex compilation tests for the deterministic JSON-to-LaTeX eng
 
 from __future__ import annotations
 
+import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from typing import Any
@@ -136,6 +138,56 @@ class TestLatexRendererHelpers(unittest.TestCase):
 
 class TestDeterministicLatexCompilation(unittest.TestCase):
     """Verify Master CV and curated selection rendering compile cleanly with pdflatex."""
+
+    @unittest.skipUnless(
+        shutil.which("pdflatex") and shutil.which("pdftotext"), "needs TeX Live and Poppler"
+    )
+    def test_master_cv_pages_are_filled_before_the_next_one_starts(self) -> None:
+        """An entry moves to the next page only when it does not fit, and stays whole."""
+        profile = trilingual_profile()
+        template = profile["projects"][0]
+        profile["projects"] = [
+            {
+                **template,
+                "_id": f"project-{number}",
+                "name": {"en": f"Entry {number}"},
+                "timeline": {"startDate": f"20{50 - number}-01", "endDate": f"20{50 - number}-02"},
+                "detailedDescription": {
+                    "en": ["One of the facts about this project, in a few words. " * 5] * 7
+                },
+            }
+            for number in range(25)
+        ]
+        data = sanitize_professional_data(profile, "master_cv", target_language="en")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            result = PDFCompiler(output_dir=tmp_dir).compile_detailed(
+                latex_code=render_deterministic_master_cv(data, language="en"),
+                document_type="resume",
+                language="en",
+                strategy="master_cv",
+                max_pages=None,
+            )
+            assert result.pdf_path is not None
+            boxes = subprocess.run(
+                ["pdftotext", "-bbox-layout", result.pdf_path, "-"],
+                capture_output=True,
+                encoding="utf-8",
+                check=True,
+            ).stdout
+        pages = boxes.split("<page ")[1:]
+        self.assertGreater(len(pages), 3)
+        for page in pages[:-1]:
+            lines = sorted(
+                (float(bottom), " ".join(re.findall(r">([^<]+)</word>", words)))
+                for bottom, words in re.findall(
+                    r'<line [^>]*yMax="([\d.]+)">(.*?)</line>', page, re.DOTALL
+                )
+            )
+            end, last_line = lines[-1]
+            # The page holds text down to 760 points. A name with its first bullet is the
+            # most that may have to move, never the whole entry.
+            self.assertGreater(end, 705, last_line)
+            self.assertFalse(last_line.startswith("Entry "), last_line)
 
     def test_render_master_cv_across_all_three_locales(self) -> None:
         """Render Master CV in EN, FR, PT-BR and verify real pdflatex compilation."""

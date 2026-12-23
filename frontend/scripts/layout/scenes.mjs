@@ -1,8 +1,10 @@
+import { runningEvents } from './data.mjs';
+
 /** The views of the app, each opened the way a user would. */
 const WIDE = { width: 1440, height: 900 };
 /** Where the Studio shows its settings and its results one at a time. */
 const COMPACT_BELOW = 1024;
-const RESULTS = ['result', 'letter', 'blueprint', 'editor', 'pdf'];
+const RESULTS = ['generating', 'result', 'letter', 'blueprint', 'editor', 'pdf'];
 const SETTINGS = ['studio', 'baseline', 'network'];
 
 export function makeScenes(page, address) {
@@ -63,6 +65,25 @@ export function makeScenes(page, address) {
     clarifications: async () => {
       await fillJob('ask me');
       await page.getByRole('dialog').waitFor();
+    },
+    // A run that never ends: a letter being planned after a resume that needed a repair.
+    generating: async () => {
+      await page.evaluate((events) => {
+        const answer = window.fetch;
+        window.fetch = (input, init) =>
+          String(input).includes('/api/pipeline/stream')
+            ? Promise.resolve(
+                new Response(
+                  new ReadableStream({
+                    start: (body) => body.enqueue(new TextEncoder().encode(events)),
+                  }),
+                  { headers: { 'Content-Type': 'text/event-stream' } },
+                ),
+              )
+            : answer(input, init);
+      }, runningEvents());
+      await fillJob('Rust and C++ simulation. '.repeat(20));
+      await page.getByRole('progressbar', { name: 'Progress' }).waitFor();
     },
     result: generate,
     letter: async () => {

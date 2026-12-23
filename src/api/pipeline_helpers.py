@@ -15,6 +15,7 @@ from typing import Any
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
 from src.api.local_downloads import save_files_to_folder
+from src.api.run_progress import RunSteps
 from src.api.schemas import (
     CompileResponse,
     ComponentHealthSchema,
@@ -438,6 +439,7 @@ class StreamProgress:
     `shared_selection` is set when one resume is written in several languages.
     """
 
+    steps: RunSteps
     resume_blueprint: str = ""
     all_succeeded: bool = True
     shared_selection: SharedSelection | None = None

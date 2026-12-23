@@ -16,6 +16,7 @@ import type {
   GeminiTier,
   LLMProvider,
   LanguageCode,
+  PipelineStatusEvent,
   SaveDocumentResponse,
   StrategyResolution,
   StrategyType,
@@ -66,6 +67,7 @@ import {
   buildGenerateRequest as buildStudioGenerateRequest,
   resolveTargetSlotsForForm,
 } from './utils/studioRequests';
+import { advanceProgress } from './utils/runProgress';
 import {
   type BatchSaveSummary,
   type CategoryWorkspace,
@@ -217,6 +219,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     strategyResolution,
     resolvedRole,
     statusMessage,
+    progress,
     errorBanner,
     errorGeminiTier,
     activeGeminiTier,
@@ -338,6 +341,23 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     },
     [targetCategory, updateWorkspace],
   );
+
+  /** Show what a run reports: its message, and its step when it numbers them. */
+  const showRunStatus = useCallback(
+    (status: PipelineStatusEvent) => {
+      const now = Date.now();
+      updateWorkspace(targetCategory(), (prev) => ({
+        ...prev,
+        statusMessage: status.message,
+        progress: advanceProgress(prev.progress, status, now),
+      }));
+    },
+    [targetCategory, updateWorkspace],
+  );
+
+  const clearProgress = useCallback(() => {
+    updateWorkspace(targetCategory(), (prev) => ({ ...prev, progress: null }));
+  }, [targetCategory, updateWorkspace]);
 
   const setStatusMessage = useCallback(
     (message: string | null) => {
@@ -586,6 +606,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     runningSlotRef.current = null;
     activeRetryRef.current = null;
     setIsBusy(true);
+    clearProgress();
     setErrorBanner(null);
     setBatchSaveSummary(null);
     setLocalExportSummary(null);
@@ -597,6 +618,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       userPinnedSlotRef.current = false;
       runningSlotRef.current = null;
     }
+    clearProgress();
     isBusyRef.current = false;
     setIsBusy(false);
   };
@@ -768,7 +790,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               : 'running',
         }));
       }
-      setStatusMessage(evt.data.message);
+      showRunStatus(evt.data);
     } else if (evt.event === 'strategy') {
       setStrategyResolution(evt.data);
       const firstSlot = activeBatchRef.current[0];
@@ -887,10 +909,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setStrategyResolution(null);
     setStatusMessage(
       activeTier === 'free'
-        ? 'Retrying full pipeline with the Gemini Free Tier...'
-        : sourceForm.workflowMode === 'baseline'
-          ? `Starting baseline pipeline (${sourceForm.baselineLanguages.map((l) => l.toUpperCase()).join(', ')})...`
-          : 'Researching company profile and starting pipeline...',
+        ? 'Starting again with the Gemini Free Tier...'
+        : 'Starting...',
     );
 
     try {
@@ -963,10 +983,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     let compiledOk = true;
 
     updateDoc(targetSlot, (prev) => ({ ...prev, status: 'running' }));
+    clearProgress();
     setStatusMessage(
       isFreeTier
-        ? `Running Stage 2 (Coder) for ${slotLabel} with the Gemini Free Tier...`
-        : `Running Stage 2 (Coder) for ${slotLabel}...`,
+        ? `Writing ${slotLabel} with the Gemini Free Tier...`
+        : `Writing ${slotLabel}...`,
     );
 
     await api.streamGenerateLatex(
@@ -985,7 +1006,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       },
       (evt) => {
         if (evt.event === 'status') {
-          setStatusMessage(evt.data.message);
+          showRunStatus(evt.data);
         } else if (evt.event === 'latex') {
           updateDoc(targetSlot, (prev) => ({
             ...prev,
@@ -1140,7 +1161,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     const targetSlot = activeSlot;
     const controller = startOperation();
     setStatusMessage(
-      `Compiling ${getSlotDisplayLabel(targetSlot)} LaTeX with pdflatex...`,
+      `Creating the PDF of ${getSlotDisplayLabel(targetSlot)}...`,
     );
     try {
       const res = await api.compileLatex(
@@ -1238,8 +1259,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     });
     setStatusMessage(
       activeTier === 'free'
-        ? `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with the Gemini Free Tier...`
-        : `Repairing ${getSlotDisplayLabel(targetSlot)} LaTeX with Coder...`,
+        ? `Correcting ${getSlotDisplayLabel(targetSlot)} with the Gemini Free Tier...`
+        : `Correcting ${getSlotDisplayLabel(targetSlot)} with the AI model...`,
     );
     try {
       const compileResult = await repairSingleSlot(
@@ -1310,8 +1331,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         focusSlot(slot);
         setStatusMessage(
           activeTier === 'free'
-            ? `Repairing ${getSlotDisplayLabel(slot)} LaTeX with the Gemini Free Tier (${idx + 1}/${repairableSlots.length})...`
-            : `Repairing ${getSlotDisplayLabel(slot)} LaTeX with Coder (${idx + 1}/${repairableSlots.length})...`,
+            ? `Correcting ${getSlotDisplayLabel(slot)} with the Gemini Free Tier (${idx + 1} of ${repairableSlots.length})...`
+            : `Correcting ${getSlotDisplayLabel(slot)} with the AI model (${idx + 1} of ${repairableSlots.length})...`,
         );
         const compileResult = await repairSingleSlot(
           slot,
@@ -1810,6 +1831,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
                 activeTab={activeTab}
                 splitMode={splitMode}
                 statusMessage={statusMessage}
+                progress={progress}
+                isProgressShownBelow={
+                  activeTab === 'blueprint' ? !hasBlueprintOutput : !hasLatexOutput
+                }
                 currentDoc={currentDoc}
                 documents={documentTabs}
                 readyBatchSlots={readyBatchSlots}
@@ -1889,6 +1914,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               hasBlueprintOutput={hasBlueprintOutput}
               hasLatexOutput={hasLatexOutput}
               statusMessage={statusMessage}
+              progress={progress}
               categoryEmptyCopy={categoryEmptyCopy}
               currentDoc={currentDoc}
               pdfPreviewUrl={pdfPreviewUrl}

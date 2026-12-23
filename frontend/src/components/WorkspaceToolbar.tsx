@@ -12,6 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { WorkflowMode } from '../utils/formValidation';
+import { type RunProgress, stepLabel } from '../utils/runProgress';
 import {
   type DocumentSlotState,
   type SplitMode,
@@ -114,6 +115,9 @@ export interface WorkspaceToolbarProps {
   activeTab: WorkspaceTab;
   splitMode: SplitMode;
   statusMessage: string | null;
+  progress: RunProgress | null;
+  /** The pane below shows the progress in full, so this bar keeps to one line. */
+  isProgressShownBelow: boolean;
   currentDoc: DocumentSlotState;
   /** The documents to switch between: none when there is only one. */
   documents: DocumentTab[];
@@ -149,6 +153,8 @@ export function WorkspaceToolbar({
   activeTab,
   splitMode,
   statusMessage,
+  progress,
+  isProgressShownBelow,
   currentDoc,
   documents,
   readyBatchSlots,
@@ -192,10 +198,22 @@ export function WorkspaceToolbar({
           )}
           <span
             role="status"
-            className="inline-flex cursor-text select-text items-center gap-2 text-xs font-medium text-text-primary"
+            className="inline-flex min-w-0 cursor-text select-text items-start gap-2 text-xs text-text-primary"
           >
-            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-accent" />
-            {statusMessage ?? 'Processing document pipeline...'}
+            <Loader2
+              aria-hidden="true"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-accent"
+            />
+            <span className="min-w-0">
+              {progress && <span className="text-text-secondary">{stepLabel(progress)}: </span>}
+              <span className="font-medium">{statusMessage ?? 'Working...'}</span>
+              {progress?.detail && (
+                <span className={isProgressShownBelow ? 'sr-only' : 'block text-text-secondary'}>
+                  {' '}
+                  {progress.detail}
+                </span>
+              )}
+            </span>
           </span>
           {isInspectingCompletedDuringRun && (
             <span

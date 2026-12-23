@@ -149,7 +149,8 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             if name == "status" and data.get("stage") == "repair"
         ]
         self.assertEqual(len(repair_statuses), 1)
-        self.assertIn("overflowed to 2 pages", repair_statuses[0]["message"])
+        self.assertEqual(repair_statuses[0]["message"], "Shortening the resume (EN)...")
+        self.assertIn("It has 2 pages and the limit is 1", repair_statuses[0]["detail"])
 
         self.mock_coder.fix_latex.assert_called_once()
         compiled_payload = dict(events)["compiled"]
@@ -191,7 +192,8 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             if name == "status" and data.get("stage") == "repair"
         ]
         self.assertEqual(len(stage2_repairs), 1)
-        self.assertIn("compile error", stage2_repairs[0]["message"].lower())
+        self.assertEqual(stage2_repairs[0]["message"], "Correcting the resume (EN)...")
+        self.assertIn("because of 1 error in the document", stage2_repairs[0]["detail"])
         stage2_compiled = dict(stage2_events)["compiled"]
         self.assertTrue(stage2_compiled["success"])
         self.assertEqual(stage2_compiled["auto_repair_attempts"], 1)

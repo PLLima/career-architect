@@ -279,8 +279,13 @@ export interface MediaSaveRequest {
 }
 
 export interface PipelineStatusEvent {
-  stage: 'strategy' | 'reasoner' | 'coder' | 'compiler' | string;
+  stage: string;
   message: string;
+  /** One sentence on what happens in this step. */
+  detail?: string;
+  /** Counted from 1; a repair stays in the step it corrects. */
+  step?: number;
+  step_count?: number;
   document_type?: DocumentType;
   language?: LanguageCode;
 }

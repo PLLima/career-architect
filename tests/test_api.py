@@ -348,6 +348,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
             event_names,
             [
                 "status",
+                "status",
                 "strategy",
                 "status",
                 "blueprint",
@@ -507,6 +508,8 @@ class TestDocumentStudioAPI(unittest.TestCase):
             [item["document_type"] for item in compiled_events],
             ["resume", "cover_letter"],
         )
+        steps = [(data["step"], data["step_count"]) for name, data in events if name == "status"]
+        self.assertEqual(steps, [(number, 8) for number in range(1, 9)])
 
         # All 4 calls run sequentially keeping weights warm until the final Cover Letter Coder call
         coder_calls = self.mock_coder.generate_latex.call_args_list

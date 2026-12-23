@@ -44,6 +44,16 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
       activeTab: 'latex' as const,
       splitMode: 'split' as const,
       statusMessage: 'Compiled.',
+      progress: {
+        step: 4,
+        stepCount: 9,
+        message: 'Writing the resume (EN)...',
+        detail: 'The AI model is turning the plan into the finished text.',
+        startedAt: 0,
+        messageAt: 0,
+        finished: [],
+      },
+      isProgressShownBelow: false,
       currentDoc,
       documents: [
         { key: 'baseline:en', label: 'EN', status: 'ready' as const, pageCount: 1 },

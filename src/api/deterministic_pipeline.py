@@ -17,6 +17,7 @@ from src.api.pipeline_helpers import (
     resolve_photo_for_document,
     to_strategy_schema,
 )
+from src.api.run_progress import RunDocument, creating_pdf, writing
 from src.api.schemas import (
     BlueprintResponse,
     CompileLatexRequest,
@@ -81,21 +82,10 @@ def stream_deterministic_master_cv(
 ) -> Iterator[str]:
     """Stream deterministic Master CV assembly and pdflatex compilation over SSE."""
     active_language = ctx.resolution.resolved_language
-    lang_tag = active_language.upper()
     strategy_schema = to_strategy_schema(ctx.resolution)
 
-    yield format_sse_event(
-        "status",
-        {
-            "stage": "coder",
-            "document_type": "resume",
-            "language": active_language,
-            "message": (
-                f"Rendering Master CV ({lang_tag}) deterministically from MongoDB "
-                "(0 AI tokens)..."
-            ),
-        },
-    )
+    document = RunDocument("resume", active_language, "master_cv", from_database=True)
+    yield progress.steps.begin(writing(document), document)
 
     blueprint = build_deterministic_master_cv_blueprint(
         ctx.candidate.sanitized, active_language
@@ -130,15 +120,7 @@ def stream_deterministic_master_cv(
             "latex_code": cleaned_latex,
         },
     )
-    yield format_sse_event(
-        "status",
-        {
-            "stage": "compiler",
-            "document_type": "resume",
-            "language": active_language,
-            "message": f"Compiling Master CV ({lang_tag}) PDF with pdflatex...",
-        },
-    )
+    yield progress.steps.begin(creating_pdf(document), document)
     compile_response = compile_fn(cleaned_latex)
     progress.all_succeeded = progress.all_succeeded and compile_response.success
     compiled_payload = compile_response.model_dump()

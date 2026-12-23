@@ -30,6 +30,7 @@ from src.api.latex_stage import (
     compile_with_auto_repair,
     generate_stage2_latex,
     stream_compile_with_auto_repair,
+    stream_stage2_latex,
 )
 from src.api.pipeline_helpers import (
     NO_PROFILE_MESSAGE,
@@ -52,6 +53,13 @@ from src.api.pipeline_helpers import (
     resolve_target_documents,
     resolve_target_languages,
     to_strategy_schema,
+)
+from src.api.run_progress import (
+    RunDocument,
+    RunSteps,
+    planning,
+    reading_database,
+    researching,
 )
 from src.api.schemas import (
     BlueprintResponse,
@@ -78,6 +86,7 @@ from src.utils.company_research import (
     CompanyResearchClient,
     StrategyResolution,
     format_strategy_context_block,
+    resolve_application_tier,
 )
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.document_corpus import (
@@ -93,6 +102,26 @@ from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import SharedSelection
 
 logger = logging.getLogger(__name__)
+
+
+def _documents_of_run(req: GenerateRequest) -> list[RunDocument]:
+    """The documents a run writes, in order, to say how far it is."""
+    strategy = resolve_application_tier(req.strategy, req.role or "")
+    languages = (
+        resolve_target_languages(req, "en")
+        if strategy in {"generalist_online_resume", "master_cv"}
+        else ["en"]
+    )
+    documents: list[DocumentType] = (
+        ["resume"] if len(languages) > 1 else resolve_target_documents(req)
+    )
+    return [
+        RunDocument(
+            document, language, strategy, should_use_deterministic_master_cv(strategy, document)
+        )
+        for language in languages
+        for document in documents
+    ]
 
 
 class ProfessionalNotFoundError(LookupError):
@@ -520,8 +549,8 @@ class DocumentStudioService:
 
     def _prepare_stage2_generation(
         self, req: GenerateLatexRequest
-    ) -> tuple[str, AutoRepairSpec]:
-        """Run Stage 2 Coder with verified header metadata and return `(latex, repair_spec)`."""
+    ) -> tuple[Stage2RenderSpec, str, AutoRepairSpec]:
+        """What writing a blueprint's LaTeX needs, what the Coder reads, and its repair."""
         active_provider = Config.resolve_provider(req.provider)
         shield, header_block, raw_data, sanitized = self._load_stage2_context(
             active_provider, req.strategy, req.language, req.document_type
@@ -540,17 +569,14 @@ class DocumentStudioService:
             profile_photo_filename=resolved_photo,
             cultural_standard=req.cultural_standard,
         )
-        cleaned_latex = generate_stage2_latex(
-            Stage2RenderSpec(
-                provider=active_provider,
-                coder=coder,
-                shield=shield,
-                clean_fn=self._clean_latex,
-                target=render_target,
-                sanitized_data=sanitized,
-                keep_alive=0,
-            ),
-            coder_input,
+        render_spec = Stage2RenderSpec(
+            provider=active_provider,
+            coder=coder,
+            shield=shield,
+            clean_fn=self._clean_latex,
+            target=render_target,
+            sanitized_data=sanitized,
+            keep_alive=0,
         )
         compile_fn = self._build_compile_fn(
             document_type=req.document_type,
@@ -569,13 +595,14 @@ class DocumentStudioService:
             target=render_target,
             policy=RepairPolicy(max_attempts=Config.MAX_AUTO_REPAIR_ATTEMPTS),
         )
-        return (cleaned_latex, repair_spec)
+        return (render_spec, coder_input, repair_spec)
 
     def run_stage2_latex(
         self, req: GenerateLatexRequest
     ) -> LatexGenerationResponse:
         """Run Stage 2 (Coder) from a blueprint with optional auto-repaired compilation."""
-        cleaned_latex, repair_spec = self._prepare_stage2_generation(req)
+        render_spec, coder_input, repair_spec = self._prepare_stage2_generation(req)
+        cleaned_latex = generate_stage2_latex(render_spec, coder_input)
         compile_response: CompileResponse | None = None
         if req.compile_pdf:
             cleaned_latex, compile_response = compile_with_auto_repair(
@@ -589,33 +616,19 @@ class DocumentStudioService:
     def _iter_stage2_latex_events(
         self, req: GenerateLatexRequest
     ) -> Iterator[str]:
-        doc_label = "Resume" if req.document_type == "resume" else "Cover Letter"
-        lang_tag = req.language.upper()
         try:
-            yield format_sse_event(
-                "status",
-                {
-                    "stage": "coder",
-                    "document_type": req.document_type,
-                    "language": req.language,
-                    "message": f"Generating LaTeX for {doc_label} ({lang_tag})...",
-                },
-            )
-            cleaned_latex, repair_spec = self._prepare_stage2_generation(req)
-            yield format_sse_event(
-                "latex",
-                {
-                    "document_type": req.document_type,
-                    "language": req.language,
-                    "latex_code": cleaned_latex,
-                },
+            render_spec, coder_input, repair_spec = self._prepare_stage2_generation(req)
+            steps = RunSteps.from_blueprint(render_spec.target.document, render_spec.provider)
+            written: list[str] = []
+            yield from stream_stage2_latex(
+                render_spec, coder_input, steps, result_holder=written
             )
 
             all_succeeded = True
             if req.compile_pdf:
                 holder: list[CompileResponse] = []
                 yield from stream_compile_with_auto_repair(
-                    repair_spec, cleaned_latex, result_holder=holder
+                    repair_spec, written[-1], steps, result_holder=holder
                 )
                 if holder:
                     all_succeeded = holder[-1].success
@@ -700,7 +713,6 @@ class DocumentStudioService:
         if models is None:
             raise RuntimeError("Stage models must be initialized for LLM pipeline runs.")
 
-        doc_label = "Resume" if doc_type == "resume" else "Cover Letter"
         active_strategy = ctx.resolution.strategy
         active_language = ctx.resolution.resolved_language
         strategy_schema = to_strategy_schema(ctx.resolution)
@@ -708,21 +720,10 @@ class DocumentStudioService:
             ctx.resolution, document_type=doc_type
         )
 
-        lang_tag = active_language.upper()
         shared = progress.shared_selection
-        yield format_sse_event(
-            "status",
-            {
-                "stage": "reasoner",
-                "document_type": doc_type,
-                "language": active_language,
-                "message": (
-                    f"Writing the {doc_label} blueprint ({lang_tag}) with the same entries..."
-                    if shared is not None and shared.lead is not None
-                    else f"Running Reasoner for {doc_label} ({lang_tag})..."
-                ),
-            },
-        )
+        document = RunDocument(doc_type, active_language, active_strategy)
+        same_entries = shared is not None and shared.lead is not None
+        yield progress.steps.begin(planning(document, same_entries=same_entries), document)
         active_provider = Config.resolve_provider(ctx.req.provider)
         exemplar_block = build_exemplar_for_provider(
             active_provider,
@@ -764,15 +765,6 @@ class DocumentStudioService:
         )
         yield format_sse_event("blueprint", blueprint_payload.model_dump())
 
-        yield format_sse_event(
-            "status",
-            {
-                "stage": "coder",
-                "document_type": doc_type,
-                "language": active_language,
-                "message": f"Generating LaTeX for {doc_label} ({lang_tag})...",
-            },
-        )
         coder_keep_alive: float | str = 0 if is_last_doc else models.warm_keep_alive
         photo_for_doc = resolve_photo_for_document(
             doc_type, ctx.resolution, ctx.req.profile_photo
@@ -796,7 +788,8 @@ class DocumentStudioService:
             profile_photo_filename=photo_for_doc,
             cultural_standard=ctx.resolution.cultural_standard,
         )
-        cleaned_latex = generate_stage2_latex(
+        written: list[str] = []
+        yield from stream_stage2_latex(
             Stage2RenderSpec(
                 provider=active_provider,
                 coder=models.coder,
@@ -807,14 +800,8 @@ class DocumentStudioService:
                 keep_alive=coder_keep_alive,
             ),
             "\n\n".join(coder_sections),
-        )
-        yield format_sse_event(
-            "latex",
-            {
-                "document_type": doc_type,
-                "language": active_language,
-                "latex_code": cleaned_latex,
-            },
+            progress.steps,
+            result_holder=written,
         )
 
         compile_fn = self._build_compile_fn(
@@ -832,13 +819,22 @@ class DocumentStudioService:
             ),
         )
         holder: list[CompileResponse] = []
-        yield from stream_compile_with_auto_repair(repair_spec, cleaned_latex, result_holder=holder)
+        yield from stream_compile_with_auto_repair(
+            repair_spec, written[-1], progress.steps, result_holder=holder
+        )
         if holder:
             progress.all_succeeded = progress.all_succeeded and holder[-1].success
 
     def _iter_full_pipeline_events(self, req: GenerateRequest) -> Iterator[str]:
         try:
             active_provider = Config.resolve_provider(req.provider)
+            documents = _documents_of_run(req)
+            steps = RunSteps.of_run(documents, active_provider)
+            yield steps.begin(
+                researching(
+                    req.company, documents[0].strategy, reads_links=bool(req.event_urls)
+                )
+            )
             enriched_jd = enrich_networking_context(
                 job_description=req.job_description,
                 event_name=req.event_name,
@@ -847,13 +843,6 @@ class DocumentStudioService:
             )
             if enriched_jd != req.job_description:
                 req = req.model_copy(update={"job_description": enriched_jd})
-            yield format_sse_event(
-                "status",
-                {
-                    "stage": "strategy",
-                    "message": "Researching company profile and determining strategy...",
-                },
-            )
             raw_resolution = self._resolve_company_strategy(
                 provider=active_provider,
                 company=req.company,
@@ -865,6 +854,7 @@ class DocumentStudioService:
                 gemini_tier=req.gemini_tier,
             )
 
+            yield steps.begin(reading_database())
             db_client = self._db_factory()
             professional_data = db_client.get_professional_data(req.professional_id)
             if not professional_data:
@@ -905,7 +895,7 @@ class DocumentStudioService:
                 models = StageModels(
                     reasoner=reasoner, coder=coder, warm_keep_alive=warm_keep_alive
                 )
-            progress = StreamProgress()
+            progress = StreamProgress(steps)
             is_multi_lang_baseline = all(
                 (
                     resolution.strategy in {"generalist_online_resume", "master_cv"},

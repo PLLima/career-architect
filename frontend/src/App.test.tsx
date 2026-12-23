@@ -792,7 +792,10 @@ describe('App Studio Workspace', () => {
               stage: 'reasoner',
               document_type: 'resume',
               language: 'en',
-              message: 'Running Reasoner for Resume (EN)...',
+              message: 'Planning the resume (EN)...',
+              detail: 'The AI model is choosing the studies to show.',
+              step: 3,
+              step_count: 11,
             },
           });
           resolveStream = resolve;
@@ -818,7 +821,15 @@ describe('App Studio Workspace', () => {
 
     expect(screen.getByTestId('workspace-processing-bar')).toBeInTheDocument();
     // While running without blueprint output, show focused processing state and hide empty viewer chrome
-    expect(screen.getByTestId('blueprint-processing-state')).toBeInTheDocument();
+    const processing = within(screen.getByTestId('blueprint-processing-state'));
+    expect(processing.getByText('The AI model is choosing the studies to show.')).toBeVisible();
+    expect(processing.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 3 of 11');
+    // The bar above keeps to one line, and says the rest to screen readers
+    const bar = within(screen.getByTestId('workspace-processing-bar'));
+    expect(bar.getByRole('status')).toHaveTextContent(
+      'Step 3 of 11: Planning the resume (EN)... The AI model is choosing the studies to show.',
+    );
+    expect(bar.getByText('The AI model is choosing the studies to show.')).toHaveClass('sr-only');
     expect(
       screen.queryByText(/Stage 1 Tagged Blueprint/i),
     ).not.toBeInTheDocument();

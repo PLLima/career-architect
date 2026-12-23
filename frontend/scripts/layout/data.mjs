@@ -243,9 +243,31 @@ function generationEvents() {
     );
   }
   events.push(['done', { success: false, document_types: ['resume', 'cover_letter'] }]);
-  return events
-    .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
-    .join('');
+  return asStream(events);
+}
+
+const asStream = (events) =>
+  events.map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join('');
+
+/** The status events of a run that is planning its second document. */
+export function runningEvents() {
+  const messages = [
+    [1, 'Researching Acme Aerospace Research...'],
+    [2, 'Reading your Career Database...'],
+    [3, 'Planning the resume (PT-BR)...'],
+    [4, 'Writing the resume (PT-BR)...'],
+    [5, 'Creating the PDF of the resume (PT-BR)...'],
+    [5, 'Fitting the resume (PT-BR) on its pages...'],
+    [5, 'Shortening the resume (PT-BR)...'],
+    [5, 'Creating the PDF of the resume (PT-BR) again...'],
+    [6, 'Planning the cover letter (PT-BR)...'],
+  ];
+  const detail =
+    'The PDF could not be built because of 3 errors in the document, so the AI model is ' +
+    'correcting it (attempt 1 of 2).';
+  return asStream(
+    messages.map(([step, message]) => ['status', { stage: 'any', message, detail, step, step_count: 9 }]),
+  );
 }
 
 const draft = (index, change) => ({

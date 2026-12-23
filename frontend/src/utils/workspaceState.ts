@@ -9,6 +9,7 @@ import type {
 import type { EditorFocusRequest } from '../components/LatexEditor';
 import type { LocalExportResult } from './localExport';
 import type { StudioFormState } from './formValidation';
+import type { RunProgress } from './runProgress';
 
 export type WorkspaceTab = 'blueprint' | 'latex';
 export type SplitMode = 'split' | 'editor' | 'preview';
@@ -57,6 +58,8 @@ export interface CategoryWorkspace {
   strategyResolution: StrategyResolution | null;
   resolvedRole: string;
   statusMessage: string | null;
+  /** Set while a run reports numbered steps. */
+  progress: RunProgress | null;
   errorBanner: string | null;
   errorGeminiTier: GeminiTier | null;
   activeGeminiTier: GeminiTier;
@@ -102,6 +105,7 @@ function createCategoryWorkspace(
           ? 'generalist-online-resume'
           : 'role',
     statusMessage: null,
+    progress: null,
     errorBanner: null,
     errorGeminiTier: null,
     activeGeminiTier: 'paid',

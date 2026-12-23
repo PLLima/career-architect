@@ -1,4 +1,4 @@
-import { ArrowRight, Code2, FileText, Loader2 } from 'lucide-react';
+import { ArrowRight, Code2, FileText } from 'lucide-react';
 import type { DocumentType, LanguageCode } from '../api/types';
 import type { WorkflowMode } from '../utils/formValidation';
 import {
@@ -10,8 +10,10 @@ import {
   isBaselineSlot,
 } from '../utils/workspaceState';
 import { commandKey } from '../utils/platform';
+import type { RunProgress } from '../utils/runProgress';
 import { BlueprintViewer } from './BlueprintViewer';
 import { DiagnosticsDrawer } from './DiagnosticsDrawer';
+import { GenerationProgress } from './GenerationProgress';
 import { LatexEditor } from './LatexEditor';
 import { PdfPreview } from './PdfPreview';
 
@@ -28,6 +30,7 @@ export interface WorkspaceContentProps {
   hasBlueprintOutput: boolean;
   hasLatexOutput: boolean;
   statusMessage: string | null;
+  progress: RunProgress | null;
   categoryEmptyCopy: { title: string; description: string };
   currentDoc: DocumentSlotState;
   pdfPreviewUrl: string | null;
@@ -58,6 +61,7 @@ export function WorkspaceContent({
   hasBlueprintOutput,
   hasLatexOutput,
   statusMessage,
+  progress,
   categoryEmptyCopy,
   currentDoc,
   pdfPreviewUrl,
@@ -150,20 +154,12 @@ export function WorkspaceContent({
 
     if (isBusy) {
       return (
-        <div
-          data-testid="blueprint-processing-state"
-          className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
-        >
-          <Loader2 className="h-7 w-7 animate-spin text-accent" />
-          <div className="space-y-1">
-            <p className="cursor-text select-text text-sm font-semibold text-text-primary">
-              {statusMessage ?? `Preparing ${getSlotDisplayLabel(activeSlot)}...`}
-            </p>
-            <p className="cursor-text select-text text-xs text-text-muted">
-              The Stage 1 blueprint will appear here once the Reasoner completes.
-            </p>
-          </div>
-        </div>
+        <GenerationProgress
+          testId="blueprint-processing-state"
+          progress={progress}
+          message={statusMessage ?? `Preparing ${getSlotDisplayLabel(activeSlot)}...`}
+          note="The blueprint appears here as soon as it is ready."
+        />
       );
     }
 
@@ -185,21 +181,12 @@ export function WorkspaceContent({
 
   if (isBusy && !hasLatexOutput) {
     return (
-      <div
-        data-testid="latex-processing-state"
-        className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
-      >
-        <Loader2 className="h-7 w-7 animate-spin text-accent" />
-        <div className="space-y-1">
-          <p className="cursor-text select-text text-sm font-semibold text-text-primary">
-            {statusMessage ?? `Generating ${getSlotDisplayLabel(activeSlot)}...`}
-          </p>
-          <p className="cursor-text select-text text-xs text-text-muted">
-            LaTeX source, PDF preview, and compiler diagnostics will appear here once
-            Stage 2 finishes.
-          </p>
-        </div>
-      </div>
+      <GenerationProgress
+        testId="latex-processing-state"
+        progress={progress}
+        message={statusMessage ?? `Writing ${getSlotDisplayLabel(activeSlot)}...`}
+        note="The LaTeX source and the PDF appear here as soon as they are ready."
+      />
     );
   }
 

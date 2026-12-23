@@ -11,10 +11,18 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from src.agents.coder import CoderAgent
+from src.api.run_progress import (
+    RunDocument,
+    RunSteps,
+    creating_pdf,
+    fitting,
+    proofreading,
+    repairing,
+    writing,
+)
 from src.api.schemas import CompileResponse, CulturalStandardType, DocumentType
 from src.api.sse import format_sse_event
 from src.config import Config, LLMProviderName
-from src.utils.count_of import count_of
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,
     build_local_latex_scaffold,
@@ -37,6 +45,11 @@ class RepairTarget:
     profile_photo_filename: str | None
     cultural_standard: CulturalStandardType | None = None
 
+    @property
+    def document(self) -> RunDocument:
+        """The document, as the progress of a run names it."""
+        return RunDocument(self.document_type, self.language, self.strategy)
+
 
 @dataclass(frozen=True)
 class Stage2RenderSpec:
@@ -51,15 +64,31 @@ class Stage2RenderSpec:
     keep_alive: float | str = 0
 
 
-def generate_stage2_latex(
+def _latex_event(target: RepairTarget, latex: str) -> str:
+    return format_sse_event(
+        "latex",
+        {
+            "document_type": target.document_type,
+            "language": target.language,
+            "latex_code": latex,
+        },
+    )
+
+
+def stream_stage2_latex(
     spec: Stage2RenderSpec,
     coder_input: str,
-) -> str:
+    steps: RunSteps,
+    *,
+    result_holder: list[str] | None = None,
+) -> Iterator[str]:
     """
     Run Stage 2 Coder, assemble the deterministic LaTeX scaffold when active
     (Local Ollama always; Cloud Gemini when `USE_LATEX_SCAFFOLD=True`), edit the wording
-    of a cover letter, and sanitize.
+    of a cover letter, and sanitize, streaming `status` and the final `latex` SSE events.
     """
+    document = spec.target.document
+    yield steps.begin(writing(document), document)
     use_scaffold = spec.provider == "ollama" or Config.USE_LATEX_SCAFFOLD
     target = spec.target
     if use_scaffold:
@@ -94,8 +123,22 @@ def generate_stage2_latex(
         )
         restored = assemble_local_latex_document(scaffold, restored)
     if target.document_type == "cover_letter":
+        if spec.provider == "gemini":
+            yield steps.begin(proofreading(document), document)
         restored = finish_letter(restored, spec.coder, spec.shield, target.language)
-    return spec.clean_fn(restored)
+    cleaned = spec.clean_fn(restored)
+    if result_holder is not None:
+        result_holder.append(cleaned)
+    yield _latex_event(target, cleaned)
+
+
+def generate_stage2_latex(spec: Stage2RenderSpec, coder_input: str) -> str:
+    """Run Stage 2 without reporting its progress, and return the LaTeX."""
+    steps = RunSteps.from_blueprint(spec.target.document, spec.provider)
+    holder: list[str] = []
+    for _ in stream_stage2_latex(spec, coder_input, steps, result_holder=holder):
+        pass
+    return holder[-1]
 
 
 @dataclass(frozen=True)
@@ -132,40 +175,10 @@ def _is_repairable_compile_outcome(resp: CompileResponse) -> bool:
     return not missing_pdflatex
 
 
-def _format_auto_repair_status(
-    resp: CompileResponse,
-    doc_label: str,
-    lang_tag: str,
-    attempt: int,
-    max_attempts: int,
-) -> str:
-    err_count = len(resp.diagnostics)
-    has_compile_err = not resp.success
-    has_overflow = resp.page_overflow
-    max_p = resp.max_pages if resp.max_pages is not None else 1
-    pages = resp.page_count
-
-    if has_compile_err and has_overflow:
-        return (
-            f"Detected {count_of(err_count or 1, 'compile error')} and page overflow "
-            f"({pages}/{max_p} pages) in {doc_label} ({lang_tag}) — "
-            f"auto-repairing (attempt {attempt}/{max_attempts})..."
-        )
-    if has_compile_err:
-        return (
-            f"Detected {count_of(err_count or 1, 'LaTeX compile error')} in "
-            f"{doc_label} ({lang_tag}) — auto-repairing "
-            f"(attempt {attempt}/{max_attempts})..."
-        )
-    return (
-        f"{doc_label} ({lang_tag}) overflowed to {pages} pages (max {max_p}) — "
-        f"auto-tightening layout (attempt {attempt}/{max_attempts})..."
-    )
-
-
 def stream_compile_with_auto_repair(
     spec: AutoRepairSpec,
     initial_latex: str,
+    steps: RunSteps,
     *,
     result_holder: list[CompileResponse] | None = None,
 ) -> Iterator[str]:
@@ -176,53 +189,24 @@ def stream_compile_with_auto_repair(
     """
     target = spec.target
     policy = spec.policy
-    doc_label = "Resume" if target.document_type == "resume" else "Cover Letter"
-    lang_tag = target.language.upper()
-    current_latex = initial_latex
+    document = target.document
 
-    yield format_sse_event(
-        "status",
-        {
-            "stage": "compiler",
-            "document_type": target.document_type,
-            "language": target.language,
-            "message": f"Compiling {doc_label} ({lang_tag}) PDF with pdflatex...",
-        },
-    )
-    first_response = spec.compile_fn(current_latex)
+    yield steps.begin(creating_pdf(document), document)
+    first_response = spec.compile_fn(initial_latex)
+    if first_response.success and first_response.page_overflow:
+        yield steps.within(fitting(document), document)
     compile_response = fit_on_pages(spec.compile_fn, first_response, target.document_type)
     current_latex = compile_response.sanitized_latex
     if compile_response is not first_response:
-        yield format_sse_event(
-            "latex",
-            {
-                "document_type": target.document_type,
-                "language": target.language,
-                "latex_code": current_latex,
-            },
-        )
+        yield _latex_event(target, current_latex)
 
     attempt = 0
     while attempt < policy.max_attempts and _is_repairable_compile_outcome(
         compile_response
     ):
         attempt += 1
-        yield format_sse_event(
-            "status",
-            {
-                "stage": "repair",
-                "document_type": target.document_type,
-                "language": target.language,
-                "attempt": attempt,
-                "max_attempts": policy.max_attempts,
-                "message": _format_auto_repair_status(
-                    compile_response,
-                    doc_label,
-                    lang_tag,
-                    attempt,
-                    policy.max_attempts,
-                ),
-            },
+        yield steps.within(
+            repairing(document, compile_response, attempt, policy.max_attempts), document
         )
         diag_tuples = tuple(
             LatexDiagnostic(
@@ -261,36 +245,18 @@ def stream_compile_with_auto_repair(
             )
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             logger.warning(
-                "Automatic LaTeX repair attempt %d/%d failed for %s (%s): %s",
+                "Automatic LaTeX repair attempt %d/%d failed for %s: %s",
                 attempt,
                 policy.max_attempts,
-                doc_label,
-                lang_tag,
+                document.name,
                 exc,
             )
             break
 
         restored_latex = spec.shield.restore_text(repaired_raw)
         current_latex = spec.clean_fn(restored_latex)
-        yield format_sse_event(
-            "latex",
-            {
-                "document_type": target.document_type,
-                "language": target.language,
-                "latex_code": current_latex,
-            },
-        )
-        yield format_sse_event(
-            "status",
-            {
-                "stage": "compiler",
-                "document_type": target.document_type,
-                "language": target.language,
-                "message": (
-                    f"Recompiling repaired {doc_label} ({lang_tag}) PDF with pdflatex..."
-                ),
-            },
-        )
+        yield _latex_event(target, current_latex)
+        yield steps.within(creating_pdf(document, again=True), document)
         compile_response = spec.compile_fn(current_latex).model_copy(
             update={"auto_repair_attempts": attempt}
         )
@@ -310,8 +276,9 @@ def compile_with_auto_repair(
     initial_latex: str,
 ) -> tuple[str, CompileResponse]:
     """Run compilation + automatic bounded repair synchronously and return `(latex, response)`."""
+    steps = RunSteps(count=1)
     holder: list[CompileResponse] = []
-    for _ in stream_compile_with_auto_repair(spec, initial_latex, result_holder=holder):
+    for _ in stream_compile_with_auto_repair(spec, initial_latex, steps, result_holder=holder):
         pass
     final_response = holder[-1]
     return (final_response.sanitized_latex, final_response)

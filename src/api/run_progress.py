@@ -1,0 +1,196 @@
+"""
+What a run is doing, step by step, in the words people read while they wait.
+
+Every text about progress is here: a short message ("Planning the resume (EN)...") and one
+sentence on what happens in that step. They name no tool, file or model.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import NamedTuple
+
+from src.api.schemas import CompileResponse, DocumentType
+from src.api.sse import format_sse_event
+from src.config import LLMProviderName
+from src.utils.count_of import count_of
+
+_LANGUAGE_NAMES = {"en": "English", "fr": "French", "pt-br": "Portuguese"}
+# Before the documents: the research, then the Career Database.
+_SHARED_STEPS = 2
+
+
+class RunDocument(NamedTuple):
+    """The document a step works on."""
+
+    document_type: DocumentType
+    language: str
+    strategy: str = ""
+    # Laid out straight from the Career Database, without a model.
+    from_database: bool = False
+
+    @property
+    def name(self) -> str:
+        """As in "Planning the resume (EN)"."""
+        kind = "cover letter" if self.document_type == "cover_letter" else "resume"
+        if self.strategy == "master_cv" and kind == "resume":
+            kind = "Master CV"
+        return f"{kind} ({self.language.upper()})"
+
+
+class StepText(NamedTuple):
+    """One step: its kind, what is being done, and what that means."""
+
+    stage: str
+    message: str
+    detail: str
+
+
+def researching(company: str, strategy: str, *, reads_links: bool = False) -> StepText:
+    """The first step: who the documents are for."""
+    if strategy in {"generalist_online_resume", "master_cv"}:
+        return StepText(
+            "strategy",
+            "Choosing the layout...",
+            "Each language has its own resume conventions.",
+        )
+    sources = "Reading your event links and looking up" if reads_links else "Looking up"
+    return StepText(
+        "strategy",
+        f"Researching {company.strip() or 'the company'}...",
+        f"{sources} what the company does and how it hires, to choose the layout and the tone.",
+    )
+
+
+def reading_database() -> StepText:
+    """The second step: the facts every document is written from."""
+    return StepText(
+        "profile",
+        "Reading your Career Database...",
+        "Loading your profile and the documents you saved before.",
+    )
+
+
+def planning(document: RunDocument, *, same_entries: bool = False) -> StepText:
+    """Stage 1: what the document tells."""
+    if same_entries:
+        language = _LANGUAGE_NAMES.get(document.language, document.language.upper())
+        detail = f"The AI model is writing the entries it already chose in {language}."
+    elif document.document_type == "cover_letter":
+        detail = "The AI model is choosing what the letter tells, and in which order."
+    elif document.strategy == "generalist_online_resume":
+        detail = "The AI model is choosing the studies, experience and projects to show."
+    else:
+        detail = (
+            "The AI model is choosing the studies, experience and projects that fit the "
+            "position best."
+        )
+    return StepText("reasoner", f"Planning the {document.name}...", detail)
+
+
+def writing(document: RunDocument) -> StepText:
+    """Stage 2: the text itself."""
+    return StepText(
+        "coder",
+        f"Writing the {document.name}...",
+        "Your saved entries are laid out as they are, without an AI model."
+        if document.from_database
+        else "The AI model is turning the plan into the finished text.",
+    )
+
+
+def proofreading(document: RunDocument) -> StepText:
+    """The editing call of a cover letter."""
+    return StepText(
+        "editor",
+        f"Proofreading the {document.name}...",
+        "The AI model is correcting the wording. A correction that changes a fact is not used.",
+    )
+
+
+def creating_pdf(document: RunDocument, *, again: bool = False) -> StepText:
+    """The PDF, the last step of a document."""
+    return StepText(
+        "compiler",
+        f"Creating the PDF of the {document.name}{' again' if again else ''}...",
+        "Building the pages from the corrected text."
+        if again
+        else "Building the pages and counting them.",
+    )
+
+
+def fitting(document: RunDocument) -> StepText:
+    """The free correction of a document that is a little too long."""
+    return StepText(
+        "fit",
+        f"Fitting the {document.name} on its pages...",
+        "The text is a little too long, so the spacing is being tightened, without the AI model.",
+    )
+
+
+def repairing(
+    document: RunDocument, compiled: CompileResponse, attempt: int, max_attempts: int
+) -> StepText:
+    """The model's correction of a document that has errors or is still too long."""
+    tries = f"(attempt {attempt} of {max_attempts})"
+    if compiled.success:
+        limit = compiled.max_pages or 1
+        return StepText(
+            "repair",
+            f"Shortening the {document.name}...",
+            f"It has {count_of(compiled.page_count or 0, 'page')} and the limit is {limit}, so "
+            f"the AI model is shortening the text {tries}.",
+        )
+    errors = count_of(len(compiled.diagnostics) or 1, "error")
+    return StepText(
+        "repair",
+        f"Correcting the {document.name}...",
+        f"The PDF could not be built because of {errors} in the document, so the AI model is "
+        f"correcting it {tries}.",
+    )
+
+
+def count_steps(documents: Sequence[RunDocument], provider: LLMProviderName) -> int:
+    """How many steps the documents take, without the research before them."""
+
+    def steps(document: RunDocument) -> int:
+        if document.from_database:
+            return 2  # writing and PDF
+        proofread = document.document_type == "cover_letter" and provider == "gemini"
+        return 4 if proofread else 3
+
+    return sum(map(steps, documents))
+
+
+@dataclass
+class RunSteps:
+    """Numbers the steps of one run, as in "step 3 of 9", and reports each one."""
+
+    count: int
+    number: int = 0
+
+    @classmethod
+    def of_run(cls, documents: Sequence[RunDocument], provider: LLMProviderName) -> RunSteps:
+        """A whole run: the research, the Career Database, then every document."""
+        return cls(_SHARED_STEPS + count_steps(documents, provider))
+
+    @classmethod
+    def from_blueprint(cls, document: RunDocument, provider: LLMProviderName) -> RunSteps:
+        """A run that starts from a blueprint, so nothing is planned."""
+        return cls(count_steps([document], provider) - 1)
+
+    def begin(self, text: StepText, document: RunDocument | None = None) -> str:
+        """Report the next step."""
+        self.number = min(self.number + 1, self.count)
+        return self.within(text, document)
+
+    def within(self, text: StepText, document: RunDocument | None = None) -> str:
+        """Report more work in the step that is running, such as a repair."""
+        about = (
+            {"document_type": document.document_type, "language": document.language}
+            if document
+            else {}
+        )
+        numbers = {"step": self.number, "step_count": self.count}
+        return format_sse_event("status", {**text._asdict(), **numbers, **about})

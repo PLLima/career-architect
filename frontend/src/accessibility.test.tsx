@@ -69,6 +69,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
         pageOverflow: index === 2,
         compileFailed: index === 1,
       })),
+      uncompiledSlots: ['baseline:en', 'baseline:pt-br'] as const,
       readyBatchSlots: ['baseline:en', 'baseline:pt-br'] as const,
       needsFixBatchSlots: ['baseline:fr', 'baseline:pt-br'] as const,
       batchFixLabel: 'Fix All with AI (2)',
@@ -81,6 +82,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
       onFollowLive: noop,
       onCancel: noop,
       onCompile: noop,
+      onCompileAll: noop,
       onFixBatchWithAi: noop,
       onExportLocalPdfs: noop,
       onSaveBatch: noop,
@@ -90,6 +92,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
       <main>
         <WorkspaceToolbar
           {...props}
+          uncompiledSlots={[...props.uncompiledSlots]}
           readyBatchSlots={[...props.readyBatchSlots]}
           needsFixBatchSlots={[...props.needsFixBatchSlots]}
         />
@@ -116,6 +119,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
         <WorkspaceToolbar
           {...props}
           isBusy
+          uncompiledSlots={[]}
           isInspectingCompletedDuringRun
           activeRunningSlot="baseline:fr"
           readyBatchSlots={[]}

@@ -26,7 +26,7 @@ const RESEARCH: StrategyResolution = {
 };
 
 const compiled = (language: LanguageCode, success = true): CompileResponse => ({
-  artifact_id: `pdf-${language}`,
+  artifact_id: success ? `pdf-${language}` : null,
   success,
   pdf_path: `${language}.pdf`,
   tex_path: `${language}.tex`,
@@ -174,6 +174,68 @@ describe('a run that ended early', () => {
     expect(compile.mock.calls[0][0]).toMatchObject({ language: 'en' });
     expect(run.mock.calls[0][0].finished?.documents).toEqual(HALF_FINISHED);
     expect(screen.getByRole('tab', { name: 'EN, ready, 1 page' })).toBeInTheDocument();
+  });
+
+  it('makes every missing PDF at once, without a model', async () => {
+    const api = createMockApi();
+    serve(api, [...whole('en'), ...whole('fr'), ...whole('pt-br'), DONE]);
+    openBaseline(api);
+    await press(/^Generate Generalist Resumes/);
+    expect(await screen.findByRole('button', { name: 'Export All PDFs (3)' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /^Recompile All/ })).toBeNull();
+    window.dispatchEvent(new Event('pagehide'));
+    cleanup();
+
+    const later = createMockApi();
+    const run = vi.spyOn(later, 'streamPipeline');
+    const compile = vi
+      .spyOn(later, 'compileLatex')
+      .mockImplementation(async ({ language }) => compiled(language, language !== 'fr'));
+    render(<App api={later} initialView="studio" />);
+    // Nothing is missing but the PDFs, so there is no run to go on with.
+    expect(screen.queryByRole('button', { name: /^Continue/ })).toBeNull();
+    await press('Recompile All (3)');
+    await screen.findByText('Finished with LaTeX compilation errors on one or more documents.');
+    expect(compile.mock.calls.map(([request]) => request.language)).toEqual(['en', 'fr', 'pt-br']);
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.getByRole('tab', { name: 'EN, ready, 1 page' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('tab', { name: 'FR, failed, compilation errors' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /^Recompile All/ })).toBeNull();
+    expect(button('Export All PDFs (2)')).toBeEnabled();
+  });
+
+  it('can stop making PDFs and says when the service fails', async () => {
+    const api = createMockApi();
+    serve(api, [...whole('en'), ...whole('fr'), DONE]);
+    openBaseline(api);
+    fireEvent.click(button('PT-BR'));
+    await press(/^Generate Generalist Resumes/);
+    await screen.findByRole('button', { name: 'Export All PDFs (2)' });
+    window.dispatchEvent(new Event('pagehide'));
+    cleanup();
+
+    const later = createMockApi();
+    const compile = vi.spyOn(later, 'compileLatex').mockImplementation(
+      (_request, signal) =>
+        new Promise((_resolve, reject) =>
+          signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))),
+        ),
+    );
+    render(<App api={later} initialView="studio" />);
+    await press('Recompile All (2)');
+    expect(await screen.findByRole('tab', { name: 'EN, in progress' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'FR, waiting' })).toBeDisabled();
+    await press('Stop');
+    expect(await screen.findByRole('tab', { name: 'FR, ready' })).toBeEnabled();
+    expect(compile).toHaveBeenCalledTimes(1);
+
+    compile.mockRejectedValue(new Error('The service is not running.'));
+    await press('Recompile All (2)');
+    expect(await screen.findByText(/The service is not running/)).toBeInTheDocument();
+    expect(screen.getByText('Compilation failed.')).toBeInTheDocument();
   });
 
   it('asks no model when only a PDF is missing', async () => {

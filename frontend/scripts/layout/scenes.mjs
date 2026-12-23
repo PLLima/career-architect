@@ -4,7 +4,7 @@ import { runningEvents } from './data.mjs';
 const WIDE = { width: 1440, height: 900 };
 /** Where the Studio shows its settings and its results one at a time. */
 const COMPACT_BELOW = 1024;
-const RESULTS = ['generating', 'result', 'letter', 'blueprint', 'editor', 'pdf'];
+const RESULTS = ['generating', 'result', 'letter', 'blueprint', 'editor', 'pdf', 'recompile'];
 const SETTINGS = ['studio', 'baseline', 'baselineKept', 'network', 'stopped'];
 
 export function makeScenes(page, address) {
@@ -110,6 +110,12 @@ export function makeScenes(page, address) {
       await page.reload();
       await page.getByTestId('restored-studio').waitFor();
       await page.getByText('Your notes and 1 attachment').waitFor();
+    },
+    // Its documents have no PDF yet.
+    recompile: async () => {
+      await scenes.restored();
+      await button('Open Document Studio').click();
+      await button('Recompile Both').waitFor();
     },
     // The desktop window asks before it closes over a run.
     closing: async () => {

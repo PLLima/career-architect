@@ -121,6 +121,8 @@ export interface WorkspaceToolbarProps {
   currentDoc: DocumentSlotState;
   /** The documents to switch between: none when there is only one. */
   documents: DocumentTab[];
+  /** The documents that are written and have no PDF. */
+  uncompiledSlots: WorkspaceSlotKey[];
   readyBatchSlots: WorkspaceSlotKey[];
   needsFixBatchSlots: WorkspaceSlotKey[];
   batchFixLabel: string;
@@ -133,6 +135,7 @@ export interface WorkspaceToolbarProps {
   onFollowLive: () => void;
   onCancel: () => void;
   onCompile: () => void;
+  onCompileAll: (slots: WorkspaceSlotKey[]) => void;
   onFixBatchWithAi: (slots: WorkspaceSlotKey[]) => void;
   onExportLocalPdfs: (slots: WorkspaceSlotKey[]) => void;
   onSaveBatch: (slots: WorkspaceSlotKey[]) => void;
@@ -157,6 +160,7 @@ export function WorkspaceToolbar({
   isProgressShownBelow,
   currentDoc,
   documents,
+  uncompiledSlots,
   readyBatchSlots,
   needsFixBatchSlots,
   batchFixLabel,
@@ -169,6 +173,7 @@ export function WorkspaceToolbar({
   onFollowLive,
   onCancel,
   onCompile,
+  onCompileAll,
   onFixBatchWithAi,
   onExportLocalPdfs,
   onSaveBatch,
@@ -275,8 +280,20 @@ export function WorkspaceToolbar({
                   className={SECONDARY_BUTTON}
                 >
                   <Hammer aria-hidden="true" className="h-3.5 w-3.5" />
-                  Recompile
+                  Recompile{uncompiledSlots.length > 1 && activeName}
                 </button>
+
+                {uncompiledSlots.length > 1 && (
+                  <button
+                    type="button"
+                    title="Build the PDF of every document that has none, without an AI model"
+                    onClick={() => onCompileAll(uncompiledSlots)}
+                    className={SECONDARY_BUTTON}
+                  >
+                    <Hammer aria-hidden="true" className="h-3.5 w-3.5" />
+                    {isBatch ? `Recompile All (${uncompiledSlots.length})` : 'Recompile Both'}
+                  </button>
+                )}
 
                 {needsFixBatchSlots.length > 1 && (
                   <button

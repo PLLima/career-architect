@@ -1307,15 +1307,22 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
-  /** Make PDFs from the LaTeX of `source`, one after the other, without a model. */
+  /**
+   * Make PDFs from the LaTeX of `source`, one after the other, without a model. Returns
+   * whether every document compiled.
+   */
   const compileSlots = async (
     slots: readonly WorkspaceSlotKey[],
     source: Record<WorkspaceSlotKey, DocumentSlotState>,
     signal: AbortSignal,
-  ) => {
+  ): Promise<boolean> => {
+    let isEveryPdfMade = true;
     for (const slot of slots) {
       signal.throwIfAborted();
       focusSlot(slot);
+      updateDoc(slot, (prev) =>
+        prev.status === 'queued' ? { ...prev, status: 'running' } : prev,
+      );
       const label = getSlotDisplayLabel(slot);
       setStatusMessage(`Creating the PDF of ${label}...`);
       const res = await api.compileLatex(
@@ -1337,6 +1344,39 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           ? `${label} compiled (${res.page_count === null ? '? pages' : countOf(res.page_count, 'page')}).`
           : `Compilation reported ${countOf(res.diagnostics.length, 'error')}.`,
       );
+      isEveryPdfMade &&= res.success;
+    }
+    return isEveryPdfMade;
+  };
+
+  const handleCompileAll = async (targetSlots: WorkspaceSlotKey[]) => {
+    const controller = startOperation();
+    setActiveBatchSlots(targetSlots);
+    activeBatchRef.current = targetSlots;
+    setDocs((prev) => ({
+      ...prev,
+      ...Object.fromEntries(
+        targetSlots.map((slot) => [slot, { ...prev[slot], status: 'queued' as const }]),
+      ),
+    }));
+    try {
+      const isEveryPdfMade = await compileSlots(targetSlots, docs, controller.signal);
+      if (!userPinnedSlotRef.current) {
+        setActiveSlot(targetSlots[0]);
+      }
+      setStatusMessage(
+        isEveryPdfMade
+          ? `Compiled ${listOf(targetSlots.map(getSlotDisplayLabel))}.`
+          : 'Finished with LaTeX compilation errors on one or more documents.',
+      );
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        markActiveBatchFailed('Compilation failed.');
+        setErrorBanner(errorMessage(err, 'Compilation failed.'));
+        void loadHealth();
+      }
+    } finally {
+      finishOperation(true);
     }
   };
 
@@ -1755,6 +1795,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     (key) => Boolean(docs[key].compileResult?.artifact_id),
   );
 
+  // Restored or stopped documents: their text is there, their PDF is not.
+  const uncompiledSlots: WorkspaceSlotKey[] = categorySlots.filter(
+    (key) => hasLatex(docs[key]) && docs[key].compileResult === null,
+  );
+
   const needsFixBatchSlots: WorkspaceSlotKey[] = categorySlots.filter((key) => {
     const slot = docs[key];
     const comp = slot.compileResult;
@@ -2048,6 +2093,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
                 }
                 currentDoc={currentDoc}
                 documents={documentTabs}
+                uncompiledSlots={uncompiledSlots}
                 readyBatchSlots={readyBatchSlots}
                 needsFixBatchSlots={needsFixBatchSlots}
                 batchFixLabel={batchFixLabel}
@@ -2060,6 +2106,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
                 onFollowLive={handleFollowLive}
                 onCancel={handleCancel}
                 onCompile={() => void handleCompile()}
+                onCompileAll={(slots) => void handleCompileAll(slots)}
                 onFixBatchWithAi={(slots) => void handleFixBatchWithAi(slots)}
                 onExportLocalPdfs={(slots) => void handleSaveLocalPdfs(slots)}
                 onSaveBatch={(slots) => void handleSaveBatch(slots)}

@@ -106,9 +106,9 @@ export function ErrorAlertBanner({
 
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="cursor-text select-text text-xs font-semibold tracking-tight">
+            <h2 className="cursor-text select-text text-xs font-semibold tracking-tight">
               {parsed.title}
-            </h3>
+            </h2>
             <button
               type="button"
               aria-label="Dismiss error alert"

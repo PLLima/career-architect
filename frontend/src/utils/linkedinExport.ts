@@ -23,12 +23,11 @@ import {
 } from './linkedinMedia';
 import {
   LINKEDIN_LIMITS,
-  assembleAbout,
+  buildAbout,
   buildHeadline,
   educationDescription,
   entryDescription,
   plainText,
-  storedAbout,
 } from './linkedinStyle';
 
 /** LinkedIn lists at most this many skills. */
@@ -335,7 +334,7 @@ export function buildLinkedInGroups(
         limit: LINKEDIN_LIMITS.headline,
       }),
       ...(Object.values(profile.i18n_strings?.about ?? {}).some((text) => text?.trim())
-        ? field('about', 'About', assembleAbout(storedAbout(profile, locale), profile, locale), {
+        ? field('about', 'About', buildAbout(profile, locale), {
             limit: LINKEDIN_LIMITS.about,
           })
         : []),

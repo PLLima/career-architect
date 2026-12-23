@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { EducationItem, ProfessionalProfile } from '../api/profileTypes';
+import {
+  PROFILE_LOCALES,
+  type EducationItem,
+  type ProfessionalProfile,
+} from '../api/profileTypes';
 import { EXPORT_PROFILE } from '../test/exportProfile';
-import { currentRole, shortInstitution } from './currentStudies';
 import {
   LINKEDIN_LIMITS,
   assembleAbout,
   assembleStar,
+  buildAbout,
   buildHeadline,
   educationDescription,
   entryDescription,
@@ -75,22 +79,18 @@ describe('LinkedIn headline', () => {
     );
   });
 
-  it('shortens schools to their acronym', () => {
-    expect(shortInstitution('University of London (UoL)')).toBe('UoL');
-    expect(shortInstitution('Night School (evenings)')).toBe('Night School (evenings)');
-    const studying = withProfile({
-      education: [
-        {
-          ...EXPORT_PROFILE.education[0],
-          metadata: { ongoing: true, type: 'degree' },
-          institution: { en: 'University of London (UoL)' },
-        },
+  it('names the same focus areas in every language', () => {
+    const profile = withProfile({
+      focusAreas: [
+        { title: { en: 'Short', fr: 'x'.repeat(250) }, metadata: { displayOrder: 1 } },
+        { title: { en: 'Looms', fr: 'Métiers', 'pt-br': 'Teares' }, metadata: { displayOrder: 2 } },
       ],
     });
-    expect(currentRole(studying, 'en')).toEqual({
-      role: 'BSc Mathematics Student',
-      places: ['UoL'],
-    });
+    expect(PROFILE_LOCALES.map((locale) => buildHeadline(profile, locale))).toEqual([
+      'Engineer @ Acme | Looms',
+      'Engineer @ Acme | Métiers',
+      'Engineer @ Acme | Teares',
+    ]);
   });
 });
 
@@ -135,6 +135,38 @@ describe('LinkedIn About', () => {
       'en',
     );
     expect(about.techStack).toEqual(['Rust', 'Git']);
+  });
+
+  it('keeps the same entries in every language when only one is too long', () => {
+    const text = (length: number) => ({ en: 'x'.repeat(300), fr: 'x'.repeat(length) });
+    const about = (length: number) => {
+      const profile = withProfile({
+        projects: ['P1', 'P2', 'P3'].map((name, index) => ({
+          ...EXPORT_PROFILE.projects[0],
+          _id: name,
+          name: { en: name },
+          metadata: { priorityScore: 9 - index },
+          briefDescription: text(length),
+        })),
+        experiences: ['E1', 'E2', 'E3'].map((name, index) => ({
+          ...EXPORT_PROFILE.experiences[0],
+          _id: name,
+          company: { en: name },
+          timeline: { startDate: `202${5 - index}-01`, endDate: `202${5 - index}-02` },
+          briefDescription: text(length),
+        })),
+      });
+      return PROFILE_LOCALES.map((locale) => {
+        const built = buildAbout(profile, locale);
+        expect(built.length).toBeLessThanOrEqual(LINKEDIN_LIMITS.about);
+        return built.match(/(?<=^– )[PE]\d/gm);
+      });
+    };
+    const all = ['P1', 'P2', 'P3', 'E1', 'E2', 'E3'];
+    expect(about(300)).toEqual([all, all, all]);
+    // At a tie, a position goes before a project.
+    const fitting = ['P1', 'P2', 'P3', 'E1', 'E2'];
+    expect(about(420)).toEqual([fitting, fitting, fitting]);
   });
 
   it('drops the last projects and positions until LinkedIn’s limit is met', () => {

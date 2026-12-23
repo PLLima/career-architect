@@ -1,8 +1,9 @@
-import type {
-  EducationItem,
-  ProfessionalProfile,
-  ProfileLocale,
-  SkillItem,
+import {
+  PROFILE_LOCALES,
+  type EducationItem,
+  type ProfessionalProfile,
+  type ProfileLocale,
+  type SkillItem,
 } from '../api/profileTypes';
 import { isSoftSkillCategory } from './careerRichText';
 import { currentRole } from './currentStudies';
@@ -201,28 +202,53 @@ function aboutText(
 }
 
 /**
- * The About section in the profile's layout. Projects and experience are left
- * out from the end, in turn, until it fits LinkedIn's limit.
+ * The About section in the profile's layout, in each language of `contents`. Projects and
+ * experience are left out from the end, in turn, until every language fits LinkedIn's
+ * limit: the longest one decides for all, so that they stay translations of one another.
  */
+function assembleAbouts<L extends ProfileLocale>(
+  contents: ReadonlyMap<L, AboutContent>,
+  profile: ProfessionalProfile,
+): Map<L, string> {
+  const count = (key: 'projects' | 'experience') =>
+    Math.max(0, ...[...contents.values()].map((content) => content[key].length));
+  let projects = count('projects');
+  let experience = count('experience');
+  for (;;) {
+    const texts = new Map(
+      [...contents].map(([locale, content]) => [
+        locale,
+        aboutText(
+          {
+            ...content,
+            projects: content.projects.slice(0, projects),
+            experience: content.experience.slice(0, experience),
+          },
+          profile,
+          locale,
+        ),
+      ]),
+    );
+    const fits = [...texts.values()].every((text) => text.length <= LINKEDIN_LIMITS.about);
+    if (fits || (projects <= 1 && experience <= 1)) {
+      return texts;
+    }
+    // At a tie the position goes: LinkedIn shows positions right below the About section.
+    if (projects > experience) {
+      projects -= 1;
+    } else {
+      experience -= 1;
+    }
+  }
+}
+
+/** The About section of one written text. */
 export function assembleAbout(
   content: AboutContent,
   profile: ProfessionalProfile,
   locale: ProfileLocale,
 ): string {
-  let fitted = content;
-  let text = aboutText(fitted, profile, locale);
-  while (
-    text.length > LINKEDIN_LIMITS.about &&
-    (fitted.projects.length > 1 || fitted.experience.length > 1)
-  ) {
-    const dropProject =
-      fitted.projects.length > 1 && fitted.projects.length >= fitted.experience.length;
-    fitted = dropProject
-      ? { ...fitted, projects: fitted.projects.slice(0, -1) }
-      : { ...fitted, experience: fitted.experience.slice(0, -1) };
-    text = aboutText(fitted, profile, locale);
-  }
-  return text;
+  return assembleAbouts(new Map([[locale, content]]), profile).get(locale) ?? '';
 }
 
 /** Tools by sub-category, programming languages first, each group as one text. */
@@ -268,21 +294,32 @@ export function storedAbout(profile: ProfessionalProfile, locale: ProfileLocale)
   };
 }
 
-/** "Role @ Places | Focus | Focus", without the last parts that do not fit. */
+/** The About section taken from the Career Database, with the same entries in every language. */
+export function buildAbout(profile: ProfessionalProfile, locale: ProfileLocale): string {
+  const contents = new Map(PROFILE_LOCALES.map((code) => [code, storedAbout(profile, code)]));
+  return assembleAbouts(contents, profile).get(locale) ?? '';
+}
+
+/** "Role @ Places | Focus | Focus", with the focus areas that fit in every language. */
 export function buildHeadline(profile: ProfessionalProfile, locale: ProfileLocale): string {
-  const { role, places } = currentRole(profile, locale);
-  if (!role) {
+  if (!currentRole(profile, locale).role) {
     return plainText(localized(profile.i18n_strings?.tagline, locale));
   }
-  const focus = [...(profile.focusAreas ?? [])]
-    .filter((area) => area.metadata?.isActive !== false)
+  const areas = [...(profile.focusAreas ?? [])]
+    .filter((area) => area.metadata?.isActive !== false && localized(area.title, locale))
     .sort((a, b) => (a.metadata?.displayOrder ?? 0) - (b.metadata?.displayOrder ?? 0))
-    .map((area) => localized(area.title, locale))
-    .filter(Boolean)
     .slice(0, LINKEDIN_STYLE.headlineFocusAreas);
-  return focus.reduce(
-    (line, area) =>
-      `${line} | ${area}`.length <= LINKEDIN_LIMITS.headline ? `${line} | ${area}` : line,
-    [role, places.join(' & ')].filter(Boolean).join(' @ '),
-  );
+  let lines = PROFILE_LOCALES.map((code) => {
+    const { role, places } = currentRole(profile, code);
+    return [role, places.join(' & ')].filter(Boolean).join(' @ ');
+  });
+  for (const { title } of areas) {
+    const longer = lines.map(
+      (line, index) => `${line} | ${localized(title, PROFILE_LOCALES[index])}`,
+    );
+    if (longer.every((line) => line.length <= LINKEDIN_LIMITS.headline)) {
+      lines = longer;
+    }
+  }
+  return lines[PROFILE_LOCALES.indexOf(locale)];
 }

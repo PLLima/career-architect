@@ -10,6 +10,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
+from src.utils.entry_checks import SKILL_GROUPS
 from src.utils.latex_scaffold import (
     escape_latex_text,
     escape_latex_url,
@@ -27,13 +28,6 @@ _MD_BOLD_OR_ITALIC_RE = re.compile(
 )
 _FR_COLON_SPACE_RE = re.compile(r"(?<!~)\s*([:;])(?=\s|$)")
 _FR_UNIT_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\\%|€)")
-_SKILL_SUBCATEGORY_ORDER: tuple[str, ...] = (
-    "Languages",
-    "Frameworks & Libraries",
-    "Tools & Environments",
-    "Core Competencies",
-    "Soft Skills",
-)
 
 
 @dataclass(frozen=True)
@@ -462,9 +456,9 @@ def collect_grouped_skills(
     else:
         grouped = {}
 
-    ordered = [(k, grouped[k]) for k in _SKILL_SUBCATEGORY_ORDER if k in grouped]
+    ordered = [(k, grouped[k]) for k in SKILL_GROUPS if k in grouped]
     for key, items in grouped.items():
-        if key not in _SKILL_SUBCATEGORY_ORDER:
+        if key not in SKILL_GROUPS:
             ordered.append((key, items))
     return ordered
 

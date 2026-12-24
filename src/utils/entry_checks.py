@@ -34,6 +34,15 @@ _LINE_SPACE_RE = re.compile(r"[ \t\n]+")
 # Where an entry stands on the website, from the front.
 MAX_POSITION = 999
 
+# The usual groups of skills, in the order of the documents. Others are added by name.
+SKILL_GROUPS = (
+    "Languages",
+    "Frameworks & Libraries",
+    "Tools & Environments",
+    "Core Competencies",
+    "Soft Skills",
+)
+
 MONTHS = (
     "january", "february", "march", "april", "may", "june", "july", "august", "september",
     "october", "november", "december",

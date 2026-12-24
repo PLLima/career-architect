@@ -188,6 +188,10 @@ class TextsTest(unittest.TestCase):
         for written, stored in (("Soft Skill", "soft_skill"), ("hard", "hard_skill")):
             item = validate_section_item_payload("skills", {**skill, "category": written})
             self.assertEqual(item["category"], stored)
+        groups = {" tools &  environments ": "Tools & Environments", "Data tools": "Data tools"}
+        for written, stored in groups.items():
+            item = validate_section_item_payload("skills", {**skill, "subCategory": written})
+            self.assertEqual(item["subCategory"], stored)
         _refusal("skills", {**skill, "category": "Languages"})
         _refusal("education", {**smallest_entry("education"), "metadata": {"type": "Master"}})
         _refusal("focusAreas", {**smallest_entry("focusAreas"), "icon": "<svg>"})

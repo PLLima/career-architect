@@ -174,8 +174,9 @@ describe('SectionItemModal', () => {
     expect(framework).toHaveTextContent('CEFR');
   });
 
-  it('writes the sub-category like the one the skills have', async () => {
+  it('chooses the sub-category from a list, and adds one that is new', async () => {
     const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
     const stored: SkillItem = {
       _id: 's1',
       category: 'hard_skill',
@@ -186,22 +187,48 @@ describe('SectionItemModal', () => {
     render(
       <SectionItemModal
         section="skills"
-        initialItem={createEmptySectionItem('skills')}
+        initialItem={{
+          ...createEmptySectionItem('skills'),
+          name: { en: 'Rust' },
+          subCategory: '',
+        }}
         isEditing={false}
         skills={[stored]}
         saving={false}
         error={null}
-        onSave={vi.fn()}
+        onSave={onSave}
         onClose={vi.fn()}
       />,
     );
-    const group = screen.getByLabelText('Sub-Category *');
-    await user.clear(group);
-    await user.tab();
-    expect(group).toHaveAccessibleDescription('Enter the sub-category.');
-    await user.type(group, 'data tools');
-    await user.tab();
-    expect(group).toHaveValue('Data Tools');
+    const group = () => screen.getByRole('button', { name: /^Sub-Category: / });
+    // Opening the list is not leaving the field.
+    await user.click(group());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(group()).toHaveFocus();
+    expect(group()).toHaveAccessibleDescription('Choose a sub-category, or add one.');
+
+    // A group that exists is never added a second time, however it is written.
+    await user.keyboard('data tools');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Data Tools',
+    ]);
+    await user.keyboard('{Enter}');
+    expect(group()).toHaveTextContent('Data Tools');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(group());
+    await user.paste('x'.repeat(121));
+    expect(screen.getByText('Use at most 120 characters.')).toBeInTheDocument();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    await user.clear(screen.getByRole('combobox', { name: 'Search or add a sub-category' }));
+    await user.keyboard('  Quantum   Tools');
+    await user.click(screen.getByRole('option', { name: 'Add “Quantum Tools”' }));
+    expect(group()).toHaveTextContent('Quantum Tools');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave.mock.lastCall?.[0]).toMatchObject({ subCategory: 'Quantum Tools' });
   });
 
   it('names every choice in the language that is shown, and stores the same', async () => {
@@ -227,12 +254,21 @@ describe('SectionItemModal', () => {
     const category = screen.getByLabelText('Category *');
     expect(category).toHaveTextContent('Compétence technique');
     expect(category.firstChild).toHaveAttribute('lang', 'fr');
+    const group = screen.getByRole('button', { name: /^Sub-Category: / });
+    expect(group).toHaveTextContent('Langages de programmation');
     chooseOption(screen.getByLabelText('Proficiency Level (Optional)'), '5 (le plus élevé)');
+    // The name in this language is the group that exists, not a new one.
+    await user.click(group);
+    await user.keyboard('outils et environnements');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await user.keyboard('{Enter}');
     await show('pt-br');
     expect(category).toHaveTextContent('Competência técnica');
+    expect(group).toHaveTextContent('Ferramentas e ambientes');
     await user.click(screen.getByRole('button', { name: 'Create Entry' }));
     expect(onSave.mock.lastCall?.[0]).toMatchObject({
       category: 'hard_skill',
+      subCategory: 'Tools & Environments',
       proficiencyLevel: 5,
     });
     unmount();

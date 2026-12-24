@@ -46,8 +46,12 @@ describe('what the entries hold', () => {
   });
 
   it('writes the group of a skill like the one that exists', () => {
-    const check = checkSubCategory(['Languages', 'Tools & Environments']);
+    const check = checkSubCategory([
+      { value: 'Languages', keywords: ['Langages de programmation'] },
+      { value: 'Tools & Environments' },
+    ]);
     expect(check(' languages ')).toEqual({ value: 'Languages' });
+    expect(check('langages de programmation')).toEqual({ value: 'Languages' });
     expect(check('Data  Tools')).toEqual({ value: 'Data Tools' });
     expect(check(' ')).toEqual({ error: 'Enter the sub-category.' });
     expect(checkRequired('the name', 3)('Acme')).toEqual({ error: 'Use at most 3 characters.' });

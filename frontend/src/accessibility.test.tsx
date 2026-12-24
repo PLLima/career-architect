@@ -269,6 +269,21 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('has no known problem in a list that takes a new sub-category, in French', async () => {
+    await renderApp('database');
+    fireEvent.click(await screen.findByRole('button', { name: /^Projects/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Add Project/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'New Skill' }));
+    const skill = within(screen.getByRole('dialog', { name: 'Add Skill' }));
+    fireEvent.click(skill.getByRole('button', { name: 'fr' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sub-Category: / }));
+    const search = screen.getByRole('combobox', { name: 'Search or add a sub-category' });
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.change(search, { target: { value: 'Robotics' } });
+    expect(screen.getByRole('option', { name: 'Add “Robotics”' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('has no known problem in the notices about restored work and their question', async () => {
     const actions = { onOpen: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn() };
     render(

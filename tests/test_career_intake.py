@@ -279,8 +279,9 @@ class TestCareerIntakeLogic(unittest.TestCase):
             }},
             {"section": "achievements", "item": {"event": "Hackathon", "dateIssued": [None]}},
             {"section": "focusAreas", "item": {"title": {"pt": "Dados", "de": "Daten"}, "icon": 3}},
+            {"section": "skills", "item": {"name": {"en": "Rust"}, "category": "hard_skill"}},
         ]
-        project, experience, education, award, focus = (
+        project, experience, education, award, focus, skill = (
             draft.item
             for draft in parse_and_normalize_intake_draft(
                 json.dumps({"entries": entries}), existing_skills=[]
@@ -295,6 +296,7 @@ class TestCareerIntakeLogic(unittest.TestCase):
         )
         self.assertEqual((award["dateIssued"], award["event"]["fr"]), ([], "Hackathon"))
         self.assertEqual((focus["title"]["pt-br"], focus["icon"]), ("Dados", "Code"))
+        self.assertEqual((skill["subCategory"], skill["name"]["fr"]), ("", "Rust"))
 
     def test_a_suggested_skill_keeps_only_a_real_level(self) -> None:
         """Skills are suggested without a form, so a wrong level is left out."""

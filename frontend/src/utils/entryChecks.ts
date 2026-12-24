@@ -59,15 +59,15 @@ export function checkTexts(
   );
 }
 
-/** The group of a skill, written like the group that exists already. */
+/** The group of a skill, which is the one that exists when it has that name in any language. */
 export const checkSubCategory =
-  (existing: readonly string[]): Check =>
+  (existing: readonly { value: string; keywords?: readonly string[] }[]): Check =>
   (raw) => {
     const checked = checkRequired('the sub-category', MAX_GROUP_CHARS)(raw);
-    const same = existing.find(
-      (group) => group.toLowerCase() === checked.value?.toLowerCase(),
-    );
-    return same ? { value: same } : checked;
+    const isSame = (name: string) =>
+      name.localeCompare(checked.value ?? '', undefined, { sensitivity: 'base' }) === 0;
+    const same = existing.find(({ value, keywords = [] }) => [value, ...keywords].some(isSame));
+    return same ? { value: same.value } : checked;
   };
 
 /** A whole number from `min` to `max`. */

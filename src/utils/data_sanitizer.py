@@ -7,6 +7,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from src.utils.entry_checks import SKILL_GROUPS
 from src.utils.latex_formatting import order_dated_entries
 from src.utils.skill_sorter import (
     is_soft_skill_category,
@@ -75,13 +76,6 @@ _INTERNAL_DB_KEYS: frozenset[str] = frozenset(
         "updatedAt",
         "__v",
     }
-)
-_SKILL_SUBCATEGORY_ORDER: tuple[str, ...] = (
-    "Languages",
-    "Frameworks & Libraries",
-    "Tools & Environments",
-    "Core Competencies",
-    "Soft Skills",
 )
 
 
@@ -292,7 +286,7 @@ def _compact_skills(
             bucket.append(name)
 
     ordered: dict[str, list[str]] = {}
-    for key in _SKILL_SUBCATEGORY_ORDER:
+    for key in SKILL_GROUPS:
         if key in grouped:
             ordered[key] = grouped[key]
     for key, values in grouped.items():

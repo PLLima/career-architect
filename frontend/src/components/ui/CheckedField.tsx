@@ -23,7 +23,6 @@ interface CheckedFieldProps
     | 'inputMode'
     | 'autoComplete'
     | 'required'
-    | 'list'
     | 'placeholder'
     | 'role'
     | 'onKeyDown'

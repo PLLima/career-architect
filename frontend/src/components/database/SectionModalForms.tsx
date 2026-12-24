@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import type {
   LocalizedArray,
   LocalizedString,
@@ -7,7 +6,7 @@ import type {
   SkillItem,
 } from '../../api/profileTypes';
 import { checkLink } from '../../utils/contactChecks';
-import { MAX_POSITION, checkSubCategory } from '../../utils/entryChecks';
+import { MAX_POSITION } from '../../utils/entryChecks';
 import { CheckedField } from '../ui/CheckedField';
 import { CountryField } from '../ui/CountrySelect';
 import { WholeNumberField } from '../ui/WholeNumberField';
@@ -29,17 +28,10 @@ import {
   ProficiencySelect,
   ShowOnWebsiteCheckbox,
   SkillCategorySelect,
+  SkillGroupField,
   TimelineFields,
   WebsiteMetadataSection,
 } from './SectionModalHelpers';
-
-const COMMON_SUB_CATEGORIES = [
-  'Languages',
-  'Frameworks & Libraries',
-  'Tools & Environments',
-  'Core Competencies',
-  'Soft Skills',
-];
 
 /** The web address of an entry, e.g. of its company or its code. */
 function EntryLinkField(props: {
@@ -98,14 +90,9 @@ export function SectionFormFields({
   onSetNested,
   onOpenCreateSkill,
 }: SectionFormFieldsProps) {
-  const id = useId();
   const timeline = asRecord(draft.timeline);
   const metadata = asRecord(draft.metadata);
   const techStackRefs = textsOf(draft.techStackRefs);
-
-  const subCategories = [
-    ...new Set([...skills.map((skill) => skill.subCategory), ...COMMON_SUB_CATEGORIES]),
-  ];
 
   switch (section) {
     case 'focusAreas':
@@ -160,21 +147,12 @@ export function SectionFormFields({
               activeLocale={activeLocale}
               onChange={(next) => onSetField('category', next)}
             />
-            <div>
-              <CheckedField
-                label="Sub-Category *"
-                value={String(draft.subCategory ?? '')}
-                check={checkSubCategory(subCategories)}
-                onChange={(group) => onSetField('subCategory', group)}
-                list={`${id}-sub-categories`}
-                placeholder="Languages, Frameworks & Libraries..."
-              />
-              <datalist id={`${id}-sub-categories`}>
-                {subCategories.map((group) => (
-                  <option key={group} value={group} />
-                ))}
-              </datalist>
-            </div>
+            <SkillGroupField
+              value={String(draft.subCategory ?? '')}
+              skills={skills}
+              activeLocale={activeLocale}
+              onChange={(group) => onSetField('subCategory', group)}
+            />
           </div>
           <LocalizedStringInput
             label="Skill Name"

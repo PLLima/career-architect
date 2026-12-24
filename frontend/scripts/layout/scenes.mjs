@@ -212,6 +212,17 @@ export function makeScenes(page, address) {
       await button(/^Country: /).click();
       await page.getByRole('option', { name: 'France', exact: true }).waitFor();
     },
+    // The longest names of the choices, and a list that takes a new one.
+    skillGroupFrench: async () => {
+      await editFirst(/^Skills/);
+      await page
+        .getByRole('group', { name: 'Modal language' })
+        .getByRole('button', { name: /^fr$/i })
+        .click();
+      await button(/^Sub-Category: /).click();
+      await page.keyboard.type('outils de robotique');
+      await page.getByRole('option', { name: /^Add “/ }).waitFor();
+    },
     monthCalendar: async () => {
       await scenes.educationForm();
       await button('Choose the start date').click();

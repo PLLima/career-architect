@@ -11,6 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { POPOVER_CLASS, usePopover } from '../../hooks/usePopover';
 import { matchesSearch } from '../../utils/browse';
+import type { Check as TextCheck } from '../../utils/contactChecks';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -43,6 +44,8 @@ interface SelectMenuProps<T extends string> {
   placeholder?: string;
   /** Names a search field above the options, for long lists. */
   searchLabel?: string;
+  /** Lets a search add what the list does not have, once this finds nothing wrong with it. */
+  checkNew?: TextCheck;
 }
 
 const VARIANT_CLASS = {
@@ -84,12 +87,27 @@ function searchOptions<T extends string>(
   return [...found.filter(isFirst), ...found.filter((option) => !isFirst(option))];
 }
 
+/** What a search offers: the options it finds, and the text itself where it can be added. */
+function optionsFor<T extends string>(
+  allOptions: readonly SelectOption<T>[],
+  query: string,
+  checkNew?: TextCheck,
+): { options: readonly SelectOption<T>[]; refusal?: string } {
+  const options = searchOptions(allOptions, query);
+  const added = checkNew && query.trim() ? checkNew(query) : undefined;
+  if (!added?.value || allOptions.some(({ value }) => value === added.value)) {
+    return { options, refusal: added?.error };
+  }
+  return { options: [...options, { value: added.value as T, label: `Add “${added.value}”` }] };
+}
+
 /**
  * Accessible single-select dropdown (WAI-ARIA combobox + listbox) drawn by the
  * app instead of the operating system, so options get the same pointer cursor,
  * colors and dark mode on WebKitGTK, WKWebView and WebView2. Supports mouse,
  * arrow keys, Home/End, Enter/Space, Escape and type-ahead. With `searchLabel`,
- * typing narrows the options in a field above them instead.
+ * typing narrows the options in a field above them instead, and `checkNew` offers to add
+ * what is not there yet.
  */
 export function SelectMenu<T extends string>({
   value,
@@ -105,6 +123,7 @@ export function SelectMenu<T extends string>({
   title,
   placeholder = '',
   searchLabel,
+  checkNew,
 }: SelectMenuProps<T>) {
   const listId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -115,7 +134,10 @@ export function SelectMenu<T extends string>({
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
 
-  const options = useMemo(() => searchOptions(allOptions, query), [allOptions, query]);
+  const { options, refusal } = useMemo(
+    () => optionsFor(allOptions, query, checkNew),
+    [allOptions, query, checkNew],
+  );
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selected = allOptions.find((option) => option.value === value);
 
@@ -127,7 +149,7 @@ export function SelectMenu<T extends string>({
 
   const search = (text: string) => {
     setQuery(text);
-    setActiveIndex(nextEnabled(searchOptions(allOptions, text), -1, 1));
+    setActiveIndex(nextEnabled(optionsFor(allOptions, text, checkNew).options, -1, 1));
   };
 
   const openList = (index = selectedIndex) => {
@@ -379,7 +401,7 @@ export function SelectMenu<T extends string>({
               list
             ) : (
               <p role="status" className="px-3 py-2 text-text-muted">
-                No matches
+                {refusal ?? 'No matches'}
               </p>
             )}
           </div>,

@@ -44,6 +44,7 @@ from src.utils.entry_checks import (
     END_HINT,
     ISSUED_HINT,
     MAX_POSITION,
+    SKILL_GROUPS,
     START_HINT,
     check_bullets,
     check_languages,
@@ -166,6 +167,12 @@ def _required_line(what: str, max_chars: int) -> Callable[[object], str]:
         return line
 
     return check
+
+
+def _skill_group(raw: object) -> str:
+    """The group of a skill; a usual one is written in one way, because documents look for it."""
+    group = _required_line("the sub-category", 120)(raw)
+    return next((usual for usual in SKILL_GROUPS if usual.lower() == group.lower()), group)
 
 
 def _required_email(raw: str) -> str:
@@ -361,7 +368,7 @@ class SkillItemInput(EntryInput):
     category: Annotated[
         Literal["hard_skill", "soft_skill"], BeforeValidator(_skill_category)
     ]
-    subCategory: Annotated[str, checked(_required_line("the sub-category", 120))]
+    subCategory: Annotated[str, checked(_skill_group)]
     name: _Line = Field(default_factory=dict)
     proficiencyLevel: _ProficiencyLevel | None = None
     metadata: DisplayOrderMetadata = Field(default_factory=DisplayOrderMetadata)

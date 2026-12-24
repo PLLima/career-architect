@@ -2,7 +2,7 @@
  * The fixed choices of the entries, named in the language an entry is shown in. What is
  * stored is the same in every language.
  */
-import type { ProfileLocale } from '../api/profileTypes';
+import type { ProfileLocale, SkillItem } from '../api/profileTypes';
 import type { SelectOption } from '../components/ui/SelectMenu';
 import { formatEnumLabel } from './careerRichText';
 
@@ -97,6 +97,19 @@ export function choiceOptions(
     lang: locale,
     keywords: Object.values(CHOICES[kind].get(value) ?? {}),
   }));
+}
+
+/** The groups a skill can be in: the usual ones, then those that somebody added. */
+export function skillGroupOptions(
+  skills: readonly SkillItem[],
+  locale: ProfileLocale,
+): SelectOption[] {
+  const added = skills.map((skill) => skill.subCategory.trim()).filter(Boolean);
+  return choiceOptions(
+    'skillGroup',
+    locale,
+    new Set([...CHOICES.skillGroup.keys(), ...added.sort((a, b) => a.localeCompare(b))]),
+  );
 }
 
 /** A skill's level, as its card shows it. */

@@ -239,8 +239,8 @@ def _normalize_section_payload(
     if section == "skills":
         is_soft = is_soft_skill_category(item.get("category"))
         item["category"] = "soft_skill" if is_soft else "hard_skill"
-        raw_sub = str(item.get("subCategory") or "Tools & Environments").strip()
-        item["subCategory"] = raw_sub or "Tools & Environments"
+        # Without a group, the form asks for one.
+        item["subCategory"] = str(item.get("subCategory") or "").strip()
 
     if section in {"projects", "experiences"}:
         refs = item.get("techStackRefs")

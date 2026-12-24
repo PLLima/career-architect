@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, Globe } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import type { LocalizedString, ProfileLocale } from '../../api/profileTypes';
+import type { LocalizedString, ProfileLocale, SkillItem } from '../../api/profileTypes';
 import { revealFieldErrors } from '../../hooks/useFieldError';
 import { checkRequired } from '../../utils/contactChecks';
 import {
@@ -8,9 +8,10 @@ import {
   checkCourseworkEnd,
   checkEnd,
   checkStart,
+  checkSubCategory,
   readMonth,
 } from '../../utils/entryChecks';
-import { choiceOptions } from '../../utils/entryChoices';
+import { choiceOptions, skillGroupOptions } from '../../utils/entryChoices';
 import { LocalizedStringInput } from './LocalizedFields';
 import {
   LANGUAGE_FRAMEWORKS,
@@ -20,6 +21,7 @@ import {
   matchFrameworkLevelCode,
 } from './languageFrameworks';
 import { CheckedField, FIELD_LABEL_CLASS } from '../ui/CheckedField';
+import { ChosenField } from '../ui/ChosenField';
 import { MonthField } from '../ui/MonthField';
 import { SelectMenu } from '../ui/SelectMenu';
 import { WholeNumberField } from '../ui/WholeNumberField';
@@ -183,6 +185,40 @@ export function AchievementOutcomeSelect(props: ChoiceSelectProps) {
 
 export function SkillCategorySelect(props: ChoiceSelectProps) {
   return <ChoiceSelect {...props} kind="skillCategory" label="Category *" />;
+}
+
+/** The group of a skill: one there is, or a new one that is typed into the search. */
+export function SkillGroupField({
+  value,
+  skills,
+  activeLocale,
+  onChange,
+}: ChoiceSelectProps & { skills: readonly SkillItem[] }) {
+  const group = value.trim();
+  const groups = skillGroupOptions(skills, activeLocale);
+  const check = checkSubCategory(groups);
+  const isListed = !group || groups.some((option) => option.value === group);
+  return (
+    <ChosenField
+      label="Sub-Category *"
+      value={group}
+      error={group ? check(group).error : 'Choose a sub-category, or add one.'}
+    >
+      {({ describedBy, ...list }) => (
+        <SelectMenu
+          {...list}
+          ariaLabel="Sub-Category"
+          ariaDescribedBy={describedBy}
+          value={group}
+          placeholder="Choose a sub-category"
+          searchLabel="Search or add a sub-category"
+          checkNew={check}
+          onChange={onChange}
+          options={isListed ? groups : [...groups, { value: group, label: group }]}
+        />
+      )}
+    </ChosenField>
+  );
 }
 
 interface LanguageModalFieldsProps {

@@ -221,7 +221,7 @@ Use the documents of the last section.
 | ☐ | PUB-2 💻 | Select **Export All PDFs**, then **Open Folder**. | Every PDF is there under a readable name, and opens in your PDF program. |
 | ☐ | PUB-3 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved and opens it in **Saved Documents**. Without Cloudinary, it says that the document is not online. |
 | ☐ | PUB-4 🌐 | Publish the three Generalist Online Resumes with **Save & Publish All**. | The website update starts once. Some minutes later, the website shows the new resume, and the old link opens it too. |
-| ☐ | PUB-5 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Filter by company, language and date, and sort. | The list follows, and each card shows the first page. The date is your local day. |
+| ☐ | PUB-5 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Filter by type, company, language and date, and sort. | The list follows, and each card shows the first page. The date is your local day. The types are **Master CV**, **Generalist Online Resume**, **Targeted ATS Resume** and **Networking Handout**, and every resume has one of them. |
 | ☐ | PUB-6 💻 | Enlarge a document, turn its pages with the arrow keys, and copy a sentence. Then **Open PDF**. | It works like a book, and the published PDF opens in your browser. |
 | ☐ | PUB-7 💻 | Filter the list and select **Download all shown**. | Only the documents that are shown are saved. |
 | ☐ | PUB-8 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. |

@@ -30,12 +30,10 @@ import { ArchiveDocumentCard } from './ArchiveDocumentCard';
 import { ArchiveFilterBar } from './ArchiveFilterBar';
 import {
   DEFAULT_ARCHIVE_FILTERS,
-  RESUME_TYPE_OPTIONS,
   cleanArchiveField,
   collectDistinctValues,
   filterAndSortArchivedDocuments,
   getDocumentIsoDate,
-  getDocumentTypeKey,
   getDocumentTypeLabel,
   hasActiveArchiveFilters,
   type ArchiveFilterState,
@@ -165,20 +163,6 @@ export function ArchivedDocumentsView({
       ),
     [sourceDocs],
   );
-  const typeOptions = useMemo(() => {
-    const known = new Set(RESUME_TYPE_OPTIONS.map((opt) => opt.value));
-    const extras = collectDistinctValues(resumes, (d) => getDocumentTypeKey(d))
-      .filter((key) => !known.has(key))
-      .map((key) => ({
-        value: key,
-        label: getDocumentTypeLabel({
-          ...resumes[0],
-          template_used: key,
-        }),
-      }));
-    return [...RESUME_TYPE_OPTIONS, ...extras];
-  }, [resumes]);
-
   const visibleDocs = useMemo(
     () =>
       filterAndSortArchivedDocuments(sourceDocs, activeFilters, isResumeTab),
@@ -369,7 +353,6 @@ export function ArchivedDocumentsView({
           isResumeTab={isResumeTab}
           filters={activeFilters}
           languageOptions={languageOptions}
-          typeOptions={typeOptions}
           companyOptions={companyOptions}
           countryOptions={countryOptions}
           visibleCount={visibleDocs.length}

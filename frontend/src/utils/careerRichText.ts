@@ -396,30 +396,6 @@ export function formatEnumLabel(raw: string | null | undefined): string {
     .join(' ');
 }
 
-export function normalizeTemplateKey(raw: string | null | undefined): string {
-  const lower = (raw ?? '').trim().toLowerCase();
-  if (lower.startsWith('master_cv')) {
-    return 'master_cv';
-  }
-  if (lower.startsWith('generalist_online_resume')) {
-    return 'generalist_online_resume';
-  }
-  if (lower.startsWith('networking_resume') || lower === 'in_person') {
-    return 'networking_resume';
-  }
-  if (
-    lower.startsWith('targeted_resume') ||
-    lower === 'online_ats' ||
-    lower === 'general'
-  ) {
-    return 'targeted_resume';
-  }
-  if (lower.startsWith('cover_letter')) {
-    return 'cover_letter';
-  }
-  return lower;
-}
-
 export function isSoftSkillCategory(category: string | null | undefined): boolean {
   const lower = (category ?? '').trim().toLowerCase();
   return lower.includes('soft');

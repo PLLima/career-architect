@@ -1,9 +1,6 @@
 import type { ArchivedDocument } from '../../api/profileTypes';
 import type { SortDirection } from '../../utils/browse';
-import {
-  formatEnumLabel,
-  normalizeTemplateKey,
-} from '../../utils/careerRichText';
+import { formatEnumLabel } from '../../utils/careerRichText';
 import { localIsoDate } from '../../utils/localTime';
 
 export type ArchiveSortField =
@@ -51,16 +48,9 @@ export function cleanArchiveField(raw: string | null | undefined): string {
   return trimmed;
 }
 
-export function getDocumentTypeKey(doc: ArchivedDocument): string {
-  return normalizeTemplateKey(doc.template_used);
-}
-
+/** The service names every document as one of the five types. */
 export function getDocumentTypeLabel(doc: ArchivedDocument): string {
-  if (doc.collection === 'coverLetters') {
-    return 'Cover Letter';
-  }
-  const key = getDocumentTypeKey(doc);
-  return formatEnumLabel(key || doc.template_used);
+  return formatEnumLabel(doc.template_used);
 }
 
 export function getDocumentIsoDate(doc: ArchivedDocument): string {
@@ -104,7 +94,7 @@ export function filterAndSortArchivedDocuments(
     if (
       includeTypeFilter &&
       filters.templateType &&
-      getDocumentTypeKey(doc) !== filters.templateType
+      doc.template_used !== filters.templateType
     ) {
       return false;
     }

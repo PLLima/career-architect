@@ -47,6 +47,7 @@ from src.utils.document_corpus import (
     HistoricalCorpus,
     build_exemplar_block,
 )
+from src.utils.document_types import stored_type
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
 from src.utils.jd_image_extractor import is_tesseract_available
@@ -479,7 +480,7 @@ def build_document_record(
             "targetRole": target_role,
             "targetCompany": target_company,
             "targetCountry": target_country,
-            "templateUsed": req.strategy,
+            "templateUsed": stored_type(req.document_type, req.strategy),
         },
         "finalOutput": {
             "latexPromptContext": req.blueprint,

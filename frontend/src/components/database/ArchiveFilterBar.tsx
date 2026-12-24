@@ -1,6 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { countOf } from '../../utils/countOf';
-import type { ArchiveFilterState } from './archivedDocumentsFilter';
+import { type ArchiveFilterState, RESUME_TYPE_OPTIONS } from './archivedDocumentsFilter';
 import { SelectMenu } from '../ui/SelectMenu';
 
 const FILTER_CONTROL_CLASS =
@@ -10,7 +10,6 @@ interface ArchiveFilterBarProps {
   isResumeTab: boolean;
   filters: ArchiveFilterState;
   languageOptions: string[];
-  typeOptions: { value: string; label: string }[];
   companyOptions: string[];
   countryOptions: string[];
   visibleCount: number;
@@ -24,7 +23,6 @@ export function ArchiveFilterBar({
   isResumeTab,
   filters,
   languageOptions,
-  typeOptions,
   companyOptions,
   countryOptions,
   visibleCount,
@@ -70,7 +68,7 @@ export function ArchiveFilterBar({
               id="archive-filter-type"
               value={filters.templateType}
               onChange={(templateType) => onUpdate({ templateType })}
-              options={[{ value: '', label: 'All types' }, ...typeOptions]}
+              options={[{ value: '', label: 'All types' }, ...RESUME_TYPE_OPTIONS]}
             />
           </div>
         )}

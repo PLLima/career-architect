@@ -24,6 +24,7 @@ from src.utils.company_research import (
 )
 from src.utils.count_of import count_of
 from src.utils.countries import country_name
+from src.utils.document_types import read_type
 
 _ANGLO_MARKET_COUNTRIES: frozenset[str] = frozenset(
     {
@@ -45,14 +46,7 @@ _ANGLO_MARKET_COUNTRIES: frozenset[str] = frozenset(
     }
 )
 
-_BASELINE_TEMPLATES: frozenset[str] = frozenset(
-    {
-        "master_cv",
-        "master_cv_2026",
-        "generalist_online_resume",
-        "generalist_online_resume_2026",
-    }
-)
+_BASELINE_TYPES: frozenset[str] = frozenset({"master_cv", "generalist_online_resume"})
 _BASELINE_ROLES: frozenset[str] = frozenset(
     {
         "master cv",
@@ -110,9 +104,9 @@ def _is_baseline_doc(doc: dict[str, Any]) -> bool:
     meta = doc.get("metadata")
     if not isinstance(meta, dict):
         return False
-    template = str(meta.get("templateUsed") or "").strip().lower()
+    document_type = read_type(str(meta.get("templateUsed") or ""))
     role = str(meta.get("targetRole") or "").strip().lower()
-    return template in _BASELINE_TEMPLATES or role in _BASELINE_ROLES
+    return document_type in _BASELINE_TYPES or role in _BASELINE_ROLES
 
 
 def detect_latex_standard(raw_latex: str) -> CulturalStandard | None:

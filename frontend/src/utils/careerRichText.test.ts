@@ -9,7 +9,6 @@ import {
   getSelectionFormat,
   getSkillBadgeClasses,
   isSoftSkillCategory,
-  normalizeTemplateKey,
   parseCareerRichText,
   serializeRichRuns,
   toRichRuns,
@@ -65,27 +64,6 @@ describe('careerRichText utilities', () => {
     expect(formatEnumLabel('cover_letter')).toBe('Cover Letter');
     expect(formatEnumLabel('custom_entry-type')).toBe('Custom Entry Type');
     expect(formatEnumLabel('workshop')).toBe('Workshop');
-  });
-
-  it('normalizes template keys across legacy and modern variants', () => {
-    expect(normalizeTemplateKey('master_cv_v2')).toBe('master_cv');
-    expect(normalizeTemplateKey('generalist_online_resume_en')).toBe(
-      'generalist_online_resume',
-    );
-    expect(normalizeTemplateKey('in_person')).toBe('networking_resume');
-    expect(normalizeTemplateKey('networking_resume_2026')).toBe(
-      'networking_resume',
-    );
-    expect(normalizeTemplateKey('online_ats')).toBe('targeted_resume');
-    expect(normalizeTemplateKey('targeted_resume_2026')).toBe(
-      'targeted_resume',
-    );
-    expect(normalizeTemplateKey('general')).toBe('targeted_resume');
-    expect(normalizeTemplateKey('cover_letter_signature_2026')).toBe(
-      'cover_letter',
-    );
-    expect(normalizeTemplateKey('custom_tpl')).toBe('custom_tpl');
-    expect(normalizeTemplateKey(undefined)).toBe('');
   });
 
   it('toggles, switches, and auto-formats flat mutually-exclusive runs without bold+italic nesting', () => {

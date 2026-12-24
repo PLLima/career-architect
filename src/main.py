@@ -28,6 +28,7 @@ from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
 from src.utils.countries import check_job_country
 from src.utils.data_sanitizer import sanitize_professional_data
+from src.utils.document_types import stored_type
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,
@@ -351,7 +352,7 @@ def _publish_cli_result(
             "targetRole": target.role,
             "targetCompany": target.company,
             "targetCountry": target.country,
-            "templateUsed": target.strategy,
+            "templateUsed": stored_type(target.document_type, target.strategy),
         },
         "finalOutput": {
             "latexPromptContext": filtered_content,

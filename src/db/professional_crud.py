@@ -34,6 +34,7 @@ from src.db.client import DatabaseClient, build_professional_id_match
 from src.db.entry_similarity import SimilarEntry, find_similar_entries
 from src.db.website_slots import hidden_copy, plan_project_visibility
 from src.utils.countries import country_name
+from src.utils.document_types import read_type
 from src.utils.kept_entries import KEEPING_STRATEGY, read_earlier_resume
 from src.utils.shared_selection import EarlierResume
 
@@ -149,7 +150,9 @@ def _format_archived_doc(
         target_role=str(meta.get("targetRole") or ""),
         target_company=str(meta.get("targetCompany") or ""),
         target_country=country_name(str(meta.get("targetCountry") or "")),
-        template_used=str(meta.get("templateUsed") or ""),
+        template_used=read_type(
+            str(meta.get("templateUsed") or ""), is_letter=collection == "coverLetters"
+        ),
         generated_at=gen_str,
         pdf_url=str(final_out.get("pdfUrl") or "").strip(),
         has_latex=has_latex,

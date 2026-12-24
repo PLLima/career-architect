@@ -11,6 +11,7 @@ from pymongo import MongoClient
 
 from src.config import Config
 from src.utils.cloudinary_client import strip_cloudinary_version
+from src.utils.document_types import DOCUMENT_TYPES, read_type
 
 logger = logging.getLogger(__name__)
 
@@ -33,10 +34,6 @@ _LEGACY_ROLE_TO_TIER: dict[str, str] = {
     for tier, aliases in _BASELINE_ROLE_ALIASES.items()
     for alias in aliases
 }
-
-_APPEND_ONLY_TEMPLATES: frozenset[str] = frozenset(
-    {"targeted_resume", "networking_resume", "online_ats", "in_person", "general"}
-)
 
 
 def normalize_professional_id(professional_id: Any) -> Any:
@@ -67,12 +64,9 @@ def build_professional_id_match(professional_id: Any) -> Any:
 
 def _resolve_baseline_tier(template_used: Any, target_role: Any) -> str | None:
     if isinstance(template_used, str):
-        norm_template = template_used.strip().lower()
-        if norm_template in _APPEND_ONLY_TEMPLATES:
-            return None
-        for tier in BASELINE_SINGLETON_TIERS:
-            if norm_template == tier or norm_template.startswith(f"{tier}_"):
-                return tier
+        document_type = read_type(template_used)
+        if document_type in DOCUMENT_TYPES:
+            return document_type if document_type in BASELINE_SINGLETON_TIERS else None
     if isinstance(target_role, str):
         return _LEGACY_ROLE_TO_TIER.get(target_role.strip().lower())
     return None

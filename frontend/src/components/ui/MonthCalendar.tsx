@@ -1,32 +1,14 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
-import { POPOVER_CLASS } from '../../hooks/usePopover';
-import { useDialog } from '../../hooks/useDialog';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { FIRST_YEAR, LAST_YEAR, MONTH_NAMES, monthOf, readMonth } from '../../utils/entryChecks';
 import { localIsoTime } from '../../utils/localTime';
+import { CalendarCell, CalendarFrame, type CalendarProps } from './CalendarFrame';
 
 const COLUMNS = 3;
 const CELLS = 12;
-const STEP_CLASS =
-  'inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary hover:bg-surface-elevated hover:text-text-primary disabled:cursor-default disabled:opacity-35';
 
-interface MonthCalendarProps {
-  /** What is chosen, e.g. "Choose the start date". */
-  label: string;
-  value: string;
+interface MonthCalendarProps extends CalendarProps {
   /** Earlier months cannot be chosen. */
   min?: string;
-  onChoose: (month: string) => void;
-  onClose: () => void;
-  popoverRef: RefObject<HTMLDivElement | null>;
-  style: CSSProperties;
 }
 
 /**
@@ -42,7 +24,6 @@ export function MonthCalendar({
   popoverRef,
   style,
 }: MonthCalendarProps) {
-  const dialogRef = useDialog(onClose);
   const chosen = readMonth(value) ?? '';
   const today = localIsoTime().slice(0, 7);
   // One number for every month, or for every year, so that moving never minds the borders.
@@ -58,7 +39,7 @@ export function MonthCalendar({
   const firstShown = Math.floor(isYears ? year / CELLS : active / CELLS) * CELLS;
   const step = isYears ? CELLS : 1;
 
-  // After `useDialog`, which remembers where the focus was.
+  // After the frame, which remembers where the focus was.
   useEffect(() => {
     activeRef.current?.focus();
   }, [active, isYears]);
@@ -117,26 +98,22 @@ export function MonthCalendar({
   const title = isYears ? `${firstShown} to ${firstShown + CELLS - 1}` : String(year);
 
   return (
-    <div
-      ref={(element) => {
-        dialogRef.current = element;
-        popoverRef.current = element;
-      }}
-      role="dialog"
-      aria-label={label}
+    <CalendarFrame
+      label={label}
+      onClose={onClose}
+      popoverRef={popoverRef}
       style={style}
-      className={`${POPOVER_CLASS} w-60 overflow-y-auto p-2`}
-    >
-      <div className="mb-1 flex items-center justify-between gap-1">
-        <button
-          type="button"
-          aria-label={isYears ? 'Earlier years' : 'Previous year'}
-          disabled={firstShown <= (isYears ? FIRST_YEAR : FIRST_YEAR * CELLS)}
-          onClick={() => moveTo(active - step * CELLS)}
-          className={STEP_CLASS}
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-        </button>
+      previous={{
+        label: isYears ? 'Earlier years' : 'Previous year',
+        disabled: firstShown <= (isYears ? FIRST_YEAR : FIRST_YEAR * CELLS),
+        onClick: () => moveTo(active - step * CELLS),
+      }}
+      next={{
+        label: isYears ? 'Later years' : 'Next year',
+        disabled: firstShown + CELLS > (isYears ? LAST_YEAR : LAST_YEAR * CELLS + CELLS - 1),
+        onClick: () => moveTo(active + step * CELLS),
+      }}
+      title={
         <button
           type="button"
           aria-label={isYears ? `${title}, back to the months` : `${title}, choose another year`}
@@ -145,45 +122,19 @@ export function MonthCalendar({
         >
           {title}
         </button>
-        <button
-          type="button"
-          aria-label={isYears ? 'Later years' : 'Next year'}
-          disabled={firstShown + CELLS > (isYears ? LAST_YEAR : LAST_YEAR * CELLS + CELLS - 1)}
-          onClick={() => moveTo(active + step * CELLS)}
-          className={STEP_CLASS}
-        >
-          <ChevronRight aria-hidden="true" className="h-4 w-4" />
-        </button>
-      </div>
-      <div
-        role="group"
-        aria-label={isYears ? 'Years' : 'Months'}
-        onKeyDown={handleKeyDown}
-        className="grid grid-cols-3 gap-1"
-      >
-        {cells.map(({ name, text, at, isChosen, isDisabled }) => (
-          <button
-            key={name}
-            ref={at === active ? activeRef : undefined}
-            type="button"
-            aria-label={name}
-            aria-pressed={isChosen}
-            // Still reachable, so that the arrow keys never lose their place.
-            aria-disabled={isDisabled || undefined}
-            tabIndex={at === active ? 0 : -1}
-            onClick={() => !isDisabled && choose(at)}
-            className={`h-9 rounded-md tabular-nums ${
-              isDisabled
-                ? 'cursor-not-allowed text-text-muted opacity-45'
-                : isChosen
-                  ? 'cursor-pointer bg-accent font-semibold text-white'
-                  : 'cursor-pointer text-text-primary hover:bg-surface-elevated'
-            }`}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
+      }
+      cellsLabel={isYears ? 'Years' : 'Months'}
+      cellsClass="grid-cols-3"
+      onKeyDown={handleKeyDown}
+    >
+      {cells.map(({ at, ...cell }) => (
+        <CalendarCell
+          key={cell.name}
+          {...cell}
+          activeRef={at === active ? activeRef : undefined}
+          onChoose={() => choose(at)}
+        />
+      ))}
+    </CalendarFrame>
   );
 }

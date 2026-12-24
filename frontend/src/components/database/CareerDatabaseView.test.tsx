@@ -181,6 +181,7 @@ function countsFromProfile(profile: ProfessionalProfile): ProfileSectionCounts {
     interests: profile.interests.length,
     resumes: 1,
     coverLetters: 1,
+    applications: 0,
   };
 }
 
@@ -639,7 +640,7 @@ describe('CareerDatabaseView', () => {
       );
       await user.click(screen.getByRole('button', { name: /^Add /i }));
       await screen.findByTestId('section-item-modal');
-      await user.click(screen.getByRole('button', { name: /Close modal/i }));
+      await user.click(screen.getByRole('button', { name: /Close dialog/i }));
     }
 
     // 5. Skills: NO standalone Add Skill button, Hard/Soft colors, Edit & Delete unlinking

@@ -57,6 +57,8 @@ function spellOutStartDateChoice(answer: string): string {
   return answer.replace(/(\p{L}{3,}\.?(?:\s\d{4})?)\s*\/\s*(?=\p{L}{3,})/gu, '$1 or ');
 }
 
+const BLOCK_TITLE = '[Candidate Clarifications]';
+
 /**
  * Format non-empty candidate clarification answers into a structured context block
  * injected only into the active generation run (never mutating MongoDB records).
@@ -76,7 +78,7 @@ export function formatClarificationBlock(
   if (lines.length === 0) {
     return '';
   }
-  return `[Candidate Clarifications]\n${lines.join('\n')}`;
+  return `${BLOCK_TITLE}\n${lines.join('\n')}`;
 }
 
 export function mergeClarificationsIntoJd(
@@ -89,4 +91,44 @@ export function mergeClarificationsIntoJd(
     return baseJobDescription;
   }
   return base ? `${base}\n\n${block}` : block;
+}
+
+export interface ClarificationAnswer {
+  question: string;
+  answer: string;
+}
+
+/** Answers given for a position before, as the block a model reads. */
+export const clarificationBlockOf = (answers: readonly ClarificationAnswer[]): string =>
+  answers.length === 0
+    ? ''
+    : [
+        BLOCK_TITLE,
+        ...answers.map(({ question, answer }) => `- ${question}: ${answer.replace(/\s+/g, ' ')}`),
+      ].join('\n');
+
+/** The text of a posting and the answers that were added to it for the model. */
+export function splitClarifications(text: string): {
+  description: string;
+  answers: ClarificationAnswer[];
+} {
+  const [first, ...blocks] = text.split(`${BLOCK_TITLE}\n`);
+  const kept = [first];
+  const answers = new Map<string, string>();
+  for (const block of blocks) {
+    const lines = block.split('\n');
+    while (lines.length > 0) {
+      const [, question, answer] = /^- (.+?): (.+)$/.exec(lines[0]) ?? [];
+      if (!question) {
+        break;
+      }
+      answers.set(question, answer);
+      lines.shift();
+    }
+    kept.push(lines.join('\n'));
+  }
+  return {
+    description: kept.map((part) => part.trim()).filter(Boolean).join('\n\n'),
+    answers: [...answers].map(([question, answer]) => ({ question, answer })),
+  };
 }

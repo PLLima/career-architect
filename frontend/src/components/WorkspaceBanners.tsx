@@ -1,4 +1,4 @@
-import { CheckCircle2, FolderDown, FolderOpen, X } from 'lucide-react';
+import { ClipboardList, CheckCircle2, FolderDown, FolderOpen, X } from 'lucide-react';
 import type { DocumentArchiveCollection } from '../api/profileTypes';
 import type { SaveDocumentResponse } from '../api/types';
 import { listOf } from '../utils/listOf';
@@ -18,6 +18,7 @@ export interface WorkspaceBannersProps {
   onDismissLocalExport: () => void;
   /** Opens the Career Database's Saved Documents at one of its sections. */
   onOpenSavedDocuments: (collection: DocumentArchiveCollection) => void;
+  onOpenApplication: (id: string) => void;
 }
 
 const COLLECTIONS: { value: DocumentArchiveCollection; label: string }[] = [
@@ -28,26 +29,31 @@ const COLLECTIONS: { value: DocumentArchiveCollection; label: string }[] = [
 const collectionOf = (slot: WorkspaceSlotKey): DocumentArchiveCollection =>
   slot === 'cover_letter' ? 'coverLetters' : 'resumes';
 
-interface SavedItem {
-  slotKey: WorkspaceSlotKey;
-  label: string;
-  uploadedToCloudinary: boolean;
-}
+type SavedItem = BatchSaveSummary['items'][number];
+
+const NOTICE_LINK_CLASS =
+  'inline-flex cursor-pointer items-center gap-1 rounded font-semibold underline underline-offset-2 hover:opacity-80';
 
 /** What was saved, a way to it in Saved Documents, and what stayed off the web. */
 function SavedNotice({
   items,
   deployTriggered,
   onOpenSavedDocuments,
+  onOpenApplication,
   testId,
 }: {
   items: SavedItem[];
   deployTriggered: boolean;
   onOpenSavedDocuments: (collection: DocumentArchiveCollection) => void;
+  onOpenApplication: (id: string) => void;
   testId?: string;
 }) {
   const kept = new Set(items.map((item) => collectionOf(item.slotKey)));
   const offline = items.filter((item) => !item.uploadedToCloudinary).map((item) => item.label);
+  const application = items.find((item) => item.application)?.application;
+  // One that was sent is not replaced in its application.
+  const apart = items.filter((item) => item.application?.is_linked === false);
+  const problem = items.find((item) => item.applicationProblem)?.applicationProblem;
   return (
     <div
       role="status"
@@ -63,12 +69,32 @@ function SavedNotice({
           key={value}
           type="button"
           onClick={() => onOpenSavedDocuments(value)}
-          className="inline-flex cursor-pointer items-center gap-1 rounded font-semibold underline underline-offset-2 hover:opacity-80"
+          className={NOTICE_LINK_CLASS}
         >
           <FolderOpen aria-hidden="true" className="h-3.5 w-3.5" />
           Open {label}
         </button>
       ))}
+      {application && (
+        <button
+          type="button"
+          onClick={() => onOpenApplication(application.id)}
+          className={NOTICE_LINK_CLASS}
+        >
+          <ClipboardList aria-hidden="true" className="h-3.5 w-3.5" />
+          Open Application
+        </button>
+      )}
+      {apart.length > 0 && (
+        <span className="cursor-text select-text opacity-85">
+          Its application keeps the one you sent: {listOf(apart.map((item) => item.label))}.
+        </span>
+      )}
+      {problem && (
+        <span className="cursor-text select-text text-warning">
+          Not added to Applications. {problem}
+        </span>
+      )}
       {offline.length > 0 && (
         <span className="cursor-text select-text opacity-85">
           Not published online: {listOf(offline)}.
@@ -90,6 +116,7 @@ export function WorkspaceBanners({
   localExportSummary,
   onDismissLocalExport,
   onOpenSavedDocuments,
+  onOpenApplication,
 }: WorkspaceBannersProps) {
   return (
     <>
@@ -99,6 +126,7 @@ export function WorkspaceBanners({
           items={batchSaveSummary.items}
           deployTriggered={batchSaveSummary.deployTriggered}
           onOpenSavedDocuments={onOpenSavedDocuments}
+          onOpenApplication={onOpenApplication}
         />
       ) : (
         singleSaveResult && (
@@ -108,10 +136,13 @@ export function WorkspaceBanners({
                 slotKey: activeSlot,
                 label: getSlotDisplayLabel(activeSlot),
                 uploadedToCloudinary: singleSaveResult.uploaded_to_cloudinary,
+                application: singleSaveResult.application,
+                applicationProblem: singleSaveResult.application_problem,
               },
             ]}
             deployTriggered={singleSaveResult.portfolio_deploy_triggered}
             onOpenSavedDocuments={onOpenSavedDocuments}
+            onOpenApplication={onOpenApplication}
           />
         )
       )}

@@ -213,6 +213,21 @@ export interface LatexGenerationResponse {
   compile_result: CompileResponse | null;
 }
 
+export interface ApplicationContext {
+  /** The text of the job posting, or the notes about the event. */
+  description: string;
+  event_name: string;
+  company_research: string;
+  answers: { question: string; answer: string }[];
+}
+
+export interface RecordedApplication {
+  id: string;
+  is_new: boolean;
+  /** False when the application keeps the document that was sent. */
+  is_linked: boolean;
+}
+
 export interface SaveDocumentRequest {
   professional_id?: string | null;
   document_type: DocumentType;
@@ -227,6 +242,8 @@ export interface SaveDocumentRequest {
   entry_ids?: string[];
   upload_to_cloudinary: boolean;
   trigger_portfolio_deploy: boolean;
+  /** What is known about the position, for its application. */
+  application?: ApplicationContext;
 }
 
 export interface SaveDocumentResponse {
@@ -234,6 +251,10 @@ export interface SaveDocumentResponse {
   pdf_url: string;
   uploaded_to_cloudinary: boolean;
   portfolio_deploy_triggered: boolean;
+  /** The application the document belongs to; a baseline CV has none. */
+  application?: RecordedApplication | null;
+  /** Why it could not be stored, although the document was. */
+  application_problem?: string;
 }
 
 export interface ExtractJdImageRequest {

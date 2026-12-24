@@ -1,6 +1,6 @@
 import { type InputHTMLAttributes, useId } from 'react';
 import { useFieldError } from '../../hooks/useFieldError';
-import type { Check } from '../../utils/contactChecks';
+import { type Check, tooLong } from '../../utils/contactChecks';
 
 export const FIELD_INPUT_CLASS =
   'h-8 w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 text-xs text-text-primary outline-none focus:border-accent disabled:opacity-50 aria-invalid:border-red-500';
@@ -82,6 +82,53 @@ export function CheckedField({
         aria-describedby={
           [describedBy, inputProps['aria-describedby']].filter(Boolean).join(' ') || undefined
         }
+      />
+      <FieldError id={errorId} error={shownError} />
+    </div>
+  );
+}
+
+interface CheckedAreaProps {
+  label: string;
+  value: string;
+  /** Most characters. */
+  max: number;
+  /** What to enter, e.g. "the answer", when it cannot be empty. */
+  what?: string;
+  rows?: number;
+  placeholder?: string;
+  onChange: (value: string) => void;
+}
+
+/** A longer text that is checked: it is never cut, and says when there is too much of it. */
+export function CheckedArea({
+  label,
+  value,
+  max,
+  what,
+  rows = 4,
+  placeholder,
+  onChange,
+}: CheckedAreaProps) {
+  const id = useId();
+  const text = value.trim();
+  const { shownError, errorId, showError, inputProps } = useFieldError<HTMLTextAreaElement>(
+    what && !text ? `Enter ${what}.` : text.length > max ? tooLong(max) : undefined,
+  );
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={showError}
+        className={`${FIELD_INPUT_CLASS.replace('h-8 ', '')} resize-y py-1.5 leading-relaxed`}
+        {...inputProps}
       />
       <FieldError id={errorId} error={shownError} />
     </div>

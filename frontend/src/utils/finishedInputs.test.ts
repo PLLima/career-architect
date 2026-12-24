@@ -8,7 +8,13 @@ import {
   createInitialWorkspaces,
 } from './workspaceState';
 
-const target = (company: string) => ({ role: 'Engineer', company, country: 'France' });
+const target = (company: string) => ({
+  role: 'Engineer',
+  company,
+  country: 'France',
+  eventName: '',
+  jobDescription: '',
+});
 
 const written = (company: string, latexCode = 'A'): DocumentSlotState => ({
   ...createEmptyDocSlot(target(company)),

@@ -1,4 +1,10 @@
 import type {
+  Application,
+  ApplicationDetails,
+  PostingInput,
+  StatusInput,
+} from './applicationTypes';
+import type {
   GitHubProfileReadme,
   GitHubRepositoriesResponse,
   GitHubRepositoryBrief,
@@ -90,6 +96,8 @@ function sectionMutationQuery(options: SectionMutationOptions): string {
   const query = params.toString();
   return query ? `?${query}` : '';
 }
+
+const applicationPath = (id: string): string => `/api/applications/${encodeURIComponent(id)}`;
 
 function formatValidationDetail(detail: unknown): string | null {
   if (typeof detail === 'string') {
@@ -861,9 +869,50 @@ export class StudioApiClient {
     return this.postJson('/api/linkedin/posts', payload, signal);
   }
 
+  public async fetchApplications(signal?: AbortSignal): Promise<Application[]> {
+    const response = await this.performFetch('/api/applications', { signal });
+    return (await parseJsonResponse<{ applications: Application[] }>(response)).applications;
+  }
+
+  public async updateApplication(id: string, details: ApplicationDetails): Promise<Application> {
+    return this.sendJson('PUT', applicationPath(id), details);
+  }
+
+  public async updateApplicationPosting(id: string, posting: PostingInput): Promise<Application> {
+    return this.sendJson('PUT', `${applicationPath(id)}/posting`, posting);
+  }
+
+  /** Takes the next step of an application. */
+  public async addApplicationStatus(id: string, step: StatusInput): Promise<Application> {
+    return this.sendJson('POST', `${applicationPath(id)}/status`, step);
+  }
+
+  /** Takes back the last step. */
+  public async undoApplicationStatus(id: string): Promise<Application> {
+    const response = await this.performFetch(`${applicationPath(id)}/status`, {
+      method: 'DELETE',
+    });
+    return parseJsonResponse<Application>(response);
+  }
+
+  /** Deletes an application with its posting; the documents stay. */
+  public async deleteApplication(id: string): Promise<void> {
+    const response = await this.performFetch(applicationPath(id), { method: 'DELETE' });
+    await parseJsonResponse(response);
+  }
+
   private async postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+    return this.sendJson('POST', path, payload, signal);
+  }
+
+  private async sendJson<T>(
+    method: 'POST' | 'PUT',
+    path: string,
+    payload: unknown,
+    signal?: AbortSignal,
+  ): Promise<T> {
     const response = await this.performFetch(path, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       signal,

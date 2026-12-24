@@ -19,6 +19,7 @@ import { createEmptyDocSlot } from './utils/workspaceState';
 async function renderApp(view: AppView) {
   const api = createMockApi(undefined, EXPORT_PROFILE);
   vi.spyOn(api, 'fetchArchivedDocuments').mockResolvedValue({ resumes: [], cover_letters: [] } as never);
+  vi.spyOn(api, 'fetchApplications').mockResolvedValue([]);
   render(<App api={api} initialView={view} />);
   // Every view is mounted once the profile has arrived.
   await waitFor(() => expect(api.fetchProfile).toHaveBeenCalled());
@@ -28,7 +29,7 @@ const sectionButtons = () =>
   within(screen.getByRole('navigation', { name: 'Database sections' })).getAllByRole('button');
 
 describe('accessibility (WCAG 2.1 A and AA)', () => {
-  it.each(['home', 'studio', 'intake', 'database'] as const)('%s has no known problem', async (view) => {
+  it.each(['home', 'studio', 'intake', 'database', 'applications'] as const)('%s has no known problem', async (view) => {
     await renderApp(view);
     expect(await accessibilityProblems()).toEqual([]);
   });
@@ -353,7 +354,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
         const dialog = await screen.findByRole('dialog');
         forms.push(within(dialog).getByRole('heading', { level: 2 }).textContent ?? '');
         problems[`${name} form`] = await accessibilityProblems(dialog);
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
       }
     }
     expect(Object.entries(problems).filter(([, found]) => found.length > 0)).toEqual([]);

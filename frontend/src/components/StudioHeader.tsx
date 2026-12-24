@@ -293,7 +293,7 @@ export function StudioHeader({
                 aria-keyshortcuts={`Alt+${index + 1}`}
                 title={item.label}
                 onClick={() => onViewChange(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
                   isCurrent
                     ? 'cursor-default bg-accent text-white shadow-xs'
                     : 'cursor-pointer text-text-secondary hover:text-text-primary'

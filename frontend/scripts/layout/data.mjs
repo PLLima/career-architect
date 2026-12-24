@@ -127,6 +127,7 @@ const counts = {
   ),
   resumes: 13,
   coverLetters: 6,
+  applications: 14,
 };
 
 const savedDocument = (collection) => (i) => ({
@@ -290,7 +291,62 @@ const readme = `# Hi, I am Ada\n\n${list(
     '```\nnpm run a-long-command -- --with=many --flags=that --do-not=wrap\n```\n',
 ).join('\n')}`;
 
+// Every kind of status, with the longest names and texts, and documents that are gone.
+const STATUSES = [
+  ['interview', 'waiting'],
+  ['preparation', 'to_do'],
+  ['assessment', 'to_do'],
+  ['documents', 'waiting'],
+  ['documents', 'rejected'],
+  ['offer', 'accepted'],
+];
+const application = (index) => {
+  const [stage, state] = STATUSES[index % STATUSES.length];
+  const hasApplied = stage !== 'preparation';
+  const date = '2026-12-01';
+  return {
+    id: `application-${index}`,
+    posting: {
+      company: ['Laboratoire de Recherche en Sciences Aérospatiales', 'Acme'][index % 2],
+      title: [
+        'STAGE - Ingénieur Robotique Mobile, Simulation & Vision Artificielle (Réf. 123456) H/F',
+        'Quant Intern',
+      ][index % 2],
+      country: 'France',
+      description: 'Rust and C++ simulation for embedded systems, with formal methods.\n'.repeat(30),
+      source: index % 2 ? 'company_site' : 'event',
+      event_name: index % 2 ? '' : 'Forum CentraleSupélec 2026',
+      external_id: '!X_TEST_AB_EXAMPLE27-WITH-A-VERY-LONG-REFERENCE-WITHOUT-A-BREAK',
+      status: 'open',
+      fetched_at: '2026-11-30T09:00:00+00:00',
+    },
+    status: { stage, state, date, note: '' },
+    history: [
+      { stage: 'preparation', state: 'to_do', date: '2026-11-30', note: '' },
+      { stage, state, date, note: 'The first round is by phone, with two people of the team.' },
+    ],
+    applied_at: hasApplied ? date : '',
+    channel: hasApplied ? 'online_form' : null,
+    sent_documents: hasApplied ? ['resume'] : [],
+    resume_id: 'resumes-1',
+    cover_letter_id: index % 3 ? null : 'gone',
+    resume: savedDocument('resumes')(1),
+    cover_letter: null,
+    company_research: 'Builds simulators for satellites and tests them in orbit. '.repeat(8),
+    answered_questions: [
+      {
+        question: 'Quelle est votre date de disponibilité et la durée souhaitée du stage ?',
+        answer: 'De mars à août 2027, soit six mois.',
+        origin: 'before_writing',
+      },
+    ],
+    notes: 'Met at the forum: https://example.com/a-long-link/that-has-no/place-to-break-anywhere-at-all',
+    updated_at: '2026-12-01T10:00:00+00:00',
+  };
+};
+
 const ANSWERS = {
+  '/api/applications': { applications: list(14, application) },
   '/api/health': {
     status: 'ok',
     probed: true,

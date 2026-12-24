@@ -90,6 +90,7 @@ export function createMockApi(
       interests: 3,
       resumes: 8,
       coverLetters: 4,
+      applications: 0,
     },
   });
   return api;

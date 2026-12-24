@@ -31,7 +31,8 @@ OPEN_STATES: Final = frozenset({"to_do", "waiting"})
 DAY_HINT = "Enter a day, such as 2026-09-30."
 FUTURE_HINT = "Enter a day that is not in the future."
 STATUS_HINT = "Choose one of the listed statuses."
-_DAY_RE = re.compile(r"20\d{2}-\d{2}-\d{2}")
+# The year comes first, because "08/09/2026" is another day in Paris than in New York.
+_DAY_RE = re.compile(r"(20[0-9]{2})([-/.])([0-9]{1,2})\2([0-9]{1,2})")
 
 
 def check_status(stage: str, state: str) -> None:
@@ -50,12 +51,12 @@ def check_day(raw: str, today: datetime.date | None = None) -> str:
     text = raw.strip()
     if not text:
         return ""
-    if not _DAY_RE.fullmatch(text):
+    if not (match := _DAY_RE.fullmatch(text)):
         raise ValueError(DAY_HINT)
     try:
-        day = datetime.date.fromisoformat(text)
+        day = datetime.date(int(match[1]), int(match[3]), int(match[4]))
     except ValueError as exc:
         raise ValueError(DAY_HINT) from exc
     if day > (today or local_now().date()):
         raise ValueError(FUTURE_HINT)
-    return text
+    return day.isoformat()

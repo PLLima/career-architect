@@ -185,6 +185,7 @@ export interface ProfileSectionCounts {
   interests: number;
   resumes: number;
   coverLetters: number;
+  applications: number;
 }
 
 export interface ProfessionalCoreUpdateRequest {

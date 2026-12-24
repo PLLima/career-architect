@@ -2984,6 +2984,7 @@ describe('App Studio Workspace', () => {
         interests: 0,
         resumes: 0,
         coverLetters: 0,
+        applications: 0,
       },
     });
 

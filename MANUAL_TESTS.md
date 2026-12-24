@@ -7,7 +7,7 @@ Use it to try the app on another operating system, before a release, or after a 
 - [How to use it](#how-to-use-it)
 - [Prepare](#prepare)
 - [Quick check](#quick-check)
-- [Full check](#full-check): [Install](#1-install-and-first-start-ins) · [Window and keyboard](#2-window-navigation-and-keyboard-nav) · [Profile Core](#3-profile-core-cor) · [Career sections](#4-career-sections-sec) · [Visual Media](#5-visual-media-med) · [Career Intake](#6-career-intake-int) · [Job application](#7-job-application-app) · [Networking handout](#8-networking-handout-net) · [Baseline CVs](#9-baseline-cvs-bas) · [Plan, LaTeX and PDF](#10-plan-latex-and-pdf-edt) · [Export and publish](#11-export-publish-and-saved-documents-pub) · [Clearing the inputs](#12-clearing-the-inputs-clr) · [Stop, close and crash](#13-stop-close-and-crash-saf) · [Problems and Local Mode](#14-problems-free-tier-and-local-mode-err) · [GitHub](#15-github-git) · [LinkedIn](#16-linkedin-lin) · [Update and uninstall](#17-update-and-uninstall-upd)
+- [Full check](#full-check): [Install](#1-install-and-first-start-ins) · [Window and keyboard](#2-window-navigation-and-keyboard-nav) · [Profile Core](#3-profile-core-cor) · [Career sections](#4-career-sections-sec) · [Visual Media](#5-visual-media-med) · [Career Intake](#6-career-intake-int) · [Job application](#7-job-application-app) · [Networking handout](#8-networking-handout-net) · [Baseline CVs](#9-baseline-cvs-bas) · [Plan, LaTeX and PDF](#10-plan-latex-and-pdf-edt) · [Export and publish](#11-export-publish-and-saved-documents-pub) · [Clearing the inputs](#12-clearing-the-inputs-clr) · [Stop, close and crash](#13-stop-close-and-crash-saf) · [Problems and Local Mode](#14-problems-free-tier-and-local-mode-err) · [GitHub](#15-github-git) · [LinkedIn](#16-linkedin-lin) · [Update and uninstall](#17-update-and-uninstall-upd) · [Applications](#18-applications-trk)
 - [Read the documents](#read-the-documents)
 - [Known limits](#known-limits)
 - [What to test after a change](#what-to-test-after-a-change)
@@ -33,7 +33,7 @@ Use it to try the app on another operating system, before a release, or after a 
 ### Protect your real data
 The app works on the database named in its settings file. Choose one way:
 
-- **A copy (safest).** In MongoDB Compass, create a database named `portfolio_test` and import the collections of `portfolio` that you exported as JSON (`professionals`, `resumes`, `coverLetters`). In the settings file, set `DB_NAME=portfolio_test`, and leave the Cloudinary and website update settings empty, because a published Generalist Online Resume or Master CV replaces the real one online even when the database is a copy. Publishing then saves in the copy only. Leave out the other tests marked 🌐: MED-2, MED-3, PUB-4, PUB-9, GIT-4 and GIT-6.
+- **A copy (safest).** In MongoDB Compass, create a database named `portfolio_test` and import the collections of `portfolio` that you exported as JSON (`professionals`, `resumes`, `coverLetters`, `jobPostings`, `applications`). In the settings file, set `DB_NAME=portfolio_test`, and leave the Cloudinary and website update settings empty, because a published Generalist Online Resume or Master CV replaces the real one online even when the database is a copy. Publishing then saves in the copy only. Leave out the other tests marked 🌐: MED-2, MED-3, PUB-4, PUB-9, GIT-4 and GIT-6.
 - **Your own database.** Start the name of everything you add with `TEST`, and delete it at the end. Do the 🌐 tests only when you are happy to replace what is online.
 
 ### Files to have ready
@@ -52,12 +52,12 @@ The app works on the database named in its settings file. Choose one way:
 
 ## Quick check
 
-About 15 checks that show whether the app works on a computer. Do them in this order.
+About 17 checks that show whether the app works on a computer. Do them in this order.
 
 | ✓ | Test | In short |
 | :---: | :--- | :--- |
 | ☐ | [INS-1](#1-install-and-first-start-ins) to INS-4 | It installs, starts, and is healthy with a settings file |
-| ☐ | NAV-1, NAV-2 | The four views open, by mouse and by keyboard |
+| ☐ | NAV-1, NAV-2 | The five views open, by mouse and by keyboard |
 | ☐ | SEC-1, SEC-8 | An entry can be added and deleted |
 | ☐ | INT-2, INT-4 | Files can be dropped and pasted, and become a draft |
 | ☐ | BAS-1 | A Master CV is made in three languages, for free |
@@ -65,6 +65,7 @@ About 15 checks that show whether the app works on a computer. Do them in this o
 | ☐ | PUB-1 | A PDF is saved in a folder you choose |
 | ☐ | SAF-3, SAF-5 | Closing asks first, and a killed app loses nothing |
 | ☐ | APP-1 to APP-4 | A resume and a letter are written for a posting |
+| ☐ | TRK-1, TRK-3 | Publishing one of them creates its application, and the status can be changed |
 
 ---
 
@@ -85,8 +86,8 @@ About 15 checks that show whether the app works on a computer. Do them in this o
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | NAV-1 | From the Main Menu, open each tile, and come back each time. | Each one opens its own place: Document Studio, Career Intake, Profile Core, the nine sections, Saved Documents, Visual Media, GitHub, LinkedIn. |
-| ☐ | NAV-2 💻 | Press `Alt`+`1` to `Alt`+`4` (`Option` on a Mac). | The four views open in the order of the header. |
+| ☐ | NAV-1 | From the Main Menu, open each tile, and come back each time. | Each one opens its own place: Document Studio, Career Intake, Applications, Profile Core, the nine sections, Saved Documents, Visual Media, GitHub, LinkedIn. |
+| ☐ | NAV-2 💻 | Press `Alt`+`1` to `Alt`+`5` (`Option` on a Mac). | The five views open in the order of the header. |
 | ☐ | NAV-3 💻 | Press `?`, then `/` in the Career Database. In the list of shortcuts, turn the single keys off and try again. | The list opens with the keys of your system; `/` goes to the search box. Turned off, the two keys do nothing, also after a restart. |
 | ☐ | NAV-4 | Put the mouse away. With `Tab`, `Enter`, the arrow keys and `Esc`, open a section, edit an entry, and close without saving. | You always see where you are. The dialog keeps the keyboard inside, asks before it drops a change, and gives the keyboard back to where you were. |
 | ☐ | NAV-5 💻 | Make the window as small as it goes, then fill the largest screen you have. Visit each view. | Nothing is cut off or covered, and nothing scrolls sideways. |
@@ -219,12 +220,12 @@ Use the documents of the last section.
 | :---: | :--- | :--- | :--- |
 | ☐ | PUB-1 💻 | Select **Export PDF** and choose a folder. Do it a second time in the same folder. Then cancel a third one. | The system's own folder window opens. The second file gets ` (2)`, nothing is replaced, and canceling changes nothing. |
 | ☐ | PUB-2 💻 | Select **Export All PDFs**, then **Open Folder**. | Every PDF is there under a readable name, and opens in your PDF program. |
-| ☐ | PUB-3 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved and opens it in **Saved Documents**. Without Cloudinary, it says that the document is not online. |
+| ☐ | PUB-3 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved, opens it in **Saved Documents**, and opens its application with **Open Application**. Without Cloudinary, it says that the document is not online. |
 | ☐ | PUB-4 🌐 | Publish the three Generalist Online Resumes with **Save & Publish All**. | The website update starts once. Some minutes later, the website shows the new resume, and the old link opens it too. |
 | ☐ | PUB-5 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Filter by type, company, language and date, and sort. | The list follows, and each card shows the first page. The date is your local day. The types are **Master CV**, **Generalist Online Resume**, **Targeted ATS Resume** and **Networking Handout**, and every resume has one of them. |
 | ☐ | PUB-6 💻 | Enlarge a document, turn its pages with the arrow keys, and copy a sentence. Then **Open PDF**. | It works like a book, and the published PDF opens in your browser. |
 | ☐ | PUB-7 💻 | Filter the list and select **Download all shown**. | Only the documents that are shown are saved. |
-| ☐ | PUB-8 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. |
+| ☐ | PUB-8 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. Their applications stay, and say that the document was deleted. |
 | ☐ | PUB-9 🌐 | Select **Deploy pllima.com** in the Career Database. | It says that the update started, and GitHub shows it running. |
 
 ### 12. Clearing the inputs (CLR)
@@ -303,6 +304,27 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | ☐ | UPD-2 💻 | Uninstall the app. | It is gone from the system's menu. Your settings and documents stay in their folders, unless the uninstaller offers to delete them and you agree. |
 | ☐ | UPD-3 💻 | With version 2.3.0 or older installed and its icon pinned to the dock or the taskbar, install a newer version. Start the app from the system's menu, look at the list of running programs, and then start it from the pinned icon. | The menu has one **Career Architect**, and it starts with its icon. The program is called `career-architect`, and no `ai-resume-studio` is left. An icon that was pinned before may have to be pinned again. |
 
+### 18. Applications (TRK)
+
+An application is created when the first document for a position or an event is published. Use the `TEST` company of the job application, with a resume and a letter that are not published yet.
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | TRK-1 🌐 | Publish only the resume, and select **Open Application** in the notice. | **Applications** opens with this one unfolded: **Not applied yet**, today's date, the text of the posting, what is known about the company, and the start date you answered in APP-2 under **Questions and answers**. |
+| ☐ | TRK-2 🌐 | Go back, publish the letter, and open the application again. | It is the same application, now with both documents, and nothing is there twice. **Open Resume** and **Open Cover Letter** open the published PDFs. |
+| ☐ | TRK-3 | Select **Update Status**, then **I applied**. Leave only the resume ticked, choose how you applied, and select **Save Status**. | The status says **Sent, awaiting an answer** with today's date, the resume is marked as sent, and the letter is not. |
+| ☐ | TRK-4 | Go on as in a real application: invited to an interview, had the interview, received an offer, and declined it. Look at the choices each time. | The choices fit where the application stands. **History** lists every step with its day and note, and the line under the title counts the application as closed at the end. |
+| ☐ | TRK-5 | Select **Undo Last Step** and confirm. Then select **Update Status**, **Something else**, and choose any status. | The offer waits for you again. Every status can be chosen, also one that seldom follows. |
+| ☐ | TRK-6 💻 | In **Update Status**, select **Save Status** without a choice. Then type `08/09/2026` as the day, then tomorrow's date, and then choose a day in the calendar with the arrow keys and `Enter`. | It asks what happened. The first two days are refused with one sentence, and nothing is saved until the day is right. The calendar offers no day after today. |
+| ☐ | TRK-7 | Select **Edit Application**. Add a question and its answer, a note, and what you know about the company. Remove a question, and save. | Everything is under **Details**. An empty question or answer is refused, and the first wrong field gets the keyboard. |
+| ☐ | TRK-8 | Select **Edit Job Posting**. Empty the title and save, then correct it, choose **An event** under **Found through**, and name the event. | The empty title is refused. After saving, the event is in the details, and a search for its name finds the application. |
+| ☐ | TRK-9 💻 | Open **Edit Application**, type a note, wait two seconds, and kill the app. Open it again, and open **Applications**. | The form is open again with your note. **Cancel** drops it, and it does not come back. |
+| ☐ | TRK-10 | In an open application without a letter, select **Write a Cover Letter**. Do it again after typing another job title in the Document Studio. | The Studio opens with the position, the posting and your earlier answers, ready to write a letter. The second time, it asks before it replaces what you typed. |
+| ☐ | TRK-11 🌐 | Publish another resume for the same company, title and country: once while the application is open and its resume was sent, and once after the status says **Rejected on the documents**. | The first time, the notice says that the application keeps the resume you sent. The second time, a new application is created. |
+| ☐ | TRK-12 | Search, filter by situation, stage, company, country and source, and sort. | The list follows, and only the choices that make a difference are offered. |
+| ☐ | TRK-13 🌐 | Publish a networking handout and a baseline CV. | The handout gets an application for the event, with its name. The CV gets none. |
+| ☐ | TRK-14 | Select **Delete** in the `TEST` applications. | It says what goes and asks first. The documents stay in **Saved Documents**. |
+
 ---
 
 ## Read the documents
@@ -338,11 +360,12 @@ These are not faults:
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR and SAF |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16 and APP-8 |
-| What a section is filtered or sorted by | SEC-7, SEC-19 and SEC-20 |
+| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6 and TRK-8 |
+| What a section is filtered or sorted by | SEC-7, SEC-19, SEC-20 and TRK-12 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
-| Saving, Cloudinary or the website | PUB and SAF-7 |
+| Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11 and TRK-13 |
+| Applications and their postings | TRK, PUB-3 and PUB-8 |
 | A new feature | Add its tests here, in the same change |
 
 ## Report

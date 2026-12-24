@@ -4,13 +4,14 @@ import { App } from './App';
 import type { CompileResponse, DocumentType, StrategyResolution } from './api/types';
 import { createMockApi } from './test/mockStudioApi';
 import { chooseCountry } from './test/selectMenu';
-import { documentDetails, readTarget } from './utils/documentDetails';
+import { applicationContext, documentDetails, readTarget } from './utils/documentDetails';
 import { INITIAL_FORM } from './utils/studioRequests';
 import { UNSAVED_DOCUMENTS_KEY, restoreStudio } from './utils/unsavedDocuments';
 import { createEmptyDocSlot, createInitialWorkspaces } from './utils/workspaceState';
 
 const LATEX = '\\documentclass{article}';
 const ACME = { role: 'Engineer', company: 'Acme', country: 'France' };
+const TARGET = { ...ACME, eventName: '', jobDescription: 'Python.' };
 const FRENCH = { strategy: 'targeted_resume', resolved_language: 'fr' } as StrategyResolution;
 
 const fill = (label: RegExp, value: string) =>
@@ -74,11 +75,13 @@ describe('a document written for a position', () => {
       expect.objectContaining({ document_type: 'resume', role: 'Analyst', company: 'Beta' }),
       expect.objectContaining({ document_type: 'cover_letter', ...ACME }),
     ]);
+    // Its application gets the posting it was written for, not the one of the form.
+    expect(save.mock.calls[1][0].application?.description).toBe('Python.');
   });
 
   it('keeps its own language and company, whatever was written since', () => {
     const { targeted } = createInitialWorkspaces();
-    const letter = { ...createEmptyDocSlot(ACME), strategyResolution: FRENCH };
+    const letter = { ...createEmptyDocSlot(TARGET), strategyResolution: FRENCH };
     targeted.strategyResolution = { ...FRENCH, resolved_language: 'en' };
     expect(documentDetails('cover_letter', letter, targeted, INITIAL_FORM)).toEqual({
       ...ACME,
@@ -113,8 +116,46 @@ describe('a document written for a position', () => {
   });
 
   it('is read back only when it is whole', () => {
-    expect(readTarget({ ...ACME, extra: 1 })).toEqual(ACME);
+    expect(readTarget({ ...TARGET, extra: 1 })).toEqual(TARGET);
+    // An earlier version kept less.
+    expect(readTarget(ACME)).toEqual({ ...TARGET, jobDescription: '' });
     expect(readTarget({ ...ACME, role: 3 })).toBeNull();
     expect(readTarget(undefined)).toBeNull();
+  });
+
+  it('brings its posting, the research and the answers to its application', () => {
+    const { targeted } = createInitialWorkspaces();
+    const jobDescription =
+      'Build engines.\n\n[Candidate Clarifications]\n- Preferred Start Date: March 2027';
+    const doc = createEmptyDocSlot({ ...TARGET, eventName: 'Forum', jobDescription });
+    targeted.strategyResolution = {
+      ...FRENCH,
+      company_summary: 'Acme builds engines. ',
+      engineering_focus: 'Rust.',
+    };
+    expect(applicationContext('resume', doc, targeted, INITIAL_FORM)).toEqual({
+      application: {
+        description: 'Build engines.',
+        event_name: 'Forum',
+        company_research: 'Acme builds engines.\n\nRust.',
+        answers: [{ question: 'Preferred Start Date', answer: 'March 2027' }],
+      },
+    });
+    expect(applicationContext('baseline:en', doc, targeted, INITIAL_FORM)).toEqual({});
+
+    // Without its own position, the form is what it was written for.
+    const form = { ...INITIAL_FORM, eventName: 'Forum', jobDescription: 'Notes.' };
+    const { application } = applicationContext(
+      'resume',
+      createEmptyDocSlot(),
+      createInitialWorkspaces().targeted,
+      form,
+    );
+    expect(application).toEqual({
+      description: 'Notes.',
+      event_name: '',
+      company_research: '',
+      answers: [],
+    });
   });
 });

@@ -1,13 +1,10 @@
-import { Save } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import type {
   ProfileLocale,
   ProfileSectionName,
   SkillItem,
 } from '../../api/profileTypes';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
-import { DialogFrame } from '../ui/DialogFrame';
+import { FormDialog } from '../ui/FormDialog';
 import { LocaleToggleGroup } from './LocalizedFields';
 import { SectionFormFields } from './SectionModalForms';
 import { PROFILE_SECTIONS, createEmptySectionItem } from './sectionMeta';
@@ -44,18 +41,6 @@ export function SectionItemModal({
   const [nestedSkillSaving, setNestedSkillSaving] = useState(false);
   const [nestedSkillError, setNestedSkillError] = useState<string | null>(null);
 
-  const formId = useId();
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-
-  // Escape is easy to press by accident, so it asks before dropping edits.
-  const handleEscape = () => {
-    if (JSON.stringify(draft) === JSON.stringify(initialItem)) {
-      onClose();
-    } else {
-      setConfirmDiscard(true);
-    }
-  };
-
   const sectionMeta = PROFILE_SECTIONS.find((s) => s.key === section);
   const titleText = `${isEditing ? 'Edit' : 'Add'} ${sectionMeta?.singular ?? section}`;
 
@@ -77,11 +62,10 @@ export function SectionItemModal({
     ? (draft.techStackRefs as string[])
     : [];
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = () => {
     const payload = { ...draft };
     delete payload._id;
-    await onSave(payload);
+    void onSave(payload);
   };
 
   const handleSaveNestedSkill = async (payload: Record<string, unknown>) => {
@@ -115,9 +99,8 @@ export function SectionItemModal({
 
   return (
     <>
-      <DialogFrame
+      <FormDialog
         testId="section-item-modal"
-        widthClass="max-w-3xl"
         title={titleText}
         description="Switch languages to edit the English, French and Portuguese text."
         headerExtra={
@@ -128,47 +111,23 @@ export function SectionItemModal({
             compact
           />
         }
-        closeLabel="Close modal"
+        saveLabel={isEditing ? 'Save Changes' : 'Create Entry'}
+        isSaving={saving}
+        error={error}
+        isChanged={JSON.stringify(draft) !== JSON.stringify(initialItem)}
+        onSave={handleSave}
         onClose={onClose}
-        onEscape={handleEscape}
-        canClose={!saving}
-        footer={
-          <>
-            <button type="button" onClick={onClose} className={secondaryButtonClass}>
-              Cancel
-            </button>
-            <button type="submit" form={formId} disabled={saving} className={primaryButtonClass}>
-              <Save className="h-3.5 w-3.5" />
-              {saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Entry'}
-            </button>
-          </>
-        }
       >
-        <form
-          id={formId}
-          onSubmit={(e) => void handleSubmit(e)}
-          className="flex-1 space-y-4 overflow-y-auto px-5 py-4"
-        >
-          {error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-danger"
-            >
-              {error}
-            </div>
-          )}
-
-          <SectionFormFields
-            section={section}
-            draft={draft}
-            activeLocale={activeLocale}
-            skills={skills}
-            onSetField={setField}
-            onSetNested={setNested}
-            onOpenCreateSkill={openNestedSkillModal}
-          />
-        </form>
-      </DialogFrame>
+        <SectionFormFields
+          section={section}
+          draft={draft}
+          activeLocale={activeLocale}
+          skills={skills}
+          onSetField={setField}
+          onSetNested={setNested}
+          onOpenCreateSkill={openNestedSkillModal}
+        />
+      </FormDialog>
 
       {nestedSkillOpen && (
         <SectionItemModal
@@ -181,17 +140,6 @@ export function SectionItemModal({
           onSave={handleSaveNestedSkill}
           onClose={() => setNestedSkillOpen(false)}
         />
-      )}
-
-      {confirmDiscard && (
-        <ConfirmDialog
-          title="Discard your changes?"
-          confirmLabel="Discard"
-          onConfirm={onClose}
-          onCancel={() => setConfirmDiscard(false)}
-        >
-          Your changes to this entry have not been saved.
-        </ConfirmDialog>
       )}
     </>
   );

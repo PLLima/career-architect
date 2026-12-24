@@ -3,6 +3,7 @@ import type {
   DocumentType,
   GeminiTier,
   LanguageCode,
+  RecordedApplication,
   SaveDocumentResponse,
   StrategyResolution,
 } from '../api/types';
@@ -54,6 +55,8 @@ export interface BatchSaveSummary {
     slotKey: WorkspaceSlotKey;
     label: string;
     uploadedToCloudinary: boolean;
+    application?: RecordedApplication | null;
+    applicationProblem?: string;
   }>;
   deployTriggered: boolean;
 }

@@ -28,7 +28,7 @@ function viewForKey(event: KeyboardEvent, typing: boolean): AppView | null {
 }
 
 /**
- * Keyboard side of switching views: Alt+1 to Alt+4 open them, "/" goes to the
+ * Keyboard side of switching views: Alt+1 to Alt+5 open them, "/" goes to the
  * search box and "?" lists the shortcuts. The two single keys can be turned
  * off (WCAG 2.1.4), as speech input can trigger them by accident. The page
  * title follows the view, and the keyboard continues in the new view when the

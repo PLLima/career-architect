@@ -1,4 +1,10 @@
-import { ArrowRight, FileCode2, type LucideIcon, MessageSquarePlus } from 'lucide-react';
+import {
+  ArrowRight,
+  ClipboardList,
+  FileCode2,
+  type LucideIcon,
+  MessageSquarePlus,
+} from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import type { ProfessionalProfile, ProfileSectionCounts } from '../api/profileTypes';
 import { countOf } from '../utils/countOf';
@@ -17,6 +23,7 @@ interface MainMenuHomeProps {
   studioBusy: boolean;
   onOpenStudio: () => void;
   onOpenIntake: () => void;
+  onOpenApplications: () => void;
   onOpenDatabase: (section: DatabaseNavKey) => void;
 }
 
@@ -29,7 +36,7 @@ interface DestinationProps {
   icon: LucideIcon;
   title: string;
   description: string;
-  /** The two places where work starts are larger than the others. */
+  /** The places where work starts are larger than the others. */
   primary?: boolean;
   badge?: string;
   onOpen: () => void;
@@ -97,7 +104,7 @@ function MenuGroup({ title, children }: { title: string; children: ReactNode }) 
 /**
  * The first view: where to start working, and one way into each part of the
  * Career Database, under the same names as in the navigation. The rows are always
- * full: 2 cards, then 10 (2 or 5 per row), then 4 (1, 2 or 4 per row).
+ * full: 3 cards, then 10 (2 or 5 per row), then 4 (1, 2 or 4 per row).
  */
 export function MainMenuHome({
   profile,
@@ -105,12 +112,16 @@ export function MainMenuHome({
   studioBusy,
   onOpenStudio,
   onOpenIntake,
+  onOpenApplications,
   onOpenDatabase,
 }: MainMenuHomeProps) {
   const tagline = pickLocalized(profile?.i18n_strings?.tagline, 'en');
   const savedDocuments = counts
     ? `${countOf(counts.resumes, 'resume')} and ${countOf(counts.coverLetters, 'cover letter')}.`
     : 'Every resume and cover letter you generated.';
+  const applications = counts?.applications
+    ? `${countOf(counts.applications, 'application')}: where each one`
+    : 'Where every application';
   const places: { key: keyof typeof DATABASE_NAV_ICONS; description: string }[] = [
     { key: 'documents', description: savedDocuments },
     { key: 'media', description: 'The photo and signature your documents use.' },
@@ -136,7 +147,7 @@ export function MainMenuHome({
         </header>
 
         <MenuGroup title="Start working">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <Destination
               primary
               icon={FileCode2}
@@ -151,6 +162,13 @@ export function MainMenuHome({
               title="Career Intake"
               description="Describe what is new in your own words, or add screenshots, files and GitHub repositories, and review the drafted entries before you save them."
               onOpen={onOpenIntake}
+            />
+            <Destination
+              primary
+              icon={ClipboardList}
+              title="Applications"
+              description={`${applications} stands, what happened since, and the documents, job posting, answers and notes that belong to it.`}
+              onOpen={onOpenApplications}
             />
           </div>
         </MenuGroup>

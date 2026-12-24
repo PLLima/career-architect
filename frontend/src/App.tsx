@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countOf } from './utils/countOf';
 import { listOf } from './utils/listOf';
 import type { AppView } from './appViews';
+import type { Application, SentDocument } from './api/applicationTypes';
 import { StudioApiClient, studioApi } from './api/client';
 import type {
   DocumentArchiveCollection,
@@ -21,6 +22,7 @@ import type {
   StrategyResolution,
   StreamEvent,
 } from './api/types';
+import { ApplicationsView } from './components/applications/ApplicationsView';
 import { ClarificationDialog } from './components/ClarificationDialog';
 import { CloseGuard } from './components/CloseGuard';
 import { CareerDatabaseView } from './components/database/CareerDatabaseView';
@@ -37,6 +39,7 @@ import { StrategyBanner } from './components/StrategyBanner';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { StudioHeader } from './components/StudioHeader';
 import { WorkspaceBanners } from './components/WorkspaceBanners';
+import { ConfirmDialog } from './components/ui/ConfirmDialog';
 import { FileDropLayer } from './components/ui/FileDropLayer';
 import { WorkspaceContent } from './components/WorkspaceContent';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
@@ -110,7 +113,8 @@ import {
   withoutJobDetails,
 } from './utils/unsavedDocuments';
 import { announce, announcementRegion } from './utils/announce';
-import { documentDetails, targetOf } from './utils/documentDetails';
+import { formForApplication } from './utils/applicationForm';
+import { applicationContext, documentDetails, targetOf } from './utils/documentDetails';
 import { isJobFinished, isTypedFor } from './utils/finishedInputs';
 import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { errorMessage } from './utils/errorMessage';
@@ -138,6 +142,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const [databaseSection, setDatabaseSection] = useState<DatabaseNavKey>('core');
   const [documentsCollection, setDocumentsCollection] =
     useState<DocumentArchiveCollection>('resumes');
+  // The application a document was just saved for.
+  const [openApplicationId, setOpenApplicationId] = useState<string | null>(null);
+  // An application to write another document for, while its question is open.
+  const [nextDocument, setNextDocument] = useState<Partial<StudioFormState> | null>(null);
   const [profileSummary, setProfileSummary] =
     useState<ProfessionalProfile | null>(null);
   const [profileCounts, setProfileCounts] =
@@ -157,6 +165,15 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     },
     [handleOpenDatabase],
   );
+
+  const handleOpenApplication = (id: string) => {
+    setOpenApplicationId(id);
+    setActiveView('applications');
+  };
+
+  const handleApplicationCount = useCallback((applications: number) => {
+    setProfileCounts((counts) => counts && { ...counts, applications });
+  }, []);
 
   const handleOpenRestored = () => {
     openView('studio');
@@ -664,7 +681,29 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     if (isReturning && isIdle && clearFinished(isFinished)) {
       announce('Cleared after publishing');
     }
+    setOpenApplicationId(null);
     setActiveView(view);
+  };
+
+  /** Describes another position in the Studio; what was there can be brought back. */
+  const fillStudio = (position: Partial<StudioFormState>) => {
+    if (!clearFinished(isFinished)) {
+      clearInputs();
+    }
+    setForm((prev) => ({ ...prev, ...position }));
+    setCompactPane('config');
+    setNextDocument(null);
+    setActiveView('studio');
+  };
+
+  const handleWriteForApplication = (application: Application, document: SentDocument) => {
+    const position = formForApplication(application, document);
+    const isInUse = hasJobDetails(form) || jdAttachments.items.length > 0;
+    if (isInUse && !isFinished) {
+      setNextDocument(position);
+    } else {
+      fillStudio(position);
+    }
   };
   const { shortcutsOpen, openShortcuts, closeShortcuts, singleKeys, changeSingleKeys } =
     useAppNavigation(activeView, openView);
@@ -1564,6 +1603,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       {
         professional_id: professionalId,
         ...detailsOf(targetSlot),
+        ...applicationContext(targetSlot, slot, activeWs, form),
         blueprint: slot.blueprint,
         latex_code: slot.latexCode,
         artifact_id: artifactId,
@@ -1647,19 +1687,20 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           savedMap.set(slotKey, res);
         }
       }
-      const summaryItems = readySlots
-        .map((slotKey) => {
-          const res = savedMap.get(slotKey);
-          if (!res) {
-            return null;
-          }
-          return {
-            slotKey,
-            label: getSlotDisplayLabel(slotKey),
-            uploadedToCloudinary: res.uploaded_to_cloudinary,
-          };
-        })
-        .filter((item): item is BatchSaveSummary['items'][number] => item !== null);
+      const summaryItems = readySlots.flatMap((slotKey): BatchSaveSummary['items'] => {
+        const res = savedMap.get(slotKey);
+        return res
+          ? [
+              {
+                slotKey,
+                label: getSlotDisplayLabel(slotKey),
+                uploadedToCloudinary: res.uploaded_to_cloudinary,
+                application: res.application,
+                applicationProblem: res.application_problem,
+              },
+            ]
+          : [];
+      });
       const deployTriggered = Array.from(savedMap.values()).some(
         (res) => res.portfolio_deploy_triggered,
       );
@@ -1926,6 +1967,18 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             onOpenStudio={() => openView('studio')}
             onOpenDatabase={handleOpenDatabase}
             onOpenIntake={() => setActiveView('intake')}
+            onOpenApplications={() => openView('applications')}
+          />
+        )}
+
+        {activeView === 'applications' && (
+          <ApplicationsView
+            api={api}
+            initialId={openApplicationId}
+            isStudioBusy={isBusy || isProcessingAttachments}
+            onWriteDocument={handleWriteForApplication}
+            onOpenStudio={() => openView('studio')}
+            onCountChange={handleApplicationCount}
           />
         )}
 
@@ -2135,6 +2188,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               localExportSummary={localExportSummary}
               onDismissLocalExport={() => setLocalExportSummary(null)}
               onOpenSavedDocuments={handleOpenSavedDocuments}
+              onOpenApplication={handleOpenApplication}
             />
 
             <WorkspaceContent
@@ -2195,6 +2249,18 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             onSingleKeysChange={changeSingleKeys}
             onClose={closeShortcuts}
           />
+        )}
+
+        {nextDocument && (
+          <ConfirmDialog
+            title="Replace the job details in Document Studio?"
+            confirmLabel="Replace"
+            onConfirm={() => fillStudio(nextDocument)}
+            onCancel={() => setNextDocument(null)}
+          >
+            Document Studio describes another position that has no published document yet. Its
+            details and attachments make room for this one.
+          </ConfirmDialog>
         )}
 
         {pendingClarification && (

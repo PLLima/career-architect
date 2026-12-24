@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clarificationBlockOf,
   formatClarificationBlock,
   mergeClarificationsIntoJd,
   normalizeClarificationAnswer,
+  splitClarifications,
 } from './clarification';
 
 describe('clarification normalization', () => {
@@ -72,5 +74,35 @@ describe('clarification normalization', () => {
     ).toBe(
       `[Candidate Clarifications]\n- preferred_start_date: ${sent}\n- role_motivation: C++/Rust and AI/ML work`,
     );
+  });
+});
+
+describe('the answers in the text of a posting', () => {
+  it('are told apart from it, and written the same way', () => {
+    const answers = [
+      { question: 'Start Date', answer: 'March 2027' },
+      { question: 'Why this company?', answer: 'Its engines: they fly.' },
+    ];
+    const text = mergeClarificationsIntoJd('Build engines.', clarificationBlockOf(answers));
+    expect(splitClarifications(text)).toEqual({ description: 'Build engines.', answers });
+    expect(clarificationBlockOf([])).toBe('');
+  });
+
+  it('are the latest ones, and nothing after them is lost', () => {
+    const text = [
+      'Build engines.',
+      '',
+      '[Candidate Clarifications]',
+      '- Start Date: March',
+      '- not an answer',
+      'Benefits: lunch.',
+      '[Candidate Clarifications]',
+      '- Start Date: April',
+    ].join('\n');
+    expect(splitClarifications(text)).toEqual({
+      description: 'Build engines.\n\n- not an answer\nBenefits: lunch.',
+      answers: [{ question: 'Start Date', answer: 'April' }],
+    });
+    expect(splitClarifications('')).toEqual({ description: '', answers: [] });
   });
 });

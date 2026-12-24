@@ -60,6 +60,7 @@ const BASE_COUNTS: ProfileSectionCounts = {
   interests: 0,
   resumes: 0,
   coverLetters: 0,
+  applications: 0,
 };
 
 const SAMPLE_ENTRY: IntakeEntryDraft = {

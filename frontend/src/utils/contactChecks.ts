@@ -65,6 +65,12 @@ export const checkRequired = (what: string, max: number): Check =>
     return value.length > max ? { error: tooLong(max) } : { value };
   });
 
+/** One line of text that can be left empty. */
+export const checkOptional =
+  (max: number): Check =>
+  (raw) =>
+    raw.trim() ? checkRequired('', max)(raw) : { value: '' };
+
 export const checkName = checkRequired('your name', 200);
 
 /** An email address, as typed; a profile needs one. */

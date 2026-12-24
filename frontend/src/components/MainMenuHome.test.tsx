@@ -17,6 +17,7 @@ const COUNTS: ProfileSectionCounts = {
   interests: 3,
   resumes: 76,
   coverLetters: 1,
+  applications: 28,
 };
 const PLACES: DatabaseNavKey[] = [
   'core',
@@ -28,7 +29,12 @@ const PLACES: DatabaseNavKey[] = [
 ];
 
 function renderMenu(counts: ProfileSectionCounts | null = COUNTS, studioBusy = false) {
-  const handlers = { onOpenStudio: vi.fn(), onOpenIntake: vi.fn(), onOpenDatabase: vi.fn() };
+  const handlers = {
+    onOpenStudio: vi.fn(),
+    onOpenIntake: vi.fn(),
+    onOpenApplications: vi.fn(),
+    onOpenDatabase: vi.fn(),
+  };
   render(
     <MainMenuHome profile={null} counts={counts} studioBusy={studioBusy} {...handlers} />,
   );
@@ -38,8 +44,8 @@ function renderMenu(counts: ProfileSectionCounts | null = COUNTS, studioBusy = f
 describe('MainMenuHome', () => {
   it('opens every part of the app from exactly one button, under its own name', async () => {
     const user = userEvent.setup();
-    const { onOpenStudio, onOpenIntake, onOpenDatabase } = renderMenu();
-    expect(screen.getAllByRole('button')).toHaveLength(PLACES.length + 2);
+    const { onOpenStudio, onOpenIntake, onOpenApplications, onOpenDatabase } = renderMenu();
+    expect(screen.getAllByRole('button')).toHaveLength(PLACES.length + 3);
 
     for (const place of PLACES) {
       await user.click(
@@ -49,6 +55,8 @@ describe('MainMenuHome', () => {
     }
     await user.click(screen.getByRole('button', { name: /^Document Studio/ }));
     await user.click(screen.getByRole('button', { name: /^Career Intake/ }));
+    await user.click(screen.getByRole('button', { name: /^Applications/ }));
+    expect(onOpenApplications).toHaveBeenCalledTimes(1);
     expect(onOpenStudio).toHaveBeenCalledTimes(1);
     expect(onOpenIntake).toHaveBeenCalledTimes(1);
   });
@@ -59,6 +67,9 @@ describe('MainMenuHome', () => {
     expect(records.getByRole('button', { name: 'Skills 58' })).toBeInTheDocument();
     expect(records.getByRole('button', { name: 'Profile Core' })).toBeInTheDocument();
     expect(screen.getByText('76 resumes and 1 cover letter.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Applications/ })).toHaveTextContent(
+      '28 applications: where each one stands',
+    );
     expect(screen.queryByText('Generation running')).not.toBeInTheDocument();
   });
 

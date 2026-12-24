@@ -1,6 +1,13 @@
-import { Database, FileCode2, Home, type LucideIcon, MessageSquarePlus } from 'lucide-react';
+import {
+  ClipboardList,
+  Database,
+  FileCode2,
+  Home,
+  type LucideIcon,
+  MessageSquarePlus,
+} from 'lucide-react';
 
-export type AppView = 'home' | 'studio' | 'database' | 'intake';
+export type AppView = 'home' | 'studio' | 'database' | 'intake' | 'applications';
 
 /** The app's views in navigation order; Alt+1 opens the first, Alt+2 the second, and so on. */
 export const APP_VIEWS: readonly { id: AppView; label: string; icon: LucideIcon }[] = [
@@ -8,4 +15,5 @@ export const APP_VIEWS: readonly { id: AppView; label: string; icon: LucideIcon 
   { id: 'studio', label: 'Document Studio', icon: FileCode2 },
   { id: 'database', label: 'Career Database', icon: Database },
   { id: 'intake', label: 'Career Intake', icon: MessageSquarePlus },
+  { id: 'applications', label: 'Applications', icon: ClipboardList },
 ];

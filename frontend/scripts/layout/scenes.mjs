@@ -264,6 +264,46 @@ export function makeScenes(page, address) {
       await openSection('LinkedIn');
       await tab('Announcement post').click();
     },
+    applications: () => goTo(5),
+    applicationDetails: async () => {
+      await goTo(5);
+      await button('Details', true).first().click();
+      await page.getByRole('region', { name: /^Job posting/ }).waitFor();
+    },
+    // Applying asks the most, and one of the answers cannot be.
+    applicationStatus: async () => {
+      await goTo(5);
+      await button('Update Status').nth(1).click();
+      await page.getByRole('radio', { name: /^I applied/ }).check();
+      await page.getByLabel('Day (optional)').fill('soon');
+      await button('Save Status').click();
+      await page.getByRole('alert').waitFor();
+    },
+    dayCalendar: async () => {
+      await goTo(5);
+      await button('Update Status').first().click();
+      await button('Choose the day').click();
+      await page.getByRole('dialog', { name: 'Choose the day' }).waitFor();
+    },
+    applicationForm: async () => {
+      await scenes.applicationDetails();
+      await button('Edit Application').click();
+      await button('Add Question').click();
+      await button('Save Application').click();
+      await page.getByRole('alert').nth(1).waitFor();
+    },
+    postingForm: async () => {
+      await scenes.applicationDetails();
+      await button('Edit Job Posting').click();
+      await page.getByRole('textbox', { name: 'Job title' }).fill('');
+      await button('Save Job Posting').click();
+      await page.getByRole('alert').waitFor();
+    },
+    applicationDelete: async () => {
+      await scenes.applicationDetails();
+      await button('Delete', true).click();
+      await page.getByRole('alertdialog').waitFor();
+    },
     intake: () => goTo(4),
     intakeCleared: async () => {
       await goTo(4);

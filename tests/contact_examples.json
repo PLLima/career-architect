@@ -78,13 +78,12 @@
       ["github.com/ada-lovelace", "github.com/ada-lovelace"],
       ["https://www.github.com/Ada/", "github.com/Ada"],
       ["https://github.com/ada?tab=repositories", "github.com/ada"],
-      ["ada", "github.com/ada"],
-      ["@ada", "github.com/ada"],
       ["", ""]
     ],
     "invalid": [
       "github.com", "github.com/", "https://github.com/ada/engine", "https://gitlab.com/ada",
-      "https://notgithub.com/ada", "-ada", "ada lovelace", "ada_lovelace"
+      "https://notgithub.com/ada", "github", "ada", "@ada", "-ada", "ada lovelace", "ada_lovelace",
+      "github.com/-ada", "github.com/ada_lovelace", "github/ada"
     ]
   }
 }

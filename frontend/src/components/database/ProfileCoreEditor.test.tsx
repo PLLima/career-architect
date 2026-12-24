@@ -338,11 +338,19 @@ describe('ProfileCoreEditor', () => {
       expect(screen.getAllByRole('alert')).toHaveLength(2);
 
       await retype(/^Email/, 'ada@example.com');
-      await retype(/^GitHub/, '@ada');
+      await retype(/^GitHub/, 'github.com/ada-king/');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       await save();
       expect(onSave).toHaveBeenCalledTimes(1);
-      expect(onSave.mock.calls[0][0].contact.github).toBe('github.com/ada');
+      expect(onSave.mock.calls[0][0].contact.github).toBe('github.com/ada-king');
+    });
+
+    it('never makes an address out of a single word', async () => {
+      const { retype, user } = await edit();
+      const github = await retype(/^GitHub/, 'github');
+      await user.tab();
+      expect(github).toHaveValue('github');
+      expect(github).toHaveAccessibleDescription(/Enter the link to your GitHub profile/);
     });
 
     it('writes pasted links the way the website and the documents use them', async () => {

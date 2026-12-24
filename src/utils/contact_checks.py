@@ -39,9 +39,9 @@ _LINKEDIN_RE = re.compile(
     r"(?:https?://)?(?:[a-z0-9-]+\.)?linkedin\.com/in/([^\s\"<>\\^`{|}/?#]+)(?:[/?#]\S*)?",
     re.IGNORECASE,
 )
-# A profile, not a repository; people often type only the name of their account.
+# A profile, not a repository, and never only a name: any word looks like one.
 _GITHUB_RE = re.compile(
-    r"(?:(?:https?://)?(?:www\.)?github\.com/|@?)([a-z0-9](?:[a-z0-9-]{0,38}))/?(?:[?#]\S*)?",
+    r"(?:https?://)?(?:www\.)?github\.com/([a-z0-9][a-z0-9-]{0,38})/?(?:[?#]\S*)?",
     re.IGNORECASE,
 )
 _PHONE_RE = re.compile(r"\+[1-9][\d\s().-]*")

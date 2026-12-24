@@ -33,9 +33,9 @@ const EMAIL_NAME = String.raw`[\p{L}\p{N}_!#$%&'*+\/=?~\-]+`;
 const EMAIL_RE = new RegExp(String.raw`^${EMAIL_NAME}(?:\.${EMAIL_NAME})*@${HOST}$`, 'iu');
 const LINKEDIN_RE =
   /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)?linkedin\.com\/in\/([^\s"<>\\^`{|}/?#]+)(?:[/?#]\S*)?$/i;
-// A profile, not a repository; people often type only the name of their account.
+// A profile, not a repository, and never only a name: any word looks like one.
 const GITHUB_RE =
-  /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|@?)([a-z0-9][a-z0-9-]{0,38})\/?(?:[?#]\S*)?$/i;
+  /^(?:https?:\/\/)?(?:www\.)?github\.com\/([a-z0-9][a-z0-9-]{0,38})\/?(?:[?#]\S*)?$/i;
 
 /** A check that takes an empty field as it is. */
 const optional =

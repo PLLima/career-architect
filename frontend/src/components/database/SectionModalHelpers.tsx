@@ -127,35 +127,38 @@ interface ChoiceSelectProps {
   onChange: (next: string) => void;
 }
 
-/** One of the fixed choices of an entry; an older value that is none of them stays listed. */
+/** One of the fixed choices of an entry; an older value that is none of them stays visible. */
 function ChoiceSelect({
   kind,
   label,
   value,
   activeLocale,
   placeholder,
+  refusal,
   onChange,
 }: ChoiceSelectProps & {
   kind: Parameters<typeof choiceOptions>[0];
   label: string;
   placeholder?: string;
+  /** Said while none of the choices is chosen, if the entry needs one. */
+  refusal?: string;
 }) {
-  const id = useId();
   const options = choiceOptions(kind, activeLocale);
-  const isKnown = !value || options.some((option) => option.value === value);
+  const isListed = options.some((option) => option.value === value);
+  const older = isListed || !value ? [] : choiceOptions(kind, activeLocale, [value]);
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
-        {label}
-      </label>
-      <SelectMenu
-        id={id}
-        value={value}
-        placeholder={placeholder}
-        onChange={onChange}
-        options={isKnown ? options : [...choiceOptions(kind, activeLocale, [value]), ...options]}
-      />
-    </div>
+    <ChosenField label={label} value={value} error={isListed ? undefined : refusal}>
+      {({ describedBy, ...list }) => (
+        <SelectMenu
+          {...list}
+          ariaDescribedBy={describedBy}
+          value={value}
+          placeholder={placeholder}
+          onChange={onChange}
+          options={[...older, ...options]}
+        />
+      )}
+    </ChosenField>
   );
 }
 
@@ -166,6 +169,7 @@ export function EducationTypeSelect(props: ChoiceSelectProps) {
       kind="educationType"
       label="Education Type"
       placeholder="Choose a type"
+      refusal="Choose the type from the list."
     />
   );
 }

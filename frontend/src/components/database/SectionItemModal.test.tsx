@@ -231,6 +231,39 @@ describe('SectionItemModal', () => {
     expect(onSave.mock.lastCall?.[0]).toMatchObject({ subCategory: 'Quantum Tools' });
   });
 
+  it('asks for the type of an education entry that has none', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const empty = createEmptySectionItem('education');
+    render(
+      <SectionItemModal
+        section="education"
+        initialItem={{
+          ...empty,
+          institution: { en: 'Polytechnique' },
+          degree: { en: 'Engineering' },
+          timeline: { startDate: '2025-09', endDate: null },
+          metadata: { ongoing: true, type: '' },
+        }}
+        isEditing={false}
+        skills={[]}
+        saving={false}
+        error={null}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const type = screen.getByLabelText('Education Type');
+    expect(type).toHaveTextContent('Choose a type');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(type).toHaveFocus();
+    expect(type).toHaveAccessibleDescription('Choose the type from the list.');
+    chooseOption(type, 'Certification');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave.mock.lastCall?.[0]).toMatchObject({ metadata: { type: 'certification' } });
+  });
+
   it('names every choice in the language that is shown, and stores the same', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(undefined);

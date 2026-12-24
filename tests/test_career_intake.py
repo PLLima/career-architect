@@ -259,10 +259,62 @@ class TestCareerIntakeLogic(unittest.TestCase):
         self.assertIn("Airbus Top 10 Finalist 2026", agent.calls[0]["prompt"])
         entry = result.entries[0]
         self.assertEqual(entry.section, "achievements")
-        self.assertEqual(entry.item["dateIssued"], ["2026-01"])
+        # The month is not on the certificate, so the form asks for it.
+        self.assertEqual(entry.item["dateIssued"], ["2026"])
         self.assertEqual(entry.item["event"]["fr"], "Airbus Hackathon")
         # An outcome the form does not know leaves the app to tell from the award.
         self.assertEqual(entry.item["metadata"]["outcome"], "")
+
+    def test_nothing_the_notes_leave_open_is_made_up(self) -> None:
+        """No month, no title and no level of its own: the form asks for each."""
+        entries = [
+            {"section": "projects", "item": {"timeline": {"startDate": "2025"}}},
+            {"section": "experiences", "item": {
+                "title": {"en": "Engineer"},
+                "timeline": {"startDate": "Sep 2025", "endDate": "Present"},
+            }},
+            {"section": "education", "item": {
+                "timeline": {"startDate": "2025-09-01", "endDate": None, "courseworkEndDate": ""},
+                "metadata": {"type": "Master", "ongoing": True},
+            }},
+            {"section": "achievements", "item": {"event": "Hackathon", "dateIssued": [None]}},
+            {"section": "focusAreas", "item": {"title": {"pt": "Dados", "de": "Daten"}, "icon": 3}},
+        ]
+        project, experience, education, award, focus = (
+            draft.item
+            for draft in parse_and_normalize_intake_draft(
+                json.dumps({"entries": entries}), existing_skills=[]
+            )
+        )
+        self.assertEqual(project["timeline"], {"startDate": "2025", "endDate": ""})
+        self.assertEqual(project["name"], {"en": "", "fr": "", "pt-br": ""})
+        self.assertEqual(experience["timeline"], {"startDate": "2025-09", "endDate": None})
+        self.assertEqual(education["timeline"], {"startDate": "2025-09", "endDate": None})
+        self.assertEqual(
+            education["metadata"], {"type": "", "ongoing": True, "showOnWebsite": True}
+        )
+        self.assertEqual((award["dateIssued"], award["event"]["fr"]), ([], "Hackathon"))
+        self.assertEqual((focus["title"]["pt-br"], focus["icon"]), ("Dados", "Code"))
+
+    def test_a_suggested_skill_keeps_only_a_real_level(self) -> None:
+        """Skills are suggested without a form, so a wrong level is left out."""
+        drafts = parse_and_normalize_intake_draft(
+            json.dumps({
+                "entries": [{
+                    "section": "projects",
+                    "item": {"name": {"en": "Engine"}, "timeline": {"startDate": "2026-01"}},
+                    "suggested_new_skills": [
+                        {"name": {"en": "Rust"}, "proficiencyLevel": 4.5},
+                        {"name": {"en": "Zig"}, "proficiencyLevel": 3},
+                        {"name": {"en": "a" * 400}},
+                    ],
+                }],
+            }),
+            existing_skills=[],
+        )
+        skills = drafts[0].suggested_new_skills
+        self.assertEqual([skill["name"]["en"] for skill in skills], ["Rust", "Zig"])
+        self.assertEqual([skill.get("proficiencyLevel") for skill in skills], [None, 3])
 
     def test_validation_and_error_paths(self) -> None:
         """Empty input, too many attachments, or malformed JSON should raise ValueError."""

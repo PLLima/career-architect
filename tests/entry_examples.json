@@ -8,6 +8,22 @@
       "soon", "2025-9x", "-2025-09"
     ]
   },
+  "required": {
+    "focusAreas": ["Enter the title."],
+    "skills": ["Enter the name of the skill."],
+    "languages": ["Enter the language.", "Enter the level."],
+    "experiences": ["Enter the role title.", "Enter the company."],
+    "education": ["Enter the institution.", "Enter the degree or program."],
+    "projects": ["Enter the name of the project."],
+    "volunteering": ["Enter the role title.", "Enter the organization."],
+    "achievements": ["Enter the event or award."],
+    "interests": ["Enter the title."]
+  },
+  "readMonth": [
+    ["2025-9", "2025-09"], ["2025/09", "2025-09"], ["202509", "2025-09"], ["9/2025", "2025-09"],
+    ["09-2025", "2025-09"], ["Sep 2025", "2025-09"], ["sept. 2025", "2025-09"],
+    [" september-2025 ", "2025-09"], ["June 2025", "2025-06"]
+  ],
   "wholeNumber": {
     "minimum": 1,
     "maximum": 50,

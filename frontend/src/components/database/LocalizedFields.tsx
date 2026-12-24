@@ -10,13 +10,14 @@ import {
 import { isSoftSkillCategory } from '../../utils/careerRichText';
 import type { Check } from '../../utils/contactChecks';
 import { countOf } from '../../utils/countOf';
-import { checkIssued } from '../../utils/entryChecks';
+import { checkIssued, checkTexts } from '../../utils/entryChecks';
 import {
   hasBullets,
   hasText,
   pickReferenceLocale,
 } from '../../utils/translationReference';
-import { FIELD_INPUT_CLASS } from '../ui/CheckedField';
+import { useFieldError } from '../../hooks/useFieldError';
+import { FIELD_INPUT_CLASS, FieldError } from '../ui/CheckedField';
 import { MonthField } from '../ui/MonthField';
 import { useReferenceLocale } from './referenceLocaleContext';
 import { FormattedCareerText, RichTextEditor } from './RichTextEditor';
@@ -160,6 +161,8 @@ interface LocalizedStringInputProps {
   disabled?: boolean;
   placeholder?: string;
   activeLocale: ProfileLocale;
+  /** What an entry cannot go without, e.g. "the company", in at least one language. */
+  required?: string;
 }
 
 export function LocalizedStringInput({
@@ -171,7 +174,12 @@ export function LocalizedStringInput({
   disabled = false,
   placeholder,
   activeLocale,
+  required,
 }: LocalizedStringInputProps) {
+  const isLine = !richText && !multiline;
+  const { shownError, errorId, showError, inputProps } = useFieldError(
+    isLine && !disabled ? checkTexts(value, activeLocale, required) : undefined,
+  );
   const current = value[activeLocale] ?? '';
   const fieldId = `${useId()}-${activeLocale}`;
   const testName = `loc-str-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${activeLocale}`;
@@ -191,7 +199,8 @@ export function LocalizedStringInput({
           htmlFor={fieldId}
           className="cursor-text select-text text-xs font-medium text-text-secondary"
         >
-          {label}{' '}
+          {label}
+          {required && ' *'}{' '}
           <span className="font-mono text-[10px] text-text-muted">
             ({LOCALE_LABELS[activeLocale]})
           </span>
@@ -235,10 +244,13 @@ export function LocalizedStringInput({
           disabled={disabled}
           value={current}
           onChange={(e) => handleChange(e.target.value)}
+          onBlur={showError}
           placeholder={placeholder}
           className={FIELD_INPUT_CLASS}
+          {...inputProps}
         />
       )}
+      <FieldError id={errorId} error={shownError} />
       {referenceLocale && (
         <TranslationReference
           locale={referenceLocale}

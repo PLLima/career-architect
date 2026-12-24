@@ -44,6 +44,27 @@ def python_skill(
     }
 
 
+def smallest_entry(section: str) -> dict[str, Any]:
+    """Only what an entry of the section cannot be saved without."""
+    timeline = {"timeline": {"startDate": "2026-01"}}
+    entries: dict[str, dict[str, Any]] = {
+        "focusAreas": {"title": {"en": "Compilers"}},
+        "skills": {
+            "category": "hard_skill", "subCategory": "Languages", "name": {"en": "Rust"}
+        },
+        "languages": {"language": {"en": "French"}, "level": {"en": "Fluent – C1"}},
+        "experiences": {"title": {"en": "Engineer"}, "company": {"en": "Acme"}, **timeline},
+        "education": {"institution": {"en": "MIT"}, "degree": {"en": "BSc"}, **timeline},
+        "projects": {"name": {"en": "Engine"}, **timeline},
+        "volunteering": {
+            "roleTitle": {"en": "Tutor"}, "organization": {"en": "Code Club"}, **timeline
+        },
+        "achievements": {"event": {"en": "Hackathon"}, "dateIssued": ["2026-01"]},
+        "interests": {"title": {"en": "Chess"}},
+    }
+    return entries[section]
+
+
 def double_degree_timeline() -> dict[str, str]:
     """Return an ongoing double-degree `education.timeline` with coursework end."""
     return {

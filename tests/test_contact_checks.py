@@ -21,6 +21,7 @@ from src.api.profile_schemas import (
 from src.utils import contact_checks as checks
 from src.utils.career_intake import IntakeEntryDraft, parse_and_normalize_intake_draft
 from src.utils.link_sources import KnownLinks
+from tests.shared_fixtures import smallest_entry
 
 EXAMPLES = json.loads(
     (Path(__file__).with_name("contact_examples.json")).read_text(encoding="utf-8")
@@ -39,15 +40,6 @@ ENGINE = "https://github.com/ada/engine"
 
 def _core(**contact: str) -> dict[str, Any]:
     return {"name": "Ada", "contact": {"email": "ada@example.com", **contact}}
-
-
-def _entry(section: str) -> dict[str, Any]:
-    dates: dict[str, Any] = (
-        {"dateIssued": ["2026-01"]}
-        if section == "achievements"
-        else {"timeline": {"startDate": "2026-01"}}
-    )
-    return dates
 
 
 class ContactChecksTest(unittest.TestCase):
@@ -122,13 +114,14 @@ class CheckedProfileTest(unittest.TestCase):
         for section, field in LINK_FIELDS.items():
             with self.subTest(section=section):
                 item = validate_section_item_payload(
-                    section, {**_entry(section), field: " example.com/a "}
+                    section, {**smallest_entry(section), field: " example.com/a "}
                 )
                 self.assertEqual(item[field], "https://example.com/a")
-                self.assertEqual(validate_section_item_payload(section, _entry(section))[field], "")
+                without = validate_section_item_payload(section, smallest_entry(section))
+                self.assertEqual(without[field], "")
                 with self.assertRaises(ValidationError) as caught:
                     validate_section_item_payload(
-                        section, {**_entry(section), field: "javascript:alert(1)"}
+                        section, {**smallest_entry(section), field: "javascript:alert(1)"}
                     )
                 self.assertEqual(format_validation_error(caught.exception), checks.LINK_HINT)
 
@@ -225,7 +218,7 @@ class DraftedLinksTest(unittest.TestCase):
     ) -> IntakeEntryDraft:
         entry: dict[str, Any] = {
             "section": section,
-            "item": {**_entry(section), LINK_FIELDS[section]: link},
+            "item": {**smallest_entry(section), LINK_FIELDS[section]: link},
         }
         if stored is not None:
             entry |= {"action": "update", "item_id": stored["_id"]}

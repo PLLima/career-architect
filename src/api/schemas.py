@@ -44,8 +44,9 @@ CompanyType = Literal[
 ProfilePhotoType = Literal["ProfilePhoto.jpg", "ProfilePhoto_light.jpg"]
 
 
-# The country of a position or an event: one of the list for new documents, and as it was
-# written for those that exist.
+# The names in the form of a position or an event, and its country: one of the list for new
+# documents, and as it was written for those that exist.
+JobText = Annotated[str, Field(max_length=200)]
 JobCountry = Annotated[str, Field(max_length=100), checked(check_job_country)]
 WrittenCountry = Annotated[str, Field(max_length=100), AfterValidator(country_name)]
 
@@ -68,12 +69,12 @@ class StrategyResolutionSchema(BaseModel):
 class ResolveStrategyRequest(BaseModel):
     """Input payload for resolving company strategy and cultural standard via web research."""
 
-    company: str = "unknown-company"
-    role: str = ""
+    company: JobText = "unknown-company"
+    role: JobText = ""
     country: JobCountry = "unknown-country"
     language: str = Field(default="auto", min_length=2, max_length=16)
     job_description: str = ""
-    event_name: str = ""
+    event_name: JobText = ""
     event_urls: list[str] = Field(default_factory=list, max_length=5)
     strategy: RequestedStrategyType = "auto"
     provider: LLMProviderType | None = None
@@ -157,12 +158,12 @@ class GenerateRequest(BaseModel):
     language: str = Field(default="auto", min_length=2, max_length=16)
     languages: list[str] | None = None
     strategy: RequestedStrategyType = "auto"
-    role: str | None = None
-    company: str = "unknown-company"
+    role: JobText | None = None
+    company: JobText = "unknown-company"
     country: JobCountry = "unknown-country"
     profile_photo: ProfilePhotoType | None = None
     job_description: str = ""
-    event_name: str = ""
+    event_name: JobText = ""
     event_urls: list[str] = Field(default_factory=list, max_length=5)
     professional_id: str | None = None
     provider: LLMProviderType | None = None

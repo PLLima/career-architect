@@ -67,6 +67,18 @@ class OneWritePerChangeTest(unittest.TestCase):
         self.assertEqual(self.stored.docs[0]["skills"], [])
         self.assertEqual(self.stored.docs[0]["projects"][0]["techStackRefs"], [])
 
+    def test_a_skill_deleted_meanwhile_is_not_linked_again(self) -> None:
+        """A form opened before the skill was deleted still knows it."""
+        gone = str(ObjectId())
+        response = self.client.put(
+            f"/api/profile/sections/projects/{self.shown_id}",
+            json=_project("Engine", gone, str(self.skill_id)),
+        )
+        self.assertEqual(response.json()["item"]["techStackRefs"], [str(self.skill_id)])
+        self.assertEqual(
+            self.stored.docs[0]["projects"][0]["techStackRefs"], [str(self.skill_id)]
+        )
+
     def test_a_change_stored_meanwhile_is_kept(self) -> None:
         """The write asks for the section as it was read, and starts over when it moved on."""
         update_one = self.stored.update_one

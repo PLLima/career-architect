@@ -12,6 +12,7 @@ import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { accessibilityProblems } from './test/axe';
 import { EXPORT_PROFILE } from './test/exportProfile';
 import { createMockApi } from './test/mockStudioApi';
+import { chooseOption } from './test/selectMenu';
 import { trackWork } from './utils/runningWork';
 import { createEmptyDocSlot } from './utils/workspaceState';
 
@@ -253,6 +254,18 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose the start date' }));
     expect(await accessibilityProblems()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /choose another year$/ }));
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in a new entry that asks for what is missing', async () => {
+    await renderApp('database');
+    fireEvent.click(await screen.findByRole('button', { name: /^Languages/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Add Language/ }));
+    chooseOption(screen.getByLabelText('Framework / Standard'), 'Custom Framework');
+    fireEvent.click(screen.getByRole('button', { name: /Portfolio Website/ }));
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(screen.getAllByText(/^Enter /)).toHaveLength(4);
     expect(await accessibilityProblems()).toEqual([]);
   });
 

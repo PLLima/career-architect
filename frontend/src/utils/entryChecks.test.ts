@@ -4,7 +4,10 @@ import {
   checkCourseworkEnd,
   checkEnd,
   checkIssued,
+  checkRequired,
   checkStart,
+  checkSubCategory,
+  checkTexts,
   checkWholeNumber,
   readMonth,
 } from './entryChecks';
@@ -25,15 +28,29 @@ describe('what the entries hold', () => {
   });
 
   it('understands the usual ways to write a month', () => {
-    for (const typed of [
-      '2025-9', '2025/09', '2025.9', '202509', '9/2025', '09-2025', 'Sep 2025', 'sept. 2025',
-      'SEPTEMBER 2025', ' september-2025 ',
-    ]) {
-      expect(readMonth(typed), typed).toBe('2025-09');
+    for (const [typed, month] of examples.readMonth) {
+      expect(readMonth(typed), typed).toBe(month);
     }
     for (const typed of ['Mars 2025', '13/2025', '9/25', 'se 2025', '20259', '2025 fall', '09']) {
       expect(readMonth(typed), typed).toBeNull();
     }
+  });
+
+  it('needs a name in one language, and none that is too long', () => {
+    expect(checkTexts({ en: ' ', fr: '' }, 'en', 'the title')).toBe('Enter the title.');
+    expect(checkTexts({ 'pt-br': 'Xadrez' }, 'en', 'the title')).toBeUndefined();
+    expect(checkTexts({}, 'en')).toBeUndefined();
+    const long = 'a'.repeat(301);
+    expect(checkTexts({ en: long }, 'en')).toBe('Use at most 300 characters.');
+    expect(checkTexts({ en: 'Chess', fr: long }, 'en')).toBe('Use at most 300 characters. (FR)');
+  });
+
+  it('writes the group of a skill like the one that exists', () => {
+    const check = checkSubCategory(['Languages', 'Tools & Environments']);
+    expect(check(' languages ')).toEqual({ value: 'Languages' });
+    expect(check('Data  Tools')).toEqual({ value: 'Data Tools' });
+    expect(check(' ')).toEqual({ error: 'Enter the sub-category.' });
+    expect(checkRequired('the name', 3)('Acme')).toEqual({ error: 'Use at most 3 characters.' });
   });
 
   it('takes only whole numbers of the range', () => {

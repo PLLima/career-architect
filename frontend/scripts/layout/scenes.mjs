@@ -196,6 +196,17 @@ export function makeScenes(page, address) {
       await button('Save Changes').click();
       await page.getByRole('alert').nth(1).waitFor();
     },
+    // A new entry without anything in it, in the form with the most kinds of fields.
+    entryRequired: async () => {
+      await openSection(/^Languages/);
+      await button('Add Language').click();
+      await page.getByLabel('Framework / Standard').click();
+      await page.getByRole('option', { name: 'Custom Framework' }).click();
+      await button(/Portfolio Website/).click();
+      await page.getByRole('spinbutton', { name: 'Display Order' }).fill('1.5');
+      await button('Create Entry').click();
+      await page.getByRole('alert').nth(3).waitFor();
+    },
     entryCountry: async () => {
       await scenes.educationForm();
       await button(/^Country: /).click();

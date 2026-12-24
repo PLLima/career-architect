@@ -175,11 +175,7 @@ export function createEmptySectionItem(
     case 'languages':
       return {
         language: emptyLocalizedString(),
-        level: {
-          en: 'Fluent – C1',
-          fr: 'Courant – C1',
-          'pt-br': 'Fluente – C1',
-        },
+        level: emptyLocalizedString(),
         frameworkOrStandard: 'CEFR',
         metadata: { displayOrder: 0 },
       };

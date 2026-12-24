@@ -11,6 +11,7 @@ export type Check = (raw: string) => Checked;
 
 const MAX_LINK_CHARS = 512;
 const MAX_EMAIL_CHARS = 254;
+const MAX_NAME_CHARS = 200;
 
 const EMAIL_HINT = 'Enter a complete email address, such as name@example.com.';
 const LINK_HINT = 'Enter a complete web address, such as https://example.com.';
@@ -56,7 +57,11 @@ const withScheme = (link: string): string | null => {
   return match && `${(match[1] ?? 'https').toLowerCase()}://${match[2]}`;
 };
 
-export const checkName = required('your name', (raw) => ({ value: raw.trim() }));
+export const checkName = required('your name', (raw) =>
+  raw.trim().length > MAX_NAME_CHARS
+    ? { error: `Use at most ${MAX_NAME_CHARS} characters.` }
+    : { value: raw.trim() },
+);
 
 /** An email address, as typed; a profile needs one. */
 export const checkEmail = required(

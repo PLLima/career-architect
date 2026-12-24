@@ -265,7 +265,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
             "experiences": (
                 {
                     "companyUrl": "https://stripe.com",
-                    "timeline": {"startDate": "2026-01", "endDate": ""},
+                    "timeline": {"startDate": "2026-01", "endDate": None},
                     "metadata": {"showOnWebsite": True},
                     "title": {"en": "SWE Intern"},
                     "company": {"en": "Stripe"},
@@ -293,7 +293,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                     "metadata": {
                         "ongoing": True,
                         "showOnWebsite": True,
-                        "type": "Master",
+                        "type": "degree",
                     },
                     "degree": {"en": "MEng"},
                     "institution": {"en": "CentraleSupélec"},
@@ -309,7 +309,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                     "metadata": {
                         "ongoing": False,
                         "showOnWebsite": True,
-                        "type": "Master",
+                        "type": "degree",
                     },
                     "degree": {"en": "Master of Engineering"},
                     "institution": {"en": "CentraleSupélec"},

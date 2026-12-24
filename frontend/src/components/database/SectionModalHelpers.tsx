@@ -7,6 +7,7 @@ import {
   MAX_POSITION,
   checkCourseworkEnd,
   checkEnd,
+  checkRequired,
   checkStart,
   readMonth,
 } from '../../utils/entryChecks';
@@ -18,7 +19,7 @@ import {
   isNativeLanguageLevel,
   matchFrameworkLevelCode,
 } from './languageFrameworks';
-import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
+import { CheckedField, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { MonthField } from '../ui/MonthField';
 import { SelectMenu } from '../ui/SelectMenu';
 import { WholeNumberField } from '../ui/WholeNumberField';
@@ -54,6 +55,9 @@ const SKILL_CATEGORY_OPTIONS = [
   { value: 'hard_skill', label: 'Hard Skill' },
   { value: 'soft_skill', label: 'Soft Skill' },
 ];
+
+const CUSTOM_FRAMEWORK = '__custom__';
+const MAX_FRAMEWORK_CHARS = 64;
 
 const NATIVE_CHECKBOX_LABELS: Record<ProfileLocale, string> = {
   en: 'Native / Mother Tongue',
@@ -139,6 +143,7 @@ export function EducationTypeSelect({
       <SelectMenu
         id={id}
         value={value}
+        placeholder="Choose a type"
         onChange={onChange}
         options={[
           ...(!known && value ? [{ value, label: formatEnumLabel(value) }] : []),
@@ -225,36 +230,27 @@ export function LanguageModalFields({
 }: LanguageModalFieldsProps) {
   const id = useId();
   const isNative = isNativeLanguageLevel(level);
-  const spec = findFrameworkSpec(frameworkOrStandard);
-  const selectedFrameworkValue = spec
-    ? spec.id
-    : frameworkOrStandard.trim()
-      ? '__custom__'
-      : '';
+  const known = findFrameworkSpec(frameworkOrStandard);
+  // Kept apart, because the name of another framework is still to be typed.
+  const [isCustom, setIsCustom] = useState(Boolean(frameworkOrStandard.trim()) && !known);
+  const spec = isCustom ? undefined : known;
+  const selectedFrameworkValue = isCustom ? CUSTOM_FRAMEWORK : (spec?.id ?? '');
   const matchedLevelCode = spec
     ? matchFrameworkLevelCode(spec.id, level)
     : '';
 
   const handleToggleNative = (checked: boolean) => {
-    if (checked) {
-      onChangeFramework('');
-      onChangeLevel({ ...NATIVE_LEVEL_LABELS });
-    } else {
-      const defaultFw = LANGUAGE_FRAMEWORKS[0];
-      onChangeFramework(defaultFw.id);
-      onChangeLevel({ ...defaultFw.levels[1].labels });
-    }
+    setIsCustom(false);
+    onChangeFramework(checked ? '' : LANGUAGE_FRAMEWORKS[0].id);
+    onChangeLevel(checked ? { ...NATIVE_LEVEL_LABELS } : {});
   };
 
-  const handleSelectFramework = (nextFw: string) => {
-    if (nextFw === '__custom__') {
-      onChangeFramework('Custom');
-      return;
-    }
-    onChangeFramework(nextFw);
-    const nextSpec = findFrameworkSpec(nextFw);
-    if (nextSpec && !matchFrameworkLevelCode(nextFw, level)) {
-      onChangeLevel({ ...nextSpec.levels[0].labels });
+  const handleSelectFramework = (next: string) => {
+    setIsCustom(next === CUSTOM_FRAMEWORK);
+    onChangeFramework(next === CUSTOM_FRAMEWORK ? '' : next);
+    // A level of one framework says nothing about another, so it is asked for again.
+    if ((matchedLevelCode || findFrameworkSpec(next)) && !matchFrameworkLevelCode(next, level)) {
+      onChangeLevel({});
     }
   };
 
@@ -272,6 +268,7 @@ export function LanguageModalFields({
     <div className="space-y-3">
       <LocalizedStringInput
         label="Language"
+        required="the language"
         value={language}
         activeLocale={activeLocale}
         onChange={onChangeLanguage}
@@ -303,7 +300,7 @@ export function LanguageModalFields({
             options={[
               { value: '', label: 'None / Select framework...' },
               ...LANGUAGE_FRAMEWORKS.map((fw) => ({ value: fw.id, label: fw.label })),
-              { value: '__custom__', label: 'Custom Framework' },
+              { value: CUSTOM_FRAMEWORK, label: 'Custom Framework' },
             ]}
           />
         </div>
@@ -334,24 +331,19 @@ export function LanguageModalFields({
         </div>
       </div>
 
-      {!isNative && selectedFrameworkValue === '__custom__' && (
-        <div className="space-y-1">
-          <label htmlFor={`${id}-custom-framework`} className={FIELD_LABEL_CLASS}>
-            Custom Framework Name
-          </label>
-          <input
-            id={`${id}-custom-framework`}
-            type="text"
-            value={frameworkOrStandard}
-            onChange={(e) => onChangeFramework(e.target.value)}
-            placeholder="e.g., TOEFL, IELTS, DALF..."
-            className={FIELD_INPUT_CLASS}
-          />
-        </div>
+      {!isNative && isCustom && (
+        <CheckedField
+          label="Custom Framework Name *"
+          value={frameworkOrStandard}
+          check={checkRequired('the name of the framework', MAX_FRAMEWORK_CHARS)}
+          onChange={onChangeFramework}
+          placeholder="e.g., TOEFL, IELTS, DALF..."
+        />
       )}
 
       <LocalizedStringInput
         label="Localized Level Label"
+        required="the level"
         value={level}
         activeLocale={activeLocale}
         disabled={isNative}

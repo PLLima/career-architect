@@ -2,6 +2,7 @@
  * Checks for what the entries of the Career Database hold. The service checks the same when
  * it saves (`src/utils/entry_checks.py`); `tests/entry_examples.json` keeps both alike.
  */
+import { PROFILE_LOCALES, type LocalizedString, type ProfileLocale } from '../api/profileTypes';
 import type { Check, Checked } from './contactChecks';
 
 export const FIRST_YEAR = 1900;
@@ -33,6 +34,55 @@ export const monthOf = (year: number, month: number): string =>
 
 /** Where an entry stands on the website, from the front. */
 export const MAX_POSITION = 999;
+
+/** Most characters of a name or a title, and of the group of a skill. */
+export const MAX_LINE_CHARS = 300;
+const MAX_GROUP_CHARS = 120;
+
+const tooLong = (max: number) => `Use at most ${max} characters.`;
+
+/**
+ * What is wrong with a name or a title: one that is needed (`what`) is there in at least one
+ * language, and none is too long. An error in a language that is not shown says which.
+ */
+export function checkTexts(
+  texts: LocalizedString,
+  shown: ProfileLocale,
+  what?: string,
+): string | undefined {
+  if (what && !PROFILE_LOCALES.some((locale) => texts[locale]?.trim())) {
+    return `Enter ${what}.`;
+  }
+  const long = [shown, ...PROFILE_LOCALES].find(
+    (locale) => (texts[locale]?.trim().length ?? 0) > MAX_LINE_CHARS,
+  );
+  return (
+    long && `${tooLong(MAX_LINE_CHARS)}${long === shown ? '' : ` (${long.toUpperCase()})`}`
+  );
+}
+
+/** One line of text that is needed. */
+export const checkRequired =
+  (what: string, max: number): Check =>
+  (raw) => {
+    const value = raw.trim().replace(/[ \t]+/g, ' ');
+    return !value
+      ? { error: `Enter ${what}.` }
+      : value.length > max
+        ? { error: tooLong(max) }
+        : { value };
+  };
+
+/** The group of a skill, written like the group that exists already. */
+export const checkSubCategory =
+  (existing: readonly string[]): Check =>
+  (raw) => {
+    const checked = checkRequired('the sub-category', MAX_GROUP_CHARS)(raw);
+    const same = existing.find(
+      (group) => group.toLowerCase() === checked.value?.toLowerCase(),
+    );
+    return same ? { value: same } : checked;
+  };
 
 /** A whole number from `min` to `max`. */
 export const checkWholeNumber =

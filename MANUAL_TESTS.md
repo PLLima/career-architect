@@ -132,6 +132,9 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | SEC-13 | In a `TEST` achievement, choose one date, type another and press `Enter`, and remove one. Remove the other too, and save. | Each date joins the list. Without any, the app asks for one. |
 | ☐ | SEC-14 💻 | In a `TEST` education entry, open **Country**, type `alle`, and press `Enter`. Look at the entry in French and in Portuguese. Open the list again and type `usa`. | The list finds a country by its name in any of the three languages, or by a usual short form. Germany is written in each language. |
 | ☐ | SEC-15 | Add a `TEST` skill and open **Proficiency Level (Optional)**. Then open **Portfolio Website**, type `1.5` as the **Display Order**, and try to close that part and to save. | The levels are a list from 1 to 5, and a new skill has none. The wrong order is refused, and its part stays open until it is correct. |
+| ☐ | SEC-16 | In each section, select the button that adds an entry, and then **Create Entry** right away. Write the name of one in French only, and save it. | Every form asks for what the entry cannot go without, such as its name or its company, and goes to the first empty field. One language is enough. Delete the entry again. |
+| ☐ | SEC-17 | Add a `TEST` language. Choose the framework **CEFR** and a level, then another framework. Choose **Custom Framework** and save without a name. Then cancel. | A new language has no level until you choose one, and changing the framework asks for the level again. The name of your own framework is asked for. |
+| ☐ | SEC-18 | Add a `TEST` skill, type `languages` as the **Sub-Category**, and leave the field. Empty it and leave it again. Then cancel. | The first is written like the group that exists, `Languages`. Without a group, the field asks for one. |
 
 ### 5. Visual Media (MED)
 
@@ -161,6 +164,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | INT-13 € | Describe a `TEST` project and write its link as `example.com/rocket`. Select **Draft Entry**. In the card, change the link to `not a link` and select **Commit to Career Database**. Then discard the draft. | The card has the link with its `https://`. The wrong one is refused with the reason below the field, and nothing is saved. |
 | ☐ | INT-14 € | Describe a `TEST` project without a link, and add: "Fill in the link of its repository, too." Select **Draft Entry**. Then discard the draft. | The link is empty. If the assistant made one up, the card shows it apart and says so: **Open Link** opens it in your browser, and **Use This Link** puts it into the field. |
 | ☐ | INT-15 € | Describe two `TEST` projects at once and select **Draft Entry**. In the second card, click the words **Project Name**, not the field below them. Then discard both drafts. | The cursor goes to the field of the second card, not to that of the first. |
+| ☐ | INT-16 € | Write: "TEST: in 2025 I built a small rocket simulator." Select **Draft Entry**, and then **Commit to Career Database**. Then discard the draft. | The card does not make up a month: **Start Date** shows `2025`, says right away what it needs, and nothing is saved until you choose the month. An end that the notes leave open is asked for, too. |
 
 ### 7. Job application (APP)
 
@@ -331,7 +335,7 @@ These are not faults:
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR and SAF |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How dates, countries and numbers are entered | COR-10, SEC-11 to SEC-15 and APP-8 |
+| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-18, INT-16 and APP-8 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB and SAF-7 |

@@ -1,5 +1,5 @@
 import { CheckCircle2, Loader2, Trash2 } from 'lucide-react';
-import { type Ref, useImperativeHandle, useState } from 'react';
+import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
   IntakeCoreDraft,
@@ -7,6 +7,7 @@ import type {
   ProfessionalProfileResponse,
   ProfileLocale,
 } from '../../api/profileTypes';
+import { revealFieldErrors } from '../../hooks/useFieldError';
 import { formatProviderLabel } from '../../utils/providerLabel';
 import { buildCoreDraft } from '../../utils/profileCore';
 import {
@@ -56,6 +57,7 @@ export function IntakeCoreCard({
   onDiscard,
   onAnswerStarGaps,
 }: IntakeCoreCardProps) {
+  const cardRef = useRef<HTMLElement | null>(null);
   const [texts, setTexts] = useState(draft.item);
   const { tagline, about } = texts;
   const [activeLocale, setActiveLocale] = useState<ProfileLocale>('en');
@@ -69,7 +71,7 @@ export function IntakeCoreCard({
   };
 
   const handleSave = async (): Promise<boolean> => {
-    if (!profile) {
+    if (!profile || revealFieldErrors(cardRef.current)) {
       return false;
     }
     const payload = { ...buildCoreDraft(profile), i18n_strings: { tagline, about } };
@@ -89,6 +91,7 @@ export function IntakeCoreCard({
 
   return (
     <section
+      ref={cardRef}
       data-testid="intake-core-review"
       className="space-y-4 rounded-2xl border border-accent/40 bg-surface-panel p-5 shadow-sm"
     >

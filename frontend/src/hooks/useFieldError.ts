@@ -43,9 +43,11 @@ export function useFieldError(error: string | undefined) {
 }
 
 /** For fields outside a form: shows their errors, goes to the first one, and tells if any. */
-export function revealFieldErrors(container: HTMLElement | null): boolean {
+export function revealFieldErrors(container: HTMLElement | null, { focus = true } = {}): boolean {
   const inputs = container?.querySelectorAll<HTMLInputElement>(`input[${CHECKED}]`) ?? [];
   const wrong = [...inputs].filter((input) => !input.checkValidity());
-  wrong[0]?.focus();
+  if (focus) {
+    wrong[0]?.focus();
+  }
   return wrong.length > 0;
 }

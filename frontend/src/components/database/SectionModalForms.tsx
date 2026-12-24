@@ -7,8 +7,8 @@ import type {
   SkillItem,
 } from '../../api/profileTypes';
 import { checkLink } from '../../utils/contactChecks';
-import { MAX_POSITION } from '../../utils/entryChecks';
-import { CheckedField, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
+import { MAX_POSITION, checkSubCategory } from '../../utils/entryChecks';
+import { CheckedField } from '../ui/CheckedField';
 import { CountryField } from '../ui/CountrySelect';
 import { WholeNumberField } from '../ui/WholeNumberField';
 import {
@@ -32,6 +32,14 @@ import {
   TimelineFields,
   WebsiteMetadataSection,
 } from './SectionModalHelpers';
+
+const COMMON_SUB_CATEGORIES = [
+  'Languages',
+  'Frameworks & Libraries',
+  'Tools & Environments',
+  'Core Competencies',
+  'Soft Skills',
+];
 
 /** The web address of an entry, e.g. of its company or its code. */
 function EntryLinkField(props: {
@@ -59,12 +67,20 @@ export interface SectionFormFieldsProps {
   onOpenCreateSkill?: () => void;
 }
 
+// The raw JSON of a draft can hold anything, so only what a field can show gets there.
+const textsOf = (raw: unknown): string[] =>
+  Array.isArray(raw) ? raw.filter((text): text is string => typeof text === 'string') : [];
+
 function asLocalizedStr(raw: unknown): LocalizedString {
-  return raw && typeof raw === 'object' ? (raw as LocalizedString) : {};
+  return Object.fromEntries(
+    Object.entries(asRecord(raw)).map(([locale, text]) => [locale, textsOf([text])[0] ?? '']),
+  );
 }
 
 function asLocalizedArr(raw: unknown): LocalizedArray {
-  return raw && typeof raw === 'object' ? (raw as LocalizedArray) : {};
+  return Object.fromEntries(
+    Object.entries(asRecord(raw)).map(([locale, lines]) => [locale, textsOf(lines)]),
+  );
 }
 
 function asRecord(raw: unknown): Record<string, unknown> {
@@ -85,9 +101,11 @@ export function SectionFormFields({
   const id = useId();
   const timeline = asRecord(draft.timeline);
   const metadata = asRecord(draft.metadata);
-  const techStackRefs = Array.isArray(draft.techStackRefs)
-    ? (draft.techStackRefs as string[])
-    : [];
+  const techStackRefs = textsOf(draft.techStackRefs);
+
+  const subCategories = [
+    ...new Set([...skills.map((skill) => skill.subCategory), ...COMMON_SUB_CATEGORIES]),
+  ];
 
   switch (section) {
     case 'focusAreas':
@@ -99,6 +117,7 @@ export function SectionFormFields({
           />
           <LocalizedStringInput
             label="Title"
+            required="the title"
             value={asLocalizedStr(draft.title)}
             activeLocale={activeLocale}
             onChange={(v) => onSetField('title', v)}
@@ -140,31 +159,25 @@ export function SectionFormFields({
               value={String(draft.category ?? 'hard_skill')}
               onChange={(next) => onSetField('category', next)}
             />
-            <div className="space-y-1">
-              <label htmlFor={`${id}-sub-category`} className={FIELD_LABEL_CLASS}>
-                Sub-Category *
-              </label>
-              <input
-                id={`${id}-sub-category`}
-                type="text"
-                required
-                list={`${id}-sub-categories`}
+            <div>
+              <CheckedField
+                label="Sub-Category *"
                 value={String(draft.subCategory ?? '')}
-                onChange={(e) => onSetField('subCategory', e.target.value)}
+                check={checkSubCategory(subCategories)}
+                onChange={(group) => onSetField('subCategory', group)}
+                list={`${id}-sub-categories`}
                 placeholder="Languages, Frameworks & Libraries..."
-                className={FIELD_INPUT_CLASS}
               />
               <datalist id={`${id}-sub-categories`}>
-                <option value="Languages" />
-                <option value="Frameworks & Libraries" />
-                <option value="Tools & Environments" />
-                <option value="Core Competencies" />
-                <option value="Soft Skills" />
+                {subCategories.map((group) => (
+                  <option key={group} value={group} />
+                ))}
               </datalist>
             </div>
           </div>
           <LocalizedStringInput
             label="Skill Name"
+            required="the name of the skill"
             value={asLocalizedStr(draft.name)}
             activeLocale={activeLocale}
             onChange={(v) => onSetField('name', v)}
@@ -211,6 +224,7 @@ export function SectionFormFields({
         <>
           <LocalizedStringInput
             label="Role Title"
+            required="the role title"
             value={asLocalizedStr(draft.title)}
             activeLocale={activeLocale}
             onChange={(v) => onSetField('title', v)}
@@ -218,6 +232,7 @@ export function SectionFormFields({
           <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Company"
+              required="the company"
               value={asLocalizedStr(draft.company)}
               activeLocale={activeLocale}
               onChange={(v) => onSetField('company', v)}
@@ -274,12 +289,14 @@ export function SectionFormFields({
           <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Institution"
+              required="the institution"
               value={asLocalizedStr(draft.institution)}
               activeLocale={activeLocale}
               onChange={(v) => onSetField('institution', v)}
             />
             <LocalizedStringInput
               label="Degree / Program"
+              required="the degree or program"
               value={asLocalizedStr(draft.degree)}
               activeLocale={activeLocale}
               onChange={(v) => onSetField('degree', v)}
@@ -358,6 +375,7 @@ export function SectionFormFields({
         <>
           <LocalizedStringInput
             label="Project Name"
+            required="the name of the project"
             value={asLocalizedStr(draft.name)}
             activeLocale={activeLocale}
             onChange={(v) => onSetField('name', v)}
@@ -416,6 +434,7 @@ export function SectionFormFields({
         <>
           <LocalizedStringInput
             label="Role Title"
+            required="the role title"
             value={asLocalizedStr(draft.roleTitle)}
             activeLocale={activeLocale}
             onChange={(v) => onSetField('roleTitle', v)}
@@ -423,6 +442,7 @@ export function SectionFormFields({
           <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Organization"
+              required="the organization"
               value={asLocalizedStr(draft.organization)}
               activeLocale={activeLocale}
               onChange={(v) => onSetField('organization', v)}
@@ -472,6 +492,7 @@ export function SectionFormFields({
           <div className={FORM_GRID_2_CLASS}>
             <LocalizedStringInput
               label="Event / Award Name"
+              required="the event or award"
               value={asLocalizedStr(draft.event)}
               activeLocale={activeLocale}
               onChange={(v) => onSetField('event', v)}
@@ -507,11 +528,7 @@ export function SectionFormFields({
             onChange={(v) => onSetField('link', v)}
           />
           <DateListEditor
-            dates={
-              Array.isArray(draft.dateIssued)
-                ? (draft.dateIssued as string[])
-                : []
-            }
+            dates={textsOf(draft.dateIssued)}
             onChange={(dates) => onSetField('dateIssued', dates)}
           />
           <WebsiteMetadataSection>
@@ -542,6 +559,7 @@ export function SectionFormFields({
         <>
           <LocalizedStringInput
             label="Interest Title"
+            required="the title"
             value={asLocalizedStr(draft.title)}
             activeLocale={activeLocale}
             onChange={(v) => onSetField('title', v)}

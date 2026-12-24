@@ -23,11 +23,13 @@ from src.api.profile_schemas import (
     EMBEDDED_SECTION_NAMES,
     ProfileSectionCounts,
     ProfileSectionName,
+    validate_draft_item,
     validate_section_item_payload,
 )
 from src.config import Config
 from src.db.entry_similarity import entry_label, find_similar_entries
 from src.db.professional_crud import ProfessionalRepository
+from src.utils.entry_checks import LANGUAGES, read_language, read_month
 from src.utils.intake_changes import (
     PROFILE_CHARS,
     ChangeRequest,
@@ -54,8 +56,8 @@ from src.utils.jd_image_extractor import (
     extract_text_with_tesseract,
 )
 from src.utils.link_sources import KnownLinks, with_known_link
-from src.utils.local_time import local_now
 from src.utils.networking_context import extract_text_from_uploaded_file
+from src.utils.skill_sorter import is_soft_skill_category
 from src.utils.structured_llm import ask_for_json, extract_json_object
 
 MAX_INTAKE_FILES = 5
@@ -63,10 +65,10 @@ NOTHING_DRAFTED_MESSAGE = (
     "Nothing to add or change was found in your request. If you expected a change, name the "
     "entry and what should be different."
 )
-LOCALES: tuple[str, str, str] = ("en", "fr", "pt-br")
-
-_YEAR_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-_YEAR_ONLY_RE = re.compile(r"^(\d{4})$")
+# What a model writes as the end of something that goes on.
+_ONGOING = {"present", "ongoing", "current", "now", "null", "none"}
+# How much of a date that is none is shown in its field.
+MAX_WRONG_DATE_CHARS = 40
 # Markdown inline code (`pdflatex`) is not part of the Career Database
 # notation (*bold*, **italic**), so the backticks are dropped from drafts.
 _INLINE_CODE_RE = re.compile(r"`+([^`]*)`+")
@@ -123,24 +125,12 @@ class IntakeCommitResult:
     updated: bool = False
 
 
-def _current_year_month() -> str:
-    return local_now().strftime("%Y-%m")
-
-
-def _coerce_year_month(raw: Any, *, allow_none: bool) -> str | None:
-    if raw is None:
-        return None if allow_none else _current_year_month()
-    text = str(raw).strip()
-    if not text or text.lower() in {"present", "ongoing", "current", "now", "null"}:
-        return None if allow_none else _current_year_month()
-    if _YEAR_MONTH_RE.match(text):
-        return text
-    if len(text) >= 7 and _YEAR_MONTH_RE.match(text[:7]):
-        return text[:7]
-    year_match = _YEAR_ONLY_RE.match(text)
-    if year_match:
-        return f"{year_match.group(1)}-01"
-    return None if allow_none else _current_year_month()
+def _drafted_month(raw: Any) -> str:
+    """
+    A date as the assistant wrote it, or "" when it gave none. Nothing is made up: the month
+    of a year alone is asked for in the form, like a date that is missing.
+    """
+    return read_month(str(raw or ""))[:MAX_WRONG_DATE_CHARS]
 
 
 def _clean_draft_text(value: Any) -> str:
@@ -148,58 +138,48 @@ def _clean_draft_text(value: Any) -> str:
     return _INLINE_CODE_RE.sub(r"\1", str(value)).strip()
 
 
-def _fill_localized_str(raw: Any, fallback: str = "") -> dict[str, str]:
-    result: dict[str, str] = {}
-    if isinstance(raw, Mapping):
-        for k, v in raw.items():
-            key = str(k).strip().lower()
-            if key and v is not None:
-                result[key] = _clean_draft_text(v)
-    elif isinstance(raw, str) and raw.strip():
-        result["en"] = _clean_draft_text(raw)
+def _language_texts(raw: Any) -> dict[str, Any]:
+    """The texts by language, also when the assistant gave only one text for all of them."""
+    texts: dict[str, Any] = {}
+    for key, value in (raw if isinstance(raw, Mapping) else {"en": raw}).items():
+        try:
+            code = read_language(key)
+        except ValueError:
+            continue
+        texts[code] = texts.get(code) or value
+    return texts
 
-    seed = next((v for v in result.values() if v), fallback)
-    for locale in LOCALES:
-        if not result.get(locale):
-            result[locale] = seed
-    return result
+
+def _fill_localized_str(raw: Any, fallback: str = "") -> dict[str, str]:
+    texts = {
+        locale: _clean_draft_text(value)
+        for locale, value in _language_texts(raw).items()
+        if isinstance(value, str | int | float)
+    }
+    seed = next((text for text in texts.values() if text), fallback)
+    return {locale: texts.get(locale) or seed for locale in LANGUAGES}
 
 
 def _fill_localized_list(raw: Any) -> dict[str, list[str]]:
-    result: dict[str, list[str]] = {}
-    if isinstance(raw, Mapping):
-        for k, v in raw.items():
-            key = str(k).strip().lower()
-            if not key:
-                continue
-            if isinstance(v, list):
-                result[key] = [
-                    _clean_draft_text(item) for item in v if str(item).strip()
-                ]
-            elif isinstance(v, str) and v.strip():
-                result[key] = [_clean_draft_text(v)]
-    elif isinstance(raw, list):
-        cleaned = [_clean_draft_text(item) for item in raw if str(item).strip()]
-        if cleaned:
-            result["en"] = cleaned
-
-    seed = next((vals for vals in result.values() if vals), [])
-    for locale in LOCALES:
-        if not result.get(locale):
-            result[locale] = list(seed)
-    return result
+    texts: dict[str, list[str]] = {}
+    for locale, value in _language_texts(raw).items():
+        lines = value if isinstance(value, list) else [value]
+        bullets = [_clean_draft_text(line) for line in lines if isinstance(line, str)]
+        texts[locale] = [bullet for bullet in bullets if bullet]
+    seed = next((bullets for bullets in texts.values() if bullets), [])
+    return {locale: texts.get(locale) or list(seed) for locale in LANGUAGES}
 
 
 def _normalize_timeline(raw: Any, *, include_coursework: bool = False) -> dict[str, Any]:
-    src = raw if isinstance(raw, Mapping) else {}
+    dates = raw if isinstance(raw, Mapping) else {}
+    end = dates.get("endDate", "")
+    is_ongoing = end is None or str(end).strip().lower() in _ONGOING
     timeline: dict[str, Any] = {
-        "startDate": _coerce_year_month(src.get("startDate"), allow_none=False),
-        "endDate": _coerce_year_month(src.get("endDate"), allow_none=True),
+        "startDate": _drafted_month(dates.get("startDate")),
+        "endDate": None if is_ongoing else _drafted_month(end),
     }
     if include_coursework:
-        cw = _coerce_year_month(src.get("courseworkEndDate"), allow_none=True)
-        if cw is not None:
-            timeline["courseworkEndDate"] = cw
+        timeline["courseworkEndDate"] = _drafted_month(dates.get("courseworkEndDate")) or None
     return timeline
 
 
@@ -209,7 +189,10 @@ def _normalize_section_payload(
     valid_skill_ids: set[str],
     matched_skill_ids: Sequence[str],
 ) -> dict[str, Any]:
-    """Repair common LLM omissions before running strict Pydantic schema validation."""
+    """
+    The drafted entry in the shape its form needs. What the assistant left out or got wrong
+    is not filled in: the form asks for it before the entry can be saved.
+    """
     item = dict(raw_item)
 
     if section in {"projects", "experiences", "volunteering"}:
@@ -219,14 +202,9 @@ def _normalize_section_payload(
             item.get("timeline"), include_coursework=True
         )
     elif section == "achievements":
-        raw_dates = item.get("dateIssued")
-        dates_list = raw_dates if isinstance(raw_dates, list) else [raw_dates]
-        coerced = [
-            dt
-            for dt in (_coerce_year_month(d, allow_none=True) for d in dates_list)
-            if dt is not None
-        ]
-        item["dateIssued"] = coerced or [_current_year_month()]
+        dates = item.get("dateIssued")
+        months = [_drafted_month(date) for date in (dates if isinstance(dates, list) else [dates])]
+        item["dateIssued"] = [month for month in months if month]
 
     localized_str_fields: dict[ProfileSectionName, tuple[str, ...]] = {
         "projects": ("name", "briefDescription"),
@@ -252,30 +230,22 @@ def _normalize_section_payload(
         "volunteering": ("detailedDescription",),
     }
 
-    title_fields = {"name", "title", "degree", "event", "roleTitle", "language"}
     for field in localized_str_fields.get(section, ()):
-        fallback = "Untitled" if field in title_fields else ""
-        item[field] = _fill_localized_str(item.get(field), fallback=fallback)
+        item[field] = _fill_localized_str(item.get(field))
 
     for field in localized_list_fields.get(section, ()):
         item[field] = _fill_localized_list(item.get(field))
 
     if section == "skills":
-        item["category"] = str(item.get("category") or "hard_skill").strip() or "hard_skill"
+        is_soft = is_soft_skill_category(item.get("category"))
+        item["category"] = "soft_skill" if is_soft else "hard_skill"
         raw_sub = str(item.get("subCategory") or "Tools & Environments").strip()
         item["subCategory"] = raw_sub or "Tools & Environments"
 
     if section in {"projects", "experiences"}:
-        combined_refs: list[str] = []
-        raw_refs = item.get("techStackRefs")
-        candidates: list[str] = []
-        if isinstance(raw_refs, list):
-            candidates.extend(str(ref).strip() for ref in raw_refs)
-        candidates.extend(str(ref).strip() for ref in matched_skill_ids)
-        for ref in candidates:
-            if ref in valid_skill_ids and ref not in combined_refs:
-                combined_refs.append(ref)
-        item["techStackRefs"] = combined_refs
+        refs = item.get("techStackRefs")
+        linked = [*(refs if isinstance(refs, list) else []), *matched_skill_ids]
+        item["techStackRefs"] = _matched_skill_ids(linked, valid_skill_ids)
 
     if not isinstance(item.get("metadata"), Mapping):
         item.pop("metadata", None)
@@ -290,7 +260,7 @@ def _normalize_section_payload(
             meta["outcome"] = ""
         item["metadata"] = meta
 
-    return validate_section_item_payload(section, item)
+    return validate_draft_item(section, item)
 
 
 def _normalize_suggested_skills(
@@ -318,21 +288,19 @@ def _normalize_suggested_skills(
         en_key = name_dict.get("en", "").strip().lower()
         if not en_key or en_key in existing_names or en_key in seen_new:
             continue
-        raw_prof = entry.get("proficiencyLevel")
-        prof_val: int | None = None
-        if isinstance(raw_prof, int) and 1 <= raw_prof <= 5:
-            prof_val = raw_prof
         raw_sub = str(entry.get("subCategory") or "Tools & Environments").strip()
+        is_soft = is_soft_skill_category(entry.get("category"))
         candidate_payload: dict[str, Any] = {
-            "category": str(entry.get("category") or "hard_skill").strip() or "hard_skill",
+            "category": "soft_skill" if is_soft else "hard_skill",
             "subCategory": raw_sub or "Tools & Environments",
             "name": name_dict,
             "metadata": {"displayOrder": 50},
+            "proficiencyLevel": entry.get("proficiencyLevel"),
         }
-        if prof_val is not None:
-            candidate_payload["proficiencyLevel"] = prof_val
         try:
-            validated = validate_section_item_payload("skills", candidate_payload)
+            # No form shows a suggested skill, so it has to be right as it is.
+            draft = validate_draft_item("skills", candidate_payload)
+            validated = validate_section_item_payload("skills", draft)
         except ValidationError:
             continue
         seen_new.add(en_key)

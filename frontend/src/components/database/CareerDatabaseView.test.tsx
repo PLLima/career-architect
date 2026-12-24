@@ -879,7 +879,7 @@ describe('CareerDatabaseView website project cap', () => {
     // The mock did not hide the first project, so two must go now.
     expect(dialog).toHaveTextContent('choose 2 projects to hide');
     await user.click(within(dialog).getByRole('checkbox', { name: /Corrosion Risk Model/ }));
-    await user.click(within(dialog).getByRole('checkbox', { name: /new-projects/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /^Test/ }));
     expect(within(dialog).getByRole('button', { name: 'Hide 2 & save' })).toBeEnabled();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('website-slot-dialog')).not.toBeInTheDocument();
@@ -965,7 +965,7 @@ describe('CareerDatabaseView duplicate entries', () => {
       'interests',
       'int-1',
       expect.objectContaining({
-        title: { en: 'Chess' },
+        title: expect.objectContaining({ en: 'Test' }),
         metadata: expect.objectContaining({ displayOrder: 1, showOnWebsite: true }),
       }),
     );

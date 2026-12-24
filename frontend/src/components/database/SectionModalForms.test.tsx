@@ -35,7 +35,7 @@ describe('SectionFormFields layout', () => {
       location: { fr: 'Paris' },
       metadata: { showOnWebsite: true },
     });
-    const company = screen.getByLabelText(/^Company \(FR\)/);
+    const company = screen.getByLabelText(/^Company \* \(FR\)/);
     const location = screen.getByLabelText(/^Location \(FR\)/);
     expect(screen.getByTestId('translation-ref-loc-str-company-fr')).toHaveTextContent(
       'Squarepoint',
@@ -54,6 +54,24 @@ describe('SectionFormFields layout', () => {
     const checkboxLabel = screen.getByLabelText(/Show on website/i).closest('label');
     expect(checkboxLabel).toHaveClass('h-8', 'sm:mt-6');
     expect(checkboxLabel?.closest('.grid')).toHaveClass('items-start');
+  });
+
+  it('shows what it can of a draft with values of the wrong kind', () => {
+    renderForm(
+      'projects',
+      {
+        name: { en: 5, fr: 'Moteur' },
+        briefDescription: 'text',
+        detailedDescription: { en: 'one', fr: [1, 'Deux'] },
+        techStackRefs: [3],
+        timeline: 'soon',
+        metadata: [],
+      },
+      'en',
+    );
+    expect(screen.getByLabelText(/^Project Name/)).toHaveValue('');
+    expect(screen.getByText('(EN • 0)')).toBeInTheDocument();
+    expect(screen.getByText('Linked Tech Stack Skills (0 selected)')).toBeInTheDocument();
   });
 
   it('lets an achievement say whether it shows a result', () => {

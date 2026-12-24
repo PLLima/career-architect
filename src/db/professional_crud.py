@@ -400,6 +400,12 @@ class ProfessionalRepository:
             stored_item = {"_id": stored_id, **validated_item}
             if new_skills:
                 raw_doc = {**raw_doc, "skills": [*(raw_doc.get("skills") or []), *new_skills]}
+            if "techStackRefs" in stored_item:
+                # A skill deleted since the form was opened is not linked again.
+                stored_ids = {str(skill.get("_id")) for skill in raw_doc.get("skills") or []}
+                stored_item["techStackRefs"] = [
+                    ref for ref in stored_item["techStackRefs"] if ref in stored_ids
+                ]
             changed: dict[str, list[Any]] = {"skills": raw_doc["skills"]} if new_skills else {}
             changed[section] = self._with_item(
                 raw_doc, section, stored_item, position=position, hide_on_website=hide_ids

@@ -5,7 +5,10 @@ Manager CRUD API, mirroring `def-database-structure.md` verbatim.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, Self
+import copy
+import re
+from collections.abc import Callable
+from typing import Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -13,11 +16,13 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    ValidationError,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
 
-from src.api.entered_values import checked, entered_value
+from src.api.entered_values import DRAFT, checked, entered_value
 from src.db.website_slots import (
     DEFAULT_WEBSITE_MAX_PROJECTS,
     WEBSITE_MAX_PROJECTS_LIMIT,
@@ -40,10 +45,15 @@ from src.utils.entry_checks import (
     ISSUED_HINT,
     MAX_POSITION,
     START_HINT,
+    check_bullets,
+    check_languages,
+    check_line,
     check_month,
     check_period,
+    check_text,
     check_whole_number,
 )
+from src.utils.skill_sorter import is_soft_skill_category
 
 ProfileSectionName = Literal[
     "focusAreas",
@@ -90,57 +100,44 @@ def _month(hint: str, *, required: bool = False) -> AfterValidator:
     return checked(check)
 
 
-def _whole_number(name: str, minimum: int, maximum: int) -> BeforeValidator:
-    def validate(value: object) -> int:
-        with entered_value():
+def _field_name(info: ValidationInfo[Any]) -> str:
+    """The field as people know it: "Brief Description" for `briefDescription`."""
+    return re.sub(r"(?<!^)(?=[A-Z])", " ", info.field_name or "text").title()
+
+
+def _named[T](check: Callable[[object], T], *, is_kept: bool = True) -> BeforeValidator:
+    """
+    A check whose error starts with the name of the field. A draft keeps the value that
+    fails it, unless no field shows it (`is_kept`).
+    """
+
+    def validate(value: object, info: ValidationInfo[Any]) -> object:
+        with entered_value(info if is_kept else None):
             try:
-                return check_whole_number(value, minimum, maximum)
+                return check(value)
             except ValueError as exc:
-                raise ValueError(f"{name}: {exc}") from exc
+                raise ValueError(f"{_field_name(info)}: {exc}") from exc
+        return value
 
     return BeforeValidator(validate)
 
 
-_DisplayOrder = Annotated[int, _whole_number("Display Order", 0, MAX_POSITION)]
-_PriorityScore = Annotated[int, _whole_number("Priority Score", 0, MAX_POSITION)]
-_ProficiencyLevel = Annotated[int, _whole_number("Proficiency Level", 1, 5)]
-_WebsiteProjects = Annotated[
-    int, _whole_number("Projects Shown on Website", 1, WEBSITE_MAX_PROJECTS_LIMIT)
-]
+def _whole_number(minimum: int, maximum: int) -> BeforeValidator:
+    return _named(lambda value: check_whole_number(value, minimum, maximum), is_kept=False)
+
+
+_DisplayOrder = Annotated[int, _whole_number(0, MAX_POSITION)]
+_PriorityScore = Annotated[int, _whole_number(0, MAX_POSITION)]
+_ProficiencyLevel = Annotated[int, _whole_number(1, 5)]
+_WebsiteProjects = Annotated[int, _whole_number(1, WEBSITE_MAX_PROJECTS_LIMIT)]
 _Link = Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_link)]
 
-
-def _clean_localized_str(raw: Any) -> dict[str, str]:
-    if not isinstance(raw, dict):
-        raise ValueError(  # noqa: TRY004
-            "Expected a localized object mapping language codes to strings."
-        )
-    cleaned: dict[str, str] = {}
-    for key, val in raw.items():
-        lang = str(key).strip().lower()
-        if not lang:
-            continue
-        cleaned[lang] = "" if val is None else str(val).strip()
-    return cleaned
-
-
-def _clean_localized_arr(raw: Any) -> dict[str, list[str]]:
-    if not isinstance(raw, dict):
-        raise ValueError(  # noqa: TRY004
-            "Expected a localized object mapping language codes to string lists."
-        )
-    cleaned: dict[str, list[str]] = {}
-    for key, val in raw.items():
-        lang = str(key).strip().lower()
-        if not lang:
-            continue
-        if isinstance(val, list):
-            cleaned[lang] = [str(item).strip() for item in val if str(item).strip()]
-        elif isinstance(val, str) and val.strip():
-            cleaned[lang] = [val.strip()]
-        else:
-            cleaned[lang] = []
-    return cleaned
+# A name or a title, a description, and a list of bullets, each in every language.
+_Line = Annotated[dict[str, str], _named(lambda raw: check_languages(raw or {}, check_line))]
+_Text = Annotated[dict[str, str], _named(lambda raw: check_languages(raw or {}, check_text))]
+_Bullets = Annotated[
+    dict[str, list[str]], _named(lambda raw: check_languages(raw or {}, check_bullets))
+]
 
 
 def _clean_str_list(raw: Any) -> list[str]:
@@ -158,6 +155,19 @@ def _clean_str_list(raw: Any) -> list[str]:
     return seen
 
 
+_SkillIds = Annotated[list[str], BeforeValidator(_clean_str_list)]
+
+
+def _required_line(what: str, max_chars: int) -> Callable[[object], str]:
+    def check(raw: object) -> str:
+        line = check_line(raw, max_chars)
+        if not line:
+            raise ValueError(f"Enter {what}.")
+        return line
+
+    return check
+
+
 def _required_email(raw: str) -> str:
     email = check_email(raw)
     if not email:
@@ -165,12 +175,7 @@ def _required_email(raw: str) -> str:
     return email
 
 
-def _country_names(names: dict[str, str]) -> dict[str, str]:
-    with entered_value():
-        return check_country_names(names)
-
-
-_CountryNames = Annotated[dict[str, str], AfterValidator(_country_names)]
+_CountryNames = Annotated[_Line, checked(check_country_names)]
 
 
 class ContactInput(BaseModel):
@@ -196,7 +201,7 @@ class ProfessionalMetadataInput(BaseModel):
     profilePicturePath: Annotated[
         str, Field(max_length=MAX_LINK_CHARS), checked(check_picture_link)
     ] = ""
-    defaultLanguage: str = Field(default="en", min_length=2, max_length=16)
+    defaultLanguage: Literal["en", "fr", "pt-br"] = "en"
     resumeMaxPages: int | None = Field(default=None, ge=1, le=2)
     # Most projects the portfolio website shows (see `src/db/website_slots.py`).
     websiteMaxProjects: _WebsiteProjects = DEFAULT_WEBSITE_MAX_PROJECTS
@@ -205,36 +210,18 @@ class ProfessionalMetadataInput(BaseModel):
 class I18nStringsInput(BaseModel):
     """Localized hero tagline and about narrative matching `professionals.i18n_strings`."""
 
-    tagline: dict[str, str] = Field(default_factory=dict)
-    about: dict[str, str] = Field(default_factory=dict)
-
-    @field_validator("tagline", "about", mode="before")
-    @classmethod
-    def _norm_i18n(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
+    tagline: _Line = Field(default_factory=dict)
+    about: _Text = Field(default_factory=dict)
 
 
 class ProfessionalCoreUpdateRequest(BaseModel):
     """Payload for updating top-level profile identity, contacts, location, and bio."""
 
-    name: str = Field(..., min_length=1, max_length=200)
+    name: Annotated[str, checked(_required_line("your name", 200))]
     contact: ContactInput
-    location: dict[str, str] = Field(default_factory=dict)
+    location: _Line = Field(default_factory=dict)
     metadata: ProfessionalMetadataInput = Field(default_factory=ProfessionalMetadataInput)
     i18n_strings: I18nStringsInput = Field(default_factory=I18nStringsInput)
-
-    @field_validator("name")
-    @classmethod
-    def _strip_name(cls, val: str) -> str:
-        cleaned = val.strip()
-        if not cleaned:
-            raise ValueError("Professional name cannot be blank.")
-        return cleaned
-
-    @field_validator("location", mode="before")
-    @classmethod
-    def _norm_location(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
 
 
 class DisplayOrderActiveMetadata(BaseModel):
@@ -268,7 +255,15 @@ class EducationMetadata(BaseModel):
 
     ongoing: bool = False
     showOnWebsite: bool = True
-    type: str = ""
+    type: Literal[
+        "",
+        "degree",
+        "language_course",
+        "technical_course",
+        "high_school",
+        "middle_school",
+        "certification",
+    ] = ""
 
 
 class InterestMetadata(BaseModel):
@@ -281,34 +276,27 @@ class InterestMetadata(BaseModel):
 class AchievementMetadata(BaseModel):
     """Metadata for `achievements` items."""
 
-    displayTitle: dict[str, str] = Field(default_factory=dict)
-    linkText: dict[str, str] = Field(default_factory=dict)
+    displayTitle: _Line = Field(default_factory=dict)
+    linkText: _Line = Field(default_factory=dict)
     showOnWebsite: bool = True
     # Whether it shows a result or only that the person took part; "" lets the app tell.
     outcome: Literal["", "result", "participation"] = ""
 
-    @field_validator("displayTitle", "linkText", mode="before")
-    @classmethod
-    def _norm_meta_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
-
 
 class TimelineInput(BaseModel):
-    """Standard YearMonth timeline (`endDate=None` represents Present/Ongoing)."""
+    """
+    Standard YearMonth timeline. `endDate=None` represents Present/Ongoing; an empty one is
+    still to be entered, which only a draft can hold.
+    """
 
     startDate: Annotated[str, _month(START_HINT, required=True)] = Field(
         default="", validate_default=True
     )
-    endDate: Annotated[str, _month(END_HINT)] | None = None
-
-    @field_validator("endDate")
-    @classmethod
-    def _blank_is_present(cls, val: str | None) -> str | None:
-        return val or None
+    endDate: Annotated[str, _month(END_HINT, required=True)] | None = None
 
     @model_validator(mode="after")
-    def _ends_after_it_starts(self) -> Self:
-        with entered_value():
+    def _ends_after_it_starts(self, info: ValidationInfo[Any]) -> Self:
+        with entered_value(info):
             check_period(self.startDate, self.endDate)
         return self
 
@@ -324,193 +312,148 @@ class EducationTimelineInput(TimelineInput):
         return val or None
 
     @model_validator(mode="after")
-    def _coursework_ends_after_it_starts(self) -> Self:
-        with entered_value():
+    def _coursework_ends_after_it_starts(self, info: ValidationInfo[Any]) -> Self:
+        with entered_value(info):
             check_period(self.startDate, self.courseworkEndDate)
         return self
 
 
-class FocusAreaItemInput(BaseModel):
+class EntryInput(BaseModel):
+    """An entry of the Career Database, which is known by the texts it needs."""
+
+    # Each text an entry needs in at least one language, and how the error calls it.
+    REQUIRED_TEXTS: ClassVar[dict[str, str]]
+
+    @model_validator(mode="after")
+    def _says_what_it_is(self, info: ValidationInfo[Any]) -> Self:
+        with entered_value(info):
+            for field, what in self.REQUIRED_TEXTS.items():
+                if not any(getattr(self, field).values()):
+                    raise ValueError(f"Enter {what}.")
+        return self
+
+
+class FocusAreaItemInput(EntryInput):
     """Schema for `professionals.focusAreas[]`."""
 
-    icon: str = Field(default="Code", min_length=1, max_length=64)
-    title: dict[str, str] = Field(default_factory=dict)
-    description: dict[str, str] = Field(default_factory=dict)
+    REQUIRED_TEXTS = {"title": "the title"}
+
+    icon: str = Field(default="Code", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,63}$")
+    title: _Line = Field(default_factory=dict)
+    description: _Text = Field(default_factory=dict)
     metadata: DisplayOrderActiveMetadata = Field(
         default_factory=DisplayOrderActiveMetadata
     )
 
-    @field_validator("title", "description", mode="before")
-    @classmethod
-    def _norm_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
+
+def _skill_category(raw: object) -> object:
+    """One of the two categories, also written as "Hard Skill" or "soft skills"."""
+    if is_soft_skill_category(raw):
+        return "soft_skill"
+    return "hard_skill" if isinstance(raw, str) and "hard" in raw.lower() else raw
 
 
-class SkillItemInput(BaseModel):
+class SkillItemInput(EntryInput):
     """Schema for `professionals.skills[]`."""
 
-    category: str = Field(..., min_length=1, max_length=120)
-    subCategory: str = Field(..., min_length=1, max_length=120)
-    name: dict[str, str] = Field(default_factory=dict)
+    REQUIRED_TEXTS = {"name": "the name of the skill"}
+
+    category: Annotated[
+        Literal["hard_skill", "soft_skill"], BeforeValidator(_skill_category)
+    ]
+    subCategory: Annotated[str, checked(_required_line("the sub-category", 120))]
+    name: _Line = Field(default_factory=dict)
     proficiencyLevel: _ProficiencyLevel | None = None
     metadata: DisplayOrderMetadata = Field(default_factory=DisplayOrderMetadata)
 
-    @field_validator("category", "subCategory")
-    @classmethod
-    def _strip_cats(cls, val: str) -> str:
-        cleaned = val.strip()
-        if not cleaned:
-            raise ValueError("Category fields cannot be blank.")
-        return cleaned
 
-    @field_validator("name", mode="before")
-    @classmethod
-    def _norm_name(cls, val: Any) -> dict[str, str]:
-        cleaned = _clean_localized_str(val or {})
-        if not any(cleaned.values()):
-            raise ValueError("Skill name must provide at least one localized label.")
-        return cleaned
-
-
-class LanguageItemInput(BaseModel):
+class LanguageItemInput(EntryInput):
     """Schema for `professionals.languages[]`."""
 
-    language: dict[str, str] = Field(default_factory=dict)
-    level: dict[str, str] = Field(default_factory=dict)
-    frameworkOrStandard: str = Field(default="", max_length=64)
+    REQUIRED_TEXTS = {"language": "the language", "level": "the level"}
+
+    language: _Line = Field(default_factory=dict)
+    level: _Line = Field(default_factory=dict)
+    frameworkOrStandard: Annotated[str, _named(lambda raw: check_line(raw, 64))] = ""
     metadata: DisplayOrderMetadata = Field(default_factory=DisplayOrderMetadata)
 
-    @field_validator("language", "level", mode="before")
-    @classmethod
-    def _norm_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
 
-
-class ExperienceItemInput(BaseModel):
+class ExperienceItemInput(EntryInput):
     """Schema for `professionals.experiences[]`."""
+
+    REQUIRED_TEXTS = {"title": "the role title", "company": "the company"}
 
     companyUrl: _Link = ""
     timeline: TimelineInput
     metadata: ShowOnWebsiteMetadata = Field(default_factory=ShowOnWebsiteMetadata)
-    title: dict[str, str] = Field(default_factory=dict)
-    company: dict[str, str] = Field(default_factory=dict)
-    location: dict[str, str] = Field(default_factory=dict)
-    briefDescription: dict[str, str] = Field(default_factory=dict)
-    detailedDescription: dict[str, list[str]] = Field(default_factory=dict)
-    techStackRefs: list[str] = Field(default_factory=list)
-
-    @field_validator("title", "company", "location", "briefDescription", mode="before")
-    @classmethod
-    def _norm_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
-
-    @field_validator("detailedDescription", mode="before")
-    @classmethod
-    def _norm_arrays(cls, val: Any) -> dict[str, list[str]]:
-        return _clean_localized_arr(val or {})
-
-    @field_validator("techStackRefs", mode="before")
-    @classmethod
-    def _norm_refs(cls, val: Any) -> list[str]:
-        return _clean_str_list(val)
+    title: _Line = Field(default_factory=dict)
+    company: _Line = Field(default_factory=dict)
+    location: _Line = Field(default_factory=dict)
+    briefDescription: _Text = Field(default_factory=dict)
+    detailedDescription: _Bullets = Field(default_factory=dict)
+    techStackRefs: _SkillIds = Field(default_factory=list)
 
 
-class EducationItemInput(BaseModel):
+class EducationItemInput(EntryInput):
     """Schema for `professionals.education[]`."""
+
+    REQUIRED_TEXTS = {"institution": "the institution", "degree": "the degree or program"}
 
     institutionUrl: _Link = ""
     timeline: EducationTimelineInput
     metadata: EducationMetadata = Field(default_factory=EducationMetadata)
-    degree: dict[str, str] = Field(default_factory=dict)
-    institution: dict[str, str] = Field(default_factory=dict)
+    degree: _Line = Field(default_factory=dict)
+    institution: _Line = Field(default_factory=dict)
     country: _CountryNames = Field(default_factory=dict)
-    briefDescription: dict[str, str] = Field(default_factory=dict)
-    highlights: dict[str, list[str]] = Field(default_factory=dict)
-    detailedDescription: dict[str, list[str]] = Field(default_factory=dict)
-    resumeDescription: dict[str, str] = Field(default_factory=dict)
-
-    @field_validator(
-        "degree",
-        "institution",
-        "country",
-        "briefDescription",
-        "resumeDescription",
-        mode="before",
-    )
-    @classmethod
-    def _norm_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
-
-    @field_validator("highlights", "detailedDescription", mode="before")
-    @classmethod
-    def _norm_arrays(cls, val: Any) -> dict[str, list[str]]:
-        return _clean_localized_arr(val or {})
+    briefDescription: _Text = Field(default_factory=dict)
+    highlights: _Bullets = Field(default_factory=dict)
+    detailedDescription: _Bullets = Field(default_factory=dict)
+    resumeDescription: _Text = Field(default_factory=dict)
 
 
-class ProjectItemInput(BaseModel):
+class ProjectItemInput(EntryInput):
     """Schema for `professionals.projects[]`."""
+
+    REQUIRED_TEXTS = {"name": "the name of the project"}
 
     url: _Link = ""
     timeline: TimelineInput
     metadata: ProjectMetadata = Field(default_factory=ProjectMetadata)
-    name: dict[str, str] = Field(default_factory=dict)
-    briefDescription: dict[str, str] = Field(default_factory=dict)
-    detailedDescription: dict[str, list[str]] = Field(default_factory=dict)
-    techStackRefs: list[str] = Field(default_factory=list)
-
-    @field_validator("name", "briefDescription", mode="before")
-    @classmethod
-    def _norm_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
-
-    @field_validator("detailedDescription", mode="before")
-    @classmethod
-    def _norm_arrays(cls, val: Any) -> dict[str, list[str]]:
-        return _clean_localized_arr(val or {})
-
-    @field_validator("techStackRefs", mode="before")
-    @classmethod
-    def _norm_refs(cls, val: Any) -> list[str]:
-        return _clean_str_list(val)
+    name: _Line = Field(default_factory=dict)
+    briefDescription: _Text = Field(default_factory=dict)
+    detailedDescription: _Bullets = Field(default_factory=dict)
+    techStackRefs: _SkillIds = Field(default_factory=list)
 
 
-class VolunteeringItemInput(BaseModel):
+class VolunteeringItemInput(EntryInput):
     """Schema for `professionals.volunteering[]`."""
+
+    REQUIRED_TEXTS = {"roleTitle": "the role title", "organization": "the organization"}
 
     organizationUrl: _Link = ""
     timeline: TimelineInput
     metadata: ShowOnWebsiteMetadata = Field(default_factory=ShowOnWebsiteMetadata)
-    roleTitle: dict[str, str] = Field(default_factory=dict)
-    organization: dict[str, str] = Field(default_factory=dict)
-    location: dict[str, str] = Field(default_factory=dict)
-    briefDescription: dict[str, str] = Field(default_factory=dict)
-    detailedDescription: dict[str, list[str]] = Field(default_factory=dict)
-
-    @field_validator(
-        "roleTitle", "organization", "location", "briefDescription", mode="before"
-    )
-    @classmethod
-    def _norm_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
-
-    @field_validator("detailedDescription", mode="before")
-    @classmethod
-    def _norm_arrays(cls, val: Any) -> dict[str, list[str]]:
-        return _clean_localized_arr(val or {})
+    roleTitle: _Line = Field(default_factory=dict)
+    organization: _Line = Field(default_factory=dict)
+    location: _Line = Field(default_factory=dict)
+    briefDescription: _Text = Field(default_factory=dict)
+    detailedDescription: _Bullets = Field(default_factory=dict)
 
 
-class AchievementItemInput(BaseModel):
+class AchievementItemInput(EntryInput):
     """Schema for `professionals.achievements[]`."""
+
+    REQUIRED_TEXTS = {"event": "the event or award"}
 
     link: _Link = ""
     dateIssued: list[Annotated[str, _month(ISSUED_HINT, required=True)]] = Field(
         default_factory=list, validate_default=True
     )
     metadata: AchievementMetadata = Field(default_factory=AchievementMetadata)
-    event: dict[str, str] = Field(default_factory=dict)
-    eventType: dict[str, str] = Field(default_factory=dict)
-    awardOrRole: dict[str, str] = Field(default_factory=dict)
-    issuer: dict[str, str] = Field(default_factory=dict)
+    event: _Line = Field(default_factory=dict)
+    eventType: _Line = Field(default_factory=dict)
+    awardOrRole: _Line = Field(default_factory=dict)
+    issuer: _Line = Field(default_factory=dict)
 
     @field_validator("dateIssued", mode="before")
     @classmethod
@@ -519,32 +462,24 @@ class AchievementItemInput(BaseModel):
 
     @field_validator("dateIssued")
     @classmethod
-    def _each_date_once(cls, val: list[str]) -> list[str]:
-        with entered_value():
+    def _each_date_once(cls, val: list[str], info: ValidationInfo[Any]) -> list[str]:
+        with entered_value(info):
             if not val:
                 raise ValueError(ISSUED_HINT)
         return list(dict.fromkeys(val))
 
-    @field_validator("event", "eventType", "awardOrRole", "issuer", mode="before")
-    @classmethod
-    def _norm_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
 
-
-class InterestItemInput(BaseModel):
+class InterestItemInput(EntryInput):
     """Schema for `professionals.interests[]`."""
 
-    title: dict[str, str] = Field(default_factory=dict)
-    description: dict[str, str] = Field(default_factory=dict)
+    REQUIRED_TEXTS = {"title": "the title"}
+
+    title: _Line = Field(default_factory=dict)
+    description: _Text = Field(default_factory=dict)
     metadata: InterestMetadata = Field(default_factory=InterestMetadata)
 
-    @field_validator("title", "description", mode="before")
-    @classmethod
-    def _norm_strings(cls, val: Any) -> dict[str, str]:
-        return _clean_localized_str(val or {})
 
-
-SECTION_MODEL_MAP: dict[ProfileSectionName, type[BaseModel]] = {
+SECTION_MODEL_MAP: dict[ProfileSectionName, type[EntryInput]] = {
     "focusAreas": FocusAreaItemInput,
     "skills": SkillItemInput,
     "languages": LanguageItemInput,
@@ -557,18 +492,53 @@ SECTION_MODEL_MAP: dict[ProfileSectionName, type[BaseModel]] = {
 }
 
 
-def validate_section_item_payload(
-    section: ProfileSectionName, payload: dict[str, Any]
-) -> dict[str, Any]:
-    """Validate and normalize an embedded section item against `def-database-structure.md`."""
-    model_cls = SECTION_MODEL_MAP[section]
-    validated = model_cls.model_validate(payload)
+def _stored_item(section: ProfileSectionName, validated: EntryInput) -> dict[str, Any]:
     dumped = validated.model_dump()
     if section == "education" and dumped["timeline"].get("courseworkEndDate") is None:
         dumped["timeline"].pop("courseworkEndDate", None)
     if section == "skills" and dumped.get("proficiencyLevel") is None:
         dumped.pop("proficiencyLevel", None)
     return dumped
+
+
+def validate_section_item_payload(
+    section: ProfileSectionName, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate and normalize an embedded section item against `def-database-structure.md`."""
+    return _stored_item(section, SECTION_MODEL_MAP[section].model_validate(payload))
+
+
+def _drop_value(item: dict[str, Any], path: tuple[int | str, ...]) -> bool:
+    """Removes the value at `path`, or the closest one around it that has a name."""
+    holder, name = None, ""
+    inner: Any = item
+    for part in path:
+        if not isinstance(inner, dict) or part not in inner:
+            break
+        holder, name = inner, str(part)
+        inner = inner[part]
+    if holder is None:
+        return False
+    del holder[name]
+    return True
+
+
+def validate_draft_item(section: ProfileSectionName, payload: dict[str, Any]) -> dict[str, Any]:
+    """
+    A draft as its form shows it. A value that somebody still has to enter or correct stays
+    (see `entered_values`), and one that no field could show, such as a level of 4.5, is left
+    out. Saving the draft checks everything.
+    """
+    item = copy.deepcopy(payload)
+    while True:
+        try:
+            draft = SECTION_MODEL_MAP[section].model_validate(item, context=DRAFT)
+        except ValidationError as exc:
+            dropped = [_drop_value(item, error["loc"]) for error in exc.errors()]
+            if not any(dropped):
+                raise
+        else:
+            return _stored_item(section, draft)
 
 
 class ProfileSectionCounts(BaseModel):

@@ -120,7 +120,7 @@ _SECTION_SCHEMAS_HINT: dict[str, str] = {
     ),
     "skills": (
         '{"category": "hard_skill", "subCategory": "Tools & Environments", '
-        '"name": {"en": "", "fr": "", "pt-br": ""}, "proficiencyLevel": 4, '
+        '"name": {"en": "", "fr": "", "pt-br": ""}, "proficiencyLevel": null, '
         '"metadata": {"displayOrder": 50}}'
     ),
 }
@@ -290,10 +290,13 @@ def build_intake_prompt(
         "3. Use raw database emphasis notation ONLY: *term* for bold key technologies/metrics, "
         "**term** for italic emphasis. Never nest bold and italic. Plain text otherwise: "
         "no Markdown headings, lists, links, or backticks.\n"
-        "4. Dates MUST use YYYY-MM (or null for ongoing endDate).\n"
+        "4. Dates MUST use YYYY-MM. Copy them from the input and NEVER guess one: write a year "
+        "whose month is not given as YYYY, a missing date as \"\", and null as `endDate` only "
+        "for something that still goes on.\n"
         "5. For experiences/projects, reuse existing skill _ids from the catalog below inside "
         "`matched_skill_ids` and `item.techStackRefs`. Put genuinely new skills NOT in the "
-        "catalog inside `suggested_new_skills`.\n"
+        "catalog inside `suggested_new_skills`, with a `proficiencyLevel` from 1 to 5 only when "
+        "the input says how well the candidate knows the skill.\n"
         f"{_star_rules(target_sections or INTAKE_TARGETS)}"
         "8. To change or remove an entry that is already stored, ONLY when the input asks "
         "for it or rules 10-11 apply (e.g. 'update my Acme internship\'s end date', 'delete my chess interest'), "
@@ -319,7 +322,7 @@ def build_intake_prompt(
         '      "matched_skill_ids": ["<existing_skill_id>"],\n'
         '      "suggested_new_skills": [\n'
         '        {"category": "hard_skill", "subCategory": "Tools & Environments", '
-        '"name": {"en": "", "fr": "", "pt-br": ""}, "proficiencyLevel": 4}\n'
+        '"name": {"en": "", "fr": "", "pt-br": ""}, "proficiencyLevel": null}\n'
         "      ],\n"
         '      "rationale": "1-2 sentences explaining the section and extracted facts.",\n'
         '      "star_gaps": ["Question about a missing STAR detail, usually a result"]\n'

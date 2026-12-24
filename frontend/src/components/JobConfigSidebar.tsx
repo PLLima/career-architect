@@ -67,6 +67,9 @@ interface JobConfigSidebarProps {
   onRunFullPipeline: () => void;
 }
 
+/** Most characters of a title, a company and an event. */
+const MAX_JOB_TEXT_CHARS = 200;
+
 const BASELINE_STRATEGIES: {
   value: BaselineStrategyType;
   label: string;
@@ -535,6 +538,7 @@ export function JobConfigSidebar({
                     type="text"
                     disabled={isBusy}
                     value={form.eventName}
+                    maxLength={MAX_JOB_TEXT_CHARS}
                     onChange={(e) => onChange({ eventName: e.target.value })}
                     placeholder="e.g. Forum CentraleSupélec 2026"
                     className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
@@ -560,6 +564,7 @@ export function JobConfigSidebar({
                     required
                     disabled={isBusy}
                     value={form.role}
+                    maxLength={MAX_JOB_TEXT_CHARS}
                     onChange={(e) => onChange({ role: e.target.value })}
                     placeholder="e.g. Embedded Linux Engineer"
                     className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
@@ -581,6 +586,7 @@ export function JobConfigSidebar({
                   required
                   disabled={isBusy}
                   value={form.company}
+                  maxLength={MAX_JOB_TEXT_CHARS}
                   onChange={(e) => onChange({ company: e.target.value })}
                   placeholder="e.g. Stripe or Thales"
                   className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
@@ -617,6 +623,7 @@ export function JobConfigSidebar({
                     type="text"
                     disabled={isBusy}
                     value={form.role}
+                    maxLength={MAX_JOB_TEXT_CHARS}
                     onChange={(e) => onChange({ role: e.target.value })}
                     placeholder="Leave blank to infer open roles from web & links"
                     className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"

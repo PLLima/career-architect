@@ -1597,6 +1597,36 @@ describe('MultimodalIntakeView', () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
+  it('shows what a draft leaves open right away, and saves nothing until it is filled in', async () => {
+    const commitSpy = vi.fn();
+    renderIntake({
+      draftCareerIntake: vi.fn().mockResolvedValue(
+        draftResponse({
+          item: {
+            ...SAMPLE_ENTRY.item,
+            name: { en: '', fr: '', 'pt-br': '' },
+            timeline: { startDate: '2025', endDate: '' },
+          },
+        }),
+      ),
+      commitCareerIntake: commitSpy,
+    });
+    await draftWithNotes();
+    const focused = document.activeElement;
+    const name = screen.getByRole('textbox', { name: /^Project Name/ });
+    const start = screen.getByRole('textbox', { name: /^Start Date/ });
+    expect(name).toHaveAccessibleDescription('Enter the name of the project.');
+    expect(start).toHaveValue('2025');
+    expect(start).toHaveAccessibleDescription(/^Enter the month it started/);
+    expect(screen.getByRole('textbox', { name: /^End Date/ })).toHaveAccessibleDescription(
+      /or select Present/,
+    );
+    expect(document.activeElement).toBe(focused);
+    fireEvent.click(screen.getByRole('button', { name: /^Commit to Career/ }));
+    expect(name).toHaveFocus();
+    expect(commitSpy).not.toHaveBeenCalled();
+  });
+
   describe('links the assistant wrote', () => {
     const MADE_UP = 'https://github.com/PLLima/order-book-pro';
     const commit = () => screen.getByRole('button', { name: /^(Commit to|Update in) Career/ });

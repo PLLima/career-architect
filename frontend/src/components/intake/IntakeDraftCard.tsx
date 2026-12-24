@@ -5,7 +5,15 @@ import {
   Loader2,
   Trash2,
 } from 'lucide-react';
-import { type Ref, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import {
+  type Ref,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { StudioApiClient } from '../../api/client';
 import {
   type IntakeCommitResponse,
@@ -133,6 +141,11 @@ export function IntakeDraftCard({
     }
     return map;
   }, [profile, activeLocale]);
+
+  // What the assistant left open or got wrong is asked for right away.
+  useEffect(() => {
+    revealFieldErrors(fieldsRef.current, { focus: false });
+  }, []);
 
   const updateDraftItem = (nextItem: Record<string, unknown>) => {
     setDraftItem(nextItem);

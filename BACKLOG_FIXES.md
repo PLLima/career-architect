@@ -453,7 +453,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Missing Cases** | More information to send, an offer under discussion, a canceled position, and several ways to find a job or to apply had no word of their own. | `345204e` | `test_applications.py`, `applicationStatus.test.ts` |
 | **Resumes Told Apart by Language** | The list of documents of an application showed the Master CV three times without its language. | `345204e` | `ApplicationsView.test.tsx` |
 | **A Choice Undone by Leaving a Field** | Where a click does not move the focus (WebKit), choosing from a list wrote the day field that was left with the values from before. | `345204e` | `ApplicationsView.test.tsx` |
-| **An Empty Section Says So** | A career section without entries said that nothing matched, although nothing was searched. | `THIS_COMMIT` | `CareerDatabaseView.test.tsx` |
+| **An Empty Section Says So** | A career section without entries said that nothing matched, although nothing was searched. | `522d529` | `CareerDatabaseView.test.tsx` |
 
 ---
 

@@ -76,6 +76,20 @@ class TestManualTestsGuide(unittest.TestCase):
         for area, found in numbers.items():
             self.assertEqual(found, list(range(1, len(found) + 1)), area)
 
+    def test_the_marked_tests_are_those_a_program_does(self) -> None:
+        """Whoever skips a test with a robot relies on `npm run check:app` doing it."""
+        scripts = (ROOT / "frontend" / "scripts" / "app").glob("*.mjs")
+        done = [
+            number
+            for script in scripts
+            for number in re.findall(
+                r"^  '([A-Z]{3}-\d+)': async", script.read_text(encoding="utf-8"), re.MULTILINE
+            )
+        ]
+        marked = re.findall(r"^\| ☐ \| ([A-Z]{3}-\d+) 🤖", GUIDE, re.MULTILINE)
+        self.assertGreater(len(marked), 50)
+        self.assertEqual(sorted(marked), sorted(done))
+
     def test_the_tests_it_refers_to_exist(self) -> None:
         """The quick check and the hints point at tests of the full check."""
         known = {test for test, _ in _tests()}

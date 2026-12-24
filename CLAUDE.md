@@ -14,6 +14,7 @@ The owner expects these steps every time, without having to ask:
 ## The manual tests always match the app
 `MANUAL_TESTS.md` is how the owner checks the installed app, here and on other systems. It is updated without being asked, in the same commit as **every** change a person can notice:
 - **Added or changed**: a test says what to do and what should happen, also when something is refused. Change the test that covers it already, or add one at the end of its area, so that known numbers keep their meaning.
+- **Done by a program where it can be**: a new or changed test that needs no real model, account or system window also gets its step in `frontend/scripts/app/`, under the same number, and the mark 🤖. `npm --prefix frontend run check:app` does them all.
 - **Removed or renamed**: its test, the labels and the table "What to test after a change" follow. `tests/test_manual_tests_guide.py` finds labels that are gone, never a test that is missing: look for that yourself.
 - **Handing over**: the final message and the follow-up in `BACKLOG_FIXES.md` name the tests to do for this batch. Results the owner reports are noted there with their date.
 - **Nothing to notice** (a refactor, a test): the guide stays as it is.
@@ -74,6 +75,7 @@ The app follows [Semantic Versioning](https://semver.org). More than 120 commits
 .venv/bin/python -m ruff check src tests scripts && .venv/bin/python -m flake8 src tests scripts && .venv/bin/python -m pylint src tests scripts && .venv/bin/python -m mypy src tests scripts && .venv/bin/python -m pyright src tests scripts
 npm --prefix frontend run check
 npm --prefix frontend run check:layout   # after any interface change
+npm --prefix frontend run check:app      # after any change a person can notice (about 2 min)
 cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 Run the stacks a change touches for each commit, and all of them before the final one.

@@ -1,0 +1,430 @@
+/** "18. Applications (TRK)" of MANUAL_TESTS.md, by number. */
+import { FRENCH_POSTING, POSTING, dayFromToday } from './driver.mjs';
+
+const ROLE = 'Software Engineering Intern';
+const COMPANY = 'TEST Example Robotics';
+const FRENCH_NOTE = 'Rappeler Grace au sujet de la date du stage.';
+const ENGLISH_NOTE = 'Call Grace about the date of the internship.';
+
+const seesStatus = (app, status, title) =>
+  app.sees(app.application(title).getByText(status, { exact: true }));
+
+/** Two documents are written for a posting, and the resume is published. */
+async function publishResume(app, posting) {
+  await app.describeJob({ role: ROLE, company: COMPANY, posting, withLetter: true });
+  await app.generate();
+  await app.button('Save & Publish Resume').click();
+  await app.sees('Saved Resume to Saved Documents.');
+}
+
+async function openDialog(app, name) {
+  await app.button(name).click();
+  const dialog = app.page.getByRole('dialog', { name });
+  await dialog.waitFor();
+  return dialog;
+}
+
+async function save(app, dialog, label) {
+  await app.button(label, true, dialog).click();
+  await dialog.waitFor({ state: 'hidden' });
+}
+
+/** The steps of the history that is shown, each with its name first. */
+const historyOf = (app) =>
+  app.page
+    .getByRole('heading', { name: 'History' })
+    .locator('xpath=..')
+    .getByRole('listitem')
+    .evaluateAll((steps) => steps.map((step) => step.innerText.split('\n').filter(Boolean)));
+
+export const applicationTests = {
+  'TRK-1': async (app) => {
+    await publishResume(app);
+    await app.button('Open Application').click();
+    const card = app.application(ROLE);
+    await seesStatus(app, 'Not applied yet', ROLE);
+    await app.expect('The history', () => historyOf(app), [['Not applied yet', dayFromToday(0)]]);
+    await app.sees('Preferred Start Date', card);
+    await app.sees('July 2027', card);
+    await app.sees(`${COMPANY} builds mobile robots for warehouses.`, card);
+    await app.sees('Write simulators in Python.', card);
+  },
+  'TRK-2': async (app) => {
+    await publishResume(app);
+    await app.page.getByRole('tab', { name: /^Cover Letter/ }).click();
+    await app.button('Save & Publish Cover Letter').click();
+    await app.sees('Saved Cover Letter to Saved Documents.');
+    await app.button('Open Application').click();
+    await app.sees(app.application(ROLE));
+    await app.expect('The number of applications', () => app.page.getByRole('article').count(), 1);
+    for (const name of ['Open Resume', 'Open Cover Letter']) {
+      const address = await app.application(ROLE).getByRole('link', { name }).getAttribute('href');
+      const response = await app.page.request.get(address);
+      await app.expect(name, () => response.headers()['content-type'], 'application/pdf');
+    }
+  },
+  'TRK-3': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    const dialog = await openDialog(app, 'Update Status');
+    await app.tick('I applied', dialog);
+    await dialog.getByRole('checkbox', { name: 'Cover Letter' }).uncheck();
+    await app.choose('How did you apply?', 'With an online form', dialog);
+    await save(app, dialog, 'Save Status');
+    const card = app.application();
+    await seesStatus(app, 'Sent, awaiting an answer');
+    await app.sees(`Applied ${dayFromToday(0)}`, card);
+    await app.expect(
+      'What was sent',
+      () => card.getByText(/^(Sent|Not sent)$/).allInnerTexts(),
+      ['Sent', 'Not sent'],
+    );
+    await app.openDetails();
+    await app.sees('With an online form', card);
+  },
+  'TRK-4': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.updateStatus('I applied');
+    await app.updateStatus('I was invited to an interview', { note: 'Call with Grace.' });
+    await app.updateStatus('I had the interview');
+    await app.updateStatus('I received an offer');
+    await app.expect('The closed applications', () => app.countOf('Closed'), 0);
+    await app.updateStatus('I declined the offer');
+    await app.expect('The closed applications', () => app.countOf('Closed'), 1);
+    await app.openDetails();
+    const day = dayFromToday(0);
+    await app.expect('The history', () => historyOf(app), [
+      ['Not applied yet', day],
+      ['Sent, awaiting an answer', day],
+      ['Interview to attend', day, 'Call with Grace.'],
+      ['Awaiting the interview result', day],
+      ['Offer to answer', day],
+      ['Offer declined', day],
+    ]);
+    await app.expect(
+      'The stage it reached',
+      () => app.page.locator('[aria-current="step"]').innerText(),
+      'Offer',
+    );
+  },
+  'TRK-5': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.updateStatus('I applied');
+    await app.updateStatus('I received an offer');
+    await app.updateStatus('I declined the offer');
+    await app.openDetails();
+    await app.button('Undo Last Step').click();
+    await app.confirm('Undo Step');
+    await app.expect('The last step', async () => (await historyOf(app)).at(-1)[0], 'Offer to answer');
+    await app.updateStatus('Something else', { other: 'Test to take' });
+    await app.expect('The last step', async () => (await historyOf(app)).at(-1)[0], 'Test to take');
+  },
+  'TRK-6': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    const dialog = await openDialog(app, 'Update Status');
+    const saveStatus = app.button('Save Status', true, dialog);
+    const day = app.field('Day (optional)', dialog);
+    await saveStatus.click();
+    await app.sees('Choose what happened.', dialog);
+    await app.tick('I applied', dialog);
+    await day.fill('08/09/2026');
+    await saveStatus.click();
+    await app.sees('Enter a day, such as 2026-09-30.', dialog);
+    await day.fill(dayFromToday(1));
+    await saveStatus.click();
+    await app.sees('Enter a day that is not in the future.', dialog);
+    await day.fill(dayFromToday(0));
+    await app.button('Choose the day', true, dialog).click();
+    const calendar = app.page.getByRole('dialog', { name: 'Choose the day' });
+    await calendar.waitFor();
+    // The day after today is on the calendar only when it is in the same month.
+    await app.expect(
+      'The days after today that can be chosen',
+      () =>
+        calendar.getByRole('button', { disabled: false }).evaluateAll(
+          (days, today) => days.filter((node) => Number(node.textContent) > today).length,
+          new Date().getDate(),
+        ),
+      0,
+    );
+    await app.page.keyboard.press('ArrowLeft');
+    await app.page.keyboard.press('Enter');
+    await app.expect('The day', () => day.inputValue(), dayFromToday(-1));
+    await save(app, dialog, 'Save Status');
+    await app.sees(`Applied ${dayFromToday(-1)}`);
+  },
+  'TRK-7': async (app) => {
+    await app.addApplication({
+      application: { answers: [{ question: 'Which team?', answer: 'Simulation.' }] },
+    });
+    await app.openApplications();
+    await app.openDetails();
+    await app.sees('Which team?');
+    const dialog = await openDialog(app, 'Edit Application');
+    await app.button('Resume: ', false, dialog).click();
+    await app.sees(
+      app.page.getByRole('option', { name: `English, TEST Robotics, ${dayFromToday(0)}` }),
+    );
+    await app.page.keyboard.press('Escape');
+    await app.button('Remove question 1', true, dialog).click();
+    await app.button('Add Question').click();
+    await app.button('Save Application').click();
+    await app.expect('The errors', () => dialog.getByRole('alert').count(), 2);
+    await app.expectFocus('The first wrong field', app.field('Question', dialog));
+    await app.field('Question', dialog).fill('When can you start?');
+    await app.field('Answer', dialog).fill('In July 2027.');
+    await app.field('Notes (optional)', dialog).fill('Ask for Grace.');
+    await app.field('About the company (optional)', dialog).fill('They build robots.');
+    await save(app, dialog, 'Save Application');
+    for (const text of ['When can you start?', 'In July 2027.', 'Ask for Grace.', 'They build robots.']) {
+      await app.sees(text, app.application());
+    }
+    await app.seesNo('Which team?');
+  },
+  'TRK-8': async (app) => {
+    await app.addApplication();
+    await app.addApplication({ role: 'Test Engineer', company: 'TEST Other' });
+    await app.openApplications();
+    await app.openDetails();
+    const dialog = await openDialog(app, 'Edit Job Posting');
+    await dialog.getByRole('textbox', { name: 'Job title' }).fill('');
+    await app.button('Save Job Posting').click();
+    await app.sees(dialog.getByRole('alert'));
+    await dialog.getByRole('textbox', { name: 'Job title' }).fill('Robot Engineer');
+    await app.choose('Found through', 'An event', dialog);
+    await app.field('Event (optional)', dialog).fill('Forum TEST 2026');
+    await save(app, dialog, 'Save Job Posting');
+    await app.sees('Forum TEST 2026', app.application('Robot Engineer'));
+    await app.field('Search').fill('forum test');
+    await app.sees('Showing 1 of 2 applications');
+    await app.sees(app.application('Robot Engineer'));
+  },
+  'TRK-9': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.openDetails();
+    const dialog = await openDialog(app, 'Edit Application');
+    await app.field('Notes (optional)', dialog).fill('Typed before the crash.');
+    await app.page.waitForTimeout(2000);
+    await app.restart();
+    await app.openApplications();
+    await app.sees('Your changes from last time are back.', dialog);
+    await app.expect(
+      'The note',
+      () => app.field('Notes (optional)', dialog).inputValue(),
+      'Typed before the crash.',
+    );
+    await app.button('Cancel', true, dialog).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await app.restart();
+    await app.openApplications();
+    await app.sees(app.application());
+    await app.expect('The dialogs', () => app.page.getByRole('dialog').count(), 0);
+  },
+  'TRK-10': async (app) => {
+    await app.addApplication({
+      documents: ['resume'],
+      application: {
+        description: POSTING,
+        answers: [{ question: 'Preferred Start Date', answer: 'July 2027' }],
+      },
+    });
+    const title = app.page.getByLabel(/Job Title/);
+    const write = async () => {
+      await app.openApplications();
+      await app.openDetails();
+      await app.button('Write a Cover Letter').click();
+    };
+    await write();
+    await app.expect('The job title', () => title.inputValue(), 'Simulation Engineer');
+    await app.expect('The company', () => app.page.getByLabel(/^Company/).inputValue(), 'TEST Robotics');
+    const posting = await app.page.getByLabel(/Job Description/).first().inputValue();
+    await app.expect('The posting', () => posting.includes(POSTING), true);
+    await app.expect('The earlier answer', () => posting.includes('July 2027'), true);
+    await app.sees(app.button('Generate Cover Letter'));
+    await title.fill('Another job');
+    await write();
+    await app.sees('Replace the job details in Document Studio?');
+    await app.button('Cancel', true, app.page.getByRole('alertdialog')).click();
+    await app.goTo(2);
+    await app.expect('The job title', () => title.inputValue(), 'Another job');
+    await write();
+    await app.confirm('Replace');
+    await app.expect('The job title', () => title.inputValue(), 'Simulation Engineer');
+  },
+  'TRK-11': async (app) => {
+    await publishResume(app);
+    await app.openApplications();
+    await app.updateStatus('I applied');
+    const publishAgain = async () => {
+      await app.goTo(2);
+      await app.generate();
+      await app.button('Save & Publish Resume').click();
+      await app.sees('Saved Resume to Saved Documents.');
+    };
+    await publishAgain();
+    await app.sees('Its application keeps the one you sent: Resume.');
+    await app.openApplications();
+    await app.expect('The applications', () => app.countOf('All applications'), 1);
+    await app.updateStatus('They said no');
+    await seesStatus(app, 'Rejected after document review', ROLE);
+    await publishAgain();
+    await app.seesNo('Its application keeps the one you sent: Resume.');
+    await app.openApplications();
+    await app.expect('The applications', () => app.countOf('All applications'), 2);
+  },
+  'TRK-12': async (app) => {
+    await app.addApplication({ role: 'Sent One', company: 'TEST Beta', country: 'Germany' });
+    await app.addApplication({ role: 'Open One', company: 'TEST Alpha' });
+    await app.addApplication({ role: 'Old One', company: 'TEST Gamma' });
+    await app.openApplications();
+    const titles = () => app.page.getByRole('article').getByRole('heading', { level: 3 }).allInnerTexts();
+    const applied = async (title, day) => {
+      await app.button('Update Status', true, app.application(title)).click();
+      const dialog = app.page.getByRole('dialog', { name: 'Update Status' });
+      await app.tick('I applied', dialog);
+      await app.field('Day (optional)', dialog).fill(day);
+      await save(app, dialog, 'Save Status');
+    };
+    await applied('Old One', dayFromToday(-20));
+    await applied('Sent One', dayFromToday(-2));
+    // What waits for the person comes first.
+    await app.expect('The first one', async () => (await titles())[0], 'Open One');
+    const everything = await titles();
+    const mine = app.button(/Your turn$/);
+    await mine.click();
+    await app.expect('Your turn', titles, ['Open One']);
+    await mine.click();
+    await app.expect('Everything', titles, everything);
+    for (const [filter, value, expected] of [
+      ['Status', 'Not applied yet', 'Open One'],
+      ['Company', 'TEST Alpha', 'Open One'],
+      ['Country', 'Germany', 'Sent One'],
+    ]) {
+      await app.choose(filter, value);
+      await app.expect(filter, titles, [expected]);
+      await app.button('Clear filters').click();
+    }
+    await app.field('Search').fill('beta');
+    await app.expect('The search', titles, ['Sent One']);
+    await app.button('Clear filters').click();
+    await app.button('More filters').click();
+    await app.field('Applied from').fill(dayFromToday(-3));
+    await app.expect('Applied from', titles, ['Sent One']);
+    await app.button('Clear filters').click();
+    // None has an event, so nothing could be chosen there.
+    await app.expect('A filter for events', () => app.field('Event').count(), 0);
+    await app.choose('Sort by', 'Company');
+    await app.expect('Sorted by company', titles, ['Open One', 'Sent One', 'Old One']);
+    await app.button('Sort ascending').click();
+    await app.expect('Sorted the other way', titles, ['Old One', 'Sent One', 'Open One']);
+  },
+  'TRK-13': async (app) => {
+    await app.goTo(2);
+    await app.button(/^Networking Handout/).click();
+    await app.page.getByLabel(/^Event \/ Occasion/).fill('Forum TEST 2026');
+    await app.page.getByLabel(/^Company/).fill(COMPANY);
+    await app.button('Event Country: ').click();
+    await app.page.getByRole('option', { name: 'France', exact: true }).click();
+    await app.generate();
+    await app.button(/^Save & Publish/).click();
+    await app.button('Open Application').click();
+    await app.sees('Forum TEST 2026');
+    await app.expect('The applications', () => app.countOf('All applications'), 1);
+    await app.goTo(2);
+    await app.button('Baseline CVs').click();
+    await app.generate();
+    await app.button(/^Save & Publish/).first().click();
+    await app.sees(/^Saved .* to Saved Documents\.$/);
+    await app.expect('The way to an application', () => app.button('Open Application').count(), 0);
+    await app.openApplications();
+    await app.expect('The applications', () => app.countOf('All applications'), 1);
+  },
+  'TRK-14': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.openDetails();
+    await app.button('Delete', true).click();
+    await app.sees('are deleted for good. Its documents stay in Saved Documents.');
+    await app.confirm('Delete Application');
+    await app.sees('No applications yet.');
+    await app.openSection(/^Saved Documents/);
+    await app.sees('Simulation Engineer');
+  },
+  'TRK-15': async (app) => {
+    await publishResume(app, FRENCH_POSTING);
+    await app.button('Open Application').click();
+    await app.sees('Write simulators in Python.');
+    await app.sees('A bonus of 9999 euros.');
+    await app.button('Original text: Job posting').click();
+    await app.sees(FRENCH_POSTING);
+    await app.sees(app.application(ROLE));
+  },
+  'TRK-16': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.openDetails();
+    const dialog = await openDialog(app, 'Edit Application');
+    await app.field('Notes (optional)', dialog).fill(FRENCH_NOTE);
+    await save(app, dialog, 'Save Application');
+    // The app is killed while the model still writes.
+    await app.page.route('**/suggestions', () => undefined, { times: 1 });
+    await app.button('Put in English with AI').click();
+    await app.sees('Putting the texts in English...');
+    await app.restart();
+    await app.openApplications();
+    await app.openDetails();
+    await app.sees(FRENCH_NOTE);
+    await app.button('Put in English with AI').click();
+    await app.sees(ENGLISH_NOTE);
+    await app.button('Original text: Notes').click();
+    await app.sees(FRENCH_NOTE);
+  },
+  'TRK-17': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.updateStatus('I applied', { day: dayFromToday(-5) });
+    await app.openDetails();
+    const dialog = await openDialog(app, 'Edit Application');
+    await app.button('Status History').click();
+    await app.button('Add Step').click();
+    const saveApplication = app.button('Save Application');
+    await saveApplication.click();
+    await app.sees('Choose a status.', dialog);
+    const third = dialog.getByRole('group', { name: 'Step 3' });
+    await app.choose('Status', 'Interview to attend', third);
+    await app.field('Day (optional)', third).fill(dayFromToday(-9));
+    await saveApplication.click();
+    await app.sees(`The step before is dated ${dayFromToday(-5)}. Enter that day or a later one.`);
+    await app.field('Day (optional)', third).fill(dayFromToday(-5));
+    await app.button('Move step 3 up').click();
+    await app.button('Remove step 1').click();
+    await save(app, dialog, 'Save Application');
+    await app.expect('The history', () => historyOf(app), [
+      ['Interview to attend', dayFromToday(-5)],
+      ['Sent, awaiting an answer', dayFromToday(-5)],
+    ]);
+    await seesStatus(app, 'Sent, awaiting an answer');
+  },
+  'TRK-18': async (app) => {
+    await app.addApplication({ application: { description: FRENCH_POSTING } });
+    await app.openApplications();
+    await app.openDetails();
+    await app.button('Put in English with AI').click();
+    await app.sees('Write simulators in Python.');
+    let dialog = await openDialog(app, 'Edit Job Posting');
+    await app.button('Standard Form').click();
+    await app.field('What you would do', dialog).fill('Write simulators in C++.');
+    await save(app, dialog, 'Save Job Posting');
+    await app.sees('Write simulators in C++.');
+    dialog = await openDialog(app, 'Edit Job Posting');
+    await app.choose('Job posting', 'There was no posting', dialog);
+    await save(app, dialog, 'Save Job Posting');
+    await app.sees(app.page.getByRole('heading', { name: 'Context' }));
+    await app.sees('Stage de 6 mois chez Example Robotics');
+    await app.seesNo(app.button('Put in English with AI'));
+  },
+};

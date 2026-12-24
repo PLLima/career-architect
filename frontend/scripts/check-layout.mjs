@@ -11,11 +11,9 @@
  * It needs Chrome, Chromium or Edge; LAYOUT_BROWSER points at one that is not
  * found by itself.
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
+import { countOf, findBrowser, inWindow, servePages } from './browser.mjs';
 import { answerRequest } from './layout/data.mjs';
 import { findLayoutProblems } from './layout/problems.mjs';
 import { makeScenes } from './layout/scenes.mjs';
@@ -35,32 +33,10 @@ const SIZES = [
 const PORT = 5198;
 const WORKERS = 4;
 
-const BROWSERS = [
-  process.env.LAYOUT_BROWSER,
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-  '/snap/bin/chromium',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-];
-
-/** A folder the browser may write to: Chromium from the Snap store cannot use the system's. */
-function profileFolder() {
-  const snap = join(homedir(), 'snap', 'chromium', 'common');
-  return mkdtempSync(join(existsSync(snap) ? snap : tmpdir(), 'layout-check-'));
-}
-
-async function checkScenes(executablePath, names, picturesDir) {
-  const folder = profileFolder();
-  const context = await chromium.launchPersistentContext(folder, { executablePath, headless: true });
-  const problems = [];
-  try {
-    const page = context.pages()[0] ?? (await context.newPage());
-    page.setDefaultTimeout(8000);
+function checkScenes(executablePath, names, picturesDir) {
+  return inWindow(executablePath, async (page, context) => {
+    const problems = [];
     page.on('pageerror', (error) => problems.push(`${error}`));
-    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
     await context.route((url) => url.port !== String(PORT), answerRequest);
     const scenes = makeScenes(page, `http://127.0.0.1:${PORT}/`);
     for (const name of names) {
@@ -80,29 +56,17 @@ async function checkScenes(executablePath, names, picturesDir) {
         }
       }
     }
-  } finally {
-    await context.close();
-    rmSync(folder, { recursive: true, force: true });
-  }
-  return problems;
+    return problems;
+  });
 }
 
-const countOf = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 const [, , chosen = 'all', picturesDir] = process.argv;
-const browser = BROWSERS.find((path) => path && existsSync(path));
-if (!browser) {
-  console.error('No Chrome, Chromium or Edge was found. Set LAYOUT_BROWSER to its path.');
-  process.exit(2);
-}
+const browser = findBrowser();
 if (picturesDir) {
   mkdirSync(picturesDir, { recursive: true });
 }
 const names = chosen === 'all' ? makeScenes.names : chosen.split(',');
-const server = await createServer({
-  logLevel: 'error',
-  server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false },
-});
-await server.listen();
+const server = await servePages(PORT);
 try {
   const shares = Array.from({ length: WORKERS }, (_, worker) =>
     names.filter((_name, index) => index % WORKERS === worker),

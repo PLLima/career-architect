@@ -1,10 +1,10 @@
 # Manual Tests of the Installed App
 
-This guide checks every feature of Career Architect the way a person uses it: in the installed app, with a real window, real files, a real model and real accounts. The automated tests cannot do that, because they imitate the window, the network and the models.
+This guide checks every feature of Career Architect the way a person uses it: in the installed app, with a real window, real files, a real model and real accounts. Most automated tests cannot do that, because they imitate the window, the network and the models.
 
 Use it to try the app on another operating system, before a release, or after a change that touches a feature. No knowledge of the code is needed.
 
-- [How to use it](#how-to-use-it)
+- [How to use it](#how-to-use-it), and how to [let a program do it](#let-a-program-do-it)
 - [Prepare](#prepare)
 - [Quick check](#quick-check)
 - [Full check](#full-check): [Install](#1-install-and-first-start-ins) · [Window and keyboard](#2-window-navigation-and-keyboard-nav) · [Profile Core](#3-profile-core-cor) · [Career sections](#4-career-sections-sec) · [Visual Media](#5-visual-media-med) · [Career Intake](#6-career-intake-int) · [Job application](#7-job-application-app) · [Networking handout](#8-networking-handout-net) · [Baseline CVs](#9-baseline-cvs-bas) · [Plan, LaTeX and PDF](#10-plan-latex-and-pdf-edt) · [Export and publish](#11-export-publish-and-saved-documents-pub) · [Clearing the inputs](#12-clearing-the-inputs-clr) · [Stop, close and crash](#13-stop-close-and-crash-saf) · [Problems and Local Mode](#14-problems-free-tier-and-local-mode-err) · [GitHub](#15-github-git) · [LinkedIn](#16-linkedin-lin) · [Update and uninstall](#17-update-and-uninstall-upd) · [Applications](#18-applications-trk)
@@ -20,11 +20,32 @@ Use it to try the app on another operating system, before a release, or after a 
 1. Copy this file, or print it, and tick each box as you go: ✅ it did what the table says, ❌ it did not. Write down the number of each ❌, such as `APP-4`.
 2. Follow the order within a section, because a test often uses what the one before it made. The sections can be done on different days.
 3. Marks next to a number:
+   - **🤖** a program can do this test for you: see [Let a program do it](#let-a-program-do-it).
    - **€** a paid model is called.
    - **🌐** something changes online: Cloudinary, GitHub or the website.
    - **💻** it depends on the operating system, so do it again on each one.
 
 **On another operating system**, do the [Quick check](#quick-check) and every test marked 💻. The rest behaves the same everywhere.
+
+### Let a program do it
+
+One command does every test marked 🤖, in about two minutes, and says which ones passed:
+
+```bash
+npm --prefix frontend run check:app
+```
+
+It opens the app in Chrome, Chromium or Edge, in a window that is not shown, and clicks, types and reads like a person. Behind it is the real service with an invented person, a database in memory and a model that answers from a script. Your database, your files, Cloudinary, GitHub and the website are not touched, and nothing is paid. For a test that fails, it says what it expected and keeps a picture of the window. With `-- TRK` after the command it does only this area, and with `-- TRK-3,PUB-5` only these tests.
+
+It works on the source code with its development setup (see "Developer Verification Commands" in the README), not on the installed app. What is left for you:
+
+- **🤖 alone**: nothing. Skip the test.
+- **🤖 with €**: the program checks every step, but not what a real model writes. Do the test when the model, or what it is asked, has changed.
+- **🤖 with 🌐**: the program does it without Cloudinary and the website. Do the test when publishing has changed.
+- **🤖 with 💻**: do the test once on each new system, because the installed window draws its pages with another browser: WebKit on Linux and macOS.
+- **Without 🤖**: do the test. Either the program does not know it yet, or a person has to look, listen, or use something of the system, such as its folder window.
+
+NAV-5 has a program of its own, `npm --prefix frontend run check:layout`, which measures every view at ten window sizes.
 
 **Cost.** Known costs with `gemini-helium`: about €0.03 for a Career Intake request, €0.12 to €0.15 for a Generalist Online Resume in three languages, €0.26 to €0.29 for a targeted resume with its letter, and €0.05 for the LinkedIn headline and About. Added up, a full check should cost about €1 to €2; nobody has measured it as a whole. The Master CV costs nothing.
 
@@ -86,54 +107,54 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | NAV-1 | From the Main Menu, open each tile, and come back each time. | Each one opens its own place: Document Studio, Career Intake, Applications, Profile Core, the nine sections, Saved Documents, Visual Media, GitHub, LinkedIn. |
-| ☐ | NAV-2 💻 | Press `Alt`+`1` to `Alt`+`5` (`Option` on a Mac). | The five views open in the order of the header. |
-| ☐ | NAV-3 💻 | Press `?`, then `/` in the Career Database. In the list of shortcuts, turn the single keys off and try again. | The list opens with the keys of your system; `/` goes to the search box. Turned off, the two keys do nothing, also after a restart. |
-| ☐ | NAV-4 | Put the mouse away. With `Tab`, `Enter`, the arrow keys and `Esc`, open a section, edit an entry, and close without saving. | You always see where you are. The dialog keeps the keyboard inside, asks before it drops a change, and gives the keyboard back to where you were. |
+| ☐ | NAV-1 🤖 | From the Main Menu, open each tile, and come back each time. | Each one opens its own place: Document Studio, Career Intake, Applications, Profile Core, the nine sections, Saved Documents, Visual Media, GitHub, LinkedIn. |
+| ☐ | NAV-2 🤖 💻 | Press `Alt`+`1` to `Alt`+`5` (`Option` on a Mac). | The five views open in the order of the header. |
+| ☐ | NAV-3 🤖 💻 | Press `?`, then `/` in the Career Database. In the list of shortcuts, turn the single keys off and try again. | The list opens with the keys of your system; `/` goes to the search box. Turned off, the two keys do nothing, also after a restart. |
+| ☐ | NAV-4 🤖 | Put the mouse away. With `Tab`, `Enter`, the arrow keys and `Esc`, open a section, edit an entry, and close without saving. | You always see where you are. The dialog keeps the keyboard inside, asks before it drops a change, and gives the keyboard back to where you were. |
 | ☐ | NAV-5 💻 | Make the window as small as it goes, then fill the largest screen you have. Visit each view. | Nothing is cut off or covered, and nothing scrolls sideways. |
 | ☐ | NAV-6 💻 | Switch the system between light and dark. | The app follows at once, and all text is easy to read. |
 | ☐ | NAV-7 💻 | Turn on the system's screen reader (Orca, Narrator or VoiceOver) and go through the Document Studio form. | Every field and button says what it is, and messages are read when they appear. |
 | ☐ | NAV-8 💻 | Select any link that leaves the app, such as **Open my LinkedIn profile**. | It opens in your browser, and the app stays where it was. |
 | ☐ | NAV-9 💻 | On the Main Menu, drop a file onto the window. | The app says where files can be attached. It does not open the file. |
-| ☐ | NAV-10 💻 | Type a few words in fields without bold and italics: the **Company** of a job application, a search box, and a website in Profile Core. In each, press `Ctrl`+`Z` (`⌘`+`Z`) several times, then `Ctrl`+`Shift`+`Z` (`⌘`+`Shift`+`Z`). | The words go and come back in the same order, one by one. Each field has its own steps. |
+| ☐ | NAV-10 🤖 💻 | Type a few words in fields without bold and italics: the **Company** of a job application, a search box, and a website in Profile Core. In each, press `Ctrl`+`Z` (`⌘`+`Z`) several times, then `Ctrl`+`Shift`+`Z` (`⌘`+`Shift`+`Z`). | The words go and come back in the same order, one by one. Each field has its own steps. |
 
 ### 3. Profile Core (COR)
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | COR-1 | Open **Profile Core** and try to type. Then select **Edit Profile Core**. | It is locked until you ask to edit. |
-| ☐ | COR-2 | Change the tagline in English, look at it in French, and select **Cancel**. | Each language has its own text, with the default language below it while you translate. Cancel brings the old text back. |
+| ☐ | COR-1 🤖 | Open **Profile Core** and try to type. Then select **Edit Profile Core**. | It is locked until you ask to edit. |
+| ☐ | COR-2 🤖 | Change the tagline in English, look at it in French, and select **Cancel**. | Each language has its own text, with the default language below it while you translate. Cancel brings the old text back. |
 | ☐ | COR-3 | Change one word of the tagline and save. Then change it back. | The saved changes notice names the change and offers the next steps, such as the LinkedIn export. |
-| ☐ | COR-4 | Empty the email address and save. Then type `ada@example`, which has no ending such as `.com`, and save. Then cancel. | Each one is refused, with the reason below the field, and the keyboard goes there. The stored address stays. |
-| ☐ | COR-5 | Paste the addresses of your LinkedIn and GitHub profiles as your browser shows them, and leave each field. | Each becomes its short form, such as `linkedin.com/in/ada`. |
-| ☐ | COR-6 | Type `my site` as the website, only `github` as the **GitHub URL**, and `photo.jpg` as the **Profile Picture Path**. Leave the fields, save, correct one of them, and cancel. | Nothing you typed is completed into an address by itself. All three say what to enter, the first of them has the keyboard, and nothing is saved. The reason goes away as soon as a value is right. |
-| ☐ | COR-7 💻 | Open the country next to **Phone (Optional)**, type `braz`, and press `Enter`. Look at the example in the empty field, type a Brazilian number, and leave the field. | The list finds a country by its name or its code (`55`). The example and your number are written as in Brazil. |
-| ☐ | COR-8 | Paste a number of another country with its `+` code, such as `+44 20 7946 0000`. Remove a digit and leave the field. Then paste `+55 06 72 43 46 11` over it, leave the field, correct the number digit by digit, and cancel. | The country changes by itself, and its code leaves the number. Both wrong numbers are refused, because they do not exist there. The country stays the same while you correct the number. |
+| ☐ | COR-4 🤖 | Empty the email address and save. Then type `ada@example`, which has no ending such as `.com`, and save. Then cancel. | Each one is refused, with the reason below the field, and the keyboard goes there. The stored address stays. |
+| ☐ | COR-5 🤖 | Paste the addresses of your LinkedIn and GitHub profiles as your browser shows them, and leave each field. | Each becomes its short form, such as `linkedin.com/in/ada`. |
+| ☐ | COR-6 🤖 | Type `my site` as the website, only `github` as the **GitHub URL**, and `photo.jpg` as the **Profile Picture Path**. Leave the fields, save, correct one of them, and cancel. | Nothing you typed is completed into an address by itself. All three say what to enter, the first of them has the keyboard, and nothing is saved. The reason goes away as soon as a value is right. |
+| ☐ | COR-7 🤖 💻 | Open the country next to **Phone (Optional)**, type `braz`, and press `Enter`. Look at the example in the empty field, type a Brazilian number, and leave the field. | The list finds a country by its name or its code (`55`). The example and your number are written as in Brazil. |
+| ☐ | COR-8 🤖 | Paste a number of another country with its `+` code, such as `+44 20 7946 0000`. Remove a digit and leave the field. Then paste `+55 06 72 43 46 11` over it, leave the field, correct the number digit by digit, and cancel. | The country changes by itself, and its code leaves the number. Both wrong numbers are refused, because they do not exist there. The country stays the same while you correct the number. |
 | ☐ | COR-9 | Choose your own country, type your own number, and save. Make a Master CV. | Profile Core and the document show it in its international form, such as `+33 6 12 34 56 78`. |
-| ☐ | COR-10 | Type `80` as **Projects Shown on Website (max)**, and save. Then try `2.5` and an empty field. Press the up and down arrow keys, and cancel. | Every wrong number stays as you typed it, and the field asks for a whole number from 1 to 50. The arrow keys step through the numbers that are allowed. |
+| ☐ | COR-10 🤖 | Type `80` as **Projects Shown on Website (max)**, and save. Then try `2.5` and an empty field. Press the up and down arrow keys, and cancel. | Every wrong number stays as you typed it, and the field asks for a whole number from 1 to 50. The arrow keys step through the numbers that are allowed. |
 
 ### 4. Career sections (SEC)
 
-Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the other eight sections, and in each one add, edit and delete one `TEST` entry.
+Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the other eight sections, and in each one add, edit and delete one `TEST` entry. Skills are added inside a project or an experience, as in SEC-4.
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | SEC-1 | Select **Add Project** and fill in the name, dates and two bullets in English. Select **Create Entry**. | The project is in the list. One notice names the change and offers to recreate the documents it reaches. |
+| ☐ | SEC-1 🤖 | Select **Add Project** and fill in the name, dates and two bullets in English. Select **Create Entry**. | The project is in the list. One notice names the change and offers to recreate the documents it reaches. |
 | ☐ | SEC-2 💻 | Edit it. In a bullet, make a word bold and another italic with the keyboard, undo, and redo. Paste formatted text from a browser or an office program. | The formatting works, undo goes back word by word, and pasted text keeps only its bold and italics. |
 | ☐ | SEC-3 | Add the French and Portuguese texts. | The default language is shown below each field while you translate. |
 | ☐ | SEC-4 | In the project, link an existing skill, and create a new one named `TEST Skill`. Then delete `TEST Skill` in **Skills**. | The new skill is linked and listed. The notice says that the deleted one was unlinked from the project. |
 | ☐ | SEC-5 | Add the same project again, then one with a slightly different name. | The first is refused as already there. For the second, the app offers to update the stored one or to add it anyway. |
 | ☐ | SEC-6 | Show one project more on the website than Profile Core allows. | The app asks which one to hide, or saves the new one without showing it. |
-| ☐ | SEC-7 | In each section, search, filter, sort in both directions, clear the filters, and change the page size. | The list follows, and only filters that can narrow it are offered. **Sort by** is next to the title of the list, and never alone in a box. One or two filters share their row with the number of entries. A section without entries says so. |
-| ☐ | SEC-8 | Delete the `TEST` entry. | It asks first. The notice reminds you that LinkedIn keeps the entry. |
+| ☐ | SEC-7 🤖 | In each section, search, filter, sort in both directions, clear the filters, and change the page size. | The list follows, and only filters that can narrow it are offered. **Sort by** is next to the title of the list, and never alone in a box. One or two filters share their row with the number of entries. A section without entries says so. |
+| ☐ | SEC-8 🤖 | Delete the `TEST` entry. | It asks first. The notice reminds you that LinkedIn keeps the entry. |
 | ☐ | SEC-9 | In a **Focus Area**, search for an icon and choose it. In a **Language**, choose a framework and a level. In an **Achievement**, look at **Outcome**. | Icons are found by name, levels come with their text in three languages, and the outcome can be left for the app to decide. |
-| ☐ | SEC-10 | In a `TEST` project, type `example.com/rocket` as **Project / Repository URL** and leave the field. Then type `not a link` and save. | The first gets its `https://`. The second is refused with the reason below the field, and the form stays open with everything you typed. |
+| ☐ | SEC-10 🤖 | In a `TEST` project, type `example.com/rocket` as **Project / Repository URL** and leave the field. Then type `not a link` and save. | The first gets its `https://`. The second is refused with the reason below the field, and the form stays open with everything you typed. |
 | ☐ | SEC-11 💻 | In a `TEST` project, open the calendar in **Start Date**. Go to another year with the arrows, then select the year itself to go further back, and choose a month. Do it again with the arrow keys, `Page Up`, `Page Down` and `Enter`. | The month you chose is in the field. The end date's calendar does not offer the months before it. |
-| ☐ | SEC-12 | Type `9/2025` as the start date and leave the field. Then type `2025-13`, and an end date before the start, and save. Empty the end date, and select **Present**. | The first becomes `2025-09`. The others are refused, with the reason below the field. Emptying the end date only asks for one, until you select **Present**. |
+| ☐ | SEC-12 🤖 | Type `9/2025` as the start date and leave the field. Then type `2025-13`, and an end date before the start, and save. Empty the end date, and select **Present**. | The first becomes `2025-09`. The others are refused, with the reason below the field. Emptying the end date only asks for one, until you select **Present**. |
 | ☐ | SEC-13 | In a `TEST` achievement, choose one date, type another and press `Enter`, and remove one. Remove the other too, and save. | Each date joins the list. Without any, the app asks for one. |
 | ☐ | SEC-14 💻 | In a `TEST` education entry, open **Country**, type `alle`, and press `Enter`. Look at the entry in French and in Portuguese. Open the list again and type `usa`. | The list finds a country by its name in any of the three languages, or by a usual short form. Germany is written in each language. |
 | ☐ | SEC-15 | In a `TEST` project, select **New Skill** and open **Proficiency Level (Optional)**. Then open **Portfolio Website**, type `1.5` as the **Display Order**, and try to close that part and to save. | The levels are a list from 1 to 5, and a new skill has none. The wrong order is refused, and its part stays open until it is correct. |
-| ☐ | SEC-16 | In each section, select the button that adds an entry, and then **Create Entry** right away. Write the name of one in French only, and save it. | Every form asks for what the entry cannot go without, such as its name or its company, and goes to the first empty field. One language is enough. Delete the entry again. |
+| ☐ | SEC-16 🤖 | In each section except Skills, select the button that adds an entry, and then **Create Entry** right away. Write the name of one in French only, and save it. | Every form asks for what the entry cannot go without, such as its name or its company, and goes to the first empty field. One language is enough. Delete the entry again. |
 | ☐ | SEC-17 | Add a `TEST` language. Choose the framework **CEFR** and a level, then another framework. Choose **Custom Framework** and save without a name. Then cancel. | A new language has no level until you choose one, and changing the framework asks for the level again. The name of your own framework is asked for. |
 | ☐ | SEC-18 | In a `TEST` project, select **New Skill** and open **Sub-Category**. Type `languages`, and press `Enter`. Open it again, type `TEST Group`, and press `Enter`. Then cancel. | The list looks and works like the one of the countries. The first text finds the group that exists, `Languages`, and does not offer to add it again. The second is offered as a new group, and becomes the one of this skill. |
 | ☐ | SEC-19 | In a `TEST` education entry, choose `Germany` as the **Country** and `Language Course` as the **Education Type**, and select **FR**. Open both lists, and do the same with **PT-BR**. Save the entry, select **FR** for the whole list, and open the filter **Type**. | The lists, the chosen values, the card of the entry and the filter show the names in the language you selected (`Allemagne`, `Cours de langue`). The countries are in the alphabetical order of that language. The other lists of an entry do the same: a skill's category, sub-category and level, a language's framework and level, and an achievement's outcome. |
@@ -180,21 +201,21 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-5 🌐 | While both documents are unpublished, type another company in the form and publish the resume. | In **Saved Documents**, the resume is stored under the company it was **written for**. Put the first company back. |
 | ☐ | APP-6 | Paste the posting as text, and attach the PDF and the notes file by dropping them. | They become chips below the description, and nothing is added to the text. |
 | ☐ | APP-7 € | Generate a resume for a posting written in French, in France. | The resume is in French, and the line about the format says why. |
-| ☐ | APP-8 | Open **Country**, type a word that is no country, and press `Esc`. Then type `braz` and press `Enter`. | The first finds nothing, and `Esc` closes only the list. The second chooses Brazil. |
+| ☐ | APP-8 🤖 | Open **Country**, type a word that is no country, and press `Esc`. Then type `braz` and press `Enter`. | The first finds nothing, and `Esc` closes only the list. The second chooses Brazil. |
 
 ### 8. Networking handout (NET)
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | NET-1 | Turn on **Networking Handout (In-Person)**. | The form asks about the event. Only the company and the event's country are required, and there is no letter. |
+| ☐ | NET-1 🤖 | Turn on **Networking Handout (In-Person)**. | The form asks about the event. Only the company and the event's country are required, and there is no letter. |
 | ☐ | NET-2 € | Enter a real company, its country, an event name, and the address of its career page in the notes. Generate. | The page is read, and a one-page resume names roles that the company really offers. |
-| ☐ | NET-3 | Turn the handout off and on again. | The documents of the job application and the handout do not mix. |
+| ☐ | NET-3 🤖 | Turn the handout off and on again. | The documents of the job application and the handout do not mix. |
 
 ### 9. Baseline CVs (BAS)
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | BAS-1 💻 | Choose **Baseline CVs** and **Master Reference CV** in three languages, and generate. | Three PDFs with every entry of the database, with no model used. |
+| ☐ | BAS-1 🤖 💻 | Choose **Baseline CVs** and **Master Reference CV** in three languages, and generate. | Three PDFs with every entry of the database, with no model used. |
 | ☐ | BAS-2 € | Choose **Generalist Online Resume**, **Let AI choose again** if it is offered, and three languages. Generate. | Three resumes of one page with the **same entries**, and no phone number. |
 | ☐ | BAS-3 🌐 | Publish the three (this replaces the ones online), correct one word of a listed entry in the database, and select **Recreate Generalist Resume** in the notice. | The form opens with **Keep the same entries** chosen, and lists them with the date of the last resume. |
 | ☐ | BAS-4 € | Generate. | Only the corrected word is different, and the plans are ready almost at once, because no model chooses anything. |
@@ -220,14 +241,14 @@ Use the documents of the last section.
 | :---: | :--- | :--- | :--- |
 | ☐ | PUB-1 💻 | Select **Export PDF** and choose a folder. Do it a second time in the same folder. Then cancel a third one. | The system's own folder window opens. The second file gets ` (2)`, nothing is replaced, and canceling changes nothing. |
 | ☐ | PUB-2 💻 | Select **Export All PDFs**, then **Open Folder**. | Every PDF is there under a readable name, and opens in your PDF program. |
-| ☐ | PUB-3 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved, opens it in **Saved Documents**, and opens its application with **Open Application**. Without Cloudinary, it says that the document is not online. |
+| ☐ | PUB-3 🤖 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved, opens it in **Saved Documents**, and opens its application with **Open Application**. Without Cloudinary, it says that the document is not online. |
 | ☐ | PUB-4 🌐 | Publish the three Generalist Online Resumes with **Save & Publish All**. | The website update starts once. Some minutes later, the website shows the new resume, and the old link opens it too. |
-| ☐ | PUB-5 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Search, filter by type, company and language, and sort. Under **More filters**, choose **Saved from** in the calendar, and type `soon` in **Saved until**. | The list follows, and each card shows the first page. The calendar is the app's own, like the one in the forms; `soon` is refused with one sentence and filters nothing. The date is your local day, and languages have their names. The types are **Master CV**, **Generalist Online Resume**, **Targeted ATS Resume** and **Networking Handout**, and every resume has one of them. |
+| ☐ | PUB-5 🤖 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Search, filter by type, company and language, and sort. Under **More filters**, choose **Saved from** in the calendar, and type `soon` in **Saved until**. | The list follows, and each card shows the first page. The calendar is the app's own, like the one in the forms; `soon` is refused with one sentence and filters nothing. The date is your local day, and languages have their names. The types are **Master CV**, **Generalist Online Resume**, **Targeted ATS Resume** and **Networking Handout**, and every resume has one of them. |
 | ☐ | PUB-6 💻 | Enlarge a document, turn its pages with the arrow keys, and copy a sentence. Then **Open PDF**. | It works like a book, and the published PDF opens in your browser. |
 | ☐ | PUB-7 💻 | Filter the list and select **Download all shown**. | Only the documents that are shown are saved. |
-| ☐ | PUB-8 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. Their applications stay, and say that the document was deleted. |
+| ☐ | PUB-8 🤖 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. Their applications stay, and say that the document was deleted. |
 | ☐ | PUB-9 🌐 | Select **Deploy pllima.com** in the Career Database. | It says that the update started, and GitHub shows it running. |
-| ☐ | PUB-10 | In both tabs of **Saved Documents**, filter by **Application status**, and choose **No application**. Then change the status of one application, and come back. | Each document shows where its application stands, in the list and on the cards. Baseline CVs have no application. The new status is there without a restart. |
+| ☐ | PUB-10 🤖 | In both tabs of **Saved Documents**, filter by **Application status**, and choose **No application**. Then change the status of one application, and come back. | Each document shows where its application stands, in the list and on the cards. Baseline CVs have no application. The new status is there without a restart. |
 
 ### 12. Clearing the inputs (CLR)
 
@@ -235,14 +256,14 @@ What you type and attach stays until it has done its work.
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | CLR-1 | In a job application, type in every field and attach a file. Select **Clear All**, next to the first field, and then **Undo**. | Everything goes, the attachment included, and all of it comes back. |
+| ☐ | CLR-1 🤖 | In a job application, type in every field and attach a file. Select **Clear All**, next to the first field, and then **Undo**. | Everything goes, the attachment included, and all of it comes back. |
 | ☐ | CLR-2 € | Generate a resume for a `TEST` company, only **export** the PDF, open the Main Menu, and come back. | Everything is still there. |
-| ☐ | CLR-3 🌐 | **Publish** it. Before you leave, look at the form. Then open the Main Menu and come back. | Nothing goes while you look at it. After you come back, the form and the document are gone, and the form says **Cleared after publishing**. The document is in Saved Documents. |
-| ☐ | CLR-4 | Select **Undo**, open the Main Menu, and come back. | The details, the file and the document are back, and stay this time. |
-| ☐ | CLR-5 | Change the job description, open the Main Menu, and come back. | Everything stays, because the text is new. |
+| ☐ | CLR-3 🤖 🌐 | **Publish** it. Before you leave, look at the form. Then open the Main Menu and come back. | Nothing goes while you look at it. After you come back, the form and the document are gone, and the form says **Cleared after publishing**. The document is in Saved Documents. |
+| ☐ | CLR-4 🤖 | Select **Undo**, open the Main Menu, and come back. | The details, the file and the document are back, and stay this time. |
+| ☐ | CLR-5 🤖 | Change the job description, open the Main Menu, and come back. | Everything stays, because the text is new. |
 | ☐ | CLR-6 € 🌐 | Generate a resume and a letter, publish only the resume, leave, and come back. Then publish the letter, leave, and come back. | Everything stays the first time, and is cleared the second time. |
-| ☐ | CLR-7 🌐 | With a document that is not published, select **Clear All**, and publish the document. | The document stays when the form is cleared, and is stored with its own company, role and country. |
-| ☐ | CLR-8 | Do CLR-1 for a networking handout and for the notes of a Career Intake. | The same. In Career Intake, the target sections are cleared too. |
+| ☐ | CLR-7 🤖 🌐 | With a document that is not published, select **Clear All**, and publish the document. | The document stays when the form is cleared, and is stored with its own company, role and country. |
+| ☐ | CLR-8 🤖 | Do CLR-1 for a networking handout and for the notes of a Career Intake. | The same. In Career Intake, the target sections are cleared too. |
 | ☐ | CLR-9 € | In Career Intake, have two `TEST` entries drafted. Save one, close the app, open it, and discard the other. | The notes and files stay until the last card is gone, then they are cleared. |
 | ☐ | CLR-10 € | Have one `TEST` entry drafted, add a sentence to the notes, and save the entry. | The notes and files stay, because the sentence was not used yet. |
 
@@ -311,24 +332,24 @@ An application is created when the first document for a position or an event is 
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | TRK-1 🌐 | Publish only the resume, and select **Open Application** in the notice. | **Applications** opens with this one unfolded: **Not applied yet**, today's date, the posting, what is known about the company, and the start date you answered in APP-2 under **Questions and answers**. Its texts are put in English within a few seconds (TRK-15). |
-| ☐ | TRK-2 🌐 | Go back, publish the letter, and open the application again. | It is the same application, now with both documents, and nothing is there twice. **Open Resume** and **Open Cover Letter** open the published PDFs. |
-| ☐ | TRK-3 | Select **Update Status**, then **I applied**. Leave only the resume ticked, choose how you applied, and select **Save Status**. | The status says **Sent, awaiting an answer** with today's date, the resume is marked as sent, and the letter is not. |
-| ☐ | TRK-4 | Go on as in a real application: invited to an interview, had the interview, received an offer, and declined it. Look at the choices each time. | The choices fit where the application stands. **History** lists every step with its day and note, the stages show how far it got, and the number of **Closed** applications goes up at the end. |
-| ☐ | TRK-5 | Select **Undo Last Step** and confirm. Then select **Update Status**, **Something else**, and choose any status. | The offer waits for you again. Every status can be chosen, also one that seldom follows. |
-| ☐ | TRK-6 💻 | In **Update Status**, select **Save Status** without a choice. Then type `08/09/2026` as the day, then tomorrow's date, and then choose a day in the calendar with the arrow keys and `Enter`. | It asks what happened. The first two days are refused with one sentence, and nothing is saved until the day is right. The calendar offers no day after today. |
-| ☐ | TRK-7 | Select **Edit Application**. Open the list of resumes. Add a question and its answer, a note, and what you know about the company. Remove a question, and save. | Each resume in the list says its language, company and day. Everything you saved is under **Details**. An empty question or answer is refused, and the first wrong field gets the keyboard. |
-| ☐ | TRK-8 | Select **Edit Job Posting**. Empty the title and save, then correct it, choose **An event** under **Found through**, and name the event. | The empty title is refused. After saving, the event is in the details, and a search for its name finds the application. |
-| ☐ | TRK-9 💻 | Open **Edit Application**, type a note, wait two seconds, and kill the app. Open it again, and open **Applications**. | The form is open again with your note. **Cancel** drops it, and it does not come back. |
-| ☐ | TRK-10 | In an open application without a letter, select **Write a Cover Letter**. Do it again after typing another job title in the Document Studio. | The Studio opens with the position, the posting and your earlier answers, ready to write a letter. The second time, it asks before it replaces what you typed. |
-| ☐ | TRK-11 🌐 | Publish another resume for the same company, title and country: once while the application is open and its resume was sent, and once after the status says **Rejected after document review**. | The first time, the notice says that the application keeps the resume you sent. The second time, a new application is created. |
-| ☐ | TRK-12 | Select **Your turn**, and select it again. Search, filter by status, company, country and source, open **More filters**, and sort. | The numbers filter the list, and the same number shows everything again. The list follows, and only the choices that make a difference are offered. What waits for you comes first. |
-| ☐ | TRK-13 🌐 | Publish a networking handout and a baseline CV. | The handout gets an application for the event, with its name. The CV gets none. |
-| ☐ | TRK-14 | At the end, select **Delete** in the `TEST` applications. | It says what goes and asks first. The documents stay in **Saved Documents**. |
-| ☐ | TRK-15 € | Publish a resume for a posting in French or Portuguese, open its application, and wait. Compare **Job posting** with its **Original text**. | It is in English, in short lines under the same titles for every job, with every number, link and reference. The questions, answers and the text about the company are in English too, each with its original text. The job title keeps its original name. |
-| ☐ | TRK-16 € | Add a note in French to an application, save, and select **Put in English with AI**. Close the app while it works, open it again, and select it again. | Closing asks first. Nothing is lost, and the second time the note is in English, with the original below it. |
-| ☐ | TRK-17 | In **Edit Application**, open **Status History**. Add a step, save without a status, then choose one, give it a day before the step before it, and correct that. Move it up, remove another step, and save. | The missing status and the wrong day are refused with one sentence each. **History** shows the corrected steps, and the last one is where the application stands. |
-| ☐ | TRK-18 | In **Edit Job Posting**, open **Standard Form** and change a line. Then change **Job posting** to **There was no posting**. | The line is changed under **Details**. Without a posting, its text is shown as context, and nothing asks to put it in its standard form. |
+| ☐ | TRK-1 🤖 🌐 | Publish only the resume, and select **Open Application** in the notice. | **Applications** opens with this one unfolded: **Not applied yet**, today's date, the posting, what is known about the company, and the start date you answered in APP-2 under **Questions and answers**. Its texts are put in English within a few seconds (TRK-15). |
+| ☐ | TRK-2 🤖 🌐 | Go back, publish the letter, and open the application again. | It is the same application, now with both documents, and nothing is there twice. **Open Resume** and **Open Cover Letter** open the published PDFs. |
+| ☐ | TRK-3 🤖 | Select **Update Status**, then **I applied**. Leave only the resume ticked, choose how you applied, and select **Save Status**. | The status says **Sent, awaiting an answer** with today's date, the resume is marked as sent, and the letter is not. |
+| ☐ | TRK-4 🤖 | Go on as in a real application: invited to an interview, had the interview, received an offer, and declined it. Look at the choices each time. | The choices fit where the application stands. **History** lists every step with its day and note, the stages show how far it got, and the number of **Closed** applications goes up at the end. |
+| ☐ | TRK-5 🤖 | Select **Undo Last Step** and confirm. Then select **Update Status**, **Something else**, and choose any status. | The offer waits for you again. Every status can be chosen, also one that seldom follows. |
+| ☐ | TRK-6 🤖 💻 | In **Update Status**, select **Save Status** without a choice. Then type `08/09/2026` as the day, then tomorrow's date, and then choose a day in the calendar with the arrow keys and `Enter`. | It asks what happened. The first two days are refused with one sentence, and nothing is saved until the day is right. The calendar offers no day after today. |
+| ☐ | TRK-7 🤖 | Select **Edit Application**. Open the list of resumes. Add a question and its answer, a note, and what you know about the company. Remove a question, and save. | Each resume in the list says its language, company and day. Everything you saved is under **Details**. An empty question or answer is refused, and the first wrong field gets the keyboard. |
+| ☐ | TRK-8 🤖 | Select **Edit Job Posting**. Empty the title and save, then correct it, choose **An event** under **Found through**, and name the event. | The empty title is refused. After saving, the event is in the details, and a search for its name finds the application. |
+| ☐ | TRK-9 🤖 💻 | Open **Edit Application**, type a note, wait two seconds, and kill the app. Open it again, and open **Applications**. | The form is open again with your note. **Cancel** drops it, and it does not come back. |
+| ☐ | TRK-10 🤖 | In an open application without a letter, select **Write a Cover Letter**. Do it again after typing another job title in the Document Studio. | The Studio opens with the position, the posting and your earlier answers, ready to write a letter. The second time, it asks before it replaces what you typed. |
+| ☐ | TRK-11 🤖 🌐 | Publish another resume for the same company, title and country: once while the application is open and its resume was sent, and once after the status says **Rejected after document review**. | The first time, the notice says that the application keeps the resume you sent. The second time, a new application is created. |
+| ☐ | TRK-12 🤖 | Select **Your turn**, and select it again. Search, filter by status, company, country and source, open **More filters**, and sort. | The numbers filter the list, and the same number shows everything again. The list follows, and only the choices that make a difference are offered. What waits for you comes first. |
+| ☐ | TRK-13 🤖 🌐 | Publish a networking handout and a baseline CV. | The handout gets an application for the event, with its name. The CV gets none. |
+| ☐ | TRK-14 🤖 | At the end, select **Delete** in the `TEST` applications. | It says what goes and asks first. The documents stay in **Saved Documents**. |
+| ☐ | TRK-15 🤖 € | Publish a resume for a posting in French or Portuguese, open its application, and wait. Compare **Job posting** with its **Original text**. | It is in English, in short lines under the same titles for every job, with every number, link and reference. The questions, answers and the text about the company are in English too, each with its original text. The job title keeps its original name. |
+| ☐ | TRK-16 🤖 € | Add a note in French to an application, save, and select **Put in English with AI**. Close the app while it works, open it again, and select it again. | Closing asks first. Nothing is lost, and the second time the note is in English, with the original below it. |
+| ☐ | TRK-17 🤖 | In **Edit Application**, open **Status History**. Add a step, save without a status, then choose one, give it a day before the step before it, and correct that. Move it up, remove another step, and save. | The missing status and the wrong day are refused with one sentence each. **History** shows the corrected steps, and the last one is where the application stands. |
+| ☐ | TRK-18 🤖 | In **Edit Job Posting**, open **Standard Form** and change a line. Then change **Job posting** to **There was no posting**. | The line is changed under **Details**. Without a posting, its text is shown as context, and nothing asks to put it in its standard form. |
 
 ---
 
@@ -359,6 +380,8 @@ These are not faults:
 
 ## What to test after a change
 
+First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do what is left of these by hand:
+
 | Changed | Test again |
 | :--- | :--- |
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
@@ -371,7 +394,7 @@ These are not faults:
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11 and TRK-13 |
 | Applications and their postings | TRK, PUB-3 and PUB-8 |
-| A new feature | Add its tests here, in the same change |
+| A new feature | Add its tests here, in the same change, and to the program when it can do them |
 
 ## Report
 

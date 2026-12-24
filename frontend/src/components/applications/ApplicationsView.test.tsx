@@ -86,7 +86,7 @@ describe('ApplicationsView', () => {
     for (const text of [
       'With an online form',
       "The company's website",
-      'R12345',
+      'REQ-1234',
       'Still open',
       'Acme builds engines.',
       'Why Acme?',
@@ -98,7 +98,7 @@ describe('ApplicationsView', () => {
     }
     press(card('Data Engineer'), 'Details');
     expect(card('Data Engineer').getByText(/^Its text was not kept/)).toBeInTheDocument();
-    expect(card().queryByText('R12345')).not.toBeInTheDocument();
+    expect(card().queryByText('REQ-1234')).not.toBeInTheDocument();
     expect(await accessibilityProblems()).toEqual([]);
   });
 

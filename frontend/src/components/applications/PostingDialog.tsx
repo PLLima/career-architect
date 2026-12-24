@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import type {
   Application,
   PostingInput,
@@ -8,11 +7,11 @@ import type {
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { checkOptional, checkRequired } from '../../utils/contactChecks';
 import { countryName, findCountry } from '../../utils/countries';
-import { CheckedArea, CheckedField, FIELD_LABEL_CLASS } from '../ui/CheckedField';
+import { CheckedArea, CheckedField } from '../ui/CheckedField';
 import { ChosenField } from '../ui/ChosenField';
 import { CountrySelect } from '../ui/CountrySelect';
 import { FormDialog } from '../ui/FormDialog';
-import { SelectMenu } from '../ui/SelectMenu';
+import { ListField } from '../ui/ListField';
 import {
   APPLICATION_DRAFT_KEY,
   POSTING_STATUS_LABELS,
@@ -62,7 +61,6 @@ export function PostingDialog({
       status,
     },
   );
-  const baseId = useId();
   const country = draft.country.trim();
 
   return (
@@ -113,31 +111,21 @@ export function PostingDialog({
           label="Employer's reference (optional)"
           value={draft.external_id}
           check={checkReference}
-          placeholder="R12345"
+          placeholder="REQ-1234"
           onChange={(reference) => edit({ external_id: reference })}
         />
-        <div className="space-y-1">
-          <label htmlFor={`${baseId}-source`} className={FIELD_LABEL_CLASS}>
-            Found through
-          </label>
-          <SelectMenu<PostingSource | ''>
-            id={`${baseId}-source`}
-            value={draft.source ?? ''}
-            onChange={(source) => edit({ source: source || null })}
-            options={[{ value: '', label: 'Not specified' }, ...optionsOf(SOURCE_LABELS)]}
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor={`${baseId}-status`} className={FIELD_LABEL_CLASS}>
-            The posting is
-          </label>
-          <SelectMenu<PostingStatus>
-            id={`${baseId}-status`}
-            value={draft.status}
-            onChange={(status) => edit({ status })}
-            options={optionsOf(POSTING_STATUS_LABELS)}
-          />
-        </div>
+        <ListField<PostingSource | ''>
+          label="Found through"
+          value={draft.source ?? ''}
+          onChange={(source) => edit({ source: source || null })}
+          options={[{ value: '', label: 'Not specified' }, ...optionsOf(SOURCE_LABELS)]}
+        />
+        <ListField<PostingStatus>
+          label="The posting is"
+          value={draft.status}
+          onChange={(status) => edit({ status })}
+          options={optionsOf(POSTING_STATUS_LABELS)}
+        />
         {draft.source === 'event' && (
           <CheckedField
             label="Event (optional)"

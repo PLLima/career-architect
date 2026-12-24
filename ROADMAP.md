@@ -180,6 +180,17 @@ Planned:
 | `userSettings` | 3–4 | `ownerUserId`, `professionalId`, `onboardingState` (`documentStudio`, `careerDatabase`, `jobDigest`), `languagePreferences` (`recordLanguages`, `defaultLanguage`, `documentLanguages`, `uiLanguage`), `studioPreferences` (`templateProfileId`, palette, typography, writingStyle), `portfolioExportPreferences` (LinkedIn tone/format), `jobDigestPreferences` (roles, locations, remote, contracts, exclusions, cadence), encrypted BYOK references, optional deploy webhooks |
 | `templateProfiles` | 3–4 | Deterministic LaTeX scaffold presets (4–6 layout templates, color palettes, typography tokens, spacing rules) rendered by `latex_scaffold.py` |
 
+### Open Decision — Where Data and Files Live
+
+MongoDB Atlas and Cloudinary stay for the single-user part of Phase 3. The question comes back before the first hosted service (**Multi-Machine Auth & Cloud Sync**), because moving is cheapest before other people's data is in it.
+
+- **References are no reason to move.** An application points at its posting, resume and letter, and MongoDB reads and checks such links well enough at this size. Career entries, with their languages and nested lists, suit documents.
+- **What does count is separating people.** With shared collections, every query has to name its owner, and one that forgets it shows somebody else's career. A database with row-level security, such as PostgreSQL, refuses that by itself.
+- **Files have to become private.** Today, anybody with the link of a PDF can open it. That is meant for the public resume, but not for a targeted resume or a cover letter.
+- **Leaning toward** one service with PostgreSQL, private file storage and sign-in, hosted in the European Union, such as Supabase. Entries can stay documents in it (`jsonb`), and Cloudinary would go. The alternative is MongoDB with another file storage and a separate sign-in.
+- **To keep the move small:** database access is already inside `src/db/` and should stay there. Cloudinary is less contained, because about a dozen modules know of it, so new code should not add to them. `pllima.com` reads the same database, so it moves together with the app.
+- **To check before deciding:** regions and data processing terms, cost with the expected number of people, export and deletion of one person's data, and a trial move of a copy.
+
 ---
 
 ## 5. Hardware Bottleneck & Hybrid LLM Architecture

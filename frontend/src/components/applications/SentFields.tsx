@@ -1,8 +1,7 @@
-import { useId } from 'react';
 import type { Channel, SentDocument } from '../../api/applicationTypes';
 import { choiceCardClass } from '../ui/choiceCard';
 import { FIELD_LABEL_CLASS } from '../ui/CheckedField';
-import { SelectMenu } from '../ui/SelectMenu';
+import { ListField } from '../ui/ListField';
 import {
   CHANNEL_LABELS,
   DOCUMENT_NAMES,
@@ -52,18 +51,12 @@ export function ChannelField({
   value: Channel | null;
   onChange: (value: Channel | null) => void;
 }) {
-  const id = useId();
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
-        How did you apply?
-      </label>
-      <SelectMenu<Channel | ''>
-        id={id}
-        value={value ?? ''}
-        onChange={(channel) => onChange(channel || null)}
-        options={[{ value: '', label: 'Not specified' }, ...optionsOf(CHANNEL_LABELS)]}
-      />
-    </div>
+    <ListField<Channel | ''>
+      label="How did you apply?"
+      value={value ?? ''}
+      onChange={(channel) => onChange(channel || null)}
+      options={[{ value: '', label: 'Not specified' }, ...optionsOf(CHANNEL_LABELS)]}
+    />
   );
 }

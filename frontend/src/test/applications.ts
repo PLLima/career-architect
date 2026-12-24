@@ -27,7 +27,7 @@ export function makeApplication(patch: Partial<Application> = {}): Application {
       description: 'Build engines.',
       source: 'company_site',
       event_name: '',
-      external_id: 'R12345',
+      external_id: 'REQ-1234',
       status: 'open',
       fetched_at: '2026-11-30T09:00:00+00:00',
     },

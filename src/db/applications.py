@@ -51,6 +51,9 @@ _DOCUMENT_FIELDS: dict[str, tuple[str, DocumentArchiveCollection]] = {
     "cover_letter": ("coverLetterId", "coverLetters"),
 }
 
+# What an application holds until something was sent.
+_NOTHING_SENT: dict[str, Any] = {"sentDocuments": [], "channel": None, "appliedAt": None}
+
 
 def _as_utc(value: Any) -> datetime.datetime | None:
     """A stored moment: the database returns it in UTC without saying so."""
@@ -277,7 +280,7 @@ class ApplicationRepository:
                 "statusHistory": [*_records(current.get("statusHistory")), stored],
             }
             if step.stage == "preparation":
-                return {**fields, "appliedAt": None, "channel": None, "sentDocuments": []}
+                return fields | _NOTHING_SENT
             if step.stage == "documents" and step.state == "waiting" and step.date:
                 fields["appliedAt"] = current.get("appliedAt") or step.date
             if step.channel:
@@ -302,7 +305,7 @@ class ApplicationRepository:
             status = {key: _text(history[-2], key) for key in ("stage", "state")}
             fields: dict[str, Any] = {"status": status, "statusHistory": history[:-1]}
             if status["stage"] == "preparation":
-                fields |= {"appliedAt": None, "channel": None, "sentDocuments": []}
+                fields |= _NOTHING_SENT
             return fields
 
         return self._change(application_id, change)
@@ -371,11 +374,9 @@ class ApplicationRepository:
                 "resumeId": None,
                 "coverLetterId": None,
                 field: document_id,
-                "sentDocuments": [],
-                "channel": None,
+                **_NOTHING_SENT,
                 "status": {"stage": first.stage, "state": first.state},
                 "statusHistory": [_stored_step(first)],
-                "appliedAt": None,
                 "companyResearchSummary": known.company_research,
                 "answeredQuestions": [item.model_dump() for item in known.answered_questions],
                 "notes": "",

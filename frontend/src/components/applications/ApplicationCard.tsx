@@ -25,6 +25,7 @@ import {
   ORIGIN_LABELS,
   POSTING_STATUS_LABELS,
   SOURCE_LABELS,
+  documentsOf,
 } from './applicationMeta';
 
 /** What a dialog of an application is for. */
@@ -94,8 +95,8 @@ export function ApplicationCard({
   const titleId = useId();
   const detailsId = useId();
   const hasApplied = status.stage !== 'preparation';
-  const written = { resume: application.resume_id, cover_letter: application.cover_letter_id };
-  const missing = DOCUMENTS.filter((name) => !written[name]);
+  const written = documentsOf(application);
+  const missing = DOCUMENTS.filter((name) => !written.includes(name));
 
   const facts = [
     ['Applied on', application.applied_at],
@@ -159,7 +160,7 @@ export function ApplicationCard({
       </div>
 
       <ul className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-text-muted">
-        {DOCUMENTS.filter((name) => written[name]).map((name) => (
+        {written.map((name) => (
           <li key={name} className="flex flex-wrap items-center gap-2">
             {application[name] ? (
               <OpenLinkButton

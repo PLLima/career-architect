@@ -72,6 +72,17 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
+### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f`, `2dbc167`, `3255054`, to Be Released in `v2.5.0`)
+- **Status:** ⏳ built and checked automatically; the installed app was not tried yet.
+- **Owner's request:** keep what each document was written for, and follow every application from the first document to the answer.
+- **Done in the owner's database (December 24, 2026, after a backup):** the older documents have one of the five types, the number of website projects is stored in the profile, and every targeted resume and networking handout has its application, with the letters written for it. The comparison with the backup shows no other change.
+- **Decided on the way:**
+  - *An application appears only when a document is saved and published.* A letter for the same position joins it later, and a document that was sent is never replaced.
+  - *Not every document is sent*, so an application says which ones were.
+  - *Handouts use the same collections*: the event is the source of the posting.
+- **To try by hand:** TRK-1 to TRK-14, NAV-1, NAV-2, PUB-3, PUB-5 and PUB-8 of [MANUAL_TESTS.md](MANUAL_TESTS.md).
+- **Update first:** `v2.4.0` still opens everything, but it stores letters under the old type and creates no applications.
+
 ### ✅ Manual Follow-Up — Achievements by Their Outcome (`495faff`, Done by the Owner December 24, 2026, Released in `v2.4.0`)
 - **Status:** ✅ SEC-7 and SEC-20 passed in the installed app on Linux.
 - **Owner's request:** the **Outcome** of an achievement, set for all seven on December 24, 2026, is a filter and a sort order of the section.
@@ -199,7 +210,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 3. Permanent QA Regression Ledger (`v1.0.0` – `v2.4.0` — Resolved)
+## 3. Permanent QA Regression Ledger (`v1.0.0` – `v2.5.0` — Resolved)
 
 ### Summary Index (December 13, 2026 Hardening & Release Polish)
 
@@ -427,6 +438,14 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Cards That Agree With the Resume** | An achievement whose award is only "Participant" counted as a participation in a one-page resume, but its card said so only when somebody had chosen it. | `495faff` | `entryChoices.test.ts`, `sectionBrowse.test.ts`, `CareerDatabaseView.test.tsx`, `test_shared_selection.py` |
 | **Heading of the Failure Notice** | It skipped a heading level, which a screen reader announces as a missing section. | `4cf8fef` | `accessibility.test.tsx` |
 | **Same Entries When Made Again** | Making a resume again for one corrected sentence also changed its entries, because the model chose them in every run. | `2b4069f` | `test_kept_entries.py`, `keptEntries.test.tsx`, `KeepEntriesChoice.test.tsx`, `useEarlierResume.test.ts` |
+
+### Summary Index (December 24, 2026 Applications)
+
+| Area | Issue Resolved | Commit(s) | Automated Regression Guard |
+| :--- | :--- | :---: | :--- |
+| **Five Types of Documents** | Saved documents carried the names of earlier versions, and every cover letter was stored as a targeted resume, so the list of types showed the same kind several times. New documents have one of five types, and the old names are still read. | `dde049f` | `test_document_types.py` |
+| **What Happened After Saving** | Nothing recorded for which posting a document was written, whether it was sent, or what came of it. Saving a document now creates or completes its application. | `2dbc167` | `test_applications.py`, `test_safe_to_stop.py` |
+| **Following an Application** | There was no place to see or change where an application stands. | `3255054` | `ApplicationsView.test.tsx`, `applicationFlow.test.tsx`, `applicationStatus.test.ts`, `DayField.test.tsx`, axe tests, layout views |
 
 ---
 

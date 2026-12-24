@@ -1,5 +1,4 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useId } from 'react';
 import type {
   AnswerOrigin,
   AnsweredQuestion,
@@ -10,11 +9,12 @@ import type { ArchivedDocument, ArchivedDocumentsResponse } from '../../api/prof
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { checkRequired } from '../../utils/contactChecks';
 import { localIsoDate } from '../../utils/localTime';
-import { CheckedArea, CheckedField, FIELD_LABEL_CLASS } from '../ui/CheckedField';
+import { CheckedArea, CheckedField } from '../ui/CheckedField';
 import { DayField } from '../ui/DayField';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { FormDialog } from '../ui/FormDialog';
-import { SelectMenu, type SelectOption } from '../ui/SelectMenu';
+import { ListField } from '../ui/ListField';
+import type { SelectOption } from '../ui/SelectMenu';
 import {
   APPLICATION_DRAFT_KEY,
   DOCUMENT_NAMES,
@@ -85,7 +85,6 @@ export function DetailsDialog({
       notes: application.notes,
     },
   );
-  const baseId = useId();
   const answers = draft.answered_questions;
   const editAnswer = (index: number, patch: Partial<AnsweredQuestion>) =>
     edit({
@@ -132,19 +131,14 @@ export function DetailsDialog({
       {isRestored && <RestoredDraftNote />}
       <div className="grid gap-4 sm:grid-cols-2">
         {documentLists.map(({ label, field, options }) => (
-          <div key={field} className="min-w-0 space-y-1">
-            <label htmlFor={`${baseId}-${field}`} className={FIELD_LABEL_CLASS}>
-              {label}
-            </label>
-            <SelectMenu
-              id={`${baseId}-${field}`}
-              ariaLabel={label}
-              searchLabel="Search documents"
-              value={draft[field] ?? ''}
-              onChange={(id) => chooseDocument({ [field]: id || null })}
-              options={options}
-            />
-          </div>
+          <ListField
+            key={field}
+            label={label}
+            searchLabel="Search documents"
+            value={draft[field] ?? ''}
+            onChange={(id) => chooseDocument({ [field]: id || null })}
+            options={options}
+          />
         ))}
       </div>
 
@@ -206,17 +200,13 @@ export function DetailsDialog({
               onChange={(answer) => editAnswer(index, { answer })}
             />
             <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-0 flex-1 basis-48 space-y-1">
-                <label htmlFor={`${baseId}-origin-${index}`} className={FIELD_LABEL_CLASS}>
-                  Asked
-                </label>
-                <SelectMenu<AnswerOrigin>
-                  id={`${baseId}-origin-${index}`}
-                  value={item.origin}
-                  onChange={(origin) => editAnswer(index, { origin })}
-                  options={optionsOf(ORIGIN_LABELS)}
-                />
-              </div>
+              <ListField<AnswerOrigin>
+                label="Asked"
+                className="flex-1 basis-48"
+                value={item.origin}
+                onChange={(origin) => editAnswer(index, { origin })}
+                options={optionsOf(ORIGIN_LABELS)}
+              />
               <button
                 type="button"
                 aria-label={`Remove question ${index + 1}`}

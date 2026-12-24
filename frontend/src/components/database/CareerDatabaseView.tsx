@@ -743,7 +743,9 @@ export function CareerDatabaseView({
 
                 {activeItems.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
-                    No matching entries in {activeSectionConfig.label}.
+                    {sectionItems.length === 0
+                      ? `Nothing in ${activeSectionConfig.label} yet.`
+                      : `No matching entries in ${activeSectionConfig.label}.`}
                   </div>
                 ) : (
                   <div className="space-y-2.5">

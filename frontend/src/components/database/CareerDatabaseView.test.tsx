@@ -1003,6 +1003,24 @@ describe('CareerDatabaseView section browsing', () => {
     }));
   }
 
+  it('says that a section has nothing yet, instead of that nothing matches', async () => {
+    const user = userEvent.setup();
+    const { api } = setupDatabaseMockApi((profile) => ({ ...profile, interests: [] }));
+    render(
+      <CareerDatabaseView
+        api={api}
+        section="interests"
+        githubDeployConfigured={false}
+        onOpenStudio={() => {}}
+      />,
+    );
+    expect(await screen.findByText('Nothing in Interests yet.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Projects/ }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search Projects' }), 'nowhere');
+    expect(screen.getByText('No matching entries in Projects.')).toBeInTheDocument();
+  });
+
   it('filters, sorts and paginates a section list, keeping the state per section', async () => {
     const user = userEvent.setup();
     const profile = { ...makeSeedProfile(), projects: makeProjects(15) };

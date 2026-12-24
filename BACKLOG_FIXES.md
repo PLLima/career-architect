@@ -448,11 +448,12 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Following an Application** | There was no place to see or change where an application stands. | `3255054` | `ApplicationsView.test.tsx`, `applicationFlow.test.tsx`, `applicationStatus.test.ts`, `DayField.test.tsx`, axe tests, layout views |
 | **Sorting Next to the Title** | Sorting shared a box with the filters: alone in it when there was nothing to filter, and breaking the row when there was a lot. Saved Documents had a filter bar of its own, with the system's calendar and without a search. | `62c23a2` | `ArchivedDocumentsView.test.tsx`, `CareerDatabaseView.test.tsx`, `MediaManagerView.test.tsx`, layout views `documentFilters`, `achievements` |
 | **Documents by Application Status** | A saved resume or letter did not say what became of it. | `62c23a2` | `test_applications.py`, `ArchivedDocumentsView.test.tsx` |
-| **Applications in English** | Postings were kept as they were pasted, in several languages and forms, so that nothing could compare or reuse them. | `THIS_COMMIT` | `test_english_texts.py`, `test_applications.py`, `ApplicationsView.test.tsx`, `applicationFlow.test.tsx` |
-| **A History That Can Be Corrected** | Only the last step could be taken back, so a forgotten test or a wrong day stayed. | `THIS_COMMIT` | `test_applications.py`, `applicationStatus.test.ts`, `ApplicationsView.test.tsx`, layout view `applicationHistory` |
-| **Missing Cases** | More information to send, an offer under discussion, a canceled position, and several ways to find a job or to apply had no word of their own. | `THIS_COMMIT` | `test_applications.py`, `applicationStatus.test.ts` |
-| **Resumes Told Apart by Language** | The list of documents of an application showed the Master CV three times without its language. | `THIS_COMMIT` | `ApplicationsView.test.tsx` |
-| **A Choice Undone by Leaving a Field** | Where a click does not move the focus (WebKit), choosing from a list wrote the day field that was left with the values from before. | `THIS_COMMIT` | `ApplicationsView.test.tsx` |
+| **Applications in English** | Postings were kept as they were pasted, in several languages and forms, so that nothing could compare or reuse them. | `345204e` | `test_english_texts.py`, `test_applications.py`, `ApplicationsView.test.tsx`, `applicationFlow.test.tsx` |
+| **A History That Can Be Corrected** | Only the last step could be taken back, so a forgotten test or a wrong day stayed. | `345204e` | `test_applications.py`, `applicationStatus.test.ts`, `ApplicationsView.test.tsx`, layout view `applicationHistory` |
+| **Missing Cases** | More information to send, an offer under discussion, a canceled position, and several ways to find a job or to apply had no word of their own. | `345204e` | `test_applications.py`, `applicationStatus.test.ts` |
+| **Resumes Told Apart by Language** | The list of documents of an application showed the Master CV three times without its language. | `345204e` | `ApplicationsView.test.tsx` |
+| **A Choice Undone by Leaving a Field** | Where a click does not move the focus (WebKit), choosing from a list wrote the day field that was left with the values from before. | `345204e` | `ApplicationsView.test.tsx` |
+| **An Empty Section Says So** | A career section without entries said that nothing matched, although nothing was searched. | `THIS_COMMIT` | `CareerDatabaseView.test.tsx` |
 
 ---
 

@@ -72,6 +72,16 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
+### ⏳ Manual Follow-Up — Achievements by Their Outcome (`495faff`)
+- **Status:** ⏳ waiting for the owner's try in the installed app.
+- **Owner's request:** the **Outcome** of an achievement, set for all seven on December 24, 2026, is a filter and a sort order of the section.
+- **Decided on the way:**
+  - *One rule:* an achievement left at **Decided from the award or role** is judged as the one-page resume judges it. The same examples test both sides (`tookPart` in `tests/entry_examples.json`).
+  - *The card* names every participation, also one that nobody chose, so that it agrees with the filter. Before, it only named the chosen ones.
+  - *Sorted by outcome*, results come first, and the latest before the others.
+- **Tokens:** the field does not lower the cost of a run. The rule works without a model, and a chosen outcome adds a few characters to what the model reads (266 for the seven achievements).
+- **To try by hand:** SEC-7 and SEC-20 of [MANUAL_TESTS.md](MANUAL_TESTS.md).
+
 ### ✅ Manual Follow-Up — The Program Is Called Like the App (`4961257`, Done by the Owner December 24, 2026, Released in `v2.3.1`)
 - **Status:** ✅ UPD-1 and UPD-3 passed on Linux, from `v2.3.0` to the renamed program.
 - **Owner's finding:** the build still named the old `ai-resume-studio`. The installed program and its Linux icons had that name too.
@@ -414,6 +424,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **A Missing Education Type** | A draft without one was refused by a message that did not say which field it was about. | `d364fd1` | `SectionItemModal.test.tsx` |
 | **Documents Shared Through Links** | A tool that replaced two linked files left their copies on Google Drive behind. Both links are back, and the copies are up to date. | `55984ca` | `test_prompts.py` |
 | **The Old Name of the Program** | The installed program and its icons were still called `ai-resume-studio`, from before the project was renamed. | `4961257` | `test_tauri_config.py` |
+| **Cards That Agree With the Resume** | An achievement whose award is only "Participant" counted as a participation in a one-page resume, but its card said so only when somebody had chosen it. | `495faff` | `entryChoices.test.ts`, `sectionBrowse.test.ts`, `CareerDatabaseView.test.tsx`, `test_shared_selection.py` |
 | **Heading of the Failure Notice** | It skipped a heading level, which a screen reader announces as a missing section. | `4cf8fef` | `accessibility.test.tsx` |
 | **Same Entries When Made Again** | Making a resume again for one corrected sentence also changed its entries, because the model chose them in every run. | `2b4069f` | `test_kept_entries.py`, `keptEntries.test.tsx`, `KeepEntriesChoice.test.tsx`, `useEarlierResume.test.ts` |
 

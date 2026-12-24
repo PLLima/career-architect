@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import examples from '../../../tests/entry_examples.json';
+import { checkRequired } from './contactChecks';
 import {
   checkCourseworkEnd,
   checkEnd,
   checkIssued,
-  checkRequired,
   checkStart,
   checkSubCategory,
   checkTexts,

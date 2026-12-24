@@ -3,11 +3,11 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import type { LocalizedString, ProfileLocale } from '../../api/profileTypes';
 import { revealFieldErrors } from '../../hooks/useFieldError';
 import { formatEnumLabel } from '../../utils/careerRichText';
+import { checkRequired } from '../../utils/contactChecks';
 import {
   MAX_POSITION,
   checkCourseworkEnd,
   checkEnd,
-  checkRequired,
   checkStart,
   readMonth,
 } from '../../utils/entryChecks';

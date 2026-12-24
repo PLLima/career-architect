@@ -39,11 +39,6 @@ interface ProfileCoreEditorProps {
   onSave: (payload: ProfessionalCoreUpdateRequest) => Promise<boolean>;
 }
 
-/**
- * Profile Core cards stretch to the tallest card in their grid row, so their
- * content is centered vertically to avoid a block of empty space at the bottom
- * of the shorter card.
- */
 /** Mirrors `SENIOR_RESUME_YOE_THRESHOLD` in `src/utils/pdf_compiler.py`. */
 const AUTO_TWO_PAGE_MIN_YEARS = 8;
 const AUTO_PAGE_CAP_LABEL = 'Auto (by years of experience)';
@@ -51,6 +46,11 @@ const AUTO_PAGE_CAP_HINT =
   `Auto keeps Targeted Resumes to 1 page and allows 2 pages with ${AUTO_TWO_PAGE_MIN_YEARS}+ ` +
   "years of full-time experience (internships, tutoring and volunteering don't count).";
 
+/**
+ * Profile Core cards stretch to the tallest card in their grid row, so their
+ * content is centered vertically to avoid a block of empty space at the bottom
+ * of the shorter card.
+ */
 const CORE_CARD_CLASS =
   'flex flex-col justify-center gap-3 rounded-xl border border-border-subtle bg-surface-panel p-4';
 

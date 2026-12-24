@@ -3,7 +3,7 @@
  * it saves (`src/utils/entry_checks.py`); `tests/entry_examples.json` keeps both alike.
  */
 import { PROFILE_LOCALES, type LocalizedString, type ProfileLocale } from '../api/profileTypes';
-import type { Check, Checked } from './contactChecks';
+import { type Check, type Checked, checkRequired, tooLong } from './contactChecks';
 
 export const FIRST_YEAR = 1900;
 export const LAST_YEAR = 2099;
@@ -39,8 +39,6 @@ export const MAX_POSITION = 999;
 export const MAX_LINE_CHARS = 300;
 const MAX_GROUP_CHARS = 120;
 
-const tooLong = (max: number) => `Use at most ${max} characters.`;
-
 /**
  * What is wrong with a name or a title: one that is needed (`what`) is there in at least one
  * language, and none is too long. An error in a language that is not shown says which.
@@ -60,18 +58,6 @@ export function checkTexts(
     long && `${tooLong(MAX_LINE_CHARS)}${long === shown ? '' : ` (${long.toUpperCase()})`}`
   );
 }
-
-/** One line of text that is needed. */
-export const checkRequired =
-  (what: string, max: number): Check =>
-  (raw) => {
-    const value = raw.trim().replace(/[ \t]+/g, ' ');
-    return !value
-      ? { error: `Enter ${what}.` }
-      : value.length > max
-        ? { error: tooLong(max) }
-        : { value };
-  };
 
 /** The group of a skill, written like the group that exists already. */
 export const checkSubCategory =

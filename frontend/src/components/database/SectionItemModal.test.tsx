@@ -204,6 +204,72 @@ describe('SectionItemModal', () => {
     expect(group).toHaveValue('Data Tools');
   });
 
+  it('names every choice in the language that is shown, and stores the same', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const props = {
+      isEditing: false,
+      skills: [],
+      saving: false,
+      error: null,
+      onSave,
+      onClose: vi.fn(),
+    };
+    const { unmount } = render(
+      <SectionItemModal
+        {...props}
+        section="skills"
+        initialItem={{ ...createEmptySectionItem('skills'), name: { en: 'Rust' } }}
+      />,
+    );
+    const show = (name: string) => user.click(screen.getByRole('button', { name }));
+    await show('fr');
+    const category = screen.getByLabelText('Category *');
+    expect(category).toHaveTextContent('Compétence technique');
+    expect(category.firstChild).toHaveAttribute('lang', 'fr');
+    chooseOption(screen.getByLabelText('Proficiency Level (Optional)'), '5 (le plus élevé)');
+    await show('pt-br');
+    expect(category).toHaveTextContent('Competência técnica');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave.mock.lastCall?.[0]).toMatchObject({
+      category: 'hard_skill',
+      proficiencyLevel: 5,
+    });
+    unmount();
+
+    const education = render(
+      <SectionItemModal
+        {...props}
+        section="education"
+        initialItem={createEmptySectionItem('education')}
+      />,
+    );
+    await show('fr');
+    const type = screen.getByLabelText('Education Type');
+    expect(type).toHaveTextContent('Diplôme');
+    chooseOption(type, 'Cours de langue');
+    await show('pt-br');
+    expect(type).toHaveTextContent('Curso de idiomas');
+    expect(screen.getByRole('button', { name: /^Country: / })).toHaveTextContent('Nenhum país');
+    education.unmount();
+
+    render(
+      <SectionItemModal
+        {...props}
+        section="languages"
+        initialItem={createEmptySectionItem('languages')}
+      />,
+    );
+    await show('fr');
+    const framework = screen.getByLabelText('Framework / Standard');
+    expect(framework).toHaveTextContent('CEFR (Cadre européen commun)');
+    expect(screen.getByLabelText(/^Proficiency Level/)).toHaveTextContent('Choose a level');
+    chooseOption(framework, 'Aucun référentiel');
+    expect(screen.getByLabelText(/^Proficiency Level/)).toHaveTextContent(
+      'Choose a framework first',
+    );
+  });
+
   it('offers only the levels a skill can have, and none for a new one', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(undefined);

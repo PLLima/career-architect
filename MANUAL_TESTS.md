@@ -131,10 +131,11 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | SEC-12 | Type `9/2025` as the start date and leave the field. Then type `2025-13`, and an end date before the start, and save. Empty the end date, and select **Present**. | The first becomes `2025-09`. The others are refused, with the reason below the field. Emptying the end date only asks for one, until you select **Present**. |
 | ☐ | SEC-13 | In a `TEST` achievement, choose one date, type another and press `Enter`, and remove one. Remove the other too, and save. | Each date joins the list. Without any, the app asks for one. |
 | ☐ | SEC-14 💻 | In a `TEST` education entry, open **Country**, type `alle`, and press `Enter`. Look at the entry in French and in Portuguese. Open the list again and type `usa`. | The list finds a country by its name in any of the three languages, or by a usual short form. Germany is written in each language. |
-| ☐ | SEC-15 | Add a `TEST` skill and open **Proficiency Level (Optional)**. Then open **Portfolio Website**, type `1.5` as the **Display Order**, and try to close that part and to save. | The levels are a list from 1 to 5, and a new skill has none. The wrong order is refused, and its part stays open until it is correct. |
+| ☐ | SEC-15 | In a `TEST` project, select **New Skill** and open **Proficiency Level (Optional)**. Then open **Portfolio Website**, type `1.5` as the **Display Order**, and try to close that part and to save. | The levels are a list from 1 to 5, and a new skill has none. The wrong order is refused, and its part stays open until it is correct. |
 | ☐ | SEC-16 | In each section, select the button that adds an entry, and then **Create Entry** right away. Write the name of one in French only, and save it. | Every form asks for what the entry cannot go without, such as its name or its company, and goes to the first empty field. One language is enough. Delete the entry again. |
 | ☐ | SEC-17 | Add a `TEST` language. Choose the framework **CEFR** and a level, then another framework. Choose **Custom Framework** and save without a name. Then cancel. | A new language has no level until you choose one, and changing the framework asks for the level again. The name of your own framework is asked for. |
 | ☐ | SEC-18 | Add a `TEST` skill, type `languages` as the **Sub-Category**, and leave the field. Empty it and leave it again. Then cancel. | The first is written like the group that exists, `Languages`. Without a group, the field asks for one. |
+| ☐ | SEC-19 | In a `TEST` education entry, choose `Germany` as the **Country** and `Language Course` as the **Education Type**, and select **FR**. Open both lists, and do the same with **PT-BR**. Save the entry, select **FR** for the whole list, and open the filter **Type**. | The lists, the chosen values, the card of the entry and the filter show the names in the language you selected (`Allemagne`, `Cours de langue`). The countries are in the alphabetical order of that language. The other lists of an entry do the same: a skill's category and level, a language's framework and level, and an achievement's outcome. |
 
 ### 5. Visual Media (MED)
 
@@ -335,7 +336,7 @@ These are not faults:
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR and SAF |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-18, INT-16 and APP-8 |
+| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16 and APP-8 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB and SAF-7 |

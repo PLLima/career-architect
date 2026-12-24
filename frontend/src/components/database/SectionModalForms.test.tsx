@@ -77,9 +77,9 @@ describe('SectionFormFields layout', () => {
   it('lets an achievement say whether it shows a result', () => {
     const { onSetNested } = renderForm('achievements', { metadata: {} });
     const outcome = screen.getByRole('combobox', { name: /Outcome/ });
-    expect(outcome).toHaveTextContent('Decided from the award or role');
+    expect(outcome).toHaveTextContent('Déduit du prix ou du rôle');
     expect(screen.getByText(/One-page resumes list results first/)).toBeInTheDocument();
-    chooseOption(outcome, 'Took part only');
+    chooseOption(outcome, 'Participation seulement');
     expect(onSetNested).toHaveBeenCalledWith('metadata', 'outcome', 'participation');
   });
 

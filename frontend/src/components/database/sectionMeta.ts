@@ -6,6 +6,7 @@ import type {
   InterestItem,
   LanguageItem,
   LocalizedString,
+  ProfileLocale,
   ProfileSectionName,
   ProjectItem,
   SkillItem,
@@ -15,6 +16,7 @@ import {
   formatEnumLabel,
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
+import { choiceLabel, levelLabel } from '../../utils/entryChoices';
 
 /** Career Database views: Profile Core, media, each section, documents and external profiles. */
 export type DatabaseNavKey =
@@ -288,7 +290,7 @@ function yesNo(value: boolean | undefined): string {
 export function summarizeSectionItem(
   section: ProfileSectionName,
   rawItem: Record<string, unknown>,
-  locale: string = 'en',
+  locale: ProfileLocale = 'en',
 ): ItemCardSummary {
   switch (section) {
     case 'experiences': {
@@ -342,10 +344,10 @@ export function summarizeSectionItem(
         ? ` (CW ${it.timeline.courseworkEndDate})`
         : '';
       const badges: CardBadge[] = [
-        { label: it.metadata?.ongoing ? 'Ongoing' : 'Completed' },
+        { label: choiceLabel('status', it.metadata?.ongoing ? 'ongoing' : 'completed', locale) },
       ];
       if (it.metadata?.type) {
-        badges.push({ label: formatEnumLabel(it.metadata.type) });
+        badges.push({ label: choiceLabel('educationType', it.metadata.type, locale) });
       }
       return {
         title: pickLocalized(it.institution, locale) || 'Untitled Institution',
@@ -375,15 +377,15 @@ export function summarizeSectionItem(
       const isSoft = isSoftSkillCategory(it.category);
       const badges: CardBadge[] = [
         {
-          label: formatEnumLabel(it.category),
+          label: choiceLabel('skillCategory', it.category, locale),
           tone: isSoft ? 'soft-skill' : 'hard-skill',
         },
       ];
       if (it.subCategory?.trim()) {
-        badges.push({ label: it.subCategory.trim() });
+        badges.push({ label: choiceLabel('skillGroup', it.subCategory.trim(), locale) });
       }
       if (it.proficiencyLevel) {
-        badges.push({ label: `Level ${it.proficiencyLevel}/5` });
+        badges.push({ label: levelLabel(it.proficiencyLevel, locale) });
       }
       return {
         title: pickLocalized(it.name, locale) || 'Untitled Skill',
@@ -500,7 +502,7 @@ export function summarizeSectionItem(
         description: '',
         badges: [
           ...(eventTypeLabel ? [{ label: formatEnumLabel(eventTypeLabel) }] : []),
-          ...(it.metadata?.outcome === 'participation' ? [{ label: 'Took part only' }] : []),
+          ...(it.metadata?.outcome === 'participation' ? [{ label: choiceLabel('outcome', 'participation', locale) }] : []),
         ],
         techStackRefs: [],
         linkUrl: it.link || '',

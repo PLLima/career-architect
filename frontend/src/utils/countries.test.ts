@@ -1,16 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRY_OPTIONS, countryName, countryNames, findCountry } from './countries';
+import { PROFILE_LOCALES } from '../api/profileTypes';
+import { countryName, countryNames, countryOptions, findCountry } from './countries';
 
 describe('countries', () => {
   it('understands every name of every country', () => {
-    expect(COUNTRY_OPTIONS.length).toBeGreaterThan(200);
-    for (const { value: code, label, keywords = [] } of COUNTRY_OPTIONS) {
+    const countries = countryOptions('en');
+    expect(countries.length).toBeGreaterThan(200);
+    for (const { value: code, label, keywords = [] } of countries) {
       for (const name of [code, label, ...keywords]) {
         expect(findCountry(name), name).toBe(code);
       }
     }
-    const names = COUNTRY_OPTIONS.map(({ label }) => label);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
+  });
+
+  it('lists the countries in the language that is shown, in its order', () => {
+    for (const locale of PROFILE_LOCALES) {
+      const countries = countryOptions(locale);
+      const names = countries.map(({ label }) => label);
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, locale)));
+      const germany = countries.find(({ value }) => value === 'DE');
+      expect(germany).toMatchObject({ label: countryNames('DE')[locale], lang: locale });
+    }
+    // É is next to E, not after Z.
+    const french = countryOptions('fr').map(({ label }) => label);
+    expect(french.indexOf('Égypte')).toBeLessThan(french.indexOf('France'));
   });
 
   it('writes a country in one way, however it is given', () => {

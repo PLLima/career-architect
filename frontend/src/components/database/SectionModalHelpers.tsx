@@ -2,7 +2,6 @@ import { ChevronDown, ChevronRight, Globe } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import type { LocalizedString, ProfileLocale } from '../../api/profileTypes';
 import { revealFieldErrors } from '../../hooks/useFieldError';
-import { formatEnumLabel } from '../../utils/careerRichText';
 import { checkRequired } from '../../utils/contactChecks';
 import {
   MAX_POSITION,
@@ -11,6 +10,7 @@ import {
   checkStart,
   readMonth,
 } from '../../utils/entryChecks';
+import { choiceOptions } from '../../utils/entryChoices';
 import { LocalizedStringInput } from './LocalizedFields';
 import {
   LANGUAGE_FRAMEWORKS,
@@ -36,28 +36,20 @@ export const FORM_GRID_3_CLASS = 'grid grid-cols-1 items-start gap-3 sm:grid-col
 export const ALIGNED_CHECKBOX_CLASS =
   'inline-flex h-8 items-center gap-2 text-xs text-text-secondary sm:mt-6';
 
-const EDUCATION_TYPE_OPTIONS = [
-  { value: 'degree', label: 'Degree' },
-  { value: 'language_course', label: 'Language Course' },
-  { value: 'technical_course', label: 'Technical Course' },
-  { value: 'high_school', label: 'High School' },
-  { value: 'middle_school', label: 'Middle School' },
-  { value: 'certification', label: 'Certification' },
-];
-
-const ACHIEVEMENT_OUTCOME_OPTIONS = [
-  { value: '', label: 'Decided from the award or role' },
-  { value: 'result', label: 'Prize, medal, ranking or selection' },
-  { value: 'participation', label: 'Took part only' },
-];
-
-const SKILL_CATEGORY_OPTIONS = [
-  { value: 'hard_skill', label: 'Hard Skill' },
-  { value: 'soft_skill', label: 'Soft Skill' },
-];
-
 const CUSTOM_FRAMEWORK = '__custom__';
 const MAX_FRAMEWORK_CHARS = 64;
+
+const NO_FRAMEWORK: Record<ProfileLocale, string> = {
+  en: 'No framework',
+  fr: 'Aucun référentiel',
+  'pt-br': 'Nenhum padrão',
+};
+
+const CUSTOM_FRAMEWORK_LABELS: Record<ProfileLocale, string> = {
+  en: 'Custom Framework',
+  fr: 'Autre référentiel',
+  'pt-br': 'Outro padrão',
+};
 
 const NATIVE_CHECKBOX_LABELS: Record<ProfileLocale, string> = {
   en: 'Native / Mother Tongue',
@@ -126,54 +118,61 @@ export function TimelineFields({
   );
 }
 
-export function EducationTypeSelect({
-  value,
-  onChange,
-}: {
+interface ChoiceSelectProps {
   value: string;
+  /** The language the choices are named in. */
+  activeLocale: ProfileLocale;
   onChange: (next: string) => void;
+}
+
+/** One of the fixed choices of an entry; an older value that is none of them stays listed. */
+function ChoiceSelect({
+  kind,
+  label,
+  value,
+  activeLocale,
+  placeholder,
+  onChange,
+}: ChoiceSelectProps & {
+  kind: Parameters<typeof choiceOptions>[0];
+  label: string;
+  placeholder?: string;
 }) {
   const id = useId();
-  const known = EDUCATION_TYPE_OPTIONS.some((opt) => opt.value === value);
+  const options = choiceOptions(kind, activeLocale);
+  const isKnown = !value || options.some((option) => option.value === value);
   return (
     <div className="space-y-1">
       <label htmlFor={id} className={FIELD_LABEL_CLASS}>
-        Education Type
+        {label}
       </label>
       <SelectMenu
         id={id}
         value={value}
-        placeholder="Choose a type"
+        placeholder={placeholder}
         onChange={onChange}
-        options={[
-          ...(!known && value ? [{ value, label: formatEnumLabel(value) }] : []),
-          ...EDUCATION_TYPE_OPTIONS,
-        ]}
+        options={isKnown ? options : [...choiceOptions(kind, activeLocale, [value]), ...options]}
       />
     </div>
   );
 }
 
+export function EducationTypeSelect(props: ChoiceSelectProps) {
+  return (
+    <ChoiceSelect
+      {...props}
+      kind="educationType"
+      label="Education Type"
+      placeholder="Choose a type"
+    />
+  );
+}
+
 /** Whether an achievement shows a result, which one-page resumes put first. */
-export function AchievementOutcomeSelect({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-}) {
-  const id = useId();
+export function AchievementOutcomeSelect(props: ChoiceSelectProps) {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
-        Outcome
-      </label>
-      <SelectMenu
-        id={id}
-        value={value}
-        onChange={onChange}
-        options={ACHIEVEMENT_OUTCOME_OPTIONS}
-      />
+      <ChoiceSelect {...props} kind="outcome" label="Outcome" />
       <p className="text-[11px] text-text-muted">
         One-page resumes list results first. An entry that only says you took part fills a place
         that would stay empty.
@@ -182,31 +181,8 @@ export function AchievementOutcomeSelect({
   );
 }
 
-export function SkillCategorySelect({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-}) {
-  const id = useId();
-  const known = SKILL_CATEGORY_OPTIONS.some((opt) => opt.value === value);
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
-        Category *
-      </label>
-      <SelectMenu
-        id={id}
-        value={value}
-        onChange={onChange}
-        options={[
-          ...(!known && value ? [{ value, label: formatEnumLabel(value) }] : []),
-          ...SKILL_CATEGORY_OPTIONS,
-        ]}
-      />
-    </div>
-  );
+export function SkillCategorySelect(props: ChoiceSelectProps) {
+  return <ChoiceSelect {...props} kind="skillCategory" label="Category *" />;
 }
 
 interface LanguageModalFieldsProps {
@@ -298,10 +274,13 @@ export function LanguageModalFields({
             value={isNative ? '' : selectedFrameworkValue}
             onChange={handleSelectFramework}
             options={[
-              { value: '', label: 'None / Select framework...' },
-              ...LANGUAGE_FRAMEWORKS.map((fw) => ({ value: fw.id, label: fw.label })),
-              { value: CUSTOM_FRAMEWORK, label: 'Custom Framework' },
-            ]}
+              { value: '', label: NO_FRAMEWORK[activeLocale] },
+              ...LANGUAGE_FRAMEWORKS.map((fw) => ({
+                value: fw.id,
+                label: fw.labels?.[activeLocale] ?? fw.label,
+              })),
+              { value: CUSTOM_FRAMEWORK, label: CUSTOM_FRAMEWORK_LABELS[activeLocale] },
+            ].map((option) => ({ ...option, lang: activeLocale }))}
           />
         </div>
 
@@ -314,18 +293,15 @@ export function LanguageModalFields({
             disabled={isNative || !spec}
             value={isNative ? '' : matchedLevelCode}
             onChange={handleSelectPresetLevel}
+            placeholder={spec ? 'Choose a level' : 'Choose a framework first'}
             options={
               isNative
-                ? [{ value: '', label: NATIVE_LEVEL_LABELS[activeLocale] }]
-                : !spec
-                  ? [{ value: '', label: 'Select a standard first' }]
-                  : [
-                      { value: '', label: 'Select proficiency...' },
-                      ...spec.levels.map((opt) => ({
-                        value: opt.code,
-                        label: opt.labels[activeLocale] ?? opt.labels.en,
-                      })),
-                    ]
+                ? [{ value: '', label: NATIVE_LEVEL_LABELS[activeLocale], lang: activeLocale }]
+                : (spec?.levels ?? []).map((opt) => ({
+                    value: opt.code,
+                    label: opt.labels[activeLocale] ?? opt.labels.en,
+                    lang: activeLocale,
+                  }))
             }
           />
         </div>
@@ -449,34 +425,24 @@ export function DisplayOrderInput({
   );
 }
 
-const PROFICIENCY_OPTIONS = [
-  { value: '', label: 'Not set' },
-  { value: '1', label: '1 (lowest)' },
-  { value: '2', label: '2' },
-  { value: '3', label: '3' },
-  { value: '4', label: '4' },
-  { value: '5', label: '5 (highest)' },
-];
-
 /** How well a skill is mastered, if anybody says so. */
 export function ProficiencySelect({
   value,
+  activeLocale,
   onChange,
 }: {
   value: unknown;
+  activeLocale: ProfileLocale;
   onChange: (next: number | null) => void;
 }) {
-  const id = useId();
   return (
-    <div className="space-y-1 sm:w-1/2">
-      <label htmlFor={id} className={FIELD_LABEL_CLASS}>
-        Proficiency Level (Optional)
-      </label>
-      <SelectMenu
-        id={id}
+    <div className="sm:w-1/2">
+      <ChoiceSelect
+        kind="proficiency"
+        label="Proficiency Level (Optional)"
         value={String(value ?? '')}
+        activeLocale={activeLocale}
         onChange={(next) => onChange(next ? Number(next) : null)}
-        options={PROFICIENCY_OPTIONS}
       />
     </div>
   );

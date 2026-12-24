@@ -8,6 +8,8 @@ interface ProficiencyOption {
 export interface LanguageFrameworkSpec {
   id: string;
   label: string;
+  /** Its name in the other languages, where it has one. */
+  labels?: LocalizedString;
   levels: ProficiencyOption[];
 }
 
@@ -21,6 +23,7 @@ export const LANGUAGE_FRAMEWORKS: LanguageFrameworkSpec[] = [
   {
     id: 'CEFR',
     label: 'CEFR (Common European Framework)',
+    labels: { fr: 'CEFR (Cadre européen commun)', 'pt-br': 'CEFR (Quadro Europeu Comum)' },
     levels: [
       { code: 'C2', labels: { en: 'Proficient – C2', fr: 'Maîtrise – C2', 'pt-br': 'Proficiente – C2' } },
       { code: 'C1', labels: { en: 'Fluent – C1', fr: 'Courant – C1', 'pt-br': 'Fluente – C1' } },
@@ -55,6 +58,7 @@ export const LANGUAGE_FRAMEWORKS: LanguageFrameworkSpec[] = [
   {
     id: 'JLPT',
     label: 'JLPT (Japanese)',
+    labels: { fr: 'JLPT (japonais)', 'pt-br': 'JLPT (japonês)' },
     levels: [
       { code: 'N1', labels: { en: 'Advanced – JLPT N1', fr: 'Avancé – JLPT N1', 'pt-br': 'Avançado – JLPT N1' } },
       { code: 'N2', labels: { en: 'Upper Intermediate – JLPT N2', fr: 'Intermédiaire avancé – JLPT N2', 'pt-br': 'Intermediário Avançado – JLPT N2' } },
@@ -66,6 +70,7 @@ export const LANGUAGE_FRAMEWORKS: LanguageFrameworkSpec[] = [
   {
     id: 'HSK',
     label: 'HSK (Chinese)',
+    labels: { fr: 'HSK (chinois)', 'pt-br': 'HSK (chinês)' },
     levels: [
       { code: 'HSK 6', labels: { en: 'Proficient – HSK 6', fr: 'Maîtrise – HSK 6', 'pt-br': 'Proficiente – HSK 6' } },
       { code: 'HSK 5', labels: { en: 'Fluent – HSK 5', fr: 'Courant – HSK 5', 'pt-br': 'Fluente – HSK 5' } },
@@ -78,6 +83,7 @@ export const LANGUAGE_FRAMEWORKS: LanguageFrameworkSpec[] = [
   {
     id: 'TOPIK',
     label: 'TOPIK (Korean)',
+    labels: { fr: 'TOPIK (coréen)', 'pt-br': 'TOPIK (coreano)' },
     levels: [
       { code: 'TOPIK 6', labels: { en: 'Proficient – TOPIK 6', fr: 'Maîtrise – TOPIK 6', 'pt-br': 'Proficiente – TOPIK 6' } },
       { code: 'TOPIK 5', labels: { en: 'Fluent – TOPIK 5', fr: 'Courant – TOPIK 5', 'pt-br': 'Fluente – TOPIK 5' } },

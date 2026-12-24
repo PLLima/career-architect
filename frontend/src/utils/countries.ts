@@ -2,7 +2,7 @@
  * One way to write each country, however a person or a model writes it. The service has the
  * same list (`src/utils/country_names.py`) and rules (`src/utils/countries.py`).
  */
-import type { LocalizedString } from '../api/profileTypes';
+import { PROFILE_LOCALES, type LocalizedString, type ProfileLocale } from '../api/profileTypes';
 import type { SelectOption } from '../components/ui/SelectMenu';
 import data from './countryNames.json';
 
@@ -28,12 +28,27 @@ const CODES = new Map(
   ),
 );
 
-/** Every country by its English name; a search finds the other names too. */
-export const COUNTRY_OPTIONS: SelectOption[] = Object.entries(NAMES).map(([code, names]) => ({
-  value: code,
-  label: names[0],
-  keywords: [...names.slice(1), ...(ALIASES[code] ?? [])],
-}));
+const OPTIONS = new Map<ProfileLocale, SelectOption[]>();
+
+/** Every country by its name in `locale`, in order; a search finds the other names too. */
+export function countryOptions(locale: ProfileLocale): SelectOption[] {
+  const known = OPTIONS.get(locale);
+  if (known) {
+    return known;
+  }
+  const { compare } = new Intl.Collator(locale);
+  const index = PROFILE_LOCALES.indexOf(locale);
+  const options = Object.entries(NAMES)
+    .map(([code, names]) => ({
+      value: code,
+      label: names[index],
+      lang: locale,
+      keywords: [...names, ...(ALIASES[code] ?? [])],
+    }))
+    .sort((a, b) => compare(a.label, b.label));
+  OPTIONS.set(locale, options);
+  return options;
+}
 
 /** The code of the country `text` names, also after a city ("Paris, France"). */
 export function findCountry(text: string): CountryCode | null {

@@ -1,0 +1,104 @@
+/**
+ * The fixed choices of the entries, named in the language an entry is shown in. What is
+ * stored is the same in every language.
+ */
+import type { ProfileLocale } from '../api/profileTypes';
+import type { SelectOption } from '../components/ui/SelectMenu';
+import { formatEnumLabel } from './careerRichText';
+
+type Names = Record<ProfileLocale, string>;
+
+const names = (en: string, fr: string, portuguese: string): Names => ({
+  en,
+  fr,
+  'pt-br': portuguese,
+});
+
+const CHOICES = {
+  educationType: new Map([
+    ['degree', names('Degree', 'Diplôme', 'Curso superior')],
+    ['language_course', names('Language Course', 'Cours de langue', 'Curso de idiomas')],
+    ['technical_course', names('Technical Course', 'Formation technique', 'Curso técnico')],
+    ['high_school', names('High School', 'Lycée', 'Ensino médio')],
+    ['middle_school', names('Middle School', 'Collège', 'Ensino fundamental')],
+    ['certification', names('Certification', 'Certification', 'Certificação')],
+  ]),
+  outcome: new Map([
+    [
+      '',
+      names(
+        'Decided from the award or role',
+        'Déduit du prix ou du rôle',
+        'Definido pelo prêmio ou pela função',
+      ),
+    ],
+    [
+      'result',
+      names(
+        'Prize, medal, ranking or selection',
+        'Prix, médaille, classement ou sélection',
+        'Prêmio, medalha, classificação ou seleção',
+      ),
+    ],
+    ['participation', names('Took part only', 'Participation seulement', 'Apenas participação')],
+  ]),
+  skillCategory: new Map([
+    ['hard_skill', names('Hard Skill', 'Compétence technique', 'Competência técnica')],
+    [
+      'soft_skill',
+      names('Soft Skill', 'Compétence comportementale', 'Competência comportamental'),
+    ],
+  ]),
+  // Named like the headings of the documents. A group that somebody added has one name.
+  skillGroup: new Map([
+    ['Languages', names('Languages', 'Langages de programmation', 'Linguagens')],
+    [
+      'Frameworks & Libraries',
+      names('Frameworks & Libraries', 'Frameworks et bibliothèques', 'Frameworks e bibliotecas'),
+    ],
+    [
+      'Tools & Environments',
+      names('Tools & Environments', 'Outils et environnements', 'Ferramentas e ambientes'),
+    ],
+    ['Core Competencies', names('Core Competencies', 'Compétences clés', 'Competências-chave')],
+    ['Soft Skills', names('Soft Skills', 'Savoir-être', 'Competências comportamentais')],
+  ]),
+  proficiency: new Map([
+    ['', names('Not set', 'Non précisé', 'Não informado')],
+    ['1', names('1 (lowest)', '1 (le plus bas)', '1 (mais baixo)')],
+    ['2', names('2', '2', '2')],
+    ['3', names('3', '3', '3')],
+    ['4', names('4', '4', '4')],
+    ['5', names('5 (highest)', '5 (le plus élevé)', '5 (mais alto)')],
+  ]),
+  status: new Map([
+    ['ongoing', names('Ongoing', 'En cours', 'Em andamento')],
+    ['completed', names('Completed', 'Terminé', 'Concluído')],
+  ]),
+} satisfies Record<string, Map<string, Names>>;
+
+type ChoiceKind = keyof typeof CHOICES;
+
+/** What `value` is called; one that is no choice, as older entries have, is made readable. */
+export function choiceLabel(kind: ChoiceKind, value: string, locale: ProfileLocale): string {
+  const known = CHOICES[kind].get(value);
+  return known?.[locale] ?? (kind === 'skillGroup' ? value : formatEnumLabel(value));
+}
+
+/** The choices to offer; one found by its name in another language, too. */
+export function choiceOptions(
+  kind: ChoiceKind,
+  locale: ProfileLocale,
+  values: Iterable<string> = CHOICES[kind].keys(),
+): SelectOption[] {
+  return [...values].map((value) => ({
+    value,
+    label: choiceLabel(kind, value, locale),
+    lang: locale,
+    keywords: Object.values(CHOICES[kind].get(value) ?? {}),
+  }));
+}
+
+/** A skill's level, as its card shows it. */
+export const levelLabel = (level: number, locale: ProfileLocale): string =>
+  `${names('Level', 'Niveau', 'Nível')[locale]} ${level}/5`;

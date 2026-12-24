@@ -157,6 +157,7 @@ export function SectionFormFields({
           <div className={FORM_GRID_2_CLASS}>
             <SkillCategorySelect
               value={String(draft.category ?? 'hard_skill')}
+              activeLocale={activeLocale}
               onChange={(next) => onSetField('category', next)}
             />
             <div>
@@ -185,6 +186,7 @@ export function SectionFormFields({
           />
           <ProficiencySelect
             value={draft.proficiencyLevel}
+            activeLocale={activeLocale}
             onChange={(level) => onSetField('proficiencyLevel', level)}
           />
           <WebsiteMetadataSection>
@@ -306,6 +308,7 @@ export function SectionFormFields({
             <CountryField
               label="Country"
               value={asLocalizedStr(draft.country)}
+              activeLocale={activeLocale}
               onChange={(v) => onSetField('country', v)}
             />
             <EntryLinkField
@@ -315,6 +318,7 @@ export function SectionFormFields({
             />
             <EducationTypeSelect
               value={String(metadata.type ?? 'degree')}
+              activeLocale={activeLocale}
               onChange={(v) => onSetNested('metadata', 'type', v)}
             />
           </div>
@@ -520,6 +524,7 @@ export function SectionFormFields({
           </div>
           <AchievementOutcomeSelect
             value={String(metadata.outcome ?? '')}
+            activeLocale={activeLocale}
             onChange={(next) => onSetNested('metadata', 'outcome', next)}
           />
           <EntryLinkField

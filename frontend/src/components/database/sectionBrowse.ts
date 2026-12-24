@@ -4,7 +4,7 @@
  * renders whatever the active section declares, so adding a criterion is a
  * config change here.
  */
-import type { LocalizedString, ProfileSectionName } from '../../api/profileTypes';
+import type { LocalizedString, ProfileLocale, ProfileSectionName } from '../../api/profileTypes';
 import {
   distinctOptions,
   yesNoFilter,
@@ -13,14 +13,14 @@ import {
   type SortDef,
   type SortValue,
 } from '../../utils/browse';
-import { formatEnumLabel } from '../../utils/careerRichText';
+import { choiceLabel, choiceOptions, levelLabel } from '../../utils/entryChoices';
 import { findFrameworkSpec, isNativeLanguageLevel } from './languageFrameworks';
 import { pickLocalized } from './sectionMeta';
 
 type Item = Record<string, unknown>;
 
 export interface BrowseContext {
-  locale: string;
+  locale: ProfileLocale;
   skillNameById: Map<string, string>;
   skillUsageCountById: Map<string, number>;
 }
@@ -100,7 +100,9 @@ function localizedFilter(key: string, label: string, allLabel: string): SectionF
     options: (items, ctx) =>
       distinctOptions(items, (item) => {
         const value = localized(item, key);
-        return [{ value: stableKey(value), label: pickLocalized(value, ctx.locale) }];
+        return [
+          { value: stableKey(value), label: pickLocalized(value, ctx.locale), lang: ctx.locale },
+        ];
       }),
     matches: (item, value) => stableKey(localized(item, key)) === value,
   };
@@ -111,10 +113,7 @@ function statusFilter(ongoingFlag?: (item: Item) => unknown): SectionFilterDef {
     key: 'status',
     label: 'Status',
     allLabel: 'All statuses',
-    options: () => [
-      { value: 'ongoing', label: 'Ongoing' },
-      { value: 'completed', label: 'Completed' },
-    ],
+    options: (_items, ctx) => choiceOptions('status', ctx.locale),
     matches: (item, value) =>
       isOngoing(item, ongoingFlag?.(item)) === (value === 'ongoing'),
   };
@@ -262,11 +261,10 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
         key: 'type',
         label: 'Type',
         allLabel: 'All types',
-        options: (items) =>
-          distinctOptions(items, (item) => {
-            const type = text(record(item, 'metadata').type);
-            return [{ value: type, label: formatEnumLabel(type) }];
-          }),
+        options: (items, ctx) =>
+          distinctOptions(items, (item) =>
+            choiceOptions('educationType', ctx.locale, [text(record(item, 'metadata').type)]),
+          ),
         matches: (item, value) => text(record(item, 'metadata').type) === value,
       },
       statusFilter(educationOngoing),
@@ -286,32 +284,37 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
         key: 'category',
         label: 'Category',
         allLabel: 'All categories',
-        options: (items) =>
-          distinctOptions(items, (item) => {
-            const category = text(item.category);
-            return [{ value: category, label: formatEnumLabel(category) }];
-          }),
+        options: (items, ctx) =>
+          distinctOptions(items, (item) =>
+            choiceOptions('skillCategory', ctx.locale, [text(item.category)]),
+          ),
         matches: (item, value) => text(item.category) === value,
       },
       {
         key: 'subCategory',
         label: 'Sub-category',
         allLabel: 'All sub-categories',
-        options: (items) =>
-          distinctOptions(items, (item) => {
-            const sub = text(item.subCategory);
-            return [{ value: sub.toLowerCase(), label: sub }];
-          }),
+        options: (items, ctx) =>
+          distinctOptions(items, (item) =>
+            choiceOptions('skillGroup', ctx.locale, [text(item.subCategory)]).map((option) => ({
+              ...option,
+              value: option.value.toLowerCase(),
+            })),
+          ),
         matches: (item, value) => text(item.subCategory).toLowerCase() === value,
       },
       {
         key: 'proficiency',
         label: 'Proficiency',
         allLabel: 'Any level',
-        options: () => [
-          ...[5, 4, 3, 2, 1].map((level) => ({ value: String(level), label: `Level ${level}/5` })),
-          { value: 'none', label: 'Not set' },
-        ],
+        options: (_items, { locale }) =>
+          [
+            ...[5, 4, 3, 2, 1].map((level) => ({
+              value: String(level),
+              label: levelLabel(level, locale),
+            })),
+            { value: 'none', label: choiceLabel('proficiency', '', locale) },
+          ].map((option) => ({ ...option, lang: locale })),
         matches: (item, value) =>
           value === 'none' ? !item.proficiencyLevel : String(item.proficiencyLevel) === value,
       },
@@ -333,7 +336,11 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       textSort(
         'category',
         'Category',
-        (item) => `${formatEnumLabel(text(item.category))} ${text(item.subCategory)}`,
+        (item, { locale }) =>
+          [
+            choiceLabel('skillCategory', text(item.category), locale),
+            choiceLabel('skillGroup', text(item.subCategory), locale),
+          ].join(' '),
       ),
       {
         key: 'proficiency',

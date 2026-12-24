@@ -24,11 +24,11 @@ import {
   type SuggestedSkillDraft,
 } from '../../api/profileTypes';
 import {
-  formatEnumLabel,
   getSkillBadgeClasses,
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
 import { revealFieldErrors } from '../../hooks/useFieldError';
+import { choiceLabel } from '../../utils/entryChoices';
 import { formatProviderLabel } from '../../utils/providerLabel';
 import { lookupSimilarEntries, mergeEntries } from '../../utils/similarEntries';
 import {
@@ -379,11 +379,14 @@ export function IntakeDraftCard({
                       {pickLocalized(sk.name, activeLocale)}
                     </span>
                     <span
+                      lang={activeLocale}
                       className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium ${getSkillBadgeClasses(
                         isSoft,
                       )}`}
                     >
-                      {formatEnumLabel(sk.subCategory || sk.category)}
+                      {sk.subCategory
+                        ? choiceLabel('skillGroup', sk.subCategory, activeLocale)
+                        : choiceLabel('skillCategory', sk.category, activeLocale)}
                     </span>
                   </label>
                 );

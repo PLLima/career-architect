@@ -86,6 +86,7 @@ export function SectionItemCard({
               {summary.badges.map((badge) => (
                 <span
                   key={badge.label}
+                  lang={locale}
                   className={`cursor-text select-text rounded-full px-2 py-0.5 text-[10px] font-medium ${badgeClassFor(
                     badge,
                   )}`}

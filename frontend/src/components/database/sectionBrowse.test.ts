@@ -178,7 +178,7 @@ describe('sectionBrowse', () => {
     expect(browse('education', education)).toEqual(['msc', 'mooc']);
     expect(browse('education', education, { filters: { status: 'ongoing' } })).toEqual(['msc']);
     expect(browse('education', education, { filters: { type: 'online_course' } })).toEqual(['mooc']);
-    expect(filterOptions('education', education, 'type')).toEqual(['Degree', 'Online Course']);
+    expect(filterOptions('education', education, 'type')).toEqual(['Diplôme', 'Online Course']);
     // Labels follow the preview language; values stay stable.
     expect(filterOptions('education', education, 'country')).toEqual(['En ligne', 'France']);
     expect(browse('education', education, { filters: { country: 'online' } })).toEqual(['mooc']);
@@ -217,14 +217,19 @@ describe('sectionBrowse', () => {
     expect(browse('skills', skills, { filters: { proficiency: 'none' } })).toEqual(['s-team']);
     expect(browse('skills', skills, { filters: { proficiency: '5' } })).toEqual(['s-py']);
     expect(browse('skills', skills, { filters: { usage: 'unused' } })).toEqual(['s-team']);
-    expect(filterOptions('skills', skills, 'proficiency')).toEqual(['Level 5/5', 'Not set']);
+    expect(filterOptions('skills', skills, 'proficiency')).toEqual(['Niveau 5/5', 'Non précisé']);
+    // What the entries say is named as on their cards; the words of the app are not.
+    expect(filterOptions('skills', skills, 'category')).toEqual([
+      'Compétence comportementale',
+      'Compétence technique',
+    ]);
     expect(filterOptions('skills', skills, 'usage')).toEqual(['Linked to entries', 'Not linked yet']);
     expect(browse('skills', skills, { sortBy: 'proficiency', sortDir: 'desc' })).toEqual([
       's-py',
       's-team',
     ]);
     expect(browse('skills', skills, { sortBy: 'usage', sortDir: 'desc' })).toEqual(['s-py', 's-team']);
-    expect(browse('skills', skills, { sortBy: 'category', sortDir: 'asc' })).toEqual(['s-py', 's-team']);
+    expect(browse('skills', skills, { sortBy: 'category', sortDir: 'asc' })).toEqual(['s-team', 's-py']);
     expect(browse('skills', skills, { sortBy: 'name', sortDir: 'desc' })).toEqual(['s-team', 's-py']);
   });
 

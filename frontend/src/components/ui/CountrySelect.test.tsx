@@ -2,10 +2,16 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { LocalizedString } from '../../api/profileTypes';
+import type { LocalizedString, ProfileLocale } from '../../api/profileTypes';
 import { CountryField } from './CountrySelect';
 
-function Form({ initial, onSubmit }: { initial: LocalizedString; onSubmit: (v: LocalizedString) => void }) {
+interface FormProps {
+  initial: LocalizedString;
+  activeLocale?: ProfileLocale;
+  onSubmit: (value: LocalizedString) => void;
+}
+
+function Form({ initial, activeLocale = 'en', onSubmit }: FormProps) {
   const [country, setCountry] = useState(initial);
   return (
     <form
@@ -14,7 +20,12 @@ function Form({ initial, onSubmit }: { initial: LocalizedString; onSubmit: (v: L
         onSubmit(country);
       }}
     >
-      <CountryField label="Country" value={country} onChange={setCountry} />
+      <CountryField
+        label="Country"
+        value={country}
+        activeLocale={activeLocale}
+        onChange={setCountry}
+      />
       <button type="submit">Save</button>
     </form>
   );
@@ -59,6 +70,29 @@ describe('CountryField', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the countries in the language the entry is shown in', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const country = { en: 'Germany', fr: 'Allemagne', 'pt-br': 'Alemanha' };
+    const { rerender } = render(<Form initial={country} onSubmit={onSubmit} />);
+    expect(trigger()).toHaveTextContent('Germany');
+    rerender(<Form initial={country} activeLocale="pt-br" onSubmit={onSubmit} />);
+    expect(trigger()).toHaveTextContent('Alemanha');
+    rerender(<Form initial={country} activeLocale="fr" onSubmit={onSubmit} />);
+    expect(trigger()).toHaveTextContent('Allemagne');
+
+    await user.click(trigger());
+    const [none, first] = screen.getAllByRole('option');
+    expect(none).toHaveTextContent('Aucun pays');
+    expect(first).toHaveTextContent('Afghanistan');
+    expect(first.firstChild).toHaveAttribute('lang', 'fr');
+    // The names in the other languages are found as well.
+    await user.keyboard('spain{Enter}');
+    expect(trigger()).toHaveTextContent('Espagne');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenLastCalledWith({ en: 'Spain', fr: 'Espagne', 'pt-br': 'Espanha' });
   });
 
   it('reads a country written in only one language', () => {

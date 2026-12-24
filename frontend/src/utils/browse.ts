@@ -8,6 +8,8 @@ export type SortDirection = 'asc' | 'desc';
 export interface BrowseOption {
   value: string;
   label: string;
+  /** The language of the label, when it is not that of the app. */
+  lang?: string;
 }
 
 export interface FilterDef<T, C> {
@@ -56,16 +58,16 @@ export function distinctOptions<T>(
   items: T[],
   pick: (item: T) => BrowseOption[],
 ): BrowseOption[] {
-  const byValue = new Map<string, string>();
+  const byValue = new Map<string, BrowseOption>();
   for (const item of items) {
     for (const option of pick(item)) {
       if (option.value && !byValue.has(option.value)) {
-        byValue.set(option.value, option.label);
+        byValue.set(option.value, option);
       }
     }
   }
-  return [...byValue]
-    .map(([value, label]) => ({ value, label }))
+  return [...byValue.values()]
+    .map(({ value, label, lang }) => (lang ? { value, label, lang } : { value, label }))
     .sort((a, b) => compareText(a.label, b.label));
 }
 

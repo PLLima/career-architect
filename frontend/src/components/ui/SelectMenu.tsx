@@ -19,6 +19,8 @@ export interface SelectOption<T extends string = string> {
   detail?: string;
   /** Other words a search finds it by. */
   keywords?: readonly string[];
+  /** The language of the label, when it is not that of the app. */
+  lang?: string;
   disabled?: boolean;
 }
 
@@ -288,7 +290,9 @@ export function SelectMenu<T extends string>({
               isSelected && !isActive ? 'font-semibold text-accent' : ''
             }`}
           >
-            <span className="min-w-0 flex-1 truncate">{option.label}</span>
+            <span lang={option.lang} className="min-w-0 flex-1 truncate">
+              {option.label}
+            </span>
             {option.detail && (
               <span className={`shrink-0 tabular-nums ${isActive ? '' : 'text-text-muted'}`}>
                 {option.detail}
@@ -328,7 +332,12 @@ export function SelectMenu<T extends string>({
           open ? 'border-accent' : 'border-border-subtle'
         } ${VARIANT_CLASS[variant]} ${className}`}
       >
-        <span className={`truncate ${selected ? '' : 'text-text-muted'}`}>{shownValue}</span>
+        <span
+          lang={selected?.lang}
+          className={`truncate ${selected ? '' : 'text-text-muted'}`}
+        >
+          {shownValue}
+        </span>
         <ChevronDown
           aria-hidden="true"
           className={`h-3.5 w-3.5 shrink-0 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`}

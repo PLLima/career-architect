@@ -454,6 +454,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Resumes Told Apart by Language** | The list of documents of an application showed the Master CV three times without its language. | `345204e` | `ApplicationsView.test.tsx` |
 | **A Choice Undone by Leaving a Field** | Where a click does not move the focus (WebKit), choosing from a list wrote the day field that was left with the values from before. | `345204e` | `ApplicationsView.test.tsx` |
 | **An Empty Section Says So** | A career section without entries said that nothing matched, although nothing was searched. | `522d529` | `CareerDatabaseView.test.tsx` |
+| **A List That Looked Complete** | Opened right after the form, the list of resumes of an application showed only the chosen one until the others had arrived, without saying so, and nothing said when they could not be loaded. | `THIS_COMMIT` | `ApplicationsView.test.tsx` |
+| **Manual Tests by Hand Only** | Every change asked the owner to go through the same steps again. `npm run check:app` does 51 of the manual tests by itself, and a test keeps their marks in the guide right. | `8c5d182` | `test_manual_tests_guide.py`, `check:app` |
 
 ---
 

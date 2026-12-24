@@ -67,6 +67,7 @@ export function ApplicationsView({
   const [applications, setApplications] = useState<Application[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [documents, setDocuments] = useState<ArchivedDocumentsResponse | null>(null);
+  const [documentsFailed, setDocumentsFailed] = useState(false);
   const [expandedId, setExpandedId] = useState(initialId);
   const [dialog, setDialog] = useState<OpenDialog | null>(keptDialog);
   const [isSaving, setSaving] = useState(false);
@@ -103,13 +104,13 @@ export function ApplicationsView({
     }
   }, [englishResult]);
 
-  const isEditing = dialog?.action === 'details';
+  // Asked again the next time the form opens, when it did not work.
+  const needsDocuments = dialog?.action === 'details' && !documents;
   useEffect(() => {
-    if (isEditing && !documents) {
-      // Without it, only the documents of the application can be chosen.
-      void api.fetchArchivedDocuments().then(setDocuments, () => {});
+    if (needsDocuments) {
+      void api.fetchArchivedDocuments().then(setDocuments, () => setDocumentsFailed(true));
     }
-  }, [api, isEditing, documents]);
+  }, [api, needsDocuments]);
 
   const { pageItems, visible, sortProps, barProps, paginationProps } = useBrowse({
     items: applications ?? NO_APPLICATIONS,
@@ -291,6 +292,7 @@ export function ApplicationsView({
           {...formProps}
           application={open}
           documents={documents}
+          documentsFailed={documentsFailed}
           onSave={(details) => void change(open.id, () => api.updateApplication(open.id, details))}
         />
       )}

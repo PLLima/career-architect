@@ -65,6 +65,7 @@ interface DetailsDialogProps {
   application: Application;
   /** What can be chosen, once it is loaded. */
   documents: ArchivedDocumentsResponse | null;
+  documentsFailed: boolean;
   isSaving: boolean;
   error: string | null;
   onSave: (details: ApplicationDetails) => void;
@@ -75,6 +76,7 @@ interface DetailsDialogProps {
 export function DetailsDialog({
   application,
   documents,
+  documentsFailed,
   isSaving,
   error,
   onSave,
@@ -111,20 +113,38 @@ export function DetailsDialog({
     edit({ ...patch, sent_documents: draft.sent_documents.filter((n) => written.includes(n)) });
   };
 
+  // Until then a list holds one document, and must not look complete.
+  const missing: SelectOption[] = documents
+    ? []
+    : [
+        {
+          value: 'missing',
+          label: documentsFailed
+            ? 'The other documents could not be loaded'
+            : 'Loading the other documents...',
+          disabled: true,
+        },
+      ];
   const documentLists = [
     {
       label: DOCUMENT_NAMES.resume,
       field: 'resume_id',
-      options: documentOptions(documents?.resumes ?? [], application.resume, draft.resume_id),
+      options: [
+        ...documentOptions(documents?.resumes ?? [], application.resume, draft.resume_id),
+        ...missing,
+      ],
     },
     {
       label: DOCUMENT_NAMES.cover_letter,
       field: 'cover_letter_id',
-      options: documentOptions(
-        documents?.cover_letters ?? [],
-        application.cover_letter,
-        draft.cover_letter_id,
-      ),
+      options: [
+        ...documentOptions(
+          documents?.cover_letters ?? [],
+          application.cover_letter,
+          draft.cover_letter_id,
+        ),
+        ...missing,
+      ],
     },
   ] as const;
 

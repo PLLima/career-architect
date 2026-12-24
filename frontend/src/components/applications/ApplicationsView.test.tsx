@@ -460,6 +460,37 @@ describe('ApplicationsView', () => {
     expect(resumes).toHaveTextContent('Master CV (French, 2026-12-01)');
   });
 
+  it('says that the list of documents is not complete yet', async () => {
+    const { api } = await renderView(undefined, { initialId: 'a-1' });
+    let fail = () => {};
+    const load = vi.spyOn(api, 'fetchArchivedDocuments').mockImplementation(
+      () => new Promise((_resolve, reject) => (fail = () => reject(new Error('Offline')))),
+    );
+    const openList = () => press(dialog(), /^Resume: /);
+    press(card(), 'Edit Application');
+    openList();
+    expect(screen.getByRole('option', { name: 'Loading the other documents...' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    fail();
+    expect(
+      await screen.findByRole('option', { name: 'The other documents could not be loaded' }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search documents' }), { key: 'Escape' });
+
+    // The next form asks again.
+    load.mockResolvedValue({
+      resumes: [makeDocument({ id: 'm-1', target_role: 'Master CV' })],
+      cover_letters: [],
+    });
+    press(dialog(), 'Cancel');
+    press(card(), 'Edit Application');
+    openList();
+    expect(await screen.findByRole('option', { name: /^Master CV/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /other documents/ })).not.toBeInTheDocument();
+  });
+
   it('corrects the history behind its own title', async () => {
     const { api, user } = await renderView(undefined, { initialId: 'a-1' });
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(makeApplication());

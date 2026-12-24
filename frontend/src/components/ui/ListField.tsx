@@ -5,7 +5,7 @@ import { SelectMenu, type SelectOption } from './SelectMenu';
 interface ListFieldProps<T extends string> {
   label: string;
   value: T;
-  options: SelectOption<T>[];
+  options: readonly SelectOption<T>[];
   onChange: (value: T) => void;
   /** Names the search of a long list. */
   searchLabel?: string;

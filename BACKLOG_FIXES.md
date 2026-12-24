@@ -72,16 +72,22 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f`, `2dbc167`, `3255054`, to Be Released in `v2.5.0`)
-- **Status:** ⏳ built and checked automatically; the installed app was not tried yet.
+### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `aea3ccc`, to Be Released in `v2.5.0`)
+- **Status:** ⏳ PUB-3, PUB-5, PUB-8, NAV-1 and NAV-2 were done by the owner on Linux on December 24, 2026, before the second round below, and no problem was reported. None of the TRK tests was done by hand yet. `npm run check:app` does TRK-1 to TRK-18 and passes.
 - **Owner's request:** keep what each document was written for, and follow every application from the first document to the answer.
-- **Done in the owner's database (December 24, 2026, after a backup):** the older documents have one of the five types, the number of website projects is stored in the profile, and every targeted resume and networking handout has its application, with the letters written for it. The comparison with the backup shows no other change.
+- **Second round, asked for after the first look:** one look for sorting and filters everywhere, the app's own calendar in Saved Documents, saved documents by application status, a clearer look for the applications, their texts in English with the postings in one standard form, a history that can be corrected, more cases, and manual tests done by a program.
+- **Done in the owner's database (December 24, 2026, each time after a backup):**
+  - The older documents have one of the five types, the number of website projects is stored in the profile, and every targeted resume and networking handout has its application, with the letters written for it.
+  - Applications that were never sent are **Not used**, and the others have the status the owner gave them.
+  - The postings, answers, notes and company texts of the applications are in English, with the original text next to each. Job titles keep their names.
 - **Decided on the way:**
   - *An application appears only when a document is saved and published.* A letter for the same position joins it later, and a document that was sent is never replaced.
   - *Not every document is sent*, so an application says which ones were.
-  - *Handouts use the same collections*: the event is the source of the posting.
-- **To try by hand:** TRK-1 to TRK-14, NAV-1, NAV-2, PUB-3, PUB-5 and PUB-8 of [MANUAL_TESTS.md](MANUAL_TESTS.md).
-- **Update first:** `v2.4.0` still opens everything, but it stores letters under the old type and creates no applications.
+  - *Handouts use the same collections*: the event is the source of the posting, and there was no posting.
+  - *English right after saving* only with Gemini, which read these texts already. In Local Mode, and for texts added later, it takes a button.
+  - *A number, link or name that the original does not have* is never taken over from the model: the text is left out, and the app says so.
+- **To try by hand**, in the installed app: TRK-15 and TRK-16 (what a real model writes), TRK-1, TRK-2, TRK-11 and TRK-13 (with Cloudinary), TRK-6 and TRK-9 (the calendar and a killed app), PUB-10, and a look at SEC-7, PUB-5 and LIN-5 for the new place of sorting. The program does the others.
+- **Update first:** `v2.4.0` still opens everything, but it stores letters under the old type, creates no applications, and does not know the new cases.
 
 ### ✅ Manual Follow-Up — Achievements by Their Outcome (`495faff`, Done by the Owner December 24, 2026, Released in `v2.4.0`)
 - **Status:** ✅ SEC-7 and SEC-20 passed in the installed app on Linux.
@@ -454,9 +460,9 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Resumes Told Apart by Language** | The list of documents of an application showed the Master CV three times without its language. | `345204e` | `ApplicationsView.test.tsx` |
 | **A Choice Undone by Leaving a Field** | Where a click does not move the focus (WebKit), choosing from a list wrote the day field that was left with the values from before. | `345204e` | `ApplicationsView.test.tsx` |
 | **An Empty Section Says So** | A career section without entries said that nothing matched, although nothing was searched. | `522d529` | `CareerDatabaseView.test.tsx` |
-| **A List That Looked Complete** | Opened right after the form, the list of resumes of an application showed only the chosen one until the others had arrived, without saying so, and nothing said when they could not be loaded. | `THIS_COMMIT` | `ApplicationsView.test.tsx` |
+| **A List That Looked Complete** | Opened right after the form, the list of resumes of an application showed only the chosen one until the others had arrived, without saying so, and nothing said when they could not be loaded. | `c5e6aae` | `ApplicationsView.test.tsx` |
 | **Manual Tests by Hand Only** | Every change asked the owner to go through the same steps again. `npm run check:app` does 51 of the manual tests by itself, and a test keeps their marks in the guide right. | `8c5d182` | `test_manual_tests_guide.py`, `check:app` |
-| **What Is Shown Is Kept** | An app that closed in the very moment a change appeared kept the version before it, because it began to listen for closing only after the change was on the screen. A test that failed once in many runs showed it. | `THIS_COMMIT` | `useKeptCopy.test.tsx` |
+| **What Is Shown Is Kept** | An app that closed in the very moment a change appeared kept the version before it, because it began to listen for closing only after the change was on the screen. A test that failed once in many runs showed it. | `aea3ccc` | `useKeptCopy.test.tsx` |
 
 ---
 

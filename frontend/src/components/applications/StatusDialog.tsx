@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import type { Application, Channel, SentDocument, StatusInput } from '../../api/applicationTypes';
 import {
-  STATUS_KEYS,
   type StatusKey,
   dayBefore,
   keyOf,
@@ -10,14 +9,13 @@ import {
   statusOf,
 } from '../../utils/applicationStatus';
 import { today } from '../../utils/days';
-import { ChosenField } from '../ui/ChosenField';
 import { choiceCardClass } from '../ui/choiceCard';
 import { CheckedArea, FieldError } from '../ui/CheckedField';
 import { DayField } from '../ui/DayField';
 import { FormDialog } from '../ui/FormDialog';
-import { SelectMenu } from '../ui/SelectMenu';
 import { MAX_TEXT_CHARS, documentsOf } from './applicationMeta';
 import { ChannelField, SentDocumentsField } from './SentFields';
+import { StatusField } from './StatusField';
 
 const OTHER = 'other';
 
@@ -108,22 +106,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
       </fieldset>
 
       {choice === OTHER && (
-        <ChosenField label="New status" value={other} error={other ? undefined : 'Choose a status.'}>
-          {({ describedBy, ...list }) => (
-            <SelectMenu<StatusKey | ''>
-              {...list}
-              ariaLabel="New status"
-              ariaDescribedBy={describedBy}
-              value={other}
-              placeholder="Choose a status"
-              onChange={setOther}
-              options={STATUS_KEYS.filter((value) => value !== keyOf(status)).map((value) => ({
-                value,
-                label: statusLabel(statusOf(value)),
-              }))}
-            />
-          )}
-        </ChosenField>
+        <StatusField label="New status" value={other} except={keyOf(status)} onChange={setOther} />
       )}
 
       {isApplying && (

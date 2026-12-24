@@ -35,6 +35,16 @@ The app must survive a closed window, a killed process, a crash and a power cut 
 - **Closing asks while work is under way** and never traps the user. **Stop** ends the work in the service too, before its next model call.
 - **Test the interruption**, not only the success: stop between two steps and check what is left.
 
+## No input can bring a problem into the database
+Applies to every new or changed way to enter something: a field, a list, a file, a request, and an answer of a model. Nobody should be able to store a value that is wrong, incomplete or in the wrong form, however it is typed, pasted or generated.
+- **Choose before typing.** What has a fixed set of answers is a list (`SelectMenu`, with a search when it is long; `CountrySelect`), a month is a `MonthField`, a number a `WholeNumberField`. Any other text with rules is a `CheckedField`, and a text an entry cannot go without says so with `required`.
+- **Say it, never guess it.** A wrong value stays as it was typed, with one sentence below the field on what to enter, shown on leaving the field or saving and gone once it is right. The first wrong field gets the focus, and nothing is saved. Never complete, round, cut or replace a value without the person seeing it: only its form may change ("9/2025" to `2025-09`), and one part of a value never changes another while it is corrected. An error is never out of sight.
+- **Check it twice, with one set of rules.** The service checks everything again when it saves (`src/utils/contact_checks.py`, `entry_checks.py`, `countries.py`, through `src/api/profile_schemas.py`), including types, lengths, choices and characters the database cannot store. Both sides are tested on the same examples in `tests/*_examples.json`.
+- **A model is a person who makes mistakes.** Its values pass the same checks. What it left out or got wrong stays open in the form for the user (`validate_draft_item`), is never filled in, and does not cost the rest of the answer.
+- **Undo and redo** work in every text field (`fieldHistory.ts` covers native ones), and what the app writes into a field is an undo step.
+- **Test the wrong input**: empty, too long, out of range, a decimal, another alphabet, pasted with extra characters, changed halfway. Add a manual test for what people see.
+- **Existing data stays usable.** Before a rule gets stricter, check read-only that what is stored passes it, or say what will not.
+
 ## Correct English in everything people read
 Applies to interface texts, messages, prompts' visible output and docs, in American English. Read every new or changed text against this list; `tests/test_user_facing_texts.py` only catches the slips a pattern can find.
 1. **Grammar**: subject and verb agree, pronouns match what they stand for; right tense and verb form (present perfect or past simple, base form after modals, gerund or infinitive); right article (`a`, `an`, `the`, none) for countable and uncountable nouns; right preposition ("married to"); right pronoun and modifier (who/whom, affect/effect), with no dangling or misplaced modifier.

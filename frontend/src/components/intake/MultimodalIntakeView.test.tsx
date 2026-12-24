@@ -1615,7 +1615,10 @@ describe('MultimodalIntakeView', () => {
     const focused = document.activeElement;
     const name = screen.getByRole('textbox', { name: /^Project Name/ });
     const start = screen.getByRole('textbox', { name: /^Start Date/ });
-    expect(name).toHaveAccessibleDescription('Enter the name of the project.');
+    // The card says so once it is drawn.
+    await waitFor(() =>
+      expect(name).toHaveAccessibleDescription('Enter the name of the project.'),
+    );
     expect(start).toHaveValue('2025');
     expect(start).toHaveAccessibleDescription(/^Enter the month it started/);
     expect(screen.getByRole('textbox', { name: /^End Date/ })).toHaveAccessibleDescription(

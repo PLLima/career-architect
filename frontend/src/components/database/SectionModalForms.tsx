@@ -8,6 +8,7 @@ import type {
 } from '../../api/profileTypes';
 import { checkLink } from '../../utils/contactChecks';
 import { CheckedField, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
+import { CountryField } from '../ui/CountrySelect';
 import {
   DateListEditor,
   LocalizedArrayEditor,
@@ -301,10 +302,9 @@ export function SectionFormFields({
             />
           </div>
           <div className={FORM_GRID_3_CLASS}>
-            <LocalizedStringInput
+            <CountryField
               label="Country"
               value={asLocalizedStr(draft.country)}
-              activeLocale={activeLocale}
               onChange={(v) => onSetField('country', v)}
             />
             <EntryLinkField

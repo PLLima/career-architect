@@ -10,6 +10,7 @@ import type {
   StreamEvent,
 } from './api/types';
 import { createMockApi } from './test/mockStudioApi';
+import { chooseCountry } from './test/selectMenu';
 
 const LATEX = '\\documentclass{article}';
 const RESEARCH: StrategyResolution = {
@@ -301,11 +302,11 @@ describe('a run that ended early', () => {
     for (const [label, value] of [
       [/Job Title/, 'Engineer'],
       [/Company/, 'Acme'],
-      [/Country/, 'France'],
       [/Job Description/, 'Python engineer.'],
     ] as const) {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     }
+    chooseCountry('France');
     fireEvent.click(button('Cover Letter'));
     await press('Generate Resume + Cover Letter');
     await waitFor(() => expect(run).toHaveBeenCalledTimes(1));

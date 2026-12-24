@@ -12,6 +12,7 @@ import {
   keepAttachments,
   loadKeptAttachments,
 } from './utils/keptAttachments';
+import { chooseCountry } from './test/selectMenu';
 
 const LATEX = '\\documentclass{article}';
 const PICTURE = new File(['pixels'], 'award.png', { type: 'image/png' });
@@ -144,7 +145,7 @@ describe('unfinished work of the last session', () => {
     render(<App api={api} initialView="studio" />);
     fill(/Job Title/, 'Engineer');
     fill(/Company/, 'Acme');
-    fill(/Country/, 'France');
+    chooseCountry('France');
     attach(/Attach job description files/, NOTES);
     fireEvent.click(await screen.findByRole('button', { name: 'Generate Resume' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Save & Publish/ }));

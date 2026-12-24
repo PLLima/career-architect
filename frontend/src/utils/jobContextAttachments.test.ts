@@ -149,7 +149,8 @@ describe('job context helpers', () => {
     const form = { ...INITIAL_FORM, role: 'Analyst', company: ' ', country: '' };
     const filled = fillMissingJobFields(form, [
       { role: 'Engineer', company: '', country: '' },
-      { role: '', company: ' Acme ', country: 'Brazil' },
+      { role: '', company: ' Acme ', country: 'Remote' },
+      { role: '', company: '', country: 'São Paulo, Brasil' },
     ]);
     expect(filled).toMatchObject({ role: 'Analyst', company: 'Acme', country: 'Brazil' });
     expect(fillMissingJobFields(form, [])).toBe(form);

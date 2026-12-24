@@ -129,6 +129,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | SEC-11 💻 | In a `TEST` project, open the calendar in **Start Date**. Go to another year with the arrows, then select the year itself to go further back, and choose a month. Do it again with the arrow keys, `Page Up`, `Page Down` and `Enter`. | The month you chose is in the field. The end date's calendar does not offer the months before it. |
 | ☐ | SEC-12 | Type `9/2025` as the start date and leave the field. Then type `2025-13`, and an end date before the start, and save. Empty the end date, and select **Present**. | The first becomes `2025-09`. The others are refused, with the reason below the field. Emptying the end date only asks for one, until you select **Present**. |
 | ☐ | SEC-13 | In a `TEST` achievement, choose one date, type another and press `Enter`, and remove one. Remove the other too, and save. | Each date joins the list. Without any, the app asks for one. |
+| ☐ | SEC-14 💻 | In a `TEST` education entry, open **Country**, type `alle`, and press `Enter`. Look at the entry in French and in Portuguese. Open the list again and type `usa`. | The list finds a country by its name in any of the three languages, or by a usual short form. Germany is written in each language. |
 
 ### 5. Visual Media (MED)
 
@@ -170,12 +171,13 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-5 🌐 | While both documents are unpublished, type another company in the form and publish the resume. | In **Saved Documents**, the resume is stored under the company it was **written for**. Put the first company back. |
 | ☐ | APP-6 | Paste the posting as text, and attach the PDF and the notes file by dropping them. | They become chips below the description, and nothing is added to the text. |
 | ☐ | APP-7 € | Generate a resume for a posting written in French, in France. | The resume is in French, and the line about the format says why. |
+| ☐ | APP-8 | Open **Country**, type a word that is no country, and press `Esc`. Then type `braz` and press `Enter`. | The first finds nothing, and `Esc` closes only the list. The second chooses Brazil. |
 
 ### 8. Networking handout (NET)
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | NET-1 | Turn on **Networking Handout (In-Person)**. | The form asks about the event. Only the company and the place are required, and there is no letter. |
+| ☐ | NET-1 | Turn on **Networking Handout (In-Person)**. | The form asks about the event. Only the company and the event's country are required, and there is no letter. |
 | ☐ | NET-2 € | Enter a real company, its country, an event name, and the address of its career page in the notes. Generate. | The page is read, and a one-page resume names roles that the company really offers. |
 | ☐ | NET-3 | Turn the handout off and on again. | The documents of the job application and the handout do not mix. |
 

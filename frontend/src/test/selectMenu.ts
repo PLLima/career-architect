@@ -16,3 +16,8 @@ export function chooseOption(trigger: HTMLElement, optionLabel: string | RegExp)
 export function selectedValue(trigger: HTMLElement): string | null {
   return trigger.getAttribute('data-value');
 }
+
+/** Chooses the country of the position or the event in the Studio's form. */
+export function chooseCountry(name: string): void {
+  chooseOption(screen.getByRole('button', { name: /^(Event )?Country: / }), name);
+}

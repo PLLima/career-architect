@@ -11,6 +11,7 @@ import {
   type AttachmentList,
   needsProcessing,
 } from '../hooks/useAttachmentList';
+import { countryName } from './countries';
 import { fileToDataUrl } from './fileEncoding';
 import type { StudioFormState } from './formValidation';
 import { CONTENT_TAG_MAP } from './studioRequests';
@@ -160,11 +161,12 @@ export function fillMissingJobFields(
   form: StudioFormState,
   fields: JobContextOutcome['fields'],
 ): StudioFormState {
-  const pick = (current: string, key: 'role' | 'company' | 'country') =>
+  const pick = (current: string, key: 'role' | 'company') =>
     current.trim() || fields.map((entry) => entry[key]?.trim() ?? '').find(Boolean) || current;
   const role = pick(form.role, 'role');
   const company = pick(form.company, 'company');
-  const country = pick(form.country, 'country');
+  const country =
+    form.country.trim() || fields.map((entry) => countryName(entry.country ?? '')).find(Boolean) || '';
   return role === form.role && company === form.company && country === form.country
     ? form
     : { ...form, role, company, country };

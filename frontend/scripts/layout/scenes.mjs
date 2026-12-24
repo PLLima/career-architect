@@ -25,7 +25,8 @@ export function makeScenes(page, address) {
     await goTo(2);
     await page.getByLabel(/Job Title/).fill('Simulation Engineer');
     await page.getByLabel(/^Company/).fill('Acme Aerospace Research');
-    await page.getByLabel(/^Country/).fill('France');
+    await button(/^Country: /).click();
+    await page.getByRole('option', { name: 'France', exact: true }).click();
     await page.getByLabel(/Job Description/).first().fill(posting);
     await button(/^Generate Resume/).click();
   };
@@ -194,6 +195,11 @@ export function makeScenes(page, address) {
       await page.getByRole('textbox', { name: /^Coursework End/ }).fill('soon');
       await button('Save Changes').click();
       await page.getByRole('alert').nth(1).waitFor();
+    },
+    entryCountry: async () => {
+      await scenes.educationForm();
+      await button(/^Country: /).click();
+      await page.getByRole('option', { name: 'France', exact: true }).waitFor();
     },
     monthCalendar: async () => {
       await scenes.educationForm();

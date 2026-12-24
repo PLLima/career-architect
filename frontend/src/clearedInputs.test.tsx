@@ -8,6 +8,7 @@ import type { CompileResponse, DocumentType } from './api/types';
 import { createMockApi } from './test/mockStudioApi';
 import { exportArtifactsLocally } from './utils/localExport';
 import { loadKeptAttachments } from './utils/keptAttachments';
+import { chooseCountry } from './test/selectMenu';
 
 vi.mock('./utils/localExport', async (original) => ({
   ...(await original<typeof import('./utils/localExport')>()),
@@ -70,7 +71,7 @@ function createWritingApi(): StudioApiClient {
 function describeJob() {
   fill(/Job Title/, 'Engineer');
   fill(/^Company/, 'Acme');
-  fill(/^Country/, 'France');
+  chooseCountry('France');
   fill(/Job Description/, 'Python.');
   fireEvent.change(field(/Attach job description files/), { target: { files: [POSTING] } });
 }
@@ -93,9 +94,10 @@ const expectJob = () => {
   expect(files()).toHaveTextContent('posting.md');
 };
 const expectNoJob = () => {
-  for (const label of [/Job Title/, /^Company/, /^Country/, /Job Description/]) {
+  for (const label of [/Job Title/, /^Company/, /Job Description/]) {
     expect(field(label)).toHaveValue('');
   }
+  expect(field(/^Country/)).toHaveAccessibleName('Country: Choose a country');
   expect(files()).toBeNull();
 };
 const comeBack = () => {

@@ -26,6 +26,7 @@ from PIL import Image, UnidentifiedImageError
 
 from src.agents.base import AgentFactory, BaseAgent
 from src.config import Config
+from src.utils.countries import country_name
 
 MAX_IMAGES_PER_REQUEST = 5
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -226,7 +227,7 @@ def parse_extraction_response(raw_output: str) -> ExtractedJobPosting:
         job_description=jd_text,
         role=str(parsed.get("role") or "").strip(),
         company=str(parsed.get("company") or "").strip(),
-        country=str(parsed.get("country") or "").strip(),
+        country=country_name(str(parsed.get("country") or "")),
         content_type=content_type,
     )
 

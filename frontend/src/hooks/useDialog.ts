@@ -92,7 +92,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
       }
       const inOpenList =
         event.target instanceof Element &&
-        event.target.closest('[role="combobox"][aria-expanded="true"]') !== null;
+        event.target.closest('[role="combobox"][aria-expanded="true"], [data-open-list]') !== null;
       if (event.key === 'Escape' && !inOpenList) {
         // Captured and stopped, so nothing beneath the dialog closes as well.
         event.stopImmediatePropagation();

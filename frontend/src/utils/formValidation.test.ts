@@ -38,7 +38,7 @@ describe('formValidation', () => {
     ]);
   });
 
-  it('requires only Company and Event Location / Country in Networking Handout mode', () => {
+  it('requires only Company and Event Country in Networking Handout mode', () => {
     const networkingEmpty = makeForm({
       networkingHandout: true,
       includeCoverLetter: true,
@@ -47,7 +47,7 @@ describe('formValidation', () => {
     expect(isContextOptional(networkingEmpty)).toBe(true);
     expect(getMissingRequiredFields(networkingEmpty)).toEqual([
       'Company',
-      'Event Location / Country',
+      'Event Country',
     ]);
 
     const networkingReady = makeForm({

@@ -14,6 +14,7 @@ import type { ClearedBy } from '../hooks/useClearableInputs';
 import type { EarlierResumeState } from '../hooks/useEarlierResume';
 import { useFileDropTarget } from '../hooks/useFileDropTarget';
 import { submitShortcutLabel, useTextHistory } from '../hooks/useTextHistory';
+import { countryName } from '../utils/countries';
 import { canKeepEntries, keepsEntries } from '../utils/earlierResume';
 import { extractLocalImagePathsFromText } from '../utils/fileEncoding';
 import {
@@ -23,6 +24,7 @@ import {
   getMissingRequiredFields,
   isContextOptional,
   isNetworkingMode,
+  getCountryLabel,
 } from '../utils/formValidation';
 import {
   hasContextAttachments,
@@ -39,6 +41,7 @@ import { hasJobDetails } from '../utils/unsavedDocuments';
 import { AttachmentChips } from './AttachmentChips';
 import { ClearInputs } from './ClearInputs';
 import { KeepEntriesChoice } from './KeepEntriesChoice';
+import { CountrySelect } from './ui/CountrySelect';
 import { SelectMenu } from './ui/SelectMenu';
 
 interface JobConfigSidebarProps {
@@ -161,6 +164,7 @@ export function JobConfigSidebar({
   const generateLabel = continues
     ? `Continue (${documentsLeft} left)`
     : getGenerateButtonLabel(form);
+  const countryLabel = getCountryLabel(form);
   const jdInput = useTextHistory<HTMLTextAreaElement>({
     value: form.jobDescription,
     onChange: (jobDescription) => onChange({ jobDescription }),
@@ -585,22 +589,17 @@ export function JobConfigSidebar({
 
               <div className="flex flex-col justify-end space-y-1">
                 <span
-                  id="country-input-label"
+                  aria-hidden="true"
                   className="block cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted"
                 >
-                  {networking ? 'Event Location / Country' : 'Country'}{' '}
-                  <span className="text-accent">*</span>
+                  {countryLabel} <span className="text-accent">*</span>
                 </span>
-                <input
-                  id="country-input"
-                  aria-labelledby="country-input-label"
-                  type="text"
-                  required
-                  disabled={isBusy}
+                <CountrySelect
+                  label={countryLabel}
                   value={form.country}
-                  onChange={(e) => onChange({ country: e.target.value })}
-                  placeholder="e.g. France"
-                  className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={isBusy}
+                  onChange={(code) => onChange({ country: countryName(code) })}
+                  className="h-[30px] w-full bg-surface-elevated!"
                 />
               </div>
 

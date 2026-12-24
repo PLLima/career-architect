@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { CompileResponse, DocumentType, StrategyResolution } from './api/types';
 import { createMockApi } from './test/mockStudioApi';
+import { chooseCountry } from './test/selectMenu';
 import { documentDetails, readTarget } from './utils/documentDetails';
 import { INITIAL_FORM } from './utils/studioRequests';
 import { UNSAVED_DOCUMENTS_KEY, restoreStudio } from './utils/unsavedDocuments';
@@ -51,7 +52,7 @@ describe('a document written for a position', () => {
     render(<App api={api} initialView="studio" />);
     fill(/Job Title/, 'Engineer');
     fill(/Company/, 'Acme');
-    fill(/Country/, 'France');
+    chooseCountry('France');
     fill(/Job Description/, 'Python.');
     fireEvent.click(screen.getByRole('button', { name: 'Cover Letter' }));
     await press('Generate Resume + Cover Letter');
@@ -60,7 +61,7 @@ describe('a document written for a position', () => {
     // The next position is typed, and its resume written, before anything is published.
     fill(/Job Title/, 'Analyst');
     fill(/Company/, 'Beta');
-    fill(/Country/, 'Brazil');
+    chooseCountry('Brazil');
     await press('Recompile');
     await waitFor(() =>
       expect(compile).toHaveBeenCalledWith(expect.objectContaining(ACME), expect.anything()),

@@ -23,6 +23,7 @@ from src.utils.company_research import (
     normalize_explicit_language,
 )
 from src.utils.count_of import count_of
+from src.utils.countries import country_name
 
 _ANGLO_MARKET_COUNTRIES: frozenset[str] = frozenset(
     {
@@ -167,8 +168,9 @@ def _company_matches(target_company: str, doc_company: str) -> bool:
 
 
 def _country_matches(target_country: str, doc_country: str) -> bool:
-    t_norm = target_country.strip().lower()
-    d_norm = doc_country.strip().lower()
+    # Older documents have the country as somebody typed it ("UK").
+    t_norm = country_name(target_country).lower()
+    d_norm = country_name(doc_country).lower()
     if t_norm in _PLACEHOLDER_VALUES or d_norm in _PLACEHOLDER_VALUES:
         return False
     return t_norm == d_norm

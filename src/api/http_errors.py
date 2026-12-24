@@ -10,7 +10,7 @@ from collections.abc import Callable
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from src.api.profile_schemas import ENTERED_VALUE_ERROR
+from src.api.entered_values import ENTERED_VALUE_ERROR
 from src.config import Config
 
 logger = logging.getLogger(__name__)

@@ -96,6 +96,31 @@ describe('SectionItemModal', () => {
     );
   });
 
+  it('closes only the list of countries with Escape, even when nothing was found', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <SectionItemModal
+        section="education"
+        initialItem={createEmptySectionItem('education')}
+        isEditing={false}
+        skills={[]}
+        saving={false}
+        error={null}
+        onSave={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+    const country = screen.getByRole('button', { name: 'Country: No country' });
+    await user.click(country);
+    await user.keyboard('nowhere');
+    expect(screen.getByText('No matches')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('No matches')).not.toBeInTheDocument();
+    expect(country).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('keeps the dates of an entry in order, and asks for an end that is over', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(undefined);

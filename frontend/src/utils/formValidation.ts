@@ -1,4 +1,5 @@
 import type { LanguageCode } from '../api/types';
+import { findCountry } from './countries';
 
 export type WorkflowMode = 'application' | 'baseline';
 export type BaselineStrategyType = 'generalist_online_resume' | 'master_cv';
@@ -64,10 +65,14 @@ export function extractUrlsFromText(raw: string): string[] {
   return unique;
 }
 
+/** What the country is called: of the position, or of the event. */
+export const getCountryLabel = (form: StudioFormState): string =>
+  isNetworkingMode(form) ? 'Event Country' : 'Country';
+
 /**
  * Return the list of required fields missing before generation can start.
  * Baseline CVs require at least one language; Networking Handouts are
- * resume-only and strictly require Company + Event Location / Country
+ * resume-only and strictly require Company + Event Country
  * (Event/Occasion, Target Role Focus, and the unified Context/Links/Notes box
  * are all optional). Attached files count as job context.
  */
@@ -87,8 +92,8 @@ export function getMissingRequiredFields(
   if (!form.company.trim()) {
     missing.push('Company');
   }
-  if (!form.country.trim()) {
-    missing.push(networking ? 'Event Location / Country' : 'Country');
+  if (!findCountry(form.country)) {
+    missing.push(getCountryLabel(form));
   }
   if (!isContextOptional(form) && !form.jobDescription.trim() && !options.contextAttached) {
     missing.push('Job Description & Context');

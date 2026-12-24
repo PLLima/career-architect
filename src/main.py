@@ -26,6 +26,7 @@ from src.api.schemas import DocumentType
 from src.config import Config
 from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
+from src.utils.countries import check_job_country
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.latex_scaffold import (
@@ -85,7 +86,12 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--role", default=None, help="Target role for the document")
     parser.add_argument("--company", default="unknown-company", help="Target company")
-    parser.add_argument("--country", default="unknown-country", help="Target country")
+    parser.add_argument(
+        "--country",
+        type=check_job_country,
+        default="unknown-country",
+        help="Target country, by any of its names",
+    )
     parser.add_argument(
         "--strategy",
         default="targeted_resume",

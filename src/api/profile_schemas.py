@@ -5,8 +5,6 @@ Manager CRUD API, mirroring `def-database-structure.md` verbatim.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -17,8 +15,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from pydantic_core import PydanticCustomError
 
+from src.api.entered_values import checked, entered_value
 from src.db.website_slots import (
     DEFAULT_WEBSITE_MAX_PROJECTS,
     WEBSITE_MAX_PROJECTS_LIMIT,
@@ -34,6 +32,7 @@ from src.utils.contact_checks import (
     check_picture_link,
     check_website,
 )
+from src.utils.countries import check_country_names
 from src.utils.entry_checks import (
     COURSEWORK_HINT,
     END_HINT,
@@ -77,28 +76,6 @@ LINK_FIELDS: dict[ProfileSectionName, str] = {
     "achievements": "link",
 }
 
-# The kind of error whose message says by itself what to enter, and where.
-ENTERED_VALUE_ERROR = "entered_value"
-
-
-@contextmanager
-def _entered_value() -> Iterator[None]:
-    """Makes the message of a failed check the whole error."""
-    try:
-        yield
-    except ValueError as exc:
-        raise PydanticCustomError(ENTERED_VALUE_ERROR, "{hint}", {"hint": str(exc)}) from exc
-
-
-def _checked(check: Callable[[str], str]) -> AfterValidator:
-    """A check of `contact_checks` or `entry_checks`."""
-
-    def validate(value: str) -> str:
-        with _entered_value():
-            return check(value)
-
-    return AfterValidator(validate)
-
 
 def _month(hint: str, *, required: bool = False) -> AfterValidator:
     def check(value: str) -> str:
@@ -107,10 +84,10 @@ def _month(hint: str, *, required: bool = False) -> AfterValidator:
             raise ValueError(hint)
         return month
 
-    return _checked(check)
+    return checked(check)
 
 
-_Link = Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_link)]
+_Link = Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_link)]
 
 
 def _clean_localized_str(raw: Any) -> dict[str, str]:
@@ -168,14 +145,22 @@ def _required_email(raw: str) -> str:
     return email
 
 
+def _country_names(names: dict[str, str]) -> dict[str, str]:
+    with entered_value():
+        return check_country_names(names)
+
+
+_CountryNames = Annotated[dict[str, str], AfterValidator(_country_names)]
+
+
 class ContactInput(BaseModel):
     """Candidate contact block matching `professionals.contact`."""
 
-    email: Annotated[str, Field(max_length=MAX_EMAIL_CHARS), _checked(_required_email)]
-    phone: Annotated[str, Field(max_length=64), _checked(check_phone)] | None = None
-    website: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_website)] = ""
-    linkedin: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_linkedin)] = ""
-    github: Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_github)] = ""
+    email: Annotated[str, Field(max_length=MAX_EMAIL_CHARS), checked(_required_email)]
+    phone: Annotated[str, Field(max_length=64), checked(check_phone)] | None = None
+    website: Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_website)] = ""
+    linkedin: Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_linkedin)] = ""
+    github: Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_github)] = ""
 
     @field_validator("phone")
     @classmethod
@@ -189,7 +174,7 @@ class ProfessionalMetadataInput(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     profilePicturePath: Annotated[
-        str, Field(max_length=MAX_LINK_CHARS), _checked(check_picture_link)
+        str, Field(max_length=MAX_LINK_CHARS), checked(check_picture_link)
     ] = ""
     defaultLanguage: str = Field(default="en", min_length=2, max_length=16)
     resumeMaxPages: int | None = Field(default=None, ge=1, le=2)
@@ -305,7 +290,7 @@ class TimelineInput(BaseModel):
 
     @model_validator(mode="after")
     def _ends_after_it_starts(self) -> Self:
-        with _entered_value():
+        with entered_value():
             check_period(self.startDate, self.endDate)
         return self
 
@@ -322,7 +307,7 @@ class EducationTimelineInput(TimelineInput):
 
     @model_validator(mode="after")
     def _coursework_ends_after_it_starts(self) -> Self:
-        with _entered_value():
+        with entered_value():
             check_period(self.startDate, self.courseworkEndDate)
         return self
 
@@ -420,7 +405,7 @@ class EducationItemInput(BaseModel):
     metadata: EducationMetadata = Field(default_factory=EducationMetadata)
     degree: dict[str, str] = Field(default_factory=dict)
     institution: dict[str, str] = Field(default_factory=dict)
-    country: dict[str, str] = Field(default_factory=dict)
+    country: _CountryNames = Field(default_factory=dict)
     briefDescription: dict[str, str] = Field(default_factory=dict)
     highlights: dict[str, list[str]] = Field(default_factory=dict)
     detailedDescription: dict[str, list[str]] = Field(default_factory=dict)
@@ -517,7 +502,7 @@ class AchievementItemInput(BaseModel):
     @field_validator("dateIssued")
     @classmethod
     def _each_date_once(cls, val: list[str]) -> list[str]:
-        with _entered_value():
+        with entered_value():
             if not val:
                 raise ValueError(ISSUED_HINT)
         return list(dict.fromkeys(val))

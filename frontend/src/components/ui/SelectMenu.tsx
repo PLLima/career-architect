@@ -17,6 +17,8 @@ export interface SelectOption<T extends string = string> {
   label: string;
   /** Shown next to the label, and found by a search too. */
   detail?: string;
+  /** Other words a search finds it by. */
+  keywords?: readonly string[];
   disabled?: boolean;
 }
 
@@ -63,7 +65,7 @@ function nextEnabled<T extends string>(
   return from;
 }
 
-/** The options that hold every word of `query`, those that start with it first. */
+/** The options that hold every word of `query`, those with a name that starts with it first. */
 function searchOptions<T extends string>(
   options: readonly SelectOption<T>[],
   query: string,
@@ -72,9 +74,10 @@ function searchOptions<T extends string>(
   if (!text) {
     return options;
   }
-  const isFirst = ({ label }: SelectOption<T>) => matchesSearch(label.slice(0, text.length), text);
-  const found = options.filter(({ value, label, detail }) =>
-    matchesSearch(`${label} ${detail ?? ''} ${value}`, text),
+  const isFirst = ({ label, keywords = [] }: SelectOption<T>) =>
+    [label, ...keywords].some((name) => matchesSearch(name.slice(0, text.length), text));
+  const found = options.filter(({ value, label, detail, keywords = [] }) =>
+    matchesSearch([label, detail, value, ...keywords].join(' '), text),
   );
   return [...found.filter(isFirst), ...found.filter((option) => !isFirst(option))];
 }
@@ -335,6 +338,7 @@ export function SelectMenu<T extends string>({
         createPortal(
           <div
             ref={popoverRef}
+            data-open-list
             {...(searchLabel && { role: 'dialog', 'aria-label': ariaLabel })}
             style={{
               ...place,

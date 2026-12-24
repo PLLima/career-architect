@@ -6,7 +6,7 @@ import { StudioApiClient } from './api/client';
 import type { BlueprintResponse, StreamEvent } from './api/types';
 import { createMockApi } from './test/mockStudioApi';
 import { fillRequired } from './test/fillRequired';
-import { chooseOption, selectedValue } from './test/selectMenu';
+import { chooseCountry, chooseOption, selectedValue } from './test/selectMenu';
 
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
@@ -165,7 +165,7 @@ describe('App Studio Workspace', () => {
 
     await user.type(screen.getByLabelText(/Job Title/i), 'Embedded Linux Engineer');
     await user.type(screen.getByLabelText(/Company/i), 'Stripe');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     expect(generateBtn).toBeDisabled();
 
     await user.type(
@@ -337,7 +337,7 @@ describe('App Studio Workspace', () => {
       'Embedded Engineer',
     );
     await user.type(screen.getByLabelText(/^Company/i), 'Thales');
-    await user.type(screen.getByLabelText(/Event Location \/ Country/i), 'France');
+    chooseCountry('France');
 
     // Networking handout is resume-only and enabled with optional context left empty
     expect(
@@ -696,7 +696,7 @@ describe('App Studio Workspace', () => {
     await user.click(configPaneTab);
     await user.type(screen.getByLabelText(/Job Title/i), 'SWE');
     await user.type(screen.getByLabelText(/Company/i), 'Acme');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     await user.type(screen.getByLabelText(/Job Description & Context/i), 'Build apps.');
     await user.click(screen.getByRole('button', { name: /^Generate Resume \+ Cover Letter$/i }));
 
@@ -937,7 +937,7 @@ describe('App Studio Workspace', () => {
     await user.click(screen.getByRole('button', { name: /^Resume$/i }));
     await user.type(screen.getByLabelText(/Job Title/i), 'Quantitative Research Analyst');
     await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     await user.type(
       screen.getByLabelText(/Job Description & Context/i),
       'Quantitative risk modeling in Python and C++.',
@@ -1002,7 +1002,7 @@ describe('App Studio Workspace', () => {
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
     await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     await user.type(
       screen.getByLabelText(/Job Description & Context/i),
       'Quantitative research internship.',
@@ -1096,7 +1096,7 @@ describe('App Studio Workspace', () => {
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
     await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     await user.type(
       screen.getByLabelText(/Job Description & Context/i),
       'Quantitative risk modeling.',
@@ -1504,7 +1504,7 @@ describe('App Studio Workspace', () => {
     await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
     await user.type(screen.getByLabelText(/Job Title/i), 'Software Engineering Intern');
     await user.type(screen.getByLabelText(/Company/i), 'Datadog');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     const jdInput = screen.getByLabelText(/Job Description & Context/i);
     await user.type(jdInput, 'Distributed tracing engineering internship in Paris.');
 
@@ -1656,7 +1656,7 @@ describe('App Studio Workspace', () => {
       await user.click(screen.getByRole('button', { name: /^Cover Letter$/i }));
       await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
       await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
-      await user.type(screen.getByLabelText(/Country/i), 'France');
+      chooseCountry('France');
       await user.type(
         screen.getByLabelText(/Job Description & Context/i),
         'Quantitative research off-cycle analyst in Paris.',
@@ -1797,7 +1797,7 @@ describe('App Studio Workspace', () => {
     // 1. Generate Targeted ATS resume
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
     await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     await user.type(screen.getByLabelText(/Job Description & Context/i), 'Quant risk.');
     await user.click(screen.getByRole('button', { name: /^Generate Resume$/i }));
     await screen.findByText(/JPMorganChase Tier-1 bank strategy\./i);
@@ -1881,7 +1881,7 @@ describe('App Studio Workspace', () => {
     render(<App api={api} initialView="studio" />);
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant');
     await user.type(screen.getByLabelText(/Company/i), 'JPM');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     await user.type(screen.getByLabelText(/Job Description & Context/i), 'Quant role.');
     await user.click(screen.getByRole('button', { name: /^Generate Resume$/i }));
 
@@ -1922,7 +1922,7 @@ describe('App Studio Workspace', () => {
 
     await user.type(screen.getByLabelText(/Job Title/i), 'SWE');
     await user.type(screen.getByLabelText(/Company/i), 'Stripe');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     await user.type(screen.getByLabelText(/Job Description & Context/i), 'Systems.');
     await user.click(screen.getByRole('button', { name: /^Generate Resume$/i }));
 
@@ -1951,7 +1951,7 @@ describe('App Studio Workspace', () => {
     await user.click(
       screen.getByRole('button', { name: /Networking Handout \(In-Person\)/i }),
     );
-    // Company & Event Location / Country grid bottom-aligns inputs even if labels wrap
+    // Company & Event Country grid bottom-aligns inputs even if labels wrap
     expect(screen.getByTestId('application-fields-grid')).toHaveClass('items-end');
     // Strictly one unified optional context/links box (no separate Event/Company URLs textarea)
     expect(screen.queryByLabelText(/Event \/ Company URLs/i)).not.toBeInTheDocument();
@@ -1964,10 +1964,7 @@ describe('App Studio Workspace', () => {
       'Forum CentraleSupélec 2026',
     );
     await user.type(screen.getByLabelText(/^Company/i), 'Squarepoint Capital');
-    await user.type(
-      screen.getByLabelText(/Event Location \/ Country/i),
-      'France',
-    );
+    chooseCountry('France');
 
     // Role and Context/Links are optional — Generate is enabled with just Company + Country
     const genBtn = screen.getByRole('button', {
@@ -2404,7 +2401,7 @@ describe('App Studio Workspace', () => {
     render(<App api={api} initialView="studio" />);
     await user.type(screen.getByLabelText(/Job Title/i), 'Systems Engineer');
     await user.type(screen.getByLabelText(/Company/i), 'Stripe');
-    await user.type(screen.getByLabelText(/Country/i), 'US');
+    chooseCountry('United States');
     await user.type(
       screen.getByLabelText(/Job Description & Context/i),
       'Build distributed C++ services.',
@@ -2786,7 +2783,7 @@ describe('App Studio Workspace', () => {
     render(<App api={api} initialView="studio" />);
     await user.type(screen.getByLabelText(/Job Title/i), 'Quant Analyst');
     await user.type(screen.getByLabelText(/Company/i), 'JPMorganChase');
-    await user.type(screen.getByLabelText(/Country/i), 'France');
+    chooseCountry('France');
     await user.type(
       screen.getByLabelText(/Job Description & Context/i),
       'Quantitative Risk Analyst Python C++.',

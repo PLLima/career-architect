@@ -4,7 +4,10 @@ Pydantic v2 request and response schemas for the FastAPI Document Studio API.
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
+
+from src.api.entered_values import checked
+from src.utils.countries import check_job_country, country_name
 
 DocumentType = Literal["resume", "cover_letter"]
 DocumentMode = Literal["resume", "cover_letter", "both"]
@@ -41,6 +44,12 @@ CompanyType = Literal[
 ProfilePhotoType = Literal["ProfilePhoto.jpg", "ProfilePhoto_light.jpg"]
 
 
+# The country of a position or an event: one of the list for new documents, and as it was
+# written for those that exist.
+JobCountry = Annotated[str, Field(max_length=100), checked(check_job_country)]
+WrittenCountry = Annotated[str, Field(max_length=100), AfterValidator(country_name)]
+
+
 class StrategyResolutionSchema(BaseModel):
     """Web-grounded resolution of resume strategy tier, language, and cultural standard."""
 
@@ -61,7 +70,7 @@ class ResolveStrategyRequest(BaseModel):
 
     company: str = "unknown-company"
     role: str = ""
-    country: str = "unknown-country"
+    country: JobCountry = "unknown-country"
     language: str = Field(default="auto", min_length=2, max_length=16)
     job_description: str = ""
     event_name: str = ""
@@ -150,7 +159,7 @@ class GenerateRequest(BaseModel):
     strategy: RequestedStrategyType = "auto"
     role: str | None = None
     company: str = "unknown-company"
-    country: str = "unknown-country"
+    country: JobCountry = "unknown-country"
     profile_photo: ProfilePhotoType | None = None
     job_description: str = ""
     event_name: str = ""
@@ -193,7 +202,7 @@ class CompileLatexRequest(BaseModel):
     strategy: StrategyType = "targeted_resume"
     role: str = "role"
     company: str = "unknown-company"
-    country: str = "unknown-country"
+    country: WrittenCountry = "unknown-country"
 
 
 class CompileResponse(BaseModel):
@@ -221,7 +230,7 @@ class GenerateLatexRequest(BaseModel):
     strategy: StrategyType = "targeted_resume"
     role: str = "role"
     company: str = "unknown-company"
-    country: str = "unknown-country"
+    country: WrittenCountry = "unknown-country"
     profile_photo: ProfilePhotoType | None = None
     cultural_standard: CulturalStandardType | None = None
     compile_pdf: bool = True
@@ -239,7 +248,7 @@ class FixLatexRequest(BaseModel):
     strategy: StrategyType = "targeted_resume"
     role: str = "role"
     company: str = "unknown-company"
-    country: str = "unknown-country"
+    country: WrittenCountry = "unknown-country"
     profile_photo: ProfilePhotoType | None = None
     cultural_standard: CulturalStandardType | None = None
     page_count: int | None = None
@@ -264,7 +273,7 @@ class SaveDocumentRequest(BaseModel):
     strategy: StrategyType = "targeted_resume"
     role: str = "role"
     company: str = "unknown-company"
-    country: str = "unknown-country"
+    country: WrittenCountry = "unknown-country"
     blueprint: str = ""
     # The `_id` of each entry shown; empty when the blueprint was edited by hand.
     entry_ids: list[Annotated[str, Field(max_length=64)]] = Field(
@@ -338,7 +347,7 @@ class ClarificationCheckRequest(BaseModel):
     strategy: RequestedStrategyType = "targeted_resume"
     role: str | None = None
     company: str = ""
-    country: str = ""
+    country: WrittenCountry = ""
     job_description: str = ""
     event_name: str = ""
     event_urls: list[str] = Field(default_factory=list, max_length=5)

@@ -8,13 +8,16 @@ import {
   type SkillItem,
 } from '../../api/profileTypes';
 import { isSoftSkillCategory } from '../../utils/careerRichText';
+import type { Check } from '../../utils/contactChecks';
 import { countOf } from '../../utils/countOf';
+import { checkIssued } from '../../utils/entryChecks';
 import {
   hasBullets,
   hasText,
   pickReferenceLocale,
 } from '../../utils/translationReference';
 import { FIELD_INPUT_CLASS } from '../ui/CheckedField';
+import { MonthField } from '../ui/MonthField';
 import { useReferenceLocale } from './referenceLocaleContext';
 import { FormattedCareerText, RichTextEditor } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
@@ -498,60 +501,59 @@ interface DateListEditorProps {
 }
 
 export function DateListEditor({ dates, onChange }: DateListEditorProps) {
-  const [draftDate, setDraftDate] = useState('');
+  const [typed, setTyped] = useState('');
+  // A draft can hold a year whose month nobody said.
+  const incomplete = dates.find((date) => checkIssued(date).error);
 
-  const handleAdd = () => {
-    const trimmed = draftDate.trim();
-    if (!trimmed) {
-      return;
+  const check: Check = (raw) => {
+    if (raw.trim() || dates.length === 0) {
+      return checkIssued(raw);
     }
-    if (!dates.includes(trimmed)) {
-      onChange([...dates, trimmed]);
-    }
-    setDraftDate('');
+    return incomplete === undefined
+      ? { value: '' }
+      : { error: `Remove ${incomplete}, and add the date with its month.` };
   };
 
   return (
     <div className="space-y-1.5">
-      <span className="cursor-text select-text block text-xs font-medium text-text-secondary">
-        Dates Issued (YYYY-MM)
-      </span>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {dates.map((ym) => (
-          <span
-            key={ym}
-            className="cursor-text select-text inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-primary"
-          >
-            {ym}
-            <button
-              type="button"
-              aria-label={`Remove date ${ym}`}
-              onClick={() => onChange(dates.filter((d) => d !== ym))}
-              className="cursor-pointer text-text-muted hover:text-danger"
-            >
-              ×
-            </button>
-          </span>
-        ))}
-      </div>
-      <div className="flex items-center gap-1.5">
-        <input
-          type="text"
-          aria-label="Add issue date (YYYY-MM)"
-          value={draftDate}
-          onChange={(e) => setDraftDate(e.target.value)}
+      <div className="sm:w-1/2 sm:pr-1.5">
+        <MonthField
+          label="Dates Issued (YYYY-MM) *"
+          calendarLabel="Choose a date of issue"
+          value={typed}
+          check={check}
           placeholder="2026-06"
-          className="h-8 w-36 rounded-lg border border-border-subtle bg-surface-base px-2.5 font-mono text-xs text-text-primary outline-none focus:border-accent"
+          onChange={setTyped}
+          onComplete={(month) => {
+            setTyped('');
+            if (!dates.includes(month)) {
+              onChange([...dates, month]);
+            }
+          }}
         />
-        <button
-          type="button"
-          onClick={handleAdd}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 text-xs font-medium text-text-primary hover:border-accent hover:text-accent"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Add Date
-        </button>
       </div>
+      {dates.length > 0 && (
+        <ul aria-label="Dates issued" className="flex flex-wrap items-center gap-1.5">
+          {dates.map((date) => (
+            <li
+              key={date}
+              className={`cursor-text select-text inline-flex items-center gap-1 rounded-full border bg-surface-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-primary ${
+                date === incomplete ? 'border-red-500' : 'border-border-subtle'
+              }`}
+            >
+              {date}
+              <button
+                type="button"
+                aria-label={`Remove date ${date}`}
+                onClick={() => onChange(dates.filter((other) => other !== date))}
+                className="cursor-pointer text-text-muted hover:text-danger"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

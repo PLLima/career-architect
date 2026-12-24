@@ -5,11 +5,18 @@ Manager CRUD API, mirroring `def-database-structure.md` verbatim.
 
 from __future__ import annotations
 
-import re
-from collections.abc import Callable
-from typing import Annotated, Any, Literal
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from src.db.website_slots import (
@@ -26,6 +33,14 @@ from src.utils.contact_checks import (
     check_phone,
     check_picture_link,
     check_website,
+)
+from src.utils.entry_checks import (
+    COURSEWORK_HINT,
+    END_HINT,
+    ISSUED_HINT,
+    START_HINT,
+    check_month,
+    check_period,
 )
 
 ProfileSectionName = Literal[
@@ -62,21 +77,37 @@ LINK_FIELDS: dict[ProfileSectionName, str] = {
     "achievements": "link",
 }
 
-_YEAR_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 # The kind of error whose message says by itself what to enter, and where.
 ENTERED_VALUE_ERROR = "entered_value"
 
 
+@contextmanager
+def _entered_value() -> Iterator[None]:
+    """Makes the message of a failed check the whole error."""
+    try:
+        yield
+    except ValueError as exc:
+        raise PydanticCustomError(ENTERED_VALUE_ERROR, "{hint}", {"hint": str(exc)}) from exc
+
+
 def _checked(check: Callable[[str], str]) -> AfterValidator:
-    """A check of `contact_checks`, with its message as the whole error."""
+    """A check of `contact_checks` or `entry_checks`."""
 
     def validate(value: str) -> str:
-        try:
+        with _entered_value():
             return check(value)
-        except ValueError as exc:
-            raise PydanticCustomError(ENTERED_VALUE_ERROR, "{hint}", {"hint": str(exc)}) from exc
 
     return AfterValidator(validate)
+
+
+def _month(hint: str, *, required: bool = False) -> AfterValidator:
+    def check(value: str) -> str:
+        month = check_month(value, hint)
+        if required and not month:
+            raise ValueError(hint)
+        return month
+
+    return _checked(check)
 
 
 _Link = Annotated[str, Field(max_length=MAX_LINK_CHARS), _checked(check_link)]
@@ -112,21 +143,6 @@ def _clean_localized_arr(raw: Any) -> dict[str, list[str]]:
             cleaned[lang] = [val.strip()]
         else:
             cleaned[lang] = []
-    return cleaned
-
-
-def _validate_year_month(value: str | None, *, allow_empty: bool = False) -> str | None:
-    if value is None:
-        if allow_empty:
-            return None
-        raise ValueError("Date must use YYYY-MM format (e.g., 2026-06).")
-    cleaned = value.strip()
-    if not cleaned:
-        if allow_empty:
-            return None
-        raise ValueError("Date must use YYYY-MM format (e.g., 2026-06).")
-    if not _YEAR_MONTH_RE.match(cleaned):
-        raise ValueError(f"Invalid YearMonth '{cleaned}'; expected YYYY-MM.")
     return cleaned
 
 
@@ -277,31 +293,38 @@ class AchievementMetadata(BaseModel):
 class TimelineInput(BaseModel):
     """Standard YearMonth timeline (`endDate=None` represents Present/Ongoing)."""
 
-    startDate: str
-    endDate: str | None = None
-
-    @field_validator("startDate")
-    @classmethod
-    def _val_start(cls, val: str) -> str:
-        checked = _validate_year_month(val, allow_empty=False)
-        assert checked is not None
-        return checked
+    startDate: Annotated[str, _month(START_HINT, required=True)] = Field(
+        default="", validate_default=True
+    )
+    endDate: Annotated[str, _month(END_HINT)] | None = None
 
     @field_validator("endDate")
     @classmethod
-    def _val_end(cls, val: str | None) -> str | None:
-        return _validate_year_month(val, allow_empty=True)
+    def _blank_is_present(cls, val: str | None) -> str | None:
+        return val or None
+
+    @model_validator(mode="after")
+    def _ends_after_it_starts(self) -> Self:
+        with _entered_value():
+            check_period(self.startDate, self.endDate)
+        return self
 
 
 class EducationTimelineInput(TimelineInput):
     """Education timeline supporting optional `courseworkEndDate`."""
 
-    courseworkEndDate: str | None = None
+    courseworkEndDate: Annotated[str, _month(COURSEWORK_HINT)] | None = None
 
     @field_validator("courseworkEndDate")
     @classmethod
-    def _val_coursework_end(cls, val: str | None) -> str | None:
-        return _validate_year_month(val, allow_empty=True)
+    def _blank_is_none(cls, val: str | None) -> str | None:
+        return val or None
+
+    @model_validator(mode="after")
+    def _coursework_ends_after_it_starts(self) -> Self:
+        with _entered_value():
+            check_period(self.startDate, self.courseworkEndDate)
+        return self
 
 
 class FocusAreaItemInput(BaseModel):
@@ -477,7 +500,9 @@ class AchievementItemInput(BaseModel):
     """Schema for `professionals.achievements[]`."""
 
     link: _Link = ""
-    dateIssued: list[str] = Field(..., min_length=1)
+    dateIssued: list[Annotated[str, _month(ISSUED_HINT, required=True)]] = Field(
+        default_factory=list, validate_default=True
+    )
     metadata: AchievementMetadata = Field(default_factory=AchievementMetadata)
     event: dict[str, str] = Field(default_factory=dict)
     eventType: dict[str, str] = Field(default_factory=dict)
@@ -486,18 +511,16 @@ class AchievementItemInput(BaseModel):
 
     @field_validator("dateIssued", mode="before")
     @classmethod
-    def _val_dates(cls, val: Any) -> list[str]:
-        if isinstance(val, str):
-            val = [val]
-        if not isinstance(val, list) or not val:
-            raise ValueError("dateIssued must contain at least one YYYY-MM date.")
-        validated: list[str] = []
-        for raw in val:
-            checked = _validate_year_month(str(raw), allow_empty=False)
-            assert checked is not None
-            if checked not in validated:
-                validated.append(checked)
-        return validated
+    def _one_or_more_dates(cls, val: Any) -> Any:
+        return [val] if isinstance(val, str) else val
+
+    @field_validator("dateIssued")
+    @classmethod
+    def _each_date_once(cls, val: list[str]) -> list[str]:
+        with _entered_value():
+            if not val:
+                raise ValueError(ISSUED_HINT)
+        return list(dict.fromkeys(val))
 
     @field_validator("event", "eventType", "awardOrRole", "issuer", mode="before")
     @classmethod

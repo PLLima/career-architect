@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Globe } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import type { LocalizedString, ProfileLocale } from '../../api/profileTypes';
 import { formatEnumLabel } from '../../utils/careerRichText';
+import { checkCourseworkEnd, checkEnd, checkStart, readMonth } from '../../utils/entryChecks';
 import { LocalizedStringInput } from './LocalizedFields';
 import {
   LANGUAGE_FRAMEWORKS,
@@ -11,6 +12,7 @@ import {
   matchFrameworkLevelCode,
 } from './languageFrameworks';
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
+import { MonthField } from '../ui/MonthField';
 import { SelectMenu } from '../ui/SelectMenu';
 
 /**
@@ -62,76 +64,51 @@ export function TimelineFields({
   includeCourseworkEnd = false,
   onChange,
 }: TimelineFieldsProps) {
-  const id = useId();
-  const endDate = typeof timeline.endDate === 'string' ? timeline.endDate : '';
-  const isPresent = !endDate;
+  const start = String(timeline.startDate ?? '');
+  // No end means that it goes on; an empty one is still to be entered.
+  const isPresent = timeline.endDate == null;
 
   return (
     <div
       className={includeCourseworkEnd ? FORM_GRID_3_CLASS : FORM_GRID_2_CLASS}
     >
-      <div className="space-y-1">
-        <label htmlFor={`${id}-start`} className={FIELD_LABEL_CLASS}>
-          Start Date (YYYY-MM) *
-        </label>
-        <input
-          id={`${id}-start`}
-          type="text"
-          required
-          placeholder="2025-09"
-          value={String(timeline.startDate ?? '')}
-          onChange={(e) => onChange('startDate', e.target.value)}
-          className={`${FIELD_INPUT_CLASS} font-mono`}
-        />
-      </div>
-      <div className="space-y-1">
-        <div className="flex min-h-5 items-center justify-between gap-2">
-          <label
-            htmlFor={`${id}-end`}
-            className="text-xs font-medium text-text-secondary"
-          >
-            End Date (YYYY-MM)
-          </label>
+      <MonthField
+        label="Start Date (YYYY-MM) *"
+        calendarLabel="Choose the start date"
+        value={start}
+        check={checkStart}
+        onChange={(month) => onChange('startDate', month)}
+      />
+      <MonthField
+        label="End Date (YYYY-MM)"
+        calendarLabel="Choose the end date"
+        value={String(timeline.endDate ?? '')}
+        check={checkEnd(start)}
+        min={readMonth(start) ?? undefined}
+        disabled={isPresent}
+        placeholder={isPresent ? 'Present' : '2026-06'}
+        onChange={(month) => onChange('endDate', month)}
+        extra={
           <label className="inline-flex items-center gap-1 text-[11px] text-text-muted">
             <input
               type="checkbox"
               checked={isPresent}
-              onChange={(e) =>
-                onChange(
-                  'endDate',
-                  e.target.checked ? null : String(timeline.startDate ?? ''),
-                )
-              }
+              onChange={(e) => onChange('endDate', e.target.checked ? null : '')}
             />
             Present
           </label>
-        </div>
-        <input
-          id={`${id}-end`}
-          type="text"
-          disabled={isPresent}
-          placeholder="2026-06"
-          value={endDate}
-          onChange={(e) => onChange('endDate', e.target.value || null)}
-          className={`${FIELD_INPUT_CLASS} font-mono`}
-        />
-      </div>
+        }
+      />
       {includeCourseworkEnd && (
-        <div className="space-y-1">
-          <label htmlFor={`${id}-coursework-end`} className={FIELD_LABEL_CLASS}>
-            Coursework End (Optional)
-          </label>
-          <input
-            id={`${id}-coursework-end`}
-            type="text"
-            placeholder="2027-06"
-            value={String(timeline.courseworkEndDate ?? '')}
-            onChange={(e) =>
-              onChange('courseworkEndDate', e.target.value || null)
-            }
-            className={`${FIELD_INPUT_CLASS} font-mono`}
-          />
-        </div>
+        <MonthField
+          label="Coursework End (Optional)"
+          calendarLabel="Choose the end of the coursework"
+          value={String(timeline.courseworkEndDate ?? '')}
+          check={checkCourseworkEnd(start)}
+          min={readMonth(start) ?? undefined}
+          placeholder="2027-06"
+          onChange={(month) => onChange('courseworkEndDate', month || null)}
+        />
       )}
     </div>
   );

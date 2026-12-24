@@ -15,6 +15,7 @@ import {
   pickLocalized,
   summarizeSectionItem,
 } from './sectionMeta';
+import { fillRequired } from '../../test/fillRequired';
 import { chooseOption } from '../../test/selectMenu';
 
 function makeSeedProfile(): ProfessionalProfile {
@@ -511,6 +512,7 @@ describe('CareerDatabaseView', () => {
     expect(modals).toHaveLength(2);
     const skillModal = modals[1];
     await user.type(within(skillModal).getByLabelText(/Skill Name/i), 'Rust');
+    fillRequired(skillModal);
     await user.click(
       within(skillModal).getByRole('button', { name: /Create Entry/i }),
     );
@@ -566,6 +568,7 @@ describe('CareerDatabaseView', () => {
       within(langModal).getByLabelText(/Proficiency Level/i),
       'Upper Intermediate – JLPT N2',
     );
+    fillRequired(langModal);
     await user.click(
       within(langModal).getByRole('button', { name: /Create Entry/i }),
     );
@@ -590,6 +593,7 @@ describe('CareerDatabaseView', () => {
       'brain',
     );
     await user.click(within(faModal).getByRole('option', { name: 'brain' }));
+    fillRequired(faModal);
     await user.click(
       within(faModal).getByRole('button', { name: /Create Entry/i }),
     );
@@ -602,11 +606,17 @@ describe('CareerDatabaseView', () => {
     // 3. Achievements: DateListEditor + create
     await user.click(screen.getByRole('button', { name: /^Achievements/i }));
     await user.click(screen.getByRole('button', { name: /Add Achievement/i }));
-    await user.type(screen.getByLabelText(/Add issue date/i), '2026-12');
-    await user.click(screen.getByRole('button', { name: /Add Date/i }));
-    await user.click(
-      screen.getByRole('button', { name: /Remove date 2026-12/i }),
-    );
+    const issued = screen.getByRole('textbox', { name: /Dates Issued/i });
+    await user.click(screen.getByRole('button', { name: /Create Entry/i }));
+    expect(issued).toHaveAccessibleDescription(/^Add the month it was issued/);
+    await user.type(issued, '2026-12{Enter}');
+    expect(issued).toHaveValue('');
+    // The same one again changes nothing, and leaving the field adds a month too.
+    await user.type(issued, '12/2026{Enter}2025-06');
+    await user.tab();
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: /Remove date 2025-06/i }));
+    fillRequired(screen.getByTestId('section-item-modal'));
     await user.click(screen.getByRole('button', { name: /Create Entry/i }));
     await expectSaved(/new entry (to|in) Achievements/i);
 
@@ -688,6 +698,7 @@ describe('CareerDatabaseView', () => {
     await screen.findByText('Chess');
 
     await user.click(screen.getByRole('button', { name: /Add Interest/i }));
+    fillRequired(screen.getByTestId('section-item-modal'));
     await user.click(screen.getByRole('button', { name: /Create Entry/i }));
     await screen.findByText(/Invalid YearMonth/i);
   });
@@ -713,6 +724,7 @@ describe('CareerDatabaseView', () => {
     await screen.findByText('Embedded Systems');
     await user.click(screen.getByRole('button', { name: /Add Focus Area/i }));
     const faModal = await screen.findByTestId('section-item-modal');
+    fillRequired(faModal);
     await user.click(within(faModal).getByRole('button', { name: /Create Entry/i }));
     await expectSaved('Saved a new entry to Focus Areas in your Career Database.');
     expect(button(/Recreate/)).not.toBeInTheDocument();
@@ -724,6 +736,7 @@ describe('CareerDatabaseView', () => {
     await user.click(screen.getByRole('button', { name: /^Volunteering/i }));
     await user.click(screen.getByRole('button', { name: /Add Volunteering/i }));
     const volModal = await screen.findByTestId('section-item-modal');
+    fillRequired(volModal);
     await user.click(within(volModal).getByRole('button', { name: /Create Entry/i }));
     await expectSaved('Saved 2 changes to your Career Database:');
     expect(savedNotice()).toHaveTextContent(
@@ -786,6 +799,7 @@ describe('CareerDatabaseView', () => {
     );
     await user.click(await screen.findByRole('button', { name: /Add Interest/i }));
     const modal = await screen.findByTestId('section-item-modal');
+    fillRequired(modal);
     await user.click(within(modal).getByRole('button', { name: /Create Entry/i }));
     await expectSaved('Saved a new entry to Interests in your Career Database.');
     // Interests are not on LinkedIn.
@@ -827,6 +841,7 @@ describe('CareerDatabaseView website project cap', () => {
     // 1. A new project is shown by default: ask which shown project to hide.
     await user.click(screen.getByRole('button', { name: /Add Project/i }));
     const modal = await screen.findByTestId('section-item-modal');
+    fillRequired(modal);
     await user.click(within(modal).getByRole('button', { name: /Create Entry/i }));
     let dialog = await screen.findByTestId('website-slot-dialog');
     expect(dialog).toHaveTextContent('The website shows up to 1 project');
@@ -837,6 +852,7 @@ describe('CareerDatabaseView website project cap', () => {
     expect(screen.queryByTestId('website-slot-dialog')).not.toBeInTheDocument();
     expect(screen.getByTestId('section-item-modal')).toBeInTheDocument();
 
+    fillRequired(modal);
     await user.click(within(modal).getByRole('button', { name: /Create Entry/i }));
     dialog = await screen.findByTestId('website-slot-dialog');
     const choice = within(dialog).getByRole('checkbox', { name: /Corrosion Risk Model/ });
@@ -901,6 +917,7 @@ describe('CareerDatabaseView duplicate entries', () => {
     const addInterest = async () => {
       await user.click(screen.getByRole('button', { name: /Add Interest/i }));
       const modal = await screen.findByTestId('section-item-modal');
+      fillRequired(modal);
       await user.click(within(modal).getByRole('button', { name: /Create Entry/i }));
       return screen.findByTestId('duplicate-entry-dialog');
     };

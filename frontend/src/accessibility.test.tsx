@@ -242,6 +242,20 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('has no known problem in wrong dates and the calendar', async () => {
+    await renderApp('database');
+    fireEvent.click(await screen.findByRole('button', { name: /^Projects/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Add Project/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(screen.getByRole('textbox', { name: /^Start Date/ })).toBeInvalid();
+    expect(await accessibilityProblems()).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the start date' }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: /choose another year$/ }));
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('has no known problem in the notices about restored work and their question', async () => {
     const actions = { onOpen: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn() };
     render(

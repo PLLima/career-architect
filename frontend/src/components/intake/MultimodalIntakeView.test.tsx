@@ -264,7 +264,7 @@ describe('MultimodalIntakeView', () => {
     fireEvent.change(titleInput, {
       target: { value: 'Simulateur Haute Fréquence' },
     });
-    fireEvent.change(screen.getByLabelText(/Start Date/i), {
+    fireEvent.change(screen.getByRole('textbox', { name: /Start Date/i }), {
       target: { value: '2026-04' },
     });
 

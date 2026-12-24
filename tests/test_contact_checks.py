@@ -133,12 +133,12 @@ class CheckedProfileTest(unittest.TestCase):
                 self.assertEqual(format_validation_error(caught.exception), checks.LINK_HINT)
 
     def test_other_errors_still_say_where_they_are(self) -> None:
-        """A wrong date names its field, without the validator's own words."""
+        """An error of the format names its field, without the validator's own words."""
         with self.assertRaises(ValidationError) as caught:
-            validate_section_item_payload("projects", {"timeline": {"startDate": "2026"}})
+            validate_section_item_payload("projects", {"timeline": {"startDate": 2026}})
         self.assertEqual(
             format_validation_error(caught.exception),
-            "timeline.startDate: Invalid YearMonth '2026'; expected YYYY-MM.",
+            "timeline.startDate: Input should be a valid string",
         )
 
 

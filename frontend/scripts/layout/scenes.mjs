@@ -187,6 +187,19 @@ export function makeScenes(page, address) {
     projectForm: () => editFirst(/^Projects/),
     educationForm: () => editFirst(/^Education/),
     focusAreaForm: () => editFirst(/^Focus Areas/),
+    // Dates that cannot be, and the months to choose from.
+    entryErrors: async () => {
+      await scenes.educationForm();
+      await page.getByRole('textbox', { name: /^Start Date/ }).fill('2025-13');
+      await page.getByRole('textbox', { name: /^Coursework End/ }).fill('soon');
+      await button('Save Changes').click();
+      await page.getByRole('alert').nth(1).waitFor();
+    },
+    monthCalendar: async () => {
+      await scenes.educationForm();
+      await button('Choose the start date').click();
+      await page.getByRole('dialog', { name: 'Choose the start date' }).waitFor();
+    },
     documentList: async () => {
       await openSection(/^Saved Documents/);
       await button('List', true).click();

@@ -218,7 +218,7 @@ describe('what was typed and attached for a position', () => {
 describe('the notes and attachments of a Career Intake', () => {
   const draft = (en: string) => ({
     section: 'projects',
-    item: { name: { en, fr: en, 'pt-br': en } },
+    item: { name: { en, fr: en, 'pt-br': en }, timeline: { startDate: '2026-01', endDate: null } },
     matched_skill_ids: [],
     suggested_new_skills: [],
     rationale: 'From your notes.',

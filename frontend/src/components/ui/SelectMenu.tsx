@@ -4,12 +4,12 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { POPOVER_CLASS, usePopover } from '../../hooks/usePopover';
 import { matchesSearch } from '../../utils/browse';
 
 export interface SelectOption<T extends string = string> {
@@ -46,35 +46,9 @@ const VARIANT_CLASS = {
   toolbar: 'bg-surface-elevated font-medium',
 } as const;
 
-interface ListboxPosition {
-  left: number;
-  width: number;
-  top?: number;
-  bottom?: number;
-  maxHeight: number;
-}
-
 const TYPEAHEAD_RESET_MS = 600;
-const LIST_MAX_HEIGHT = 288;
-const VIEWPORT_MARGIN = 8;
 /** Room for a search field and the longer names of a long list. */
 const SEARCHABLE_MIN_WIDTH = 280;
-
-function computePosition(trigger: HTMLElement, minWidth: number): ListboxPosition {
-  const rect = trigger.getBoundingClientRect();
-  const below = window.innerHeight - rect.bottom - VIEWPORT_MARGIN;
-  const above = rect.top - VIEWPORT_MARGIN;
-  const openUp = below < 160 && above > below;
-  const width = Math.max(rect.width, minWidth);
-  return {
-    left: Math.max(VIEWPORT_MARGIN, Math.min(rect.left, window.innerWidth - width - VIEWPORT_MARGIN)),
-    width,
-    ...(openUp
-      ? { bottom: window.innerHeight - rect.top + 4 }
-      : { top: rect.bottom + 4 }),
-    maxHeight: Math.max(120, Math.min(LIST_MAX_HEIGHT, openUp ? above : below)),
-  };
-}
 
 function nextEnabled<T extends string>(
   options: readonly SelectOption<T>[],
@@ -135,7 +109,6 @@ export function SelectMenu<T extends string>({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [position, setPosition] = useState<ListboxPosition | null>(null);
 
   const options = useMemo(() => searchOptions(allOptions, query), [allOptions, query]);
   const selectedIndex = options.findIndex((option) => option.value === value);
@@ -172,47 +145,19 @@ export function SelectMenu<T extends string>({
     triggerRef.current?.focus();
   };
 
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) {
-      return undefined;
-    }
-    const update = () => {
-      if (triggerRef.current) {
-        setPosition(computePosition(triggerRef.current, searchLabel ? SEARCHABLE_MIN_WIDTH : 0));
-      }
-    };
-    update();
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    // The layout can settle after the window's own event, which moves and resizes the trigger.
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
-    observer?.observe(triggerRef.current);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-    };
-  }, [open, searchLabel]);
+  const { width, ...place } = usePopover({
+    open,
+    onClose: close,
+    triggerRef,
+    popoverRef,
+    minWidth: searchLabel ? SEARCHABLE_MIN_WIDTH : 0,
+  });
 
   useEffect(() => {
     if (open) {
       searchRef.current?.focus({ preventScroll: true });
     }
   }, [open]);
-
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-    const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!triggerRef.current?.contains(target) && !popoverRef.current?.contains(target)) {
-        close();
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, [open, close]);
 
   useEffect(() => {
     if (open && activeIndex >= 0) {
@@ -392,15 +337,11 @@ export function SelectMenu<T extends string>({
             ref={popoverRef}
             {...(searchLabel && { role: 'dialog', 'aria-label': ariaLabel })}
             style={{
-              position: 'fixed',
-              left: position?.left ?? 0,
-              top: position?.top,
-              bottom: position?.bottom,
+              ...place,
               // Fixed while it is searched, so it does not jump as the options change.
-              [searchLabel ? 'width' : 'minWidth']: position?.width,
-              maxHeight: position?.maxHeight ?? LIST_MAX_HEIGHT,
+              [searchLabel ? 'width' : 'minWidth']: width,
             }}
-            className="z-[80] flex max-w-[min(28rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-panel text-xs shadow-xl"
+            className={POPOVER_CLASS}
           >
             {searchLabel && (
               <input

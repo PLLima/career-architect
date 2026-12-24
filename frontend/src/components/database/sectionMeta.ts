@@ -15,7 +15,6 @@ import {
   formatEnumLabel,
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
-import { localIsoTime } from '../../utils/localTime';
 
 /** Career Database views: Profile Core, media, each section, documents and external profiles. */
 export type DatabaseNavKey =
@@ -157,7 +156,6 @@ function emptyLocalizedArray(): Record<string, string[]> {
 export function createEmptySectionItem(
   section: ProfileSectionName,
 ): Record<string, unknown> {
-  const ym = localIsoTime().slice(0, 7);
   switch (section) {
     case 'focusAreas':
       return {
@@ -188,7 +186,7 @@ export function createEmptySectionItem(
     case 'experiences':
       return {
         companyUrl: '',
-        timeline: { startDate: ym, endDate: null },
+        timeline: { startDate: '', endDate: null },
         metadata: { showOnWebsite: true },
         title: emptyLocalizedString(),
         company: emptyLocalizedString(),
@@ -200,7 +198,7 @@ export function createEmptySectionItem(
     case 'education':
       return {
         institutionUrl: '',
-        timeline: { startDate: ym, courseworkEndDate: null, endDate: null },
+        timeline: { startDate: '', courseworkEndDate: null, endDate: null },
         metadata: { ongoing: true, showOnWebsite: true, type: 'degree' },
         degree: emptyLocalizedString(),
         institution: emptyLocalizedString(),
@@ -213,7 +211,7 @@ export function createEmptySectionItem(
     case 'projects':
       return {
         url: '',
-        timeline: { startDate: ym, endDate: ym },
+        timeline: { startDate: '', endDate: '' },
         metadata: { showOnWebsite: true, priorityScore: 5 },
         name: emptyLocalizedString(),
         briefDescription: emptyLocalizedString(),
@@ -223,7 +221,7 @@ export function createEmptySectionItem(
     case 'volunteering':
       return {
         organizationUrl: '',
-        timeline: { startDate: ym, endDate: ym },
+        timeline: { startDate: '', endDate: '' },
         metadata: { showOnWebsite: true },
         roleTitle: emptyLocalizedString(),
         organization: emptyLocalizedString(),
@@ -234,7 +232,7 @@ export function createEmptySectionItem(
     case 'achievements':
       return {
         link: '',
-        dateIssued: [ym],
+        dateIssued: [],
         metadata: {
           displayTitle: emptyLocalizedString(),
           linkText: emptyLocalizedString(),

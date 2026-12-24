@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { fillRequired } from '../../test/fillRequired';
 import { SectionItemModal } from './SectionItemModal';
 import { createEmptySectionItem } from './sectionMeta';
 
@@ -80,6 +81,7 @@ describe('SectionItemModal', () => {
         onClose={vi.fn()}
       />,
     );
+    fillRequired(screen.getByTestId('section-item-modal'));
     const link = screen.getByRole('textbox', { name: label });
     await user.type(link, 'javascript:alert(1)');
     await user.click(screen.getByRole('button', { name: 'Create Entry' }));
@@ -92,5 +94,53 @@ describe('SectionItemModal', () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ [key]: 'https://example.com/ada' }),
     );
+  });
+
+  it('keeps the dates of an entry in order, and asks for an end that is over', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SectionItemModal
+        section="education"
+        initialItem={createEmptySectionItem('education')}
+        isEditing={false}
+        skills={[]}
+        saving={false}
+        error={null}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const save = () => user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    const start = screen.getByRole('textbox', { name: /^Start Date/ });
+    const end = screen.getByRole('textbox', { name: /^End Date/ });
+    fillRequired(screen.getByTestId('section-item-modal'));
+    await user.clear(start);
+    await save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(start).toHaveAccessibleDescription(/^Enter the month it started/);
+
+    await user.type(start, '2025-09');
+    expect(end).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Present' }));
+    await save();
+    expect(end).toHaveFocus();
+    expect(end).toHaveAccessibleDescription(/or select Present/);
+    await user.type(end, '2025-08');
+    await user.type(screen.getByRole('textbox', { name: /^Coursework End/ }), '2024-01');
+    await save();
+    expect(screen.getAllByText('The end cannot be before the start.')).toHaveLength(2);
+
+    // Emptying the field to write another date does not turn it into "Present".
+    await user.clear(end);
+    expect(end).toBeEnabled();
+    await user.type(end, '6/2028');
+    await user.clear(screen.getByRole('textbox', { name: /^Coursework End/ }));
+    await save();
+    expect(onSave.mock.calls[0][0].timeline).toEqual({
+      startDate: '2025-09',
+      endDate: '2028-06',
+      courseworkEndDate: null,
+    });
   });
 });

@@ -13,9 +13,10 @@ export function useFieldError(error: string | undefined) {
   const [isShown, setShown] = useState(false);
   const shownError = isShown ? error : undefined;
 
+  // Each time, because the field may be a new one with the same error.
   useLayoutEffect(() => {
     inputRef.current?.setCustomValidity(error ?? '');
-  }, [error]);
+  });
 
   const onInvalid = (event: FormEvent<HTMLInputElement>) => {
     event.preventDefault();

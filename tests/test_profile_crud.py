@@ -448,7 +448,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
             json={"timeline": {"startDate": "2026-13"}, "title": {"en": "X"}},
         )
         self.assertEqual(bad_exp.status_code, 422)
-        self.assertIn("YYYY-MM", bad_exp.json()["detail"])
+        self.assertIn("such as 2025-09", bad_exp.json()["detail"])
 
         # Empty skill name & blank category
         self.assertEqual(

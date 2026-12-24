@@ -126,6 +126,9 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | SEC-8 | Delete the `TEST` entry. | It asks first. The notice reminds you that LinkedIn keeps the entry. |
 | ☐ | SEC-9 | In a **Focus Area**, search for an icon and choose it. In a **Language**, choose a framework and a level. In an **Achievement**, look at **Outcome**. | Icons are found by name, levels come with their text in three languages, and the outcome can be left for the app to decide. |
 | ☐ | SEC-10 | In a `TEST` project, type `example.com/rocket` as **Project / Repository URL** and leave the field. Then type `not a link` and save. | The first gets its `https://`. The second is refused with the reason below the field, and the form stays open with everything you typed. |
+| ☐ | SEC-11 💻 | In a `TEST` project, open the calendar in **Start Date**. Go to another year with the arrows, then select the year itself to go further back, and choose a month. Do it again with the arrow keys, `Page Up`, `Page Down` and `Enter`. | The month you chose is in the field. The end date's calendar does not offer the months before it. |
+| ☐ | SEC-12 | Type `9/2025` as the start date and leave the field. Then type `2025-13`, and an end date before the start, and save. Empty the end date, and select **Present**. | The first becomes `2025-09`. The others are refused, with the reason below the field. Emptying the end date only asks for one, until you select **Present**. |
+| ☐ | SEC-13 | In a `TEST` achievement, choose one date, type another and press `Enter`, and remove one. Remove the other too, and save. | Each date joins the list. Without any, the app asks for one. |
 
 ### 5. Visual Media (MED)
 

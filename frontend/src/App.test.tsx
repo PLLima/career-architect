@@ -5,6 +5,7 @@ import { App } from './App';
 import { StudioApiClient } from './api/client';
 import type { BlueprintResponse, StreamEvent } from './api/types';
 import { createMockApi } from './test/mockStudioApi';
+import { fillRequired } from './test/fillRequired';
 import { chooseOption, selectedValue } from './test/selectMenu';
 
 vi.mock('pdfjs-dist', () => ({
@@ -2993,6 +2994,7 @@ describe('App Studio Workspace', () => {
     await user.click(await screen.findByRole('button', { name: /^Projects/i }));
     await user.click(screen.getByRole('button', { name: /Add Project/i }));
     const modal = await screen.findByTestId('section-item-modal');
+    fillRequired(modal);
     await user.click(
       within(modal).getByRole('button', { name: /Create Entry/i }),
     );

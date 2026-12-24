@@ -72,7 +72,18 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ⏳ Manual Follow-Up — Only Correct Values Reach the Database (`fe2a7ae`, `26ae602`, `592cfd8`, `1fc2936`, `6bcba3b`, `4db420d`, `f261b40`, Implemented December 24, 2026, to Confirm in the Installed App)
+### ⏳ Manual Follow-Up — One Language per List, One Look for All (`ac7c392`, `b168782`, `d364fd1`, Implemented December 24, 2026, Released in `v2.3.0`)
+- **Owner's findings:** with **FR** or **PT-BR** selected, the country and the education type kept their English names. The sub-category of a skill looked different from the other lists.
+- **What was wrong:** only the levels of a language had names in every language. The sub-category was a text field with the suggestions of the operating system, because a group of one's own can be added. That reason stays; the look had none.
+- **Decided on the way:**
+  - *What is stored does not change:* one code or name for every language, and countries in all three.
+  - *Cards and filters* use the same names as the forms. The words of the app itself, such as **All types**, stay in English.
+  - *A group that somebody adds* has one name, which every language shows as it was typed.
+- **Also found:** the service took `languages` from a model as a second group beside `Languages`, and wrote "Tools & Environments" for a drafted skill without a group. A draft without an education type was refused without saying where.
+- **To try by hand:** SEC-15, SEC-18 and SEC-19 of [MANUAL_TESTS.md](MANUAL_TESTS.md).
+
+### ✅ Manual Follow-Up — Only Correct Values Reach the Database (`fe2a7ae`, `26ae602`, `592cfd8`, `1fc2936`, `6bcba3b`, `4db420d`, `f261b40`, Done by the Owner December 24, 2026)
+- **Status:** ✅ all the manual tests of this batch passed in the installed app, INT-16 with a real model among them. The only finding, the English names in the lists of the French and Portuguese forms, is fixed in the batch above.
 - **Owner's request:** `github` alone must be refused; a pasted phone number must leave its `+` code to the country and keep that country while it is corrected; undo and redo must work in every field; dates are chosen or typed and checked; countries come from a list with a search; a proficiency level is a whole number within its range; and every other field is audited for ways to store something wrong.
 - **What the audit found besides:** entries could be saved without a name; a new skill had level 4 and a new language "Fluent – C1" before anybody chose; changing the framework of a language set its highest level; clearing the name of a custom framework took its field away; the number of projects on the website turned an empty field into 6 and 80 into 50; a wrong field in the closed website part was out of sight. In drafts of the Career Intake, a missing date became this month, a year alone its January, a missing title "Untitled", and one value of the wrong kind lost the whole paid answer.
 - **Decided on the way:**
@@ -83,7 +94,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - *A document that exists* keeps the country it was made for, even one that is not in the list.
 - **Checked on the real profile, without writing:** all 99 stored entries and Profile Core pass the new rules.
 - **To try by hand:** the tests NAV-10, COR-6, COR-8, COR-10, SEC-11 to SEC-18, INT-16 and APP-8 of [MANUAL_TESTS.md](MANUAL_TESTS.md). INT-16 is the only one that costs money.
-- **Known limitations:** the new instructions to the model (never complete a date, leave the level of a skill open) were not tried with a real model; whatever it answers, the form asks for what is missing. Very long descriptions (over 5,000 characters) are refused when saving, not below their field. The "From Date" and "To Date" of the saved documents are the system's own date fields; they only filter the list.
+- **Known limitations:** a model can still leave out a value or get it wrong; whatever it answers, the form asks for what is missing. Very long descriptions (over 5,000 characters) are refused when saving, not below their field. The "From Date" and "To Date" of the saved documents are the system's own date fields; they only filter the list.
 
 ### ✅ Manual Follow-Up — Checked Addresses, Phone Number and Links (`9b8e5c2`, `5cfd2d6`, `a09b29d`, `fc7105a`, Done by the Owner December 24, 2026)
 - **Status:** ✅ the owner tested all of it "very thoroughly" in the installed app. What was wrong, a GitHub name completed by itself and the country of a pasted phone number, is fixed in the batch above; nothing else was found.
@@ -390,6 +401,10 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Countries From One List** | The country was any text, so "UK" and "United Kingdom" were two, and one entry could name different countries in each language. | `6bcba3b` | `test_countries.py`, `countries.test.ts`, `CountrySelect.test.tsx`, layout view `entryCountry` |
 | **Whole Numbers in Range** | Levels, orders, scores and the website's limit took decimals, negative numbers and huge ones, or changed them without a word. | `4db420d` | `test_entry_checks.py`, `WholeNumberField.test.tsx`, `SectionItemModal.test.tsx` |
 | **Entries With a Name, Drafts Without Guesses** | An entry could be saved without its name, forms started with a level nobody chose, and drafts made up months and titles. | `f261b40` | `test_entry_checks.py`, `test_career_intake.py`, `SectionItemModal.test.tsx`, `MultimodalIntakeView.test.tsx`, layout view `entryRequired` |
+| **Lists in the Language That Is Shown** | Countries, education types, skill categories and levels, frameworks and outcomes kept their English names in the French and Portuguese forms, cards and filters. | `ac7c392` | `entryChoices.test.ts`, `countries.test.ts`, `CountrySelect.test.tsx`, `SectionItemModal.test.tsx`, `sectionBrowse.test.ts` |
+| **One Kind of List** | The sub-category of a skill was the only field with the system's own suggestions, and a model could add a second `languages` beside `Languages`. | `b168782` | `SectionItemModal.test.tsx`, `entryChecks.test.ts`, `test_entry_checks.py`, `test_career_intake.py`, axe test, layout view `skillGroupFrench` |
+| **A Missing Education Type** | A draft without one was refused by a message that did not say which field it was about. | `d364fd1` | `SectionItemModal.test.tsx` |
+| **Documents Shared Through Links** | A tool that replaced two linked files left their copies on Google Drive behind. Both links are back, and the copies are up to date. | this commit | `test_prompts.py` |
 | **Heading of the Failure Notice** | It skipped a heading level, which a screen reader announces as a missing section. | `4cf8fef` | `accessibility.test.tsx` |
 | **Same Entries When Made Again** | Making a resume again for one corrected sentence also changed its entries, because the model chose them in every run. | `2b4069f` | `test_kept_entries.py`, `keptEntries.test.tsx`, `KeepEntriesChoice.test.tsx`, `useEarlierResume.test.ts` |
 

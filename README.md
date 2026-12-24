@@ -323,6 +323,8 @@ Shared ecosystem schemas and prompt definitions live alongside the repo (local s
 - `agent-system-prompts.md` — Single source of truth mirrored verbatim by `src/prompts/` (guarded by `tests/test_prompts.py`).
 - `ai_context.md` — Detailed AI architecture context synchronized with every code modification.
 
+Write into the real files: a tool that replaces one (`sed -i`, `mv`) breaks its link, which `tests/test_prompts.py` notices.
+
 </details>
 
 ---

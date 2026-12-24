@@ -6,7 +6,7 @@ The owner expects these steps every time, without having to ask:
 1. **Audit first.** Read the code, tests and docs involved and find the root cause before editing.
 2. **Code carefully**, one concern at a time.
 3. **Test.** Add or update tests with every change. Coverage stays **≥ 95%** on each stack (Python, frontend).
-4. **Document** in the same change: `README.md`, `ROADMAP.md`, the regression ledger in `BACKLOG_FIXES.md`, and **always** `MANUAL_TESTS.md` (see "The manual tests always match the app").
+4. **Document** in the same change: `README.md`, `ROADMAP.md`, the regression ledger in `BACKLOG_FIXES.md`, and **always** `MANUAL_TESTS.md` (see "The manual tests always match the app"). `ai_context.md`, `agent-system-prompts.md` and the `def-*.md` files follow, too. They are links into the owner's Google Drive, outside Git: write into the real file, never with a tool that puts a new file in its place (`sed -i`, `mv`, `cp` over it), and read it back.
 5. **Commit atomically**: one fix or feature per commit, with its tests and docs, in Conventional Commits style.
 6. **When everything is done**, do one overhaul refactor of what changed, update the docs once more, and make one final commit.
 7. **Say when it is ready to test**, and list what could not be verified automatically. Propose the next version as "Semantic Versioning" below says. Releases (version bumps, tags, pushes) wait for the owner's go-ahead.

@@ -224,6 +224,15 @@ class TestStrategyRules(unittest.TestCase):
                 self.assertIs(results_first in prompt, expected)
                 self.assertIs(results_first in get_strategy_rules(strategy), expected)
 
+    def test_linked_documents_stay_links(self):
+        """A tool that replaces a file breaks its link and leaves the shared copy behind."""
+        names = ("agent-system-prompts.md", "ai_context.md", "def-database-structure.md",
+                 "def-cloudinary-structure.md")
+        links = {name: (REPO_ROOT / name).is_symlink() for name in names}
+        if not any(links.values()):
+            self.skipTest("The documents are not linked on this computer.")
+        self.assertEqual([name for name, is_link in links.items() if not is_link], [])
+
     def test_exact_sync_with_agent_system_prompts_doc(self):
         """Verify zero drift between agent-system-prompts.md and Python prompt constants."""
         if not PROMPTS_DOC_PATH.exists():

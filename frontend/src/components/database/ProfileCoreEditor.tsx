@@ -1,8 +1,9 @@
 import { ExternalLink, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { CheckedField, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
+import { CheckedField, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { PhoneField } from '../ui/PhoneField';
 import { SelectMenu } from '../ui/SelectMenu';
+import { WholeNumberField } from '../ui/WholeNumberField';
 import { FORM_GRID_2_CLASS, FORM_GRID_3_CLASS } from './SectionModalHelpers';
 import {
   type ProfessionalCoreUpdateRequest,
@@ -127,19 +128,6 @@ export function ProfileCoreEditor({
     setDraft((prev) => ({ ...prev, contact: { ...prev.contact, ...change } }));
 
   const shownProjectCount = getShownWebsiteProjects(profile).length;
-
-  const setWebsiteMaxProjects = (raw: string) => {
-    const parsed = Number.parseInt(raw, 10);
-    setDraft({
-      ...draft,
-      metadata: {
-        ...draft.metadata,
-        websiteMaxProjects: Number.isNaN(parsed)
-          ? undefined
-          : Math.min(Math.max(parsed, 1), WEBSITE_MAX_PROJECTS_LIMIT),
-      },
-    });
-  };
 
   const pageCapLabel =
     profile.metadata?.resumeMaxPages === 1
@@ -470,23 +458,18 @@ export function ProfileCoreEditor({
               </p>
             </div>
             <div className="space-y-1">
-              <label
-                htmlFor="core-website-max-projects"
-                className={FIELD_LABEL_CLASS}
-              >
-                Projects Shown on Website (max)
-              </label>
-              <input
-                id="core-website-max-projects"
-                type="number"
-                min={1}
-                max={WEBSITE_MAX_PROJECTS_LIMIT}
-                step={1}
-                aria-describedby="core-website-max-projects-hint"
-                value={draft.metadata.websiteMaxProjects ?? ''}
-                onChange={(e) => setWebsiteMaxProjects(e.target.value)}
-                className={`${FIELD_INPUT_CLASS} sm:w-32`}
-              />
+              <div className="sm:w-64">
+                <WholeNumberField
+                  label="Projects Shown on Website (max)"
+                  value={draft.metadata.websiteMaxProjects}
+                  min={1}
+                  max={WEBSITE_MAX_PROJECTS_LIMIT}
+                  describedBy="core-website-max-projects-hint"
+                  onChange={(websiteMaxProjects) =>
+                    setDraft({ ...draft, metadata: { ...draft.metadata, websiteMaxProjects } })
+                  }
+                />
+              </div>
               <p
                 id="core-website-max-projects-hint"
                 className="cursor-text select-text text-[11px] leading-4 text-text-muted"

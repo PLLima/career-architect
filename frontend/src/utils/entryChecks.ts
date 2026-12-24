@@ -31,6 +31,20 @@ export const MONTH_NAMES = [
 export const monthOf = (year: number, month: number): string =>
   `${year}-${String(month).padStart(2, '0')}`;
 
+/** Where an entry stands on the website, from the front. */
+export const MAX_POSITION = 999;
+
+/** A whole number from `min` to `max`. */
+export const checkWholeNumber =
+  (min: number, max: number): Check =>
+  (raw) => {
+    const text = raw.trim();
+    const number = Number(text);
+    return /^\d+$/.test(text) && number >= min && number <= max
+      ? { value: String(number) }
+      : { error: `Enter a whole number from ${min} to ${max}.` };
+  };
+
 /** The ways people write a month, as `YYYY-MM`: "9/2025", "2025.09", "202509", "Sep 2025". */
 export function readMonth(text: string): string | null {
   const typed = text.trim();

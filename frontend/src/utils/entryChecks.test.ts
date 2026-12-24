@@ -5,6 +5,7 @@ import {
   checkEnd,
   checkIssued,
   checkStart,
+  checkWholeNumber,
   readMonth,
 } from './entryChecks';
 
@@ -32,6 +33,17 @@ describe('what the entries hold', () => {
     }
     for (const typed of ['Mars 2025', '13/2025', '9/25', 'se 2025', '20259', '2025 fall', '09']) {
       expect(readMonth(typed), typed).toBeNull();
+    }
+  });
+
+  it('takes only whole numbers of the range', () => {
+    const { minimum, maximum, valid, invalid } = examples.wholeNumber;
+    const check = checkWholeNumber(minimum, maximum);
+    for (const [typed, stored] of valid) {
+      expect(check(String(typed))).toEqual({ value: String(stored) });
+    }
+    for (const typed of invalid) {
+      expect(check(typed), typed).toEqual({ error: 'Enter a whole number from 1 to 50.' });
     }
   });
 

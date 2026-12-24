@@ -18,12 +18,24 @@ export function FieldError({ id, error }: { id: string; error: string | undefine
 }
 
 interface CheckedFieldProps
-  extends Pick<InputHTMLAttributes<HTMLInputElement>, 'inputMode' | 'autoComplete' | 'required'> {
+  extends Pick<
+    InputHTMLAttributes<HTMLInputElement>,
+    | 'inputMode'
+    | 'autoComplete'
+    | 'required'
+    | 'role'
+    | 'onKeyDown'
+    | 'aria-valuemin'
+    | 'aria-valuemax'
+    | 'aria-valuenow'
+  > {
   id?: string;
   label: string;
   value: string;
   check: Check;
   onChange: (value: string) => void;
+  /** The hint of the field, next to what is wrong with it. */
+  describedBy?: string;
 }
 
 /**
@@ -36,6 +48,7 @@ export function CheckedField({
   value,
   check,
   onChange,
+  describedBy,
   ...input
 }: CheckedFieldProps) {
   const ownId = useId();
@@ -65,6 +78,9 @@ export function CheckedField({
         className={FIELD_INPUT_CLASS}
         {...input}
         {...inputProps}
+        aria-describedby={
+          [describedBy, inputProps['aria-describedby']].filter(Boolean).join(' ') || undefined
+        }
       />
       <FieldError id={errorId} error={shownError} />
     </div>

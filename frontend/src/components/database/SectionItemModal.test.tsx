@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { fillRequired } from '../../test/fillRequired';
+import { chooseOption } from '../../test/selectMenu';
 import { SectionItemModal } from './SectionItemModal';
 import { createEmptySectionItem } from './sectionMeta';
 
@@ -94,6 +95,61 @@ describe('SectionItemModal', () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ [key]: 'https://example.com/ada' }),
     );
+  });
+
+  it('offers only the levels a skill can have, and none for a new one', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SectionItemModal
+        section="skills"
+        initialItem={{ ...createEmptySectionItem('skills'), name: { en: 'Rust' } }}
+        isEditing={false}
+        skills={[]}
+        saving={false}
+        error={null}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const level = screen.getByLabelText('Proficiency Level (Optional)');
+    expect(level).toHaveTextContent('Not set');
+    chooseOption(level, '5 (highest)');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave.mock.lastCall?.[0]).toMatchObject({ proficiencyLevel: 5 });
+    chooseOption(level, 'Not set');
+    await user.click(screen.getByRole('button', { name: 'Create Entry' }));
+    expect(onSave.mock.lastCall?.[0]).toMatchObject({ proficiencyLevel: null });
+  });
+
+  it('keeps the website panel open while a number in it is wrong', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(
+      <SectionItemModal
+        section="projects"
+        initialItem={{ ...createEmptySectionItem('projects'), name: { en: 'Engine' } }}
+        isEditing={false}
+        skills={[]}
+        saving={false}
+        error={null}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const panel = screen.getByRole('button', { name: /Portfolio Website/ });
+    await user.click(panel);
+    const score = screen.getByRole('spinbutton', { name: 'Priority Score' });
+    await user.clear(score);
+    await user.type(score, '2.5');
+    await user.click(panel);
+    expect(panel).toHaveAttribute('aria-expanded', 'true');
+    expect(score).toHaveFocus();
+    expect(score).toHaveAccessibleDescription('Enter a whole number from 0 to 999.');
+    await user.clear(score);
+    await user.type(score, '2');
+    await user.click(panel);
+    expect(panel).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('closes only the list of countries with Escape, even when nothing was found', async () => {

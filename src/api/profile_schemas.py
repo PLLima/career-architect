@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     field_validator,
@@ -37,9 +38,11 @@ from src.utils.entry_checks import (
     COURSEWORK_HINT,
     END_HINT,
     ISSUED_HINT,
+    MAX_POSITION,
     START_HINT,
     check_month,
     check_period,
+    check_whole_number,
 )
 
 ProfileSectionName = Literal[
@@ -87,6 +90,23 @@ def _month(hint: str, *, required: bool = False) -> AfterValidator:
     return checked(check)
 
 
+def _whole_number(name: str, minimum: int, maximum: int) -> BeforeValidator:
+    def validate(value: object) -> int:
+        with entered_value():
+            try:
+                return check_whole_number(value, minimum, maximum)
+            except ValueError as exc:
+                raise ValueError(f"{name}: {exc}") from exc
+
+    return BeforeValidator(validate)
+
+
+_DisplayOrder = Annotated[int, _whole_number("Display Order", 0, MAX_POSITION)]
+_PriorityScore = Annotated[int, _whole_number("Priority Score", 0, MAX_POSITION)]
+_ProficiencyLevel = Annotated[int, _whole_number("Proficiency Level", 1, 5)]
+_WebsiteProjects = Annotated[
+    int, _whole_number("Projects Shown on Website", 1, WEBSITE_MAX_PROJECTS_LIMIT)
+]
 _Link = Annotated[str, Field(max_length=MAX_LINK_CHARS), checked(check_link)]
 
 
@@ -179,9 +199,7 @@ class ProfessionalMetadataInput(BaseModel):
     defaultLanguage: str = Field(default="en", min_length=2, max_length=16)
     resumeMaxPages: int | None = Field(default=None, ge=1, le=2)
     # Most projects the portfolio website shows (see `src/db/website_slots.py`).
-    websiteMaxProjects: int = Field(
-        default=DEFAULT_WEBSITE_MAX_PROJECTS, ge=1, le=WEBSITE_MAX_PROJECTS_LIMIT
-    )
+    websiteMaxProjects: _WebsiteProjects = DEFAULT_WEBSITE_MAX_PROJECTS
 
 
 class I18nStringsInput(BaseModel):
@@ -222,14 +240,14 @@ class ProfessionalCoreUpdateRequest(BaseModel):
 class DisplayOrderActiveMetadata(BaseModel):
     """Metadata for `focusAreas` items."""
 
-    displayOrder: int = 0
+    displayOrder: _DisplayOrder = 0
     isActive: bool = True
 
 
 class DisplayOrderMetadata(BaseModel):
     """Metadata for `skills` and `languages` items."""
 
-    displayOrder: int = 0
+    displayOrder: _DisplayOrder = 0
 
 
 class ShowOnWebsiteMetadata(BaseModel):
@@ -242,7 +260,7 @@ class ProjectMetadata(BaseModel):
     """Metadata for `projects` items."""
 
     showOnWebsite: bool = True
-    priorityScore: int = 0
+    priorityScore: _PriorityScore = 0
 
 
 class EducationMetadata(BaseModel):
@@ -257,7 +275,7 @@ class InterestMetadata(BaseModel):
     """Metadata for `interests` items."""
 
     showOnWebsite: bool = True
-    displayOrder: int = 0
+    displayOrder: _DisplayOrder = 0
 
 
 class AchievementMetadata(BaseModel):
@@ -334,7 +352,7 @@ class SkillItemInput(BaseModel):
     category: str = Field(..., min_length=1, max_length=120)
     subCategory: str = Field(..., min_length=1, max_length=120)
     name: dict[str, str] = Field(default_factory=dict)
-    proficiencyLevel: int | None = Field(default=None, ge=1, le=5)
+    proficiencyLevel: _ProficiencyLevel | None = None
     metadata: DisplayOrderMetadata = Field(default_factory=DisplayOrderMetadata)
 
     @field_validator("category", "subCategory")

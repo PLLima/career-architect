@@ -7,8 +7,10 @@ import type {
   SkillItem,
 } from '../../api/profileTypes';
 import { checkLink } from '../../utils/contactChecks';
+import { MAX_POSITION } from '../../utils/entryChecks';
 import { CheckedField, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { CountryField } from '../ui/CountrySelect';
+import { WholeNumberField } from '../ui/WholeNumberField';
 import {
   DateListEditor,
   LocalizedArrayEditor,
@@ -24,6 +26,7 @@ import {
   FORM_GRID_2_CLASS,
   FORM_GRID_3_CLASS,
   LanguageModalFields,
+  ProficiencySelect,
   ShowOnWebsiteCheckbox,
   SkillCategorySelect,
   TimelineFields,
@@ -111,7 +114,7 @@ export function SectionFormFields({
           <WebsiteMetadataSection>
             <div className={FORM_GRID_2_CLASS}>
               <DisplayOrderInput
-                value={Number(metadata.displayOrder ?? 0)}
+                value={metadata.displayOrder}
                 onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
               />
               <label className={ALIGNED_CHECKBOX_CLASS}>
@@ -167,33 +170,14 @@ export function SectionFormFields({
             onChange={(v) => onSetField('name', v)}
             placeholder="Python"
           />
-          <div className="space-y-1 sm:w-1/2">
-            <label htmlFor={`${id}-proficiency`} className={FIELD_LABEL_CLASS}>
-              Proficiency Level (1–5, Optional)
-            </label>
-            <input
-              id={`${id}-proficiency`}
-              type="number"
-              min={1}
-              max={5}
-              value={
-                draft.proficiencyLevel == null
-                  ? ''
-                  : Number(draft.proficiencyLevel)
-              }
-              onChange={(e) =>
-                onSetField(
-                  'proficiencyLevel',
-                  e.target.value ? Number(e.target.value) : null,
-                )
-              }
-              className={FIELD_INPUT_CLASS}
-            />
-          </div>
+          <ProficiencySelect
+            value={draft.proficiencyLevel}
+            onChange={(level) => onSetField('proficiencyLevel', level)}
+          />
           <WebsiteMetadataSection>
             <DisplayOrderInput
               halfWidth
-              value={Number(metadata.displayOrder ?? 0)}
+              value={metadata.displayOrder}
               onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
             />
           </WebsiteMetadataSection>
@@ -215,7 +199,7 @@ export function SectionFormFields({
           <WebsiteMetadataSection>
             <DisplayOrderInput
               halfWidth
-              value={Number(metadata.displayOrder ?? 0)}
+              value={metadata.displayOrder}
               onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
             />
           </WebsiteMetadataSection>
@@ -410,24 +394,13 @@ export function SectionFormFields({
           />
           <WebsiteMetadataSection>
             <div className={FORM_GRID_2_CLASS}>
-              <div className="space-y-1">
-                <label htmlFor={`${id}-priority`} className={FIELD_LABEL_CLASS}>
-                  Priority Score
-                </label>
-                <input
-                  id={`${id}-priority`}
-                  type="number"
-                  value={Number(metadata.priorityScore ?? 0)}
-                  onChange={(e) =>
-                    onSetNested(
-                      'metadata',
-                      'priorityScore',
-                      Number(e.target.value),
-                    )
-                  }
-                  className={FIELD_INPUT_CLASS}
-                />
-              </div>
+              <WholeNumberField
+                label="Priority Score"
+                value={metadata.priorityScore ?? 0}
+                min={0}
+                max={MAX_POSITION}
+                onChange={(score) => onSetNested('metadata', 'priorityScore', score)}
+              />
               <ShowOnWebsiteCheckbox
                 alignedRow
                 checked={Boolean(metadata.showOnWebsite)}
@@ -584,7 +557,7 @@ export function SectionFormFields({
           <WebsiteMetadataSection>
             <div className={FORM_GRID_2_CLASS}>
               <DisplayOrderInput
-                value={Number(metadata.displayOrder ?? 0)}
+                value={metadata.displayOrder}
                 onChange={(v) => onSetNested('metadata', 'displayOrder', v)}
               />
               <ShowOnWebsiteCheckbox

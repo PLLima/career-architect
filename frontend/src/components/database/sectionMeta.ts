@@ -169,7 +169,7 @@ export function createEmptySectionItem(
         category: 'hard_skill',
         subCategory: 'Languages',
         name: emptyLocalizedString(),
-        proficiencyLevel: 4,
+        proficiencyLevel: null,
         metadata: { displayOrder: 0 },
       };
     case 'languages':

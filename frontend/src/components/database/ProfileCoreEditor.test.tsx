@@ -221,14 +221,16 @@ describe('ProfileCoreEditor', () => {
 
     await user.click(screen.getByRole('button', { name: /Edit Profile Core/i }));
     const field = screen.getByLabelText('Projects Shown on Website (max)');
-    expect(field).toHaveValue(4);
+    expect(field).toHaveValue('4');
     expect(field).toHaveAccessibleDescription(/shown now. To show more projects than this, you choose which ones to hide/);
-    fireEvent.change(field, { target: { value: '' } });
-    expect(field).toHaveValue(null);
-    fireEvent.change(field, { target: { value: '80' } });
-    expect(field).toHaveValue(50);
-    fireEvent.change(field, { target: { value: '0' } });
-    expect(field).toHaveValue(1);
+    // A wrong number stays as it was typed, and nothing is saved in its place.
+    for (const wrong of ['', '80', '0', '4.5']) {
+      fireEvent.change(field, { target: { value: wrong } });
+      await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
+      expect(field).toHaveValue(wrong);
+      expect(field).toHaveAccessibleDescription(/shown now.+Enter a whole number from 1 to 50\.$/);
+    }
+    expect(onSave).not.toHaveBeenCalled();
     fireEvent.change(field, { target: { value: '7' } });
     await user.click(screen.getByRole('button', { name: /Save Core Profile/i }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));

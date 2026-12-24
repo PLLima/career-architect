@@ -1,8 +1,15 @@
 import { ChevronDown, ChevronRight, Globe } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import type { LocalizedString, ProfileLocale } from '../../api/profileTypes';
+import { revealFieldErrors } from '../../hooks/useFieldError';
 import { formatEnumLabel } from '../../utils/careerRichText';
-import { checkCourseworkEnd, checkEnd, checkStart, readMonth } from '../../utils/entryChecks';
+import {
+  MAX_POSITION,
+  checkCourseworkEnd,
+  checkEnd,
+  checkStart,
+  readMonth,
+} from '../../utils/entryChecks';
 import { LocalizedStringInput } from './LocalizedFields';
 import {
   LANGUAGE_FRAMEWORKS,
@@ -14,6 +21,7 @@ import {
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { MonthField } from '../ui/MonthField';
 import { SelectMenu } from '../ui/SelectMenu';
+import { WholeNumberField } from '../ui/WholeNumberField';
 
 /**
  * Form rows align to the top: every label row is 20px tall, so the inputs
@@ -364,16 +372,21 @@ export function WebsiteMetadataSection({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+
+  // Stays open while something in it is wrong, or its error would be out of sight.
+  const toggle = () => setOpen(!open || revealFieldErrors(boxRef.current));
 
   return (
     <div
+      ref={boxRef}
       data-testid="modal-website-metadata"
       className="rounded-xl border border-border-subtle bg-surface-base/70"
     >
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={toggle}
         className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-text-secondary transition hover:text-text-primary"
       >
         <span className="inline-flex items-center gap-1.5">
@@ -427,22 +440,51 @@ export function DisplayOrderInput({
   onChange,
   halfWidth = false,
 }: {
-  value: number;
+  value: unknown;
   onChange: (next: number) => void;
   halfWidth?: boolean;
 }) {
+  return (
+    <div className={halfWidth ? 'sm:w-1/2' : ''}>
+      <WholeNumberField
+        label="Display Order"
+        value={value ?? 0}
+        min={0}
+        max={MAX_POSITION}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
+const PROFICIENCY_OPTIONS = [
+  { value: '', label: 'Not set' },
+  { value: '1', label: '1 (lowest)' },
+  { value: '2', label: '2' },
+  { value: '3', label: '3' },
+  { value: '4', label: '4' },
+  { value: '5', label: '5 (highest)' },
+];
+
+/** How well a skill is mastered, if anybody says so. */
+export function ProficiencySelect({
+  value,
+  onChange,
+}: {
+  value: unknown;
+  onChange: (next: number | null) => void;
+}) {
   const id = useId();
   return (
-    <div className={`space-y-1 ${halfWidth ? 'sm:w-1/2' : ''}`}>
+    <div className="space-y-1 sm:w-1/2">
       <label htmlFor={id} className={FIELD_LABEL_CLASS}>
-        Display Order
+        Proficiency Level (Optional)
       </label>
-      <input
+      <SelectMenu
         id={id}
-        type="number"
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className={FIELD_INPUT_CLASS}
+        value={String(value ?? '')}
+        onChange={(next) => onChange(next ? Number(next) : null)}
+        options={PROFICIENCY_OPTIONS}
       />
     </div>
   );

@@ -109,6 +109,7 @@ About 15 checks that show whether the app works on a computer. Do them in this o
 | ☐ | COR-7 💻 | Open the country next to **Phone (Optional)**, type `braz`, and press `Enter`. Look at the example in the empty field, type a Brazilian number, and leave the field. | The list finds a country by its name or its code (`55`). The example and your number are written as in Brazil. |
 | ☐ | COR-8 | Paste a number of another country with its `+` code, such as `+44 20 7946 0000`. Remove a digit and leave the field. Then paste `+55 06 72 43 46 11` over it, leave the field, correct the number digit by digit, and cancel. | The country changes by itself, and its code leaves the number. Both wrong numbers are refused, because they do not exist there. The country stays the same while you correct the number. |
 | ☐ | COR-9 | Choose your own country, type your own number, and save. Make a Master CV. | Profile Core and the document show it in its international form, such as `+33 6 12 34 56 78`. |
+| ☐ | COR-10 | Type `80` as **Projects Shown on Website (max)**, and save. Then try `2.5` and an empty field. Press the up and down arrow keys, and cancel. | Every wrong number stays as you typed it, and the field asks for a whole number from 1 to 50. The arrow keys step through the numbers that are allowed. |
 
 ### 4. Career sections (SEC)
 
@@ -130,6 +131,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | SEC-12 | Type `9/2025` as the start date and leave the field. Then type `2025-13`, and an end date before the start, and save. Empty the end date, and select **Present**. | The first becomes `2025-09`. The others are refused, with the reason below the field. Emptying the end date only asks for one, until you select **Present**. |
 | ☐ | SEC-13 | In a `TEST` achievement, choose one date, type another and press `Enter`, and remove one. Remove the other too, and save. | Each date joins the list. Without any, the app asks for one. |
 | ☐ | SEC-14 💻 | In a `TEST` education entry, open **Country**, type `alle`, and press `Enter`. Look at the entry in French and in Portuguese. Open the list again and type `usa`. | The list finds a country by its name in any of the three languages, or by a usual short form. Germany is written in each language. |
+| ☐ | SEC-15 | Add a `TEST` skill and open **Proficiency Level (Optional)**. Then open **Portfolio Website**, type `1.5` as the **Display Order**, and try to close that part and to save. | The levels are a list from 1 to 5, and a new skill has none. The wrong order is refused, and its part stays open until it is correct. |
 
 ### 5. Visual Media (MED)
 
@@ -329,6 +331,7 @@ These are not faults:
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR and SAF |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
+| How dates, countries and numbers are entered | COR-10, SEC-11 to SEC-15 and APP-8 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB and SAF-7 |

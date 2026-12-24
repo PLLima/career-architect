@@ -48,6 +48,36 @@ class MonthsTest(unittest.TestCase):
             with self.subTest(end=end), self.assertRaises(ValueError):
                 checks.check_period(start, end)
 
+    def test_whole_numbers_are_never_rounded(self) -> None:
+        """A number in the range, also as JSON or a model writes it."""
+        bounds = EXAMPLES["wholeNumber"]["minimum"], EXAMPLES["wholeNumber"]["maximum"]
+        for typed, stored in [*EXAMPLES["wholeNumber"]["valid"], (4, 4), (4.0, 4)]:
+            with self.subTest(typed=typed):
+                self.assertEqual(checks.check_whole_number(typed, *bounds), stored)
+        for typed in [*EXAMPLES["wholeNumber"]["invalid"], 4.5, True, None, [4], float("nan")]:
+            with (
+                self.subTest(typed=typed),
+                self.assertRaisesRegex(ValueError, "^Enter a whole number from 1 to 50.$"),
+            ):
+                checks.check_whole_number(typed, *bounds)
+
+    def test_an_entry_says_which_number_is_wrong(self) -> None:
+        """By the name of its field."""
+        skill = {"category": "hard_skill", "subCategory": "Languages", "name": {"en": "Rust"}}
+        wrong: list[tuple[ProfileSectionName, dict[str, Any], str]] = [
+            ("skills", {**skill, "proficiencyLevel": 4.5}, "Proficiency Level: Enter a whole"),
+            ("skills", {**skill, "metadata": {"displayOrder": -1}}, "Display Order: Enter a"),
+            (
+                "projects",
+                {"timeline": {"startDate": "2026-01"}, "metadata": {"priorityScore": 1000}},
+                "Priority Score: Enter a whole number from 0 to 999.",
+            ),
+        ]
+        for section, item, expected in wrong:
+            with self.subTest(expected=expected):
+                self.assertTrue(_refusal(section, item).startswith(expected))
+        self.assertNotIn("proficiencyLevel", validate_section_item_payload("skills", skill))
+
     def test_an_entry_says_what_is_wrong_with_its_dates(self) -> None:
         """In words, without the names of the stored fields."""
         for timeline, expected in (

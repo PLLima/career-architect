@@ -72,8 +72,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ⏳ Manual Follow-Up — Achievements by Their Outcome (`495faff`)
-- **Status:** ⏳ waiting for the owner's try in the installed app.
+### ✅ Manual Follow-Up — Achievements by Their Outcome (`495faff`, Done by the Owner December 24, 2026, Released in `v2.4.0`)
+- **Status:** ✅ SEC-7 and SEC-20 passed in the installed app on Linux.
 - **Owner's request:** the **Outcome** of an achievement, set for all seven on December 24, 2026, is a filter and a sort order of the section.
 - **Decided on the way:**
   - *One rule:* an achievement left at **Decided from the award or role** is judged as the one-page resume judges it. The same examples test both sides (`tookPart` in `tests/entry_examples.json`).

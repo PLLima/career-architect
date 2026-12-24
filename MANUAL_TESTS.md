@@ -124,7 +124,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | SEC-4 | In the project, link an existing skill, and create a new one named `TEST Skill`. Then delete `TEST Skill` in **Skills**. | The new skill is linked and listed. The notice says that the deleted one was unlinked from the project. |
 | ☐ | SEC-5 | Add the same project again, then one with a slightly different name. | The first is refused as already there. For the second, the app offers to update the stored one or to add it anyway. |
 | ☐ | SEC-6 | Show one project more on the website than Profile Core allows. | The app asks which one to hide, or saves the new one without showing it. |
-| ☐ | SEC-7 | In each section, search, filter, sort in both directions, clear the filters, and change the page size. | The list follows, and only filters that can narrow it are offered. |
+| ☐ | SEC-7 | In each section, search, filter, sort in both directions, clear the filters, and change the page size. | The list follows, and only filters that can narrow it are offered. **Sort by** is next to the title of the list, and never alone in a box. One or two filters share their row with the number of entries. |
 | ☐ | SEC-8 | Delete the `TEST` entry. | It asks first. The notice reminds you that LinkedIn keeps the entry. |
 | ☐ | SEC-9 | In a **Focus Area**, search for an icon and choose it. In a **Language**, choose a framework and a level. In an **Achievement**, look at **Outcome**. | Icons are found by name, levels come with their text in three languages, and the outcome can be left for the app to decide. |
 | ☐ | SEC-10 | In a `TEST` project, type `example.com/rocket` as **Project / Repository URL** and leave the field. Then type `not a link` and save. | The first gets its `https://`. The second is refused with the reason below the field, and the form stays open with everything you typed. |
@@ -222,11 +222,12 @@ Use the documents of the last section.
 | ☐ | PUB-2 💻 | Select **Export All PDFs**, then **Open Folder**. | Every PDF is there under a readable name, and opens in your PDF program. |
 | ☐ | PUB-3 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved, opens it in **Saved Documents**, and opens its application with **Open Application**. Without Cloudinary, it says that the document is not online. |
 | ☐ | PUB-4 🌐 | Publish the three Generalist Online Resumes with **Save & Publish All**. | The website update starts once. Some minutes later, the website shows the new resume, and the old link opens it too. |
-| ☐ | PUB-5 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Filter by type, company, language and date, and sort. | The list follows, and each card shows the first page. The date is your local day. The types are **Master CV**, **Generalist Online Resume**, **Targeted ATS Resume** and **Networking Handout**, and every resume has one of them. |
+| ☐ | PUB-5 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Search, filter by type, company and language, and sort. Under **More filters**, choose **Saved from** in the calendar, and type `soon` in **Saved until**. | The list follows, and each card shows the first page. The calendar is the app's own, like the one in the forms; `soon` is refused with one sentence and filters nothing. The date is your local day, and languages have their names. The types are **Master CV**, **Generalist Online Resume**, **Targeted ATS Resume** and **Networking Handout**, and every resume has one of them. |
 | ☐ | PUB-6 💻 | Enlarge a document, turn its pages with the arrow keys, and copy a sentence. Then **Open PDF**. | It works like a book, and the published PDF opens in your browser. |
 | ☐ | PUB-7 💻 | Filter the list and select **Download all shown**. | Only the documents that are shown are saved. |
 | ☐ | PUB-8 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. Their applications stay, and say that the document was deleted. |
 | ☐ | PUB-9 🌐 | Select **Deploy pllima.com** in the Career Database. | It says that the update started, and GitHub shows it running. |
+| ☐ | PUB-10 | In both tabs of **Saved Documents**, filter by **Application status**, and choose **No application**. Then change the status of one application, and come back. | Each document shows where its application stands, in the list and on the cards. Baseline CVs have no application. The new status is there without a restart. |
 
 ### 12. Clearing the inputs (CLR)
 
@@ -291,7 +292,7 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | ☐ | LIN-2 | Copy one skill, then **Copy all**. | One word, then the whole list. |
 | ☐ | LIN-3 | Change a copied entry in the database, and come back. | It is marked **Changed since last copy**, and **Show changes** marks the words. |
 | ☐ | LIN-4 € | Select **Write with AI in all languages** for the headline and About, and compare the three languages. | They tell the same facts in the same order, and each fits. **Use my Career Database text in all languages** goes back. |
-| ☐ | LIN-5 | Search, and filter by section, copy status and year. | Only filters that fit the section are offered. |
+| ☐ | LIN-5 | Search, filter by section, copy status and year, and sort. | Only filters that fit the section are offered. **Sort by** is next to the number of blocks. |
 | ☐ | LIN-6 € 💻 | In **Announcement post**, choose an entry, add notes, have it written, and make a word bold. Copy it and paste it into LinkedIn, without posting it. | Bold and italics are kept. Nothing was sent to LinkedIn by the app. |
 | ☐ | LIN-7 | Close the app and open it again. | The written texts are still there. |
 | ☐ | LIN-8 | In **Announcement post**, add `https://example` below **Links at the end**, leave the field, and complete it to `https://example.com`. | The wrong link is named below the field until it is right. |
@@ -361,7 +362,7 @@ These are not faults:
 | What is kept or cleared | CLR and SAF |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6 and TRK-8 |
-| What a section is filtered or sorted by | SEC-7, SEC-19, SEC-20 and TRK-12 |
+| What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, LIN-5 and TRK-12 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11 and TRK-13 |

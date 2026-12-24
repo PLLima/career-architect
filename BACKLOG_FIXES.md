@@ -446,6 +446,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Five Types of Documents** | Saved documents carried the names of earlier versions, and every cover letter was stored as a targeted resume, so the list of types showed the same kind several times. New documents have one of five types, and the old names are still read. | `dde049f` | `test_document_types.py` |
 | **What Happened After Saving** | Nothing recorded for which posting a document was written, whether it was sent, or what came of it. Saving a document now creates or completes its application. | `2dbc167` | `test_applications.py`, `test_safe_to_stop.py` |
 | **Following an Application** | There was no place to see or change where an application stands. | `3255054` | `ApplicationsView.test.tsx`, `applicationFlow.test.tsx`, `applicationStatus.test.ts`, `DayField.test.tsx`, axe tests, layout views |
+| **Sorting Next to the Title** | Sorting shared a box with the filters: alone in it when there was nothing to filter, and breaking the row when there was a lot. Saved Documents had a filter bar of its own, with the system's calendar and without a search. | `SORT_COMMIT` | `ArchivedDocumentsView.test.tsx`, `CareerDatabaseView.test.tsx`, `MediaManagerView.test.tsx`, layout views `documentFilters`, `achievements` |
+| **Documents by Application Status** | A saved resume or letter did not say what became of it. | `SORT_COMMIT` | `test_applications.py`, `ArchivedDocumentsView.test.tsx` |
 
 ---
 

@@ -64,9 +64,9 @@ export function MediaAssetCard({
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5">
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="cursor-text select-text text-xs font-semibold text-text-primary">
+            <h4 className="cursor-text select-text text-xs font-semibold text-text-primary">
               {meta.label}
-            </h3>
+            </h4>
             <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-secondary">
               {asset.asset_format.toUpperCase()}
             </span>

@@ -34,7 +34,7 @@ function filterOptions(section: ProfileSectionName, items: Item[], key: string) 
   const state = defaultState(SECTION_BROWSE_CONFIG[section]);
   return availableFilters(SECTION_BROWSE_CONFIG[section], items, state, ctx)
     .find(({ def }) => def.key === key)
-    ?.options.map((option) => option.label);
+    ?.options?.map((option) => option.label);
 }
 
 const experiences: Item[] = [

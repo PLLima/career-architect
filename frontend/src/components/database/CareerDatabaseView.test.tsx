@@ -376,6 +376,7 @@ function setupDatabaseMockApi(
         generated_at: '2026-12-14T18:00:00Z',
         pdf_url: 'https://res.cloudinary.com/demo/raw/upload/r1.pdf',
         has_latex: true,
+        applications: [],
       },
     ],
     cover_letters: [],
@@ -1035,9 +1036,9 @@ describe('CareerDatabaseView section browsing', () => {
     expect(titles()).toEqual(['Project 03', 'Project 02', 'Project 01']);
 
     // Changing the sort applies its natural direction and goes back to page 1.
-    chooseOption(within(bar).getByLabelText('Sort by'), 'Name');
+    chooseOption(screen.getByLabelText('Sort by'), 'Name');
     expect(titles()[0]).toBe('Project 01');
-    await user.click(within(bar).getByRole('button', { name: /Sort ascending/i }));
+    await user.click(screen.getByRole('button', { name: /Sort ascending/i }));
     expect(titles()[0]).toBe('Project 15');
 
     chooseOption(within(bar).getByLabelText('Website'), 'Hidden from website');

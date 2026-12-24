@@ -12,6 +12,7 @@ export const makeDocument = (patch: Partial<ArchivedDocument> = {}): ArchivedDoc
   generated_at: '2026-12-01T10:00:00',
   pdf_url: 'https://res.cloudinary.com/demo/a.pdf',
   has_latex: true,
+  applications: [],
   ...patch,
 });
 

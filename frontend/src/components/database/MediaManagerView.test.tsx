@@ -175,9 +175,10 @@ describe('MediaManagerView', () => {
       assets: SAMPLE_ASSETS,
     });
     render(<MediaManagerView api={api} />);
-    const names = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    const names = () => screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
 
     await screen.findByText('Showing 3 of 3 media files');
+    expect(screen.getByRole('heading', { name: 'Files (3)' })).toBeInTheDocument();
     expect(names()[0]).toBe('Handwritten Signature');
     for (const [sort, first] of [
       ['Cloud size', 'Profile Photo (High-Res)'],

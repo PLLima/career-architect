@@ -7,8 +7,8 @@ import {
   nextSteps,
   statusLabel,
   statusOf,
-  today,
 } from '../../utils/applicationStatus';
+import { today } from '../../utils/days';
 import { ChosenField } from '../ui/ChosenField';
 import { choiceCardClass } from '../ui/choiceCard';
 import { CheckedArea, FieldError } from '../ui/CheckedField';

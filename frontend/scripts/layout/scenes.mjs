@@ -232,6 +232,12 @@ export function makeScenes(page, address) {
       await openSection(/^Saved Documents/);
       await button('List', true).click();
     },
+    documentFilters: async () => {
+      await openSection(/^Saved Documents/);
+      await button('More filters').click();
+      await button('Choose a day: Saved from').click();
+      await page.getByRole('dialog', { name: 'Choose a day: Saved from' }).waitFor();
+    },
     documentCards: async () => {
       await openSection(/^Saved Documents/);
       await button('Cards', true).click();

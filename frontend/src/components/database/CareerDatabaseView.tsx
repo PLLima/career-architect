@@ -33,6 +33,7 @@ import {
 } from '../../utils/pagination';
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
+import { SortControls } from '../ui/SortControls';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
 import type { BaselineRebuildStrategy } from './baselineImpact';
 import { LocaleToggleGroup } from './LocalizedFields';
@@ -695,31 +696,42 @@ export function CareerDatabaseView({
               />
             ) : activeSectionConfig && browseState ? (
               <div className="space-y-4">
-                <div ref={sectionTopRef} className="border-b border-border-subtle pb-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
-                      {activeSectionConfig.label} ({activeItems.length})
-                    </h2>
-                    {activeSectionConfig.key === 'projects' && (
-                      <span
-                        data-testid="website-project-usage"
-                        title="Projects shown on the portfolio website / the most it shows (Profile Core)"
-                        className="cursor-text select-text text-[11px] text-text-muted"
-                      >
-                        On website: {getShownWebsiteProjects(profile).length} /{' '}
-                        {getWebsiteMaxProjects(profile)}
-                      </span>
-                    )}
+                <div
+                  ref={sectionTopRef}
+                  className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5 border-b border-border-subtle pb-3"
+                >
+                  <div className="min-w-0 flex-1 basis-64">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                      <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
+                        {activeSectionConfig.label} ({activeItems.length})
+                      </h2>
+                      {activeSectionConfig.key === 'projects' && (
+                        <span
+                          data-testid="website-project-usage"
+                          title="Projects shown on the portfolio website / the most it shows (Profile Core)"
+                          className="cursor-text select-text text-[11px] text-text-muted"
+                        >
+                          On website: {getShownWebsiteProjects(profile).length} /{' '}
+                          {getWebsiteMaxProjects(profile)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="cursor-text select-text text-xs text-text-muted">
+                      {activeSectionConfig.description}
+                    </p>
                   </div>
-                  <p className="cursor-text select-text text-xs text-text-muted">
-                    {activeSectionConfig.description}
-                  </p>
+                  {sectionItems.length > 1 && (
+                    <SortControls
+                      sorts={SECTION_BROWSE_CONFIG[activeSectionConfig.key].sorts}
+                      state={browseState}
+                      onChange={updateBrowseState}
+                    />
+                  )}
                 </div>
 
                 {(sectionItems.length > 1 || hasActiveFilters(browseState)) && (
                   <BrowseBar
                     key={activeSectionConfig.key}
-                    sorts={SECTION_BROWSE_CONFIG[activeSectionConfig.key].sorts}
                     itemNoun={activeSectionConfig.label.toLowerCase()}
                     filters={availableFilters}
                     state={browseState}

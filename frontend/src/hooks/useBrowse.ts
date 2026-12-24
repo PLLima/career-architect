@@ -54,23 +54,23 @@ export function useBrowse<T, C>({
   );
   const slice = useMemo(() => paginate(visible, page, pageSize), [visible, page, pageSize]);
 
+  const change = (next: BrowseState) => {
+    setState(scopeChanged(config, state, next) ? fitToScope(config, items, next, ctx) : next);
+    setPage(1);
+  };
+
   return {
     /** The items of the current page. */
     pageItems: slice.items,
     visible,
+    sortProps: { sorts, state, onChange: change },
     barProps: {
-      sorts,
       filters,
       state,
       query,
       visibleCount: visible.length,
       totalCount: items.length,
-      onChange: (next: BrowseState) => {
-        setState(
-          scopeChanged(config, state, next) ? fitToScope(config, items, next, ctx) : next,
-        );
-        setPage(1);
-      },
+      onChange: change,
       onQueryChange: (next: string) => {
         setQuery(next);
         setPage(1);

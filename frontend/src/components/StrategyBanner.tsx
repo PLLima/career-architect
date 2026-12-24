@@ -3,10 +3,10 @@ import { Fragment } from 'react';
 import type {
   CompanyType,
   DocumentType,
-  LanguageCode,
   StrategyResolution,
   StrategyType,
 } from '../api/types';
+import { languageName } from '../utils/languageNames';
 
 interface StrategyBannerProps {
   resolution: StrategyResolution;
@@ -18,12 +18,6 @@ const STRATEGY_LABELS: Record<StrategyType, string> = {
   networking_resume: 'Networking Handout',
   generalist_online_resume: 'Generalist Online Resume',
   master_cv: 'Master CV',
-};
-
-const LANGUAGE_NAMES: Record<LanguageCode, string> = {
-  en: 'English',
-  fr: 'French',
-  'pt-br': 'Portuguese (Brazil)',
 };
 
 const COMPANY_TYPE_LABELS: Record<CompanyType, string> = {
@@ -66,7 +60,7 @@ export function StrategyBanner({ resolution, documentType = 'resume' }: Strategy
     .filter(Boolean)
     .join(', ');
   const facts = [
-    LANGUAGE_NAMES[resolution.resolved_language] ?? resolution.resolved_language.toUpperCase(),
+    languageName(resolution.resolved_language),
     formatOf(resolution, isCoverLetter),
     employer,
   ].filter(Boolean);

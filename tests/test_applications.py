@@ -402,6 +402,20 @@ class ChangingTest(ApplicationsTest):
                 self.assertIn(expected, str(response.json()["detail"]))
         self.assertEqual(self.listed()[0]["resume_id"], self.resume_id)
 
+    def test_saved_documents_say_where_their_applications_stand(self) -> None:
+        """One without an application says so, and a broken one is left out."""
+        self.step(self.app_id, "documents", "waiting")
+        self.new_record("cover_letter")
+        documents = self.client.get("/api/profile/documents").json()
+        self.assertEqual(
+            documents["resumes"][0]["applications"],
+            [{"id": self.app_id, "stage": "documents", "state": "waiting"}],
+        )
+        self.assertEqual(documents["cover_letters"][0]["applications"], [])
+        self.db.applications.docs[0]["status"] = "?"
+        documents = self.client.get("/api/profile/documents").json()
+        self.assertEqual(documents["resumes"][0]["applications"], [])
+
     def test_a_deleted_document_is_told_apart_from_none(self) -> None:
         """The application keeps saying that there was a resume, also when it is edited."""
         self.db.resumes.docs.clear()

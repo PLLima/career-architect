@@ -6,39 +6,27 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
+import { useBrowse } from '../../hooks/useBrowse';
 import { useLocalSave } from '../../hooks/useLocalSave';
 import { type LocalExportResult, hasArchivedPdf } from '../../utils/localExport';
+import { StatusPill } from '../applications/StatusPill';
+import { BrowseBar } from '../ui/BrowseBar';
 import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
 import { LayoutToggle, type LayoutOption } from '../ui/LayoutToggle';
 import { Lightbox } from '../ui/Lightbox';
 import { LocalSaveNotice } from '../ui/LocalSaveNotice';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
-import { SelectMenu } from '../ui/SelectMenu';
-import { SortDirectionButton } from '../ui/SortDirectionButton';
+import { SortControls } from '../ui/SortControls';
 import type {
   ArchivedDocument,
   DocumentArchiveCollection,
 } from '../../api/profileTypes';
-import {
-  DEFAULT_PAGE_SIZE,
-  PAGE_SIZE_OPTIONS,
-  paginate,
-} from '../../utils/pagination';
+import { languageName } from '../../utils/languageNames';
+import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { PaginationControls } from '../PaginationControls';
 import { ArchiveDocumentCard } from './ArchiveDocumentCard';
-import { ArchiveFilterBar } from './ArchiveFilterBar';
-import {
-  DEFAULT_ARCHIVE_FILTERS,
-  cleanArchiveField,
-  collectDistinctValues,
-  filterAndSortArchivedDocuments,
-  getDocumentIsoDate,
-  getDocumentTypeLabel,
-  hasActiveArchiveFilters,
-  type ArchiveFilterState,
-  type ArchiveSortField,
-} from './archivedDocumentsFilter';
+import { DOCUMENT_BROWSE, documentFacts, documentText, documentType } from './documentBrowse';
 
 type ArchiveViewMode = 'list' | 'cards';
 
@@ -77,16 +65,6 @@ interface ArchivedDocumentsViewProps {
   onSaveDocuments?: (docs: ArchivedDocument[]) => Promise<LocalExportResult | null>;
 }
 
-function buildMetadataLine(doc: ArchivedDocument): string {
-  return [
-    cleanArchiveField(doc.target_company),
-    cleanArchiveField(doc.target_country),
-    getDocumentIsoDate(doc),
-  ]
-    .filter(Boolean)
-    .join(' • ');
-}
-
 export function ArchivedDocumentsView({
   initialCollection = 'resumes',
   resumes,
@@ -104,16 +82,8 @@ export function ArchivedDocumentsView({
   const [activeCollection, setActiveCollection] =
     useState<DocumentArchiveCollection>(initialCollection);
   const [viewMode, setViewMode] = useState<ArchiveViewMode>('list');
-  const [filtersByTab, setFiltersByTab] = useState<
-    Record<DocumentArchiveCollection, ArchiveFilterState>
-  >({
-    resumes: { ...DEFAULT_ARCHIVE_FILTERS },
-    coverLetters: { ...DEFAULT_ARCHIVE_FILTERS },
-  });
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [enlarged, setEnlarged] = useState<{ doc: ArchivedDocument; pageCount: number } | null>(
     null,
   );
@@ -122,56 +92,17 @@ export function ArchivedDocumentsView({
   const tabsId = useId();
   const isResumeTab = activeCollection === 'resumes';
   const sourceDocs = isResumeTab ? resumes : coverLetters;
-  const activeFilters = filtersByTab[activeCollection];
+  const itemNoun = isResumeTab ? 'resumes' : 'cover letters';
+  const shared = { config: DOCUMENT_BROWSE, ctx: null, searchText: documentText };
+  // Each tab keeps its own search, filters and order.
+  const browseResumes = useBrowse({ ...shared, items: resumes });
+  const browseLetters = useBrowse({ ...shared, items: coverLetters });
+  const { pageItems, visible, sortProps, barProps, paginationProps } = isResumeTab
+    ? browseResumes
+    : browseLetters;
 
-  const updateFilter = (patch: Partial<ArchiveFilterState>) => {
-    setPage(1);
-    setFiltersByTab((prev) => ({
-      ...prev,
-      [activeCollection]: { ...prev[activeCollection], ...patch },
-    }));
-  };
-
-  const resetFilters = () => {
-    setPage(1);
-    setFiltersByTab((prev) => ({
-      ...prev,
-      [activeCollection]: {
-        ...DEFAULT_ARCHIVE_FILTERS,
-        sortBy: prev[activeCollection].sortBy,
-        sortDir: prev[activeCollection].sortDir,
-      },
-    }));
-  };
-
-  const languageOptions = useMemo(
-    () =>
-      collectDistinctValues(sourceDocs, (d) => d.target_language.toLowerCase()),
-    [sourceDocs],
-  );
-  const companyOptions = useMemo(
-    () =>
-      collectDistinctValues(sourceDocs, (d) =>
-        cleanArchiveField(d.target_company),
-      ),
-    [sourceDocs],
-  );
-  const countryOptions = useMemo(
-    () =>
-      collectDistinctValues(sourceDocs, (d) =>
-        cleanArchiveField(d.target_country),
-      ),
-    [sourceDocs],
-  );
-  const visibleDocs = useMemo(
-    () =>
-      filterAndSortArchivedDocuments(sourceDocs, activeFilters, isResumeTab),
-    [sourceDocs, activeFilters, isResumeTab],
-  );
-
-  const filtersActive = hasActiveArchiveFilters(activeFilters, isResumeTab);
   // Every document the tab and filters show, on every page, that has a PDF.
-  const downloadableDocs = useMemo(() => visibleDocs.filter(hasArchivedPdf), [visibleDocs]);
+  const downloadableDocs = useMemo(() => visible.filter(hasArchivedPdf), [visible]);
 
   const renderDownloadControl = (doc: ArchivedDocument) => {
     if (!onSaveDocuments || !hasArchivedPdf(doc)) {
@@ -188,20 +119,15 @@ export function ArchivedDocumentsView({
     );
   };
 
-  // Only one page of rows/cards (and their preview PNGs) is rendered at once.
-  const pageSlice = useMemo(
-    () => paginate(visibleDocs, page, pageSize),
-    [visibleDocs, page, pageSize],
-  );
-
   const switchCollection = (collection: DocumentArchiveCollection) => {
     setActiveCollection(collection);
     setConfirmKey(null);
-    setPage(1);
+    // Only one page of rows or cards, and their pictures, is there at once.
+    (collection === 'resumes' ? browseResumes : browseLetters).paginationProps.onPageChange(1);
   };
 
   const goToPage = (nextPage: number) => {
-    setPage(nextPage);
+    paginationProps.onPageChange(nextPage);
     setConfirmKey(null);
     resultsTopRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   };
@@ -316,55 +242,16 @@ export function ArchivedDocumentsView({
           ]}
         />
 
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="archive-sort-by"
-            className="cursor-text select-text whitespace-nowrap text-xs font-medium text-text-muted"
-          >
-            Sort by
-          </label>
-          <SelectMenu<ArchiveSortField>
-            id="archive-sort-by"
-            ariaLabel="Sort documents by"
-            variant="toolbar"
-            className="h-8 w-36"
-            value={activeFilters.sortBy}
-            onChange={(sortBy) => updateFilter({ sortBy })}
-            options={[
-              { value: 'date', label: 'Date' },
-              { value: 'language', label: 'Language' },
-              ...(isResumeTab ? [{ value: 'type' as const, label: 'Type' }] : []),
-              { value: 'company', label: 'Company' },
-              { value: 'country', label: 'Country' },
-            ]}
-          />
-          <SortDirectionButton
-            direction={activeFilters.sortDir}
-            onToggle={() =>
-              updateFilter({ sortDir: activeFilters.sortDir === 'asc' ? 'desc' : 'asc' })
-            }
-          />
-        </div>
+        <SortControls {...sortProps} />
       </div>
 
       <TabPanel idBase={tabsId} value={activeCollection} className="space-y-4">
         <div ref={resultsTopRef} aria-hidden="true" />
-        <ArchiveFilterBar
-          isResumeTab={isResumeTab}
-          filters={activeFilters}
-          languageOptions={languageOptions}
-          companyOptions={companyOptions}
-          countryOptions={countryOptions}
-          visibleCount={visibleDocs.length}
-          totalCount={sourceDocs.length}
-          filtersActive={filtersActive}
-          onUpdate={updateFilter}
-          onReset={resetFilters}
-        />
+        <BrowseBar key={activeCollection} itemNoun={itemNoun} {...barProps} />
 
         {loading ? (
           <p className="text-xs text-text-muted">Loading archived documents...</p>
-        ) : visibleDocs.length === 0 ? (
+        ) : visible.length === 0 ? (
           <p className="cursor-text select-text rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">
             {sourceDocs.length === 0
               ? isResumeTab
@@ -374,10 +261,10 @@ export function ArchivedDocumentsView({
           </p>
         ) : viewMode === 'list' ? (
           <div className="space-y-2" data-testid="archive-list-view">
-            {pageSlice.items.map((doc) => {
+            {pageItems.map((doc) => {
               const key = `${doc.collection}:${doc.id}`;
-              const typeLabel = getDocumentTypeLabel(doc);
-              const metaLine = buildMetadataLine(doc);
+              const typeLabel = documentType(doc);
+              const metaLine = documentFacts(doc);
               return (
                 <div
                   key={key}
@@ -390,8 +277,8 @@ export function ArchivedDocumentsView({
                         {doc.target_role || 'Untitled Document'}
                       </span>
                       {doc.target_language && (
-                        <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] uppercase text-text-secondary">
-                          {doc.target_language}
+                        <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-secondary">
+                          {languageName(doc.target_language)}
                         </span>
                       )}
                       {typeLabel && (
@@ -399,6 +286,9 @@ export function ArchivedDocumentsView({
                           {typeLabel}
                         </span>
                       )}
+                      {doc.applications.map((application) => (
+                        <StatusPill key={application.id} status={application} />
+                      ))}
                     </div>
                     {metaLine && (
                       <p className="cursor-text select-text text-[11px] text-text-muted">
@@ -427,7 +317,7 @@ export function ArchivedDocumentsView({
             data-testid="archive-cards-view"
             className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4"
           >
-            {pageSlice.items.map((doc) => {
+            {pageItems.map((doc) => {
               const key = `${doc.collection}:${doc.id}`;
               const canPreview = Boolean(doc.pdf_url || doc.has_latex);
               const previewUrl =
@@ -438,8 +328,8 @@ export function ArchivedDocumentsView({
                 <ArchiveDocumentCard
                   key={key}
                   doc={doc}
-                  typeLabel={getDocumentTypeLabel(doc)}
-                  metaLine={buildMetadataLine(doc)}
+                  typeLabel={documentType(doc)}
+                  metaLine={documentFacts(doc)}
                   previewUrl={previewUrl}
                   pdfOpenUrl={resolvePdfOpenUrl(doc)}
                   onEnlarge={() => void enlarge(doc)}
@@ -451,21 +341,12 @@ export function ArchivedDocumentsView({
           </div>
         )}
 
-        {!loading && visibleDocs.length > PAGE_SIZE_OPTIONS[0] && (
+        {!loading && visible.length > PAGE_SIZE_OPTIONS[0] && (
           <PaginationControls
             label={isResumeTab ? 'Resumes pages' : 'Cover letters pages'}
-            page={pageSlice.page}
-            pageCount={pageSlice.pageCount}
-            pageSize={pageSize}
-            firstIndex={pageSlice.firstIndex}
-            lastIndex={pageSlice.lastIndex}
-            total={pageSlice.total}
-            itemNoun={isResumeTab ? 'resumes' : 'cover letters'}
+            itemNoun={itemNoun}
+            {...paginationProps}
             onPageChange={goToPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
           />
         )}
       </TabPanel>

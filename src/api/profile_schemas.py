@@ -633,6 +633,14 @@ class EmbeddedItemDeleteResponse(BaseModel):
     counts: ProfileSectionCounts
 
 
+class DocumentApplication(BaseModel):
+    """An application a saved document belongs to, and where it stands."""
+
+    id: str
+    stage: str
+    state: str
+
+
 class ArchivedDocumentSchema(BaseModel):
     """Summary representation of a saved record in `resumes` or `coverLetters`."""
 
@@ -646,6 +654,7 @@ class ArchivedDocumentSchema(BaseModel):
     generated_at: str = ""
     pdf_url: str = ""
     has_latex: bool = False
+    applications: list[DocumentApplication] = Field(default_factory=list)
 
 
 class ArchivedDocumentPagesResponse(BaseModel):

@@ -16,6 +16,7 @@ from bson.objectid import ObjectId
 from src.api.profile_schemas import (
     EMBEDDED_SECTION_NAMES,
     ArchivedDocumentSchema,
+    DocumentApplication,
     DocumentArchiveCollection,
     ProfessionalCoreUpdateRequest,
     ProfileSectionCounts,
@@ -454,6 +455,24 @@ class ProfessionalRepository:
         profile, counts = self.get_profile_snapshot(str(prof_oid))
         return (cleaned_refs, profile, counts)
 
+    def _applications_by_document(
+        self, owner: dict[str, Any]
+    ) -> dict[str, list[DocumentApplication]]:
+        """Where the applications of each resume and cover letter stand, by its ID."""
+        found: dict[str, list[DocumentApplication]] = {}
+        fields = {"resumeId": 1, "coverLetterId": 1, "status": 1}
+        for application in self._db_client.db.applications.find(owner, fields):
+            status = application.get("status")
+            if isinstance(status, dict):
+                standing = DocumentApplication(
+                    id=str(application["_id"]),
+                    stage=str(status.get("stage") or ""),
+                    state=str(status.get("state") or ""),
+                )
+                for doc_id in filter(None, map(application.get, ("resumeId", "coverLetterId"))):
+                    found.setdefault(str(doc_id), []).append(standing)
+        return found
+
     def list_archived_documents(
         self, *, professional_id: str | None = None
     ) -> tuple[list[ArchivedDocumentSchema], list[ArchivedDocumentSchema]]:
@@ -465,8 +484,11 @@ class ProfessionalRepository:
             "coverLetters": [],
         }
         query = {"professionalId": build_professional_id_match(prof_oid)}
+        applications = self._applications_by_document(query)
         for col_name in ("resumes", "coverLetters"):
             summaries = summarize_documents(self._archive_collection(col_name), col_name, query)
+            for doc_id, summary in summaries.items():
+                summary.applications = applications.get(doc_id, [])
             results[col_name] = sorted(
                 summaries.values(), key=lambda item: item.generated_at, reverse=True
             )

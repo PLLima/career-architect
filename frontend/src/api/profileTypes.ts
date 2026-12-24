@@ -1,3 +1,5 @@
+import type { Stage, State } from './applicationTypes';
+
 export type LocalizedString = Record<string, string>;
 export type LocalizedArray = Record<string, string[]>;
 
@@ -229,6 +231,14 @@ export interface ArchivedDocument {
   generated_at: string;
   pdf_url: string;
   has_latex: boolean;
+  /** The applications it belongs to, and where they stand. */
+  applications: DocumentApplication[];
+}
+
+export interface DocumentApplication {
+  id: string;
+  stage: Stage;
+  state: State;
 }
 
 export interface ArchivedDocumentsResponse {

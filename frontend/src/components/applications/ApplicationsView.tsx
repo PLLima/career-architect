@@ -15,6 +15,7 @@ import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
+import { SortControls } from '../ui/SortControls';
 import { type ApplicationAction, ApplicationCard } from './ApplicationCard';
 import { APPLICATION_BROWSE, applicationText } from './applicationBrowse';
 import { APPLICATION_DRAFT_KEY } from './applicationMeta';
@@ -105,7 +106,7 @@ export function ApplicationsView({
     }
   }, [api, isEditing, documents]);
 
-  const { pageItems, visible, barProps, paginationProps } = useBrowse({
+  const { pageItems, visible, sortProps, barProps, paginationProps } = useBrowse({
     items: applications ?? NO_APPLICATIONS,
     config: APPLICATION_BROWSE,
     ctx: null,
@@ -169,15 +170,18 @@ export function ApplicationsView({
       className="flex-1 overflow-y-auto bg-surface-base px-4 py-5 sm:px-6"
     >
       <div className="mx-auto max-w-5xl space-y-4">
-        <header className="space-y-1 border-b border-border-subtle pb-3">
-          <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
-            Applications
-          </h2>
-          <p className="cursor-text select-text text-xs text-text-muted">
-            {applications && applications.length > 0
-              ? summaryOf(applications)
-              : 'Every position and event you saved documents for, from the first document to the answer.'}
-          </p>
+        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-3">
+          <div className="min-w-0 flex-1 basis-60 space-y-1">
+            <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
+              Applications
+            </h2>
+            <p className="cursor-text select-text text-xs text-text-muted">
+              {applications && applications.length > 0
+                ? summaryOf(applications)
+                : 'Every position and event you saved documents for, from the first document to the answer.'}
+            </p>
+          </div>
+          <SortControls {...sortProps} />
         </header>
 
         {loadError ? (

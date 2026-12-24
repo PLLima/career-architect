@@ -141,6 +141,10 @@ const savedDocument = (collection) => (i) => ({
   generated_at: `2026-10-0${1 + (i % 9)}T10:00:00Z`,
   pdf_url: i % 5 ? 'https://res.cloudinary.com/demo/a.pdf' : '',
   has_latex: true,
+  applications: [
+    { id: 'application-1', stage: 'documents', state: 'waiting' },
+    { id: 'application-2', stage: 'interview', state: 'no_answer' },
+  ].slice(0, i % 3),
 });
 
 const repository = (i) => ({

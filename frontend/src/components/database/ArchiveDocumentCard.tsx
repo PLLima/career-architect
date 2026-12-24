@@ -1,6 +1,8 @@
 import { FileText, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ArchivedDocument } from '../../api/profileTypes';
+import { languageName } from '../../utils/languageNames';
+import { StatusPill } from '../applications/StatusPill';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 
 interface ArchiveDocumentCardProps {
@@ -134,8 +136,8 @@ export function ArchiveDocumentCard({
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             {doc.target_language && (
-              <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] uppercase text-text-secondary">
-                {doc.target_language}
+              <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-secondary">
+                {languageName(doc.target_language)}
               </span>
             )}
             {typeLabel && (
@@ -143,6 +145,9 @@ export function ArchiveDocumentCard({
                 {typeLabel}
               </span>
             )}
+            {doc.applications.map((application) => (
+              <StatusPill key={application.id} status={application} />
+            ))}
           </div>
           {metaLine && (
             <p className="cursor-text select-text text-[11px] text-text-muted">

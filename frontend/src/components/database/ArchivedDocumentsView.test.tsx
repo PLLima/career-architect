@@ -3,12 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ArchivedDocument } from '../../api/profileTypes';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
-import {
-  DEFAULT_ARCHIVE_FILTERS,
-  cleanArchiveField,
-  filterAndSortArchivedDocuments,
-  getDocumentTypeLabel,
-} from './archivedDocumentsFilter';
+import { browseItems, defaultState, type BrowseState } from '../../utils/browse';
+import { DOCUMENT_BROWSE, cleanName, documentText, documentType } from './documentBrowse';
 import { accessibilityProblems } from '../../test/axe';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
 
@@ -24,6 +20,7 @@ const SAMPLE_RESUMES: ArchivedDocument[] = [
     generated_at: '2026-12-10T10:00:00Z',
     pdf_url: 'https://res.cloudinary.com/demo/raw/upload/master.pdf',
     has_latex: true,
+    applications: [],
   },
   {
     id: 'r-gen',
@@ -36,6 +33,7 @@ const SAMPLE_RESUMES: ArchivedDocument[] = [
     generated_at: '2026-12-12T10:00:00Z',
     pdf_url: 'https://res.cloudinary.com/demo/raw/upload/gen.pdf',
     has_latex: true,
+    applications: [],
   },
   {
     id: 'r-jp',
@@ -48,6 +46,7 @@ const SAMPLE_RESUMES: ArchivedDocument[] = [
     generated_at: '2026-12-14T18:00:00Z',
     pdf_url: 'https://res.cloudinary.com/demo/raw/upload/jp.pdf',
     has_latex: true,
+    applications: [],
   },
   {
     id: 'r-handout',
@@ -60,6 +59,7 @@ const SAMPLE_RESUMES: ArchivedDocument[] = [
     generated_at: '2026-12-13T12:00:00Z',
     pdf_url: '',
     has_latex: false,
+    applications: [],
   },
 ];
 
@@ -75,6 +75,7 @@ const SAMPLE_LETTERS: ArchivedDocument[] = [
     generated_at: '2026-12-14T18:10:00Z',
     pdf_url: 'https://res.cloudinary.com/demo/raw/upload/cl-jp.pdf',
     has_latex: true,
+    applications: [],
   },
   {
     id: 'cl-airbus',
@@ -87,62 +88,50 @@ const SAMPLE_LETTERS: ArchivedDocument[] = [
     generated_at: '2026-12-11T09:00:00Z',
     pdf_url: 'https://res.cloudinary.com/demo/raw/upload/cl-airbus.pdf',
     has_latex: true,
+    applications: [],
   },
 ];
 
-describe('archivedDocumentsFilter helpers', () => {
-  it('cleans placeholder tokens and formats template labels cleanly', () => {
-    expect(cleanArchiveField('none')).toBe('');
-    expect(cleanArchiveField('unknown-company')).toBe('');
-    expect(cleanArchiveField('JPMorganChase')).toBe('JPMorganChase');
-    expect(getDocumentTypeLabel(SAMPLE_RESUMES[0])).toBe('Master CV');
-    expect(getDocumentTypeLabel(SAMPLE_RESUMES[1])).toBe(
+describe('what saved documents are browsed by', () => {
+  const first = (patch: Partial<BrowseState>) =>
+    browseItems(DOCUMENT_BROWSE, SAMPLE_RESUMES, { ...defaultState(DOCUMENT_BROWSE), ...patch }, null)[0]
+      .id;
+
+  it('names the types and drops what only says that there is nothing', () => {
+    expect(cleanName('none')).toBe('');
+    expect(cleanName(null)).toBe('');
+    expect(cleanName('unknown-company')).toBe('');
+    expect(cleanName('JPMorganChase')).toBe('JPMorganChase');
+    expect([...SAMPLE_RESUMES, SAMPLE_LETTERS[0]].map(documentType)).toEqual([
+      'Master CV',
       'Generalist Online Resume',
-    );
-    expect(getDocumentTypeLabel(SAMPLE_RESUMES[2])).toBe(
       'Targeted ATS Resume',
-    );
-    expect(getDocumentTypeLabel(SAMPLE_RESUMES[3])).toBe('Networking Handout');
-    expect(getDocumentTypeLabel(SAMPLE_LETTERS[0])).toBe('Cover Letter');
+      'Networking Handout',
+      'Cover Letter',
+    ]);
+    expect(documentText(SAMPLE_RESUMES[0])).toContain('Portuguese');
   });
 
-  it('sorts ascending and descending across date, language, type, company, and country', () => {
-    const byDateAsc = filterAndSortArchivedDocuments(
-      SAMPLE_RESUMES,
-      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'date', sortDir: 'asc' },
-      true,
-    );
-    expect(byDateAsc[0].id).toBe('r-master');
-
-    const byLangAsc = filterAndSortArchivedDocuments(
-      SAMPLE_RESUMES,
-      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'language', sortDir: 'asc' },
-      true,
-    );
-    expect(byLangAsc[0].target_language).toBe('en');
-
-    const byTypeAsc = filterAndSortArchivedDocuments(
-      SAMPLE_RESUMES,
-      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'type', sortDir: 'asc' },
-      true,
-    );
-    expect(byTypeAsc[0].id).toBe('r-gen');
-
-    const byCompanyDesc = filterAndSortArchivedDocuments(
-      SAMPLE_RESUMES,
-      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'company', sortDir: 'desc' },
-      true,
-    );
-    expect(byCompanyDesc[0].id).toBe('r-jp');
-
-    const byCountryDesc = filterAndSortArchivedDocuments(
-      SAMPLE_RESUMES,
-      { ...DEFAULT_ARCHIVE_FILTERS, sortBy: 'country', sortDir: 'desc' },
-      true,
-    );
-    expect(byCountryDesc[0].id).toBe('r-handout');
+  it.each([
+    ['date', 'desc', 'r-jp'],
+    ['date', 'asc', 'r-master'],
+    ['title', 'asc', 'r-gen'],
+    ['type', 'asc', 'r-gen'],
+    ['language', 'desc', 'r-master'],
+    ['company', 'desc', 'r-jp'],
+    ['country', 'desc', 'r-handout'],
+  ] as const)('sorts by %s, %s', (sortBy, sortDir, id) => {
+    expect(first({ sortBy, sortDir })).toBe(id);
   });
 });
+
+/** The notice about saved files; the number of documents shown is a status too. */
+const findNotice = (text: string) =>
+  waitFor(() => {
+    const notice = screen.getAllByRole('status').find((area) => area.textContent.includes(text));
+    expect(notice).toBeDefined();
+    return notice!;
+  });
 
 describe('ArchivedDocumentsView', () => {
   it('separates Resumes & CVs from Cover Letters, formats enums, filters, sorts, and renders PDF preview cards', async () => {
@@ -173,7 +162,7 @@ describe('ArchivedDocumentsView', () => {
     expect(screen.queryByText(/^none$/i)).not.toBeInTheDocument();
 
     // Filter resumes by Language, Type, Company, Country, and Date interval
-    chooseOption(screen.getByLabelText('Language'), 'EN');
+    chooseOption(screen.getByLabelText('Language'), 'English');
     expect(screen.getByText(/Showing 2 of 4 resume/i)).toBeInTheDocument();
 
     chooseOption(screen.getByLabelText('Type'), 'Targeted ATS Resume');
@@ -181,16 +170,13 @@ describe('ArchivedDocumentsView', () => {
 
     chooseOption(screen.getByLabelText('Company'), 'JPMorganChase');
     chooseOption(screen.getByLabelText('Country'), 'France');
-    fireEvent.change(screen.getByLabelText('From Date'), {
-      target: { value: '2026-12-14' },
-    });
-    fireEvent.change(screen.getByLabelText('To Date'), {
-      target: { value: '2026-12-14' },
-    });
+    await user.click(screen.getByRole('button', { name: 'More filters' }));
+    fireEvent.change(screen.getByLabelText('Saved from'), { target: { value: '2026-12-14' } });
+    fireEvent.change(screen.getByLabelText('Saved until'), { target: { value: '2026-12-14' } });
     expect(screen.getByText(/Showing 1 of 4 resume/i)).toBeInTheDocument();
 
     // Out-of-range date yields empty filter message, then Clear filters restores all 4
-    fireEvent.change(screen.getByLabelText('From Date'), {
+    fireEvent.change(screen.getByLabelText('Saved from'), {
       target: { value: '2026-12-20' },
     });
     expect(
@@ -201,12 +187,12 @@ describe('ArchivedDocumentsView', () => {
     expect(screen.getByText(/Showing 4 of 4 resume/i)).toBeInTheDocument();
 
     // Toggle sort direction and criterion
-    chooseOption(screen.getByLabelText('Sort documents by'), 'Type');
-    expect(selectedValue(screen.getByLabelText('Sort documents by'))).toBe('type');
+    chooseOption(screen.getByLabelText('Sort by'), 'Type');
+    expect(selectedValue(screen.getByLabelText('Sort by'))).toBe('type');
     await user.click(
-      screen.getByRole('button', { name: /Sort descending/i }),
+      screen.getByRole('button', { name: /Sort ascending/i }),
     );
-    expect(screen.getByRole('button', { name: /Sort ascending/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sort descending/i })).toBeInTheDocument();
 
     // Switch to Cards view with PDF previews + verify image fallback & retry on load error
     await user.click(screen.getByRole('button', { name: /^Cards$/i }));
@@ -239,6 +225,50 @@ describe('ArchivedDocumentsView', () => {
     await waitFor(() => {
       expect(onDelete).toHaveBeenCalledWith('coverLetters', 'cl-airbus');
     });
+  });
+
+  it('finds documents by where their applications stand, and by any word', async () => {
+    const user = userEvent.setup();
+    const [master, generalist, quant, handout] = SAMPLE_RESUMES;
+    render(
+      <main>
+        <ArchivedDocumentsView
+          resumes={[
+            master,
+            generalist,
+            { ...quant, applications: [{ id: 'a-1', stage: 'documents', state: 'waiting' }] },
+            {
+              ...handout,
+              applications: [
+                { id: 'a-2', stage: 'preparation', state: 'withdrawn' },
+                { id: 'a-3', stage: 'documents', state: 'waiting' },
+              ],
+            },
+          ]}
+          coverLetters={SAMPLE_LETTERS}
+          loading={false}
+          onDelete={vi.fn()}
+        />
+      </main>,
+    );
+    const shown = () =>
+      SAMPLE_RESUMES.filter((doc) => screen.queryByText(doc.target_role)).map(({ id }) => id);
+    const status = screen.getByLabelText('Application status');
+    for (const [option, found] of [
+      ['Sent, awaiting an answer', ['r-jp', 'r-handout']],
+      ['Not used', ['r-handout']],
+      ['No application', ['r-master', 'r-gen']],
+    ] as const) {
+      chooseOption(status, option);
+      expect(
+        SAMPLE_RESUMES.filter(({ id }) => (found as readonly string[]).includes(id)).length,
+      ).toBe(found.length);
+      expect(screen.getByText(`Showing ${found.length} of 4 resumes`)).toBeInTheDocument();
+    }
+    chooseOption(status, 'All statuses');
+    await user.type(screen.getByRole('searchbox'), 'airbus french');
+    expect(shown()).toEqual(['r-handout']);
+    expect(await accessibilityProblems()).toEqual([]);
   });
 
   it('paginates large archives with a per-page selector and resets on tab or filter changes', async () => {
@@ -288,7 +318,7 @@ describe('ArchivedDocumentsView', () => {
     expect(within(nav).getByText('25–30 of 30 resumes')).toBeInTheDocument();
 
     // Filters jump back to page 1 and the bar disappears when one page suffices.
-    chooseOption(screen.getByLabelText('Language'), 'EN');
+    chooseOption(screen.getByLabelText('Language'), 'English');
     const filteredNav = screen.getByRole('navigation', { name: 'Resumes pages' });
     expect(within(filteredNav).getByText('1–12 of 15 resumes')).toBeInTheDocument();
     chooseOption(screen.getByLabelText('Language'), 'All languages');
@@ -398,8 +428,7 @@ describe('ArchivedDocumentsView', () => {
     expect(screen.getByRole('button', { name: 'Download all shown (3)' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Download Quant Research Analyst' }));
-    const saved = await screen.findByRole('status');
-    expect(saved).toHaveTextContent(
+    const saved = await findNotice(
       'Saved quant-research-analyst_en_resume.pdf to /home/ada/Downloads.',
     );
     expect(onSaveDocuments).toHaveBeenLastCalledWith([SAMPLE_RESUMES[2]]);
@@ -407,11 +436,11 @@ describe('ArchivedDocumentsView', () => {
     expect(await accessibilityProblems()).toEqual([]);
 
     // "All shown" follows the filters, on every page: a cancelled picker keeps the last notice.
-    chooseOption(screen.getByLabelText('Language'), 'EN');
+    chooseOption(screen.getByLabelText('Language'), 'English');
     fireEvent.click(screen.getByRole('button', { name: 'Download all shown (2)' }));
     await waitFor(() => expect(onSaveDocuments).toHaveBeenCalledTimes(2));
     expect(onSaveDocuments).toHaveBeenLastCalledWith([SAMPLE_RESUMES[2], SAMPLE_RESUMES[1]]);
-    expect(screen.getByRole('status')).toHaveTextContent('Saved quant-research-analyst');
+    await findNotice('Saved quant-research-analyst');
 
     fireEvent.click(screen.getByRole('button', { name: 'Download all shown (2)' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -424,12 +453,12 @@ describe('ArchivedDocumentsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Cover Letters/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
     fireEvent.click(screen.getByRole('button', { name: /^Download all shown/ }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Downloading 2 files.');
+    await findNotice('Downloading 2 files.');
     expect(onSaveDocuments.mock.calls[3][0].every((doc: ArchivedDocument) => doc.collection === 'coverLetters')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Open Folder' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Download Quant Research Analyst/ }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss save notice' }));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Downloading/)).not.toBeInTheDocument();
   });
 
   it('renders loading and empty states cleanly', async () => {

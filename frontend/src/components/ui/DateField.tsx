@@ -20,6 +20,8 @@ export interface DateFieldProps {
   placeholder?: string;
   /** Next to the label, such as a checkbox. */
   extra?: ReactNode;
+  /** Above a list, where labels are smaller than in a form. */
+  labelClass?: string;
 }
 
 interface AnyDateFieldProps extends DateFieldProps {
@@ -42,6 +44,7 @@ export function DateField({
   disabled = false,
   placeholder,
   extra,
+  labelClass,
   read,
   calendar,
 }: AnyDateFieldProps) {
@@ -68,7 +71,9 @@ export function DateField({
 
   const complete = (date: string) => {
     setTyped('');
-    onChange(date);
+    if (date !== value) {
+      onChange(date);
+    }
     onComplete?.(date);
   };
 
@@ -85,8 +90,8 @@ export function DateField({
 
   return (
     <div className="space-y-1">
-      <div className="flex min-h-5 items-center justify-between gap-2">
-        <label htmlFor={id} className={FIELD_LABEL_CLASS}>
+      <div className={labelClass ? '' : 'flex min-h-5 items-center justify-between gap-2'}>
+        <label htmlFor={id} className={labelClass ?? FIELD_LABEL_CLASS}>
           {label}
         </label>
         {extra}

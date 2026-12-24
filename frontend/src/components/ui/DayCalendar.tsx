@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { readDay, today } from '../../utils/applicationStatus';
+import { readDay, today } from '../../utils/days';
 import { MONTH_NAMES } from '../../utils/entryChecks';
 import { CalendarCell, CalendarFrame, type CalendarProps } from './CalendarFrame';
 

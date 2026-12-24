@@ -3,15 +3,14 @@ import examples from '../../../tests/application_examples.json';
 import {
   STAGES,
   STATUS_KEYS,
-  checkDay,
   isOpen,
   keyOf,
   nextSteps,
-  readDay,
   situationOf,
   statusLabel,
   statusOf,
 } from './applicationStatus';
+import { checkDay, checkStepDay, readDay } from './days';
 
 const HINTS = {
   form: 'Enter a day, such as 2026-09-30.',
@@ -76,5 +75,17 @@ describe('a day', () => {
     expect(readDay('2026-02-29')).toBeNull();
     expect(readDay('2024/2/29')).toBe('2024-02-29');
     expect(readDay('2026')).toBeNull();
+  });
+
+  it('fits between the days of the steps around it', () => {
+    const range = { after: '2026-12-01', before: '2026-12-10' };
+    expect(checkStepDay('2026-12-10', range)).toEqual({ value: '2026-12-10' });
+    expect(checkStepDay('', range)).toEqual({ value: '' });
+    expect(checkStepDay('2026-11-30', range).error).toBe(
+      'The step before is dated 2026-12-01. Enter that day or a later one.',
+    );
+    expect(checkStepDay('2026-12-11', range).error).toBe(
+      'The next step is dated 2026-12-10. Enter that day or an earlier one.',
+    );
   });
 });

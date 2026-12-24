@@ -1,8 +1,10 @@
 /**
  * Search, filters, sorting and pagination shared by every list of the app.
  * A list declares its criteria in a {@link BrowseConfig}; `useBrowse` holds
- * the state and `BrowseBar` renders whatever the config declares.
+ * the state, and `SortControls` and `BrowseBar` render whatever the config declares.
  */
+import { readDay } from './days';
+
 export type SortDirection = 'asc' | 'desc';
 
 export interface BrowseOption {
@@ -24,6 +26,10 @@ export interface FilterDef<T, C> {
    * sort orders are offered for what it leaves, and follow it when it changes.
    */
   scope?: boolean;
+  /** Behind "More Filters", for what is seldom needed. */
+  isMore?: boolean;
+  /** For a filter that takes a day instead of an option: the day of an item, or "". */
+  day?: (item: T) => string;
 }
 
 /** A sortable value; `null` (missing) always sorts last, whatever the direction. */
@@ -49,8 +55,9 @@ export interface BrowseState {
 }
 
 export interface AvailableFilter {
-  def: { key: string; label: string; allLabel: string };
-  options: BrowseOption[];
+  def: { key: string; label: string; allLabel: string; isMore?: boolean };
+  /** None for a filter that takes a day. */
+  options: BrowseOption[] | null;
 }
 
 /** Distinct options over `items`, in alphabetical order. */
@@ -92,6 +99,33 @@ export function yesNoFilter<T, C>(
   };
 }
 
+/** The filters "from" and "until" a day. One that is not complete yet filters nothing. */
+export function dayFilters<T, C>(
+  labels: { from: string; until: string },
+  day: (item: T) => string,
+): FilterDef<T, C>[] {
+  const side = (
+    key: keyof typeof labels,
+    fits: (own: string, limit: string) => boolean,
+  ): FilterDef<T, C> => ({
+    key,
+    label: labels[key],
+    allLabel: '',
+    isMore: true,
+    day,
+    options: () => [],
+    matches: (item, value) => {
+      const limit = readDay(value);
+      const own = day(item);
+      return limit === null || (own !== '' && fits(own, limit));
+    },
+  });
+  return [
+    side('from', (own, limit) => own >= limit),
+    side('until', (own, limit) => own <= limit),
+  ];
+}
+
 export function defaultState<T, C>(config: BrowseConfig<T, C>): BrowseState {
   const [firstSort] = config.sorts;
   return { filters: {}, sortBy: firstSort.key, sortDir: firstSort.defaultDir };
@@ -127,8 +161,12 @@ export function availableFilters<T, C>(
   ctx: C,
 ): AvailableFilter[] {
   const scoped = scopedItems(config, items, state, ctx);
-  return config.filters.flatMap((def) => {
+  return config.filters.flatMap((def): AvailableFilter[] => {
     const pool = def.scope ? items : scoped;
+    if (def.day) {
+      const days = new Set(pool.map(def.day).filter(Boolean));
+      return days.size >= 2 || state.filters[def.key] ? [{ def, options: null }] : [];
+    }
     const counted = def.options(pool, ctx).map((option) => ({
       option,
       count: pool.filter((item) => def.matches(item, option.value, ctx)).length,

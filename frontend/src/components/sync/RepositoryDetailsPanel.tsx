@@ -21,6 +21,7 @@ import {
 } from '../../utils/repositoryDetails';
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
+import { SortControls } from '../ui/SortControls';
 import { RepositoryDetailsCard } from './RepositoryDetailsCard';
 import { panelCard, secondaryButton } from './syncStyles';
 
@@ -174,6 +175,12 @@ export function RepositoryDetailsPanel({
         </p>
       ) : (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h4 className="cursor-text select-text text-xs font-semibold text-text-primary">
+              Repositories ({browse.visible.length})
+            </h4>
+            <SortControls {...browse.sortProps} />
+          </div>
           <BrowseBar itemNoun="repositories" {...browse.barProps} />
           {browse.visible.length === 0 ? (
             <p className="cursor-text select-text text-xs text-text-muted">

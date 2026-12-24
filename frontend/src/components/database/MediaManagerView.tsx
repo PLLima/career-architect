@@ -11,6 +11,7 @@ import { saveMediaFiles } from '../../utils/localExport';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
+import { SortControls } from '../ui/SortControls';
 import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
 import { Lightbox } from '../ui/Lightbox';
 import { LocalSaveNotice } from '../ui/LocalSaveNotice';
@@ -259,6 +260,12 @@ export function MediaManagerView({
         <p className="text-xs text-text-muted">Loading visual assets...</p>
       ) : (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
+              Files ({browse.visible.length})
+            </h3>
+            <SortControls {...browse.sortProps} />
+          </div>
           <BrowseBar itemNoun="media files" {...browse.barProps} />
           {browse.pageItems.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs text-text-muted">

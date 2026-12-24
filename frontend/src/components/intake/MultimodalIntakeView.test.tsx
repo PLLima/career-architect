@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ComponentProps, ReactNode } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type {
@@ -13,6 +13,7 @@ import type {
 import type { HealthResponse } from '../../api/types';
 import { MultimodalIntakeView } from './MultimodalIntakeView';
 import { FileDropLayer } from '../ui/FileDropLayer';
+import { followFieldEdits } from '../../utils/fieldHistory';
 
 const BASE_PROFILE: ProfessionalProfile = {
   _id: 'prof-1',
@@ -906,6 +907,7 @@ describe('MultimodalIntakeView', () => {
   });
 
   it('asks STAR follow-up questions and adds them to the notes for a richer redraft', async () => {
+    onTestFinished(followFieldEdits(document));
     const draftCareerIntake = vi
       .fn()
       .mockResolvedValueOnce(

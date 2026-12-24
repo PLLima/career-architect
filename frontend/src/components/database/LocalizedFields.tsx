@@ -198,8 +198,10 @@ export function LocalizedStringInput({
           <LocaleFillPills isFilled={(loc) => hasText(value[loc])} />
         </div>
       </div>
+      {/* A field per language: undoing never brings back the text of another one. */}
       {richText ? (
         <RichTextEditor
+          key={activeLocale}
           id={fieldId}
           ariaLabel={`${label} (${LOCALE_LABELS[activeLocale]})`}
           lang={activeLocale}
@@ -211,6 +213,7 @@ export function LocalizedStringInput({
         />
       ) : multiline ? (
         <textarea
+          key={activeLocale}
           id={fieldId}
           lang={activeLocale}
           rows={3}
@@ -222,6 +225,7 @@ export function LocalizedStringInput({
         />
       ) : (
         <input
+          key={activeLocale}
           id={fieldId}
           lang={activeLocale}
           type="text"

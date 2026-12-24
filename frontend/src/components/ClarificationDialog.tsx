@@ -27,7 +27,7 @@ function buildInitialAnswers(
 const ANSWER_FIELD_CLASS =
   'w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none';
 
-/** One answer box, with undo/redo and Ctrl/Cmd+Enter to apply. */
+/** One answer box, with Ctrl/Cmd+Enter to apply. */
 function ClarificationAnswer({
   question,
   labelId,
@@ -41,7 +41,11 @@ function ClarificationAnswer({
   onChange: (value: string) => void;
   onSubmit: () => void;
 }) {
-  const bindings = useTextHistory({ value, onChange, onSubmit });
+  const bindings = useTextHistory<HTMLInputElement & HTMLTextAreaElement>({
+    value,
+    onChange,
+    onSubmit,
+  });
   const common = {
     id: `clarify-${question.id}`,
     'aria-labelledby': labelId,

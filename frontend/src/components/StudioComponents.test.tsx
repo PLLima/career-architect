@@ -1,5 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ComponentProps, ReactNode } from 'react';
 import type { HealthResponse, StrategyResolution } from '../api/types';
 import {
@@ -17,6 +17,7 @@ import { StudioHeader } from './StudioHeader';
 import { FileDropLayer } from './ui/FileDropLayer';
 import { useAttachmentList } from '../hooks/useAttachmentList';
 import { useExternalLinks } from '../hooks/useExternalLinks';
+import { followFieldEdits } from '../utils/fieldHistory';
 
 function StudioDropLayer({ children }: { children: ReactNode }) {
   return <FileDropLayer activeTarget="studio">{children}</FileDropLayer>;
@@ -460,6 +461,7 @@ describe('Studio UI Components', () => {
   });
 
   it('covers ClarificationDialog multiline textarea, submit, skip, and Escape cancel', () => {
+    onTestFinished(followFieldEdits(document));
     const onConfirm = vi.fn();
     const onSkip = vi.fn();
     const onCancel = vi.fn();

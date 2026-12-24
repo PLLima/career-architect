@@ -49,6 +49,7 @@ import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useExternalLinks } from './hooks/useExternalLinks';
 import { useSystemTheme } from './hooks/useSystemTheme';
+import { followFieldEdits } from './utils/fieldHistory';
 import { fileToDataUrl } from './utils/fileEncoding';
 import {
   composeJobContext,
@@ -190,6 +191,8 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     loadHealth,
     handleProviderChange,
   } = useStudioHealth(api);
+
+  useEffect(() => followFieldEdits(document), []);
 
   // Loaded once the background service answers: it may still be starting
   // when the window opens.

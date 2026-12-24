@@ -94,6 +94,7 @@ About 15 checks that show whether the app works on a computer. Do them in this o
 | ☐ | NAV-7 💻 | Turn on the system's screen reader (Orca, Narrator or VoiceOver) and go through the Document Studio form. | Every field and button says what it is, and messages are read when they appear. |
 | ☐ | NAV-8 💻 | Select any link that leaves the app, such as **Open my LinkedIn profile**. | It opens in your browser, and the app stays where it was. |
 | ☐ | NAV-9 💻 | On the Main Menu, drop a file onto the window. | The app says where files can be attached. It does not open the file. |
+| ☐ | NAV-10 💻 | Type a few words in fields without bold and italics: the **Company** of a job application, a search box, and a website in Profile Core. In each, press `Ctrl`+`Z` (`⌘`+`Z`) several times, then `Ctrl`+`Shift`+`Z` (`⌘`+`Shift`+`Z`). | The words go and come back in the same order, one by one. Each field has its own steps. |
 
 ### 3. Profile Core (COR)
 

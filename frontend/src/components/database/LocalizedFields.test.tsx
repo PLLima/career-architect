@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { LocalizedArray, LocalizedString, ProfileLocale } from '../../api/profileTypes';
+import { followFieldEdits } from '../../utils/fieldHistory';
 import { LocalizedArrayEditor, LocalizedStringInput } from './LocalizedFields';
 import { ReferenceLocaleContext } from './referenceLocaleContext';
 
@@ -56,6 +57,30 @@ describe('LocalizedStringInput translation reference', () => {
       ),
     );
     expect(screen.queryByTestId(/translation-ref/)).not.toBeInTheDocument();
+  });
+
+  it('never undoes into the text of another language', async () => {
+    onTestFinished(followFieldEdits(document));
+    const user = userEvent.setup();
+    function Title({ locale }: { locale: ProfileLocale }) {
+      const [value, setValue] = useState<LocalizedString>({ en: 'Chess' });
+      return (
+        <LocalizedStringInput
+          label="Title"
+          value={value}
+          onChange={setValue}
+          activeLocale={locale}
+        />
+      );
+    }
+    const { rerender } = render(<Title locale="en" />);
+    await user.type(screen.getByLabelText('Title (EN)'), '!');
+    rerender(<Title locale="fr" />);
+    await user.click(screen.getByLabelText('Title (FR)'));
+    await user.keyboard('{Control>}z{/Control}');
+    expect(screen.getByLabelText('Title (FR)')).toHaveValue('');
+    rerender(<Title locale="en" />);
+    expect(screen.getByLabelText('Title (EN)')).toHaveValue('Chess!');
   });
 
   it('follows the profile default language and keeps plain fields plain', () => {

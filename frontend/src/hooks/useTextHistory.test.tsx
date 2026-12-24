@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { followFieldEdits } from '../utils/fieldHistory';
 import { submitShortcutLabel, useTextHistory } from './useTextHistory';
 
 function Box({
@@ -28,68 +30,28 @@ function Box({
   );
 }
 
-const type = (box: HTMLElement, value: string, data: string) =>
-  fireEvent.input(box, { target: { value }, inputType: 'insertText', data });
-const undo = (box: HTMLElement) => fireEvent.keyDown(box, { key: 'z', ctrlKey: true });
-
 describe('useTextHistory', () => {
-  it('undoes typing word by word and redoes with every platform shortcut', () => {
-    render(<Box />);
-    const box = screen.getByLabelText<HTMLTextAreaElement>('Box');
-    type(box, 'H', 'H');
-    type(box, 'Hi', 'i');
-    type(box, 'Hi ', ' ');
-    type(box, 'Hi t', 't');
-    type(box, 'Hi th', 'h');
-
-    expect(undo(box)).toBe(false);
-    expect(box).toHaveValue('Hi');
-    expect(box.selectionStart).toBe(2);
-    undo(box);
-    expect(box).toHaveValue('');
-    // Nothing left to undo: the shortcut is still swallowed.
-    expect(undo(box)).toBe(false);
-    expect(box).toHaveValue('');
-
-    fireEvent.keyDown(box, { key: 'Z', ctrlKey: true, shiftKey: true });
-    expect(box).toHaveValue('Hi');
-    fireEvent.keyDown(box, { key: 'y', ctrlKey: true });
-    expect(box).toHaveValue('Hi th');
-    fireEvent.keyDown(box, { key: 'z', metaKey: true });
-    expect(box).toHaveValue('Hi');
-    fireEvent.keyDown(box, { key: 'z', metaKey: true, shiftKey: true });
-    expect(box).toHaveValue('Hi th');
-
-    // New typing clears what could be redone.
-    undo(box);
-    fireEvent.change(box, { target: { value: 'Hi!' } });
-    fireEvent.keyDown(box, { key: 'y', ctrlKey: true });
-    expect(box).toHaveValue('Hi!');
-
-    // Other shortcuts are left to the browser.
-    expect(fireEvent.keyDown(box, { key: 'a', ctrlKey: true })).toBe(true);
-    expect(fireEvent.keyDown(box, { key: 'z', ctrlKey: true, altKey: true })).toBe(true);
+  let stop = () => {};
+  beforeEach(() => {
+    stop = followFieldEdits(document);
   });
+  afterEach(() => stop());
 
-  it('makes changes made by the app undoable and restores the selection', () => {
+  it('makes each change made by the app a step of its own', async () => {
+    const user = userEvent.setup();
     render(<Box initial="Hello" />);
-    const box = screen.getByLabelText<HTMLTextAreaElement>('Box');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Append' }));
+    const box = screen.getByLabelText('Box');
+    const append = screen.getByRole('button', { name: 'Append' });
+    await user.click(append);
+    await user.click(append);
+    expect(box).toHaveValue('Hello\n[link]\n[link]');
+    await user.click(box);
+    await user.keyboard('{Control>}z{/Control}');
     expect(box).toHaveValue('Hello\n[link]');
-    undo(box);
+    await user.keyboard('{Control>}z{/Control}');
     expect(box).toHaveValue('Hello');
-    fireEvent.keyDown(box, { key: 'y', ctrlKey: true });
-    expect(box).toHaveValue('Hello\n[link]');
-    undo(box);
-
-    // Replace a selection, then undo: the selection comes back.
-    box.setSelectionRange(0, 5);
-    fireEvent.select(box);
-    fireEvent.change(box, { target: { value: 'X' } });
-    undo(box);
-    expect(box).toHaveValue('Hello');
-    expect([box.selectionStart, box.selectionEnd]).toEqual([0, 5]);
+    await user.keyboard('{Control>}yy{/Control}');
+    expect(box).toHaveValue('Hello\n[link]\n[link]');
   });
 
   it('sends on Ctrl/Cmd+Enter only when a submit handler is given', () => {
@@ -119,12 +81,13 @@ describe('useTextHistory', () => {
   it('only moves the caret back when the parent kept the old value', () => {
     render(<Box initial="Keep" reject />);
     const box = screen.getByLabelText<HTMLTextAreaElement>('Box');
+    box.focus();
     box.setSelectionRange(1, 2);
-    fireEvent.select(box);
-    fireEvent.change(box, { target: { value: 'Kp' } });
+    fireEvent(box, new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText' }));
+    fireEvent.input(box, { target: { value: 'Kxp' }, inputType: 'insertText', data: 'x' });
     expect(box).toHaveValue('Keep');
     box.setSelectionRange(4, 4);
-    expect(undo(box)).toBe(false);
+    expect(fireEvent.keyDown(box, { key: 'z', ctrlKey: true })).toBe(false);
     expect(box).toHaveValue('Keep');
     expect([box.selectionStart, box.selectionEnd]).toEqual([1, 2]);
   });

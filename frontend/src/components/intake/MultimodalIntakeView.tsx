@@ -196,7 +196,6 @@ export function MultimodalIntakeView({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [githubOpen, setGithubOpen] = useState(false);
-  const notesRef = useRef<HTMLTextAreaElement | null>(null);
 
   const attaching = attachments.some((item) => item.phase === 'attaching');
   const documentSlots =
@@ -357,7 +356,7 @@ export function MultimodalIntakeView({
     const { text, caret } = appendStarAnswerTemplate(notes, questions);
     setNotes(text);
     requestAnimationFrame(() => {
-      const el = notesRef.current;
+      const el = notesInput.ref.current;
       if (!el) {
         return;
       }
@@ -570,7 +569,6 @@ export function MultimodalIntakeView({
             </div>
 
             <textarea
-              ref={notesRef}
               id="intake-notes-input"
               rows={5}
               {...notesInput}

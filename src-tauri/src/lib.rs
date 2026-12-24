@@ -350,7 +350,7 @@ fn start_backend<R: Runtime>(app: &AppHandle<R>) {
     let resource_dir = app.path().resource_dir().ok();
     let backend = app.state::<BackendProcess>();
     if let Err(err) = backend.start_if_needed(folders.as_ref(), resource_dir.as_deref()) {
-        eprintln!("[ai-resume-studio] Warning: {}", err.detail);
+        eprintln!("[career-architect] Warning: {}", err.detail);
     }
 }
 

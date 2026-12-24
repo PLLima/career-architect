@@ -72,6 +72,12 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
+### ⏳ Manual Follow-Up — The Program Is Called Like the App (Implemented December 24, 2026, for the Release After `v2.3.0`)
+- **Owner's finding:** the build still named the old `ai-resume-studio`. The installed program and its Linux icons had that name too.
+- **What does not change:** the settings, the drafts and the documents. They are in the folder of `com.pllima.career-architect`, which never had the old name. The Linux package was already called `career-architect`, so an update replaces the old program.
+- **To try by hand:** UPD-1 and UPD-3 of [MANUAL_TESTS.md](MANUAL_TESTS.md).
+- **Known limitation:** an icon pinned before the update may have to be pinned again. Tauri's installer for Windows removes the program with the old name by itself, but updating was not tried on Windows or macOS.
+
 ### ⏳ Manual Follow-Up — One Language per List, One Look for All (`ac7c392`, `b168782`, `d364fd1`, Implemented December 24, 2026, Released in `v2.3.0`)
 - **Owner's findings:** with **FR** or **PT-BR** selected, the country and the education type kept their English names. The sub-category of a skill looked different from the other lists.
 - **What was wrong:** only the levels of a language had names in every language. The sub-category was a text field with the suggestions of the operating system, because a group of one's own can be added. That reason stays; the look had none.
@@ -404,7 +410,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Lists in the Language That Is Shown** | Countries, education types, skill categories and levels, frameworks and outcomes kept their English names in the French and Portuguese forms, cards and filters. | `ac7c392` | `entryChoices.test.ts`, `countries.test.ts`, `CountrySelect.test.tsx`, `SectionItemModal.test.tsx`, `sectionBrowse.test.ts` |
 | **One Kind of List** | The sub-category of a skill was the only field with the system's own suggestions, and a model could add a second `languages` beside `Languages`. | `b168782` | `SectionItemModal.test.tsx`, `entryChecks.test.ts`, `test_entry_checks.py`, `test_career_intake.py`, axe test, layout view `skillGroupFrench` |
 | **A Missing Education Type** | A draft without one was refused by a message that did not say which field it was about. | `d364fd1` | `SectionItemModal.test.tsx` |
-| **Documents Shared Through Links** | A tool that replaced two linked files left their copies on Google Drive behind. Both links are back, and the copies are up to date. | this commit | `test_prompts.py` |
+| **Documents Shared Through Links** | A tool that replaced two linked files left their copies on Google Drive behind. Both links are back, and the copies are up to date. | `55984ca` | `test_prompts.py` |
+| **The Old Name of the Program** | The installed program and its icons were still called `ai-resume-studio`, from before the project was renamed. | this commit | `test_tauri_config.py` |
 | **Heading of the Failure Notice** | It skipped a heading level, which a screen reader announces as a missing section. | `4cf8fef` | `accessibility.test.tsx` |
 | **Same Entries When Made Again** | Making a resume again for one corrected sentence also changed its entries, because the model chose them in every run. | `2b4069f` | `test_kept_entries.py`, `keptEntries.test.tsx`, `KeepEntriesChoice.test.tsx`, `useEarlierResume.test.ts` |
 

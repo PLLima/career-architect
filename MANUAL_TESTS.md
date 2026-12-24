@@ -300,6 +300,7 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | :---: | :--- | :--- | :--- |
 | ☐ | UPD-1 💻 | With unpublished work in the app, install a newer version over the old one. | The version in the header is new. The settings and the unpublished work are still there. |
 | ☐ | UPD-2 💻 | Uninstall the app. | It is gone from the system's menu. Your settings and documents stay in their folders, unless the uninstaller offers to delete them and you agree. |
+| ☐ | UPD-3 💻 | With version 2.3.0 or older installed and its icon pinned to the dock or the taskbar, install a newer version. Start the app from the system's menu, look at the list of running programs, and then start it from the pinned icon. | The menu has one **Career Architect**, and it starts with its icon. The program is called `career-architect`, and no `ai-resume-studio` is left. An icon that was pinned before may have to be pinned again. |
 
 ---
 

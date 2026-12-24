@@ -1,11 +1,11 @@
 [package]
-name = "ai-resume-studio"
+name = "career-architect"
 version = "2.3.0"
 description = "Cross-platform desktop studio for Career Architect"
 edition = "2021"
 
 [lib]
-name = "ai_resume_studio_lib"
+name = "career_architect_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

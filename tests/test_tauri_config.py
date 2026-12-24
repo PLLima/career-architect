@@ -55,6 +55,15 @@ class TestTauriWindowConfig(unittest.TestCase):
         }
         self.assertEqual(len(versions), 1, versions)
 
+    def test_the_program_has_the_name_of_the_app(self) -> None:
+        """The installed program and its icons are named after the package."""
+        crate = tomllib.loads((TAURI_DIR / "Cargo.toml").read_text(encoding="utf-8"))
+        config = json.loads((TAURI_DIR / "tauri.conf.json").read_text(encoding="utf-8"))
+        name = config["productName"].lower().replace(" ", "-")
+        self.assertEqual(crate["package"]["name"], name)
+        self.assertEqual(crate["lib"]["name"], f"{name.replace('-', '_')}_lib")
+        self.assertTrue(config["identifier"].endswith(f".{name}"))
+
     def test_the_window_loads_and_sends_nothing_unexpected(self) -> None:
         """Only the app's own scripts run, and pages cannot embed or redirect it."""
         config = json.loads((TAURI_DIR / "tauri.conf.json").read_text(encoding="utf-8"))

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { CompileResponse, SaveDocumentResponse } from './api/types';
-import { makeApplication } from './test/applications';
+import { makeApplication, makeBrief } from './test/applications';
 import { createMockApi } from './test/mockStudioApi';
 import { chooseCountry } from './test/selectMenu';
 
@@ -37,6 +37,7 @@ function renderApp(...saves: Partial<SaveDocumentResponse>[]) {
     }
     onEvent({ event: 'done', data: { success: true } });
   });
+  const write = vi.spyOn(api, 'draftApplicationEnglish');
   const save = vi.spyOn(api, 'saveDocument');
   for (const response of saves) {
     save.mockResolvedValueOnce({
@@ -48,7 +49,7 @@ function renderApp(...saves: Partial<SaveDocumentResponse>[]) {
     });
   }
   render(<App api={api} initialView="studio" />);
-  return { api, save };
+  return { api, save, write };
 }
 
 function describePosition() {
@@ -60,7 +61,14 @@ function describePosition() {
 
 describe('from a document to its application and back', () => {
   it('sends the posting with a saved document, and opens its application', async () => {
-    const { save } = renderApp({ application: { id: 'a-1', is_new: true, is_linked: true } });
+    const { api, save, write } = renderApp({
+      application: { id: 'a-1', is_new: true, is_linked: true },
+    });
+    const english = { brief: makeBrief(), texts: [{ original: 'Moteurs.', text: 'Engines.' }] };
+    write.mockResolvedValue({ ...english, left_out: ['A line was left out.'], model_used: 'm' });
+    const store = vi
+      .spyOn(api, 'putApplicationInEnglish')
+      .mockResolvedValue(makeApplication({ notes: 'Now in English.' }));
     describePosition();
     await press('Generate Resume');
     await press(/^Save & Publish/);
@@ -76,6 +84,10 @@ describe('from a document to its application and back', () => {
       'aria-expanded',
       'true',
     );
+    // A new application gets its English texts right away.
+    expect(write).toHaveBeenCalledExactlyOnceWith('a-1', { provider: 'gemini' });
+    await waitFor(() => expect(store).toHaveBeenCalledExactlyOnceWith('a-1', english));
+    expect(await within(card).findByText('A line was left out.')).toBeInTheDocument();
 
     // What was published is done, so the letter for this application replaces it at once.
     await press('Write a Cover Letter');
@@ -86,7 +98,7 @@ describe('from a document to its application and back', () => {
   });
 
   it('says which document its application did not take, and why', async () => {
-    renderApp(
+    const { write } = renderApp(
       { application: { id: 'a-1', is_new: false, is_linked: false } },
       { application: null, application_problem: 'The database could not store it.' },
     );
@@ -99,6 +111,19 @@ describe('from a document to its application and back', () => {
     expect(notice).toHaveTextContent(
       'Not added to Applications. The database could not store it.',
     );
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('says why the texts of an application are not in English yet', async () => {
+    const { api, write } = renderApp();
+    vi.spyOn(api, 'fetchApplications').mockResolvedValue([makeApplication({ needs_english: true })]);
+    const store = vi.spyOn(api, 'putApplicationInEnglish');
+    write.mockRejectedValue(new Error('The model returned an empty answer. Try again.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Applications' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    await press('Put in English with AI');
+    expect(await screen.findByText(/returned an empty answer/)).toBeInTheDocument();
+    expect(store).not.toHaveBeenCalled();
   });
 
   it('asks before another position replaces the one in the Studio', async () => {

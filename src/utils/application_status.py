@@ -9,22 +9,24 @@ from __future__ import annotations
 
 import datetime
 import re
+from collections.abc import Iterable
 from typing import Final, Literal
 
 from src.utils.local_time import local_now
 
 Stage = Literal["preparation", "documents", "assessment", "interview", "offer"]
 State = Literal[
-    "to_do", "waiting", "rejected", "withdrawn", "no_answer", "accepted", "declined"
+    "to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer", "accepted", "declined"
 ]
 
 # `to_do` is one's own turn, `waiting` the employer's; every other state is an end.
+# `withdrawn` is one's own decision, `canceled` a position that no longer exists.
 STATES: Final[dict[str, tuple[str, ...]]] = {
-    "preparation": ("to_do", "withdrawn"),
-    "documents": ("waiting", "rejected", "withdrawn", "no_answer"),
-    "assessment": ("to_do", "waiting", "rejected", "withdrawn", "no_answer"),
-    "interview": ("to_do", "waiting", "rejected", "withdrawn", "no_answer"),
-    "offer": ("to_do", "accepted", "declined", "rejected"),
+    "preparation": ("to_do", "withdrawn", "canceled"),
+    "documents": ("to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"),
+    "assessment": ("to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"),
+    "interview": ("to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"),
+    "offer": ("to_do", "waiting", "accepted", "declined", "rejected"),
 }
 OPEN_STATES: Final = frozenset({"to_do", "waiting"})
 
@@ -60,3 +62,17 @@ def check_day(raw: str, today: datetime.date | None = None) -> str:
     if day > (today or local_now().date()):
         raise ValueError(FUTURE_HINT)
     return day.isoformat()
+
+
+def check_order(steps: Iterable[tuple[str, str]]) -> None:
+    """
+    From applying on, no step (its stage and day) is dated before an earlier one. The day of
+    the preparation is only when the app heard of the position, which can be later.
+    """
+    latest = ""
+    for stage, day in steps:
+        if stage == "preparation" or not day:
+            continue
+        if day < latest:
+            raise ValueError(f"The step before is dated {latest}. Enter that day or a later one.")
+        latest = day

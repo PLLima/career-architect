@@ -1,4 +1,5 @@
 import {
+  Ban,
   CircleCheck,
   CircleHelp,
   CircleX,
@@ -19,6 +20,7 @@ const STATE_ICONS: Record<State, LucideIcon> = {
   rejected: CircleX,
   declined: Undo2,
   withdrawn: Undo2,
+  canceled: Ban,
   no_answer: MailQuestion,
 };
 

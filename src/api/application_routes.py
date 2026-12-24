@@ -9,18 +9,30 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 
 from src.api.application_schemas import (
     ApplicationDetailsInput,
     ApplicationSchema,
     ApplicationsResponse,
     DeleteApplicationResponse,
+    EnglishDraft,
+    EnglishInput,
     PostingInput,
     StatusInput,
 )
+from src.api.http_errors import call_with_upstream_error_mapping
 from src.api.profile_routes import profile_mutation_errors
+from src.api.schemas import GeminiTierType, LLMProviderType
 from src.api.service import DocumentStudioService
 from src.db.applications import ApplicationRepository
+
+
+class EnglishRequest(BaseModel):
+    """Which model writes (the default one when left out)."""
+
+    provider: LLMProviderType | None = None
+    gemini_tier: GeminiTierType | None = None
 
 
 @contextmanager
@@ -50,7 +62,7 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
         details: ApplicationDetailsInput,
         professional_id: str | None = None,
     ) -> ApplicationSchema:
-        """Replace the documents, dates, answers and notes of an application."""
+        """Replace the documents, history, answers and notes of an application."""
         with _application_errors():
             return _repo(professional_id).update_details(application_id, details)
 
@@ -75,6 +87,31 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
         """Take back the last step."""
         with _application_errors():
             return _repo(professional_id).undo_status(application_id)
+
+    @api.post("/api/applications/{application_id}/suggestions", response_model=EnglishDraft)
+    def draft_english(
+        application_id: str, req: EnglishRequest, professional_id: str | None = None
+    ) -> EnglishDraft:
+        """Write the job posting in its standard form and the other texts in English."""
+        with _application_errors():
+            repo = _repo(professional_id)
+            try:
+                return call_with_upstream_error_mapping(
+                    "POST /api/applications/suggestions",
+                    lambda: repo.draft_english(
+                        application_id, provider=req.provider, gemini_tier=req.gemini_tier
+                    ),
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @api.put("/api/applications/{application_id}/english", response_model=ApplicationSchema)
+    def put_in_english(
+        application_id: str, english: EnglishInput, professional_id: str | None = None
+    ) -> ApplicationSchema:
+        """Store the English texts next to the original ones."""
+        with _application_errors():
+            return _repo(professional_id).put_in_english(application_id, english)
 
     @api.delete("/api/applications/{application_id}", response_model=DeleteApplicationResponse)
     def delete_application(

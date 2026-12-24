@@ -52,7 +52,7 @@ def record_application(  # pylint: disable=too-many-arguments
             description=context.description,
             source="event" if is_event else None,
             event_name=context.event_name,
-            status="unknown" if is_event else "open",
+            status="none" if is_event else "open",
         )
         return (
             ApplicationRepository(db_client, str(professional_id)).record_document(

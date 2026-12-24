@@ -60,6 +60,7 @@ SAVES = {
     ("PUT", "/api/applications/{application_id}/posting"),
     ("POST", "/api/applications/{application_id}/status"),
     ("DELETE", "/api/applications/{application_id}/status"),
+    ("PUT", "/api/applications/{application_id}/english"),
     ("DELETE", "/api/applications/{application_id}"),
 }
 CAN_END_ANYWHERE = {
@@ -79,6 +80,7 @@ CAN_END_ANYWHERE = {
     ("POST", "/api/github/repos/{owner}/{repo}/suggestions"),
     ("POST", "/api/linkedin/texts"),
     ("POST", "/api/linkedin/posts"),
+    ("POST", "/api/applications/{application_id}/suggestions"),
 }
 
 

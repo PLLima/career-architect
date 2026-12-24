@@ -4,10 +4,11 @@ import { formForApplication } from './applicationForm';
 
 describe('another document for an application', () => {
   it('starts with the posting and the answers given before', () => {
+    const [answer] = makeApplication().answered_questions;
     const application = makeApplication({
       answered_questions: [
-        { question: 'Start date', answer: 'March\n2027', origin: 'before_writing' },
-        { question: 'Salary', answer: 'Open', origin: 'application_form' },
+        { ...answer, question: 'Start date', answer: 'March\n2027', origin: 'before_writing' },
+        { ...answer, question: 'Salary', answer: 'Open' },
       ],
     });
     expect(formForApplication(application, 'cover_letter')).toEqual({

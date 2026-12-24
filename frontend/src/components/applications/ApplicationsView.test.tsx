@@ -2,13 +2,21 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Application } from '../../api/applicationTypes';
-import { makeApplication, makeDocument } from '../../test/applications';
+import { makeApplication, makeBrief, makeDocument } from '../../test/applications';
 import { accessibilityProblems } from '../../test/axe';
 import { createMockApi } from '../../test/mockStudioApi';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
 import { loadStoredObject } from '../../utils/storedRecord';
 import { ApplicationsView } from './ApplicationsView';
 import { APPLICATION_DRAFT_KEY } from './applicationMeta';
+
+const NO_BRIEF = makeBrief({
+  summary: [],
+  responsibilities: [],
+  requirements: [],
+  tools: [],
+});
+const ENGLISH = { englishRuns: {}, englishResult: null, onPutInEnglish: vi.fn() };
 
 const SECOND = makeApplication({
   id: 'a-2',
@@ -22,6 +30,7 @@ const SECOND = makeApplication({
     event_name: 'Forum',
     external_id: '',
     status: 'unknown',
+    brief: NO_BRIEF,
   },
   status: { stage: 'preparation', state: 'to_do', date: '', note: '' },
   history: [{ stage: 'preparation', state: 'to_do', date: '', note: '' }],
@@ -45,7 +54,7 @@ async function renderView(applications: Application[] = [makeApplication(), SECO
   const handlers = { onWriteDocument: vi.fn(), onOpenStudio: vi.fn(), onCountChange: vi.fn() };
   const user = userEvent.setup();
   const view = render(
-    <ApplicationsView api={api} isStudioBusy={false} {...handlers} {...props} />,
+    <ApplicationsView api={api} isStudioBusy={false} {...handlers} {...ENGLISH} {...props} />,
   );
   await waitFor(() => expect(screen.queryByText(/^Loading/)).not.toBeInTheDocument());
   return { api, user, ...handlers, ...view };
@@ -67,13 +76,19 @@ describe('ApplicationsView', () => {
   it('shows where every application stands and what belongs to it', async () => {
     const { api, onCountChange } = await renderView();
     expect(onCountChange).toHaveBeenCalledWith(2);
-    expect(
-      screen.getByText(
-        '2 applications • 1 waiting for you • 1 waiting for an answer • 0 closed',
-      ),
-    ).toBeInTheDocument();
+    const situations = within(
+      screen.getByRole('group', { name: 'Show applications by situation' }),
+    ).getAllByRole('button');
+    expect(situations.map((tile) => tile.textContent)).toEqual([
+      '2All applications',
+      '1Your turn',
+      '1Waiting for an answer',
+      '0Closed',
+    ]);
     expect(card().getByText('Sent, awaiting an answer')).toBeInTheDocument();
-    expect(card().getByText('Acme • France • Applied 2026-12-01')).toBeInTheDocument();
+    for (const fact of ['Acme', 'France', 'Applied 2026-12-01']) {
+      expect(card().getByText(fact)).toBeInTheDocument();
+    }
     expect(card().getByText('Sent')).toBeInTheDocument();
     expect(card().getByRole('link', { name: 'Open Resume: Simulation Engineer' })).toHaveAttribute(
       'href',
@@ -92,25 +107,66 @@ describe('ApplicationsView', () => {
       'Why Acme?',
       'Its engines.',
       'Met Grace at the forum.',
-      'Build engines.',
+      'What you would do',
+      'A master’s degree',
+      'MATLAB',
     ]) {
       expect(card().getByText(text)).toBeInTheDocument();
     }
+    const stages = within(card().getByRole('list', { name: 'Stages' })).getAllByRole('listitem');
+    expect(stages.map((stage) => stage.textContent)).toEqual([
+      'Preparation (passed)',
+      'Documents',
+      'Test',
+      'Interview',
+      'Offer',
+    ]);
+    expect(stages[1]).toHaveAttribute('aria-current', 'step');
+    expect(card().queryByText('Build engines.')).not.toBeInTheDocument();
+    press(card(), 'Original text: Job posting');
+    expect(card().getByRole('region', { name: 'Original text: Job posting' })).toHaveTextContent(
+      'Build engines.',
+    );
+    expect(await accessibilityProblems()).toEqual([]);
     press(card('Data Engineer'), 'Details');
     expect(card('Data Engineer').getByText(/^Its text was not kept/)).toBeInTheDocument();
     expect(card().queryByText('REQ-1234')).not.toBeInTheDocument();
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('shows what was known about an event instead of a job posting', async () => {
+    const { posting } = SECOND;
+    const handout = (description: string) =>
+      makeApplication({ posting: { ...posting, status: 'none', description }, needs_english: true });
+    const { unmount } = await renderView([handout('Hall 7, booth 12')], { initialId: 'a-1' });
+    const details = card('Data Engineer');
+    expect(details.getByText('Hall 7, booth 12')).toBeInTheDocument();
+    expect(details.getByText('There was no posting')).toBeInTheDocument();
+    expect(details.getByText('Some of its texts are not in English yet.')).toBeInTheDocument();
+    expect(details.queryByText(/^Its text was not kept/)).not.toBeInTheDocument();
+    unmount();
+    await renderView([handout('')], { initialId: 'a-1' });
+    expect(card('Data Engineer').queryByRole('heading', { name: 'Context' })).toBeNull();
+  });
+
   it('finds, filters and sorts them', async () => {
     const { user } = await renderView();
     const titles = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(titles()).toEqual(['Simulation Engineer', 'Data Engineer']);
-    chooseOption(screen.getByRole('combobox', { name: 'Situation' }), 'Your turn');
-    expect(titles()).toEqual(['Data Engineer']);
-    chooseOption(screen.getByRole('combobox', { name: 'Situation' }), 'All situations');
+    // What waits for the person comes first.
+    expect(titles()).toEqual(['Data Engineer', 'Simulation Engineer']);
+    const tile = screen.getByRole('button', { name: /Waiting for an answer$/ });
+    await user.click(tile);
+    expect(tile).toHaveAttribute('aria-pressed', 'true');
+    expect(titles()).toEqual(['Simulation Engineer']);
+    await user.click(tile);
+    expect(titles()).toHaveLength(2);
+    expect(screen.queryByRole('combobox', { name: 'Situation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Stage reached' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More filters' }));
     for (const [filter, option, title] of [
+      ['Status', 'Not applied yet', 'Data Engineer'],
       ['Stage reached', 'Documents', 'Simulation Engineer'],
+      ['Job posting', 'Unknown', 'Data Engineer'],
       ['Company', 'Beta', 'Data Engineer'],
       ['Country', 'France', 'Simulation Engineer'],
       ['Found through', 'An event', 'Data Engineer'],
@@ -120,12 +176,21 @@ describe('ApplicationsView', () => {
       expect(titles(), filter).toEqual([title]);
       chooseOption(screen.getByRole('combobox', { name: filter }), /^All /);
     }
-    for (const sort of ['Day you applied', 'Job title', 'Company', 'Stage reached', 'Last change']) {
+    for (const sort of [
+      'Day you applied',
+      'Job title',
+      'Company',
+      'Stage reached',
+      'Last change',
+      'Day of the last step',
+    ]) {
       chooseOption(screen.getByRole('combobox', { name: /^Sort/ }), sort);
       expect(titles()[0], sort).toBe(
         sort === 'Job title' ? 'Data Engineer' : 'Simulation Engineer',
       );
     }
+    chooseOption(screen.getByRole('combobox', { name: /^Sort/ }), 'Country');
+    expect(titles()).toEqual(['Data Engineer', 'Simulation Engineer']);
     await user.type(screen.getByRole('searchbox'), 'forum beta');
     expect(titles()).toEqual(['Data Engineer']);
     await user.type(screen.getByRole('searchbox'), ' nothing');
@@ -180,7 +245,7 @@ describe('ApplicationsView', () => {
       date: '2026-12-20',
       note: 'By phone',
     });
-    expect(card().getByText('Interview to do')).toBeInTheDocument();
+    expect(card().getByText('Interview to attend')).toBeInTheDocument();
     expect(button).toHaveFocus();
   });
 
@@ -281,11 +346,21 @@ describe('ApplicationsView', () => {
     fireEvent.change(field('Job title'), { target: { value: 'Engineer' } });
     fireEvent.change(field('Company'), { target: { value: 'Acme SA' } });
     fireEvent.change(field("Employer's reference (optional)"), { target: { value: '' } });
-    fireEvent.change(field('Description (optional)'), { target: { value: 'More.' } });
+    fireEvent.change(field('Original text (optional)'), { target: { value: 'More.' } });
     chooseOption(dialog().getByRole('button', { name: 'Country: France' }), 'Germany');
     chooseOption(dialog().getByRole('combobox', { name: 'Found through' }), 'An event');
-    chooseOption(dialog().getByRole('combobox', { name: 'The posting is' }), /^Closed/);
+    chooseOption(dialog().getByRole('combobox', { name: 'Job posting' }), /^Closed/);
     await user.type(field('Event (optional)'), 'Forum');
+    press(dialog(), 'Standard Form');
+    expect(field('Tools and technologies')).toHaveValue('Python\nMATLAB');
+    fireEvent.change(field('Nice to have'), { target: { value: `Rust\n${'x'.repeat(501)}` } });
+    press(dialog(), 'Save Job Posting');
+    expect(field('Nice to have')).toHaveAccessibleDescription(
+      'Line 2: Use at most 500 characters.',
+    );
+    fireEvent.change(field('Nice to have'), { target: { value: 'x\n'.repeat(41) } });
+    expect(field('Nice to have')).toHaveAccessibleDescription('Use at most 40 lines.');
+    fireEvent.change(field('Nice to have'), { target: { value: ' Rust \n\nGo' } });
     press(dialog(), 'Save Job Posting');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(update).toHaveBeenCalledExactlyOnceWith('a-1', {
@@ -297,6 +372,7 @@ describe('ApplicationsView', () => {
       event_name: 'Forum',
       external_id: '',
       status: 'closed',
+      brief: makeBrief({ preferred: ['Rust', 'Go'] }),
     });
   });
 
@@ -343,13 +419,156 @@ describe('ApplicationsView', () => {
       cover_letter_id: 'c-1',
       sent_documents: ['resume', 'cover_letter'],
       channel: 'in_person',
-      applied_at: '2026-12-02',
+      history: [
+        { stage: 'preparation', state: 'to_do', date: '2026-11-30', note: '' },
+        { stage: 'documents', state: 'waiting', date: '2026-12-02', note: '' },
+      ],
       company_research: 'Engines.',
       answered_questions: [
-        { question: 'When can you start?', answer: 'In March.', origin: 'message' },
+        {
+          question: 'When can you start?',
+          answer: 'In March.',
+          origin: 'message',
+          original_question: '',
+          original_answer: '',
+        },
       ],
       notes: 'Call Grace.',
     });
+  });
+
+  it('tells the documents of a list apart by their language', async () => {
+    const { api } = await renderView(undefined, { initialId: 'a-1' });
+    vi.spyOn(api, 'fetchArchivedDocuments').mockResolvedValue({
+      resumes: ['en', 'fr', 'pt-br'].map((language) =>
+        makeDocument({
+          id: `m-${language}`,
+          target_role: 'Master CV',
+          target_company: 'none',
+          target_language: language,
+        }),
+      ),
+      cover_letters: [],
+    });
+    press(card(), 'Edit Application');
+    const resumes = dialog().getByRole('button', { name: /^Resume: / });
+    expect(resumes).toHaveTextContent('Simulation Engineer (English, Acme, 2026-12-01)');
+    await waitFor(() => {
+      chooseOption(resumes, /^Master CV.*French/);
+      expect(selectedValue(resumes)).toBe('m-fr');
+    });
+    expect(resumes).toHaveTextContent('Master CV (French, 2026-12-01)');
+  });
+
+  it('corrects the history behind its own title', async () => {
+    const { api, user } = await renderView(undefined, { initialId: 'a-1' });
+    const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(makeApplication());
+    press(card(), 'Edit Application');
+    const step = (number: number) => within(dialog().getByRole('group', { name: `Step ${number}` }));
+    expect(dialog().queryByRole('group', { name: 'Step 1' })).not.toBeInTheDocument();
+    press(dialog(), 'Status History');
+    expect(step(2).getByText('(where it stands)')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+
+    // A new step has no status until one is chosen.
+    press(dialog(), 'Add Step');
+    press(dialog(), 'Save Application');
+    expect(step(3).getByRole('alert')).toHaveTextContent('Choose a status.');
+    expect(update).not.toHaveBeenCalled();
+    chooseOption(step(3).getByRole('combobox', { name: 'Status' }), 'Rejected after the test');
+    const day = step(3).getByRole('textbox', { name: 'Day (optional)' });
+    fireEvent.change(day, { target: { value: '2026-11-29' } });
+    press(dialog(), 'Save Application');
+    expect(day).toHaveAccessibleDescription(
+      'The step before is dated 2026-12-01. Enter that day or a later one.',
+    );
+    // It stays open while something in it is wrong.
+    press(dialog(), 'Status History');
+    expect(day).toBeInTheDocument();
+    fireEvent.change(day, { target: { value: '2026-12-10' } });
+
+    press(dialog(), 'Add Step');
+    chooseOption(step(4).getByRole('combobox', { name: 'Status' }), 'Awaiting the test result');
+    await user.type(step(4).getByRole('textbox', { name: 'Note (optional)' }), 'Online');
+    press(dialog(), 'Move step 4 up');
+    expect(step(3).getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Online');
+    press(dialog(), 'Move step 1 down');
+    press(dialog(), 'Remove step 2');
+    expect(dialog().getByRole('button', { name: 'Add Step' })).toHaveFocus();
+    expect(dialog().getByRole('button', { name: 'Move step 1 up' })).toBeDisabled();
+    press(dialog(), 'Save Application');
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    expect(update.mock.calls[0][1].history).toEqual([
+      { stage: 'documents', state: 'waiting', date: '2026-12-01', note: '' },
+      { stage: 'assessment', state: 'waiting', date: '', note: 'Online' },
+      { stage: 'assessment', state: 'rejected', date: '2026-12-10', note: '' },
+    ]);
+  });
+
+  it('says that nothing was sent once the history ends before applying', async () => {
+    const { api } = await renderView(undefined, { initialId: 'a-1' });
+    const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(makeApplication());
+    press(card(), 'Edit Application');
+    press(dialog(), 'Status History');
+    press(dialog(), 'Remove step 2');
+    expect(dialog().queryByText('What did you send?')).not.toBeInTheDocument();
+    press(dialog(), 'Save Application');
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        'a-1',
+        expect.objectContaining({ sent_documents: [], channel: null }),
+      ),
+    );
+  });
+
+  it('puts the texts in English on request, and says what was left out', async () => {
+    const french = makeApplication({
+      needs_english: true,
+      posting: { ...makeApplication().posting, brief: NO_BRIEF },
+    });
+    const onPutInEnglish = vi.fn();
+    const props = { initialId: 'a-1', onPutInEnglish };
+    const { rerender, api } = await renderView([french], props);
+    expect(card().getByText(/^The job posting is not in its standard/)).toBeInTheDocument();
+    press(card(), 'Put in English with AI');
+    expect(onPutInEnglish).toHaveBeenCalledExactlyOnceWith('a-1');
+
+    const show = (more: object) =>
+      rerender(
+        <ApplicationsView
+          api={api}
+          isStudioBusy={false}
+          onWriteDocument={vi.fn()}
+          onOpenStudio={vi.fn()}
+          onCountChange={vi.fn()}
+          {...ENGLISH}
+          {...props}
+          {...more}
+        />,
+      );
+    const run = { isRunning: false, leftOut: [], error: '' };
+    show({ englishRuns: { 'a-1': { ...run, isRunning: true } } });
+    expect(card().getByText('Putting the texts in English...')).toBeInTheDocument();
+    expect(card().getByRole('button', { name: 'Edit Application' })).toBeDisabled();
+    expect(card().getByRole('button', { name: 'Edit Job Posting' })).toBeDisabled();
+    show({ englishRuns: { 'a-1': { ...run, error: 'Busy: Try again.' } } });
+    expect(card().getByRole('alert')).toHaveTextContent('Busy: Try again.');
+
+    const done = makeApplication({
+      notes: 'Ask about the team.',
+      notes_original: 'Demander pour l’équipe.',
+      posting: { ...makeApplication().posting, description: 'Concevoir des moteurs.' },
+    });
+    show({
+      englishRuns: { 'a-1': { ...run, leftOut: ['A line with another number.'] } },
+      englishResult: done,
+    });
+    expect(card().getByText('A line with another number.')).toBeInTheDocument();
+    expect(card().queryByRole('button', { name: 'Put in English with AI' })).toBeNull();
+    expect(card().getByText('Ask about the team.')).toBeInTheDocument();
+    press(card(), 'Original text: Notes');
+    expect(card().getByText('Demander pour l’équipe.')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
   });
 
   it('does not count a document as sent once it is taken away', async () => {
@@ -459,6 +678,7 @@ describe('ApplicationsView', () => {
         onWriteDocument={vi.fn()}
         onOpenStudio={vi.fn()}
         onCountChange={vi.fn()}
+        {...ENGLISH}
       />,
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('The service does not answer.');

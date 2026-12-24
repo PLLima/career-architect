@@ -274,12 +274,25 @@ export function makeScenes(page, address) {
     applicationDetails: async () => {
       await goTo(5);
       await button('Details', true).first().click();
-      await page.getByRole('region', { name: /^Job posting/ }).waitFor();
+      await page.getByRole('list', { name: 'Stages' }).waitFor();
+    },
+    applicationOriginal: async () => {
+      await scenes.applicationDetails();
+      await button('Original text: Job posting').click();
+      await page.getByRole('region', { name: 'Original text: Job posting' }).waitFor();
+    },
+    applicationFilters: async () => {
+      await goTo(5);
+      await button(/Waiting for an answer$/).click();
+      await button('More filters').click();
+      await page.getByLabel('Applied from', { exact: true }).fill('soon');
+      await page.getByLabel('Applied until', { exact: true }).focus();
+      await page.getByRole('alert').waitFor();
     },
     // Applying asks the most, and one of the answers cannot be.
     applicationStatus: async () => {
       await goTo(5);
-      await button('Update Status').nth(1).click();
+      await button('Update Status').first().click();
       await page.getByRole('radio', { name: /^I applied/ }).check();
       await page.getByLabel('Day (optional)').fill('soon');
       await button('Save Status').click();
@@ -298,9 +311,18 @@ export function makeScenes(page, address) {
       await button('Save Application').click();
       await page.getByRole('alert').nth(1).waitFor();
     },
+    applicationHistory: async () => {
+      await scenes.applicationDetails();
+      await button('Edit Application').click();
+      await button('Status History').click();
+      await button('Add Step').click();
+      await button('Save Application').click();
+      await page.getByRole('alert').first().waitFor();
+    },
     postingForm: async () => {
       await scenes.applicationDetails();
       await button('Edit Job Posting').click();
+      await button('Standard Form').click();
       await page.getByRole('textbox', { name: 'Job title' }).fill('');
       await button('Save Job Posting').click();
       await page.getByRole('alert').waitFor();

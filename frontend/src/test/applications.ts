@@ -1,4 +1,4 @@
-import type { Application } from '../api/applicationTypes';
+import type { Application, PostingBrief } from '../api/applicationTypes';
 import type { ArchivedDocument } from '../api/profileTypes';
 
 export const makeDocument = (patch: Partial<ArchivedDocument> = {}): ArchivedDocument => ({
@@ -16,6 +16,20 @@ export const makeDocument = (patch: Partial<ArchivedDocument> = {}): ArchivedDoc
   ...patch,
 });
 
+/** A job posting in its standard form. */
+export const makeBrief = (patch: Partial<PostingBrief> = {}): PostingBrief => ({
+  summary: ['A job on engines.'],
+  responsibilities: ['Build engines'],
+  requirements: ['A master’s degree'],
+  preferred: [],
+  tools: ['Python', 'MATLAB'],
+  conditions: [],
+  process: [],
+  team: [],
+  other: [],
+  ...patch,
+});
+
 /** An application whose resume was sent on December 1. */
 export function makeApplication(patch: Partial<Application> = {}): Application {
   const step = { stage: 'documents', state: 'waiting', date: '2026-12-01', note: '' } as const;
@@ -30,6 +44,7 @@ export function makeApplication(patch: Partial<Application> = {}): Application {
       event_name: '',
       external_id: 'REQ-1234',
       status: 'open',
+      brief: makeBrief(),
       fetched_at: '2026-11-30T09:00:00+00:00',
     },
     status: step,
@@ -43,9 +58,18 @@ export function makeApplication(patch: Partial<Application> = {}): Application {
     cover_letter: null,
     company_research: 'Acme builds engines.',
     answered_questions: [
-      { question: 'Why Acme?', answer: 'Its engines.', origin: 'application_form' },
+      {
+        question: 'Why Acme?',
+        answer: 'Its engines.',
+        origin: 'application_form',
+        original_question: '',
+        original_answer: '',
+      },
     ],
     notes: 'Met Grace at the forum.',
+    company_research_original: '',
+    notes_original: '',
+    needs_english: false,
     updated_at: '2026-12-01T10:00:00+00:00',
     ...patch,
   };

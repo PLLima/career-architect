@@ -12,23 +12,34 @@ from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 from src.api.entered_values import checked, entered_value
 from src.api.profile_schemas import ArchivedDocumentSchema
-from src.utils.application_status import Stage, State, check_day, check_status
+from src.utils.application_status import (
+    Stage,
+    State,
+    check_day,
+    check_order,
+    check_status,
+)
 from src.utils.countries import COUNTRY_HINT, country_name, find_country
 from src.utils.entry_checks import check_line, check_text
 
 PostingSource = Literal[
-    "company_site", "job_board", "event", "recruiter", "referral", "school", "other"
-]
-PostingStatus = Literal["open", "closed", "unknown"]
-Channel = Literal["online_form", "email", "in_person"]
+    "company_site", "job_board", "social_network", "search", "event", "recruiter", "referral",
+    "school", "other",
+]  # fmt: skip
+# `none`: a handout or a letter on one's own initiative answers no posting.
+PostingStatus = Literal["open", "closed", "none", "unknown"]
+Channel = Literal["online_form", "email", "in_person", "through_someone", "mail", "other"]
 SentDocument = Literal["resume", "cover_letter"]
-AnswerOrigin = Literal["before_writing", "application_form", "message"]
+AnswerOrigin = Literal["before_writing", "application_form", "message", "interview"]
 
 MAX_NAME_CHARS = 200
 MAX_REFERENCE_CHARS = 100
 MAX_DESCRIPTION_CHARS = 200_000
 MAX_QUESTION_CHARS = 1_000
 MAX_ANSWERS = 100
+MAX_STEPS = 100
+MAX_BRIEF_LINES = 40
+MAX_BRIEF_LINE_CHARS = 500
 
 
 def _text(check: Callable[[object, int], str], max_chars: int, what: str = "") -> BeforeValidator:
@@ -50,8 +61,20 @@ def _known_country(raw: str) -> str:
     return country_name(raw)
 
 
+def _lines(raw: object) -> list[str]:
+    """The lines of one part of a job posting, without empty ones."""
+    with entered_value():
+        if not isinstance(raw, list):
+            raise ValueError("Enter this as a list of texts.")  # noqa: TRY004
+        lines = [text for line in raw if (text := check_line(line, MAX_BRIEF_LINE_CHARS))]
+        if len(lines) > MAX_BRIEF_LINES:
+            raise ValueError(f"Use at most {MAX_BRIEF_LINES} lines.")
+        return lines
+
+
 _LongText = Annotated[str, _text(check_text, 5_000)]
 _Day = Annotated[str, checked(check_day)]
+_Lines = Annotated[list[str], BeforeValidator(_lines)]
 
 
 class AnsweredQuestion(BaseModel):
@@ -60,6 +83,27 @@ class AnsweredQuestion(BaseModel):
     question: Annotated[str, _text(check_line, MAX_QUESTION_CHARS, "the question")]
     answer: Annotated[str, _text(check_text, 5_000, "the answer")]
     origin: AnswerOrigin = "application_form"
+    # As they were before the app put them in English: the words that were really sent.
+    original_question: _LongText = ""
+    original_answer: _LongText = ""
+
+
+class PostingBrief(BaseModel):
+    """What a job posting says, in English and always in the same parts."""
+
+    summary: _Lines = Field(default_factory=list)
+    responsibilities: _Lines = Field(default_factory=list)
+    requirements: _Lines = Field(default_factory=list)
+    preferred: _Lines = Field(default_factory=list)
+    tools: _Lines = Field(default_factory=list)
+    conditions: _Lines = Field(default_factory=list)
+    process: _Lines = Field(default_factory=list)
+    team: _Lines = Field(default_factory=list)
+    other: _Lines = Field(default_factory=list)
+
+    def stored(self) -> dict[str, list[str]] | None:
+        """The parts that say something, or `None`."""
+        return {part: lines for part, lines in self.model_dump().items() if lines} or None
 
 
 class PostingInput(BaseModel):
@@ -73,6 +117,7 @@ class PostingInput(BaseModel):
     event_name: Annotated[str, _text(check_line, MAX_NAME_CHARS)] = ""
     external_id: Annotated[str, _text(check_line, MAX_REFERENCE_CHARS)] = ""
     status: PostingStatus = "unknown"
+    brief: PostingBrief = Field(default_factory=PostingBrief)
 
     @model_validator(mode="after")
     def _only_an_event_has_a_name(self) -> Self:
@@ -81,14 +126,33 @@ class PostingInput(BaseModel):
         return self
 
 
+class HistoryStep(BaseModel):
+    """One step of an application."""
+
+    stage: Stage
+    state: State
+    date: _Day = ""
+    note: _LongText = ""
+
+    @model_validator(mode="after")
+    def _is_possible(self) -> Self:
+        with entered_value():
+            check_status(self.stage, self.state)
+        return self
+
+
 class ApplicationDetailsInput(BaseModel):
-    """What can be edited in an application, besides its status and its posting."""
+    """
+    What can be edited in an application, besides its posting. The last step of `history` is
+    where it stands, and its first one with documents says when they were sent.
+    """
 
     resume_id: str | None = Field(default=None, max_length=64)
     cover_letter_id: str | None = Field(default=None, max_length=64)
     sent_documents: list[SentDocument] = Field(default_factory=list, max_length=2)
     channel: Channel | None = None
-    applied_at: _Day = ""
+    # `None` leaves the history as it is.
+    history: list[HistoryStep] | None = Field(default=None, min_length=1, max_length=MAX_STEPS)
     company_research: _LongText = ""
     answered_questions: list[AnsweredQuestion] = Field(
         default_factory=list, max_length=MAX_ANSWERS
@@ -96,31 +160,43 @@ class ApplicationDetailsInput(BaseModel):
     notes: _LongText = ""
 
     @model_validator(mode="after")
-    def _sent_documents_exist(self) -> Self:
+    def _fits_together(self) -> Self:
         written = {"resume": self.resume_id, "cover_letter": self.cover_letter_id}
         with entered_value():
             for name in self.sent_documents:
                 if not written[name]:
                     raise ValueError(f"Choose the {name.replace('_', ' ')} that you sent.")
+            check_order((step.stage, step.date) for step in self.history or ())
         self.sent_documents = [name for name in written if name in self.sent_documents]
         return self
 
 
-class StatusInput(BaseModel):
+class StatusInput(HistoryStep):
     """The next step of an application, and with the first one what was sent and how."""
 
-    stage: Stage
-    state: State
-    date: _Day = ""
-    note: _LongText = ""
     channel: Channel | None = None
     sent_documents: list[SentDocument] | None = Field(default=None, max_length=2)
 
-    @model_validator(mode="after")
-    def _is_possible(self) -> Self:
-        with entered_value():
-            check_status(self.stage, self.state)
-        return self
+
+class EnglishText(BaseModel):
+    """One text of an application, as it was and in English."""
+
+    original: _LongText
+    text: _LongText
+
+
+class EnglishInput(BaseModel):
+    """What an application gets in English. A text that changed meanwhile keeps its change."""
+
+    brief: PostingBrief = Field(default_factory=PostingBrief)
+    texts: list[EnglishText] = Field(default_factory=list, max_length=2 * MAX_ANSWERS + 2)
+
+
+class EnglishDraft(EnglishInput):
+    """What a model wrote, and what of it was not used because it changed a fact."""
+
+    left_out: list[str] = Field(default_factory=list)
+    model_used: str = ""
 
 
 class ApplicationContext(BaseModel):
@@ -150,6 +226,8 @@ class StoredAnswer(BaseModel):
     question: str
     answer: str
     origin: str
+    original_question: str = ""
+    original_answer: str = ""
 
 
 class PostingSchema(BaseModel):
@@ -163,6 +241,7 @@ class PostingSchema(BaseModel):
     event_name: str = ""
     external_id: str = ""
     status: str = "unknown"
+    brief: PostingBrief = Field(default_factory=PostingBrief)
     fetched_at: str = ""
 
 
@@ -184,6 +263,11 @@ class ApplicationSchema(BaseModel):
     company_research: str = ""
     answered_questions: list[StoredAnswer] = Field(default_factory=list)
     notes: str = ""
+    # As they were before the app put them in English.
+    company_research_original: str = ""
+    notes_original: str = ""
+    # Whether something in it is not in English yet, or the posting not in its standard form.
+    needs_english: bool = False
     updated_at: str = ""
 
 

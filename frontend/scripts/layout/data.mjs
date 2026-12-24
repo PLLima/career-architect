@@ -143,7 +143,7 @@ const savedDocument = (collection) => (i) => ({
   has_latex: true,
   applications: [
     { id: 'application-1', stage: 'documents', state: 'waiting' },
-    { id: 'application-2', stage: 'interview', state: 'no_answer' },
+    { id: 'application-2', stage: 'interview', state: 'canceled' },
   ].slice(0, i % 3),
 });
 
@@ -304,10 +304,33 @@ const STATUSES = [
   ['documents', 'rejected'],
   ['offer', 'accepted'],
 ];
+const NO_BRIEF = {
+  summary: [],
+  responsibilities: [],
+  requirements: [],
+  preferred: [],
+  tools: [],
+  conditions: [],
+  process: [],
+  team: [],
+  other: [],
+};
+const BRIEF = {
+  ...NO_BRIEF,
+  summary: ['A six-month internship on the automation of software quality for satellites.'],
+  responsibilities: [
+    'Write test campaigns for embedded software, with the teams of three countries',
+    'Automate the analysis of results: https://example.com/a-long-link/that-has-no/place-to-break',
+  ],
+  requirements: ['A master’s degree in progress', 'English and French'],
+  tools: ['Python', 'Rust', 'ContinuousIntegrationAndDeliveryPlatformWithALongName', 'Git'],
+  conditions: ['Toulouse, France', 'From March 2027, for six months'],
+  process: ['Online form, then a technical interview'],
+};
 const application = (index) => {
   const [stage, state] = STATUSES[index % STATUSES.length];
   const hasApplied = stage !== 'preparation';
-  const date = '2026-12-01';
+  const date = `2026-12-0${1 + (index % 4)}`;
   return {
     id: `application-${index}`,
     posting: {
@@ -321,7 +344,8 @@ const application = (index) => {
       source: index % 2 ? 'company_site' : 'event',
       event_name: index % 2 ? '' : 'Forum CentraleSupélec 2026',
       external_id: '!X_TEST_AB_EXAMPLE27-WITH-A-VERY-LONG-REFERENCE-WITHOUT-A-BREAK',
-      status: 'open',
+      status: ['open', 'closed', 'none'][index % 3],
+      brief: index % 4 === 3 ? NO_BRIEF : BRIEF,
       fetched_at: '2026-11-30T09:00:00+00:00',
     },
     status: { stage, state, date, note: '' },
@@ -342,8 +366,13 @@ const application = (index) => {
         question: 'Quelle est votre date de disponibilité et la durée souhaitée du stage ?',
         answer: 'De mars à août 2027, soit six mois.',
         origin: 'before_writing',
+        original_question: 'Quelle est votre date de disponibilité ?',
+        original_answer: 'De mars à août 2027.',
       },
     ],
+    company_research_original: 'Construit des simulateurs.',
+    notes_original: '',
+    needs_english: index % 4 === 3,
     notes: 'Met at the forum: https://example.com/a-long-link/that-has-no/place-to-break-anywhere-at-all',
     updated_at: '2026-12-01T10:00:00+00:00',
   };

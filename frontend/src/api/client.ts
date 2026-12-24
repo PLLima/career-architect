@@ -1,6 +1,9 @@
 import type {
   Application,
   ApplicationDetails,
+  EnglishDraft,
+  EnglishInput,
+  EnglishRequest,
   PostingInput,
   StatusInput,
 } from './applicationTypes';
@@ -893,6 +896,16 @@ export class StudioApiClient {
       method: 'DELETE',
     });
     return parseJsonResponse<Application>(response);
+  }
+
+  /** Has a model write what is not in English yet. Nothing is stored. */
+  public async draftApplicationEnglish(id: string, model: EnglishRequest): Promise<EnglishDraft> {
+    return this.sendJson('POST', `${applicationPath(id)}/suggestions`, model);
+  }
+
+  /** Stores English texts next to the original ones. */
+  public async putApplicationInEnglish(id: string, english: EnglishInput): Promise<Application> {
+    return this.sendJson('PUT', `${applicationPath(id)}/english`, english);
   }
 
   /** Deletes an application with its posting; the documents stay. */

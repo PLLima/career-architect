@@ -11,24 +11,30 @@ export type StatusKey = `${Stage}/${State}`;
 const STATUS_LABELS: Partial<Record<StatusKey, string>> = {
   'preparation/to_do': 'Not applied yet',
   'preparation/withdrawn': 'Not used',
+  'preparation/canceled': 'Closed before you applied',
+  'documents/to_do': 'More information to send',
   'documents/waiting': 'Sent, awaiting an answer',
-  'documents/rejected': 'Rejected on the documents',
+  'documents/rejected': 'Rejected after document review',
   'documents/withdrawn': 'Withdrawn after applying',
-  'documents/no_answer': 'No answer to the documents',
+  'documents/canceled': 'Position canceled after you applied',
+  'documents/no_answer': 'No answer to the application',
   'assessment/to_do': 'Test to take',
   'assessment/waiting': 'Awaiting the test result',
   'assessment/rejected': 'Rejected after the test',
-  'assessment/withdrawn': 'Withdrawn at the test',
+  'assessment/withdrawn': 'Withdrawn at the test stage',
+  'assessment/canceled': 'Position canceled at the test stage',
   'assessment/no_answer': 'No answer after the test',
-  'interview/to_do': 'Interview to do',
+  'interview/to_do': 'Interview to attend',
   'interview/waiting': 'Awaiting the interview result',
   'interview/rejected': 'Rejected after the interview',
-  'interview/withdrawn': 'Withdrawn at the interview',
+  'interview/withdrawn': 'Withdrawn at the interview stage',
+  'interview/canceled': 'Position canceled at the interview stage',
   'interview/no_answer': 'No answer after the interview',
   'offer/to_do': 'Offer to answer',
+  'offer/waiting': 'Offer under discussion',
   'offer/accepted': 'Offer accepted',
   'offer/declined': 'Offer declined',
-  'offer/rejected': 'Offer taken back',
+  'offer/rejected': 'Offer withdrawn by the employer',
 };
 
 export const STATUS_KEYS = Object.keys(STATUS_LABELS) as StatusKey[];
@@ -81,24 +87,43 @@ const ends = (stage: 'documents' | 'assessment' | 'interview'): NextStep[] => [
   { key: `${stage}/rejected`, label: 'They said no' },
   { key: `${stage}/no_answer`, label: 'They never answered' },
   { key: `${stage}/withdrawn`, label: 'I withdrew my application' },
+  { key: `${stage}/canceled`, label: 'They canceled the position' },
 ];
+
+const DONE = {
+  documents: 'I sent the information',
+  assessment: 'I took the test',
+  interview: 'I had the interview',
+} as const;
 
 /** What usually happens next; every other status can be chosen too. */
 export function nextSteps(status: Status): NextStep[] {
   const { stage, state } = status;
   if (stage === 'preparation') {
     return state === 'to_do'
-      ? [APPLIED, { key: 'preparation/withdrawn', label: 'I decided not to apply' }]
+      ? [
+          APPLIED,
+          { key: 'preparation/withdrawn', label: 'I decided not to apply' },
+          { key: 'preparation/canceled', label: 'The posting closed before I applied' },
+        ]
       : [{ key: 'preparation/to_do', label: 'I want to apply after all' }, APPLIED];
   }
   if (stage === 'offer') {
-    return state === 'to_do'
-      ? [
-          { key: 'offer/accepted', label: 'I accepted the offer' },
-          { key: 'offer/declined', label: 'I declined the offer' },
-          { key: 'offer/rejected', label: 'They took the offer back' },
-        ]
-      : [{ key: 'offer/to_do', label: 'The offer is open again' }];
+    const withdrawn: NextStep = { key: 'offer/rejected', label: 'They withdrew the offer' };
+    if (!isOpen(status)) {
+      return [
+        { key: 'offer/to_do', label: 'The offer is open again' },
+        ...(state === 'accepted' ? [withdrawn] : []),
+      ];
+    }
+    return [
+      { key: 'offer/accepted', label: 'I accepted the offer' },
+      { key: 'offer/declined', label: 'I declined the offer' },
+      state === 'to_do'
+        ? { key: 'offer/waiting', label: 'I asked to discuss the offer' }
+        : { key: 'offer/to_do', label: 'They answered about the offer' },
+      withdrawn,
+    ];
   }
   if (!isOpen(status)) {
     return [
@@ -109,17 +134,39 @@ export function nextSteps(status: Status): NextStep[] {
     ];
   }
   if (state === 'to_do') {
-    const label = stage === 'assessment' ? 'I took the test' : 'I had the interview';
-    return [{ key: `${stage}/waiting`, label }, ...ends(stage)];
+    return [{ key: `${stage}/waiting`, label: DONE[stage] }, ...ends(stage)];
   }
   const another = (step: NextStep, name: string): NextStep => ({
     ...step,
     label: `I was invited to another ${name}`,
   });
   return [
+    ...(stage === 'documents'
+      ? [{ key: 'documents/to_do', label: 'They asked for more information' } as const]
+      : []),
     stage === 'assessment' ? another(TEST, 'test') : TEST,
     stage === 'interview' ? another(INTERVIEW, 'interview') : INTERVIEW,
     OFFER,
     ...ends(stage),
   ];
 }
+
+type DatedStep = Pick<StatusStep, 'stage' | 'date'>;
+
+/**
+ * The day of the last dated step before `index`, or "". The preparation does not count: its
+ * day is only when the app heard of the position, which can be after applying.
+ */
+export const dayBefore = (steps: readonly DatedStep[], index: number): string =>
+  steps
+    .slice(0, index)
+    .filter(({ stage, date }) => stage !== 'preparation' && date)
+    .at(-1)?.date ?? '';
+
+/** The step that sent the documents, or -1. */
+export const applyingStep = (steps: readonly DatedStep[]): number =>
+  steps.findIndex(({ stage }) => stage === 'documents');
+
+/** The day of the first dated step after `index`, or "". */
+export const dayAfter = (steps: readonly DatedStep[], index: number): string =>
+  steps.slice(index + 1).find(({ stage, date }) => stage !== 'preparation' && date)?.date ?? '';

@@ -50,6 +50,7 @@ import { useClearableInputs } from './hooks/useClearableInputs';
 import { useKeptAttachments } from './hooks/useKeptAttachments';
 import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
+import { useEnglishTexts } from './hooks/useEnglishTexts';
 import { useExternalLinks } from './hooks/useExternalLinks';
 import { useSystemTheme } from './hooks/useSystemTheme';
 import { followFieldEdits } from './utils/fieldHistory';
@@ -171,6 +172,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setActiveView('applications');
   };
 
+  const english = useEnglishTexts(api);
   const handleApplicationCount = useCallback((applications: number) => {
     setProfileCounts((counts) => counts && { ...counts, applications });
   }, []);
@@ -1626,6 +1628,19 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     return res;
   };
 
+  /**
+   * Gives new applications their English texts right away. Only with Gemini, which read all of
+   * them to write the documents; a local model would keep the computer busy without asking.
+   */
+  const translateNewApplications = (saved: Iterable<SaveDocumentResponse | null>) => {
+    const ids = new Set(
+      [...saved].flatMap((res) => (res?.application?.is_new ? [res.application.id] : [])),
+    );
+    if (provider === 'gemini') {
+      ids.forEach((id) => void english.write(id, { provider, geminiTier: activeGeminiTier }));
+    }
+  };
+
   const handleSaveActive = async () => {
     if (!currentDoc.compileResult?.artifact_id || !currentDoc.latexCode.trim()) {
       return;
@@ -1636,7 +1651,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       `Publishing ${getSlotDisplayLabel(targetSlot)}...`,
     );
     try {
-      await persistSingleSlot(targetSlot, controller.signal, true);
+      translateNewApplications([await persistSingleSlot(targetSlot, controller.signal, true)]);
       // The saved notice says what was saved and where.
       setStatusMessage(null);
     } catch (err) {
@@ -1670,6 +1685,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     setStatusMessage(`Publishing ${listOf(labelList)}...`);
     try {
       const savedMap = new Map<WorkspaceSlotKey, SaveDocumentResponse>();
+      const savedNow: (SaveDocumentResponse | null)[] = [];
       for (const slotKey of readySlots) {
         const existing = docs[slotKey].saveResult;
         if (
@@ -1683,10 +1699,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         const slotKey = pendingSlots[idx];
         const isLast = idx === pendingSlots.length - 1;
         const res = await persistSingleSlot(slotKey, controller.signal, isLast);
+        savedNow.push(res);
         if (res) {
           savedMap.set(slotKey, res);
         }
       }
+      translateNewApplications(savedNow);
       const summaryItems = readySlots.flatMap((slotKey): BatchSaveSummary['items'] => {
         const res = savedMap.get(slotKey);
         return res
@@ -1979,6 +1997,11 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             onWriteDocument={handleWriteForApplication}
             onOpenStudio={() => openView('studio')}
             onCountChange={handleApplicationCount}
+            englishRuns={english.runs}
+            englishResult={english.stored}
+            onPutInEnglish={(id) =>
+              void english.write(id, { provider, geminiTier: activeGeminiTier })
+            }
           />
         )}
 

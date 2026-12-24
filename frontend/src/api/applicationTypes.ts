@@ -1,4 +1,5 @@
 import type { ArchivedDocument } from './profileTypes';
+import type { GeminiTier, LLMProvider } from './types';
 
 /** How far an application got. */
 export type Stage = 'preparation' | 'documents' | 'assessment' | 'interview' | 'offer';
@@ -8,6 +9,7 @@ export type State =
   | 'waiting'
   | 'rejected'
   | 'withdrawn'
+  | 'canceled'
   | 'no_answer'
   | 'accepted'
   | 'declined';
@@ -15,15 +17,37 @@ export type State =
 export type PostingSource =
   | 'company_site'
   | 'job_board'
+  | 'social_network'
+  | 'search'
   | 'event'
   | 'recruiter'
   | 'referral'
   | 'school'
   | 'other';
-export type PostingStatus = 'open' | 'closed' | 'unknown';
-export type Channel = 'online_form' | 'email' | 'in_person';
+/** `none`: a handout, or a letter on one's own initiative, answers no posting. */
+export type PostingStatus = 'open' | 'closed' | 'none' | 'unknown';
+export type Channel =
+  | 'online_form'
+  | 'email'
+  | 'in_person'
+  | 'through_someone'
+  | 'mail'
+  | 'other';
 export type SentDocument = 'resume' | 'cover_letter';
-export type AnswerOrigin = 'before_writing' | 'application_form' | 'message';
+export type AnswerOrigin = 'before_writing' | 'application_form' | 'message' | 'interview';
+
+/** The parts of a posting in its standard form, in the order they are shown. */
+export type BriefPart =
+  | 'summary'
+  | 'responsibilities'
+  | 'requirements'
+  | 'preferred'
+  | 'tools'
+  | 'conditions'
+  | 'process'
+  | 'team'
+  | 'other';
+export type PostingBrief = Record<BriefPart, string[]>;
 
 export interface PostingInput {
   company: string;
@@ -34,6 +58,8 @@ export interface PostingInput {
   event_name: string;
   external_id: string;
   status: PostingStatus;
+  /** What the posting says, in English and always in the same parts. */
+  brief: PostingBrief;
 }
 
 export interface Posting extends PostingInput {
@@ -57,15 +83,19 @@ export interface AnsweredQuestion {
   question: string;
   answer: string;
   origin: AnswerOrigin;
+  /** As they were before the app put them in English, or "". */
+  original_question: string;
+  original_answer: string;
 }
 
-/** What can be edited in an application, besides its status and its posting. */
+/** What can be edited in an application, besides its posting. */
 export interface ApplicationDetails {
   resume_id: string | null;
   cover_letter_id: string | null;
   sent_documents: SentDocument[];
   channel: Channel | null;
-  applied_at: string;
+  /** The oldest step first; the last one is where it stands. */
+  history: StatusStep[];
   company_research: string;
   answered_questions: AnsweredQuestion[];
   notes: string;
@@ -75,9 +105,32 @@ export interface Application extends ApplicationDetails {
   id: string;
   posting: Posting;
   status: StatusStep;
-  history: StatusStep[];
+  /** The day the documents were sent, or "". */
+  applied_at: string;
   /** `null` with an ID: the document was deleted since. */
   resume: ArchivedDocument | null;
   cover_letter: ArchivedDocument | null;
+  /** As they were before the app put them in English, or "". */
+  company_research_original: string;
+  notes_original: string;
+  /** Whether something is not in English yet, or the posting not in its standard form. */
+  needs_english: boolean;
   updated_at: string;
+}
+
+/** What an application gets in English. */
+export interface EnglishInput {
+  brief: PostingBrief;
+  texts: { original: string; text: string }[];
+}
+
+export interface EnglishDraft extends EnglishInput {
+  /** What was not used because it changed a fact, in words for the user. */
+  left_out: string[];
+  model_used: string;
+}
+
+export interface EnglishRequest {
+  provider?: LLMProvider;
+  gemini_tier?: GeminiTier;
 }

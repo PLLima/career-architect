@@ -1,21 +1,28 @@
+import { ListChecks } from 'lucide-react';
 import type {
   Application,
+  BriefPart,
+  PostingBrief,
   PostingInput,
   PostingSource,
   PostingStatus,
 } from '../../api/applicationTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
-import { checkOptional, checkRequired } from '../../utils/contactChecks';
+import { checkOptional, checkRequired, tooLong } from '../../utils/contactChecks';
 import { countryName, findCountry } from '../../utils/countries';
 import { CheckedArea, CheckedField } from '../ui/CheckedField';
 import { ChosenField } from '../ui/ChosenField';
+import { CollapsibleFields } from '../ui/CollapsibleFields';
 import { CountrySelect } from '../ui/CountrySelect';
 import { FormDialog } from '../ui/FormDialog';
 import { ListField } from '../ui/ListField';
 import {
   APPLICATION_DRAFT_KEY,
+  BRIEF_LABELS,
+  BRIEF_PARTS,
   POSTING_STATUS_LABELS,
   SOURCE_LABELS,
+  hasBrief,
   optionsOf,
 } from './applicationMeta';
 import { RestoredDraftNote } from './RestoredDraftNote';
@@ -23,6 +30,29 @@ import { RestoredDraftNote } from './RestoredDraftNote';
 const MAX_NAME_CHARS = 200;
 const MAX_REFERENCE_CHARS = 100;
 const MAX_DESCRIPTION_CHARS = 200_000;
+const MAX_BRIEF_LINES = 40;
+const MAX_BRIEF_LINE_CHARS = 500;
+
+/** The form shows a part of the posting as a text with one line for each item. */
+type PostingDraft = Omit<PostingInput, 'brief'> & { brief: Record<BriefPart, string> };
+
+const eachPart = <T,>(read: (part: BriefPart) => T) =>
+  Object.fromEntries(BRIEF_PARTS.map((part) => [part, read(part)])) as Record<BriefPart, T>;
+
+const linesOf = (text: string): string[] =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+function findLineError(text: string): string | undefined {
+  const lines = linesOf(text);
+  if (lines.length > MAX_BRIEF_LINES) {
+    return `Use at most ${MAX_BRIEF_LINES} lines.`;
+  }
+  const long = lines.findIndex((line) => line.length > MAX_BRIEF_LINE_CHARS);
+  return long < 0 ? undefined : `Line ${long + 1}: ${tooLong(MAX_BRIEF_LINE_CHARS)}`;
+}
 
 const checkCompany = checkRequired('the company', MAX_NAME_CHARS);
 const checkTitle = checkRequired('the job title', MAX_NAME_CHARS);
@@ -46,7 +76,7 @@ export function PostingDialog({
   onClose,
 }: PostingDialogProps) {
   const { company, title, description, source, status } = application.posting;
-  const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<PostingInput>(
+  const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<PostingDraft>(
     APPLICATION_DRAFT_KEY,
     'posting',
     application.id,
@@ -59,6 +89,7 @@ export function PostingDialog({
       event_name: application.posting.event_name,
       external_id: application.posting.external_id,
       status,
+      brief: eachPart((part) => application.posting.brief[part].join('\n')),
     },
   );
   const country = draft.country.trim();
@@ -71,7 +102,10 @@ export function PostingDialog({
       isSaving={isSaving}
       error={error}
       isChanged={isChanged}
-      onSave={() => onSave(draft)}
+      onSave={() => {
+        const brief: PostingBrief = eachPart((part) => linesOf(draft.brief[part]));
+        onSave({ ...draft, brief });
+      }}
       onClose={() => {
         forget();
         onClose();
@@ -121,7 +155,7 @@ export function PostingDialog({
           options={[{ value: '', label: 'Not specified' }, ...optionsOf(SOURCE_LABELS)]}
         />
         <ListField<PostingStatus>
-          label="The posting is"
+          label="Job posting"
           value={draft.status}
           onChange={(status) => edit({ status })}
           options={optionsOf(POSTING_STATUS_LABELS)}
@@ -136,12 +170,30 @@ export function PostingDialog({
         )}
       </div>
       <CheckedArea
-        label="Description (optional)"
+        label="Original text (optional)"
         value={draft.description}
         max={MAX_DESCRIPTION_CHARS}
-        rows={12}
+        rows={10}
         onChange={(description) => edit({ description })}
       />
+      {(hasBrief(application.posting.brief) || isRestored) && (
+        <CollapsibleFields title="Standard Form" icon={ListChecks} startsOpen={isRestored}>
+          <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">
+            What the posting says, in English. Each line is one item.
+          </p>
+          {BRIEF_PARTS.map((part) => (
+            <CheckedArea
+              key={part}
+              label={BRIEF_LABELS[part]}
+              value={draft.brief[part]}
+              max={MAX_BRIEF_LINES * MAX_BRIEF_LINE_CHARS}
+              findError={findLineError}
+              rows={3}
+              onChange={(text) => edit((now) => ({ brief: { ...now.brief, [part]: text } }))}
+            />
+          ))}
+        </CollapsibleFields>
+      )}
     </FormDialog>
   );
 }

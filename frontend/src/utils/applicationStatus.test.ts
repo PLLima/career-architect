@@ -3,6 +3,9 @@ import examples from '../../../tests/application_examples.json';
 import {
   STAGES,
   STATUS_KEYS,
+  applyingStep,
+  dayAfter,
+  dayBefore,
   isOpen,
   keyOf,
   nextSteps,
@@ -10,6 +13,7 @@ import {
   statusLabel,
   statusOf,
 } from './applicationStatus';
+import type { Stage } from '../api/applicationTypes';
 import { checkDay, checkStepDay, readDay } from './days';
 
 const HINTS = {
@@ -55,12 +59,58 @@ describe('where an application can stand', () => {
   it('words the steps for where the application is', () => {
     const labels = (key: (typeof STATUS_KEYS)[number]) =>
       nextSteps(statusOf(key)).map(({ label }) => label);
-    expect(labels('preparation/to_do')).toEqual(['I applied', 'I decided not to apply']);
+    expect(labels('preparation/to_do')).toEqual([
+      'I applied',
+      'I decided not to apply',
+      'The posting closed before I applied',
+    ]);
     expect(labels('assessment/to_do')[0]).toBe('I took the test');
     expect(labels('interview/to_do')[0]).toBe('I had the interview');
     expect(labels('interview/waiting')).toContain('I was invited to another interview');
     expect(labels('offer/to_do')).toContain('I declined the offer');
     expect(labels('documents/no_answer')).toContain('I was invited to an interview');
+    expect(labels('documents/waiting')).toContain('They asked for more information');
+    expect(labels('documents/to_do')[0]).toBe('I sent the information');
+    expect(labels('offer/to_do')).toContain('I asked to discuss the offer');
+    expect(labels('offer/waiting')).toContain('They answered about the offer');
+    expect(labels('offer/accepted')).toContain('They withdrew the offer');
+    expect(labels('offer/declined')).not.toContain('They withdrew the offer');
+  });
+});
+
+describe('the days of the steps', () => {
+  const read = (steps: (string | number)[][]) =>
+    steps.map(([stage, date]) => ({ stage: stage as Stage, date: String(date) }));
+
+  it.each(examples.orders)('fit together like in the service: $steps', ({ steps, wrong, after }) => {
+    const history = read(steps);
+    const errors = history.map(({ stage, date }, index) =>
+      stage === 'preparation'
+        ? undefined
+        : checkStepDay(date, { after: dayBefore(history, index) }).error,
+    );
+    expect(errors.findIndex(Boolean)).toBe(wrong ?? -1);
+    if (wrong !== undefined) {
+      expect(errors[wrong]).toBe(`The step before is dated ${after}. Enter that day or a later one.`);
+    }
+  });
+
+  it('are not after the step that follows either', () => {
+    const history = read([
+      ['preparation', '2026-12-20'],
+      ['documents', ''],
+      ['assessment', ''],
+      ['interview', '2026-12-10'],
+    ]);
+    expect(applyingStep(history)).toBe(1);
+    expect(dayBefore(history, 3)).toBe('');
+    const range = { before: dayAfter(history, 1) };
+    expect(checkStepDay('2026-12-10', range)).toEqual({ value: '2026-12-10' });
+    expect(checkStepDay('2026-12-11', range).error).toBe(
+      'The next step is dated 2026-12-10. Enter that day or an earlier one.',
+    );
+    expect(checkStepDay('soon', range).error).toBe(HINTS.form);
+    expect(dayAfter(history, 3)).toBe('');
   });
 });
 
@@ -75,17 +125,5 @@ describe('a day', () => {
     expect(readDay('2026-02-29')).toBeNull();
     expect(readDay('2024/2/29')).toBe('2024-02-29');
     expect(readDay('2026')).toBeNull();
-  });
-
-  it('fits between the days of the steps around it', () => {
-    const range = { after: '2026-12-01', before: '2026-12-10' };
-    expect(checkStepDay('2026-12-10', range)).toEqual({ value: '2026-12-10' });
-    expect(checkStepDay('', range)).toEqual({ value: '' });
-    expect(checkStepDay('2026-11-30', range).error).toBe(
-      'The step before is dated 2026-12-01. Enter that day or a later one.',
-    );
-    expect(checkStepDay('2026-12-11', range).error).toBe(
-      'The next step is dated 2026-12-10. Enter that day or an earlier one.',
-    );
   });
 });

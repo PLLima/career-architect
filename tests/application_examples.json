@@ -1,12 +1,39 @@
 {
   "states": {
-    "preparation": ["to_do", "withdrawn"],
-    "documents": ["waiting", "rejected", "withdrawn", "no_answer"],
-    "assessment": ["to_do", "waiting", "rejected", "withdrawn", "no_answer"],
-    "interview": ["to_do", "waiting", "rejected", "withdrawn", "no_answer"],
-    "offer": ["to_do", "accepted", "declined", "rejected"]
+    "preparation": ["to_do", "withdrawn", "canceled"],
+    "documents": ["to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"],
+    "assessment": ["to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"],
+    "interview": ["to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"],
+    "offer": ["to_do", "waiting", "accepted", "declined", "rejected"]
   },
+  "choices": {
+    "source": [
+      "company_site", "job_board", "social_network", "search", "event", "recruiter", "referral",
+      "school", "other"
+    ],
+    "postingStatus": ["open", "closed", "none", "unknown"],
+    "channel": ["online_form", "email", "in_person", "through_someone", "mail", "other"],
+    "origin": ["before_writing", "application_form", "message", "interview"]
+  },
+  "briefParts": [
+    "summary", "responsibilities", "requirements", "preferred", "tools", "conditions", "process",
+    "team", "other"
+  ],
   "openStates": ["to_do", "waiting"],
+  "orders": [
+    { "steps": [["preparation", "2026-12-05"], ["documents", "2026-12-02"]] },
+    { "steps": [["documents", "2026-12-02"], ["interview", "2026-12-02"], ["offer", ""]] },
+    {
+      "steps": [["documents", "2026-12-02"], ["assessment", ""], ["assessment", "2026-12-01"]],
+      "wrong": 2,
+      "after": "2026-12-02"
+    },
+    {
+      "steps": [["documents", "2026-12-02"], ["preparation", "2026-12-01"], ["documents", "2026-11-30"]],
+      "wrong": 2,
+      "after": "2026-12-02"
+    }
+  ],
   "today": "2026-12-24",
   "days": [
     { "typed": "2026-12-24", "stored": "2026-12-24" },

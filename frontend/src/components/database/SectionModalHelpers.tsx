@@ -1,7 +1,6 @@
-import { ChevronDown, ChevronRight, Globe } from 'lucide-react';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { Globe } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import type { LocalizedString, ProfileLocale, SkillItem } from '../../api/profileTypes';
-import { revealFieldErrors } from '../../hooks/useFieldError';
 import { checkRequired } from '../../utils/contactChecks';
 import {
   MAX_POSITION,
@@ -22,6 +21,7 @@ import {
 } from './languageFrameworks';
 import { CheckedField, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { ChosenField } from '../ui/ChosenField';
+import { CollapsibleFields } from '../ui/CollapsibleFields';
 import { MonthField } from '../ui/MonthField';
 import { SelectMenu } from '../ui/SelectMenu';
 import { WholeNumberField } from '../ui/WholeNumberField';
@@ -374,45 +374,15 @@ export function LanguageModalFields({
  * Collapsible panel for everything that only affects the portfolio website:
  * visibility, ordering and website-only copy such as a brief description.
  */
-export function WebsiteMetadataSection({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement | null>(null);
-
-  // Stays open while something in it is wrong, or its error would be out of sight.
-  const toggle = () => setOpen(!open || revealFieldErrors(boxRef.current));
-
+export function WebsiteMetadataSection({ children }: { children: ReactNode }) {
   return (
-    <div
-      ref={boxRef}
-      data-testid="modal-website-metadata"
-      className="rounded-xl border border-border-subtle bg-surface-base/70"
+    <CollapsibleFields
+      title="Portfolio Website (pllima.com)"
+      icon={Globe}
+      testId="modal-website-metadata"
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={toggle}
-        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-text-secondary transition hover:text-text-primary"
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Globe className="h-3.5 w-3.5 text-text-muted" />
-          Portfolio Website (pllima.com)
-        </span>
-        {open ? (
-          <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
-        ) : (
-          <ChevronRight className="h-3.5 w-3.5 text-text-muted" />
-        )}
-      </button>
-      {open && (
-        <div className="space-y-3 border-t border-border-subtle px-3.5 py-3">
-          {children}
-        </div>
-      )}
-    </div>
+      {children}
+    </CollapsibleFields>
   );
 }
 

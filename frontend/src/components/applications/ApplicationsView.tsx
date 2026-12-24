@@ -4,10 +4,10 @@ import type { Application, SentDocument } from '../../api/applicationTypes';
 import type { StudioApiClient } from '../../api/client';
 import type { ArchivedDocumentsResponse } from '../../api/profileTypes';
 import { useBrowse } from '../../hooks/useBrowse';
+import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import { keptDraftOf } from '../../hooks/useKeptDraft';
 import { announce } from '../../utils/announce';
-import { situationOf, statusLabel } from '../../utils/applicationStatus';
-import { countOf } from '../../utils/countOf';
+import { statusLabel } from '../../utils/applicationStatus';
 import { errorMessage } from '../../utils/errorMessage';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { saveStoredRecord } from '../../utils/storedRecord';
@@ -17,10 +17,11 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { SortControls } from '../ui/SortControls';
 import { type ApplicationAction, ApplicationCard } from './ApplicationCard';
-import { APPLICATION_BROWSE, applicationText } from './applicationBrowse';
+import { APPLICATION_BROWSE, SITUATION_FILTER, applicationText } from './applicationBrowse';
 import { APPLICATION_DRAFT_KEY } from './applicationMeta';
 import { DetailsDialog } from './DetailsDialog';
 import { PostingDialog } from './PostingDialog';
+import { SituationFilter } from './SituationFilter';
 import { StatusDialog } from './StatusDialog';
 
 interface OpenDialog {
@@ -36,18 +37,11 @@ interface ApplicationsViewProps {
   onWriteDocument: (application: Application, document: SentDocument) => void;
   onOpenStudio: () => void;
   onCountChange: (count: number) => void;
-}
-
-/** What the header says about all of them. */
-function summaryOf(applications: readonly Application[]): string {
-  const count = (situation: string) =>
-    applications.filter(({ status }) => situationOf(status) === situation).length;
-  return [
-    countOf(applications.length, 'application'),
-    `${count('mine')} waiting for you`,
-    `${count('theirs')} waiting for an answer`,
-    `${count('closed')} closed`,
-  ].join(' • ');
+  /** The applications whose texts are being put in English, by ID, or how that went. */
+  englishRuns: Readonly<Record<string, EnglishRun>>;
+  /** The last one that got English texts. */
+  englishResult: Application | null;
+  onPutInEnglish: (id: string) => void;
 }
 
 /** The form that was open when the app ended, if there is one. */
@@ -66,6 +60,9 @@ export function ApplicationsView({
   onWriteDocument,
   onOpenStudio,
   onCountChange,
+  englishRuns,
+  englishResult,
+  onPutInEnglish,
 }: ApplicationsViewProps) {
   const [applications, setApplications] = useState<Application[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -97,6 +94,14 @@ export function ApplicationsView({
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  useEffect(() => {
+    if (englishResult) {
+      setApplications((shown) =>
+        shown && shown.map((other) => (other.id === englishResult.id ? englishResult : other)),
+      );
+    }
+  }, [englishResult]);
 
   const isEditing = dialog?.action === 'details';
   useEffect(() => {
@@ -176,9 +181,7 @@ export function ApplicationsView({
               Applications
             </h2>
             <p className="cursor-text select-text text-xs text-text-muted">
-              {applications && applications.length > 0
-                ? summaryOf(applications)
-                : 'Every position and event you saved documents for, from the first document to the answer.'}
+              Every position and event you saved documents for, from the first document to the answer.
             </p>
           </div>
           <SortControls {...sortProps} />
@@ -211,7 +214,21 @@ export function ApplicationsView({
           </div>
         ) : (
           <>
-            <BrowseBar itemNoun="applications" {...barProps} />
+            <SituationFilter
+              applications={applications}
+              value={barProps.state.filters[SITUATION_FILTER] ?? ''}
+              onChange={(situation) =>
+                barProps.onChange({
+                  ...barProps.state,
+                  filters: { ...barProps.state.filters, [SITUATION_FILTER]: situation },
+                })
+              }
+            />
+            <BrowseBar
+              itemNoun="applications"
+              {...barProps}
+              filters={barProps.filters.filter(({ def }) => def.key !== SITUATION_FILTER)}
+            />
             <div ref={listRef} className="space-y-2.5">
               {pageItems.map((application) => (
                 <ApplicationCard
@@ -228,6 +245,8 @@ export function ApplicationsView({
                     setDialog({ action, id: application.id });
                   }}
                   onWriteDocument={(document) => onWriteDocument(application, document)}
+                  english={englishRuns[application.id]}
+                  onPutInEnglish={() => onPutInEnglish(application.id)}
                 />
               ))}
               {visible.length === 0 && (

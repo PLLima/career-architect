@@ -25,6 +25,10 @@ const DESCRIPTIONS: ReadonlyArray<[RegExp, Description | null]> = [
   [/ \/api\/linkedin\//, { kind: 'run', label: 'Writing for LinkedIn' }],
   [/ \/api\/intake\/draft$/, { kind: 'run', label: 'Drafting entries from your notes' }],
   [/ \/api\/jd\//, { kind: 'run', label: 'Reading a job posting' }],
+  [
+    / \/api\/applications\/.+\/suggestions$/,
+    { kind: 'run', label: 'Putting an application in English' },
+  ],
   [/ \/api\/github\/.+\/suggestions$/, { kind: 'run', label: 'Writing repository suggestions' }],
   [/ \/api\/documents\/save$/, { kind: 'save', label: 'Saving a document' }],
   [/\/(save|export)-local$/, { kind: 'save', label: 'Saving files to a folder' }],

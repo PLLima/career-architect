@@ -1,7 +1,9 @@
 import type {
   AnswerOrigin,
   Application,
+  BriefPart,
   Channel,
+  PostingBrief,
   PostingSource,
   PostingStatus,
   SentDocument,
@@ -14,6 +16,8 @@ export const APPLICATION_DRAFT_KEY = 'career-architect:unsaved-application:v1';
 export const SOURCE_LABELS: Record<PostingSource, string> = {
   company_site: "The company's website",
   job_board: 'A job board',
+  social_network: 'A post on a social network',
+  search: 'A search engine or an AI assistant',
   event: 'An event',
   recruiter: 'A recruiter',
   referral: 'Someone I know',
@@ -28,13 +32,15 @@ export const optionsOf = <T extends string>(labels: Record<T, string>): SelectOp
 export const POSTING_STATUS_LABELS: Record<PostingStatus, string> = {
   open: 'Still open',
   closed: 'Closed or taken down',
-  unknown: 'Not known',
+  none: 'There was no posting',
+  unknown: 'Unknown',
 };
 
 export const ORIGIN_LABELS: Record<AnswerOrigin, string> = {
   before_writing: 'Before the documents were written',
   application_form: 'In the application form',
   message: 'In an email or a message',
+  interview: 'In an interview or a call',
 };
 
 /** Most characters of a note, an answer or the research about a company. */
@@ -48,6 +54,9 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
   online_form: 'With an online form',
   email: 'By email or message',
   in_person: 'In person',
+  through_someone: 'Through a recruiter or someone I know',
+  mail: 'By postal mail',
+  other: 'In another way',
 };
 
 export type WrittenDocuments = Pick<Application, 'resume_id' | 'cover_letter_id'>;
@@ -57,3 +66,20 @@ export const documentsOf = ({ resume_id, cover_letter_id }: WrittenDocuments): S
   ...(resume_id ? (['resume'] as const) : []),
   ...(cover_letter_id ? (['cover_letter'] as const) : []),
 ];
+
+/** The parts of a job posting in its standard form, in the order they are shown. */
+export const BRIEF_LABELS: Record<BriefPart, string> = {
+  summary: 'In short',
+  responsibilities: 'What you would do',
+  requirements: 'What they ask for',
+  preferred: 'Nice to have',
+  tools: 'Tools and technologies',
+  conditions: 'Contract and conditions',
+  process: 'How to apply and what follows',
+  team: 'The company and the team',
+  other: 'Other details',
+};
+export const BRIEF_PARTS = Object.keys(BRIEF_LABELS) as BriefPart[];
+
+export const hasBrief = (brief: PostingBrief): boolean =>
+  BRIEF_PARTS.some((part) => brief[part].length > 0);

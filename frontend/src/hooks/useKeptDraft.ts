@@ -4,6 +4,9 @@ import { useKeptCopy } from './useKeptCopy';
 
 /** Whether `stored` can be shown in a form that expects something like `usual`. */
 function fits(stored: unknown, usual: unknown): boolean {
+  if (isRecord(usual)) {
+    return isRecord(stored) && Object.entries(usual).every(([key, value]) => fits(stored[key], value));
+  }
   if (Array.isArray(usual)) {
     return (
       Array.isArray(stored) &&
@@ -47,8 +50,12 @@ export function useKeptDraft<T extends object>(key: string, kind: string, id: st
   );
   return {
     draft,
-    /** Changes some of the values. */
-    edit: (patch: Partial<T>) => setDraft((prev) => ({ ...prev, ...patch })),
+    /**
+     * Changes some of the values. Leaving a field can change it in the same moment as another
+     * one, so a change to a list is a function of the values as they are then.
+     */
+    edit: (patch: Partial<T> | ((now: T) => Partial<T>)) =>
+      setDraft((now) => ({ ...now, ...(typeof patch === 'function' ? patch(now) : patch) })),
     isChanged,
     isRestored: restored !== null,
     /** For when it is saved or dropped. */

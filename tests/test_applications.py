@@ -13,7 +13,14 @@ from bson.objectid import ObjectId
 
 from src.api.app import create_app
 from src.api.application_record import record_application
-from src.api.application_schemas import ApplicationContext
+from src.api.application_schemas import (
+    AnswerOrigin,
+    ApplicationContext,
+    Channel,
+    PostingBrief,
+    PostingSource,
+    PostingStatus,
+)
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.application_status import (
@@ -24,9 +31,11 @@ from src.utils.application_status import (
     Stage,
     State,
     check_day,
+    check_order,
 )
+from src.utils.english_texts import BRIEF_PARTS
 from tests.fake_mongo import FakeCollection, FakeDB
-from tests.shared_fixtures import LocalClient
+from tests.shared_fixtures import JsonStubAgent, LocalClient
 
 EXAMPLES = json.loads(
     (Path(__file__).parent / "application_examples.json").read_text(encoding="utf-8")
@@ -44,6 +53,28 @@ class StatusRulesTest(unittest.TestCase):
         self.assertEqual(sorted(OPEN_STATES), sorted(EXAMPLES["openStates"]))
         self.assertEqual(set(get_args(Stage)), set(STATES))
         self.assertEqual(set(get_args(State)), {s for states in STATES.values() for s in states})
+
+    def test_both_sides_offer_the_same_choices(self) -> None:
+        """How it was found, how it was sent, and the parts of a posting."""
+        choices = {
+            "source": PostingSource, "postingStatus": PostingStatus,
+            "channel": Channel, "origin": AnswerOrigin,
+        }  # fmt: skip
+        self.assertEqual(
+            {name: list(get_args(choice)) for name, choice in choices.items()}, EXAMPLES["choices"]
+        )
+        self.assertEqual(list(BRIEF_PARTS), EXAMPLES["briefParts"])
+        self.assertEqual(list(PostingBrief.model_fields), EXAMPLES["briefParts"])
+
+    def test_the_order_of_days_is_checked_alike(self) -> None:
+        """The preparation can be dated later: it is when the app heard of the position."""
+        for example in EXAMPLES["orders"]:
+            with self.subTest(example["steps"]):
+                if "wrong" in example:
+                    with self.assertRaisesRegex(ValueError, f"dated {example['after']}. Enter"):
+                        check_order(example["steps"])
+                else:
+                    check_order(example["steps"])
 
     def test_days_are_checked_alike(self) -> None:
         """A day is one that exists and has come."""
@@ -145,6 +176,8 @@ class RecordingTest(ApplicationsTest):
                     "question": "Preferred Start Date",
                     "answer": "July 2027",
                     "origin": "before_writing",
+                    "original_question": "",
+                    "original_answer": "",
                 }
             ],
         )
@@ -192,7 +225,7 @@ class RecordingTest(ApplicationsTest):
         )
         posting = self.listed()[0]["posting"]
         self.assertEqual((posting["source"], posting["event_name"]), ("event", "Career Fair 2026"))
-        self.assertEqual(posting["status"], "unknown")
+        self.assertEqual(posting["status"], "none")
 
     def test_the_save_endpoint_tells_about_the_application(self) -> None:
         """From the published document to the application, through the real endpoint."""
@@ -328,7 +361,7 @@ class ChangingTest(ApplicationsTest):
         """Nothing is stored."""
         for wrong in (
             {"stage": "assessment", "state": "accepted"},
-            {"stage": "documents", "state": "to_do"},
+            {"stage": "offer", "state": "no_answer"},
             {"stage": "hired", "state": "waiting"},
             {"stage": "documents", "state": "waiting", "date": "2999-01-01"},
             {"stage": "documents", "state": "waiting", "date": "2026-02-30"},
@@ -339,6 +372,18 @@ class ChangingTest(ApplicationsTest):
                 response = self.client.post(f"/api/applications/{self.app_id}/status", json=wrong)
                 self.assertEqual(response.status_code, 422)
         self.assertEqual(len(self.listed()[0]["history"]), 1)
+
+    def test_a_step_before_the_last_one_is_refused(self) -> None:
+        """The day of applying can be before the day the app heard of the position."""
+        applied = self.step(self.app_id, "documents", "waiting", date="2026-12-01")
+        self.assertEqual(applied.status_code, 200, applied.text)
+        refused = self.step(self.app_id, "documents", "rejected", date="2026-11-30")
+        self.assertEqual(refused.status_code, 422)
+        self.assertEqual(
+            refused.json()["detail"],
+            "The step before is dated 2026-12-01. Enter that day or a later one.",
+        )
+        self.assertEqual(len(self.listed()[0]["history"]), 2)
 
     def test_a_change_stored_meanwhile_is_kept(self) -> None:
         """The step is worked out again on what is stored now."""
@@ -368,7 +413,6 @@ class ChangingTest(ApplicationsTest):
             "cover_letter_id": letter,
             "sent_documents": ["cover_letter", "resume"],
             "channel": "online_form",
-            "applied_at": "2026-12-02",
             "company_research": "Acme.",
             "answered_questions": [answer],
             "notes": "Ask Bob.",
@@ -381,15 +425,18 @@ class ChangingTest(ApplicationsTest):
             {
                 **details,
                 "sent_documents": ["resume", "cover_letter"],
-                "answered_questions": [{**answer, "question": "Why us?"}],
+                "answered_questions": [
+                    answer | {"question": "Why us?", "original_question": "", "original_answer": ""}
+                ],
             },
         )
+        self.assertEqual((len(saved["history"]), saved["applied_at"]), (2, "2026-12-01"))
 
     def test_wrong_details_are_refused(self) -> None:
         """Each with a sentence that says what to do."""
         answer = {"question": "", "answer": "Yes"}
         for details, expected in (
-            ({"applied_at": "2026-12-01"}, "First update the status to say that you applied."),
+            ({"channel": "email"}, "First update the status to say that you applied."),
             ({"sent_documents": ["cover_letter"]}, "Choose the cover letter that you sent."),
             ({"resume_id": str(ObjectId())}, "Choose a resume from the list."),
             ({"cover_letter_id": "nonsense"}, "Choose a cover letter from the list."),
@@ -449,6 +496,27 @@ class ChangingTest(ApplicationsTest):
                 self.assertEqual(response.status_code, 422)
                 self.assertIn(expected, str(response.json()["detail"]))
 
+    def test_the_standard_form_of_a_posting_can_be_edited(self) -> None:
+        """Empty lines and parts are not stored, and a wrong list says what to enter."""
+        url = f"/api/applications/{self.app_id}/posting"
+        brief = {"summary": [" An  internship. ", ""], "tools": []}
+        saved = self.client.put(url, json={**POSTING, "brief": brief}).json()["posting"]["brief"]
+        self.assertEqual((saved["summary"], saved["tools"]), (["An internship."], []))
+        self.assertEqual(self.db.jobPostings.docs[0]["brief"], {"summary": ["An internship."]})
+        for wrong, expected in (
+            ({"tools": ["x" * 501]}, "Use at most 500 characters."),
+            ({"tools": ["x"] * 41}, "Use at most 40 lines."),
+            ({"tools": "Python"}, "Enter this as a list of texts."),
+        ):
+            with self.subTest(expected):
+                refused = self.client.put(url, json={**POSTING, "brief": wrong})
+                self.assertEqual(refused.status_code, 422)
+                self.assertIn(expected, str(refused.json()["detail"]))
+        self.client.put(url, json=POSTING)
+        self.assertIsNone(self.db.jobPostings.docs[0]["brief"])
+        self.db.jobPostings.docs[0]["brief"] = {"tools": "?", "summary": [1, "Kept."], "x": ["y"]}
+        self.assertEqual(self.listed()[0]["posting"]["brief"]["summary"], ["Kept."])
+
     def test_deleting_takes_the_posting_and_leaves_the_documents(self) -> None:
         """Together with postings that a stopped save left behind, but not a new one."""
         old = datetime.datetime(2026, 1, 1)  # noqa: DTZ001 - as the database returns it
@@ -487,6 +555,192 @@ class ChangingTest(ApplicationsTest):
     def test_the_menu_knows_how_many_there_are(self) -> None:
         """Next to the numbers of the other sections."""
         self.assertEqual(self.client.get("/api/profile").json()["counts"]["applications"], 1)
+
+
+class HistoryTest(ApplicationsTest):
+    """The steps of an application, corrected as a whole."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.resume_id, told = self.save_document()
+        self.app_id = told["id"]
+
+    def replace(self, *steps: tuple[str, str, str], **details: Any) -> Any:
+        """Correct the whole history."""
+        history = [{"stage": s, "state": t, "date": d, "note": "Kept."} for s, t, d in steps]
+        return self.client.put(
+            f"/api/applications/{self.app_id}",
+            json={"resume_id": self.resume_id, "history": history, **details},
+        )
+
+    def test_the_history_can_be_corrected(self) -> None:
+        """Its last step is the status, and the day it was sent is in it too, in one write."""
+        self.step(self.app_id, "documents", "waiting", date="2026-12-01", channel="email")
+        writes = self.db.applications.writes
+        corrected = self.replace(
+            ("preparation", "to_do", "2026-12-20"),
+            ("documents", "waiting", "2026-11-22"),
+            ("assessment", "waiting", ""),
+            ("assessment", "rejected", "2026-12-10"),
+            channel="email",
+        )
+        self.assertEqual(corrected.status_code, 200, corrected.text)
+        self.assertEqual(self.db.applications.writes, writes + 1)
+        saved = self.listed()[0]
+        self.assertEqual(
+            (saved["status"]["stage"], saved["status"]["state"], len(saved["history"])),
+            ("assessment", "rejected", 4),
+        )
+        self.assertEqual(saved["history"][1]["note"], "Kept.")
+        self.assertEqual((saved["applied_at"], saved["channel"]), ("2026-11-22", "email"))
+
+    def test_a_corrected_history_that_never_applied_sent_nothing(self) -> None:
+        """Marked as sent by mistake, then as not used."""
+        self.step(
+            self.app_id, "documents", "waiting",
+            date="2026-12-01", channel="email", sent_documents=["resume"],
+        )  # fmt: skip
+        unused = self.replace(("preparation", "to_do", ""), ("preparation", "withdrawn", "")).json()
+        self.assertEqual(
+            (unused["applied_at"], unused["channel"], unused["sent_documents"]), ("", None, [])
+        )
+
+    def test_a_history_that_cannot_be_is_refused(self) -> None:
+        """Nothing is stored."""
+        for steps, expected in (
+            ([], "at least 1 item"),
+            ([("preparation", "withdrawn", "")], "First update the status"),
+            ([("offer", "no_answer", "")], "Choose one of the listed statuses."),
+            ([("documents", "waiting", "2099-01-01")], "not in the future"),
+            (
+                [("documents", "waiting", "2026-12-02"), ("documents", "rejected", "2026-12-01")],
+                "The step before is dated 2026-12-02.",
+            ),
+        ):
+            with self.subTest(expected):
+                refused = self.replace(*steps, channel="email")
+                self.assertEqual(refused.status_code, 422)
+                self.assertIn(expected, str(refused.json()["detail"]))
+        self.assertEqual(len(self.listed()[0]["history"]), 1)
+
+
+class EnglishTest(ApplicationsTest):
+    """The posting in its standard form and the other texts in English."""
+
+    POSTING_TEXT = "Stage de six mois pour développer des moteurs avec Python."
+    QUESTION = "Pourquoi voulez-vous ce poste ?"
+    ANSWER = "Je construis des moteurs avec une équipe de 4 personnes."
+
+    def setUp(self) -> None:
+        super().setUp()
+        _, told = self.save_document(
+            context={
+                "description": self.POSTING_TEXT,
+                "company_research": "Acme builds engines for the industry.",
+                "answers": [{"question": self.QUESTION, "answer": self.ANSWER}],
+            }
+        )
+        self.url = f"/api/applications/{told['id']}"
+
+    def draft(self, answer: dict[str, Any]) -> tuple[dict[str, Any], JsonStubAgent]:
+        """What the service answers when the model gives this."""
+        agent = JsonStubAgent(answer)
+        with patch("src.utils.structured_llm.AgentFactory.create_agent", return_value=agent):
+            response = self.client.post(f"{self.url}/suggestions", json={"provider": "ollama"})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json(), agent
+
+    def test_only_what_is_not_in_english_is_asked_for_and_stored(self) -> None:
+        """The original texts stay next to the English ones, and asking again asks nothing."""
+        self.assertTrue(self.listed()[0]["needs_english"])
+        answer = "I build engines with a team of 4 people."
+        draft, agent = self.draft(
+            {
+                "brief": {"summary": ["A 6-month internship."], "tools": ["Python"]},
+                "texts": {"text_1": "Why do you want this position?", "text_2": answer},
+            }
+        )
+        self.assertIn(self.POSTING_TEXT, agent.prompt)
+        self.assertNotIn("Acme builds", agent.prompt)
+        self.assertEqual(draft["left_out"], [])
+        before = self.listed()[0]
+        self.assertEqual(before["answered_questions"][0]["answer"], self.ANSWER, "only a draft")
+
+        saved = self.client.put(f"{self.url}/english", json=draft).json()
+        self.assertEqual(saved["posting"]["brief"]["summary"], ["A 6-month internship."])
+        self.assertEqual(saved["posting"]["description"], self.POSTING_TEXT)
+        self.assertEqual(
+            saved["answered_questions"],
+            [
+                {
+                    "question": "Why do you want this position?",
+                    "answer": answer,
+                    "origin": "before_writing",
+                    "original_question": self.QUESTION,
+                    "original_answer": self.ANSWER,
+                }
+            ],
+        )
+        self.assertFalse(saved["needs_english"])
+        again, agent = self.draft({})
+        self.assertEqual((again["texts"], again["model_used"], agent.calls), ([], "", []))
+
+    def test_notes_about_an_event_have_no_standard_form(self) -> None:
+        """A handout answers no posting, so only its other texts are put in English."""
+        self.db.jobPostings.docs[0]["status"] = "none"
+        _, agent = self.draft({"texts": {}})
+        self.assertNotIn(self.POSTING_TEXT, agent.prompt)
+        self.assertIn(self.QUESTION, agent.prompt)
+
+    def test_a_text_changed_meanwhile_keeps_its_change(self) -> None:
+        """So does a standard form that is there already."""
+        self.db.applications.docs[0]["answeredQuestions"][0]["answer"] = "Changed."
+        self.db.jobPostings.docs[0]["brief"] = {"summary": ["Mine."]}
+        english = {
+            "brief": {"summary": ["Another."]},
+            "texts": [{"original": self.ANSWER, "text": "I build engines."}],
+        }
+        saved = self.client.put(f"{self.url}/english", json=english).json()
+        self.assertEqual(saved["answered_questions"][0]["answer"], "Changed.")
+        self.assertEqual(saved["posting"]["brief"]["summary"], ["Mine."])
+
+    def test_stopped_between_the_posting_and_the_texts_it_is_finished_later(self) -> None:
+        """The posting is there, and only the texts are asked for again."""
+        english = {
+            "brief": {"summary": ["An internship."]},
+            "texts": [{"original": self.QUESTION, "text": "Why?"}],
+        }
+        with (
+            patch.object(self.db.applications, "update_one", side_effect=RuntimeError("power cut")),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.put(f"{self.url}/english", json=english)
+        application = self.listed()[0]
+        self.assertEqual(application["posting"]["brief"]["summary"], ["An internship."])
+        self.assertTrue(application["needs_english"])
+        _, agent = self.draft({"texts": {}})
+        self.assertNotIn(self.POSTING_TEXT, agent.prompt)
+
+    def test_an_original_goes_with_a_new_text_in_another_language(self) -> None:
+        """A corrected translation keeps it, and an emptied text does not."""
+        application = self.db.applications.docs[0]
+        for typed, original in (
+            ("I met Grace at the forum.", "J'ai rencontré Grace."),
+            ("Rappeler Grace au sujet de la date du stage.", ""),
+            ("", ""),
+        ):
+            with self.subTest(typed):
+                application |= {"notes": "I met Grace.", "notesOriginal": "J'ai rencontré Grace."}
+                saved = self.client.put(self.url, json={"notes": typed}).json()
+                self.assertEqual((saved["notes"], saved["notes_original"]), (typed, original))
+
+    def test_a_model_that_fails_is_reported(self) -> None:
+        """Without a posting in its answer there is nothing to store."""
+        agent = JsonStubAgent({"brief": {}})
+        with patch("src.utils.structured_llm.AgentFactory.create_agent", return_value=agent):
+            response = self.client.post(f"{self.url}/suggestions", json={"provider": "ollama"})
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("empty answer", response.json()["detail"])
 
 
 if __name__ == "__main__":

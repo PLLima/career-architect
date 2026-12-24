@@ -97,6 +97,8 @@ interface CheckedAreaProps {
   what?: string;
   rows?: number;
   placeholder?: string;
+  /** What else is wrong with it. */
+  findError?: (text: string) => string | undefined;
   onChange: (value: string) => void;
 }
 
@@ -108,12 +110,13 @@ export function CheckedArea({
   what,
   rows = 4,
   placeholder,
+  findError,
   onChange,
 }: CheckedAreaProps) {
   const id = useId();
   const text = value.trim();
   const { shownError, errorId, showError, inputProps } = useFieldError<HTMLTextAreaElement>(
-    what && !text ? `Enter ${what}.` : text.length > max ? tooLong(max) : undefined,
+    what && !text ? `Enter ${what}.` : text.length > max ? tooLong(max) : findError?.(text),
   );
   return (
     <div className="space-y-1">

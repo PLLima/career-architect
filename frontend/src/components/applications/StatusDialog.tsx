@@ -3,6 +3,7 @@ import type { Application, Channel, SentDocument, StatusInput } from '../../api/
 import {
   STATUS_KEYS,
   type StatusKey,
+  dayBefore,
   keyOf,
   nextSteps,
   statusLabel,
@@ -136,6 +137,11 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
         label="Day (optional)"
         calendarLabel="Choose the day"
         value={date}
+        range={
+          next?.stage === 'preparation'
+            ? {}
+            : { after: dayBefore(application.history, application.history.length) }
+        }
         onChange={setDate}
       />
       <CheckedArea
@@ -143,6 +149,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
         value={note}
         max={MAX_TEXT_CHARS}
         rows={3}
+        placeholder="Shown with this step in the history"
         onChange={setNote}
       />
     </FormDialog>

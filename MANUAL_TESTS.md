@@ -311,20 +311,24 @@ An application is created when the first document for a position or an event is 
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | TRK-1 🌐 | Publish only the resume, and select **Open Application** in the notice. | **Applications** opens with this one unfolded: **Not applied yet**, today's date, the text of the posting, what is known about the company, and the start date you answered in APP-2 under **Questions and answers**. |
+| ☐ | TRK-1 🌐 | Publish only the resume, and select **Open Application** in the notice. | **Applications** opens with this one unfolded: **Not applied yet**, today's date, the posting, what is known about the company, and the start date you answered in APP-2 under **Questions and answers**. Its texts are put in English within a few seconds (TRK-15). |
 | ☐ | TRK-2 🌐 | Go back, publish the letter, and open the application again. | It is the same application, now with both documents, and nothing is there twice. **Open Resume** and **Open Cover Letter** open the published PDFs. |
 | ☐ | TRK-3 | Select **Update Status**, then **I applied**. Leave only the resume ticked, choose how you applied, and select **Save Status**. | The status says **Sent, awaiting an answer** with today's date, the resume is marked as sent, and the letter is not. |
-| ☐ | TRK-4 | Go on as in a real application: invited to an interview, had the interview, received an offer, and declined it. Look at the choices each time. | The choices fit where the application stands. **History** lists every step with its day and note, and the line under the title counts the application as closed at the end. |
+| ☐ | TRK-4 | Go on as in a real application: invited to an interview, had the interview, received an offer, and declined it. Look at the choices each time. | The choices fit where the application stands. **History** lists every step with its day and note, the stages show how far it got, and the number of **Closed** applications goes up at the end. |
 | ☐ | TRK-5 | Select **Undo Last Step** and confirm. Then select **Update Status**, **Something else**, and choose any status. | The offer waits for you again. Every status can be chosen, also one that seldom follows. |
 | ☐ | TRK-6 💻 | In **Update Status**, select **Save Status** without a choice. Then type `08/09/2026` as the day, then tomorrow's date, and then choose a day in the calendar with the arrow keys and `Enter`. | It asks what happened. The first two days are refused with one sentence, and nothing is saved until the day is right. The calendar offers no day after today. |
-| ☐ | TRK-7 | Select **Edit Application**. Add a question and its answer, a note, and what you know about the company. Remove a question, and save. | Everything is under **Details**. An empty question or answer is refused, and the first wrong field gets the keyboard. |
+| ☐ | TRK-7 | Select **Edit Application**. Open the list of resumes. Add a question and its answer, a note, and what you know about the company. Remove a question, and save. | Each resume in the list says its language, company and day. Everything you saved is under **Details**. An empty question or answer is refused, and the first wrong field gets the keyboard. |
 | ☐ | TRK-8 | Select **Edit Job Posting**. Empty the title and save, then correct it, choose **An event** under **Found through**, and name the event. | The empty title is refused. After saving, the event is in the details, and a search for its name finds the application. |
 | ☐ | TRK-9 💻 | Open **Edit Application**, type a note, wait two seconds, and kill the app. Open it again, and open **Applications**. | The form is open again with your note. **Cancel** drops it, and it does not come back. |
 | ☐ | TRK-10 | In an open application without a letter, select **Write a Cover Letter**. Do it again after typing another job title in the Document Studio. | The Studio opens with the position, the posting and your earlier answers, ready to write a letter. The second time, it asks before it replaces what you typed. |
-| ☐ | TRK-11 🌐 | Publish another resume for the same company, title and country: once while the application is open and its resume was sent, and once after the status says **Rejected on the documents**. | The first time, the notice says that the application keeps the resume you sent. The second time, a new application is created. |
-| ☐ | TRK-12 | Search, filter by situation, stage, company, country and source, and sort. | The list follows, and only the choices that make a difference are offered. |
+| ☐ | TRK-11 🌐 | Publish another resume for the same company, title and country: once while the application is open and its resume was sent, and once after the status says **Rejected after document review**. | The first time, the notice says that the application keeps the resume you sent. The second time, a new application is created. |
+| ☐ | TRK-12 | Select **Your turn**, and select it again. Search, filter by status, company, country and source, open **More filters**, and sort. | The numbers filter the list, and the same number shows everything again. The list follows, and only the choices that make a difference are offered. What waits for you comes first. |
 | ☐ | TRK-13 🌐 | Publish a networking handout and a baseline CV. | The handout gets an application for the event, with its name. The CV gets none. |
-| ☐ | TRK-14 | Select **Delete** in the `TEST` applications. | It says what goes and asks first. The documents stay in **Saved Documents**. |
+| ☐ | TRK-14 | At the end, select **Delete** in the `TEST` applications. | It says what goes and asks first. The documents stay in **Saved Documents**. |
+| ☐ | TRK-15 € | Publish a resume for a posting in French or Portuguese, open its application, and wait. Compare **Job posting** with its **Original text**. | It is in English, in short lines under the same titles for every job, with every number, link and reference. The questions, answers and the text about the company are in English too, each with its original text. The job title keeps its original name. |
+| ☐ | TRK-16 € | Add a note in French to an application, save, and select **Put in English with AI**. Close the app while it works, open it again, and select it again. | Closing asks first. Nothing is lost, and the second time the note is in English, with the original below it. |
+| ☐ | TRK-17 | In **Edit Application**, open **Status History**. Add a step, save without a status, then choose one, give it a day before the step before it, and correct that. Move it up, remove another step, and save. | The missing status and the wrong day are refused with one sentence each. **History** shows the corrected steps, and the last one is where the application stands. |
+| ☐ | TRK-18 | In **Edit Job Posting**, open **Standard Form** and change a line. Then change **Job posting** to **There was no posting**. | The line is changed under **Details**. Without a posting, its text is shown as context, and nothing asks to put it in its standard form. |
 
 ---
 
@@ -361,7 +365,7 @@ These are not faults:
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR and SAF |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6 and TRK-8 |
+| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8 and TRK-17 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, LIN-5 and TRK-12 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |

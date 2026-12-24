@@ -47,8 +47,8 @@ class TestLocalTime(unittest.TestCase):
         self.assertTrue(names[0].startswith("2026-12-23_00-07-44_"), names[0])
 
     def test_only_stored_records_use_utc(self) -> None:
-        """`generatedAt` is read by programs; every other date is read by people."""
-        for path in SRC.rglob("*.py"):
+        """Only `stored_now` and `generatedAt` are read by programs, the rest by people."""
+        for path in set(SRC.rglob("*.py")) - {SRC / "utils" / "local_time.py"}:
             for line in path.read_text(encoding="utf-8").splitlines():
                 if re.search(r"now\((?:datetime\.)?UTC\)", line):
                     self.assertIn('"generatedAt"', line, path.name)

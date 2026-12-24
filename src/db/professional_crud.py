@@ -159,6 +159,20 @@ def _format_archived_doc(
     )
 
 
+def summarize_documents(
+    collection: Any, name: DocumentArchiveCollection, query: dict[str, Any]
+) -> dict[str, ArchivedDocumentSchema]:
+    """
+    The summaries of saved documents by ID. Their LaTeX stays in the database, which only
+    says whether there is any.
+    """
+    with_latex = {str(doc_id) for doc_id in collection.distinct("_id", {**query, **_HAS_LATEX_FILTER})}
+    return {
+        str(doc["_id"]): _format_archived_doc(doc, name, has_latex=str(doc["_id"]) in with_latex)
+        for doc in collection.find(query, _ARCHIVE_SUMMARY_PROJECTION)
+    }
+
+
 def find_earlier_resume(
     db_client: DatabaseClient, profile: Mapping[str, Any]
 ) -> EarlierResume | None:
@@ -183,19 +197,11 @@ class ProfessionalRepository:
             )
         return doc
 
-    def _archive_collection(
-        self, collection_name: DocumentArchiveCollection
-    ) -> Any:
-        return (
-            self._db_client.db.resumes
-            if collection_name == "resumes"
-            else self._db_client.db.coverLetters
-        )
+    def _archive_collection(self, collection_name: DocumentArchiveCollection) -> Any:
+        return getattr(self._db_client.db, collection_name)
 
-    def _count_collection_docs(
-        self, collection_name: DocumentArchiveCollection, prof_id: Any
-    ) -> int:
-        collection = self._archive_collection(collection_name)
+    def _count_collection_docs(self, collection_name: str, prof_id: Any) -> int:
+        collection = getattr(self._db_client.db, collection_name)
         query = (
             {"professionalId": build_professional_id_match(prof_id)}
             if prof_id is not None
@@ -216,6 +222,7 @@ class ProfessionalRepository:
             **section_counts,
             resumes=self._count_collection_docs("resumes", raw_prof_id),
             coverLetters=self._count_collection_docs("coverLetters", raw_prof_id),
+            applications=self._count_collection_docs("applications", raw_prof_id),
         )
 
     def get_profile_snapshot(
@@ -450,13 +457,7 @@ class ProfessionalRepository:
     def list_archived_documents(
         self, *, professional_id: str | None = None
     ) -> tuple[list[ArchivedDocumentSchema], list[ArchivedDocumentSchema]]:
-        """
-        List every saved `resumes` / `coverLetters` summary, newest-first.
-
-        Only summary fields leave MongoDB: `has_latex` comes from a server-side
-        `distinct` over non-blank `finalOutput.rawLatexCode`, so LaTeX bodies are
-        never transferred, and the client paginates the lightweight summaries.
-        """
+        """List every saved `resumes` / `coverLetters` summary, newest-first."""
         raw_doc = self._require_professional(professional_id)
         prof_oid = raw_doc["_id"]
         results: dict[DocumentArchiveCollection, list[ArchivedDocumentSchema]] = {
@@ -465,19 +466,10 @@ class ProfessionalRepository:
         }
         query = {"professionalId": build_professional_id_match(prof_oid)}
         for col_name in ("resumes", "coverLetters"):
-            collection = self._archive_collection(col_name)
-            latex_ids = {
-                str(doc_id)
-                for doc_id in collection.distinct("_id", {**query, **_HAS_LATEX_FILTER})
-            }
-            formatted = [
-                _format_archived_doc(
-                    doc, col_name, has_latex=str(doc.get("_id")) in latex_ids
-                )
-                for doc in collection.find(query, _ARCHIVE_SUMMARY_PROJECTION)
-            ]
-            formatted.sort(key=lambda item: item.generated_at, reverse=True)
-            results[col_name] = formatted
+            summaries = summarize_documents(self._archive_collection(col_name), col_name, query)
+            results[col_name] = sorted(
+                summaries.values(), key=lambda item: item.generated_at, reverse=True
+            )
         return (results["resumes"], results["coverLetters"])
 
     def delete_archived_document(

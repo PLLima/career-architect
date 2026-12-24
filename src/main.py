@@ -16,6 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
+from src.api.application_record import record_application
+from src.api.application_schemas import ApplicationContext
 from src.api.blueprint_stage import BlueprintJob, write_blueprint
 from src.api.pipeline_helpers import (
     format_verified_header_block,
@@ -28,7 +30,7 @@ from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
 from src.utils.countries import check_job_country
 from src.utils.data_sanitizer import sanitize_professional_data
-from src.utils.document_types import stored_type
+from src.utils.document_types import read_type, stored_type
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,
@@ -367,6 +369,21 @@ def _publish_cli_result(
     else:
         inserted_id = db_client.save_cover_letter(metadata)
         print(f"💾 Cover Letter metadata saved to MongoDB with ID: {inserted_id}")
+    application, problem = record_application(
+        db_client,
+        professional_id=professional_id,
+        document_type=target.document_type,
+        strategy=read_type(target.strategy),
+        record_id=inserted_id,
+        company=target.company,
+        role=target.role,
+        country=target.country,
+        context=ApplicationContext(description=run_cfg.job_description),
+    )
+    if application:
+        print(f"📌 Linked to the application with ID: {application.id}")
+    elif problem:
+        print(f"⚠️ The document is saved, but not its application: {problem}")
 
 
 def main() -> None:

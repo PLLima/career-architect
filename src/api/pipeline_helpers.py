@@ -14,6 +14,7 @@ from typing import Any
 
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
+from src.api.application_record import record_application
 from src.api.local_downloads import save_files_to_folder
 from src.api.run_progress import RunSteps
 from src.api.schemas import (
@@ -575,6 +576,18 @@ def persist_compiled_document(
     else:
         record_id = db_client.save_cover_letter(metadata)
 
+    application, application_problem = record_application(
+        db_client,
+        professional_id=professional_id,
+        document_type=req.document_type,
+        strategy=req.strategy,
+        record_id=record_id,
+        company=req.company,
+        role=req.role,
+        country=req.country,
+        context=req.application,
+    )
+
     deploy_triggered = False
     if all(
         (
@@ -599,6 +612,8 @@ def persist_compiled_document(
         pdf_url=pdf_url,
         uploaded_to_cloudinary=uploaded,
         portfolio_deploy_triggered=deploy_triggered,
+        application=application,
+        application_problem=application_problem,
     )
 
 

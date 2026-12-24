@@ -139,7 +139,6 @@ Started on December 24, 2026, after Phase 2 shipped.
        - Captures target roles & seniority bands, preferred countries/cities & remote/hybrid/onsite policy, contract types (`CDI`, internship, `alternance`, research, freelance), industry inclusions/exclusions, compensation floor, work authorization/language constraints, and digest cadence.
 - **Live Application Copilot:** Interactive Q&A side panel grounded in the user's MongoDB record and fresh company research to draft open-ended screening answers during applications.
 - **Human-in-the-Loop Application Assistant (Visible Playwright):** Pre-fills deterministic form fields and attaches PDFs in a visible Chromium session (only after unloading Ollama weights), pausing for logins, MFA, CAPTCHAs, ambiguous questions, and explicit final submission confirmation.
-- **Application Tracker (CRM View):** Tracks statuses (`saved`, `drafting`, `applied`, `interviewing`, `offer`, `rejected`, `withdrawn`), dates, contacts, answered questions, and exact links to submitted resume/cover-letter snapshots.
 - **Multi-Machine Auth & Cloud Sync:** Hosted FastAPI auth/sync tier with OS-keychain sessions synchronizing user records and preferences across devices.
 
 ---
@@ -165,12 +164,17 @@ flowchart TB
 
 ## 4. Planned Database Collections
 
-All new collections will be specified in `def-database-structure.md` prior to implementation:
+Every new collection is specified in `def-database-structure.md` before it is built. `jobPostings` and `applications` are (Phase 3). Decided for them:
+
+- **A posting belongs to an application.** Both are created when the first document for a position is saved and published, and deleted together. The Daily Digest keeps what it finds elsewhere until the user writes a document for it.
+- **Two words for the status**, how far an application got (`stage`) and what happens there (`state`), so that "rejected after the interview" and "chose another job" are not the same as "rejected" and "withdrawn". Every step stays in a history with its day.
+- **`matchScore` belongs to the application**, because it depends on the person too. It waits until its method is defined, and will be stored with its reasons, the version of the method and the date.
+- **No `url` and no `location`:** postings are taken down, so their text is kept, and the country comes from the app's list.
+
+Planned:
 
 | Collection | Phase | Key Fields |
 | :--- | :---: | :--- |
-| `jobPostings` | 3 | `source`, `externalId`, `url`, `company`, `title`, `location`, `description`, `matchScore`, `fetchedAt`, `status` |
-| `applications` | 3 | `professionalId`, `jobPostingId`, `resumeId`, `coverLetterId`, `status`, `appliedAt`, `companyResearchSummary`, `answeredQuestions[]`, `notes` |
 | `users` / `sessions` | 3–4 | Account identity, encrypted OAuth/credentials, roles, revocable multi-device tokens |
 | `userSettings` | 3–4 | `ownerUserId`, `professionalId`, `onboardingState` (`documentStudio`, `careerDatabase`, `jobDigest`), `languagePreferences` (`recordLanguages`, `defaultLanguage`, `documentLanguages`, `uiLanguage`), `studioPreferences` (`templateProfileId`, palette, typography, writingStyle), `portfolioExportPreferences` (LinkedIn tone/format), `jobDigestPreferences` (roles, locations, remote, contracts, exclusions, cadence), encrypted BYOK references, optional deploy webhooks |
 | `templateProfiles` | 3–4 | Deterministic LaTeX scaffold presets (4–6 layout templates, color palettes, typography tokens, spacing rules) rendered by `latex_scaffold.py` |

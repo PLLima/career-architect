@@ -56,6 +56,11 @@ SAVES = {
     ("POST", "/api/intake/commit"),
     ("PATCH", "/api/github/repos/{owner}/{repo}"),
     ("PUT", "/api/github/profile-readme"),
+    ("PUT", "/api/applications/{application_id}"),
+    ("PUT", "/api/applications/{application_id}/posting"),
+    ("POST", "/api/applications/{application_id}/status"),
+    ("DELETE", "/api/applications/{application_id}/status"),
+    ("DELETE", "/api/applications/{application_id}"),
 }
 CAN_END_ANYWHERE = {
     ("POST", "/api/strategy/resolve"),

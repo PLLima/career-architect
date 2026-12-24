@@ -118,6 +118,7 @@ class _FakeDb:
         self.professionals = _FakeCollection(docs)
         self.resumes = _FakeCollection([])
         self.coverLetters = _FakeCollection([])  # pylint: disable=invalid-name
+        self.applications = _FakeCollection([])
 
     def __getitem__(self, name: str) -> _FakeCollection:
         return getattr(self, name)

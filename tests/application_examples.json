@@ -1,0 +1,25 @@
+{
+  "states": {
+    "preparation": ["to_do", "withdrawn"],
+    "documents": ["waiting", "rejected", "withdrawn", "no_answer"],
+    "assessment": ["to_do", "waiting", "rejected", "withdrawn", "no_answer"],
+    "interview": ["to_do", "waiting", "rejected", "withdrawn", "no_answer"],
+    "offer": ["to_do", "accepted", "declined", "rejected"]
+  },
+  "openStates": ["to_do", "waiting"],
+  "today": "2026-12-24",
+  "days": [
+    { "typed": "2026-12-24", "stored": "2026-12-24" },
+    { "typed": " 2026-09-08 ", "stored": "2026-09-08" },
+    { "typed": "", "stored": "" },
+    { "typed": "2026-12-25", "error": "future" },
+    { "typed": "2027-01-01", "error": "future" },
+    { "typed": "2026-02-30", "error": "form" },
+    { "typed": "2026-13-01", "error": "form" },
+    { "typed": "2026-9-8", "error": "form" },
+    { "typed": "08/09/2026", "error": "form" },
+    { "typed": "1926-09-08", "error": "form" },
+    { "typed": "yesterday", "error": "form" },
+    { "typed": "２０２６-０９-０８", "error": "form" }
+  ]
+}

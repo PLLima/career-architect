@@ -41,6 +41,7 @@ class DocumentTypesTest(unittest.TestCase):
         """A letter used to be saved under the type of the resume it was written with."""
         self.assertEqual(stored_type("cover_letter", "targeted_resume"), "cover_letter")
         self.assertEqual(stored_type("resume", "networking_resume"), "networking_resume")
+        self.assertEqual(stored_type("resume", "in_person"), "networking_resume")
         self.assertEqual(read_type("targeted_resume", is_letter=True), "cover_letter")
         record = build_document_record(
             SaveDocumentRequest(

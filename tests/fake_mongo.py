@@ -131,7 +131,7 @@ class FakeCollection:
 
 
 class FakeDB:
-    """In-memory MongoDB database container for `professionals`, `resumes`, `coverLetters`."""
+    """In-memory stand-in for the database, with every collection of the app."""
 
     def __init__(
         self,
@@ -144,6 +144,8 @@ class FakeDB:
         self.coverLetters = FakeCollection(  # pylint: disable=invalid-name
             cover_letters
         )
+        self.jobPostings = FakeCollection()  # pylint: disable=invalid-name
+        self.applications = FakeCollection()
 
 
 def profile_test_client(**sections: Any) -> tuple[TestClient, FakeDB]:

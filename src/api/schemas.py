@@ -6,6 +6,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
+from src.api.application_schemas import ApplicationContext, RecordedApplication
 from src.api.entered_values import checked
 from src.utils.countries import check_job_country, country_name
 
@@ -284,6 +285,8 @@ class SaveDocumentRequest(BaseModel):
     artifact_id: str = Field(..., min_length=1)
     upload_to_cloudinary: bool = True
     trigger_portfolio_deploy: bool = True
+    # What the application of this document remembers; a baseline CV has none.
+    application: ApplicationContext = Field(default_factory=ApplicationContext)
 
 
 class SaveDocumentResponse(BaseModel):
@@ -293,6 +296,9 @@ class SaveDocumentResponse(BaseModel):
     pdf_url: str
     uploaded_to_cloudinary: bool
     portfolio_deploy_triggered: bool = False
+    application: RecordedApplication | None = None
+    # Why the document was saved without its application, if it was.
+    application_problem: str = ""
 
 
 class ExtractJdImageRequest(BaseModel):

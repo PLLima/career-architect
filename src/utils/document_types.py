@@ -31,11 +31,6 @@ _KNOWN_NAMES: Final = {
 }
 
 
-def stored_type(document_type: str, strategy: str) -> str:
-    """The type a new document is saved under."""
-    return COVER_LETTER if document_type == COVER_LETTER else strategy
-
-
 def read_type(name: str, *, is_letter: bool = False) -> str:
     """The type of a saved document, whatever version of the app named it."""
     if is_letter:
@@ -45,3 +40,8 @@ def read_type(name: str, *, is_letter: bool = False) -> str:
         if cleaned == known or cleaned.startswith(f"{known}_"):
             return document_type
     return cleaned
+
+
+def stored_type(document_type: str, strategy: str) -> str:
+    """The type a new document is saved under."""
+    return read_type(strategy, is_letter=document_type == COVER_LETTER)

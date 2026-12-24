@@ -549,7 +549,7 @@ def validate_draft_item(section: ProfileSectionName, payload: dict[str, Any]) ->
 
 
 class ProfileSectionCounts(BaseModel):
-    """Summary item counts across all 9 embedded profile sections plus archives."""
+    """How many entries, saved documents and applications there are."""
 
     focusAreas: int = 0
     skills: int = 0
@@ -562,6 +562,7 @@ class ProfileSectionCounts(BaseModel):
     interests: int = 0
     resumes: int = 0
     coverLetters: int = 0
+    applications: int = 0
 
 
 class KeptEntrySchema(BaseModel):

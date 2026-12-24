@@ -108,9 +108,9 @@ def check_line(raw: object, max_chars: int = MAX_LINE_CHARS) -> str:
     return _LINE_SPACE_RE.sub(" ", _tidy(raw, max_chars))
 
 
-def check_text(raw: object) -> str:
+def check_text(raw: object, max_chars: int = MAX_TEXT_CHARS) -> str:
     """A description, which can have several lines."""
-    return _tidy(raw, MAX_TEXT_CHARS)
+    return _tidy(raw, max_chars)
 
 
 def check_bullets(raw: object) -> list[str]:

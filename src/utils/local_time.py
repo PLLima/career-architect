@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 
 def local_now() -> datetime:
@@ -12,3 +12,8 @@ def local_now() -> datetime:
     In UTC, a letter written in Paris after midnight was saved under the day before.
     """
     return datetime.now().astimezone()
+
+
+def stored_now() -> datetime:
+    """Now, for records that programs compare; whatever a person reads is `local_now`."""
+    return datetime.now(UTC)

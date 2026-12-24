@@ -456,6 +456,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **An Empty Section Says So** | A career section without entries said that nothing matched, although nothing was searched. | `522d529` | `CareerDatabaseView.test.tsx` |
 | **A List That Looked Complete** | Opened right after the form, the list of resumes of an application showed only the chosen one until the others had arrived, without saying so, and nothing said when they could not be loaded. | `THIS_COMMIT` | `ApplicationsView.test.tsx` |
 | **Manual Tests by Hand Only** | Every change asked the owner to go through the same steps again. `npm run check:app` does 51 of the manual tests by itself, and a test keeps their marks in the guide right. | `8c5d182` | `test_manual_tests_guide.py`, `check:app` |
+| **What Is Shown Is Kept** | An app that closed in the very moment a change appeared kept the version before it, because it began to listen for closing only after the change was on the screen. A test that failed once in many runs showed it. | `THIS_COMMIT` | `useKeptCopy.test.tsx` |
 
 ---
 

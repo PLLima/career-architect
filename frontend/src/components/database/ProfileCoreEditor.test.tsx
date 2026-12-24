@@ -396,12 +396,49 @@ describe('ProfileCoreEditor', () => {
       expect(
         screen.getByRole('button', { name: 'Country of the phone number: United Kingdom (+44)' }),
       ).toBeInTheDocument();
+      expect(phone).toHaveValue('20 7946 0000');
+      expect(screen.getByRole('status')).toHaveTextContent('Country: United Kingdom (+44)');
       await user.tab();
       expect(phone).toHaveValue('020 7946 0000');
 
       await retype(/^Phone/, '');
       await save();
       expect(onSave.mock.calls[0][0].contact.phone).toBe('');
+    });
+
+    it('keeps the country while a pasted number is corrected', async () => {
+      const { user, onSave, save } = await edit({ phone: '' });
+      const phone = screen.getByLabelText(/^Phone/);
+      const country = screen.getByRole('button', { name: /^Country of the phone number/ });
+      await user.click(phone);
+      await user.paste('+55 06 72 43 46 11');
+      expect(country).toHaveAccessibleName('Country of the phone number: Brazil (+55)');
+      expect(phone).toHaveValue('06 72 43 46 11');
+      await user.tab();
+      expect(phone).toHaveAccessibleDescription(/does not exist in the chosen country/);
+
+      // Every step of the correction, down to an empty field and up again.
+      for (const key of [...Array<string>(14).fill('{Backspace}'), ...'51999991234']) {
+        await user.type(phone, key);
+        expect(country).toHaveAccessibleName('Country of the phone number: Brazil (+55)');
+      }
+      await user.tab();
+      expect(phone).toHaveValue('(51) 99999-1234');
+      await save();
+      expect(onSave.mock.calls[0][0].contact.phone).toBe('+55 51 99999 1234');
+    });
+
+    it('understands a pasted 00 code, but not two zeros typed by mistake', async () => {
+      const { user } = await edit({ phone: '' });
+      const phone = screen.getByLabelText(/^Phone/);
+      const country = screen.getByRole('button', { name: /^Country of the phone number/ });
+      await user.type(phone, '0061');
+      expect(country).toHaveAccessibleName('Country of the phone number: Country');
+      await user.clear(phone);
+      await user.paste('0033 6 12 34 56 78');
+      expect(country).toHaveAccessibleName('Country of the phone number: France (+33)');
+      await user.tab();
+      expect(phone).toHaveValue('06 12 34 56 78');
     });
 
     it('keeps a stored number it cannot read, and asks to correct it', async () => {

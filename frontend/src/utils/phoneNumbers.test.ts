@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { checkPhone } from './contactChecks';
 import {
-  countryOf,
   exampleNumber,
   joinPhone,
   phoneCountries,
   readPhone,
+  splitCallingCode,
 } from './phoneNumbers';
 
 describe('phone numbers', () => {
@@ -38,10 +38,38 @@ describe('phone numbers', () => {
     expect(readPhone('555 0100')).toEqual({ country: '', number: '555 0100' });
   });
 
-  it('tells countries that share a code apart', () => {
-    expect(countryOf('+1 415 555 2671')).toBe('US');
-    expect(countryOf('+1 613 555 0123')).toBe('CA');
-    expect(countryOf('0612345678')).toBe('');
+  it('takes the calling code out of a number, also of a wrong one', () => {
+    expect(splitCallingCode('+55 06 72 43 46 11')).toEqual({
+      country: 'BR',
+      number: '06 72 43 46 11',
+    });
+    expect(splitCallingCode(' + 33 (0)6 12 34 56 78')).toEqual({
+      country: 'FR',
+      number: '(0)6 12 34 56 78',
+    });
+    expect(splitCallingCode('+351-912-345-678')).toEqual({ country: 'PT', number: '912-345-678' });
+    expect(splitCallingCode('+44')).toEqual({ country: 'GB', number: '' });
+    for (const text of ['', '+', '+3', '+0 612', '0612345678', '06 +33', 'call me']) {
+      expect(splitCallingCode(text), text).toBeNull();
+    }
+    expect(readPhone('+55 06 72 43 46 11')).toEqual({ country: 'BR', number: '06 72 43 46 11' });
+  });
+
+  it('tells countries that share a code apart, and starts with the largest', () => {
+    expect(splitCallingCode('+1 415 555 2671')?.country).toBe('US');
+    expect(splitCallingCode('+1 613 555 0123')?.country).toBe('CA');
+    const countries = phoneCountries();
+    const mainCountries = new Set<string>();
+    for (const { value, detail = '' } of countries) {
+      const country = splitCallingCode(detail)?.country ?? '';
+      expect(countries).toContainEqual(expect.objectContaining({ value: country, detail }));
+      if (country !== value) {
+        mainCountries.add(country);
+      }
+    }
+    expect([...mainCountries].sort()).toEqual(
+      ['AU', 'CW', 'FI', 'GB', 'GP', 'IT', 'MA', 'NO', 'RE', 'RU', 'SH', 'US'],
+    );
   });
 
   it('never drops what was typed', () => {

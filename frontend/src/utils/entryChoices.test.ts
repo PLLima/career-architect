@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import examples from '../../../tests/entry_examples.json';
 import type { SkillItem } from '../api/profileTypes';
-import { choiceLabel, choiceOptions, levelLabel, skillGroupOptions } from './entryChoices';
+import { choiceLabel, choiceOptions, levelLabel, outcomeOf, skillGroupOptions } from './entryChoices';
 
 const skill = (subCategory: string): SkillItem => ({
   _id: subCategory,
@@ -26,6 +27,18 @@ describe('entryChoices', () => {
     expect(choiceLabel('educationType', 'summer_school', 'fr')).toBe('Summer School');
     // A group keeps the name somebody gave it.
     expect(choiceLabel('skillGroup', 'CI/CD e-tools', 'pt-br')).toBe('CI/CD e-tools');
+  });
+
+  it('tells a result from taking part like the service does', () => {
+    for (const text of examples.tookPart.yes) {
+      expect(outcomeOf('', text), text).toBe('participation');
+      // What somebody chose comes before what the text says.
+      expect(outcomeOf('result', text), text).toBe('result');
+    }
+    for (const text of examples.tookPart.no) {
+      expect(outcomeOf(undefined, text), text).toBe('result');
+      expect(outcomeOf('participation', text), text).toBe('participation');
+    }
   });
 
   it('lists the usual groups first, then each added one once', () => {

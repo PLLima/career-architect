@@ -230,6 +230,18 @@ describe('sectionMeta helpers', () => {
       tone: 'soft-skill',
     });
 
+    // Taking part is named on the card, also when nobody chose it; a result is not.
+    const labelsOf = (awardOrRole: string, outcome = '') =>
+      summarizeSectionItem(
+        'achievements',
+        { event: { en: 'Hackathon' }, awardOrRole: { en: awardOrRole }, metadata: { outcome } },
+        'en',
+      ).badges.map((badge) => badge.label);
+    expect(labelsOf('Participant')).toEqual(['Took part only']);
+    expect(labelsOf('Selected Participant', 'participation')).toEqual(['Took part only']);
+    expect(labelsOf('Participant', 'result')).toEqual([]);
+    expect(labelsOf('Bronze Medal')).toEqual([]);
+
     const faSummary = summarizeSectionItem(
       'focusAreas',
       profile.focusAreas[0] as unknown as Record<string, unknown>,

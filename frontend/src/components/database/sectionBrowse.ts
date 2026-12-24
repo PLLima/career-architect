@@ -13,7 +13,7 @@ import {
   type SortDef,
   type SortValue,
 } from '../../utils/browse';
-import { choiceLabel, choiceOptions, levelLabel } from '../../utils/entryChoices';
+import { choiceLabel, choiceOptions, levelLabel, outcomeOf } from '../../utils/entryChoices';
 import { findFrameworkSpec, isNativeLanguageLevel } from './languageFrameworks';
 import { pickLocalized } from './sectionMeta';
 
@@ -84,6 +84,15 @@ function issueDates(item: Item): string[] {
     ? item.dateIssued.map((d) => text(d)).filter(Boolean)
     : [];
 }
+
+const latestIssue = (item: Item): string => issueDates(item).sort().at(-1) ?? '';
+
+/** Whether an achievement counts as a result, also where that is left to the app. */
+const outcome = (item: Item, { locale }: BrowseContext) =>
+  outcomeOf(
+    record(item, 'metadata').outcome,
+    pickLocalized(localized(item, 'awardOrRole'), locale),
+  );
 
 function displayOrder(item: Item): number {
   return Number(record(item, 'metadata').displayOrder ?? 0);
@@ -412,6 +421,14 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
   },
   achievements: {
     filters: [
+      {
+        key: 'outcome',
+        label: 'Outcome',
+        allLabel: 'All outcomes',
+        options: (_items, ctx) =>
+          choiceOptions('outcome', ctx.locale, ['result', 'participation']),
+        matches: (item, value, ctx) => outcome(item, ctx) === value,
+      },
       localizedFilter('eventType', 'Event type', 'All event types'),
       yearFilter('Year', (item) => [...new Set(issueDates(item).map((d) => d.slice(0, 4)))]),
       websiteFilter,
@@ -422,7 +439,14 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
         key: 'date',
         label: 'Most recent',
         defaultDir: 'desc',
-        value: (item) => orNull(issueDates(item).sort().at(-1) ?? ''),
+        value: (item) => orNull(latestIssue(item)),
+      },
+      {
+        // As a one-page resume chooses: results first, the latest of each before the others.
+        key: 'outcome',
+        label: 'Outcome',
+        defaultDir: 'desc',
+        value: (item, ctx) => `${outcome(item, ctx) === 'result' ? 1 : 0}|${latestIssue(item)}`,
       },
       localizedSort('event', 'Event / award'),
       localizedSort('issuer', 'Issuer'),

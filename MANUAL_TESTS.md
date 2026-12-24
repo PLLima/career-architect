@@ -136,6 +136,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | SEC-17 | Add a `TEST` language. Choose the framework **CEFR** and a level, then another framework. Choose **Custom Framework** and save without a name. Then cancel. | A new language has no level until you choose one, and changing the framework asks for the level again. The name of your own framework is asked for. |
 | ☐ | SEC-18 | In a `TEST` project, select **New Skill** and open **Sub-Category**. Type `languages`, and press `Enter`. Open it again, type `TEST Group`, and press `Enter`. Then cancel. | The list looks and works like the one of the countries. The first text finds the group that exists, `Languages`, and does not offer to add it again. The second is offered as a new group, and becomes the one of this skill. |
 | ☐ | SEC-19 | In a `TEST` education entry, choose `Germany` as the **Country** and `Language Course` as the **Education Type**, and select **FR**. Open both lists, and do the same with **PT-BR**. Save the entry, select **FR** for the whole list, and open the filter **Type**. | The lists, the chosen values, the card of the entry and the filter show the names in the language you selected (`Allemagne`, `Cours de langue`). The countries are in the alphabetical order of that language. The other lists of an entry do the same: a skill's category, sub-category and level, a language's framework and level, and an achievement's outcome. |
+| ☐ | SEC-20 | In **Achievements**, add a `TEST` entry with `Participant` as its award or role, and leave **Outcome** at **Decided from the award or role**. Open the filter **Outcome**, choose **Took part only**, and then **Prize, medal, ranking or selection**. Clear the filter, and sort by **Outcome** in both directions. Then edit the entry, choose **Prize, medal, ranking or selection** as its **Outcome**, and save. Delete it. | The card says **Took part only**, although nobody chose it, and the filter finds it with the others that only say so. Sorted by outcome, results come first, the latest before the others. After the edit, the label is gone and the entry is among the results. |
 
 ### 5. Visual Media (MED)
 
@@ -338,6 +339,7 @@ These are not faults:
 | What is kept or cleared | CLR and SAF |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16 and APP-8 |
+| What a section is filtered or sorted by | SEC-7, SEC-19 and SEC-20 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB and SAF-7 |

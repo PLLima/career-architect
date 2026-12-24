@@ -9,6 +9,7 @@ import json
 import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -431,6 +432,18 @@ class TestToldAchievements(unittest.TestCase):
                 self._with_role("award-1", role, outcome)
                 lead = with_results_first(_lead(), self.prepared, "en")
                 self.assertIs("award-1" in lead.refs, stays)
+
+    def test_the_list_of_achievements_judges_the_words_the_same_way(self) -> None:
+        """The interface filters and labels them by the same examples."""
+        examples = json.loads(
+            Path(__file__).with_name("entry_examples.json").read_text(encoding="utf-8")
+        )["tookPart"]
+        for stays, roles in ((False, examples["yes"]), (True, examples["no"])):
+            for role in roles:
+                with self.subTest(role=role):
+                    self._with_role("award-1", role)
+                    lead = with_results_first(_lead(), self.prepared, "en")
+                    self.assertIs("award-1" in lead.refs, stays)
 
     def test_a_participation_fills_a_place_that_would_stay_empty(self) -> None:
         """It stays when every result is shown already, or told by another entry."""

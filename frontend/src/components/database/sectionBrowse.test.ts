@@ -353,6 +353,33 @@ describe('sectionBrowse', () => {
       'a3',
     ]);
 
+    // Said by the entry, or read in its award; results first, the latest before the others.
+    const outcomes: Item[] = [
+      { _id: 'old', awardOrRole: { fr: 'Médaille' }, dateIssued: ['2018-11'] },
+      { _id: 'auto', awardOrRole: { fr: 'Participant' }, dateIssued: ['2026-01'] },
+      {
+        _id: 'said',
+        awardOrRole: { fr: 'Participant sélectionné' },
+        dateIssued: ['2026-12'],
+        metadata: { outcome: 'participation' },
+      },
+      { _id: 'new', awardOrRole: { fr: '1re place' }, dateIssued: ['2025-10'] },
+    ];
+    expect(filterOptions('achievements', outcomes, 'outcome')).toEqual([
+      'Prix, médaille, classement ou sélection',
+      'Participation seulement',
+    ]);
+    expect(browse('achievements', outcomes, { filters: { outcome: 'participation' } })).toEqual([
+      'said',
+      'auto',
+    ]);
+    expect(browse('achievements', outcomes, { sortBy: 'outcome', sortDir: 'desc' })).toEqual([
+      'new',
+      'old',
+      'said',
+      'auto',
+    ]);
+
     const interests: Item[] = [
       { _id: 'i1', title: { en: 'Chess' }, metadata: { displayOrder: 0, showOnWebsite: true } },
       { _id: 'i2', title: { en: 'Alpinism' }, metadata: { displayOrder: 0, showOnWebsite: false } },

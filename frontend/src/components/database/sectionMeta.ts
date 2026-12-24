@@ -16,7 +16,7 @@ import {
   formatEnumLabel,
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
-import { choiceLabel, levelLabel } from '../../utils/entryChoices';
+import { choiceLabel, levelLabel, outcomeOf } from '../../utils/entryChoices';
 
 /** Career Database views: Profile Core, media, each section, documents and external profiles. */
 export type DatabaseNavKey =
@@ -476,6 +476,8 @@ export function summarizeSectionItem(
     case 'achievements': {
       const it = rawItem as unknown as AchievementItem;
       const eventTypeLabel = pickLocalized(it.eventType, locale);
+      const awardOrRole = pickLocalized(it.awardOrRole, locale);
+      const outcome = outcomeOf(it.metadata?.outcome, awardOrRole);
       const displayTitle = pickLocalized(it.metadata?.displayTitle, locale);
       const linkText = pickLocalized(it.metadata?.linkText, locale);
       const websiteSettings: WebsiteMetadataEntry[] = [
@@ -493,7 +495,7 @@ export function summarizeSectionItem(
       return {
         title: pickLocalized(it.event, locale) || 'Untitled Achievement',
         subtitle: [
-          pickLocalized(it.awardOrRole, locale),
+          awardOrRole,
           pickLocalized(it.issuer, locale),
         ]
           .filter(Boolean)
@@ -502,7 +504,9 @@ export function summarizeSectionItem(
         description: '',
         badges: [
           ...(eventTypeLabel ? [{ label: formatEnumLabel(eventTypeLabel) }] : []),
-          ...(it.metadata?.outcome === 'participation' ? [{ label: choiceLabel('outcome', 'participation', locale) }] : []),
+          ...(outcome === 'participation'
+            ? [{ label: choiceLabel('outcome', outcome, locale) }]
+            : []),
         ],
         techStackRefs: [],
         linkUrl: it.link || '',

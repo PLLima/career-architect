@@ -24,6 +24,16 @@
     ["09-2025", "2025-09"], ["Sep 2025", "2025-09"], ["sept. 2025", "2025-09"],
     [" september-2025 ", "2025-09"], ["June 2025", "2025-06"]
   ],
+  "tookPart": {
+    "yes": [
+      "Participant", " participant ", "PARTICIPANTE", "Participation", "Participação", "Attendee",
+      "Contestant 2025", "*Participant*"
+    ],
+    "no": [
+      "", "Selected Participant (100+ Builders)", "Participant sélectionné", "Bronze Medal",
+      "Attended as a volunteer", "Top 10"
+    ]
+  },
   "wholeNumber": {
     "minimum": 1,
     "maximum": 50,

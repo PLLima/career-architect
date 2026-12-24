@@ -112,6 +112,31 @@ export function skillGroupOptions(
   );
 }
 
+// An award or role that is only one of these words names no result.
+const TOOK_PART = new Set([
+  'participant',
+  'participante',
+  'participation',
+  'participacao',
+  'attendee',
+  'contestant',
+]);
+
+/**
+ * What an achievement counts as where a one-page resume has to choose: what somebody said, or
+ * else what its award or role says. The service has the same rule (`_only_took_part`).
+ */
+export function outcomeOf(said: unknown, awardOrRole: string): 'result' | 'participation' {
+  const words = awardOrRole
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/\b(?:19|20)\d{2}\b/g, ' ')
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+|&/gu);
+  const tookPart = said ? said === 'participation' : TOOK_PART.has(words?.join(' ') ?? '');
+  return tookPart ? 'participation' : 'result';
+}
+
 /** A skill's level, as its card shows it. */
 export const levelLabel = (level: number, locale: ProfileLocale): string =>
   `${names('Level', 'Niveau', 'Nível')[locale]} ${level}/5`;

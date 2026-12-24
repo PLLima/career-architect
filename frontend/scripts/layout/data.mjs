@@ -113,7 +113,7 @@ const profile = {
     metadata: { displayTitle: {}, linkText: {}, showOnWebsite: true },
     event: same('International Student Hackathon'),
     eventType: same('Hackathon'),
-    awardOrRole: same('1st place out of more than twenty teams'),
+    awardOrRole: same(i ? 'Participant' : '1st place out of more than twenty teams'),
     issuer: same('Foundation'),
   })),
   interests: [{ _id: 'i1', title: same('Chess and puzzles'), metadata: { displayOrder: 1 } }],

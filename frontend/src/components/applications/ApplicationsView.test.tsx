@@ -161,8 +161,6 @@ describe('ApplicationsView', () => {
     await user.click(tile);
     expect(titles()).toHaveLength(2);
     expect(screen.queryByRole('combobox', { name: 'Situation' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Stage reached' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'More filters' }));
     for (const [filter, option, title] of [
       ['Status', 'Not applied yet', 'Data Engineer'],
       ['Stage reached', 'Documents', 'Simulation Engineer'],

@@ -1,5 +1,5 @@
 import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type AvailableFilter, type BrowseState, hasActiveFilters } from '../../utils/browse';
 import { DayField } from './DayField';
 import { SelectMenu } from './SelectMenu';
@@ -21,9 +21,23 @@ const LABEL_CLASS = 'block text-[11px] font-medium text-text-muted';
 const SMALL_BUTTON_CLASS =
   'inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-0.5 font-medium text-text-secondary hover:border-accent hover:text-accent';
 
+/** The narrowest a field gets and the room between two, as in the grid below. */
+const FIELD_REM = 10.5;
+const GAP_REM = 0.625;
+
+/** How many fields fit on one line; all of them where nothing can be measured. */
+function fieldsPerLine(line: HTMLElement): number {
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const width = line.getBoundingClientRect().width / rem;
+  return width > 0
+    ? Math.max(1, Math.floor((width + GAP_REM) / (FIELD_REM + GAP_REM)))
+    : Number.POSITIVE_INFINITY;
+}
+
 /**
- * Search, filters and result count above a list; its order is chosen in `SortControls`. A
- * list with nothing to search or filter shows no bar.
+ * Search, filters and result count above a list; its order is chosen in `SortControls`. One
+ * line of fields is always shown, and what does not fit on it is under "More filters". A list
+ * with nothing to search or filter shows no bar.
  */
 export function BrowseBar({
   itemNoun,
@@ -37,6 +51,37 @@ export function BrowseBar({
 }: BrowseBarProps) {
   const baseId = useId();
   const [showsMore, setShowsMore] = useState(false);
+  const [perLine, setPerLine] = useState(Number.POSITIVE_INFINITY);
+  // Emptying the filter that was just used must not take its field away.
+  const [lastUsed, setLastUsed] = useState('');
+  const fieldsRef = useRef<HTMLDivElement | null>(null);
+  const measure = useCallback((fields: HTMLDivElement) => {
+    fieldsRef.current = fields;
+    const update = () => {
+      const next = fieldsPerLine(fields);
+      setPerLine(next);
+      // Whoever is in a field that no longer fits stays in it.
+      const focused = [...fields.children].findIndex((field) =>
+        field.contains(document.activeElement),
+      );
+      if (focused >= next) {
+        setShowsMore(true);
+      }
+    };
+    update();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+    observer?.observe(fields);
+    return () => observer?.disconnect();
+  }, []);
+  // The button that clears the filters goes with them, so the keyboard goes on in the first field.
+  const isCleared = useRef(false);
+  useEffect(() => {
+    if (isCleared.current) {
+      isCleared.current = false;
+      fieldsRef.current?.querySelector<HTMLElement>('input, button')?.focus();
+    }
+  });
+
   const count = (
     <>
       Showing {visibleCount} of {totalCount} {itemNoun}
@@ -51,113 +96,123 @@ export function BrowseBar({
     );
   }
 
-  const more = filters.filter(({ def }) => def.isMore);
-  // A filter in use is never out of sight.
-  const shown = filters.filter(({ def }) => !def.isMore || showsMore || state.filters[def.key]);
+  const searchFields = onQueryChange ? 1 : 0;
+  const room = Math.max(0, perLine - searchFields);
+  const isInUse = ({ def }: AvailableFilter) => Boolean(state.filters[def.key]);
+  // What is in use comes first on the line, so that it is out of sight only when the line is full.
+  const byNeed = new Set([
+    ...filters.filter(({ def }) => def.key === lastUsed),
+    ...filters.filter(isInUse),
+    ...filters,
+  ]);
+  const line = [...byNeed].slice(0, room);
+  const shown = showsMore ? filters : filters.filter((filter) => line.includes(filter));
+  const hiddenInUse = filters.filter(isInUse).length - shown.filter(isInUse).length;
   const isFiltered = hasActiveFilters(state) || Boolean(query);
-  // A few fields share one row with the count instead of stretching over the whole width.
-  const isShort = shown.length + (onQueryChange ? 1 : 0) <= 2;
+  // One or two fields do not stretch over the whole width.
+  const isShort = filters.length + searchFields <= 2;
 
   return (
     <div
       data-testid="browse-bar"
       className="@container rounded-xl border border-border-subtle bg-surface-panel p-3"
     >
-      <div className={isShort ? 'flex flex-wrap items-end justify-between gap-x-4' : ''}>
-        <div
-          className={
-            isShort
-              ? 'flex min-w-0 flex-1 basis-60 flex-wrap gap-2.5 *:min-w-0 *:flex-1 *:basis-40 @md:*:max-w-56'
-              : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] items-start gap-2.5'
-          }
-        >
-          {onQueryChange && (
-            <div className="space-y-1">
-              <label htmlFor={`${baseId}-search`} className={LABEL_CLASS}>
-                Search
-              </label>
-              <div className="relative">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
-                />
-                <input
-                  id={`${baseId}-search`}
-                  type="search"
-                  value={query ?? ''}
-                  placeholder={`Search ${itemNoun}`}
-                  onChange={(event) => onQueryChange(event.target.value)}
-                  className="h-8 w-full rounded-lg border border-border-subtle bg-surface-base pl-7 pr-2 text-xs text-text-primary outline-none placeholder:text-text-muted focus:border-accent"
-                />
-              </div>
+      <div
+        ref={measure}
+        className={
+          isShort
+            ? 'flex flex-wrap gap-2.5 *:min-w-0 *:flex-1 *:basis-40 @md:*:max-w-56'
+            : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] items-start gap-2.5'
+        }
+      >
+        {onQueryChange && (
+          <div className="space-y-1">
+            <label htmlFor={`${baseId}-search`} className={LABEL_CLASS}>
+              Search
+            </label>
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+              />
+              <input
+                id={`${baseId}-search`}
+                type="search"
+                value={query ?? ''}
+                placeholder={`Search ${itemNoun}`}
+                onChange={(event) => onQueryChange(event.target.value)}
+                className="h-8 w-full rounded-lg border border-border-subtle bg-surface-base pl-7 pr-2 text-xs text-text-primary outline-none placeholder:text-text-muted focus:border-accent"
+              />
             </div>
-          )}
-          {shown.map(({ def, options }) => {
-            const id = `${baseId}-filter-${def.key}`;
-            const value = state.filters[def.key] ?? '';
-            const choose = (next: string) => {
-              if (def.isMore) {
-                // Emptying it must not take the field away.
-                setShowsMore(true);
-              }
-              onChange({ ...state, filters: { ...state.filters, [def.key]: next } });
-            };
-            return options ? (
-              <div key={def.key} className="space-y-1">
-                <label htmlFor={id} className={LABEL_CLASS}>
-                  {def.label}
-                </label>
-                <SelectMenu
-                  id={id}
-                  value={value}
-                  onChange={choose}
-                  options={[{ value: '', label: def.allLabel }, ...options]}
-                />
-              </div>
-            ) : (
-              <DayField
-                key={def.key}
-                label={def.label}
-                labelClass={LABEL_CLASS}
-                calendarLabel={`Choose a day: ${def.label}`}
+          </div>
+        )}
+        {shown.map(({ def, options }) => {
+          const id = `${baseId}-filter-${def.key}`;
+          const value = state.filters[def.key] ?? '';
+          const choose = (next: string) => {
+            setLastUsed(def.key);
+            onChange({ ...state, filters: { ...state.filters, [def.key]: next } });
+          };
+          return options ? (
+            <div key={def.key} className="space-y-1">
+              <label htmlFor={id} className={LABEL_CLASS}>
+                {def.label}
+              </label>
+              <SelectMenu
+                id={id}
                 value={value}
                 onChange={choose}
+                options={[{ value: '', label: def.allLabel }, ...options]}
               />
-            );
-          })}
-        </div>
+            </div>
+          ) : (
+            <DayField
+              key={def.key}
+              label={def.label}
+              labelClass={LABEL_CLASS}
+              calendarLabel={`Choose a day: ${def.label}`}
+              value={value}
+              onChange={choose}
+            />
+          );
+        })}
+      </div>
 
-        <div className="mt-2.5 flex min-h-5 flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
-          <span role="status" className="cursor-text select-text">
-            {count}
-          </span>
-          <span className="flex flex-wrap items-center gap-2">
-            {isFiltered && (
-              <button
-                type="button"
-                onClick={() => {
-                  onChange({ ...state, filters: {} });
-                  onQueryChange?.('');
-                }}
-                className={SMALL_BUTTON_CLASS}
-              >
-                <RotateCcw aria-hidden="true" className="h-3 w-3" />
-                Clear filters
-              </button>
-            )}
-            {more.length > 0 && (
-              <button
-                type="button"
-                aria-expanded={showsMore}
-                onClick={() => setShowsMore(!showsMore)}
-                className={SMALL_BUTTON_CLASS}
-              >
-                <SlidersHorizontal aria-hidden="true" className="h-3 w-3" />
-                {showsMore ? 'Fewer filters' : 'More filters'}
-              </button>
-            )}
-          </span>
-        </div>
+      <div className="mt-2.5 flex min-h-5 flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
+        <span role="status" className="cursor-text select-text">
+          {count}
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={() => {
+                onChange({ ...state, filters: {} });
+                onQueryChange?.('');
+                isCleared.current = true;
+              }}
+              className={SMALL_BUTTON_CLASS}
+            >
+              <RotateCcw aria-hidden="true" className="h-3 w-3" />
+              Clear filters
+            </button>
+          )}
+          {filters.length > room && (
+            <button
+              type="button"
+              aria-expanded={showsMore}
+              onClick={() => {
+                setShowsMore(!showsMore);
+                setLastUsed('');
+              }}
+              className={SMALL_BUTTON_CLASS}
+            >
+              <SlidersHorizontal aria-hidden="true" className="h-3 w-3" />
+              {showsMore ? 'Fewer filters' : 'More filters'}
+              {hiddenInUse > 0 && ` (${hiddenInUse} in use)`}
+            </button>
+          )}
+        </span>
       </div>
     </div>
   );

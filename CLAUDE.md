@@ -85,7 +85,7 @@ Run the stacks a change touches for each commit, and all of them before the fina
 - **Nothing leaves the computer unconfirmed**: every write to GitHub, Cloudinary or the website needs an explicit user action. LinkedIn is copy-only.
 - **GitHub repository settings are suggestions**, reviewed and applied field by field. Never write a project's career description to a repository.
 - **Never invent facts** (numbers, dates, links) in drafted text. Mask personal data (`PIIShield`) before any cloud model call.
-- **Every list** gets search, filters, sorting and pagination through the shared browse components.
+- **Every list** gets search, filters, sorting and pagination through the shared browse components: sorting next to the title, one line of filters with the rest under **More filters**, and the number of entries below them.
 - **Accessibility is WCAG 2.1 AA**: keyboard operable, visible focus, focus kept inside dialogs and restored on close, labeled controls, `prefers-reduced-motion` respected.
 - **Linux, Windows and macOS** all matter; say so when a platform could not be tested.
 - Personal preferences (README layout, LinkedIn style) are defaults that a later setup wizard will make configurable: keep them in one place.

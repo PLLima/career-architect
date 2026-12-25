@@ -26,8 +26,6 @@ export interface FilterDef<T, C> {
    * sort orders are offered for what it leaves, and follow it when it changes.
    */
   scope?: boolean;
-  /** Behind "More Filters", for what is seldom needed. */
-  isMore?: boolean;
   /** For a filter that takes a day instead of an option: the day of an item, or "". */
   day?: (item: T) => string;
 }
@@ -44,6 +42,7 @@ export interface SortDef<T, C> {
 }
 
 export interface BrowseConfig<T, C> {
+  /** The most useful first: in a narrow window the last ones are under "More filters". */
   filters: FilterDef<T, C>[];
   sorts: SortDef<T, C>[];
 }
@@ -55,7 +54,7 @@ export interface BrowseState {
 }
 
 export interface AvailableFilter {
-  def: { key: string; label: string; allLabel: string; isMore?: boolean };
+  def: { key: string; label: string; allLabel: string };
   /** None for a filter that takes a day. */
   options: BrowseOption[] | null;
 }
@@ -111,7 +110,6 @@ export function dayFilters<T, C>(
     key,
     label: labels[key],
     allLabel: '',
-    isMore: true,
     day,
     options: () => [],
     matches: (item, value) => {

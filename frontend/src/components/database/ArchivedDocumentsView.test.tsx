@@ -170,7 +170,6 @@ describe('ArchivedDocumentsView', () => {
 
     chooseOption(screen.getByLabelText('Company'), 'JPMorganChase');
     chooseOption(screen.getByLabelText('Country'), 'France');
-    await user.click(screen.getByRole('button', { name: 'More filters' }));
     fireEvent.change(screen.getByLabelText('Saved from'), { target: { value: '2026-12-14' } });
     fireEvent.change(screen.getByLabelText('Saved until'), { target: { value: '2026-12-14' } });
     expect(screen.getByText(/Showing 1 of 4 resume/i)).toBeInTheDocument();

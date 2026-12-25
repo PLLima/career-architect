@@ -290,4 +290,63 @@ export const documentTests = {
     await app.button(/^Undo/).click();
     await app.expect('After undoing', state, filled);
   },
+  'PUB-11': async (app) => {
+    const { save, aDayLater } = app.service;
+    const languages = ['en', 'fr', 'pt-br'];
+    for (const [index, country] of ['France', 'Germany', 'Brazil'].entries()) {
+      await save({
+        document_type: 'resume',
+        role: `Resume ${index}`,
+        company: `TEST ${country}`,
+        country,
+        language: languages[index],
+      });
+      await aDayLater();
+    }
+    await app.restart();
+    await openSavedDocuments(app);
+    const more = app.button('More filters');
+    const less = app.button('Fewer filters');
+    const lines = async () => (await app.filterLines()).length;
+    const everything = ['Search', 'Language', 'Company', 'Country', 'Saved from', 'Saved until'];
+
+    await app.resize(2400);
+    await app.expect('A wide window', app.filterLines, [everything]);
+    await app.expect('More filters', () => more.count(), 0);
+    let fields = everything.length;
+    for (const width of [1280, 1000, 420]) {
+      await app.resize(width);
+      await more.waitFor();
+      await app.expect(`The lines at ${width} px`, lines, 1);
+      const now = (await app.filterLines())[0].length;
+      if (now >= fields) {
+        throw new Error(`${now} fields at ${width} px, which is not fewer than ${fields}`);
+      }
+      fields = now;
+    }
+    // Every filter is one click away, and the one in use comes along when the others go.
+    await more.click();
+    await app.expect('Every filter', async () => (await app.filterLines()).flat(), everything);
+    await app.choose('Country', 'Germany');
+    await less.click();
+    await app.expect('The filter in use', async () => (await app.filterLines()).flat(), [
+      ...(fields > 1 ? ['Search'] : []),
+      'Country',
+    ]);
+    await app.expect('The list', () => titlesOf(app), ['Resume 1']);
+    // The number of entries starts where the fields start, with many of them and with one.
+    const starts = () =>
+      app.page.getByTestId('browse-bar').evaluate((bar) => {
+        const left = (node) => Math.round(node.getBoundingClientRect().left);
+        return left(bar.querySelector('[role=status]')) - left(bar.querySelector('label'));
+      });
+    await app.expect('The number of entries', starts, 0);
+    await app.resize(1280);
+    for (const section of ['Languages', 'Volunteering', 'Skills']) {
+      await app.openSection(new RegExp(`^${section}`));
+      if (await app.page.getByTestId('browse-bar').count()) {
+        await app.expect(`The number of entries in ${section}`, starts, 0);
+      }
+    }
+  },
 };

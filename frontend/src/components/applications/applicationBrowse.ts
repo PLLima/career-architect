@@ -79,14 +79,13 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
       options: () => optionsOf(SOURCE_LABELS),
       matches: ({ posting }, value) => posting.source === value,
     },
-    { ...byName('event_name', 'Event', 'All events'), isMore: true },
+    byName('event_name', 'Event', 'All events'),
     {
       key: 'stage',
       label: 'Stage reached',
       allLabel: 'All stages',
       options: () => optionsOf(STAGE_LABELS),
       matches: ({ status }, value) => status.stage === value,
-      isMore: true,
     },
     {
       key: 'channel',
@@ -94,7 +93,6 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
       allLabel: 'All ways',
       options: () => optionsOf(CHANNEL_LABELS),
       matches: ({ channel }, value) => channel === value,
-      isMore: true,
     },
     {
       key: 'posting',
@@ -102,7 +100,6 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
       allLabel: 'All postings',
       options: () => optionsOf(POSTING_STATUS_LABELS),
       matches: ({ posting }, value) => posting.status === value,
-      isMore: true,
     },
     ...dayFilters<Application, null>(
       { from: 'Applied from', until: 'Applied until' },

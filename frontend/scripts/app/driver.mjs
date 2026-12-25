@@ -3,6 +3,8 @@ const WAIT_MS = 8000;
 /** Writing two documents runs pdflatex twice. */
 const WRITE_MS = 40_000;
 
+const WINDOW = { width: 1280, height: 720 };
+
 /** A day of the computer's own calendar, as the app writes it. */
 export function dayFromToday(days) {
   const day = new Date();
@@ -53,6 +55,7 @@ export function driveApp(page, address, service) {
 
     /** Opens the app as if it was just installed. */
     async open() {
+      await page.setViewportSize(WINDOW);
       // A page without the app, which would keep its unsaved work again while it leaves.
       await page.goto(`${address}/nothing`);
       await page.evaluate(() => {
@@ -87,6 +90,16 @@ export function driveApp(page, address, service) {
     /** Chooses one of the answers shown, by how it starts. */
     tick: (answer, scope = page) =>
       scope.getByRole('radio', { name: new RegExp(`^${answer}`) }).check(),
+    resize: (width) => page.setViewportSize({ ...WINDOW, width }),
+    /** The names of the filters above the list, on the lines they are on. */
+    filterLines: () =>
+      page
+        .getByTestId('browse-bar')
+        .locator('label')
+        .evaluateAll((labels) => {
+          const lines = Map.groupBy(labels, (label) => Math.round(label.getBoundingClientRect().top));
+          return [...lines.values()].map((line) => line.map((label) => label.textContent));
+        }),
     confirm: (label) => button(label, true, page.getByRole('alertdialog')).click(),
 
     /** Fills in a job application in the Document Studio. */

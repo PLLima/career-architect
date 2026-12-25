@@ -120,5 +120,19 @@ export function findLayoutProblems() {
       problems.add(`${describe(element)} is covered by ${describe(cover)}`);
     }
   }
+
+  // Above a list: one line of filters unless more were asked for, and the count below its start.
+  for (const bar of document.querySelectorAll('[data-testid=browse-bar]')) {
+    const [fields, last] = bar.children;
+    const tops = new Set([...fields.children].map((field) => field.getBoundingClientRect().top));
+    const isOpen = last.querySelector('[aria-expanded=true]') !== null;
+    if (tops.size > 1 && !isOpen) {
+      problems.add(`filters on ${tops.size} lines: ${describe(fields)}`);
+    }
+    const count = last.querySelector('[role=status]').getBoundingClientRect();
+    if (Math.abs(count.left - fields.getBoundingClientRect().left) > 1) {
+      problems.add(`the number of entries is not on the left: ${describe(last)}`);
+    }
+  }
   return [...problems];
 }

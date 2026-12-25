@@ -1,0 +1,66 @@
+import {
+  type DatabaseNavKey,
+  PROFILE_SECTIONS,
+} from '../components/database/sectionMeta';
+import { forgetDraft, keptDraftOf } from '../hooks/useKeptDraft';
+
+/** Where each form keeps what was not saved yet, on this computer. */
+export const APPLICATION_DRAFT_KEY = 'career-architect:unsaved-application:v1';
+export const ENTRY_DRAFT_KEY = 'career-architect:unsaved-entry:v1';
+export const PROFILE_DRAFT_KEY = 'career-architect:unsaved-profile:v1';
+
+/** The forms of an application, by the name its draft is kept under. */
+export const APPLICATION_FORMS = ['status', 'details', 'posting'] as const;
+
+/** Forms with unsaved changes in one place of the app. */
+export interface UnsavedForms {
+  place: 'Applications' | 'Career Database';
+  /** What the changes are to, as a sentence names it: "a project", "Profile Core". */
+  subjects: string[];
+  /** The part of the Career Database that has the first of them. */
+  section: DatabaseNavKey;
+}
+
+/** "a new project", "an education entry". */
+function entryName(kind: string, id: string): string | null {
+  const singular = PROFILE_SECTIONS.find(({ key }) => key === kind)?.singular.toLowerCase();
+  if (!singular) {
+    return null;
+  }
+  return id ? `${/^[aeiou]/.test(singular) ? 'an' : 'a'} ${singular}` : `a new ${singular}`;
+}
+
+/** Every form that still waits to be saved, by the place that has it. */
+export function unsavedForms(): UnsavedForms[] {
+  const applicationForm = keptDraftOf(APPLICATION_DRAFT_KEY)?.kind;
+  const entry = keptDraftOf(ENTRY_DRAFT_KEY);
+  const name = entry && entryName(entry.kind, entry.id);
+  const career = [
+    ...(entry && name ? [{ subject: name, section: entry.kind as DatabaseNavKey }] : []),
+    ...(keptDraftOf(PROFILE_DRAFT_KEY)
+      ? [{ subject: 'Profile Core', section: 'core' as const }]
+      : []),
+  ];
+  return [
+    ...(APPLICATION_FORMS.some((form) => form === applicationForm)
+      ? [{ place: 'Applications' as const, subjects: ['an application'], section: 'core' as const }]
+      : []),
+    ...(career.length > 0
+      ? [
+          {
+            place: 'Career Database' as const,
+            subjects: career.map(({ subject }) => subject),
+            section: career[0].section,
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Drops what was not saved in one place. */
+export function discardForms({ place }: UnsavedForms): void {
+  (place === 'Applications'
+    ? [APPLICATION_DRAFT_KEY]
+    : [ENTRY_DRAFT_KEY, PROFILE_DRAFT_KEY]
+  ).forEach(forgetDraft);
+}

@@ -36,6 +36,7 @@ import { MainMenuHome } from './components/MainMenuHome';
 import type { DocumentTab } from './components/DocumentSwitcher';
 import { RestoredWorkNotice } from './components/RestoredWorkNotice';
 import { StrategyBanner } from './components/StrategyBanner';
+import { UnsavedFormsNotices } from './components/UnsavedFormsNotices';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { StudioHeader } from './components/StudioHeader';
 import { WorkspaceBanners } from './components/WorkspaceBanners';
@@ -121,6 +122,7 @@ import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { errorMessage } from './utils/errorMessage';
 import { keepAttachments } from './utils/keptAttachments';
 import { saveStoredRecord } from './utils/storedRecord';
+import type { UnsavedForms } from './utils/unsavedForms';
 import { handleTabListKeys } from './utils/tabListKeys';
 
 /** Where a document stands when nothing is done with it any more. */
@@ -242,6 +244,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   // Said until it is dismissed, discarded, or work in that view goes on.
   const [isStudioBack, setIsStudioBack] = useState(true);
   const [intakeBack, setIntakeBack] = useState<string[]>([]);
+  const [dismissedForms, setDismissedForms] = useState<readonly UnsavedForms['place'][]>([]);
   // Another number starts the Career Intake again, empty.
   const [intakeNumber, setIntakeNumber] = useState(0);
   const [form, setForm] = useState<StudioFormState>(restored.form);
@@ -1955,27 +1958,39 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           onOpenShortcuts={openShortcuts}
         />
 
-        {studioBack.length > 0 && (activeView === 'home' || activeView === 'studio') && (
-          <RestoredWorkNotice
-            parts={studioBack}
-            place="Document Studio"
-            hint={studioHint}
-            staying="What you have published stays in Saved Documents."
-            onOpen={activeView === 'home' ? handleOpenRestored : undefined}
-            onDiscard={discardStudio}
-            onDismiss={() => setIsStudioBack(false)}
-          />
-        )}
-        {intakeBack.length > 0 && (activeView === 'home' || activeView === 'intake') && (
-          <RestoredWorkNotice
-            parts={intakeBack}
-            place="Career Intake"
-            staying="What you have saved stays in your Career Database."
-            onOpen={activeView === 'home' ? () => setActiveView('intake') : undefined}
-            onDiscard={discardIntake}
-            onDismiss={() => setIntakeBack([])}
-          />
-        )}
+        {/* In a short window, several notices leave room for the view. */}
+        <div className="max-h-[45vh] shrink-0 overflow-y-auto">
+          {studioBack.length > 0 && (activeView === 'home' || activeView === 'studio') && (
+            <RestoredWorkNotice
+              parts={studioBack}
+              place="Document Studio"
+              hint={studioHint}
+              staying="What you have published stays in Saved Documents."
+              onOpen={activeView === 'home' ? handleOpenRestored : undefined}
+              onDiscard={discardStudio}
+              onDismiss={() => setIsStudioBack(false)}
+            />
+          )}
+          {intakeBack.length > 0 && (activeView === 'home' || activeView === 'intake') && (
+            <RestoredWorkNotice
+              parts={intakeBack}
+              place="Career Intake"
+              staying="What you have saved stays in your Career Database."
+              onOpen={activeView === 'home' ? () => setActiveView('intake') : undefined}
+              onDiscard={discardIntake}
+              onDismiss={() => setIntakeBack([])}
+            />
+          )}
+          {activeView === 'home' && (
+            <UnsavedFormsNotices
+              dismissed={dismissedForms}
+              onDismiss={(place) => setDismissedForms((prev) => [...prev, place])}
+              onOpen={({ place, section }) =>
+                place === 'Applications' ? openView('applications') : handleOpenDatabase(section)
+              }
+            />
+          )}
+        </div>
 
         {activeView === 'home' && (
           <MainMenuHome

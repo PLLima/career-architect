@@ -12,15 +12,16 @@ import { applyingStep, dayAfter, dayBefore } from '../../utils/applicationStatus
 import { checkRequired } from '../../utils/contactChecks';
 import { languageName } from '../../utils/languageNames';
 import { localIsoDate } from '../../utils/localTime';
+import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CheckedArea, CheckedField } from '../ui/CheckedField';
 import { CollapsibleFields } from '../ui/CollapsibleFields';
 import { DayField } from '../ui/DayField';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { FormDialog } from '../ui/FormDialog';
 import { ListField } from '../ui/ListField';
+import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import type { SelectOption } from '../ui/SelectMenu';
 import {
-  APPLICATION_DRAFT_KEY,
   DOCUMENT_NAMES,
   MAX_TEXT_CHARS,
   ORIGIN_LABELS,
@@ -28,7 +29,6 @@ import {
   optionsOf,
 } from './applicationMeta';
 import { HistoryFields } from './HistoryFields';
-import { RestoredDraftNote } from './RestoredDraftNote';
 import { ChannelField, SentDocumentsField } from './SentFields';
 
 const MAX_ANSWERS = 100;
@@ -82,11 +82,11 @@ export function DetailsDialog({
   onSave,
   onClose,
 }: DetailsDialogProps) {
-  const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<ApplicationDetails>(
-    APPLICATION_DRAFT_KEY,
-    'details',
-    application.id,
-    {
+  const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<ApplicationDetails>({
+    key: APPLICATION_DRAFT_KEY,
+    kind: 'details',
+    id: application.id,
+    usual: {
       resume_id: application.resume_id,
       cover_letter_id: application.cover_letter_id,
       sent_documents: application.sent_documents,
@@ -96,7 +96,7 @@ export function DetailsDialog({
       answered_questions: application.answered_questions,
       notes: application.notes,
     },
-  );
+  });
   const addQuestionRef = useRef<HTMLButtonElement | null>(null);
   const { history, answered_questions: answers } = draft;
   const applying = applyingStep(history);

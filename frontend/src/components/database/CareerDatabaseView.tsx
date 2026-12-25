@@ -68,7 +68,9 @@ import {
   summarizeSectionItem,
   type DatabaseNavKey,
 } from './sectionMeta';
+import { forgetDraft, keptDraftOf } from '../../hooks/useKeptDraft';
 import { errorMessage } from '../../utils/errorMessage';
+import { ENTRY_DRAFT_KEY } from '../../utils/unsavedForms';
 import { saveArchivedDocuments } from '../../utils/localExport';
 
 interface CareerDatabaseViewProps {
@@ -88,6 +90,34 @@ interface CareerDatabaseViewProps {
     profile: ProfessionalProfile,
     counts: ProfileSectionCounts,
   ) => void;
+}
+
+/** The form of an entry: a stored one, or a new one without an ID. */
+interface EntryForm {
+  section: ProfileSectionName;
+  itemId: string | null;
+  initialItem: Record<string, unknown>;
+  startItem?: Record<string, unknown>;
+}
+
+const storedItem = (
+  profile: ProfessionalProfile | null,
+  section: ProfileSectionName,
+  itemId: string,
+) =>
+  ((profile?.[section] ?? []) as unknown as Record<string, unknown>[]).find(
+    (item) => item._id === itemId,
+  );
+
+/** The form that holds changes nobody saved, or `null` when its entry is gone. */
+function formToReopen(
+  { kind, id }: { kind: string; id: string },
+  profile: ProfessionalProfile,
+): EntryForm | null {
+  const section = PROFILE_SECTIONS.find(({ key }) => key === kind)?.key;
+  const initialItem =
+    section && (id ? storedItem(profile, section, id) : createEmptySectionItem(section));
+  return section && initialItem ? { section, itemId: id || null, initialItem } : null;
 }
 
 /** Answers already given while saving an entry (see `handleSaveModalItem`). */
@@ -134,11 +164,7 @@ export function CareerDatabaseView({
     () => new Set(),
   );
 
-  const [modalState, setModalState] = useState<{
-    section: ProfileSectionName;
-    itemId: string | null;
-    initialItem: Record<string, unknown>;
-  } | null>(null);
+  const [modalState, setModalState] = useState<EntryForm | null>(null);
   const [modalSaving, setModalSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   // A project that would exceed the website's project cap, awaiting a choice.
@@ -182,6 +208,16 @@ export function CareerDatabaseView({
     try {
       const resp = await api.fetchProfile();
       applySyncedProfile(resp.profile, resp.counts);
+      const kept = keptDraftOf(ENTRY_DRAFT_KEY);
+      if (kept) {
+        const form = formToReopen(kept, resp.profile);
+        if (form) {
+          setModalState((open) => open ?? form);
+        } else {
+          forgetDraft(ENTRY_DRAFT_KEY);
+          setNotice('The entry you were changing no longer exists, so your unsaved changes are gone.');
+        }
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -296,9 +332,7 @@ export function CareerDatabaseView({
   };
 
   const findStoredItem = (section: ProfileSectionName, itemId: string) =>
-    ((profile?.[section] ?? []) as unknown as Record<string, unknown>[]).find(
-      (item) => item._id === itemId,
-    );
+    storedItem(profile, section, itemId);
 
   /**
    * Save the modal's entry, asking first when needed: a new entry that is
@@ -350,6 +384,7 @@ export function CareerDatabaseView({
         .filter((project) => hideOnWebsite?.includes(project._id))
         .map((project) => pickLocalized(project.name, viewLocale));
       applySyncedProfile(resp.profile, resp.counts);
+      forgetDraft(ENTRY_DRAFT_KEY);
       setModalState(null);
       recordChange(
         sectionChange(sectionKey, wasEditing ? 'updated' : 'added', payload, {
@@ -821,7 +856,9 @@ export function CareerDatabaseView({
             key={`${modalState.section}:${modalState.itemId ?? 'new'}`}
             section={modalState.section}
             initialItem={modalState.initialItem}
-            isEditing={Boolean(modalState.itemId)}
+            startItem={modalState.startItem}
+            itemId={modalState.itemId}
+            keepsDraft
             skills={profile?.skills ?? []}
             saving={modalSaving}
             error={modalError}
@@ -866,7 +903,8 @@ export function CareerDatabaseView({
               setModalState({
                 section: duplicatePrompt.section,
                 itemId: match.item_id,
-                initialItem: mergeEntries(stored, duplicatePrompt.payload),
+                initialItem: stored,
+                startItem: mergeEntries(stored, duplicatePrompt.payload),
               });
               setNotice(
                 `Review “${match.label}” with your new details merged in, then save it.`,

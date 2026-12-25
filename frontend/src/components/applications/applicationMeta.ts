@@ -10,9 +10,6 @@ import type {
 } from '../../api/applicationTypes';
 import type { SelectOption } from '../ui/SelectMenu';
 
-/** The form of an application that was not saved yet. */
-export const APPLICATION_DRAFT_KEY = 'career-architect:unsaved-application:v1';
-
 export const SOURCE_LABELS: Record<PostingSource, string> = {
   company_site: "The company's website",
   job_board: 'A job board',

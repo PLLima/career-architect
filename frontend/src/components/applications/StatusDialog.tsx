@@ -1,7 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import type { Application, Channel, SentDocument, StatusInput } from '../../api/applicationTypes';
+import { useKeptDraft } from '../../hooks/useKeptDraft';
 import {
-  type StatusKey,
+  STATUS_KEYS,
   dayBefore,
   keyOf,
   nextSteps,
@@ -9,15 +10,26 @@ import {
   statusOf,
 } from '../../utils/applicationStatus';
 import { today } from '../../utils/days';
+import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { choiceCardClass } from '../ui/choiceCard';
 import { CheckedArea, FieldError } from '../ui/CheckedField';
 import { DayField } from '../ui/DayField';
 import { FormDialog } from '../ui/FormDialog';
+import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import { MAX_TEXT_CHARS, documentsOf } from './applicationMeta';
 import { ChannelField, SentDocumentsField } from './SentFields';
 import { StatusField } from './StatusField';
 
 const OTHER = 'other';
+
+interface StatusDraft {
+  choice: string;
+  other: string;
+  date: string;
+  note: string;
+  channel: Channel | null;
+  sent: SentDocument[];
+}
 
 interface StatusDialogProps {
   application: Application;
@@ -31,13 +43,25 @@ interface StatusDialogProps {
 export function StatusDialog({ application, isSaving, error, onSave, onClose }: StatusDialogProps) {
   const { status, posting } = application;
   const steps = nextSteps(status);
-  const [choice, setChoice] = useState<StatusKey | typeof OTHER | ''>('');
-  const [other, setOther] = useState<StatusKey | ''>('');
+  const options = [...steps, { key: OTHER, label: 'Something else' } as const];
+  const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<StatusDraft>({
+    key: APPLICATION_DRAFT_KEY,
+    kind: 'status',
+    id: application.id,
+    usual: {
+      choice: '',
+      other: '',
+      date: today(),
+      note: '',
+      channel: application.channel,
+      sent: documentsOf(application),
+    },
+  });
+  const { date, note, channel, sent } = draft;
+  // An answer that is kept from before may not fit the status any more.
+  const choice = options.find(({ key: value }) => value === draft.choice)?.key ?? '';
+  const other = STATUS_KEYS.find((value) => value === draft.other) ?? '';
   const [isAsked, setAsked] = useState(false);
-  const [date, setDate] = useState(today);
-  const [note, setNote] = useState('');
-  const [channel, setChannel] = useState<Channel | null>(application.channel);
-  const [sent, setSent] = useState<SentDocument[]>(() => documentsOf(application));
   const groupRef = useRef<HTMLFieldSetElement | null>(null);
   const baseId = useId();
 
@@ -60,8 +84,6 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
     });
   };
 
-  const options = [...steps, { key: OTHER, label: 'Something else' } as const];
-
   return (
     <FormDialog
       title="Update Status"
@@ -70,10 +92,14 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
       saveLabel="Save Status"
       isSaving={isSaving}
       error={error}
-      isChanged={choice !== '' || note.trim() !== ''}
+      isChanged={isChanged}
       onSave={handleSave}
-      onClose={onClose}
+      onClose={() => {
+        forget();
+        onClose();
+      }}
     >
+      {isRestored && <RestoredDraftNote />}
       <fieldset
         ref={groupRef}
         className="min-w-0 space-y-1.5"
@@ -89,7 +115,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
               name={`${baseId}-step`}
               value={value}
               checked={choice === value}
-              onChange={() => setChoice(value)}
+              onChange={() => edit({ choice: value })}
               className="mt-0.5 shrink-0 accent-accent"
             />
             <span className="min-w-0">
@@ -106,13 +132,13 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
       </fieldset>
 
       {choice === OTHER && (
-        <StatusField label="New status" value={other} except={keyOf(status)} onChange={setOther} />
+        <StatusField label="New status" value={other} except={keyOf(status)} onChange={(next) => edit({ other: next })} />
       )}
 
       {isApplying && (
         <>
-          <SentDocumentsField application={application} value={sent} onChange={setSent} />
-          <ChannelField value={channel} onChange={setChannel} />
+          <SentDocumentsField application={application} value={sent} onChange={(next) => edit({ sent: next })} />
+          <ChannelField value={channel} onChange={(next) => edit({ channel: next })} />
         </>
       )}
 
@@ -125,7 +151,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
             ? {}
             : { after: dayBefore(application.history, application.history.length) }
         }
-        onChange={setDate}
+        onChange={(next) => edit({ date: next })}
       />
       <CheckedArea
         label="Note (optional)"
@@ -133,7 +159,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
         max={MAX_TEXT_CHARS}
         rows={3}
         placeholder="Shown with this step in the history"
-        onChange={setNote}
+        onChange={(next) => edit({ note: next })}
       />
     </FormDialog>
   );

@@ -8,6 +8,7 @@ import { KeepEntriesChoice } from './components/KeepEntriesChoice';
 import { RestoredWorkNotice } from './components/RestoredWorkNotice';
 import { StrategyBanner } from './components/StrategyBanner';
 import { StudioHeader } from './components/StudioHeader';
+import { RestoredDraftNote } from './components/ui/RestoredDraftNote';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { accessibilityProblems } from './test/axe';
 import { EXPORT_PROFILE } from './test/exportProfile';
@@ -302,6 +303,14 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
           place="Career Intake"
           staying="What you have saved stays in your Career Database."
         />
+        <RestoredWorkNotice
+          {...actions}
+          isForm
+          parts={['a project', 'Profile Core']}
+          place="Career Database"
+          staying="What you have saved stays."
+        />
+        <RestoredDraftNote />
       </>,
     );
     expect(await accessibilityProblems()).toEqual([]);

@@ -17,6 +17,7 @@ import { applicationTests } from './app/applications.mjs';
 import { databaseTests } from './app/database.mjs';
 import { documentTests } from './app/documents.mjs';
 import { driveApp } from './app/driver.mjs';
+import { restartTests } from './app/restart.mjs';
 import { startService } from './app/service.mjs';
 import { windowTests } from './app/window.mjs';
 import { countOf, findBrowser, inWindow, servePages } from './browser.mjs';
@@ -24,7 +25,13 @@ import { countOf, findBrowser, inWindow, servePages } from './browser.mjs';
 const PAGES_PORT = 5197;
 const SERVICE_PORT = 5196;
 const PICTURES = join(tmpdir(), 'career-architect-check');
-const TESTS = { ...windowTests, ...databaseTests, ...documentTests, ...applicationTests };
+const TESTS = {
+  ...windowTests,
+  ...databaseTests,
+  ...documentTests,
+  ...restartTests,
+  ...applicationTests,
+};
 
 const chosen = (process.argv[2] ?? '').split(',').filter(Boolean);
 const names = Object.keys(TESTS).filter(

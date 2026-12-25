@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { CompileResponse } from './api/types';
 import { UNSAVED_INTAKE_KEY, loadUnsavedIntake } from './components/intake/unsavedIntake';
+import { keptDraftOf } from './hooks/useKeptDraft';
 import { createMockApi } from './test/mockStudioApi';
 import { INITIAL_FORM } from './utils/studioRequests';
 import {
@@ -10,6 +11,12 @@ import {
   collectUnsavedDocuments,
   restoreStudio,
 } from './utils/unsavedDocuments';
+import {
+  APPLICATION_DRAFT_KEY,
+  ENTRY_DRAFT_KEY,
+  PROFILE_DRAFT_KEY,
+  unsavedForms,
+} from './utils/unsavedForms';
 import { createInitialWorkspaces } from './utils/workspaceState';
 
 const LATEX = '\\documentclass{article}';
@@ -237,5 +244,80 @@ describe('an unfinished Career Intake', () => {
     });
     window.localStorage.setItem(UNSAVED_INTAKE_KEY, '{"draftRound":{"drafts":3}}');
     expect(loadUnsavedIntake(['projects']).draftRound).toBeNull();
+  });
+});
+
+describe('forms nobody has saved yet', () => {
+  const keep = (key: string, kind: string, id: string, draft: object = { notes: 'x' }) =>
+    window.localStorage.setItem(key, JSON.stringify({ kind, id, draft }));
+  const notice = (place: string) => within(screen.getByTestId(place));
+
+  it('are named by what they change', () => {
+    expect(unsavedForms()).toEqual([]);
+    keep(APPLICATION_DRAFT_KEY, 'unknown', 'a-1');
+    keep(ENTRY_DRAFT_KEY, 'pets', '');
+    expect(unsavedForms()).toEqual([]);
+    for (const kind of ['status', 'details', 'posting']) {
+      keep(APPLICATION_DRAFT_KEY, kind, 'a-1');
+      expect(unsavedForms()).toMatchObject([{ subjects: ['an application'] }]);
+    }
+    keep(PROFILE_DRAFT_KEY, 'core', '');
+    expect(unsavedForms()[1]).toMatchObject({ subjects: ['Profile Core'], section: 'core' });
+    keep(ENTRY_DRAFT_KEY, 'education', 'e-1');
+    expect(unsavedForms()[1]).toEqual({
+      place: 'Career Database',
+      subjects: ['an education entry', 'Profile Core'],
+      section: 'education',
+    });
+    keep(ENTRY_DRAFT_KEY, 'projects', '');
+    expect(unsavedForms()[1].subjects[0]).toBe('a new project');
+    keep(ENTRY_DRAFT_KEY, 'projects', 'p-1');
+    expect(unsavedForms()[1].subjects[0]).toBe('a project');
+  });
+
+  it('are announced on the Main Menu, and open again from there', async () => {
+    keep(APPLICATION_DRAFT_KEY, 'details', 'a-1');
+    keep(PROFILE_DRAFT_KEY, 'core', '', { name: 'Ada King' });
+    render(<App api={createMockApi()} />);
+    expect(screen.getByTestId('unsaved-applications')).toHaveTextContent(
+      'Your changes to an application are kept, but not saved yet. Open Applications',
+    );
+    fireEvent.click(notice('unsaved-database').getByRole('button', { name: 'Open Career Database' }));
+    expect(await screen.findByLabelText('Full Name *')).toHaveValue('Ada King');
+    // Where the form is, it speaks for itself.
+    expect(screen.queryByTestId('unsaved-database')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    const views = within(screen.getByTestId('studio-header'));
+    fireEvent.click(views.getByRole('button', { name: 'Main Menu' }));
+    expect(screen.queryByTestId('unsaved-database')).not.toBeInTheDocument();
+    fireEvent.click(
+      notice('unsaved-applications').getByRole('button', { name: 'Open Applications' }),
+    );
+    expect(await screen.findByTestId('applications-view')).toBeInTheDocument();
+  });
+
+  it('go only after a question, and their notice stays away once it is dismissed', () => {
+    keep(APPLICATION_DRAFT_KEY, 'details', 'a-1');
+    keep(ENTRY_DRAFT_KEY, 'projects', 'p-1');
+    render(<App api={createMockApi()} />);
+    fireEvent.click(
+      notice('unsaved-applications').getByRole('button', { name: /^Discard what is back/ }),
+    );
+    const question = within(
+      screen.getByRole('alertdialog', { name: 'Discard your changes to an application?' }),
+    );
+    expect(keptDraftOf(APPLICATION_DRAFT_KEY)).not.toBeNull();
+    fireEvent.click(question.getByRole('button', { name: 'Discard' }));
+    expect(keptDraftOf(APPLICATION_DRAFT_KEY)).toBeNull();
+    expect(screen.queryByTestId('unsaved-applications')).not.toBeInTheDocument();
+
+    fireEvent.click(notice('unsaved-database').getByRole('button', { name: /^Dismiss/ }));
+    expect(screen.queryByTestId('unsaved-database')).not.toBeInTheDocument();
+    const views = within(screen.getByTestId('studio-header'));
+    fireEvent.click(views.getByRole('button', { name: 'Document Studio' }));
+    fireEvent.click(views.getByRole('button', { name: 'Main Menu' }));
+    expect(screen.queryByTestId('unsaved-database')).not.toBeInTheDocument();
+    expect(keptDraftOf(ENTRY_DRAFT_KEY)).not.toBeNull();
   });
 });

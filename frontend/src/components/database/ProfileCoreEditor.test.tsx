@@ -7,6 +7,8 @@ import type {
 } from '../../api/profileTypes';
 import { ProfileCoreEditor } from './ProfileCoreEditor';
 import { chooseOption } from '../../test/selectMenu';
+import { keptDraftOf } from '../../hooks/useKeptDraft';
+import { PROFILE_DRAFT_KEY } from '../../utils/unsavedForms';
 
 function buildProfile(
   overrides: Partial<ProfessionalProfile> = {},
@@ -450,5 +452,52 @@ describe('ProfileCoreEditor', () => {
       expect(onSave).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent('Choose the country');
     });
+  });
+
+  it('keeps what was typed when it is left, and while the profile is loaded again', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(true);
+    const editor = (profile = buildProfile()) => (
+      <ProfileCoreEditor profile={profile} saving={false} onSave={onSave} />
+    );
+    const first = render(editor());
+    await user.click(screen.getByRole('button', { name: 'Edit Profile Core' }));
+    await user.type(screen.getByLabelText('Full Name *'), ' King');
+    // The photo changed meanwhile: the form keeps the name, and does not bring the old photo back.
+    const moved = buildProfile({
+      metadata: { profilePicturePath: 'https://img.example.com/new.jpg', defaultLanguage: 'en' },
+    });
+    first.rerender(editor(moved));
+    expect(screen.getByLabelText('Full Name *')).toHaveValue('Ada Lovelace King');
+    first.unmount();
+
+    const second = render(editor(moved));
+    expect(screen.getByText(/^Your changes from last time are back/)).toHaveRole('status');
+    expect(screen.getByLabelText('Full Name *')).toHaveValue('Ada Lovelace King');
+    expect(screen.getByLabelText('Profile Picture Path')).toHaveValue(
+      'https://img.example.com/new.jpg',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save Core Profile' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ada Lovelace King' }));
+    expect(await screen.findByTestId('profile-core-readonly')).toBeInTheDocument();
+    second.unmount();
+
+    render(editor());
+    expect(screen.getByTestId('profile-core-readonly')).toBeInTheDocument();
+  });
+
+  it('keeps the form open when the changes could not be saved, and drops them on Cancel', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(false);
+    render(<ProfileCoreEditor profile={buildProfile()} saving={false} onSave={onSave} />);
+    await user.click(screen.getByRole('button', { name: 'Edit Profile Core' }));
+    await user.type(screen.getByLabelText('Full Name *'), ' King');
+    await user.click(screen.getByRole('button', { name: 'Save Core Profile' }));
+    expect(screen.getByLabelText('Full Name *')).toHaveValue('Ada Lovelace King');
+    expect(keptDraftOf(PROFILE_DRAFT_KEY)).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(keptDraftOf(PROFILE_DRAFT_KEY)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit Profile Core' }));
+    expect(screen.getByLabelText('Full Name *')).toHaveValue('Ada Lovelace');
   });
 });

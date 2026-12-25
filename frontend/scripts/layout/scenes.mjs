@@ -35,6 +35,13 @@ export function makeScenes(page, address) {
     await page.getByRole('region', { name: 'PDF pages' }).waitFor();
   };
 
+  /** The Main Menu is there, and with it the keyboard shortcuts. */
+  const ready = () => page.getByRole('heading', { name: 'Ada Lovelace' }).waitFor();
+  const restart = async () => {
+    await page.reload();
+    await ready();
+  };
+
   const scenes = {
     home: () => goTo(1),
     diagnostics: async () => {
@@ -115,9 +122,19 @@ export function makeScenes(page, address) {
         .setInputFiles({ name: 'award.md', mimeType: 'text/markdown', buffer: Buffer.from('1st') });
       await generate();
       await page.waitForFunction(() => localStorage.getItem('career-architect:unsaved-documents:v1'));
-      await page.reload();
+      await restart();
       await page.getByTestId('restored-studio').waitFor();
       await page.getByText('Your notes and 1 attachment').waitFor();
+    },
+    // The same, and two forms that were not saved either: every notice at once.
+    unsavedForms: async () => {
+      await scenes.applicationNote();
+      await restart();
+      await scenes.entryTitle();
+      await restart();
+      await scenes.restored();
+      await page.getByTestId('unsaved-applications').waitFor();
+      await page.getByTestId('unsaved-database').waitFor();
     },
     // Its documents have no PDF yet.
     recompile: async () => {
@@ -139,7 +156,7 @@ export function makeScenes(page, address) {
         window.requestClose = () => callbacks.forEach((callback) => callback({ payload: null }));
       });
       await page.evaluate(() => sessionStorage.setItem('desktop', 'yes'));
-      await page.reload();
+      await restart();
       await page.evaluate(() => sessionStorage.removeItem('desktop'));
       await scenes.generating();
       await page.evaluate(() => window.requestClose());
@@ -188,6 +205,21 @@ export function makeScenes(page, address) {
     projectForm: () => editFirst(/^Projects/),
     educationForm: () => editFirst(/^Education/),
     focusAreaForm: () => editFirst(/^Focus Areas/),
+    // Left without saving, and open again with what was typed.
+    entryTitle: async () => {
+      await editFirst(/^Interests/);
+      await page.getByRole('dialog').getByRole('textbox').first().fill('Chess and Go');
+      await restart();
+      await button('Open Career Database').click();
+      await page.getByText('Your changes from last time are back.').waitFor();
+    },
+    coreRestored: async () => {
+      await scenes.coreForm();
+      await page.getByLabel('Full Name *', { exact: true }).fill('Ada King');
+      await restart();
+      await button('Open Career Database').click();
+      await page.getByText('Your changes from last time are back.').waitFor();
+    },
     // Dates that cannot be, and the months to choose from.
     entryErrors: async () => {
       await scenes.educationForm();
@@ -311,6 +343,15 @@ export function makeScenes(page, address) {
       await button('Save Application').click();
       await page.getByRole('alert').nth(1).waitFor();
     },
+    // Left without saving, and open again with what was typed.
+    applicationNote: async () => {
+      await scenes.applicationDetails();
+      await button('Edit Application').click();
+      await page.getByLabel('Notes (optional)').fill('Ask about the date.');
+      await restart();
+      await button('Open Applications').click();
+      await page.getByText('Your changes from last time are back.').waitFor();
+    },
     applicationHistory: async () => {
       await scenes.applicationDetails();
       await button('Edit Application').click();
@@ -366,7 +407,7 @@ export function makeScenes(page, address) {
         });
       }
       await page.goto(address);
-      await page.getByRole('heading', { name: 'Ada Lovelace' }).waitFor();
+      await ready();
       await scenes[name]();
     },
     async resize(name, width, height) {

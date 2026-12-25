@@ -5,12 +5,12 @@ import type { StudioApiClient } from '../../api/client';
 import type { ArchivedDocumentsResponse } from '../../api/profileTypes';
 import { useBrowse } from '../../hooks/useBrowse';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
-import { keptDraftOf } from '../../hooks/useKeptDraft';
+import { forgetDraft, keptDraftOf } from '../../hooks/useKeptDraft';
 import { announce } from '../../utils/announce';
 import { statusLabel } from '../../utils/applicationStatus';
 import { errorMessage } from '../../utils/errorMessage';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
-import { saveStoredRecord } from '../../utils/storedRecord';
+import { APPLICATION_DRAFT_KEY, APPLICATION_FORMS } from '../../utils/unsavedForms';
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -18,7 +18,6 @@ import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { SortControls } from '../ui/SortControls';
 import { type ApplicationAction, ApplicationCard } from './ApplicationCard';
 import { APPLICATION_BROWSE, SITUATION_FILTER, applicationText } from './applicationBrowse';
-import { APPLICATION_DRAFT_KEY } from './applicationMeta';
 import { DetailsDialog } from './DetailsDialog';
 import { PostingDialog } from './PostingDialog';
 import { SituationFilter } from './SituationFilter';
@@ -47,9 +46,8 @@ interface ApplicationsViewProps {
 /** The form that was open when the app ended, if there is one. */
 function keptDialog(): OpenDialog | null {
   const kept = keptDraftOf(APPLICATION_DRAFT_KEY);
-  return kept && (kept.kind === 'posting' || kept.kind === 'details')
-    ? { action: kept.kind, id: kept.id }
-    : null;
+  const action = APPLICATION_FORMS.find((form) => form === kept?.kind);
+  return kept && action ? { action, id: kept.id } : null;
 }
 
 /** Every application: where it stands, what is next, and everything that belongs to it. */
@@ -66,6 +64,7 @@ export function ApplicationsView({
 }: ApplicationsViewProps) {
   const [applications, setApplications] = useState<Application[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isDraftLost, setDraftLost] = useState(false);
   const [documents, setDocuments] = useState<ArchivedDocumentsResponse | null>(null);
   const [documentsFailed, setDocumentsFailed] = useState(false);
   const [expandedId, setExpandedId] = useState(initialId);
@@ -81,6 +80,11 @@ export function ApplicationsView({
         const loaded = await api.fetchApplications(signal);
         setApplications(loaded);
         onCountChange(loaded.length);
+        const kept = keptDialog();
+        if (kept && !loaded.some(({ id }) => id === kept.id)) {
+          forgetDraft(APPLICATION_DRAFT_KEY);
+          setDraftLost(true);
+        }
       } catch (err) {
         if (!signal?.aborted) {
           setLoadError(errorMessage(err, 'Your applications could not be loaded.'));
@@ -133,7 +137,7 @@ export function ApplicationsView({
     try {
       const now = await work();
       setApplications(now);
-      saveStoredRecord(APPLICATION_DRAFT_KEY, null);
+      forgetDraft(APPLICATION_DRAFT_KEY);
       closeDialog();
       announce(done(now));
     } catch (err) {
@@ -187,6 +191,15 @@ export function ApplicationsView({
           </div>
           <SortControls {...sortProps} />
         </header>
+
+        {isDraftLost && (
+          <p
+            role="status"
+            className="cursor-text select-text rounded-xl border border-border-subtle bg-surface-panel px-4 py-2.5 text-xs text-text-secondary"
+          >
+            The application you were changing no longer exists, so your unsaved changes are gone.
+          </p>
+        )}
 
         {loadError ? (
           <div

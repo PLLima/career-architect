@@ -10,14 +10,15 @@ import type {
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { checkOptional, checkRequired, tooLong } from '../../utils/contactChecks';
 import { countryName, findCountry } from '../../utils/countries';
+import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CheckedArea, CheckedField } from '../ui/CheckedField';
 import { ChosenField } from '../ui/ChosenField';
 import { CollapsibleFields } from '../ui/CollapsibleFields';
 import { CountrySelect } from '../ui/CountrySelect';
 import { FormDialog } from '../ui/FormDialog';
 import { ListField } from '../ui/ListField';
+import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import {
-  APPLICATION_DRAFT_KEY,
   BRIEF_LABELS,
   BRIEF_PARTS,
   POSTING_STATUS_LABELS,
@@ -25,7 +26,6 @@ import {
   hasBrief,
   optionsOf,
 } from './applicationMeta';
-import { RestoredDraftNote } from './RestoredDraftNote';
 
 const MAX_NAME_CHARS = 200;
 const MAX_REFERENCE_CHARS = 100;
@@ -76,11 +76,11 @@ export function PostingDialog({
   onClose,
 }: PostingDialogProps) {
   const { company, title, description, source, status } = application.posting;
-  const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<PostingDraft>(
-    APPLICATION_DRAFT_KEY,
-    'posting',
-    application.id,
-    {
+  const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<PostingDraft>({
+    key: APPLICATION_DRAFT_KEY,
+    kind: 'posting',
+    id: application.id,
+    usual: {
       company,
       title,
       country: application.posting.country,
@@ -91,7 +91,7 @@ export function PostingDialog({
       status,
       brief: eachPart((part) => application.posting.brief[part].join('\n')),
     },
-  );
+  });
   const country = draft.country.trim();
 
   return (

@@ -8,7 +8,7 @@ import { createMockApi } from '../../test/mockStudioApi';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
 import { loadStoredObject } from '../../utils/storedRecord';
 import { ApplicationsView } from './ApplicationsView';
-import { APPLICATION_DRAFT_KEY } from './applicationMeta';
+import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 
 const NO_BRIEF = makeBrief({
   summary: [],
@@ -643,6 +643,44 @@ describe('ApplicationsView', () => {
     vi.spyOn(api, 'updateApplication').mockResolvedValue(makeApplication());
     press(dialog(), 'Save Application');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(loadStoredObject(APPLICATION_DRAFT_KEY)).toEqual({});
+  });
+
+  it('brings back what happened, too, without an answer that no longer fits', async () => {
+    const first = await renderView(undefined, { initialId: 'a-1' });
+    press(card(), 'Update Status');
+    fireEvent.click(dialog().getAllByRole('radio')[0]);
+    fireEvent.change(dialog().getByRole('textbox', { name: 'Note (optional)' }), {
+      target: { value: 'They called.' },
+    });
+    first.unmount();
+    const second = await renderView();
+    expect(dialog().getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('They called.');
+    expect(dialog().getAllByRole('radio')[0]).toBeChecked();
+    second.unmount();
+
+    const stored = loadStoredObject(APPLICATION_DRAFT_KEY);
+    window.localStorage.setItem(
+      APPLICATION_DRAFT_KEY,
+      JSON.stringify({ ...stored, draft: { choice: 'offer:lost', note: 'They called.' } }),
+    );
+    await renderView();
+    for (const radio of dialog().getAllByRole('radio')) {
+      expect(radio).not.toBeChecked();
+    }
+    press(dialog(), 'Cancel');
+    expect(loadStoredObject(APPLICATION_DRAFT_KEY)).toEqual({});
+  });
+
+  it('says so when the application of a kept form is gone', async () => {
+    window.localStorage.setItem(
+      APPLICATION_DRAFT_KEY,
+      JSON.stringify({ kind: 'details', id: 'gone', draft: { notes: 'Call Grace.' } }),
+    );
+    await renderView();
+    expect(screen.getByText(/^The application you were changing no longer exists/)).toHaveRole(
+      'status',
+    );
     expect(loadStoredObject(APPLICATION_DRAFT_KEY)).toEqual({});
   });
 

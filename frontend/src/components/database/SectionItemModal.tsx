@@ -4,16 +4,26 @@ import type {
   ProfileSectionName,
   SkillItem,
 } from '../../api/profileTypes';
+import { useKeptDraft } from '../../hooks/useKeptDraft';
+import { errorMessage } from '../../utils/errorMessage';
+import { isRecord } from '../../utils/storedRecord';
+import { ENTRY_DRAFT_KEY } from '../../utils/unsavedForms';
 import { FormDialog } from '../ui/FormDialog';
+import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import { LocaleToggleGroup } from './LocalizedFields';
 import { SectionFormFields } from './SectionModalForms';
 import { PROFILE_SECTIONS, createEmptySectionItem } from './sectionMeta';
-import { errorMessage } from '../../utils/errorMessage';
 
 interface SectionItemModalProps {
   section: ProfileSectionName;
+  /** What is saved now: an entry of the database, or an empty one. */
   initialItem: Record<string, unknown>;
-  isEditing: boolean;
+  /** What the form starts with instead, such as that entry with new details merged in. */
+  startItem?: Record<string, unknown>;
+  /** The ID of the entry; left out for a new one. */
+  itemId?: string | null;
+  /** Whether unsaved changes come back after the app ended. */
+  keepsDraft?: boolean;
   skills: SkillItem[];
   saving: boolean;
   error: string | null;
@@ -25,7 +35,9 @@ interface SectionItemModalProps {
 export function SectionItemModal({
   section,
   initialItem,
-  isEditing,
+  startItem,
+  itemId = null,
+  keepsDraft = false,
   skills,
   saving,
   error,
@@ -33,9 +45,15 @@ export function SectionItemModal({
   onCreateSkill,
   onClose,
 }: SectionItemModalProps) {
-  const [draft, setDraft] = useState<Record<string, unknown>>(() =>
-    structuredClone(initialItem),
-  );
+  const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<Record<string, unknown>>({
+    key: keepsDraft ? ENTRY_DRAFT_KEY : null,
+    kind: section,
+    id: itemId ?? '',
+    usual: initialItem,
+    start: startItem,
+    takesAnything: true,
+  });
+  const isEditing = itemId !== null;
   const [activeLocale, setActiveLocale] = useState<ProfileLocale>('en');
   const [nestedSkillOpen, setNestedSkillOpen] = useState(false);
   const [nestedSkillSaving, setNestedSkillSaving] = useState(false);
@@ -44,17 +62,12 @@ export function SectionItemModal({
   const sectionMeta = PROFILE_SECTIONS.find((s) => s.key === section);
   const titleText = `${isEditing ? 'Edit' : 'Add'} ${sectionMeta?.singular ?? section}`;
 
-  const setField = (key: string, value: unknown) => {
-    setDraft((prev) => ({ ...prev, [key]: value }));
-  };
+  const setField = (key: string, value: unknown) => edit({ [key]: value });
 
   const setNested = (parent: string, key: string, value: unknown) => {
-    setDraft((prev) => {
-      const current =
-        prev[parent] && typeof prev[parent] === 'object'
-          ? (prev[parent] as Record<string, unknown>)
-          : {};
-      return { ...prev, [parent]: { ...current, [key]: value } };
+    edit((now) => {
+      const current = isRecord(now[parent]) ? now[parent] : {};
+      return { [parent]: { ...current, [key]: value } };
     });
   };
 
@@ -114,10 +127,14 @@ export function SectionItemModal({
         saveLabel={isEditing ? 'Save Changes' : 'Create Entry'}
         isSaving={saving}
         error={error}
-        isChanged={JSON.stringify(draft) !== JSON.stringify(initialItem)}
+        isChanged={isChanged}
         onSave={handleSave}
-        onClose={onClose}
+        onClose={() => {
+          forget();
+          onClose();
+        }}
       >
+        {isRestored && <RestoredDraftNote />}
         <SectionFormFields
           section={section}
           draft={draft}
@@ -133,7 +150,6 @@ export function SectionItemModal({
         <SectionItemModal
           section="skills"
           initialItem={createEmptySectionItem('skills')}
-          isEditing={false}
           skills={skills}
           saving={nestedSkillSaving}
           error={nestedSkillError}

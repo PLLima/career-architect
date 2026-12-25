@@ -7,11 +7,23 @@ import { DismissButton } from './ui/DismissButton';
 const linkClass =
   'cursor-pointer rounded font-semibold underline underline-offset-2 hover:opacity-80';
 
+const TEST_IDS = {
+  'Document Studio': 'restored-studio',
+  'Career Intake': 'restored-intake',
+  Applications: 'unsaved-applications',
+  'Career Database': 'unsaved-database',
+};
+
 interface RestoredWorkNoticeProps {
-  /** What came back, as a sentence names it: "2 attachments", "the job details". */
+  /**
+   * What came back, as a sentence names it: "2 attachments", "the job details". For a form,
+   * what its changes are to: "an application".
+   */
   parts: readonly string[];
   /** The view that holds it. */
-  place: 'Document Studio' | 'Career Intake';
+  place: keyof typeof TEST_IDS;
+  /** It is a form somebody left without saving, which opens again with what was typed. */
+  isForm?: boolean;
   /** What to do with it, when that is not plain to see. */
   hint?: string;
   /** What stays when the rest is discarded. */
@@ -22,10 +34,11 @@ interface RestoredWorkNoticeProps {
   onDismiss: () => void;
 }
 
-/** Says that unfinished work of an earlier session is back. */
+/** Says that unfinished work is still there: of an earlier session, or in a form. */
 export function RestoredWorkNotice({
   parts,
   place,
+  isForm = false,
   hint,
   staying,
   onOpen,
@@ -33,19 +46,22 @@ export function RestoredWorkNotice({
   onDismiss,
 }: RestoredWorkNoticeProps) {
   const [asking, setAsking] = useState(false);
-  const work = listOf(parts);
+  const work = isForm ? `your changes to ${listOf(parts)}` : listOf(parts);
   const isOne = parts.length === 1 && work.startsWith('1 ');
   return (
     <div
       role="status"
-      data-testid={place === 'Career Intake' ? 'restored-intake' : 'restored-studio'}
+      data-testid={TEST_IDS[place]}
       className="flex shrink-0 items-start justify-between gap-2 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-info"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
         <History aria-hidden="true" className="h-4 w-4 shrink-0" />
         <span className="min-w-0 cursor-text select-text font-medium">
-          {work[0].toUpperCase() + work.slice(1)} from your last session {isOne ? 'is' : 'are'} back
-          {onOpen && ` in ${place}`}. {hint}
+          {work[0].toUpperCase() + work.slice(1)}{' '}
+          {isForm
+            ? 'are kept, but not saved yet.'
+            : `from your last session ${isOne ? 'is' : 'are'} back${onOpen ? ` in ${place}` : ''}.`}{' '}
+          {hint}
         </span>
         {onOpen && (
           <button type="button" onClick={onOpen} className={linkClass}>

@@ -210,7 +210,9 @@ export const applicationTests = {
     await app.field('Notes (optional)', dialog).fill('Typed before the crash.');
     await app.page.waitForTimeout(2000);
     await app.restart();
-    await app.openApplications();
+    const notice = app.page.getByTestId('unsaved-applications');
+    await app.sees('Your changes to an application are kept, but not saved yet.', notice);
+    await app.button('Open Applications', true, notice).click();
     await app.sees('Your changes from last time are back.', dialog);
     await app.expect(
       'The note',
@@ -220,6 +222,7 @@ export const applicationTests = {
     await app.button('Cancel', true, dialog).click();
     await dialog.waitFor({ state: 'hidden' });
     await app.restart();
+    await app.expect('The notices', () => notice.count(), 0);
     await app.openApplications();
     await app.sees(app.application());
     await app.expect('The dialogs', () => app.page.getByRole('dialog').count(), 0);

@@ -16,7 +16,6 @@ describe('SectionItemModal', () => {
       <SectionItemModal
         section="skills"
         initialItem={createEmptySectionItem('skills')}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}
@@ -50,7 +49,6 @@ describe('SectionItemModal', () => {
       <SectionItemModal
         section="projects"
         initialItem={createEmptySectionItem('projects')}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}
@@ -76,7 +74,6 @@ describe('SectionItemModal', () => {
       <SectionItemModal
         section={section}
         initialItem={createEmptySectionItem(section)}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}
@@ -108,7 +105,6 @@ describe('SectionItemModal', () => {
         <SectionItemModal
           section={section as ProfileSectionName}
           initialItem={createEmptySectionItem(section as ProfileSectionName)}
-          isEditing={false}
           skills={[]}
           saving={false}
           error={null}
@@ -136,7 +132,6 @@ describe('SectionItemModal', () => {
       <SectionItemModal
         section="languages"
         initialItem={{ ...createEmptySectionItem('languages'), language: { en: 'Japanese' } }}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}
@@ -192,7 +187,6 @@ describe('SectionItemModal', () => {
           name: { en: 'Rust' },
           subCategory: '',
         }}
-        isEditing={false}
         skills={[stored]}
         saving={false}
         error={null}
@@ -245,7 +239,6 @@ describe('SectionItemModal', () => {
           timeline: { startDate: '2025-09', endDate: null },
           metadata: { ongoing: true, type: '' },
         }}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}
@@ -268,7 +261,6 @@ describe('SectionItemModal', () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(undefined);
     const props = {
-      isEditing: false,
       skills: [],
       saving: false,
       error: null,
@@ -346,7 +338,6 @@ describe('SectionItemModal', () => {
       <SectionItemModal
         section="skills"
         initialItem={{ ...createEmptySectionItem('skills'), name: { en: 'Rust' } }}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}
@@ -371,7 +362,6 @@ describe('SectionItemModal', () => {
       <SectionItemModal
         section="projects"
         initialItem={{ ...createEmptySectionItem('projects'), name: { en: 'Engine' } }}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}
@@ -401,7 +391,6 @@ describe('SectionItemModal', () => {
       <SectionItemModal
         section="education"
         initialItem={createEmptySectionItem('education')}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}
@@ -426,7 +415,6 @@ describe('SectionItemModal', () => {
       <SectionItemModal
         section="education"
         initialItem={createEmptySectionItem('education')}
-        isEditing={false}
         skills={[]}
         saving={false}
         error={null}

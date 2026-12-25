@@ -278,11 +278,13 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | ☐ | SAF-2 € | Select it. | The first document is not written again, and the other two show the same entries. |
 | ☐ | SAF-3 € 💻 | During a run, close the window. Select **Keep it open**. Close it again, and select **Close when finished**. | The app names what is running. First nothing changes; then the app closes by itself at the end. |
 | ☐ | SAF-4 💻 | Open the app again. | A notice says that the documents are back. **Recompile All** builds their PDFs, without a model. |
-| ☐ | SAF-5 💻 | Fill in a job application with a file, and the notes of a Career Intake with a screenshot. Wait two seconds and kill the app. Open it again. | Both notices say what is back, and all of it is there, files included. |
+| ☐ | SAF-5 🤖 💻 | Fill in a job application with a file, and the notes of a Career Intake with a screenshot. Wait two seconds and kill the app. Open it again. | Both notices say what is back, and all of it is there, files included. |
 | ☐ | SAF-6 💻 | Kill the app again, and look for `career-architect-backend` in the list of processes. | It is gone after a few seconds. |
 | ☐ | SAF-7 🌐 | Publish a document and close the window during it. | The app asks, and the document is whole in Saved Documents afterwards. |
 | ☐ | SAF-8 € 💻 | Restart the computer during a run, without closing the app first. | The app starts normally, finished documents are back, and the run can go on. |
-| ☐ | SAF-9 | In a notice about the last session, select **Discard**. | It asks first. What was published or saved stays. |
+| ☐ | SAF-9 🤖 | In a notice about the last session, select **Discard**. | It asks first. What was published or saved stays. |
+| ☐ | SAF-10 🤖 💻 | Edit an entry of a career section, change its title, and kill the app. Open it again, and select **Open Career Database** in the notice. Save it. Do the same with a new `TEST` entry, and cancel that one. | The Main Menu names what you were changing. The form opens again with your text, and saves it. What you cancel is gone, with its notice. |
+| ☐ | SAF-11 🤖 | In **Profile Core**, change your name without saving it. Select **Refresh**, then open another section and come back. Go to the Main Menu, and select **Discard** in the notice. | The form keeps what you typed each time. The Main Menu says that your changes are kept, but not saved yet. **Discard** asks first, and then the old name is there. |
 
 ### 14. Problems, Free Tier and Local Mode (ERR)
 
@@ -341,7 +343,7 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-6 🤖 💻 | In **Update Status**, select **Save Status** without a choice. Then type `08/09/2026` as the day, then tomorrow's date, and then choose a day in the calendar with the arrow keys and `Enter`. | It asks what happened. The first two days are refused with one sentence, and nothing is saved until the day is right. The calendar offers no day after today. |
 | ☐ | TRK-7 🤖 | Select **Edit Application**. Open the list of resumes. Add a question and its answer, a note, and what you know about the company. Remove a question, and save. | Each resume in the list says its language, company and day, and until all are there, the list says that it is loading them. Everything you saved is under **Details**. An empty question or answer is refused, and the first wrong field gets the keyboard. |
 | ☐ | TRK-8 🤖 | Select **Edit Job Posting**. Empty the title and save, then correct it, choose **An event** under **Found through**, and name the event. | The empty title is refused. After saving, the event is in the details, and a search for its name finds the application. |
-| ☐ | TRK-9 🤖 💻 | Open **Edit Application**, type a note, wait two seconds, and kill the app. Open it again, and open **Applications**. | The form is open again with your note. **Cancel** drops it, and it does not come back. |
+| ☐ | TRK-9 🤖 💻 | Open **Edit Application**, type a note, wait two seconds, and kill the app. Open it again, and select **Open Applications** in the notice on the Main Menu. | The notice says that your changes to an application are kept, but not saved yet. The form opens again with your note. **Cancel** drops it, and neither the form nor the notice comes back. |
 | ☐ | TRK-10 🤖 | In an open application without a letter, select **Write a Cover Letter**. Do it again after typing another job title in the Document Studio. | The Studio opens with the position, the posting and your earlier answers, ready to write a letter. The second time, it asks before it replaces what you typed. |
 | ☐ | TRK-11 🤖 🌐 | Publish another resume for the same company, title and country: once while the application is open and its resume was sent, and once after the status says **Rejected after document review**. | The first time, the notice says that the application keeps the resume you sent. The second time, a new application is created. |
 | ☐ | TRK-12 🤖 | Select **Your turn**, and select it again. Search, filter by status, company, country and source, and by the ones under **More filters**, and sort. | The numbers filter the list, and the same number shows everything again. The list follows, and only the choices that make a difference are offered. What waits for you comes first. |
@@ -387,7 +389,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | :--- | :--- |
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
-| What is kept or cleared | CLR and SAF |
+| What is kept or cleared | CLR, SAF and TRK-9 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8 and TRK-17 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5 and TRK-12 |

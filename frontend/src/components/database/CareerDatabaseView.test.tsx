@@ -7,6 +7,8 @@ import type {
   ProfileSectionCounts,
   ProfileSectionName,
 } from '../../api/profileTypes';
+import { keptDraftOf } from '../../hooks/useKeptDraft';
+import { ENTRY_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CareerDatabaseView } from './CareerDatabaseView';
 import {
   PROFILE_SECTIONS,
@@ -986,6 +988,71 @@ describe('CareerDatabaseView duplicate entries', () => {
     // Edits are never checked for duplicates.
     expect(similarSpy).toHaveBeenCalledTimes(4);
     expect(createSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CareerDatabaseView after the app ended in a form', () => {
+  const show = (api: StudioApiClient) =>
+    render(
+      <CareerDatabaseView
+        api={api}
+        section="interests"
+        githubDeployConfigured={false}
+        onOpenStudio={vi.fn()}
+      />,
+    );
+  const title = () =>
+    within(screen.getByTestId('section-item-modal')).getByRole('textbox', {
+      name: /^Interest Title/,
+    });
+
+  it('opens a changed entry again, and forgets the changes once they are saved', async () => {
+    const user = userEvent.setup();
+    const { api, updateSpy } = setupDatabaseMockApi();
+    const first = show(api);
+    await user.click(await screen.findByRole('button', { name: 'Edit Chess' }));
+    await user.type(title(), ' and Go');
+    first.unmount();
+
+    show(api);
+    expect(await screen.findByText(/^Your changes from last time are back/)).toBeInTheDocument();
+    expect(title()).toHaveValue('Chess and Go');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledTimes(1));
+    expect(updateSpy.mock.calls[0]).toEqual([
+      'interests',
+      'int-1',
+      expect.objectContaining({ title: expect.objectContaining({ en: 'Chess and Go' }) }),
+    ]);
+    await waitFor(() => expect(keptDraftOf(ENTRY_DRAFT_KEY)).toBeNull());
+  });
+
+  it('opens a new entry again, until it is dropped', async () => {
+    const user = userEvent.setup();
+    const { api } = setupDatabaseMockApi();
+    const first = show(api);
+    await user.click(await screen.findByRole('button', { name: 'Add Interest' }));
+    await user.type(title(), 'Go');
+    first.unmount();
+
+    show(api);
+    expect(await screen.findByRole('button', { name: 'Create Entry' })).toBeInTheDocument();
+    expect(title()).toHaveValue('Go');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(keptDraftOf(ENTRY_DRAFT_KEY)).toBeNull();
+  });
+
+  it.each([
+    ['an entry that was deleted', { kind: 'interests', id: 'gone', draft: { icon: 'x' } }],
+    ['a section that does not exist', { kind: 'pets', id: '', draft: { icon: 'x' } }],
+  ])('says that the changes to %s are gone', async (_what, kept) => {
+    window.localStorage.setItem(ENTRY_DRAFT_KEY, JSON.stringify(kept));
+    show(setupDatabaseMockApi().api);
+    expect(await screen.findByText(/^The entry you were changing no longer exists/)).toHaveRole(
+      'status',
+    );
+    expect(screen.queryByTestId('section-item-modal')).not.toBeInTheDocument();
+    expect(keptDraftOf(ENTRY_DRAFT_KEY)).toBeNull();
   });
 });
 

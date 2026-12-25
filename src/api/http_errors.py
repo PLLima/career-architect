@@ -7,8 +7,10 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
+import httpx
 from fastapi import HTTPException
 from pydantic import ValidationError
+from pymongo.errors import ConnectionFailure
 
 from src.api.entered_values import ENTERED_VALUE_ERROR
 from src.config import Config
@@ -18,8 +20,24 @@ logger = logging.getLogger(__name__)
 UPSTREAM_HTTP_STATUS_CODES: frozenset[int] = frozenset({429, 502, 503, 504})
 
 
+_CHECK_CONNECTION = "could not be reached. Check your internet connection, and try again."
+
+
+def _connection_problem(exc: BaseException) -> str | None:
+    """What a lost connection means for the person, without the address that did not answer."""
+    if isinstance(exc, ConnectionFailure):
+        return f"Your Career Database {_CHECK_CONNECTION}"
+    if isinstance(exc, httpx.TimeoutException) and not isinstance(exc, httpx.ConnectTimeout):
+        return "The AI model or online service did not answer in time. Try again in a moment."
+    if isinstance(exc, httpx.TransportError):
+        return f"The AI model or online service {_CHECK_CONNECTION}"
+    return None
+
+
 def describe_error(exc: BaseException) -> str:
     """The error as the app shows it, with any configured credential blanked out."""
+    if (problem := _connection_problem(exc)) is not None:
+        return problem
     text = f"{type(exc).__name__}: {exc}"
     for secret in Config.secret_values():
         text = text.replace(secret, "•••")

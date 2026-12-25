@@ -5,7 +5,9 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
+import httpx
 from fastapi import HTTPException
+from pymongo.errors import ServerSelectionTimeoutError
 
 from src.api.http_errors import call_with_upstream_error_mapping, describe_error
 from src.config import Config
@@ -46,6 +48,20 @@ class ErrorTextTest(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 503)
         self.assertEqual(caught.exception.detail, "_UpstreamError: overloaded for •••")
         self.assertNotIn("key-1234567890", logs.output[0])
+
+    def test_a_lost_connection_is_said_in_plain_words(self) -> None:
+        """Neither the kind of the error nor the address of a server helps the person."""
+        technical = "cluster-shard-00.example.net:27017: [Errno -3] Temporary failure"
+        for error, said in (
+            (httpx.ConnectError(technical), "AI model or online service could not be reached"),
+            (httpx.ConnectTimeout(technical), "AI model or online service could not be reached"),
+            (httpx.ReadTimeout(technical), "did not answer in time"),
+            (ServerSelectionTimeoutError(technical), "Career Database could not be reached"),
+        ):
+            with self.subTest(type(error).__name__):
+                text = describe_error(error)
+                self.assertIn(said, text)
+                self.assertNotRegex(text, r"Errno|Error|example\.net")
 
     def test_a_local_database_address_is_not_a_secret(self) -> None:
         """Without credentials the address helps to understand the error."""

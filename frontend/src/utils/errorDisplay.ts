@@ -7,6 +7,7 @@
 import type { GeminiTier } from '../api/types';
 
 type StudioErrorCategory =
+  | 'connection'
   | 'spend_cap'
   | 'rate_limit'
   | 'auth'
@@ -102,6 +103,24 @@ export function parseStudioError(
     cleaned.includes("{'error'") ||
     cleaned.includes('{"error"') ||
     EXCEPTION_PREFIX_RE.test(cleaned);
+
+  // The service says this in plain words already.
+  if (/ could not be reached\. Check your internet connection/.test(cleaned)) {
+    return {
+      category: 'connection',
+      tone: 'warning',
+      title: 'No Connection',
+      summary: cleaned,
+      hint: null,
+      privacyNote: null,
+      billingUrl: null,
+      billingLabel: null,
+      suggestFreeTierRetry: false,
+      suggestLocalFallback: false,
+      suggestCloudFallback: false,
+      rawDetails: null,
+    };
+  }
 
   const isSpendCap =
     lower.includes('spending cap') ||

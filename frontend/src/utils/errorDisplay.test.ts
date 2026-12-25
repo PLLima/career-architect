@@ -37,6 +37,19 @@ describe('errorDisplay parser', () => {
     expect(ollama.suggestCloudFallback).toBe(true);
   });
 
+  it('names a lost connection, also when the Free Tier was tried', () => {
+    const said =
+      'Your Career Database could not be reached. Check your internet connection, and try again.';
+    for (const options of [{}, { failedGeminiTier: 'free' as const }]) {
+      expect(parseStudioError(said, options)).toMatchObject({
+        category: 'connection',
+        title: 'No Connection',
+        summary: said,
+        rawDetails: null,
+      });
+    }
+  });
+
   it('preserves plain generic errors cleanly without hiding useful context', () => {
     const parsed = parseStudioError('PDF extraction timed out.');
     expect(parsed.category).toBe('generic');

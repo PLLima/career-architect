@@ -457,12 +457,12 @@ export function CareerDatabaseView({
     setNotice(null);
     try {
       const resp = await api.deployPortfolio();
-      setNotice(resp.detail);
+      (resp.triggered ? setNotice : setError)(resp.detail);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Portfolio deploy request failed.',
+          : 'The website update did not start.',
       );
     } finally {
       setDeploying(false);

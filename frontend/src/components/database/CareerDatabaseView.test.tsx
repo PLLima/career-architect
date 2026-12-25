@@ -393,7 +393,7 @@ function setupDatabaseMockApi(
 
   const deploySpy = vi.spyOn(api, 'deployPortfolio').mockResolvedValue({
     triggered: true,
-    detail: 'Triggered PLL-Portfolio rebuild workflow on GitHub Actions.',
+    detail: 'The website update started. It takes a few minutes.',
   });
 
   return {
@@ -678,8 +678,13 @@ describe('CareerDatabaseView', () => {
     await user.click(
       screen.getByRole('button', { name: /Deploy pllima\.com/i }),
     );
-    await screen.findByText(/Triggered PLL-Portfolio rebuild/i);
+    await screen.findByText(/^The website update started/);
     expect(deploySpy).toHaveBeenCalledTimes(1);
+
+    deploySpy.mockResolvedValue({ triggered: false, detail: 'Website updates are not set up.' });
+    await user.click(screen.getByRole('button', { name: /Deploy pllima\.com/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Website updates are not set up.');
+    expect(screen.queryByText(/^The website update started/)).not.toBeInTheDocument();
 
     await user.click(
       screen.getByRole('button', { name: /Open Document Studio/i }),

@@ -1727,7 +1727,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       );
       if (summaryItems.length > 1) {
         // The saved notice says what was saved and where.
-        setBatchSaveSummary({ items: summaryItems, deployTriggered });
+        const deployProblem = [...savedMap.values()].find(
+          (res) => res.portfolio_deploy_problem,
+        )?.portfolio_deploy_problem;
+        setBatchSaveSummary({ items: summaryItems, deployTriggered, deployProblem });
         setStatusMessage(null);
       } else if (summaryItems.length === 1) {
         setStatusMessage(`Saved ${summaryItems[0].label}.`);

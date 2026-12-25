@@ -15,6 +15,7 @@ from typing import Any
 from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
 from src.api.application_record import record_application
+from src.api.http_errors import describe_error
 from src.api.local_downloads import save_files_to_folder
 from src.api.run_progress import RunSteps
 from src.api.schemas import (
@@ -588,7 +589,7 @@ def persist_compiled_document(
         context=req.application,
     )
 
-    deploy_triggered = False
+    deploy_triggered, deploy_problem = False, ""
     if all(
         (
             req.document_type == "resume",
@@ -599,8 +600,10 @@ def persist_compiled_document(
         )
     ):
         try:
-            deploy_triggered = github_deploy.trigger_portfolio_deploy()
+            github_deploy.trigger_portfolio_deploy()
+            deploy_triggered = True
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            deploy_problem = describe_error(exc)
             active_logger.warning(
                 "Saved resume '%s', but failed to trigger portfolio redeploy: %s",
                 record_id,
@@ -612,6 +615,7 @@ def persist_compiled_document(
         pdf_url=pdf_url,
         uploaded_to_cloudinary=uploaded,
         portfolio_deploy_triggered=deploy_triggered,
+        portfolio_deploy_problem=deploy_problem,
         application=application,
         application_problem=application_problem,
     )

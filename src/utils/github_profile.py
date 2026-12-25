@@ -130,7 +130,7 @@ def validate_repository_path(owner: str, repo: str) -> None:
         raise GitHubError(f"'{owner}/{repo}' is not a valid GitHub repository.", 400)
 
 
-def _error_for(response: httpx.Response, subject: str) -> GitHubError:
+def github_error(response: httpx.Response, subject: str) -> GitHubError:
     """A user-readable error for a failed GitHub response."""
     status = response.status_code
     if status == 404:
@@ -205,7 +205,7 @@ class GitHubProfileClient:
         """A successful response, or the `GitHubError` describing the failure."""
         response = self._send(method, path, **kwargs)
         if response.status_code >= 400:
-            raise _error_for(response, subject)
+            raise github_error(response, subject)
         return response
 
     def _request_optional(
@@ -216,7 +216,7 @@ class GitHubProfileClient:
         if response.status_code == 404:
             return None
         if response.status_code >= 400:
-            raise _error_for(response, subject)
+            raise github_error(response, subject)
         return response
 
     def list_repositories(self, username: str) -> list[GitHubRepository]:
@@ -288,7 +288,7 @@ class GitHubProfileClient:
                 404,
             )
         if response.status_code >= 400:
-            raise _error_for(response, f"the profile README of '{username}'")
+            raise github_error(response, f"the profile README of '{username}'")
         html_url = str((response.json().get("content") or {}).get("html_url") or "")
         return html_url, response.status_code == 201
 

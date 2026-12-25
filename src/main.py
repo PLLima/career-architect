@@ -305,7 +305,8 @@ def _maybe_trigger_portfolio_deploy(strategy: str, pdf_url: str) -> None:
     if strategy != "generalist_online_resume" or not pdf_url.startswith("https://"):
         return
     github_deploy = GitHubDeployClient()
-    if github_deploy.is_configured() and github_deploy.trigger_portfolio_deploy():
+    if github_deploy.is_configured():
+        github_deploy.trigger_portfolio_deploy()
         print("🚀 Triggered PLL-Portfolio GitHub Actions redeploy.")
 
 

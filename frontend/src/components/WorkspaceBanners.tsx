@@ -38,12 +38,14 @@ const NOTICE_LINK_CLASS =
 function SavedNotice({
   items,
   deployTriggered,
+  deployProblem,
   onOpenSavedDocuments,
   onOpenApplication,
   testId,
 }: {
   items: SavedItem[];
   deployTriggered: boolean;
+  deployProblem?: string;
   onOpenSavedDocuments: (collection: DocumentArchiveCollection) => void;
   onOpenApplication: (id: string) => void;
   testId?: string;
@@ -105,6 +107,11 @@ function SavedNotice({
           Website update started
         </span>
       )}
+      {deployProblem && (
+        <span className="cursor-text select-text text-warning">
+          The website was not updated. {deployProblem}
+        </span>
+      )}
     </div>
   );
 }
@@ -125,6 +132,7 @@ export function WorkspaceBanners({
           testId="batch-save-banner"
           items={batchSaveSummary.items}
           deployTriggered={batchSaveSummary.deployTriggered}
+          deployProblem={batchSaveSummary.deployProblem}
           onOpenSavedDocuments={onOpenSavedDocuments}
           onOpenApplication={onOpenApplication}
         />
@@ -141,6 +149,7 @@ export function WorkspaceBanners({
               },
             ]}
             deployTriggered={singleSaveResult.portfolio_deploy_triggered}
+            deployProblem={singleSaveResult.portfolio_deploy_problem}
             onOpenSavedDocuments={onOpenSavedDocuments}
             onOpenApplication={onOpenApplication}
           />

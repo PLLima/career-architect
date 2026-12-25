@@ -8,7 +8,7 @@ import logging
 import httpx
 
 from src.config import Config
-from src.utils.github_profile import github_api_headers
+from src.utils.github_profile import github_api_headers, github_error
 
 logger = logging.getLogger(__name__)
 
@@ -66,10 +66,10 @@ class GitHubDeployClient:
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             return (False, f"GitHub API unreachable: {type(exc).__name__}.")
 
-    def trigger_portfolio_deploy(self) -> bool:
+    def trigger_portfolio_deploy(self) -> None:
         """
         Fire a `workflow_dispatch` request to rebuild and redeploy PLL-Portfolio.
-        Returns True when GitHub responds with HTTP 204 No Content.
+        A `GitHubError` says in plain words why GitHub did not start it.
         """
         if not self.is_configured():
             raise RuntimeError(
@@ -89,11 +89,11 @@ class GitHubDeployClient:
             with httpx.Client(timeout=self.timeout) as client:
                 response = client.post(endpoint, headers=headers, json=payload)
 
-        response.raise_for_status()
+        if response.status_code >= 400:
+            raise github_error(response, "the repository of the website")
         logger.info(
             "Triggered GitHub Actions workflow '%s' on %s (ref=%s).",
             self.workflow,
             self.repo,
             self.ref,
         )
-        return response.status_code == 204

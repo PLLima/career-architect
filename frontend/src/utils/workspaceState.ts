@@ -59,6 +59,7 @@ export interface BatchSaveSummary {
     applicationProblem?: string;
   }>;
   deployTriggered: boolean;
+  deployProblem?: string;
 }
 
 export interface CategoryWorkspace {

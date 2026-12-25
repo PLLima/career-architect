@@ -251,6 +251,8 @@ export interface SaveDocumentResponse {
   pdf_url: string;
   uploaded_to_cloudinary: boolean;
   portfolio_deploy_triggered: boolean;
+  /** Why the website update did not start, although it should have. */
+  portfolio_deploy_problem?: string;
   /** The application the document belongs to; a baseline CV has none. */
   application?: RecordedApplication | null;
   /** Why it could not be stored, although the document was. */

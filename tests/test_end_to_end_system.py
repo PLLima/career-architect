@@ -299,6 +299,7 @@ class TestEndToEndSystemWorkflow(unittest.TestCase):
             deploy_resp = client.post("/api/profile/deploy-portfolio")
             self.assertEqual(deploy_resp.status_code, 200)
             self.assertTrue(deploy_resp.json()["triggered"])
+            self.assertIn("The website update started.", deploy_resp.json()["detail"])
 
     def test_the_master_cv_moves_to_its_fixed_name_and_keeps_it(self) -> None:
         """

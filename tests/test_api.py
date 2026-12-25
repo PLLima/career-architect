@@ -446,9 +446,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.assertEqual(saved_payload["metadata"]["targetCountry"], "none")
 
         # Transient GitHub API failure must not fail the save response
-        self.mock_github_deploy.trigger_portfolio_deploy.side_effect = RuntimeError(
-            "GitHub API 503"
-        )
+        self.mock_github_deploy.trigger_portfolio_deploy.side_effect = TimeoutError("503")
         with self.assertLogs("src.api.service", level="WARNING"):
             fallback_resp = self.client.post(
                 "/api/documents/save",
@@ -466,6 +464,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
             )
         self.assertEqual(fallback_resp.status_code, 200)
         self.assertFalse(fallback_resp.json()["portfolio_deploy_triggered"])
+        self.assertIn("503", fallback_resp.json()["portfolio_deploy_problem"])
 
     def test_strategy_resolve_endpoint_and_dual_both_stream_mode(self) -> None:
         """Verify /api/strategy/resolve and document_mode='both' keep shared model warm."""

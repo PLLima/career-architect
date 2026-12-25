@@ -296,6 +296,8 @@ class SaveDocumentResponse(BaseModel):
     pdf_url: str
     uploaded_to_cloudinary: bool
     portfolio_deploy_triggered: bool = False
+    # Why the website shows the earlier document, if its update did not start.
+    portfolio_deploy_problem: str = ""
     application: RecordedApplication | None = None
     # Why the document was saved without its application, if it was.
     application_problem: str = ""

@@ -11,6 +11,7 @@ from pymongo.errors import ServerSelectionTimeoutError
 
 from src.api.http_errors import call_with_upstream_error_mapping, describe_error
 from src.config import Config
+from src.utils.github_profile import GitHubError
 
 
 class _UpstreamError(Exception):
@@ -62,6 +63,11 @@ class ErrorTextTest(unittest.TestCase):
                 text = describe_error(error)
                 self.assertIn(said, text)
                 self.assertNotRegex(text, r"Errno|Error|example\.net")
+
+    def test_what_github_refused_is_said_as_it_is(self) -> None:
+        """Its sentence needs no kind of error before it."""
+        said = "GitHub returned HTTP 503 for the repository of the website."
+        self.assertEqual(describe_error(GitHubError(said)), said)
 
     def test_a_local_database_address_is_not_a_secret(self) -> None:
         """Without credentials the address helps to understand the error."""

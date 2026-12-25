@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import httpx
 
 from src.utils.github_deploy import GitHubDeployClient
+from src.utils.github_profile import GitHubError
 
 
 class TestGitHubDeployClient(unittest.TestCase):
@@ -60,9 +61,8 @@ class TestGitHubDeployClient(unittest.TestCase):
                 ref="main",
                 http_client=mock_http,
             )
-            triggered = client.trigger_portfolio_deploy()
+            client.trigger_portfolio_deploy()
 
-        self.assertTrue(triggered)
         self.assertEqual(
             captured["url"],
             "https://api.github.com/repos/PLLima/PLL-Portfolio/"
@@ -102,8 +102,21 @@ class TestGitHubDeployClient(unittest.TestCase):
         ok, detail = client.ping()
         self.assertTrue(ok)
         self.assertIn("deploy.yml", detail)
-        self.assertTrue(client.trigger_portfolio_deploy())
-        post_resp.raise_for_status.assert_called_once()
+        client.trigger_portfolio_deploy()
+        mock_ctx.__enter__.return_value.post.assert_called_once()
+
+    def test_a_refused_update_is_said_in_plain_words(self) -> None:
+        """What GitHub answered, without its address or the kind of the error."""
+        for status, said in ((401, "access token is valid"), (503, "GitHub returned HTTP 503")):
+            transport = httpx.MockTransport(lambda _request, code=status: httpx.Response(code))
+            with self.subTest(status), httpx.Client(transport=transport) as mock_http:
+                client = GitHubDeployClient(
+                    token="pat", repo="ada/website", workflow="w.yml", ref="main",
+                    http_client=mock_http,
+                )
+                with self.assertRaisesRegex(GitHubError, said) as caught:
+                    client.trigger_portfolio_deploy()
+                self.assertNotIn("api.github.com", str(caught.exception))
 
 
 if __name__ == "__main__":

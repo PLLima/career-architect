@@ -14,6 +14,7 @@ from pymongo.errors import ConnectionFailure
 
 from src.api.entered_values import ENTERED_VALUE_ERROR
 from src.config import Config
+from src.utils.github_profile import GitHubError
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,8 @@ def describe_error(exc: BaseException) -> str:
     """The error as the app shows it, with any configured credential blanked out."""
     if (problem := _connection_problem(exc)) is not None:
         return problem
-    text = f"{type(exc).__name__}: {exc}"
+    # What GitHub refused is said in plain words already.
+    text = str(exc) if isinstance(exc, GitHubError) else f"{type(exc).__name__}: {exc}"
     for secret in Config.secret_values():
         text = text.replace(secret, "•••")
     return text

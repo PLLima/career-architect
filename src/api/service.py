@@ -986,8 +986,8 @@ class DocumentStudioService:
         """Trigger a PLL-Portfolio rebuild via GitHub Actions when configured."""
         if not self._integrations.github_deploy.is_configured():
             return (False, "Website updates are not set up. Follow the setup steps in the README.")
-        triggered = bool(self._integrations.github_deploy.trigger_portfolio_deploy())
-        return (triggered, "Triggered PLL-Portfolio rebuild workflow on GitHub Actions.")
+        self._integrations.github_deploy.trigger_portfolio_deploy()
+        return (True, "The website update started. It takes a few minutes.")
 
     def save_document(self, req: SaveDocumentRequest) -> SaveDocumentResponse:
         """Upload compiled PDF to Cloudinary (when configured) and persist to MongoDB."""

@@ -4,7 +4,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 1. Open Backlog (Post-`v2.4.0`)
+## 1. Open Backlog (Post-`v2.5.0`)
 
 ### ✅ Manual QA Gate — Career Intake Before LinkedIn / GitHub Sync (Passed December 17, 2026)
 - **Status:** ✅ Run by the user on December 17, 2026; its findings became the second QA round below (section 3), after which GitHub sync and the LinkedIn export assistant shipped.
@@ -72,7 +72,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, to Be Released in `v2.5.0`)
+### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, Released in `v2.5.0`)
 - **Status:** ⏳ PUB-3, PUB-5, PUB-8, NAV-1 and NAV-2 were done by the owner on Linux on December 24, 2026, before the second round below, and no problem was reported. TRK-9 was done on December 25, 2026: it works, and the message on the Main Menu that was missing is there now. `npm run check:app` does 132 of the 171 tests, among them TRK-1 to TRK-18, and all pass.
 - **Owner's request:** keep what each document was written for, and follow every application from the first document to the answer.
 - **Second round, asked for after the first look:** one look for sorting and filters everywhere, the app's own calendar in Saved Documents, saved documents by application status, a clearer look for the applications, their texts in English with the postings in one standard form, a history that can be corrected, more cases, and manual tests done by a program.
@@ -88,7 +88,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - *English right after saving* only with Gemini, which read these texts already. In Local Mode, and for texts added later, it takes a button.
   - *A number, link or name that the original does not have* is never taken over from the model: the text is left out, and the app says so.
 - **To try by hand**, in the installed app: SAF-10, SAF-11 and GIT-8 (forms and the README that come back), SEC-2 (bold and italic words), SEC-7, PUB-5 and LIN-5 (one line of filters), TRK-15 and TRK-16 (what a real model writes), TRK-1, TRK-2, TRK-11 and TRK-13 (with Cloudinary), TRK-6 (the calendar), ERR-1 (offline), and PUB-4 with PUB-9 at the next update of the website.
-- **Update first:** `v2.4.0` still opens everything, but it stores letters under the old type, creates no applications, and does not know the new cases.
+- **Do not go back to `v2.4.0`:** it still opens everything, but it stores letters under the old type, creates no applications, and does not know the new cases.
 
 ### ✅ Manual Follow-Up — Achievements by Their Outcome (`495faff`, Done by the Owner December 24, 2026, Released in `v2.4.0`)
 - **Status:** ✅ SEC-7 and SEC-20 passed in the installed app on Linux.

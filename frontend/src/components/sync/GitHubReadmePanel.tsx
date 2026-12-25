@@ -1,5 +1,5 @@
 import { Check, Copy, RotateCcw, Upload } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import type { GitHubProfileReadme } from '../../api/githubTypes';
 import type { ProfessionalProfile, ProfileLocale } from '../../api/profileTypes';
 import { useCopyFeedback } from '../../hooks/useCopyFeedback';
@@ -12,6 +12,7 @@ import {
   mergeProfileReadme,
 } from '../../utils/githubReadme';
 import { localized, projectsByPriority } from '../../utils/profileExport';
+import { loadReadmeDraft, saveReadmeDraft } from '../../utils/readmeDraft';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import { LocaleToggleGroup } from '../database/LocalizedFields';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -46,8 +47,9 @@ export function GitHubReadmePanel({
   publishHint,
   onPublish,
 }: GitHubReadmePanelProps) {
-  const [locale, setLocale] = useState<ProfileLocale>(() =>
-    resolveProfileLocale(profile.metadata?.defaultLanguage),
+  const [kept] = useState(loadReadmeDraft);
+  const [locale, setLocale] = useState<ProfileLocale>(
+    () => kept?.locale ?? resolveProfileLocale(profile.metadata?.defaultLanguage),
   );
   const [sections, setSections] = useState<ReadonlySet<ReadmeSection>>(
     () => new Set(README_STYLE.defaultSections),
@@ -55,7 +57,9 @@ export function GitHubReadmePanel({
   // The user's own choice of projects; null follows the highest priorities.
   const [pickedProjects, setPickedProjects] = useState<ReadonlySet<string> | null>(null);
   // The user's own edits to the README to publish; null follows the generated one.
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(kept?.text ?? null);
+  // A choice that writes the README anew, which would drop those edits.
+  const [pendingChoice, setPendingChoice] = useState<(() => void) | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const { copiedKey, failedKey, copy } = useCopyFeedback();
@@ -72,6 +76,21 @@ export function GitHubReadmePanel({
   const merged = mergeProfileReadme(readme?.content ?? '', generated);
   const content = draft ?? merged.content;
   const upToDate = Boolean(readme?.exists) && content === readme?.content;
+
+  // Before the change is shown: whatever a person sees is what a closing app keeps.
+  useLayoutEffect(() => {
+    saveReadmeDraft(draft !== null && !upToDate ? { text: draft, locale } : null);
+  }, [draft, locale, upToDate]);
+
+  /** Makes a choice the README is written from, asking first when it was edited by hand. */
+  const choose = (apply: () => void) => {
+    if (draft === null || upToDate) {
+      setDraft(null);
+      apply();
+    } else {
+      setPendingChoice(() => apply);
+    }
+  };
 
   const publish = async () => {
     setBusy(true);
@@ -99,10 +118,7 @@ export function GitHubReadmePanel({
         </h3>
         <LocaleToggleGroup
           value={locale}
-          onChange={(next) => {
-            setLocale(next);
-            setDraft(null);
-          }}
+          onChange={(next) => choose(() => setLocale(next))}
           ariaLabel="Language of the profile README"
           compact
         />
@@ -113,10 +129,7 @@ export function GitHubReadmePanel({
             key={key}
             type="button"
             aria-pressed={sections.has(key)}
-            onClick={() => {
-              setDraft(null);
-              setSections((prev) => toggled(prev, key));
-            }}
+            onClick={() => choose(() => setSections((prev) => toggled(prev, key)))}
             className={togglePillClass(sections.has(key))}
           >
             {label}
@@ -139,10 +152,7 @@ export function GitHubReadmePanel({
                 key={project._id}
                 type="button"
                 aria-pressed={projectIds.has(project._id)}
-                onClick={() => {
-                  setDraft(null);
-                  setPickedProjects(toggled(projectIds, project._id));
-                }}
+                onClick={() => choose(() => setPickedProjects(toggled(projectIds, project._id)))}
                 className={togglePillClass(projectIds.has(project._id))}
               >
                 {localized(project.name, locale)}
@@ -162,6 +172,9 @@ export function GitHubReadmePanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="cursor-text select-text text-[11px] text-text-muted">
           {readme ? modeNote : 'Loading your current README…'}
+          {draft !== null &&
+            !upToDate &&
+            ' This text has your own edits, which stay until you publish or discard them.'}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {draft !== null && (
@@ -200,6 +213,20 @@ export function GitHubReadmePanel({
         </div>
       </div>
 
+      {pendingChoice && (
+        <ConfirmDialog
+          title="Discard your edits?"
+          confirmLabel="Discard"
+          onConfirm={() => {
+            setDraft(null);
+            pendingChoice();
+            setPendingChoice(null);
+          }}
+          onCancel={() => setPendingChoice(null)}
+        >
+          With another choice, the README is written anew from your Career Database.
+        </ConfirmDialog>
+      )}
       {confirming && (
         <ConfirmDialog
           title={`Publish README.md to ${readme?.repository ?? 'GitHub'}?`}

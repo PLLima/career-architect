@@ -282,6 +282,18 @@ export function makeScenes(page, address) {
       await openSection('GitHub');
       await tab('Side by side').click();
     },
+    // Its own words, and the question before a choice that would replace them.
+    readmeEdited: async () => {
+      await openSection('GitHub');
+      const text = page.getByRole('textbox', { name: 'README to publish' });
+      await text.and(page.locator(':not([readonly])')).fill('# Written by hand');
+      await page
+        .getByRole('group', { name: 'README sections' })
+        .getByRole('button')
+        .first()
+        .click();
+      await page.getByRole('alertdialog').waitFor();
+    },
     readmePreview: async () => {
       await scenes.readme();
       await button('Preview', true).click();

@@ -10,6 +10,7 @@ import type {
 import { accessibilityProblems } from '../../test/axe';
 import { EXPORT_PROFILE } from '../../test/exportProfile';
 import { README_MARKER_END, README_MARKER_START } from '../../utils/githubReadme';
+import { loadReadmeDraft } from '../../utils/readmeDraft';
 import { GitHubSyncView } from './GitHubSyncView';
 
 function repo(name: string, overrides: Partial<GitHubRepository> = {}): GitHubRepository {
@@ -261,13 +262,67 @@ describe('GitHubSyncView', () => {
     const engine = within(picker).getByRole('button', { name: 'Engine (v2)', hidden: true });
     expect(engine).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Projects to feature (2 of 2)')).toBeInTheDocument();
-    fireEvent.change(readmeBox(), { target: { value: 'My own README' } });
     fireEvent.click(engine);
     expect(readmeBox().value).not.toContain('**Engine**');
     expect(readmeBox().value).toContain('| **Notes** |');
     expect(screen.getByText('Projects to feature (1 of 2)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Featured Projects' }));
     expect(screen.queryByRole('group', { name: 'Projects to feature', hidden: true })).not.toBeInTheDocument();
+  });
+
+  it('asks before a choice drops what was edited by hand', async () => {
+    renderView(mockApi());
+    await screen.findByText(/Only the Career Architect section/);
+    fireEvent.change(readmeBox(), { target: { value: 'My own README' } });
+    const choice = screen.getByRole('button', { name: 'Featured Projects' });
+    fireEvent.click(choice);
+    const ask = () => within(screen.getByRole('alertdialog', { name: 'Discard your edits?' }));
+    fireEvent.click(ask().getByRole('button', { name: 'Cancel' }));
+    expect(readmeBox().value).toBe('My own README');
+    expect(choice).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(choice);
+    fireEvent.click(ask().getByRole('button', { name: 'Discard' }));
+    expect(choice).toHaveAttribute('aria-pressed', 'false');
+    expect(readmeBox().value).not.toContain('**Engine**');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the edited README, in its language, until it is published', async () => {
+    const api = mockApi();
+    const first = renderView(api);
+    await screen.findByText(/Only the Career Architect section/);
+    const language = () => screen.getByRole('group', { name: 'Language of the profile README' });
+    fireEvent.click(within(language()).getByRole('button', { name: 'fr' }));
+    fireEvent.change(readmeBox(), { target: { value: 'Mon README' } });
+    expect(screen.getByText(/This text has your own edits/)).toBeInTheDocument();
+    first.unmount();
+
+    vi.mocked(api.fetchGitHubProfileReadme).mockResolvedValue({
+      username: 'ada',
+      repository: 'ada/ada',
+      exists: true,
+      content: 'Something else',
+    });
+    const second = renderView(api);
+    await screen.findByText(/This text has your own edits/);
+    expect(readmeBox().value).toBe('Mon README');
+    expect(within(language()).getByRole('button', { name: 'fr' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    second.unmount();
+
+    // Once GitHub has it, nothing is left to keep.
+    vi.mocked(api.fetchGitHubProfileReadme).mockResolvedValue({
+      username: 'ada',
+      repository: 'ada/ada',
+      exists: true,
+      content: 'Mon README',
+    });
+    renderView(api);
+    await screen.findByText(/already matches/);
+    expect(screen.queryByText(/This text has your own edits/)).not.toBeInTheDocument();
+    expect(loadReadmeDraft()).toBeNull();
   });
 
   it('warns before replacing a README without markers and explains a new one', async () => {

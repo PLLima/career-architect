@@ -307,6 +307,7 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | ☐ | GIT-5 € | In **Repository Details**, search and filter, open a repository, and select **Suggest improvements**. | The suggestions describe the product, with no number or link that is not in the repository. |
 | ☐ | GIT-6 🌐 | Pick one field and select **Update on GitHub**. | It asks first, and only that field changes. A new name is never picked for you. |
 | ☐ | GIT-7 | In **Repository Details**, type `my site` as the website of a repository, then `example.com`. Do not update it. | The first is refused with the reason. With the second, **Update on GitHub** asks about `https://example.com`. Cancel. |
+| ☐ | GIT-8 | In **GitHub**, edit the text of the README, open another section, and come back. Then select one of the sections of the README. | Your text is still there, and a line says that it stays until you publish or discard it. Choosing a section asks before it replaces what you wrote. |
 
 ### 16. LinkedIn (LIN)
 
@@ -389,7 +390,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | :--- | :--- |
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
-| What is kept or cleared | CLR, SAF and TRK-9 |
+| What is kept or cleared | CLR, SAF, TRK-9 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8 and TRK-17 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5 and TRK-12 |

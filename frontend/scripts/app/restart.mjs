@@ -1,9 +1,6 @@
 /** "13. Stop, close and crash (SAF)" of MANUAL_TESTS.md, by number. */
-const NOTES_FILE = {
-  name: 'notes.md',
-  mimeType: 'text/markdown',
-  buffer: Buffer.from('I built a small rocket simulator.'),
-};
+import { NOTES_FILE } from './files.mjs';
+
 const NOTES = 'TEST: I built a rocket simulator.';
 /** Longer than anything takes to be kept. */
 const KEPT_MS = 2000;

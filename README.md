@@ -281,7 +281,7 @@ npm --prefix frontend run dev
 | **Python (Linters & Types)** | `.venv/bin/python -m ruff check src tests scripts && .venv/bin/python -m flake8 src tests scripts && .venv/bin/python -m pylint src tests scripts && .venv/bin/python -m mypy src tests scripts && .venv/bin/python -m pyright src tests scripts` |
 | **Frontend (Full Check)** | `npm --prefix frontend run check` (`lint` + `typecheck` + `test:coverage` + `build` + `verify:bundle`) |
 | **Frontend (Window Sizes)** | `npm --prefix frontend run check:layout` (every view in Chrome or Chromium at 10 window sizes, with invented data and no network; `-- result,repositories` checks only those views, `-- all shots` also saves pictures) |
-| **Manual Tests, Done by a Program** | `npm --prefix frontend run check:app` (the tests marked 🤖 in [MANUAL_TESTS.md](MANUAL_TESTS.md), in Chrome or Chromium with the real service, an invented profile in memory and a scripted model; about 2 minutes, `-- TRK,PUB-5` does only those; it needs pdflatex and Poppler) |
+| **Manual Tests, Done by a Program** | `npm --prefix frontend run check:app` (the tests marked 🤖 in [MANUAL_TESTS.md](MANUAL_TESTS.md), in Chrome or Chromium with the real service, an invented profile in memory, a scripted model and an invented GitHub account; 2 to 3 minutes, `-- TRK,PUB-5` does only those; it needs pdflatex and Poppler) |
 | **Rust / Tauri** | `cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
 
 ---
@@ -296,7 +296,7 @@ The badges at the top of this README mirror the automated monitoring architectur
 
 ### Manual Tests of the Installed App
 
-[MANUAL_TESTS.md](MANUAL_TESTS.md) lists what a person checks in the installed app: every feature, step by step, with what should happen. It has a quick check for a new computer or operating system, marks for the steps that cost money, change something online or depend on the system, and a table of what to test after which change. `npm --prefix frontend run check:app` does the tests marked 🤖 by itself.
+[MANUAL_TESTS.md](MANUAL_TESTS.md) lists what a person checks in the installed app: every feature, step by step, with what should happen. It has a quick check for a new computer or operating system, marks for the steps that cost money, change something online or depend on the system, and a table of what to test after which change. `npm --prefix frontend run check:app` does the tests marked 🤖, about three quarters of them, by itself.
 
 ### Test Suite Coverage
 

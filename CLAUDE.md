@@ -75,7 +75,7 @@ The app follows [Semantic Versioning](https://semver.org). More than 120 commits
 .venv/bin/python -m ruff check src tests scripts && .venv/bin/python -m flake8 src tests scripts && .venv/bin/python -m pylint src tests scripts && .venv/bin/python -m mypy src tests scripts && .venv/bin/python -m pyright src tests scripts
 npm --prefix frontend run check
 npm --prefix frontend run check:layout   # after any interface change
-npm --prefix frontend run check:app      # after any change a person can notice (about 2 min)
+npm --prefix frontend run check:app      # after any change a person can notice (about 3 min)
 cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 Run the stacks a change touches for each commit, and all of them before the final one.

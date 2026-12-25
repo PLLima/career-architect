@@ -1,0 +1,393 @@
+/** Sections 7, 9, 10 and 14 of MANUAL_TESTS.md: writing documents, and what gets in the way. */
+import { FRENCH_POSTING } from './driver.mjs';
+import { NOTES_FILE, PDF_FILE, SCREENSHOT } from './files.mjs';
+
+/** What the scripted plan names. */
+const SCHOOL = 'CentraleSupélec';
+const PROJECT = 'UK Energy Forecasting';
+const ONLINE_RESUME = 'Generalist Online Resume';
+const JOB = { role: 'Rocket Engineer', company: 'TEST Example Robotics' };
+const pages = (app) => app.page.getByRole('region', { name: 'PDF pages' });
+const pdfText = async (app) => (await pages(app).innerText()).replace(/\s+/g, ' ');
+const stop = (app) => app.button('Stop', true);
+const code = (app) => app.page.getByTestId('latex-codemirror').locator('.cm-content');
+const fieldText = (app, label) => app.page.getByLabel(label).first().inputValue();
+const hasPdfWith = (app, text, expected = true) =>
+  app.expect(`"${text}" in the PDF`, async () => (await pdfText(app)).includes(text), expected);
+
+const documentTabs = (app) => app.page.getByRole('tablist', { name: 'Documents' });
+const openDocument = (app, label) =>
+  documentTabs(app).getByRole('tab', { name: new RegExp(`^${label},`) }).click();
+const websiteUpdates = async (app) => (await app.service.ask('/api/check/github')).website_updates;
+
+/** Puts the caret at the end of the line that holds a text: the editor draws only what is in view. */
+async function goToLine(app, text) {
+  const line = code(app).locator('.cm-line', { hasText: text }).first();
+  await code(app).click();
+  await app.page.keyboard.press('ControlOrMeta+Home');
+  for (let page = 0; page < 40 && !(await line.isVisible()); page += 1) {
+    await app.page.keyboard.press('PageDown');
+    await app.page.waitForTimeout(50);
+  }
+  await line.click();
+  await app.page.keyboard.press('End');
+}
+
+async function openLatex(app) {
+  await app.button(/^2\. LaTeX & PDF/).click();
+  await app.button('Split view').click();
+  await code(app).waitFor();
+}
+
+/** Deletes a brace, so that the document cannot be compiled. */
+async function breakLatex(app) {
+  await openLatex(app);
+  await goToLine(app, 'begin{document}');
+  await app.page.keyboard.press('Backspace');
+  await app.button(/^Recompile/).click();
+}
+
+export const studioTests = {
+  'APP-1': async (app) => {
+    await app.goTo(2);
+    await app.button('Cover Letter', true).click();
+    await app.page.getByLabel(/^Attach job description files/).setInputFiles(SCREENSHOT);
+    await app.sees(app.button('Generate Resume + Cover Letter'));
+    await app.generate();
+    for (const [label, value] of [
+      [/Job Title/, 'Software Engineering Intern'],
+      [/^Company/, 'Example Robotics'],
+    ]) {
+      await app.expect(value, () => fieldText(app, label), value);
+    }
+    await app.sees(app.button('Country: France'));
+  },
+  'APP-2': async (app) => {
+    await app.describeJob(JOB);
+    await app.button(/^Generate /).click();
+    const asked = app.page.getByTestId('clarification-dialog');
+    await asked.waitFor();
+    await app.sees(app.button('Skip & Generate', true, asked));
+    const questions = (await asked.innerText()).toLowerCase();
+    // The posting says how long, where and for how much.
+    await app.expect('It asks for the start', async () => questions.includes('start'), true);
+    await app.expect('It asks how long', async () => questions.includes('duration'), false);
+    await asked.getByLabel('Preferred Start Date').fill('July or August 2027');
+    await app.button('Apply & Generate').click();
+    await stop(app).waitFor();
+    await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
+    await app.sees(app.button(/^Save & Publish/));
+  },
+  'APP-3': async (app) => {
+    await app.describeJob({ ...JOB, withLetter: true });
+    await app.conditions({ seconds: 2 });
+    await app.button(/^Generate /).click();
+    await app.button('Skip & Generate').click();
+    await app.sees(/Step \d+ of \d+/);
+    await app.goTo(1);
+    await app.sees(/Writing|Generating|in progress|running/i, app.page.getByTestId('main-menu-home'));
+    await app.goTo(2);
+    await app.sees(documentTabs(app).getByRole('tab', { name: /^Resume, ready/ }));
+    await openDocument(app, 'Resume');
+    await app.sees('Read-only (Resume)');
+    await app.button(/^Follow live/).click();
+    await app.seesNo('Read-only (Resume)');
+    await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
+  },
+  'APP-4': async (app) => {
+    await app.describeJob({ ...JOB, withLetter: true });
+    await app.generate();
+    const banner = app.page.getByTestId('strategy-resolution-banner');
+    for (const [tab, kind] of [['Resume', 'Targeted ATS Resume'], ['Cover Letter', 'Cover Letter']]) {
+      await openDocument(app, tab);
+      await openLatex(app);
+      await app.sees(kind, banner);
+      await app.sees(documentTabs(app).getByRole('tab', { name: `${tab}, ready, 1 page` }));
+      await app.expect(`The pages of the ${tab}`, () => app.page.getByTestId('pdf-page-container').count(), 1);
+    }
+  },
+  'APP-5': async (app) => {
+    await app.describeJob({ ...JOB, withLetter: true });
+    await app.generate();
+    await app.page.getByLabel(/^Company/).fill('Another Company');
+    await app.button('Save & Publish Resume').click();
+    await app.sees('Saved Resume to Saved Documents.');
+    await app.openSection(/^Saved Documents/);
+    await app.sees(new RegExp(`^${JOB.company} • France`));
+    await app.expect('The new name', () => app.page.getByText(/^Another Company •/).count(), 0);
+  },
+  'APP-6': async (app) => {
+    await app.goTo(2);
+    const text = app.page.getByLabel(/Job Description/).first();
+    await text.fill('A posting as text.');
+    await app.drop([PDF_FILE, NOTES_FILE]);
+    for (const { name } of [PDF_FILE, NOTES_FILE]) {
+      await app.sees(app.button(`Remove ${name}`));
+    }
+    await app.expect('The text', () => text.inputValue(), 'A posting as text.');
+  },
+  'APP-7': async (app) => {
+    await app.describeJob({ ...JOB, posting: FRENCH_POSTING });
+    await app.generate();
+    const banner = app.page.getByTestId('strategy-resolution-banner');
+    await app.sees('French', banner);
+    await app.sees(/'FR' from the job description/, banner);
+  },
+  'BAS-2': async (app) => {
+    await app.chooseBaseline(ONLINE_RESUME);
+    await app.generate();
+    await app.sees(app.button('Save & Publish All (3)'));
+    for (const language of ['EN', 'FR', 'PT-BR']) {
+      await openDocument(app, language);
+      await openLatex(app);
+      await app.expect(`The pages in ${language}`, () => app.page.getByTestId('pdf-page-container').count(), 1);
+      await hasPdfWith(app, SCHOOL);
+      await hasPdfWith(app, '6 12 34 56 78', false);
+    }
+  },
+  'BAS-3': async (app) => {
+    await app.chooseBaseline(ONLINE_RESUME);
+    await app.generate();
+    await app.button('Save & Publish All (3)').click();
+    await app.sees('Saved EN, FR, and PT-BR to Saved Documents.');
+    await app.openSection(/^Projects/);
+    await app.button(`Edit ${PROJECT}`).click();
+    const form = await app.entryForm();
+    await form.getByRole('textbox', { name: /^Project Name/ }).fill(`TEST ${PROJECT}`);
+    await app.button(/^Save/, false, form).click();
+    await app.button('Recreate Generalist Resume').click();
+    const keep = app.page.getByRole('radio', { name: 'Keep the same entries' });
+    await keep.waitFor();
+    await app.expect('Keep the same entries', () => keep.isChecked(), true);
+    await app.sees(/^Those of the resume saved on /);
+    await app.page.getByText(/ kept$/).click();
+    await app.sees(PROJECT, app.page.locator('details'));
+  },
+  'EDT-1': async (app) => {
+    await app.describeJob(JOB);
+    await app.generate();
+    await app.button(/^1\. Blueprint/).click();
+    const why = app.button(/^Model rationale:/);
+    await why.first().hover();
+    const reason = app.page.getByRole('tooltip');
+    await app.sees('It taught the methods the posting names.', reason);
+    await app.page.mouse.move(0, 0);
+    await reason.waitFor({ state: 'hidden' });
+    await why.first().focus();
+    await app.sees('It taught the methods the posting names.', reason);
+  },
+  'EDT-2': async (app) => {
+    await app.describeJob(JOB);
+    await app.generate();
+    await openLatex(app);
+    await hasPdfWith(app, SCHOOL);
+    await app.button(/^1\. Blueprint/).click();
+    await app.button('Edit Raw').click();
+    const plan = app.page.getByRole('textbox', { name: /blueprint/i });
+    const lines = (await plan.inputValue()).split('\n');
+    await plan.fill(lines.filter((line) => !line.includes(SCHOOL)).join('\n'));
+    await app.button('Generate LaTeX from Blueprint').click();
+    await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
+    await openLatex(app);
+    await hasPdfWith(app, SCHOOL, false);
+    await hasPdfWith(app, 'builds simulators');
+  },
+  'EDT-3': async (app) => {
+    await app.describeJob(JOB);
+    await app.generate();
+    await openLatex(app);
+    await goToLine(app, 'A document of the automatic check.');
+    await app.page.keyboard.type(' Changed by hand.');
+    await app.page.keyboard.press('ControlOrMeta+Enter');
+    await hasPdfWith(app, 'Changed by hand.');
+  },
+  'EDT-4': async (app) => {
+    await app.chooseBaseline('Master Reference CV');
+    await app.generate();
+    await openLatex(app);
+    const page = app.page.getByTestId('pdf-page-container').first();
+    // Null for the moment in which the page is drawn again.
+    const width = async () => (await page.boundingBox())?.width ?? null;
+    await page.waitFor();
+    const besideTheCode = await width();
+    await app.button('Preview only').click();
+    await app.expect('The editor', () => code(app).count(), 0);
+    await app.expect('Larger alone', async () => (await width()) > besideTheCode, true);
+    const before = await width();
+    await app.button('Zoom in').click();
+    await app.expect('Larger', async () => (await width()) > before, true);
+    await app.expect(
+      'As sharp as the screen',
+      () => page.locator('canvas, img').first().evaluate((node) => (node.naturalWidth ?? node.width) >= node.clientWidth),
+      true,
+    );
+    await app.button('Zoom out').click();
+    await app.expect('As before', width, before);
+    await app.button('Editor only').click();
+    await app.sees(code(app));
+    await app.expect('The preview', () => pages(app).count(), 0);
+  },
+  'EDT-7': async (app) => {
+    await app.describeJob(JOB);
+    await app.generate();
+    await breakLatex(app);
+    const error = app.button(/^L\d+/).first();
+    await error.click();
+    await app.expectFocus('The editor', code(app));
+    await app.page.keyboard.press('ControlOrMeta+z');
+    await app.sees(code(app).locator('.cm-line', { hasText: 'begin{document}' }));
+    await app.button(/^Recompile/).click();
+    await error.waitFor({ state: 'hidden' });
+    await hasPdfWith(app, 'automatic check');
+  },
+  'EDT-8': async (app) => {
+    await app.describeJob(JOB);
+    await app.generate();
+    await openLatex(app);
+    await breakLatex(app);
+    await app.sees('Compile errors');
+    await app.button(/^Fix with AI & Recompile/).click();
+    await app.page.getByText('Compile errors', { exact: true }).waitFor({ state: 'hidden' });
+    await goToLine(app, 'begin{document}');
+    await hasPdfWith(app, 'automatic check');
+  },
+  'PUB-4': async (app) => {
+    await app.chooseBaseline(ONLINE_RESUME);
+    await app.generate();
+    await app.conditions({ storage_set_up: true });
+    const publish = app.button('Save & Publish All (3)');
+    await publish.click();
+    await app.sees('Saved EN, FR, and PT-BR to Saved Documents.');
+    await app.sees('Website update started');
+    await app.expect('The updates of the website', () => websiteUpdates(app), 1);
+
+    await app.conditions({ storage_set_up: true, github_refuses: true });
+    await app.button('Recompile', true).click();
+    await app.button('Save & Publish EN').click();
+    await app.sees(/^The website was not updated\. GitHub refused/);
+  },
+  'PUB-9': async (app) => {
+    await app.goTo(3);
+    const update = app.button('Deploy pllima.com');
+    await update.click();
+    await app.sees(/^The website update started\./);
+    await app.expect('The updates of the website', () => websiteUpdates(app), 1);
+    await app.conditions({ github_refuses: true });
+    await update.click();
+    await app.sees(/^GitHub refused/);
+    await app.seesNo(/^The website update started\./);
+  },
+  'CLR-2': async (app) => {
+    await app.describeJob(JOB);
+    await app.generate();
+    // The folder a person would pick, here one of the browser's own.
+    await app.page.evaluate(() => {
+      window.showDirectoryPicker = () => navigator.storage.getDirectory();
+    });
+    await app.button(/^Export.* PDF/).first().click();
+    await app.sees(/^Saved .*\.pdf/);
+    await app.goTo(1);
+    await app.goTo(2);
+    await app.expect('The job title', () => fieldText(app, /Job Title/), JOB.role);
+    await app.sees(app.button(/^Save & Publish/));
+  },
+  'CLR-6': async (app) => {
+    await app.describeJob({ ...JOB, withLetter: true });
+    await app.generate();
+    const leaveAndComeBack = async () => {
+      await app.goTo(1);
+      await app.goTo(2);
+    };
+    await app.button('Save & Publish Resume').click();
+    await app.sees('Saved Resume to Saved Documents.');
+    await leaveAndComeBack();
+    await app.expect('The job title', () => fieldText(app, /Job Title/), JOB.role);
+    await openDocument(app, 'Cover Letter');
+    await app.button('Save & Publish Cover Letter').click();
+    await app.sees('Saved Cover Letter to Saved Documents.');
+    await leaveAndComeBack();
+    await app.expect('After publishing both', () => fieldText(app, /Job Title/), '');
+  },
+  'SAF-1': async (app) => {
+    await app.chooseBaseline(ONLINE_RESUME);
+    await app.conditions({ seconds: 1.5 });
+    await app.button(/^Generate /).click();
+    await documentTabs(app).waitFor({ timeout: 20_000 });
+    await app.sees(documentTabs(app).getByRole('tab', { name: /^EN, ready/ }));
+    await stop(app).click();
+    await app.sees(app.button('Continue (2 left)'));
+    await stop(app).waitFor({ state: 'hidden' });
+  },
+  'SAF-2': async (app) => {
+    await studioTests['SAF-1'](app);
+    await app.conditions({});
+    await app.button('Continue (2 left)').click();
+    await app.button('Save & Publish All (3)').and(app.page.locator(':enabled')).waitFor({ timeout: 40_000 });
+  },
+  'SAF-3': async (app) => {
+    await app.openInWindow();
+    await app.describeJob(JOB);
+    await app.conditions({ seconds: 1 });
+    await app.button(/^Generate /).click();
+    await app.button('Skip & Generate').click();
+    await stop(app).waitFor();
+    const question = app.page.getByRole('alertdialog');
+    await app.closeWindow();
+    await app.sees('Writing a document', question);
+    await app.button('Keep it open', true, question).click();
+    await question.waitFor({ state: 'hidden' });
+    await app.sees(stop(app));
+    await app.closeWindow();
+    await app.button('Close when finished', true, question).click();
+    await app.expect('Closed during the run', () => app.isWindowClosed(), false);
+    await app.sees('Closing when finished', question);
+    await app.expectWithin(40_000, 'Closed at the end', () => app.isWindowClosed(), true);
+  },
+  'SAF-4': async (app) => {
+    await app.chooseBaseline(ONLINE_RESUME);
+    await app.generate();
+    await app.page.waitForTimeout(2000);
+    await app.restart();
+    const notice = app.page.getByTestId('restored-studio');
+    await app.sees(/^3 unpublished documents/, notice);
+    await app.button('Open Document Studio', true, notice).click();
+    // A model would be asked in vain.
+    await app.conditions({ offline: true });
+    await app.button('Recompile All (3)').click();
+    await app.button('Save & Publish All (3)').and(app.page.locator(':enabled')).waitFor({ timeout: 40_000 });
+  },
+  'SAF-7': async (app) => {
+    await app.openInWindow();
+    await app.describeJob(JOB);
+    await app.generate();
+    await app.conditions({ seconds: 2, storage_set_up: true });
+    await app.button(/^Save & Publish/).click();
+    await app.closeWindow();
+    const question = app.page.getByRole('alertdialog');
+    await app.button('Close when finished', true, question).click();
+    await app.expect('Closed while it is saved', () => app.isWindowClosed(), false);
+    await app.expectWithin(20_000, 'Closed at the end', () => app.isWindowClosed(), true);
+    const { resumes } = await app.service.ask('/api/profile/documents');
+    await app.expect('The saved resumes', async () => resumes.length, 1);
+  },
+  'ERR-1': async (app) => {
+    await app.describeJob(JOB);
+    await app.conditions({ offline: true });
+    await app.button(/^Generate /).click();
+    await app.button('Skip & Generate').click();
+    const error = app.page.getByTestId('error-alert-banner');
+    await error.waitFor();
+    const said = await error.innerText();
+    await app.expect('Technical words', async () => /Errno|Traceback|httpx|api_key/i.test(said), false);
+    await app.sees(/internet|connect/i, error);
+    await app.conditions({});
+    await app.button(/^(Generate|Continue)/).first().click();
+    const skip = app.button('Skip & Generate');
+    const publish = app.button(/^Save & Publish/).and(app.page.locator(':enabled'));
+    await skip.or(publish).first().waitFor({ timeout: 40_000 });
+    if (await skip.isVisible()) {
+      await skip.click();
+    }
+    await publish.first().waitFor({ timeout: 40_000 });
+  },
+};

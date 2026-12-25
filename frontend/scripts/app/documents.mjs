@@ -1,12 +1,8 @@
 /** Sections 7 to 12 of MANUAL_TESTS.md, from a job application to Saved Documents. */
 import { dayFromToday } from './driver.mjs';
+import { NOTES_FILE } from './files.mjs';
 
 const JOB = { role: 'Software Engineering Intern', company: 'TEST Example Robotics' };
-const NOTES_FILE = {
-  name: 'notes.md',
-  mimeType: 'text/markdown',
-  buffer: Buffer.from('I built a small rocket simulator.'),
-};
 
 /** The job details as they are in the form. */
 const readJob = async ({ page, button }) => [
@@ -62,16 +58,7 @@ export const documentTests = {
     await app.sees(app.button(/^Save & Publish/));
   },
   'BAS-1': async (app) => {
-    await app.goTo(2);
-    await app.button('Baseline CVs').click();
-    await app.choose('Baseline Document', 'Master Reference CV');
-    const languages = app.page.getByRole('group', { name: 'Target languages' });
-    for (const language of ['EN', 'FR', 'PT-BR']) {
-      const button = app.button(language, true, languages);
-      if ((await button.getAttribute('aria-pressed')) !== 'true') {
-        await button.click();
-      }
-    }
+    await app.chooseBaseline('Master Reference CV');
     await app.generate();
     await app.sees(app.button('Save & Publish All (3)'));
     const pages = app.page.getByRole('region', { name: 'PDF pages' });

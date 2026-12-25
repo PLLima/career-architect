@@ -11,25 +11,34 @@
  * for every test that fails.
  */
 import { mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applicationTests } from './app/applications.mjs';
 import { databaseTests } from './app/database.mjs';
 import { documentTests } from './app/documents.mjs';
-import { driveApp } from './app/driver.mjs';
+import { driveApp, keepCopies, pretendWindow } from './app/driver.mjs';
+import { entryTests } from './app/entries.mjs';
+import { intakeTests } from './app/intake.mjs';
+import { profileTests } from './app/profiles.mjs';
 import { restartTests } from './app/restart.mjs';
 import { startService } from './app/service.mjs';
+import { studioTests } from './app/studio.mjs';
 import { windowTests } from './app/window.mjs';
 import { countOf, findBrowser, inWindow, servePages } from './browser.mjs';
 
-const PAGES_PORT = 5197;
-const SERVICE_PORT = 5196;
+const FIRST_PORT = 5210;
+/** Each side has a service, pages and a browser of its own, and does the next test in line. */
+const MOST_SIDES = 4;
 const PICTURES = join(tmpdir(), 'career-architect-check');
 const TESTS = {
   ...windowTests,
   ...databaseTests,
+  ...entryTests,
   ...documentTests,
+  ...studioTests,
+  ...intakeTests,
   ...restartTests,
+  ...profileTests,
   ...applicationTests,
 };
 
@@ -43,24 +52,14 @@ if (names.length === 0) {
 }
 
 const browser = findBrowser();
-const address = `http://127.0.0.1:${PAGES_PORT}`;
-// The pages talk to the service through their own address, as one that is allowed to.
-process.env.VITE_API_BASE_URL = address;
-const service = await startService(SERVICE_PORT);
-const pages = await servePages(PAGES_PORT, {
-  proxy: {
-    '/api': {
-      target: `http://127.0.0.1:${SERVICE_PORT}`,
-      headers: { origin: 'http://127.0.0.1:5173' },
-    },
-  },
-});
+const waiting = [...names];
+const failed = new Set();
 
 /** What went wrong in one test, or nothing. */
 async function runTest(name, app, faults) {
   faults.length = 0;
   try {
-    await service.startOver();
+    await app.service.startOver();
     await app.open();
     await TESTS[name](app);
     return faults[0];
@@ -72,41 +71,77 @@ async function runTest(name, app, faults) {
   }
 }
 
-try {
-  const failed = await inWindow(browser, async (page, context) => {
-    const faults = [];
-    page.on('pageerror', (error) => faults.push(`The page reported: ${error}`));
-    // Nothing may leave the computer, so an attempt is a failure too.
-    await context.route(
-      (url) => !['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol !== 'blob:',
-      (route) => {
-        faults.push(`The app asked the internet for ${route.request().url()}`);
-        return route.abort();
+/** Starts one side, and returns what does its tests and what ends it. */
+async function startSide(number) {
+  const servicePort = FIRST_PORT + 2 * number;
+  const address = `http://127.0.0.1:${servicePort + 1}`;
+  // The pages talk to the service through their own address, as one that is allowed to.
+  process.env.VITE_API_BASE_URL = address;
+  const service = await startService(servicePort);
+  const pages = await servePages(
+    servicePort + 1,
+    {
+      proxy: {
+        '/api': {
+          target: `http://127.0.0.1:${servicePort}`,
+          headers: { origin: 'http://127.0.0.1:5173' },
+        },
       },
-    );
-    await context.route(`${address}/nothing`, (route) =>
-      route.fulfill({ contentType: 'text/html', body: '' }),
-    );
-    const app = driveApp(page, address, service);
-    const problems = [];
-    for (const name of names) {
-      const started = Date.now();
-      const problem = await runTest(name, app, faults);
-      const seconds = ((Date.now() - started) / 1000).toFixed(1);
-      console.log(problem ? `❌ ${name}: ${problem}` : `✅ ${name} (${seconds} s)`);
-      if (problem) {
-        problems.push(name);
-      }
-    }
-    return problems;
+    },
+    `node_modules/.vite-check-${number}`,
+  ).catch(async (error) => {
+    await service.stop();
+    throw error;
   });
+
+  const work = () =>
+    inWindow(browser, async (page, context) => {
+      const faults = [];
+      page.on('pageerror', (error) => faults.push(`The page reported: ${error}`));
+      // Nothing may leave the computer, so an attempt is a failure too.
+      await context.route(
+        (url) => !['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol !== 'blob:',
+        (route) => {
+          faults.push(`The app asked the internet for ${route.request().url()}`);
+          return route.abort();
+        },
+      );
+      await context.route(`${address}/nothing`, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '' }),
+      );
+      await context.addInitScript(keepCopies);
+      await context.addInitScript(pretendWindow);
+      const app = driveApp(page, address, service);
+      for (let name = waiting.shift(); name; name = waiting.shift()) {
+        const started = Date.now();
+        const problem = await runTest(name, app, faults);
+        const seconds = ((Date.now() - started) / 1000).toFixed(1);
+        console.log(problem ? `❌ ${name}: ${problem}` : `✅ ${name} (${seconds} s)`);
+        if (problem) {
+          failed.add(name);
+        }
+      }
+    });
+  const stop = async () => {
+    await pages.close();
+    await service.stop();
+  };
+  return { work, stop };
+}
+
+const count = Math.min(names.length, MOST_SIDES, Math.max(1, Math.floor(cpus().length / 4)));
+const sides = [];
+try {
+  for (let number = 0; number < count; number += 1) {
+    sides.push(await startSide(number));
+  }
+  await Promise.all(sides.map((side) => side.work()));
   console.log(
-    failed.length === 0
+    failed.size === 0
       ? `${countOf(names.length, 'manual test')} passed.`
-      : `${failed.length} of ${countOf(names.length, 'manual test')} failed: ${failed.join(', ')}.`,
+      : `${failed.size} of ${countOf(names.length, 'manual test')} failed: ${[...failed].join(', ')}.`,
   );
-  process.exitCode = failed.length === 0 ? 0 : 1;
+  process.exitCode = failed.size === 0 ? 0 : 1;
 } finally {
-  await pages.close();
-  await service.stop();
+  await Promise.all(sides.map((side) => side.stop()));
 }

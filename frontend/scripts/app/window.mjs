@@ -1,4 +1,6 @@
 /** "2. Window, navigation and keyboard (NAV)" of MANUAL_TESTS.md, by number. */
+import { PDF_FILE } from './files.mjs';
+
 const VIEWS = [
   'Main Menu',
   'Document Studio',
@@ -154,6 +156,29 @@ export const windowTests = {
     await dialog.waitFor({ state: 'hidden' });
     await app.expectFocus('Where the keyboard was', edit);
     await app.sees('Chess');
+  },
+  'NAV-6': async (app) => {
+    const background = () =>
+      app.page.evaluate(() => {
+        const [red, green, blue] = getComputedStyle(document.body)
+          .backgroundColor.match(/[\d.]+/g)
+          .map(Number);
+        return red + green + blue > 382 ? 'light' : 'dark';
+      });
+    for (const colorScheme of ['light', 'dark']) {
+      await app.page.emulateMedia({ colorScheme });
+      await app.expect('The background', background, colorScheme);
+    }
+  },
+  'NAV-9': async (app) => {
+    const { pathname } = new URL(app.page.url());
+    await app.drop([PDF_FILE], async () => {
+      await app.sees("Files can't be dropped here");
+      await app.sees(/Document Studio/, app.page.getByTestId('file-drop-overlay'));
+    });
+    await app.page.getByTestId('file-drop-overlay').waitFor({ state: 'hidden' });
+    await app.expect('The page', async () => new URL(app.page.url()).pathname, pathname);
+    await app.sees(app.page.getByTestId('main-menu-home'));
   },
   'NAV-10': async (app) => {
     await app.goTo(2);

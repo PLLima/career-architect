@@ -88,7 +88,7 @@ class TestManualTestsGuide(unittest.TestCase):
             )
         ]
         marked = re.findall(r"^\| ☐ \| ([A-Z]{3}-\d+) 🤖", GUIDE, re.MULTILINE)
-        self.assertGreater(len(marked), 50)
+        self.assertGreater(len(marked), 120)
         self.assertEqual(sorted(marked), sorted(done))
 
     def test_the_tests_it_refers_to_exist(self) -> None:

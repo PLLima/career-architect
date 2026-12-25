@@ -49,10 +49,11 @@ export async function inWindow(executablePath, work) {
   }
 }
 
-/** Serves the app's pages on a port of this computer. */
-export async function servePages(port, options = {}) {
+/** Serves the app's pages on a port of this computer. Two at a time need a `cacheDir` each. */
+export async function servePages(port, options = {}, cacheDir = undefined) {
   const server = await createServer({
     logLevel: 'error',
+    cacheDir,
     server: { host: '127.0.0.1', port, strictPort: true, hmr: false, ...options },
   });
   await server.listen();

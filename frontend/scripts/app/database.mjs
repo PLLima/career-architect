@@ -22,17 +22,6 @@ async function editCore(app) {
   await app.field('Email *').waitFor();
 }
 
-/** The values stored for the profile, as the service gives them. */
-const storedProfile = async (app) => (await app.service.ask('/api/profile')).profile;
-
-async function openForm(app, section, singular) {
-  await app.openSection(new RegExp(`^${section}`));
-  await app.button(`Add ${singular}`).click();
-  const form = app.page.getByTestId('section-item-modal');
-  await form.waitFor();
-  return form;
-}
-
 const cards = (app) => app.button(/^Edit /);
 const namesOf = (app) =>
   cards(app).evaluateAll((all) => all.map((node) => node.ariaLabel.replace('Edit ', '')));
@@ -59,6 +48,19 @@ export const databaseTests = {
     }
     await app.seesNo('TEST engineer');
   },
+  'COR-3': async (app) => {
+    for (const words of ['TEST engineer', 'Engineer']) {
+      await editCore(app);
+      // The invented one is a file name, which could not be saved.
+      await app.field('Profile Picture Path').fill('');
+      await app.page.getByRole('textbox', { name: /^Tagline/ }).fill(words);
+      await app.button('Save Core Profile').click();
+      const notice = app.page.getByRole('region', { name: 'Saved changes' });
+      await app.sees(/Profile Core/, notice);
+      await app.sees(app.button('Open LinkedIn export', true, notice));
+      await app.expect('The stored tagline', async () => (await app.profile()).i18n_strings.tagline.en, words);
+    }
+  },
   'COR-4': async (app) => {
     await editCore(app);
     const email = app.field('Email *');
@@ -68,7 +70,7 @@ export const databaseTests = {
       await app.sees(app.page.getByRole('alert'));
       await app.expectFocus('The email field', email);
     }
-    await app.expect('The stored address', async () => (await storedProfile(app)).contact.email, 'ada@example.com');
+    await app.expect('The stored address', async () => (await app.profile()).contact.email, 'ada@example.com');
   },
   'COR-5': async (app) => {
     await editCore(app);
@@ -100,7 +102,7 @@ export const databaseTests = {
     }
     await app.field('Website').fill('ada.dev');
     await app.expect('The errors', () => app.page.getByRole('alert').count(), 2);
-    await app.expect('The stored website', async () => (await storedProfile(app)).contact.website, 'ada.dev');
+    await app.expect('The stored website', async () => (await app.profile()).contact.website, 'ada.dev');
   },
   'COR-7': async (app) => {
     await editCore(app);
@@ -157,7 +159,7 @@ export const databaseTests = {
     await app.expect('The number', () => count.inputValue(), '49');
   },
   'SEC-1': async (app) => {
-    const form = await openForm(app, 'Projects', 'Project');
+    const form = await app.openForm('Projects', 'Project');
     await form.getByRole('textbox', { name: /^Project Name/ }).fill(PROJECT);
     await app.field('Start Date (YYYY-MM) *', form).fill('2025-09');
     await app.field('End Date (YYYY-MM)', form).fill('2025-12');
@@ -225,10 +227,10 @@ export const databaseTests = {
     await app.button('Confirm Delete').click();
     await app.seesNo(app.button(`Edit ${project}`));
     await app.sees(/LinkedIn/, app.page.getByRole('region', { name: 'Saved changes' }));
-    await app.expect('The projects', async () => (await storedProfile(app)).projects.length, 1);
+    await app.expect('The projects', async () => (await app.profile()).projects.length, 1);
   },
   'SEC-10': async (app) => {
-    const form = await openForm(app, 'Projects', 'Project');
+    const form = await app.openForm('Projects', 'Project');
     await form.getByRole('textbox', { name: /^Project Name/ }).fill(PROJECT);
     await app.field('Start Date (YYYY-MM) *', form).fill('2025-09');
     await app.field('End Date (YYYY-MM)', form).fill('2025-12');
@@ -247,7 +249,7 @@ export const databaseTests = {
     );
   },
   'SEC-12': async (app) => {
-    const form = await openForm(app, 'Projects', 'Project');
+    const form = await app.openForm('Projects', 'Project');
     await form.getByRole('textbox', { name: /^Project Name/ }).fill(PROJECT);
     const start = app.field('Start Date (YYYY-MM) *', form);
     const end = app.field('End Date (YYYY-MM)', form);
@@ -275,7 +277,7 @@ export const databaseTests = {
   'SEC-16': async (app) => {
     // A skill is added inside a project or an experience, and has no button of its own.
     for (const [section, singular] of SECTIONS.filter(([name]) => name !== 'Skills')) {
-      const form = await openForm(app, section, singular);
+      const form = await app.openForm(section, singular);
       await app.button('Create Entry').click();
       await app.sees(form.getByRole('alert'));
       await app.expect(

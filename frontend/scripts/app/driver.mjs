@@ -22,6 +22,61 @@ export const FRENCH_POSTING =
   'développer des simulateurs en Python et en C++ avec notre équipe. Vous préparez un diplôme ' +
   "d'ingénieur. Date de début flexible. Référence TEST-4711.";
 
+/** Files as they can be handed to the page. */
+const readable = (files) =>
+  files.map(({ name, mimeType, buffer }) => ({ name, mimeType, base64: buffer.toString('base64') }));
+
+/** Runs in the page: what a drag or the clipboard holds. */
+function transferOf(files) {
+  const transfer = new DataTransfer();
+  for (const { name, mimeType, base64 } of files) {
+    const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+    transfer.items.add(new File([bytes], name, { type: mimeType }));
+  }
+  return transfer;
+}
+
+/** Runs in every page: what is copied stays there, instead of on the computer's clipboard. */
+export function keepCopies() {
+  const readAs = async (item, type) =>
+    item.types.includes(type) ? (await item.getType(type)).text() : '';
+  Object.defineProperty(navigator, 'clipboard', {
+    value: {
+      async write([item]) {
+        window.copied = {
+          text: await readAs(item, 'text/plain'),
+          html: await readAs(item, 'text/html'),
+        };
+      },
+      async writeText(text) {
+        window.copied = { text, html: '' };
+      },
+    },
+  });
+}
+
+/** Runs in every page: stands in for the desktop window where a test asks for it. */
+export function pretendWindow() {
+  if (!sessionStorage.getItem('check:window')) {
+    return;
+  }
+  const callbacks = [];
+  let closeRequested;
+  window.__TAURI_INTERNALS__ = {
+    transformCallback: (callback) => callbacks.push(callback) - 1,
+    invoke: async (command, details) => {
+      if (command === 'plugin:event|listen' && details.event === 'close-requested') {
+        closeRequested = callbacks[details.handler];
+      }
+      if (command === 'close_window') {
+        window.wasClosed = true;
+      }
+      return null;
+    },
+  };
+  window.requestClose = () => closeRequested({ payload: null });
+}
+
 export function driveApp(page, address, service) {
   const button = (name, exact = false, scope = page) => scope.getByRole('button', { name, exact });
   const field = (label, scope = page) => scope.getByLabel(label, { exact: true });
@@ -38,8 +93,9 @@ export function driveApp(page, address, service) {
     /** Waits until a text or an element is not there. */
     seesNo: (target, scope) => located(target, scope).first().waitFor({ state: 'hidden' }),
     /** Waits until a value is what it should be. */
-    async expect(what, read, expected) {
-      const deadline = Date.now() + WAIT_MS;
+    expect: (what, read, expected) => app.expectWithin(WAIT_MS, what, read, expected),
+    async expectWithin(milliseconds, what, read, expected) {
+      const deadline = Date.now() + milliseconds;
       let value = await read();
       while (JSON.stringify(value) !== JSON.stringify(expected)) {
         if (Date.now() > deadline) {
@@ -53,6 +109,16 @@ export function driveApp(page, address, service) {
     expectFocus: (what, target) =>
       app.expect(what, () => target.evaluate((node) => node === document.activeElement), true),
 
+    /** What the last copy put on the clipboard. The computer's own one is never touched. */
+    async copied() {
+      const copy = await page.waitForFunction(() => window.copied);
+      const { text, html } = await copy.jsonValue();
+      await page.evaluate(() => {
+        window.copied = undefined;
+      });
+      return { text, html };
+    },
+
     /** Opens the app as if it was just installed. */
     async open() {
       await page.setViewportSize(WINDOW);
@@ -60,6 +126,7 @@ export function driveApp(page, address, service) {
       await page.goto(`${address}/nothing`);
       await page.evaluate(() => {
         localStorage.clear();
+        sessionStorage.clear();
         return new Promise((done) => {
           const request = indexedDB.deleteDatabase('career-architect');
           request.onsuccess = request.onerror = request.onblocked = done;
@@ -76,11 +143,39 @@ export function driveApp(page, address, service) {
       await page.goto(address);
       await page.getByTestId('main-menu-home').waitFor();
     },
+    /** Opens the app as the desktop window does, which asks before it closes. */
+    async openInWindow() {
+      await page.evaluate(() => sessionStorage.setItem('check:window', 'yes'));
+      await page.goto(address);
+      await page.getByTestId('main-menu-home').waitFor();
+    },
+    /** What happens when somebody closes the desktop window. */
+    closeWindow: () => page.evaluate(() => window.requestClose()),
+    isWindowClosed: () => page.evaluate(() => window.wasClosed === true),
+    /** How the model behaves from now on: slow, or out of reach. */
+    /** What is not as usual: `seconds` per answer, `offline`, `storage_set_up`, `github_refuses`. */
+    conditions: (unusual) => service.ask(`/api/check/conditions?${new URLSearchParams(unusual)}`),
     goTo: (view) => page.keyboard.press(`Alt+${view}`),
     async openSection(name) {
       await app.goTo(3);
       await button(name, false, page.getByRole('navigation', { name: 'Database sections' })).click();
     },
+    /** The form for a new entry of a career section. */
+    async openForm(section, singular) {
+      await app.openSection(new RegExp(`^${section}`));
+      await button(`Add ${singular}`).click();
+      return app.entryForm();
+    },
+    async entryForm() {
+      const form = page.getByTestId('section-item-modal').first();
+      await form.waitFor();
+      return form;
+    },
+    /** What is stored for the invented person, as the service gives it. */
+    profile: async () => (await service.ask('/api/profile')).profile,
+    /** Shows the texts of a form or a card in another language. */
+    showLanguage: (language, scope) =>
+      button(new RegExp(`^${language}$`, 'i'), false, scope).first().click(),
     /** Chooses from a list, one with a search included. */
     async choose(label, option, scope = page) {
       const list = scope.getByRole('combobox', { name: label, exact: true });
@@ -100,6 +195,38 @@ export function driveApp(page, address, service) {
           const lines = Map.groupBy(labels, (label) => Math.round(label.getBoundingClientRect().top));
           return [...lines.values()].map((line) => line.map((label) => label.textContent));
         }),
+    /** Drags files over the window, and drops them after `meanwhile`. */
+    async drop(files, meanwhile = async () => undefined) {
+      const dragged = await page.evaluateHandle(transferOf, readable(files));
+      const over = page.locator('body');
+      await over.dispatchEvent('dragenter', { dataTransfer: dragged });
+      await over.dispatchEvent('dragover', { dataTransfer: dragged });
+      await meanwhile();
+      await over.dispatchEvent('drop', { dataTransfer: dragged });
+    },
+    /** Pastes copied files into what has the keyboard. */
+    async paste(files) {
+      const copied = await page.evaluateHandle(transferOf, readable(files));
+      await copied.evaluate((clipboardData) =>
+        document.activeElement.dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+        ),
+      );
+    },
+    /** Pastes formatted text, as a browser or an office program copies it. */
+    async pasteText(html, text) {
+      await page.evaluate(
+        ([formatted, plain]) => {
+          const clipboardData = new DataTransfer();
+          clipboardData.setData('text/html', formatted);
+          clipboardData.setData('text/plain', plain);
+          document.activeElement.dispatchEvent(
+            new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+          );
+        },
+        [html, text],
+      );
+    },
     confirm: (label) => button(label, true, page.getByRole('alertdialog')).click(),
 
     /** Fills in a job application in the Document Studio. */
@@ -113,6 +240,19 @@ export function driveApp(page, address, service) {
       await button('Country: ').click();
       await page.getByRole('option', { name: 'France', exact: true }).click();
       await page.getByLabel(/Job Description/).first().fill(posting);
+    },
+    /** Chooses a baseline document in three languages. */
+    async chooseBaseline(name) {
+      await app.goTo(2);
+      await button('Baseline CVs').click();
+      await app.choose('Baseline Document', name);
+      const languages = page.getByRole('group', { name: 'Target languages' });
+      for (const language of ['EN', 'FR', 'PT-BR']) {
+        const choice = button(language, true, languages);
+        if ((await choice.getAttribute('aria-pressed')) !== 'true') {
+          await choice.click();
+        }
+      }
     },
     /** Generates what the form asks for, and answers the start date if it is asked. */
     async generate(startDate = 'July 2027') {

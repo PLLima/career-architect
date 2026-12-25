@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+import time
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -41,15 +42,21 @@ def _forget_this_computer() -> None:
 
 _forget_this_computer()
 
+import httpx
 from bson.objectid import ObjectId
+from fastapi import FastAPI
 
 from src.agents.base import BaseAgent
 from src.api.app import create_app
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.desktop_backend import serve
+from src.utils.cloudinary_client import CloudinaryClient, CloudinaryCredentials
 from src.utils.company_research import CompanyResearchClient
-from src.utils.english_texts import BRIEF_PARTS
+from src.utils.github_deploy import GitHubDeployClient
+from src.utils.github_profile import GitHubProfileClient
+from tests.app_check_answers import answer_to
+from tests.app_check_github import ScriptedGitHub
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import trilingual_profile
 
@@ -57,7 +64,10 @@ PLAN = """## Professional Summary
 Computer engineer who builds simulators.
 
 ## Education
-### **Analytical Engine Institute**
+### **CentraleSupélec** [Why?](#why "It taught the methods the posting names.")
+
+## Projects
+### **UK Energy Forecasting** [Why?](#why "It is close to the work the posting describes.")
 
 ## Skills
 Python, C++
@@ -67,29 +77,32 @@ LATEX = r"""\documentclass[10pt,a4paper]{article}
 \usepackage{lmodern}
 \begin{document}
 \textbf{Ada Lovelace} --- A document of the automatic check.
+
+PLAN
 \end{document}
 """
-# What the model "translates": the texts that the check types in French.
-TRANSLATIONS = {
-    "Rappeler Grace au sujet de la date du stage.": "Call Grace about the date of the internship.",
-}
-BRIEF = {
-    "summary": ["A six-month internship on engine simulators."],
-    "responsibilities": ["Write simulators in Python."],
-    "requirements": ["A master's degree in progress."],
-    "tools": ["Python", "C++"],
-    "conditions": ["Toulouse, 1500 euros a month."],
-    "process": ["Reference TEST-4711."],
-    # No posting says this, so the service has to leave it out.
-    "other": ["A bonus of 9999 euros."],
-}
+_MARKUP_RE = re.compile(r"\[Why\?\]\(.*?\)|[^\w\s.,+-]|_")
+_DELETED_BRACE_RE = re.compile(r"\\begin\{document(?!\})")
+# What the app adds before the plan is for the model, not for the page.
+_PLAN_START = "## Professional Summary"
 
 
-_NAMED_TEXT_RE = re.compile(r"<([\w.-]+)>\n(.*?)\n</\1>", re.DOTALL)
+class Conditions:  # pylint: disable=too-few-public-methods
+    """What the check makes harder for one test: a slow model, or no connection to it."""
+
+    seconds_per_answer = 0.0
+    is_offline = False
+
+    @classmethod
+    def meet(cls) -> None:
+        """Before each answer of the model."""
+        time.sleep(cls.seconds_per_answer)
+        if cls.is_offline:
+            raise httpx.ConnectError("[Errno -3] Temporary failure in name resolution")
 
 
 class ScriptedAgent(BaseAgent):
-    """Answers a request for English texts, the only one that is not a stage of a document."""
+    """Answers every request that is not a stage of a document."""
 
     def generate(  # pylint: disable=too-many-arguments
         self,
@@ -101,40 +114,46 @@ class ScriptedAgent(BaseAgent):
         keep_alive: float | str | None = None,
         images: Sequence[str | bytes] | None = None,
     ) -> str:
-        listed = prompt.partition("OTHER TEXTS")[2]
-        texts = dict(_NAMED_TEXT_RE.findall(listed))
-        answer: dict[str, Any] = {
-            "texts": {name: TRANSLATIONS.get(text, text) for name, text in texts.items()}
-        }
-        if "<posting>" in prompt:
-            answer["brief"] = {part: BRIEF.get(part, []) for part in BRIEF_PARTS}
-        return json.dumps(answer)
+        Conditions.meet()
+        return answer_to(prompt)
 
 
 class ScriptedStage:
-    """Both stages of a document: the same plan and the same page for each."""
+    """Both stages of a document: the same plan each time, and a page with its words."""
 
     model_name = "scripted"
+    provider = "scripted"
 
     def analyze_and_filter(self, *_args: Any, **_options: Any) -> str:
         """Stage 1."""
+        Conditions.meet()
         return PLAN
 
     def translate_blueprint(self, *_args: Any, **_options: Any) -> str:
         """The texts of the plan in another language."""
         return json.dumps({"summary": "Résumé.", "reasons": {}})
 
-    def generate_latex(self, *_args: Any, **_options: Any) -> str:
+    def generate_latex(self, filtered_content: str, *_args: Any, **_options: Any) -> str:
         """Stage 2."""
-        return LATEX
+        Conditions.meet()
+        plan = _PLAN_START + filtered_content.partition(_PLAN_START)[2]
+        return LATEX.replace("PLAN", _MARKUP_RE.sub("", plan))
 
-    def fix_latex(self, *_args: Any, **_options: Any) -> str:
-        """A repair."""
-        return LATEX
+    def fix_latex(self, *_args: Any, broken_latex: str, **_options: Any) -> str:
+        """A repair of the brace the check deletes."""
+        return _DELETED_BRACE_RE.sub(r"\\begin{document}", broken_latex)
 
     def edit_letter(self, *_args: Any, **_options: Any) -> str:
         """The wording of a letter stays as it is."""
-        return LATEX
+        return ""
+
+
+def _store_online(request: httpx.Request) -> httpx.Response:
+    """The online storage takes every file, and has none of an earlier resume."""
+    Conditions.meet()
+    address = "https://res.cloudinary.com/check/raw/upload/v1/resume.pdf"
+    return httpx.Response(200, json={"secure_url": address, "resources": [], "result": "ok"},
+                          request=request)
 
 
 class OfflineResearch(CompanyResearchClient):
@@ -163,21 +182,69 @@ def _age(collections: FakeDB) -> None:
         metadata["generatedAt"] = (saved - timedelta(days=1)).isoformat()
 
 
+def _add_check_routes(
+    app: FastAPI, collections: FakeDB, github: ScriptedGitHub, storage: CloudinaryClient
+) -> None:
+    """What only the check may ask: another start, and conditions for one test."""
+
+    def start() -> None:
+        _fill(collections)
+        github.start_over()
+        storage.credentials = None
+        Conditions.seconds_per_answer = 0.0
+        Conditions.is_offline = False
+
+    def set_conditions(
+        seconds: float = 0.0, offline: bool = False, storage_set_up: bool = False,
+        github_refuses: bool = False,
+    ) -> None:
+        Conditions.seconds_per_answer = seconds
+        Conditions.is_offline = offline
+        github.refuses_updates = github_refuses
+        storage.credentials = (
+            CloudinaryCredentials("check", "key", "secret") if storage_set_up else None
+        )
+
+    for name, answer in {
+        "start": start,
+        "a-day-later": lambda: _age(collections),
+        "conditions": set_conditions,
+        "github": github.state,
+    }.items():
+        app.add_api_route(f"/api/check/{name}", answer, methods=["GET"])
+
+
 def main() -> None:
     """Serve the app until the check closes the input."""
     collections = FakeDB(professionals=[])
     _fill(collections)
     database = DatabaseClient(db=collections)
     stage: Any = ScriptedStage()
+    github = ScriptedGitHub()
+    storage = CloudinaryClient(
+        http_client=httpx.Client(transport=httpx.MockTransport(_store_online))
+    )
     service = DocumentStudioService(
         db_factory=lambda: database,
         reasoner_factory=lambda: stage,
         coder_factory=lambda: stage,
         company_research_client=OfflineResearch(),
+        cloudinary_client=storage,
+        github_deploy_client=GitHubDeployClient(
+            token="scripted",
+            repo="ada/website",
+            workflow="deploy.yml",
+            ref="main",
+            http_client=github.client(),
+        ),
     )
-    app = create_app(service)
-    app.add_api_route("/api/check/start", lambda: _fill(collections), methods=["GET"])
-    app.add_api_route("/api/check/a-day-later", lambda: _age(collections), methods=["GET"])
+    app = create_app(
+        service,
+        github_client=GitHubProfileClient(
+            token="scripted", username="ada", http_client=github.client()
+        ),
+    )
+    _add_check_routes(app, collections, github, storage)
     with (
         patch("src.agents.base.AgentFactory.create_agent", return_value=ScriptedAgent()),
         patch("src.api.pipeline_helpers.run_health_probes", return_value=[]),

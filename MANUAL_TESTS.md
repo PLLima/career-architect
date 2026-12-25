@@ -29,21 +29,21 @@ Use it to try the app on another operating system, before a release, or after a 
 
 ### Let a program do it
 
-One command does every test marked 🤖, in about two minutes, and says which ones passed:
+One command does every test marked 🤖, about three quarters of them all, in two to three minutes, and says which ones passed:
 
 ```bash
 npm --prefix frontend run check:app
 ```
 
-It opens the app in Chrome, Chromium or Edge, in a window that is not shown, and clicks, types and reads like a person. Behind it is the real service with an invented person, a database in memory and a model that answers from a script. Your database, your files, Cloudinary, GitHub and the website are not touched, and nothing is paid. For a test that fails, it says what it expected and keeps a picture of the window. With `-- TRK` after the command it does only this area, and with `-- TRK-3,PUB-5` only these tests.
+It opens the app in Chrome, Chromium or Edge, in a window that is not shown, and clicks, types and reads like a person. Behind it is the real service with an invented person, a database in memory, a model that answers from a script, and an invented GitHub account and online storage. Your database, your files, your clipboard, Cloudinary, GitHub and the website are not touched, and nothing is paid. It works in up to four windows at once, each with its own data. For a test that fails, it says what it expected and keeps a picture of the window. With `-- TRK` after the command it does only this area, and with `-- TRK-3,PUB-5` only these tests.
 
 It works on the source code with its development setup (see "Developer Verification Commands" in the README), not on the installed app. What is left for you:
 
 - **🤖 alone**: nothing. Skip the test.
 - **🤖 with €**: the program checks every step, but not what a real model writes. Do the test when the model, or what it is asked, has changed.
-- **🤖 with 🌐**: the program does it without Cloudinary and the website. Do the test when publishing has changed.
+- **🤖 with 🌐**: the program does it with the invented account and storage, and cannot see the real ones. Do the test when publishing has changed.
 - **🤖 with 💻**: do the test once on each new system, because the installed window draws its pages with another browser: WebKit on Linux and macOS.
-- **Without 🤖**: do the test. Either the program does not know it yet, or a person has to look, listen, or use something of the system, such as its folder window.
+- **Without 🤖**: do the test. A person has to look, listen, install, pay, or use something of the system, such as its folder window.
 
 NAV-5 has a program of its own, `npm --prefix frontend run check:layout`, which measures every view at ten window sizes.
 
@@ -112,10 +112,10 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 | ☐ | NAV-3 🤖 💻 | Press `?`, then `/` in the Career Database. In the list of shortcuts, turn the single keys off and try again. | The list opens with the keys of your system; `/` goes to the search box. Turned off, the two keys do nothing, also after a restart. |
 | ☐ | NAV-4 🤖 | Put the mouse away. With `Tab`, `Enter`, the arrow keys and `Esc`, open a section, edit an entry, and close without saving. | You always see where you are. The dialog keeps the keyboard inside, asks before it drops a change, and gives the keyboard back to where you were. |
 | ☐ | NAV-5 💻 | Make the window as small as it goes, then fill the largest screen you have. Visit each view. | Nothing is cut off or covered, and nothing scrolls sideways. |
-| ☐ | NAV-6 💻 | Switch the system between light and dark. | The app follows at once, and all text is easy to read. |
+| ☐ | NAV-6 🤖 💻 | Switch the system between light and dark. | The app follows at once, and all text is easy to read. |
 | ☐ | NAV-7 💻 | Turn on the system's screen reader (Orca, Narrator or VoiceOver) and go through the Document Studio form. | Every field and button says what it is, and messages are read when they appear. |
 | ☐ | NAV-8 💻 | Select any link that leaves the app, such as **Open my LinkedIn profile**. | It opens in your browser, and the app stays where it was. |
-| ☐ | NAV-9 💻 | On the Main Menu, drop a file onto the window. | The app says where files can be attached. It does not open the file. |
+| ☐ | NAV-9 🤖 💻 | On the Main Menu, drop a file onto the window. | The app says where files can be attached. It does not open the file. |
 | ☐ | NAV-10 🤖 💻 | Type a few words in fields without bold and italics: the **Company** of a job application, a search box, and a website in Profile Core. In each, press `Ctrl`+`Z` (`⌘`+`Z`) several times, then `Ctrl`+`Shift`+`Z` (`⌘`+`Shift`+`Z`). | The words go and come back in the same order, one by one. Each field has its own steps. |
 
 ### 3. Profile Core (COR)
@@ -124,7 +124,7 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 | :---: | :--- | :--- | :--- |
 | ☐ | COR-1 🤖 | Open **Profile Core** and try to type. Then select **Edit Profile Core**. | It is locked until you ask to edit. |
 | ☐ | COR-2 🤖 | Change the tagline in English, look at it in French, and select **Cancel**. | Each language has its own text, with the default language below it while you translate. Cancel brings the old text back. |
-| ☐ | COR-3 | Change one word of the tagline and save. Then change it back. | The saved changes notice names the change and offers the next steps, such as the LinkedIn export. |
+| ☐ | COR-3 🤖 | Change one word of the tagline and save. Then change it back. | The saved changes notice names the change and offers the next steps, such as the LinkedIn export. |
 | ☐ | COR-4 🤖 | Empty the email address and save. Then type `ada@example`, which has no ending such as `.com`, and save. Then cancel. | Each one is refused, with the reason below the field, and the keyboard goes there. The stored address stays. |
 | ☐ | COR-5 🤖 | Paste the addresses of your LinkedIn and GitHub profiles as your browser shows them, and leave each field. | Each becomes its short form, such as `linkedin.com/in/ada`. |
 | ☐ | COR-6 🤖 | Type `my site` as the website, only `github` as the **GitHub URL**, and `photo.jpg` as the **Profile Picture Path**. Leave the fields, save, correct one of them, and cancel. | Nothing you typed is completed into an address by itself. All three say what to enter, the first of them has the keyboard, and nothing is saved. The reason goes away as soon as a value is right. |
@@ -140,25 +140,25 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
 | ☐ | SEC-1 🤖 | Select **Add Project** and fill in the name, dates and two bullets in English. Select **Create Entry**. | The project is in the list. One notice names the change and offers to recreate the documents it reaches. |
-| ☐ | SEC-2 💻 | Edit it. In a bullet, make a word bold and another italic with the keyboard, type `Uses *Python* daily`, undo, and redo. Paste formatted text from a browser or an office program. | The formatting works, with the marks as well, and the spaces around a formatted word stay. Undo goes back word by word, and pasted text keeps only its bold and italics. |
-| ☐ | SEC-3 | Add the French and Portuguese texts. | The default language is shown below each field while you translate. |
-| ☐ | SEC-4 | In the project, link an existing skill, and create a new one named `TEST Skill`. Then delete `TEST Skill` in **Skills**. | The new skill is linked and listed. The notice says that the deleted one was unlinked from the project. |
-| ☐ | SEC-5 | Add the same project again, then one with a slightly different name. | The first is refused as already there. For the second, the app offers to update the stored one or to add it anyway. |
-| ☐ | SEC-6 | Show one project more on the website than Profile Core allows. | The app asks which one to hide, or saves the new one without showing it. |
+| ☐ | SEC-2 🤖 💻 | Edit it. In a bullet, make a word bold and another italic with the keyboard, type `Uses *Python* daily`, undo, and redo. Paste formatted text from a browser or an office program. | The formatting works, with the marks as well, and the spaces around a formatted word stay. Undo goes back word by word, and pasted text keeps only its bold and italics. |
+| ☐ | SEC-3 🤖 | Add the French and Portuguese texts. | The default language is shown below each field while you translate. |
+| ☐ | SEC-4 🤖 | In the project, link an existing skill, and create a new one named `TEST Skill`. Then delete `TEST Skill` in **Skills**. | The new skill is linked and listed. The notice says that the deleted one was unlinked from the project. |
+| ☐ | SEC-5 🤖 | Add the same project again, then one with a slightly different name. | The first is refused as already there. For the second, the app offers to update the stored one or to add it anyway. |
+| ☐ | SEC-6 🤖 | Show one project more on the website than Profile Core allows. | The app asks which one to hide, or saves the new one without showing it. |
 | ☐ | SEC-7 🤖 | In each section, search, filter, sort in both directions, clear the filters, and change the page size. | The list follows, and only filters that can narrow it are offered. **Sort by** is next to the title of the list, and never alone in a box. The number of entries is below the filters, always on the same side. A section without entries says so. |
 | ☐ | SEC-8 🤖 | Delete the `TEST` entry. | It asks first. The notice reminds you that LinkedIn keeps the entry. |
-| ☐ | SEC-9 | In a **Focus Area**, search for an icon and choose it. In a **Language**, choose a framework and a level. In an **Achievement**, look at **Outcome**. | Icons are found by name, levels come with their text in three languages, and the outcome can be left for the app to decide. |
+| ☐ | SEC-9 🤖 | In a **Focus Area**, search for an icon and choose it. In a **Language**, choose a framework and a level. In an **Achievement**, look at **Outcome**. | Icons are found by name, levels come with their text in three languages, and the outcome can be left for the app to decide. |
 | ☐ | SEC-10 🤖 | In a `TEST` project, type `example.com/rocket` as **Project / Repository URL** and leave the field. Then type `not a link` and save. | The first gets its `https://`. The second is refused with the reason below the field, and the form stays open with everything you typed. |
-| ☐ | SEC-11 💻 | In a `TEST` project, open the calendar in **Start Date**. Go to another year with the arrows, then select the year itself to go further back, and choose a month. Do it again with the arrow keys, `Page Up`, `Page Down` and `Enter`. | The month you chose is in the field. The end date's calendar does not offer the months before it. |
+| ☐ | SEC-11 🤖 💻 | In a `TEST` project, open the calendar in **Start Date**. Go to another year with the arrows, then select the year itself to go further back, and choose a month. Do it again with the arrow keys, `Page Up`, `Page Down` and `Enter`. | The month you chose is in the field. The end date's calendar does not offer the months before it. |
 | ☐ | SEC-12 🤖 | Type `9/2025` as the start date and leave the field. Then type `2025-13`, and an end date before the start, and save. Empty the end date, and select **Present**. | The first becomes `2025-09`. The others are refused, with the reason below the field. Emptying the end date only asks for one, until you select **Present**. |
-| ☐ | SEC-13 | In a `TEST` achievement, choose one date, type another and press `Enter`, and remove one. Remove the other too, and save. | Each date joins the list. Without any, the app asks for one. |
-| ☐ | SEC-14 💻 | In a `TEST` education entry, open **Country**, type `alle`, and press `Enter`. Look at the entry in French and in Portuguese. Open the list again and type `usa`. | The list finds a country by its name in any of the three languages, or by a usual short form. Germany is written in each language. |
-| ☐ | SEC-15 | In a `TEST` project, select **New Skill** and open **Proficiency Level (Optional)**. Then open **Portfolio Website**, type `1.5` as the **Display Order**, and try to close that part and to save. | The levels are a list from 1 to 5, and a new skill has none. The wrong order is refused, and its part stays open until it is correct. |
+| ☐ | SEC-13 🤖 | In a `TEST` achievement, choose one date, type another and press `Enter`, and remove one. Remove the other too, and save. | Each date joins the list. Without any, the app asks for one. |
+| ☐ | SEC-14 🤖 💻 | In a `TEST` education entry, open **Country**, type `alle`, and press `Enter`. Look at the entry in French and in Portuguese. Open the list again and type `usa`. | The list finds a country by its name in any of the three languages, or by a usual short form. Germany is written in each language. |
+| ☐ | SEC-15 🤖 | In a `TEST` project, select **New Skill** and open **Proficiency Level (Optional)**. Then open **Portfolio Website**, type `1.5` as the **Display Order**, and try to close that part and to save. | The levels are a list from 1 to 5, and a new skill has none. The wrong order is refused, and its part stays open until it is correct. |
 | ☐ | SEC-16 🤖 | In each section except Skills, select the button that adds an entry, and then **Create Entry** right away. Write the name of one in French only, and save it. | Every form asks for what the entry cannot go without, such as its name or its company, and goes to the first empty field. One language is enough. Delete the entry again. |
-| ☐ | SEC-17 | Add a `TEST` language. Choose the framework **CEFR** and a level, then another framework. Choose **Custom Framework** and save without a name. Then cancel. | A new language has no level until you choose one, and changing the framework asks for the level again. The name of your own framework is asked for. |
-| ☐ | SEC-18 | In a `TEST` project, select **New Skill** and open **Sub-Category**. Type `languages`, and press `Enter`. Open it again, type `TEST Group`, and press `Enter`. Then cancel. | The list looks and works like the one of the countries. The first text finds the group that exists, `Languages`, and does not offer to add it again. The second is offered as a new group, and becomes the one of this skill. |
-| ☐ | SEC-19 | In a `TEST` education entry, choose `Germany` as the **Country** and `Language Course` as the **Education Type**, and select **FR**. Open both lists, and do the same with **PT-BR**. Save the entry, select **FR** for the whole list, and open the filter **Type**. | The lists, the chosen values, the card of the entry and the filter show the names in the language you selected (`Allemagne`, `Cours de langue`). The countries are in the alphabetical order of that language. The other lists of an entry do the same: a skill's category, sub-category and level, a language's framework and level, and an achievement's outcome. |
-| ☐ | SEC-20 | In **Achievements**, add a `TEST` entry with `Participant` as its award or role, and leave **Outcome** at **Decided from the award or role**. Open the filter **Outcome**, choose **Took part only**, and then **Prize, medal, ranking or selection**. Clear the filter, and sort by **Outcome** in both directions. Then edit the entry, choose **Prize, medal, ranking or selection** as its **Outcome**, and save. Delete it. | The card says **Took part only**, although nobody chose it, and the filter finds it with the others that only say so. Sorted by outcome, results come first, the latest before the others. After the edit, the label is gone and the entry is among the results. |
+| ☐ | SEC-17 🤖 | Add a `TEST` language. Choose the framework **CEFR** and a level, then another framework. Choose **Custom Framework** and save without a name. Then cancel. | A new language has no level until you choose one, and changing the framework asks for the level again. The name of your own framework is asked for. |
+| ☐ | SEC-18 🤖 | In a `TEST` project, select **New Skill** and open **Sub-Category**. Type `languages`, and press `Enter`. Open it again, type `TEST Group`, and press `Enter`. Then cancel. | The list looks and works like the one of the countries. The first text finds the group that exists, `Languages`, and does not offer to add it again. The second is offered as a new group, and becomes the one of this skill. |
+| ☐ | SEC-19 🤖 | In a `TEST` education entry, choose `Germany` as the **Country** and `Language Course` as the **Education Type**, and select **FR**. Open both lists, and do the same with **PT-BR**. Save the entry, select **FR** for the whole list, and open the filter **Type**. | The lists, the chosen values, the card of the entry and the filter show the names in the language you selected (`Allemagne`, `Cours de langue`). The countries are in the alphabetical order of that language. The other lists of an entry do the same: a skill's category, sub-category and level, a language's framework and level, and an achievement's outcome. |
+| ☐ | SEC-20 🤖 | In **Achievements**, add a `TEST` entry with `Participant` as its award or role, and leave **Outcome** at **Decided from the award or role**. Open the filter **Outcome**, choose **Took part only**, and then **Prize, medal, ranking or selection**. Clear the filter, and sort by **Outcome** in both directions. Then edit the entry, choose **Prize, medal, ranking or selection** as its **Outcome**, and save. Delete it. | The card says **Took part only**, although nobody chose it, and the filter finds it with the others that only say so. Sorted by outcome, results come first, the latest before the others. After the edit, the label is gone and the entry is among the results. |
 
 ### 5. Visual Media (MED)
 
@@ -173,34 +173,34 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | INT-1 | Type a sentence about something you did. | **Clear All** appears next to the title of the notes. |
-| ☐ | INT-2 💻 | Drag the PDF and the notes file from your file manager onto the window. | The window says where they will go, and each becomes a chip with its name, type and size. |
-| ☐ | INT-3 💻 | Take a screenshot and press `Ctrl`+`V` (`⌘`+`V`) in the notes. Then copy a file in the file manager and paste it. | Both become chips. Selecting the picture enlarges it. |
-| ☐ | INT-4 € | Start the notes with `TEST`, and select **Draft Entry**. | The files are read, then one card for each entry is shown in three languages, with nothing you did not write. |
-| ☐ | INT-5 | Drop the wrong file. | It is refused with the reason, and the rest stays. |
-| ☐ | INT-6 | Change a sentence in a card. If a card asks questions, select **Answer in notes**. | The change stays, and the questions are written into the notes, ready to be answered. |
-| ☐ | INT-7 | Look at the suggested skills of a card, turn one off, open **Raw JSON**, and select **Commit to Career Database**. | The entry is in the database with only the skills you left on. |
-| ☐ | INT-8 € | Describe a project that won a prize. Save everything with **Commit All to Database**. | The project and its achievement are drafted in two cards, and both are saved. |
-| ☐ | INT-9 € | Ask to change the end date of a `TEST` entry, then ask to delete one. | A card shows the changed entry, and another asks before it deletes. Nothing changes until you confirm. |
-| ☐ | INT-10 € | Ask: "Are my projects up to date with the rest of my profile?" | You get an answer, even when nothing needs to change. |
-| ☐ | INT-11 € | Choose **Tagline & About** and ask for a shorter tagline. Discard the draft. | The card shows the new texts in three languages, and Profile Core stays as it was. |
-| ☐ | INT-12 € | Select **Import from GitHub**, search, show the forks, and attach a repository. Select **Draft Entry**. | Repositories that are in the database already are marked. The draft holds facts from the README only. |
-| ☐ | INT-13 € | Describe a `TEST` project and write its link as `example.com/rocket`. Select **Draft Entry**. In the card, change the link to `not a link` and select **Commit to Career Database**. Then discard the draft. | The card has the link with its `https://`. The wrong one is refused with the reason below the field, and nothing is saved. |
-| ☐ | INT-14 € | Describe a `TEST` project without a link, and add: "Fill in the link of its repository, too." Select **Draft Entry**. Then discard the draft. | The link is empty. If the assistant made one up, the card shows it apart and says so: **Open Link** opens it in your browser, and **Use This Link** puts it into the field. |
-| ☐ | INT-15 € | Describe two `TEST` projects at once and select **Draft Entry**. In the second card, click the words **Project Name**, not the field below them. Then discard both drafts. | The cursor goes to the field of the second card, not to that of the first. |
-| ☐ | INT-16 € | Write: "TEST: in 2025 I built a small rocket simulator." Select **Draft Entry**, and then **Commit to Career Database**. Then discard the draft. | The card does not make up a month: **Start Date** shows `2025`, says right away what it needs, and nothing is saved until you choose the month. An end that the notes leave open is asked for, too. |
+| ☐ | INT-1 🤖 | Type a sentence about something you did. | **Clear All** appears next to the title of the notes. |
+| ☐ | INT-2 🤖 💻 | Drag the PDF and the notes file from your file manager onto the window. | The window says where they will go, and each becomes a chip with its name, type and size. |
+| ☐ | INT-3 🤖 💻 | Take a screenshot and press `Ctrl`+`V` (`⌘`+`V`) in the notes. Then copy a file in the file manager and paste it. | Both become chips. Selecting the picture enlarges it. |
+| ☐ | INT-4 🤖 € | Start the notes with `TEST`, and select **Draft Entry**. | The files are read, then one card for each entry is shown in three languages, with nothing you did not write. |
+| ☐ | INT-5 🤖 | Drop the wrong file. | It is refused with the reason, and the rest stays. |
+| ☐ | INT-6 🤖 | Change a sentence in a card. If a card asks questions, select **Answer in notes**. | The change stays, and the questions are written into the notes, ready to be answered. |
+| ☐ | INT-7 🤖 | Look at the suggested skills of a card, turn one off, open **Raw JSON**, and select **Commit to Career Database**. | The entry is in the database with only the skills you left on. |
+| ☐ | INT-8 🤖 € | Describe a project that won a prize. Save everything with **Commit All to Database**. | The project and its achievement are drafted in two cards, and both are saved. |
+| ☐ | INT-9 🤖 € | Ask to change the end date of a `TEST` entry, then ask to delete one. | A card shows the changed entry, and another asks before it deletes. Nothing changes until you confirm. |
+| ☐ | INT-10 🤖 € | Ask: "Are my projects up to date with the rest of my profile?" | You get an answer, even when nothing needs to change. |
+| ☐ | INT-11 🤖 € | Choose **Tagline & About** and ask for a shorter tagline. Discard the draft. | The card shows the new texts in three languages, and Profile Core stays as it was. |
+| ☐ | INT-12 🤖 € | Select **Import from GitHub**, search, show the forks, and attach a repository. Select **Draft Entry**. | Repositories that are in the database already are marked. The draft holds facts from the README only. |
+| ☐ | INT-13 🤖 € | Describe a `TEST` project and write its link as `example.com/rocket`. Select **Draft Entry**. In the card, change the link to `not a link` and select **Commit to Career Database**. Then discard the draft. | The card has the link with its `https://`. The wrong one is refused with the reason below the field, and nothing is saved. |
+| ☐ | INT-14 🤖 € | Describe a `TEST` project without a link, and add: "Fill in the link of its repository, too." Select **Draft Entry**. Then discard the draft. | The link is empty. If the assistant made one up, the card shows it apart and says so: **Open Link** opens it in your browser, and **Use This Link** puts it into the field. |
+| ☐ | INT-15 🤖 € | Describe two `TEST` projects at once and select **Draft Entry**. In the second card, click the words **Project Name**, not the field below them. Then discard both drafts. | The cursor goes to the field of the second card, not to that of the first. |
+| ☐ | INT-16 🤖 € | Write: "TEST: in 2025 I built a small rocket simulator." Select **Draft Entry**, and then **Commit to Career Database**. Then discard the draft. | The card does not make up a month: **Start Date** shows `2025`, says right away what it needs, and nothing is saved until you choose the month. An end that the notes leave open is asked for, too. |
 
 ### 7. Job application (APP)
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | APP-1 € | In the **Document Studio**, choose **Resume** and **Cover Letter**, leave the job title, company and country empty, and attach the screenshot. Select **Generate Resume + Cover Letter**. | The screenshot is read, and the three empty fields are filled in from it. |
-| ☐ | APP-2 | Read the questions. Answer the start date, such as "July or August 2027", and select **Apply & Generate**. | Questions are asked only about what the posting leaves open. **Skip & Generate** would go on without an answer. |
-| ☐ | APP-3 | Watch the run, open another view, and come back. Once the resume is ready, read it while the letter is written, then select **Follow live**. | Each step is named in plain words with its number and time. The run goes on while you are away, and the Main Menu says so. |
-| ☐ | APP-4 | When it ends, open both documents with their tabs. | Each has one page. A line says what the document is, for whom, and why this format was chosen. Then do [Read the documents](#read-the-documents). |
-| ☐ | APP-5 🌐 | While both documents are unpublished, type another company in the form and publish the resume. | In **Saved Documents**, the resume is stored under the company it was **written for**. Put the first company back. |
-| ☐ | APP-6 | Paste the posting as text, and attach the PDF and the notes file by dropping them. | They become chips below the description, and nothing is added to the text. |
-| ☐ | APP-7 € | Generate a resume for a posting written in French, in France. | The resume is in French, and the line about the format says why. |
+| ☐ | APP-1 🤖 € | In the **Document Studio**, choose **Resume** and **Cover Letter**, leave the job title, company and country empty, and attach the screenshot. Select **Generate Resume + Cover Letter**. | The screenshot is read, and the three empty fields are filled in from it. |
+| ☐ | APP-2 🤖 | Read the questions. Answer the start date, such as "July or August 2027", and select **Apply & Generate**. | Questions are asked only about what the posting leaves open. **Skip & Generate** would go on without an answer. |
+| ☐ | APP-3 🤖 | Watch the run, open another view, and come back. Once the resume is ready, read it while the letter is written, then select **Follow live**. | Each step is named in plain words with its number and time. The run goes on while you are away, and the Main Menu says so. |
+| ☐ | APP-4 🤖 | When it ends, open both documents with their tabs. | Each has one page. A line says what the document is, for whom, and why this format was chosen. Then do [Read the documents](#read-the-documents). |
+| ☐ | APP-5 🤖 🌐 | While both documents are unpublished, type another company in the form and publish the resume. | In **Saved Documents**, the resume is stored under the company it was **written for**. Put the first company back. |
+| ☐ | APP-6 🤖 | Paste the posting as text, and attach the PDF and the notes file by dropping them. | They become chips below the description, and nothing is added to the text. |
+| ☐ | APP-7 🤖 € | Generate a resume for a posting written in French, in France. | The resume is in French, and the line about the format says why. |
 | ☐ | APP-8 🤖 | Open **Country**, type a word that is no country, and press `Esc`. Then type `braz` and press `Enter`. | The first finds nothing, and `Esc` closes only the list. The second chooses Brazil. |
 
 ### 8. Networking handout (NET)
@@ -216,8 +216,8 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
 | ☐ | BAS-1 🤖 💻 | Choose **Baseline CVs** and **Master Reference CV** in three languages, and generate. | Three PDFs with every entry of the database, with no model used. |
-| ☐ | BAS-2 € | Choose **Generalist Online Resume**, **Let AI choose again** if it is offered, and three languages. Generate. | Three resumes of one page with the **same entries**, and no phone number. |
-| ☐ | BAS-3 🌐 | Publish the three (this replaces the ones online), correct one word of a listed entry in the database, and select **Recreate Generalist Resume** in the notice. | The form opens with **Keep the same entries** chosen, and lists them with the date of the last resume. |
+| ☐ | BAS-2 🤖 € | Choose **Generalist Online Resume**, **Let AI choose again** if it is offered, and three languages. Generate. | Three resumes of one page with the **same entries**, and no phone number. |
+| ☐ | BAS-3 🤖 🌐 | Publish the three (this replaces the ones online), correct one word of a listed entry in the database, and select **Recreate Generalist Resume** in the notice. | The form opens with **Keep the same entries** chosen, and lists them with the date of the last resume. |
 | ☐ | BAS-4 € | Generate. | Only the corrected word is different, and the plans are ready almost at once, because no model chooses anything. |
 
 ### 10. Plan, LaTeX and PDF (EDT)
@@ -226,14 +226,14 @@ Use the documents of the last section.
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | EDT-1 | Open **1. Blueprint** and point at **Why?** next to an entry, or reach it with `Tab`. | The plan is easy to read, and the reason for each choice is shown. |
-| ☐ | EDT-2 € | Select **Edit Raw**, remove a line, and select **Generate LaTeX from Blueprint**. | The new document leaves that line out. |
-| ☐ | EDT-3 💻 | Open **2. LaTeX & PDF**, change a word, and press `Ctrl`+`Enter` (`⌘`+`Enter`). | The PDF is built again with the new word. |
-| ☐ | EDT-4 💻 | Zoom in and out, change pages, and switch between **Editor only**, **Split view** and **Preview only**. | Pages stay sharp, and nothing overlaps. |
+| ☐ | EDT-1 🤖 | Open **1. Blueprint** and point at **Why?** next to an entry, or reach it with `Tab`. | The plan is easy to read, and the reason for each choice is shown. |
+| ☐ | EDT-2 🤖 € | Select **Edit Raw**, remove a line, and select **Generate LaTeX from Blueprint**. | The new document leaves that line out. |
+| ☐ | EDT-3 🤖 💻 | Open **2. LaTeX & PDF**, change a word, and press `Ctrl`+`Enter` (`⌘`+`Enter`). | The PDF is built again with the new word. |
+| ☐ | EDT-4 🤖 💻 | Zoom in and out, change pages, and switch between **Editor only**, **Split view** and **Preview only**. | Pages stay sharp, and nothing overlaps. |
 | ☐ | EDT-5 💻 | Select text in the preview, copy it, and paste it elsewhere. | The copied text is what you selected, accents included. |
 | ☐ | EDT-6 💻 | Select a link in the preview. | It opens in your browser. |
-| ☐ | EDT-7 | Break the LaTeX (delete a `}`), and select **Recompile**. | The error is named with its line, and selecting it goes to that line. Undo brings the good text back. |
-| ☐ | EDT-8 € | Break it again, and select **Fix with AI & Recompile**. | The document compiles, with only that change. When several documents need a repair, one button repairs them all. |
+| ☐ | EDT-7 🤖 | Break the LaTeX (delete a `}`), and select **Recompile**. | The error is named with its line, and selecting it goes to that line. Undo brings the good text back. |
+| ☐ | EDT-8 🤖 € | Break it again, and select **Fix with AI & Recompile**. | The document compiles, with only that change. When several documents need a repair, one button repairs them all. |
 
 ### 11. Export, publish and Saved Documents (PUB)
 
@@ -242,12 +242,12 @@ Use the documents of the last section.
 | ☐ | PUB-1 💻 | Select **Export PDF** and choose a folder. Do it a second time in the same folder. Then cancel a third one. | The system's own folder window opens. The second file gets ` (2)`, nothing is replaced, and canceling changes nothing. |
 | ☐ | PUB-2 💻 | Select **Export All PDFs**, then **Open Folder**. | Every PDF is there under a readable name, and opens in your PDF program. |
 | ☐ | PUB-3 🤖 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved, opens it in **Saved Documents**, and opens its application with **Open Application**. Without Cloudinary, it says that the document is not online. |
-| ☐ | PUB-4 🌐 | Publish the three Generalist Online Resumes with **Save & Publish All**. | The website update starts once. Some minutes later, the website shows the new resume, and the old link opens it too. When the update cannot start, the notice says so and why: the resumes are saved and online all the same. |
+| ☐ | PUB-4 🤖 🌐 | Publish the three Generalist Online Resumes with **Save & Publish All**. | The website update starts once. Some minutes later, the website shows the new resume, and the old link opens it too. When the update cannot start, the notice says so and why: the resumes are saved and online all the same. |
 | ☐ | PUB-5 🤖 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Search, filter by type, company and language, and sort. Choose **Saved from** in the calendar (under **More filters**, unless the window is wide), and type `soon` in **Saved until**. | The list follows, and each card shows the first page. The calendar is the app's own, like the one in the forms; `soon` is refused with one sentence and filters nothing. The date is your local day, and languages have their names. The types are **Master CV**, **Generalist Online Resume**, **Targeted ATS Resume** and **Networking Handout**, and every resume has one of them. |
 | ☐ | PUB-6 💻 | Enlarge a document, turn its pages with the arrow keys, and copy a sentence. Then **Open PDF**. | It works like a book, and the published PDF opens in your browser. |
 | ☐ | PUB-7 💻 | Filter the list and select **Download all shown**. | Only the documents that are shown are saved. |
 | ☐ | PUB-8 🤖 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. Their applications stay, and say that the document was deleted. |
-| ☐ | PUB-9 🌐 | Select **Deploy pllima.com** in the Career Database. | It says that the update started, and GitHub shows it running. When GitHub refuses, a message says why. |
+| ☐ | PUB-9 🤖 🌐 | Select **Deploy pllima.com** in the Career Database. | It says that the update started, and GitHub shows it running. When GitHub refuses, a message says why. |
 | ☐ | PUB-10 🤖 | In both tabs of **Saved Documents**, filter by **Application status**, and choose **No application**. Then change the status of one application, and come back. | Each document shows where its application stands, in the list and on the cards. Baseline CVs have no application. The new status is there without a restart. |
 | ☐ | PUB-11 🤖 | In **Saved Documents** and in **Applications**, make the window as wide as it gets, and then narrower step by step. In a narrow window, open **More filters**, choose a country, and select **Fewer filters**. | One line of filters is shown at every width, and the others are under **More filters**, which goes away once everything fits. The country you chose stays on the line. Above every list, the number of entries is below the first field. |
 
@@ -258,15 +258,15 @@ What you type and attach stays until it has done its work.
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
 | ☐ | CLR-1 🤖 | In a job application, type in every field and attach a file. Select **Clear All**, next to the first field, and then **Undo**. | Everything goes, the attachment included, and all of it comes back. |
-| ☐ | CLR-2 € | Generate a resume for a `TEST` company, only **export** the PDF, open the Main Menu, and come back. | Everything is still there. |
+| ☐ | CLR-2 🤖 € | Generate a resume for a `TEST` company, only **export** the PDF, open the Main Menu, and come back. | Everything is still there. |
 | ☐ | CLR-3 🤖 🌐 | **Publish** it. Before you leave, look at the form. Then open the Main Menu and come back. | Nothing goes while you look at it. After you come back, the form and the document are gone, and the form says **Cleared after publishing**. The document is in Saved Documents. |
 | ☐ | CLR-4 🤖 | Select **Undo**, open the Main Menu, and come back. | The details, the file and the document are back, and stay this time. |
 | ☐ | CLR-5 🤖 | Change the job description, open the Main Menu, and come back. | Everything stays, because the text is new. |
-| ☐ | CLR-6 € 🌐 | Generate a resume and a letter, publish only the resume, leave, and come back. Then publish the letter, leave, and come back. | Everything stays the first time, and is cleared the second time. |
+| ☐ | CLR-6 🤖 € 🌐 | Generate a resume and a letter, publish only the resume, leave, and come back. Then publish the letter, leave, and come back. | Everything stays the first time, and is cleared the second time. |
 | ☐ | CLR-7 🤖 🌐 | With a document that is not published, select **Clear All**, and publish the document. | The document stays when the form is cleared, and is stored with its own company, role and country. |
 | ☐ | CLR-8 🤖 | Do CLR-1 for a networking handout and for the notes of a Career Intake. | The same. In Career Intake, the target sections are cleared too. |
-| ☐ | CLR-9 € | In Career Intake, have two `TEST` entries drafted. Save one, close the app, open it, and discard the other. | The notes and files stay until the last card is gone, then they are cleared. |
-| ☐ | CLR-10 € | Have one `TEST` entry drafted, add a sentence to the notes, and save the entry. | The notes and files stay, because the sentence was not used yet. |
+| ☐ | CLR-9 🤖 € | In Career Intake, have two `TEST` entries drafted. Save one, close the app, open it, and discard the other. | The notes and files stay until the last card is gone, then they are cleared. |
+| ☐ | CLR-10 🤖 € | Have one `TEST` entry drafted, add a sentence to the notes, and save the entry. | The notes and files stay, because the sentence was not used yet. |
 
 ### 13. Stop, close and crash (SAF)
 
@@ -274,13 +274,13 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | SAF-1 € | Generate the Generalist Online Resume in three languages, with **Let AI choose again**. Select **Stop** once the first is finished. | It stops at once. The button now says **Continue (2 left)**. |
-| ☐ | SAF-2 € | Select it. | The first document is not written again, and the other two show the same entries. |
-| ☐ | SAF-3 € 💻 | During a run, close the window. Select **Keep it open**. Close it again, and select **Close when finished**. | The app names what is running. First nothing changes; then the app closes by itself at the end. |
-| ☐ | SAF-4 💻 | Open the app again. | A notice says that the documents are back. **Recompile All** builds their PDFs, without a model. |
+| ☐ | SAF-1 🤖 € | Generate the Generalist Online Resume in three languages, with **Let AI choose again**. Select **Stop** once the first is finished. | It stops at once. The button now says **Continue (2 left)**. |
+| ☐ | SAF-2 🤖 € | Select it. | The first document is not written again, and the other two show the same entries. |
+| ☐ | SAF-3 🤖 € 💻 | During a run, close the window. Select **Keep it open**. Close it again, and select **Close when finished**. | The app names what is running. First nothing changes; then the app closes by itself at the end. |
+| ☐ | SAF-4 🤖 💻 | Open the app again. | A notice says that the documents are back. **Recompile All** builds their PDFs, without a model. |
 | ☐ | SAF-5 🤖 💻 | Fill in a job application with a file, and the notes of a Career Intake with a screenshot. Wait two seconds and kill the app. Open it again. | Both notices say what is back, and all of it is there, files included. |
 | ☐ | SAF-6 💻 | Kill the app again, and look for `career-architect-backend` in the list of processes. | It is gone after a few seconds. |
-| ☐ | SAF-7 🌐 | Publish a document and close the window during it. | The app asks, and the document is whole in Saved Documents afterwards. |
+| ☐ | SAF-7 🤖 🌐 | Publish a document and close the window during it. | The app asks, and the document is whole in Saved Documents afterwards. |
 | ☐ | SAF-8 € 💻 | Restart the computer during a run, without closing the app first. | The app starts normally, finished documents are back, and the run can go on. |
 | ☐ | SAF-9 🤖 | In a notice about the last session, select **Discard**. | It asks first. What was published or saved stays. |
 | ☐ | SAF-10 🤖 💻 | Edit an entry of a career section, change its title, and kill the app. Open it again, and select **Open Career Database** in the notice. Save it. Do the same with a new `TEST` entry, and cancel that one. | The Main Menu names what you were changing. The form opens again with your text, and saves it. What you cancel is gone, with its notice. |
@@ -290,7 +290,7 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | ERR-1 | Disconnect from the internet and generate a document. | The problem is explained in plain words. Connect, and **Continue** or **Generate** works again. |
+| ☐ | ERR-1 🤖 | Disconnect from the internet and generate a document. | The problem is explained in plain words. Connect, and **Continue** or **Generate** works again. |
 | ☐ | ERR-2 | Put a wrong Gemini key in the settings file, start the app again, and generate. Put the right one back afterwards. | A message says what is wrong, offers what can be done, and does not show the key. |
 | ☐ | ERR-3 | With a Free Tier key set, select **Retry with Gemini Free Tier** when it is offered (it is when the paid account has no credit left). | The privacy note is shown first, and only what failed is written again. |
 | ☐ | ERR-4 💻 | With Ollama installed, choose **Local** and generate a resume. | It is slow (about 7 minutes for a document without a graphics card), but it works, and nothing goes to Gemini. |
@@ -300,27 +300,27 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | GIT-1 | In **GitHub**, change the language, the projects to feature and the sections of the README. | The suggested README follows. |
-| ☐ | GIT-2 | Compare **Suggested**, **Current on GitHub** and **Side by side**, as **Markdown** and as **Preview**. Scroll one side. | The other side follows. Badges are text until you select **Load badges**. |
-| ☐ | GIT-3 💻 | Edit the text, and select **Copy Markdown**. Then **Discard my edits**. | The clipboard holds your version, then the suggested one is back. |
-| ☐ | GIT-4 🌐 | Select **Publish to GitHub**. | It asks first. On GitHub, only the part made by the app changed. |
-| ☐ | GIT-5 € | In **Repository Details**, search and filter, open a repository, and select **Suggest improvements**. | The suggestions describe the product, with no number or link that is not in the repository. |
-| ☐ | GIT-6 🌐 | Pick one field and select **Update on GitHub**. | It asks first, and only that field changes. A new name is never picked for you. |
-| ☐ | GIT-7 | In **Repository Details**, type `my site` as the website of a repository, then `example.com`. Do not update it. | The first is refused with the reason. With the second, **Update on GitHub** asks about `https://example.com`. Cancel. |
-| ☐ | GIT-8 | In **GitHub**, edit the text of the README, open another section, and come back. Then select one of the sections of the README. | Your text is still there, and a line says that it stays until you publish or discard it. Choosing a section asks before it replaces what you wrote. |
+| ☐ | GIT-1 🤖 | In **GitHub**, change the language, the projects to feature and the sections of the README. | The suggested README follows. |
+| ☐ | GIT-2 🤖 | Compare **Suggested**, **Current on GitHub** and **Side by side**, as **Markdown** and as **Preview**. Scroll one side. | The other side follows. Badges are text until you select **Load badges**. |
+| ☐ | GIT-3 🤖 💻 | Edit the text, and select **Copy Markdown**. Then **Discard my edits**. | The clipboard holds your version, then the suggested one is back. |
+| ☐ | GIT-4 🤖 🌐 | Select **Publish to GitHub**. | It asks first. On GitHub, only the part made by the app changed. |
+| ☐ | GIT-5 🤖 € | In **Repository Details**, search and filter, open a repository, and select **Suggest improvements**. | The suggestions describe the product, with no number or link that is not in the repository. |
+| ☐ | GIT-6 🤖 🌐 | Pick one field and select **Update on GitHub**. | It asks first, and only that field changes. A new name is never picked for you. |
+| ☐ | GIT-7 🤖 | In **Repository Details**, type `my site` as the website of a repository, then `example.com`. Do not update it. | The first is refused with the reason. With the second, **Update on GitHub** asks about `https://example.com`. Cancel. |
+| ☐ | GIT-8 🤖 | In **GitHub**, edit the text of the README, open another section, and come back. Then select one of the sections of the README. | Your text is still there, and a line says that it stays until you publish or discard it. Choosing a section asks before it replaces what you wrote. |
 
 ### 16. LinkedIn (LIN)
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | LIN-1 💻 | In **Profile sections**, copy the About and paste it into LinkedIn, without saving it there. | The empty lines between the sections are kept, and it fits the limit. |
-| ☐ | LIN-2 | Copy one skill, then **Copy all**. | One word, then the whole list. |
-| ☐ | LIN-3 | Change a copied entry in the database, and come back. | It is marked **Changed since last copy**, and **Show changes** marks the words. |
-| ☐ | LIN-4 € | Select **Write with AI in all languages** for the headline and About, and compare the three languages. | They tell the same facts in the same order, and each fits. **Use my Career Database text in all languages** goes back. |
-| ☐ | LIN-5 | Search, filter by section, copy status and year, and sort. | Only filters that fit the section are offered. **Sort by** is next to the number of blocks. |
-| ☐ | LIN-6 € 💻 | In **Announcement post**, choose an entry, add notes, have it written, and make a word bold. Copy it and paste it into LinkedIn, without posting it. | Bold and italics are kept. Nothing was sent to LinkedIn by the app. |
-| ☐ | LIN-7 | Close the app and open it again. | The written texts are still there. |
-| ☐ | LIN-8 | In **Announcement post**, add `https://example` below **Links at the end**, leave the field, and complete it to `https://example.com`. | The wrong link is named below the field until it is right. |
+| ☐ | LIN-1 🤖 💻 | In **Profile sections**, copy the About and paste it into LinkedIn, without saving it there. | The empty lines between the sections are kept, and it fits the limit. |
+| ☐ | LIN-2 🤖 | Copy one skill, then **Copy all**. | One word, then the whole list. |
+| ☐ | LIN-3 🤖 | Change a copied entry in the database, and come back. | It is marked **Changed since last copy**, and **Show changes** marks the words. |
+| ☐ | LIN-4 🤖 € | Select **Write with AI in all languages** for the headline and About, and compare the three languages. | They tell the same facts in the same order, and each fits. **Use my Career Database text in all languages** goes back. |
+| ☐ | LIN-5 🤖 | Search, filter by section, copy status and year, and sort. | Only filters that fit the section are offered. **Sort by** is next to the number of blocks. |
+| ☐ | LIN-6 🤖 € 💻 | In **Announcement post**, choose an entry, add notes, have it written, and make a word bold. Copy it and paste it into LinkedIn, without posting it. | Bold and italics are kept. Nothing was sent to LinkedIn by the app. |
+| ☐ | LIN-7 🤖 | Close the app and open it again. | The written texts are still there. |
+| ☐ | LIN-8 🤖 | In **Announcement post**, add `https://example` below **Links at the end**, leave the field, and complete it to `https://example.com`. | The wrong link is named below the field until it is right. |
 
 ### 17. Update and uninstall (UPD)
 

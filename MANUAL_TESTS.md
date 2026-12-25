@@ -140,7 +140,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
 | ☐ | SEC-1 🤖 | Select **Add Project** and fill in the name, dates and two bullets in English. Select **Create Entry**. | The project is in the list. One notice names the change and offers to recreate the documents it reaches. |
-| ☐ | SEC-2 💻 | Edit it. In a bullet, make a word bold and another italic with the keyboard, undo, and redo. Paste formatted text from a browser or an office program. | The formatting works, undo goes back word by word, and pasted text keeps only its bold and italics. |
+| ☐ | SEC-2 💻 | Edit it. In a bullet, make a word bold and another italic with the keyboard, type `Uses *Python* daily`, undo, and redo. Paste formatted text from a browser or an office program. | The formatting works, with the marks as well, and the spaces around a formatted word stay. Undo goes back word by word, and pasted text keeps only its bold and italics. |
 | ☐ | SEC-3 | Add the French and Portuguese texts. | The default language is shown below each field while you translate. |
 | ☐ | SEC-4 | In the project, link an existing skill, and create a new one named `TEST Skill`. Then delete `TEST Skill` in **Skills**. | The new skill is linked and listed. The notice says that the deleted one was unlinked from the project. |
 | ☐ | SEC-5 | Add the same project again, then one with a slightly different name. | The first is refused as already there. For the second, the app offers to update the stored one or to add it anyway. |

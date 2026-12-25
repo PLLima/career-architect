@@ -41,6 +41,17 @@ describe('FormattedCareerText & RichTextEditor', () => {
     expect(container.querySelector('em')?.textContent).toBe('C++');
   });
 
+  it('keeps the space typed after a formatted word, which a browser drops where spaces collapse', () => {
+    const onChange = vi.fn();
+    render(<RichTextEditor ariaLabel="Bullet" value="" onChange={onChange} />);
+    const editor = screen.getByRole('textbox', { name: 'Bullet' });
+    // What a browser does with it is seen by `npm run check:app` (SEC-2).
+    expect(editor).toHaveClass('whitespace-pre-wrap');
+    editor.textContent = 'Uses *Python* ';
+    fireEvent.input(editor);
+    expect(onChange).toHaveBeenLastCalledWith('Uses *Python* ');
+  });
+
   it('auto-formats *bold* and **italic** and keeps subsequent typing strictly plain even if browser pulls text into <strong>', () => {
     const onChange = vi.fn();
     render(

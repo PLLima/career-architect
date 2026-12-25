@@ -738,7 +738,7 @@ export function RichTextEditor({
         onBlur={() => setToolbar(null)}
         className={`w-full rounded-lg border border-border-subtle bg-surface-base px-2.5 py-1.5 text-xs leading-relaxed text-text-primary outline-none transition focus:border-accent ${
           disabled ? 'cursor-default opacity-75' : 'cursor-text'
-        } ${multiline ? minHeightClass : 'min-h-[32px]'} [&_strong]:font-semibold [&_em]:italic`}
+        } ${multiline ? minHeightClass : 'min-h-[32px]'} whitespace-pre-wrap [&_strong]:font-semibold [&_em]:italic`}
       />
     </div>
   );

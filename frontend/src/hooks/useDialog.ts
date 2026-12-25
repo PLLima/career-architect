@@ -10,7 +10,8 @@ const openDialogs: HTMLElement[] = [];
 
 /** Whether a dialog is open, so that app-wide shortcuts leave its keys alone. */
 export function isDialogOpen(): boolean {
-  return openDialogs.length > 0;
+  // One that is gone from the page stays listed until its effect is cleaned up.
+  return openDialogs.some((dialog) => dialog.isConnected);
 }
 
 /** Tab stops on one radio button per group: the chosen one, if there is one. */

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { SelectMenu } from '../components/ui/SelectMenu';
 import { isDialogOpen, useDialog } from './useDialog';
@@ -96,6 +96,21 @@ describe('useDialog', () => {
     expect(dialog).toHaveFocus();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('is not open any more in the very moment it leaves the page', () => {
+    const seen: boolean[] = [];
+    function Watched({ isOpen }: { isOpen: boolean }) {
+      // Runs with the change of the page, before the dialog's own effect is cleaned up.
+      useLayoutEffect(() => {
+        seen.push(isDialogOpen());
+      }, [isOpen]);
+      return isOpen ? <Dialog name="Only" onClose={vi.fn()} /> : null;
+    }
+    const { rerender } = render(<Watched isOpen />);
+    expect(isDialogOpen()).toBe(true);
+    rerender(<Watched isOpen={false} />);
+    expect(seen.at(-1)).toBe(false);
   });
 
   it('closes an open dropdown list before the dialog', async () => {

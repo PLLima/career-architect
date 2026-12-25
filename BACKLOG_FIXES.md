@@ -466,7 +466,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **One Line of Filters** | The number of entries was on the right above some lists and on the left above others, and long rows of filters broke into two lines with a gap. One line is shown at every width, the rest is under **More filters**, and the number always starts on the left. Clearing the filters no longer loses the keyboard focus. | `c06987d` | `BrowseBar.test.tsx`, `check:layout`, PUB-11 |
 | **Kept, but Not Said** | The form of an application came back after a crash, but only on opening **Applications**: nothing on the Main Menu said so. It says it now for every form that waits to be saved, like it does for the Document Studio and Career Intake. | `9ec9e1e` | `unsavedWork.test.tsx`, TRK-9, SAF-10 |
 | **Forms That Kept Nothing** | An entry of the Career Database, Profile Core and a new status of an application were gone after a crash. Leaving Profile Core or selecting **Refresh** there dropped the changes without a word. All of them are kept now with every change, and come back on top of what is stored. | `9ec9e1e` | `useKeptDraft.test.ts`, `ProfileCoreEditor.test.tsx`, `CareerDatabaseView.test.tsx`, SAF-10, SAF-11 |
-| **A Choice That Replaced the Text** | Choosing a language, a section or a project of the profile README replaced hand edits without asking. It asks first now. | `THIS_COMMIT` | `GitHubSyncView.test.tsx`, GIT-8 |
+| **A Choice That Replaced the Text** | Choosing a language, a section or a project of the profile README replaced hand edits without asking. It asks first now. | `f6d3778` | `GitHubSyncView.test.tsx`, GIT-8 |
+| **A Shortcut Lost Behind a Closed Dialog** | A dialog counted as open for some milliseconds after it had left the page, and a shortcut such as `Alt+2` pressed in that moment did nothing. One run of `check:app` in many showed it. | `THIS_COMMIT` | `useDialog.test.tsx` |
 
 ---
 

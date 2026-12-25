@@ -519,7 +519,8 @@ class ChangingTest(ApplicationsTest):
 
     def test_deleting_takes_the_posting_and_leaves_the_documents(self) -> None:
         """Together with postings that a stopped save left behind, but not a new one."""
-        old = datetime.datetime(2026, 1, 1)  # noqa: DTZ001 - as the database returns it
+        # Without a time zone, as the database returns it.
+        old = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC).replace(tzinfo=None)
         new = datetime.datetime.now(datetime.UTC)
         for fetched_at in (old, new):
             self.db.jobPostings.insert_one({"professionalId": self.owner, "fetchedAt": fetched_at})

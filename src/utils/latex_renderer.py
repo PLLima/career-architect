@@ -1,441 +1,192 @@
 """
-Deterministic JSON-to-LaTeX template engine for Career Architect.
+Prints a resume's content as LaTeX, without a model.
 
-Renders compilable, localized (EN / FR / PT-BR) LaTeX resumes directly from
-sanitized MongoDB candidate profiles and structured JSON selection payloads
-without LLM syntax generation overhead.
+The Master CV and the one-page resumes share these sections; `_PageStyle` holds the few
+things that differ, such as the space a list takes and where a page may break.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from src.utils.latex_formatting import (
-    DATED_SECTIONS,
-    collect_grouped_skills,
-    entry_title_key,
-    extract_localized_list,
-    format_achievement_dates,
     format_black_link,
-    format_education_date,
-    format_entry_timeline,
-    format_spoken_languages,
-    format_year_month,
     get_locale_bundle,
     markdown_to_latex_inline,
-    nfkd_key,
-    sort_entries_antichronological,
+    plain_to_latex,
 )
 from src.utils.latex_scaffold import (
     build_local_latex_scaffold,
-    escape_latex_text,
     escape_latex_url,
-    extract_localized_str,
     normalize_https_url,
 )
-from src.utils.shown_skills import keep_skills, proven_skill_ids
+from src.utils.resume_content import (
+    LabeledLine,
+    ResumeContent,
+    ResumeEntry,
+    ResumeSection,
+    build_master_content,
+)
 from src.utils.skill_sorter import normalize_language_code
 
-__all__ = [
-    "ResumeSelectionPayload",
-    "build_default_generalist_selection",
-    "build_deterministic_master_cv_blueprint",
-    "format_achievement_dates",
-    "format_education_date",
-    "format_entry_timeline",
-    "format_year_month",
-    "markdown_to_latex_inline",
-    "render_deterministic_master_cv",
-    "render_resume_from_selection",
-    "sort_entries_antichronological",
-]
+# The summary's first line steps in, but for the networking handout, which opens flush left.
+_SUMMARY_INDENT = r"\noindent\hspace*{1.2em}"
+_WORK_SECTIONS = frozenset({"projects", "experiences"})
+_FOOTNOTE_STRATEGIES = frozenset({"targeted_resume", "generalist_online_resume"})
 
 
 @dataclass(frozen=True)
-class ResumeSelectionPayload:  # pylint: disable=too-many-instance-attributes
-    """
-    Structured JSON selection passed to `render_resume_from_selection`.
+class _PageStyle:
+    """How tight a document is, and whether its entries may move to a next page."""
 
-    Allows deterministic assembly of curated 1-page resumes (`generalist_online_resume`,
-    `targeted_resume`, `networking_resume`) using verified MongoDB IDs/titles with
-    optional tailored summary, seeking headline, and per-entry bullet overrides.
-    """
-
-    summary: str = ""
-    seeking_headline: str = ""
-    education_ids: tuple[str, ...] = ()
-    project_ids: tuple[str, ...] = ()
-    experience_ids: tuple[str, ...] = ()
-    volunteering_ids: tuple[str, ...] = ()
-    achievement_ids: tuple[str, ...] = ()
-    interest_ids: tuple[str, ...] = ()
-    bullet_overrides: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    include_github_footnote: bool = True
+    bullet_options: str = ""
+    line_options: str = ""
+    project_space: str = "0.9mm"
+    has_more_pages: bool = False
+    # A Master CV says its interests in one line.
+    joins_interests: bool = False
 
 
-def _render_skills_section(
-    sanitized_data: dict[str, Any],
-    language: str,
-    *,
-    include_soft_skills: bool,
-    with_needspace: bool,
-) -> str:
-    bundle = get_locale_bundle(language)
-    groups = collect_grouped_skills(
-        sanitized_data.get("skills"),
-        language,
-        include_soft_skills=include_soft_skills,
-    )
-    spoken = format_spoken_languages(sanitized_data.get("languages"), language)
-    if not groups and not spoken:
-        return ""
-
-    lines: list[str] = [r"\needspace{8em}"] if with_needspace else []
-    lines.append(rf"\section{{{bundle.sections['skills']}}}")
-    lines.append(r"\begin{itemize}")
-    for sub_key, names in groups:
-        label = bundle.skill_labels.get(sub_key, escape_latex_text(sub_key))
-        joined = ", ".join(escape_latex_text(n) for n in names)
-        lines.append(rf"  \item \textbf{{{label}{bundle.colon}}} {joined}")
-    if spoken:
-        lines.append(
-            rf"  \item \textbf{{{bundle.sections['spoken_languages']}{bundle.colon}}} {spoken}"
-        )
-    lines.append(r"\end{itemize}")
-    return "\n".join(lines)
+_MASTER = _PageStyle(has_more_pages=True, joins_interests=True)
+_ONE_PAGE = _PageStyle(
+    bullet_options=(
+        r"[leftmargin=0.22in, label=\textbullet, topsep=1pt, partopsep=0pt, itemsep=0.5pt, "
+        "parsep=0pt]"
+    ),
+    line_options="[leftmargin=0pt, label={}, topsep=1.5pt, partopsep=0pt, itemsep=1pt, parsep=0pt]",
+    project_space="0.7mm",
+)
 
 
-# The summary's first line steps in, as in the documents the coder writes.
-SUMMARY_INDENT = r"\noindent\hspace*{1.2em}"
+@dataclass(frozen=True)
+class _Printer:
+    """Writes the sections of one document."""
 
+    content: ResumeContent
+    style: _PageStyle
+    github_url: str = ""
 
-def _render_summary_section(
-    summary_text: str, language: str, *, with_needspace: bool, indent: bool = True
-) -> str:
-    """The summary section; only the networking handout's starts flush left."""
-    cleaned = summary_text.strip()
-    if not cleaned:
-        return ""
-    bundle = get_locale_bundle(language)
-    lines: list[str] = [r"\needspace{6em}"] if with_needspace else []
-    lines.append(rf"\section{{{bundle.sections['summary']}}}")
-    text = markdown_to_latex_inline(cleaned, language=language)
-    lines.append(f"{SUMMARY_INDENT}{text}" if indent else text)
-    return "\n".join(lines)
+    def _plain(self, text: str) -> str:
+        return plain_to_latex(text, language=self.content.language)
 
+    def _prose(self, text: str) -> str:
+        return markdown_to_latex_inline(text, language=self.content.language)
 
-def _collect_education_bullets(
-    entry: dict[str, Any], language: str, *, one_page: bool
-) -> list[str]:
-    """The one-page text, or every highlight and detail, which that text only shortens."""
-    bullets = [] if one_page else [
-        item
-        for field_name in ("highlights", "detailedDescription")
-        for item in extract_localized_list(entry.get(field_name), language)
-    ]
-    if not bullets:
-        short_texts = (
-            extract_localized_str(entry.get(field_name), language)
-            for field_name in ("resumeDescription", "briefDescription")
-        )
-        bullets = [text for text in short_texts if text][:1]
-    return list(dict.fromkeys(bullets))
+    def _title(self, entry: ResumeEntry) -> str:
+        return format_black_link(entry.title, entry.url, language=self.content.language)
 
+    def _needspace(self, height: str) -> list[str]:
+        return [rf"\needspace{{{height}}}"] if self.style.has_more_pages else []
 
-def _render_education_section(
-    entries: list[dict[str, Any]],
-    language: str,
-    *,
-    one_page: bool,
-    with_needspace: bool,
-) -> str:
-    if not entries:
-        return ""
-    bundle = get_locale_bundle(language)
-    lines: list[str] = [r"\needspace{8em}"] if with_needspace else []
-    lines.append(rf"\section{{{bundle.sections['education']}}}")
+    def _summary(self, section: ResumeSection) -> list[str]:
+        is_handout = self.content.strategy == "networking_resume"
+        paragraphs = [self._prose(text) for text in section.paragraphs]
+        if section.headline:
+            pitch = " \\\\\n" + paragraphs[0] if paragraphs else ""
+            paragraphs[:1] = [rf"\noindent\textbf{{{self._prose(section.headline)}}}{pitch}"]
+        elif paragraphs:
+            start = r"\noindent " if is_handout else _SUMMARY_INDENT
+            paragraphs[0] = f"{start}{paragraphs[0]}"
+        return ["\n\n".join(paragraphs)]
 
-    for entry in entries:
-        institution = extract_localized_str(entry.get("institution"), language)
-        degree = extract_localized_str(entry.get("degree"), language)
-        country = extract_localized_str(entry.get("country"), language)
-        date_str = format_education_date(entry, language, one_page=one_page)
-        inst_tex = format_black_link(institution, entry.get("institutionUrl"))
-        if with_needspace:
-            lines.append(r"\needspace{5em}")
-        lines.append(
-            rf"\resumeExperience{{{inst_tex}}}{{{escape_latex_text(country)}}}"
-            rf"{{{escape_latex_text(degree)}}}{{{date_str}}}"
-        )
-        bullets = _collect_education_bullets(entry, language, one_page=one_page)
-        if bullets:
-            lines.append(r"\begin{itemize}")
-            for bullet in bullets:
-                lines.append(
-                    f"  \\item {markdown_to_latex_inline(bullet, language=language)}"
-                )
-            lines.append(r"\end{itemize}")
-    return "\n".join(lines)
+    def _bullets(self, entry: ResumeEntry) -> list[str]:
+        if not entry.bullets:
+            return []
+        items = [f"  \\item {self._prose(bullet)}" for bullet in entry.bullets]
+        return [rf"\begin{{itemize}}{self.style.bullet_options}", *items, r"\end{itemize}"]
 
-
-def _resolve_entry_bullets(
-    entry: dict[str, Any],
-    language: str,
-    *,
-    overrides: dict[str, tuple[str, ...]] | None = None,
-    max_bullets: int | None = None,
-) -> list[str]:
-    entry_id = str(entry.get("_id") or "").strip()
-    if overrides and entry_id and entry_id in overrides:
-        chosen = [b.strip() for b in overrides[entry_id] if b.strip()]
-        return chosen[:max_bullets] if max_bullets else chosen
-    detailed = extract_localized_list(entry.get("detailedDescription"), language)
-    if detailed:
-        return detailed[:max_bullets] if max_bullets else detailed
-    brief = extract_localized_str(entry.get("briefDescription"), language)
-    return [brief] if brief else []
-
-
-def _render_projects_section(
-    entries: list[dict[str, Any]],
-    language: str,
-    *,
-    github_url: str,
-    include_github_footnote: bool,
-    with_needspace: bool,
-    bullet_overrides: dict[str, tuple[str, ...]] | None = None,
-    max_bullets: int | None = None,
-) -> str:
-    if not entries:
-        return ""
-    bundle = get_locale_bundle(language)
-    lines: list[str] = [r"\needspace{8em}"] if with_needspace else []
-    lines.append(rf"\section{{{bundle.sections['projects']}}}")
-
-    for entry in entries:
-        name = extract_localized_str(entry.get("name"), language)
-        date_str = format_entry_timeline(entry.get("timeline"), language)
-        title_tex = format_black_link(name, entry.get("url"))
-        if with_needspace:
-            lines.append(r"\needspace{5em}")
-        lines.append(
-            r"\par\vspace{0.9mm}\noindent"
-            rf"\makebox[\linewidth][s]{{{title_tex} \hfill "
-            rf"\textcolor{{darkgray}}{{\mbox{{{date_str}}}}}}}\par"
-        )
-        bullets = _resolve_entry_bullets(
-            entry, language, overrides=bullet_overrides, max_bullets=max_bullets
-        )
-        if bullets:
-            lines.append(r"\begin{itemize}")
-            for bullet in bullets:
-                lines.append(
-                    f"  \\item {markdown_to_latex_inline(bullet, language=language)}"
-                )
-            lines.append(r"\end{itemize}")
-
-    if include_github_footnote and github_url:
-        full_gh, _ = normalize_https_url(github_url)
-        if full_gh:
-            fn_prefix, fn_link = bundle.footnote
-            lines.append(
-                r"\par\vspace{0.8mm}\hfill{\footnotesize\textit{"
-                f"{fn_prefix}"
-                rf"\href{{{escape_latex_url(full_gh)}}}"
-                rf"{{{escape_latex_text(fn_link)}}}.}}\par"
-            )
-    return "\n".join(lines)
-
-
-def _render_experience_block(
-    section_title: str,
-    entries: list[dict[str, Any]],
-    language: str,
-    *,
-    field_keys: tuple[str, str, str],
-    with_needspace: bool,
-    bullet_overrides: dict[str, tuple[str, ...]] | None = None,
-    max_bullets: int | None = None,
-) -> str:
-    if not entries:
-        return ""
-    org_key, url_key, role_key = field_keys
-    lines: list[str] = [r"\needspace{8em}"] if with_needspace else []
-    lines.append(rf"\section{{{section_title}}}")
-
-    for entry in entries:
-        org = extract_localized_str(entry.get(org_key), language)
-        role = extract_localized_str(entry.get(role_key), language)
-        location = extract_localized_str(entry.get("location"), language)
-        date_str = format_entry_timeline(entry.get("timeline"), language)
-        org_tex = format_black_link(org, entry.get(url_key))
-        if with_needspace:
-            lines.append(r"\needspace{5em}")
-        lines.append(
-            rf"\resumeExperience{{{org_tex}}}{{{escape_latex_text(location)}}}"
-            rf"{{{escape_latex_text(role)}}}{{{date_str}}}"
-        )
-        bullets = _resolve_entry_bullets(
-            entry, language, overrides=bullet_overrides, max_bullets=max_bullets
-        )
-        if bullets:
-            lines.append(r"\begin{itemize}")
-            for bullet in bullets:
-                lines.append(
-                    f"  \\item {markdown_to_latex_inline(bullet, language=language)}"
-                )
-            lines.append(r"\end{itemize}")
-    return "\n".join(lines)
-
-
-def _render_achievements_section(
-    entries: list[dict[str, Any]], language: str, *, with_needspace: bool
-) -> str:
-    if not entries:
-        return ""
-    bundle = get_locale_bundle(language)
-    lines: list[str] = [r"\needspace{8em}"] if with_needspace else []
-    lines.append(rf"\section{{{bundle.sections['achievements']}}}")
-
-    for entry in entries:
-        event = extract_localized_str(entry.get("event"), language)
-        award = extract_localized_str(entry.get("awardOrRole"), language)
-        issuer = extract_localized_str(entry.get("issuer"), language)
-        date_str = format_achievement_dates(entry.get("dateIssued"), language)
-        parts = [format_black_link(event, entry.get("link"))]
-        if award:
-            parts.append(rf"\textit{{{escape_latex_text(award)}}}")
-        if issuer and issuer.casefold() not in event.casefold():
-            parts.append(escape_latex_text(issuer))
-        lines.append(rf"\resumeAchievement{{{r' \textbar\ '.join(parts)}}}{{{date_str}}}")
-    return "\n".join(lines)
-
-
-def _render_interests_section(
-    entries: list[dict[str, Any]], language: str, *, with_needspace: bool
-) -> str:
-    if not entries:
-        return ""
-    bundle = get_locale_bundle(language)
-    items: list[str] = []
-    for entry in entries:
-        if not isinstance(entry, dict):
-            continue
-        title = extract_localized_str(entry.get("title"), language)
-        if not title:
-            continue
-        desc = extract_localized_str(entry.get("description"), language)
-        if desc:
-            items.append(
-                rf"\textbf{{{escape_latex_text(title)}{bundle.colon}}} "
-                f"{markdown_to_latex_inline(desc, language=language)}"
+    def _entry(self, entry: ResumeEntry) -> list[str]:
+        date = self._plain(entry.date)
+        title = self._title(entry)
+        if entry.role or entry.place:
+            heading = (
+                rf"\resumeExperience{{{title}}}{{{self._plain(entry.place)}}}"
+                rf"{{{self._plain(entry.role)}}}{{{date}}}"
             )
         else:
-            items.append(rf"\textbf{{{escape_latex_text(title)}}}")
-    if not items:
-        return ""
-    lines: list[str] = [r"\needspace{6em}"] if with_needspace else []
-    lines.append(rf"\section{{{bundle.sections['interests']}}}")
-    lines.append(r" \textbar\ ".join(items))
-    return "\n".join(lines)
+            space = self.style.project_space
+            heading = rf"\par\vspace{{{space}}}\resumeDatedLine{{{title}}}{{{date}}}"
+        return [*self._needspace("5em"), heading, *self._bullets(entry)]
+
+    def _achievement(self, entry: ResumeEntry) -> str:
+        parts = [self._title(entry)]
+        if entry.role:
+            parts.append(rf"\textit{{{self._plain(entry.role)}}}")
+        if entry.place:
+            parts.append(self._plain(entry.place))
+        shown = r" \textbar\ ".join(parts)
+        return rf"\resumeAchievement{{{shown}}}{{{self._plain(entry.date)}}}"
+
+    def _labeled(self, line: LabeledLine) -> str:
+        text = self._prose(line.text)
+        if not line.label:
+            return text
+        colon = get_locale_bundle(self.content.language).colon if text else ""
+        return rf"\textbf{{{self._plain(line.label + colon)}}} {text}".rstrip()
+
+    def _lines(self, section: ResumeSection) -> list[str]:
+        lines = [self._labeled(line) for line in section.lines]
+        if section.name == "interests" and self.style.joins_interests:
+            return [r" \textbar\ ".join(lines)]
+        items = [f"  \\item {line}" for line in lines]
+        return [rf"\begin{{itemize}}{self.style.line_options}", *items, r"\end{itemize}"]
+
+    def _footnote(self) -> list[str]:
+        """Where the other projects are, under those of a resume that people read online."""
+        if self.content.strategy not in _FOOTNOTE_STRATEGIES or not self.github_url:
+            return []
+        prefix, link = get_locale_bundle(self.content.language).footnote
+        address = escape_latex_url(self.github_url)
+        text = rf"{prefix}\href{{{address}}}{{{link}}}."
+        styled = rf"\textit{{\footnotesize {text}}}\par\vspace{{-1mm}}"
+        return [r"\par\vspace{0.5mm}\noindent\hfill" + styled]
+
+    def section(self, section: ResumeSection) -> str:
+        """One section under its title."""
+        if section.name == "summary":
+            body = self._summary(section)
+        elif section.lines:
+            body = self._lines(section)
+        elif section.name == "achievements":
+            body = [self._achievement(entry) for entry in section.entries]
+        else:
+            body = [line for entry in section.entries for line in self._entry(entry)]
+            body += self._footnote() if section.name == "projects" else []
+        height = "6em" if section.name in {"summary", "interests"} else "8em"
+        title = rf"\section{{{self._plain(section.title)}}}"
+        return "\n".join([*self._needspace(height), title, *body])
 
 
-def _select_by_ids(
-    entries: Any, selected_ids: tuple[str, ...], language: str
-) -> list[dict[str, Any]]:
-    if not isinstance(entries, list):
-        return []
-    dicts = [item for item in entries if isinstance(item, dict)]
-    if not selected_ids:
-        return sort_entries_antichronological(dicts)
-
-    by_id: dict[str, dict[str, Any]] = {}
-    by_title: dict[str, dict[str, Any]] = {}
-    for item in dicts:
-        raw_id = str(item.get("_id") or "").strip()
-        if raw_id:
-            by_id[raw_id] = item
-        title_key = entry_title_key(item, language)
-        if title_key:
-            by_title[title_key] = item
-
-    chosen: list[dict[str, Any]] = []
-    seen: set[int] = set()
-    for token in selected_ids:
-        key = token.strip()
-        match = by_id.get(key) or by_title.get(nfkd_key(key))
-        if match is not None and id(match) not in seen:
-            seen.add(id(match))
-            chosen.append(match)
-    return chosen
+def _github_url(sanitized: dict[str, Any]) -> str:
+    contact = sanitized.get("contact")
+    address = contact.get("github") if isinstance(contact, dict) else ""
+    return normalize_https_url(str(address or ""))[0]
 
 
-def _extract_about_summary(sanitized_data: dict[str, Any], language: str) -> str:
-    i18n = sanitized_data.get("i18n_strings")
-    if isinstance(i18n, dict):
-        return extract_localized_str(i18n.get("about"), language)
-    return ""
-
-
-def _extract_github_url(sanitized_data: dict[str, Any]) -> str:
-    contact = sanitized_data.get("contact")
-    return str(contact.get("github") or "").strip() if isinstance(contact, dict) else ""
-
-
-def build_default_generalist_selection(
-    sanitized_data: dict[str, Any],
-    language: str = "en",
-    cultural_standard: str = "anglo_saxon",
-) -> ResumeSelectionPayload:
+def render_resume(
+    content: ResumeContent,
+    sanitized: dict[str, Any],
+    *,
+    cultural_standard: str | None = None,
+    profile_photo_filename: str | None = None,
+) -> str:
     """
-    Build a deterministic 1-page Generalist Online Resume selection from MongoDB
-    metadata (`ongoing` degrees, top priority projects, recent experiences, top awards).
+    The whole LaTeX document of a resume: its content under the profile's own name and
+    contact details.
     """
-    norm_lang = normalize_language_code(language)
-    raw_edu = [e for e in sanitized_data.get("education", []) if isinstance(e, dict)]
-    ongoing_edu = [
-        e for e in raw_edu
-        if isinstance(e.get("metadata"), dict) and e["metadata"].get("ongoing") is True
-    ]
-    chosen_edu = sort_entries_antichronological(ongoing_edu or raw_edu)[:2]
-
-    raw_projects = [p for p in sanitized_data.get("projects", []) if isinstance(p, dict)]
-    ranked_projects = sorted(
-        sort_entries_antichronological(raw_projects),
-        key=lambda p: int(
-            (p.get("metadata") or {}).get("priorityScore", 0)
-            if isinstance(p.get("metadata"), dict)
-            else 0
-        ),
-        reverse=True,
+    scaffold = build_local_latex_scaffold(
+        sanitized,
+        strategy=content.strategy,
+        document_type="resume",
+        target_language=content.language,
+        cultural_standard=cultural_standard,
+        profile_photo_filename=profile_photo_filename,
     )
-    chosen_projects = ranked_projects[:3]
-    chosen_exp = sort_entries_antichronological(
-        [e for e in sanitized_data.get("experiences", []) if isinstance(e, dict)]
-    )[:3]
-    chosen_ach = sort_entries_antichronological(
-        [a for a in sanitized_data.get("achievements", []) if isinstance(a, dict)]
-    )[:3]
-    raw_int = [i for i in sanitized_data.get("interests", []) if isinstance(i, dict)]
-    chosen_int = raw_int[:3] if cultural_standard == "continental" else []
-
-    def _ids(items: list[dict[str, Any]]) -> tuple[str, ...]:
-        return tuple(
-            str(it.get("_id") or entry_title_key(it, norm_lang))
-            for it in items
-            if str(it.get("_id") or entry_title_key(it, norm_lang))
-        )
-
-    return ResumeSelectionPayload(
-        summary=_extract_about_summary(sanitized_data, norm_lang),
-        education_ids=_ids(chosen_edu),
-        project_ids=_ids(chosen_projects),
-        experience_ids=_ids(chosen_exp),
-        achievement_ids=_ids(chosen_ach),
-        interest_ids=_ids(chosen_int),
-        include_github_footnote=len(raw_projects) > len(chosen_projects),
-    )
+    style = _MASTER if content.strategy == "master_cv" else _ONE_PAGE
+    printer = _Printer(content, style, _github_url(sanitized))
+    body = "\n\n".join(printer.section(section) for section in content.sections)
+    return f"{scaffold.prefix}\n\n{body}\n\n{scaffold.suffix}\n"
 
 
 def render_deterministic_master_cv(
@@ -444,195 +195,15 @@ def render_deterministic_master_cv(
     *,
     profile_photo_filename: str | None = None,
 ) -> str:
-    """
-    Deterministically assemble a complete, multi-page Master CV in LaTeX directly
-    from sanitized MongoDB data with zero LLM tokens and full fidelity.
-    """
-    norm_lang = normalize_language_code(language)
-    bundle = get_locale_bundle(norm_lang)
-    scaffold = build_local_latex_scaffold(
+    """The complete, multi-page Master CV, straight from the Career Database."""
+    return render_resume(
+        build_master_content(sanitized_data, language),
         sanitized_data,
-        strategy="master_cv",
-        document_type="resume",
-        target_language=norm_lang,
-        cultural_standard="continental",
-        profile_photo_filename=profile_photo_filename,
-    )
-    sorted_sec = {
-        key: sort_entries_antichronological(
-            [item for item in sanitized_data.get(key, []) if isinstance(item, dict)]
-        )
-        for key in DATED_SECTIONS
-    }
-    interests = [i for i in sanitized_data.get("interests", []) if isinstance(i, dict)]
-
-    sections = [
-        _render_summary_section(
-            _extract_about_summary(sanitized_data, norm_lang),
-            norm_lang,
-            with_needspace=True,
-        ),
-        _render_education_section(
-            sorted_sec["education"], norm_lang, one_page=False, with_needspace=True
-        ),
-        _render_skills_section(
-            sanitized_data, norm_lang, include_soft_skills=True, with_needspace=True
-        ),
-        _render_projects_section(
-            sorted_sec["projects"],
-            norm_lang,
-            github_url=_extract_github_url(sanitized_data),
-            include_github_footnote=False,
-            with_needspace=True,
-        ),
-        _render_experience_block(
-            bundle.sections["experience"],
-            sorted_sec["experiences"],
-            norm_lang,
-            field_keys=("company", "companyUrl", "title"),
-            with_needspace=True,
-        ),
-        _render_experience_block(
-            bundle.sections["volunteering"],
-            sorted_sec["volunteering"],
-            norm_lang,
-            field_keys=("organization", "organizationUrl", "roleTitle"),
-            with_needspace=True,
-        ),
-        _render_achievements_section(
-            sorted_sec["achievements"], norm_lang, with_needspace=True
-        ),
-        _render_interests_section(interests, norm_lang, with_needspace=True),
-    ]
-    body = "\n\n".join(sec for sec in sections if sec)
-    return f"{scaffold.prefix}\n\n{body}\n\n{scaffold.suffix}\n"
-
-
-def render_resume_from_selection(
-    sanitized_data: dict[str, Any],
-    selection: ResumeSelectionPayload,
-    *,
-    strategy: str = "targeted_resume",
-    language: str = "en",
-    cultural_standard: str = "anglo_saxon",
-    profile_photo_filename: str | None = None,
-) -> str:
-    """
-    Deterministically render a 1-page resume (`generalist_online_resume`,
-    `targeted_resume`, `networking_resume`) from a structured JSON selection.
-    """
-    if strategy == "master_cv":
-        return render_deterministic_master_cv(
-            sanitized_data,
-            language=language,
-            profile_photo_filename=profile_photo_filename,
-        )
-
-    norm_lang = normalize_language_code(language)
-    bundle = get_locale_bundle(norm_lang)
-    resolved_std = (
-        cultural_standard
-        if cultural_standard in {"anglo_saxon", "continental"}
-        else ("continental" if norm_lang in {"fr", "pt-br"} else "anglo_saxon")
-    )
-    scaffold = build_local_latex_scaffold(
-        sanitized_data,
-        strategy=strategy,
-        document_type="resume",
-        target_language=norm_lang,
-        cultural_standard=resolved_std,
         profile_photo_filename=profile_photo_filename,
     )
 
-    parts: list[str] = []
-    if selection.seeking_headline.strip():
-        headline = markdown_to_latex_inline(
-            selection.seeking_headline.strip(), language=norm_lang
-        )
-        parts.append(
-            rf"{{\centering \textbf{{\color{{primary}}{headline}}}\par\vspace{{1mm}}}}"
-        )
 
-    summary_text = selection.summary.strip() or _extract_about_summary(
-        sanitized_data, norm_lang
-    )
-    projects = _select_by_ids(sanitized_data.get("projects"), selection.project_ids, norm_lang)
-    experiences = _select_by_ids(
-        sanitized_data.get("experiences"), selection.experience_ids, norm_lang
-    )
-    skills = sanitized_data.get("skills")
-    shown_skills = keep_skills(
-        skills, proven_skill_ids([*projects, *experiences], skills, summary=summary_text)
-    )
-    parts.extend(
-        [
-            _render_summary_section(
-                summary_text,
-                norm_lang,
-                with_needspace=False,
-                indent=strategy != "networking_resume",
-            ),
-            _render_education_section(
-                _select_by_ids(
-                    sanitized_data.get("education"), selection.education_ids, norm_lang
-                ),
-                norm_lang,
-                one_page=True,
-                with_needspace=False,
-            ),
-            _render_skills_section(
-                {**sanitized_data, "skills": shown_skills},
-                norm_lang,
-                include_soft_skills=False,
-                with_needspace=False,
-            ),
-            _render_projects_section(
-                projects,
-                norm_lang,
-                github_url=_extract_github_url(sanitized_data),
-                include_github_footnote=selection.include_github_footnote,
-                with_needspace=False,
-                bullet_overrides=selection.bullet_overrides,
-                max_bullets=3,
-            ),
-            _render_experience_block(
-                bundle.sections["experience"],
-                experiences,
-                norm_lang,
-                field_keys=("company", "companyUrl", "title"),
-                with_needspace=False,
-                bullet_overrides=selection.bullet_overrides,
-                max_bullets=2,
-            ),
-            _render_achievements_section(
-                _select_by_ids(
-                    sanitized_data.get("achievements"),
-                    selection.achievement_ids,
-                    norm_lang,
-                ),
-                norm_lang,
-                with_needspace=False,
-            ),
-        ]
-    )
-    if resolved_std == "continental":
-        parts.append(
-            _render_interests_section(
-                _select_by_ids(
-                    sanitized_data.get("interests"), selection.interest_ids, norm_lang
-                ),
-                norm_lang,
-                with_needspace=False,
-            )
-        )
-
-    body = "\n\n".join(part for part in parts if part)
-    return f"{scaffold.prefix}\n\n{body}\n\n{scaffold.suffix}\n"
-
-
-def build_deterministic_master_cv_blueprint(
-    sanitized_data: dict[str, Any], language: str
-) -> str:
+def build_deterministic_master_cv_blueprint(sanitized_data: dict[str, Any], language: str) -> str:
     """Build a concise manifest shown in Stage 1 tab for deterministic Master CVs."""
     norm_lang = normalize_language_code(language).upper()
     counts = {

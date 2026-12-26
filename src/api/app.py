@@ -11,7 +11,6 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from src.api.application_routes import register_application_routes
 from src.api.company_routes import register_company_routes
-from src.api.deterministic_pipeline import register_deterministic_latex_routes
 from src.api.github_routes import register_github_routes
 from src.api.http_errors import call_with_upstream_error_mapping, describe_error
 from src.api.intake_routes import register_intake_routes
@@ -285,7 +284,6 @@ def create_app(
     register_profile_routes(api, studio)
     register_application_routes(api, studio)
     register_company_routes(api, studio)
-    register_deterministic_latex_routes(api, studio)
     register_media_manager_routes(api, studio)
     register_intake_routes(api, studio)
     register_github_routes(api, studio, github_client)

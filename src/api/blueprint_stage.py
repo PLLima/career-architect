@@ -342,7 +342,9 @@ def _write_resume_blueprint(job: BlueprintJob, shared: SharedSelection) -> str:
             job, read_lead_blueprint(raw_blueprint, job.candidate, job.sanitized, job.language)
         )
         # Its achievements read as the other languages' do, from the database.
-        text = with_listed_achievements(lead.text, lead.refs, job.candidate, job.language)
+        text = with_listed_achievements(
+            lead.text, lead.refs, job.candidate, job.sanitized, job.language
+        )
         shared.lead = replace(lead, text=text)
         return shared.lead.text
     lead = shared.lead

@@ -75,7 +75,6 @@ CAN_END_ANYWHERE = {
     ("POST", "/api/pipeline/stream"),
     ("POST", "/api/latex/compile"),
     ("POST", "/api/latex/fix"),
-    ("POST", "/api/latex/render-deterministic"),
     ("POST", "/api/jd/extract-image"),
     ("POST", "/api/jd/extract-file"),
     ("POST", "/api/profile/sections/{section}/similar"),

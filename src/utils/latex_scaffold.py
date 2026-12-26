@@ -17,7 +17,10 @@ from datetime import date
 from typing import Any
 
 from src.agents.base import strip_thinking_blocks
-from src.prompts.strategy_rules import get_default_profile_photo
+from src.prompts.strategy_rules import (
+    get_default_profile_photo,
+    resolve_cultural_standard,
+)
 from src.utils.local_time import local_now
 from src.utils.skill_sorter import normalize_language_code
 
@@ -118,6 +121,25 @@ _LATEX_ESCAPE_MAP: dict[str, str] = {
     "~": r"\textasciitilde{}",
     "^": r"\textasciicircum{}",
 }
+# Typed characters with a plain equal: no pdflatex font has them, or they break its lines.
+TYPED_CHARACTERS = str.maketrans(
+    {
+        "\u2011": "-", "\u00a0": "~", "\u202f": "~", "\u200b": "", "\ufeff": "",
+        "\u2002": " ", "\u2003": " ", "\u2009": r"\,",
+    }
+)
+# Signs that only math fonts have.
+_MATH_SIGNS: dict[str, str] = {
+    "→": "rightarrow", "←": "leftarrow", "↔": "leftrightarrow", "⇒": "Rightarrow",
+    "⇐": "Leftarrow", "⇔": "Leftrightarrow", "≥": "geq", "≤": "leq", "≠": "neq", "≈": "approx",
+    "∞": "infty", "√": "surd", "∑": "sum", "Δ": "Delta", "∆": "Delta", "Σ": "Sigma", "Ω": "Omega",
+    "α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "varepsilon", "θ": "theta",
+    "λ": "lambda", "μ": "mu", "π": "pi", "σ": "sigma", "φ": "varphi", "ω": "omega",
+}
+_PRINTABLE_CHARACTERS = {
+    **TYPED_CHARACTERS,
+    **str.maketrans({sign: rf"$\{name}$" for sign, name in _MATH_SIGNS.items()} | {"−": "$-$"}),
+}
 _LATEX_ESCAPE_RE = re.compile(
     "|".join(re.escape(ch) for ch in _LATEX_ESCAPE_MAP)
 )
@@ -176,8 +198,12 @@ def extract_localized_str(value: Any, language: str) -> str:
 
 
 def escape_latex_text(text: str) -> str:
-    """Escape LaTeX special characters in verified plain-text candidate metadata."""
-    return _LATEX_ESCAPE_RE.sub(lambda m: _LATEX_ESCAPE_MAP[m.group(0)], text)
+    """
+    Escape LaTeX special characters in verified plain text, and write the characters that
+    pdflatex cannot print (a non-breaking hyphen, an arrow) as commands that it can.
+    """
+    escaped = _LATEX_ESCAPE_RE.sub(lambda m: _LATEX_ESCAPE_MAP[m.group(0)], text)
+    return escaped.translate(_PRINTABLE_CHARACTERS)
 
 
 def escape_latex_url(url: str) -> str:
@@ -461,11 +487,7 @@ def build_local_latex_scaffold(
     local Ollama generation run.
     """
     norm_lang = normalize_language_code(target_language)
-    resolved_standard = (
-        cultural_standard
-        if cultural_standard in {"anglo_saxon", "continental"}
-        else ("continental" if strategy == "master_cv" else "anglo_saxon")
-    )
+    resolved_standard = resolve_cultural_standard(cultural_standard, strategy, norm_lang)
     resolved_photo = _resolve_scaffold_photo(
         document_type=document_type,
         strategy=strategy,
@@ -595,19 +617,19 @@ def build_local_latex_scaffold(
             ),
             r"\titleformat{\section}{\large\bfseries\color{primary}}{}{0em}{\MakeUppercase}[\color{primary}\titlerule]",
             layout.section_spacing,
+            # A line with its date or place at the right edge; a long text wraps, and the date
+            # moves to a line of its own when it no longer fits next to it.
             (
-                rf"\newcommand{{\resumeExperience}}[4]{{"
-                rf"\par\vspace{{{layout.exp_vspace}}}\noindent"
-                r"\makebox[\linewidth][s]{\textbf{#1} \hfill \textcolor{darkgray}{\mbox{#2}}}"
-                r"\par\noindent"
-                r"\makebox[\linewidth][s]{\textit{#3} \hfill \textcolor{darkgray}{\mbox{#4}}}\par}"
-            ),
-            (
-                r"\newcommand{\resumeAchievement}[2]{"
-                r"\par\vspace{0.6mm}\noindent #1"
+                r"\newcommand{\resumeDatedLine}[2]{"
+                r"\par\noindent #1"
                 r"{\unskip\nobreak\hfil\penalty50\hskip1em\hbox{}\nobreak\hfil"
                 r"\textcolor{darkgray}{\mbox{#2}}\parfillskip=0pt\finalhyphendemerits=0\par}}"
             ),
+            (
+                rf"\newcommand{{\resumeExperience}}[4]{{\par\vspace{{{layout.exp_vspace}}}"
+                r"\resumeDatedLine{\textbf{#1}}{#2}\resumeDatedLine{\textit{#3}}{#4}}"
+            ),
+            r"\newcommand{\resumeAchievement}[2]{\par\vspace{0.6mm}\resumeDatedLine{#1}{#2}}",
             r"\begin{document}",
             r"\pagestyle{empty}",
         ]

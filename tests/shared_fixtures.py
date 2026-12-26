@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -280,6 +281,16 @@ def trilingual_profile() -> dict[str, Any]:
             }
         ],
     }
+
+
+def rich_profile() -> dict[str, Any]:
+    """
+    A career of a realistic size, translated in full: sections that compete for one page,
+    bullets of a real length and characters that LaTeX does not print by itself.
+    """
+    text = Path(__file__).with_name("rich_profile.json").read_text(encoding="utf-8")
+    profile: dict[str, Any] = json.loads(text)
+    return profile
 
 
 def cloudinary_folder_response(resources: list[Any]) -> httpx.Response:

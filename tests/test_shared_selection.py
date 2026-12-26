@@ -182,7 +182,7 @@ class TestOtherLanguages(unittest.TestCase):
         self.assertIn("**Intitulé\u00a0:** Diplôme d'Ingénieur", text)
         self.assertIn("- Lauréate **BRAFITEC** : sélection nationale.", text)
         self.assertIn("- **Langages de programmation\u00a0:** C#, Python", text)
-        self.assertIn("Anglais (Langue maternelle), Français (Courant -- C1)", text)
+        self.assertIn("Anglais (Langue maternelle), Français (Courant – C1)", text)
         self.assertIn("- **Airbus & IBM Hackathon** | *Top 10 Finalist* | Juin 2026", text)
         for left_out in ("Corrosion", "React", "Leadership", "Scholarship", "proj-"):
             self.assertNotIn(left_out, text)
@@ -191,12 +191,14 @@ class TestOtherLanguages(unittest.TestCase):
 
     def test_the_first_language_lists_its_achievements_from_the_database(self) -> None:
         """Each keeps the reason on its own line; a project naming the event lends none."""
-        _, prepared = _candidate("en", standard="anglo_saxon")
+        sanitized, prepared = _candidate("en", standard="anglo_saxon")
         blueprint = LEAD_TEXT.replace(
             "- Forecasting across 4,000+ rows.",
             '- Built for the Airbus & IBM Hackathon [Why?](#why "Not this one.")',
         )
-        shown = with_listed_achievements(blueprint, ("proj-2", "award-1"), prepared, "en")
+        shown = with_listed_achievements(
+            blueprint, ("proj-2", "award-1"), prepared, sanitized, "en"
+        )
         self.assertIn(
             '- **Airbus & IBM Hackathon** | *Top 10 Finalist* | Jun 2026 [Why?](#why "Recent',
             shown,
@@ -205,15 +207,16 @@ class TestOtherLanguages(unittest.TestCase):
         self.assertNotIn("**Airbus & IBM Hackathon** [Why?]", shown)
         without_reason = LEAD_TEXT.replace(' [Why?](#why "Recent teamwork.")', "")
         self.assertTrue(
-            with_listed_achievements(without_reason, ("award-1",), prepared, "en").endswith(
-                "| Jun 2026"
-            )
+            with_listed_achievements(
+                without_reason, ("award-1",), prepared, sanitized, "en"
+            ).endswith("| Jun 2026")
         )
         no_section = LEAD_TEXT.split("## Achievements", maxsplit=1)[0].strip()
         self.assertEqual(
-            with_listed_achievements(no_section, ("award-1",), prepared, "en"), no_section
+            with_listed_achievements(no_section, ("award-1",), prepared, sanitized, "en"),
+            no_section,
         )
-        unchosen = with_listed_achievements(LEAD_TEXT, ("proj-2",), prepared, "en")
+        unchosen = with_listed_achievements(LEAD_TEXT, ("proj-2",), prepared, sanitized, "en")
         self.assertEqual(unchosen, LEAD_TEXT)
 
     def test_compose_covers_the_master_cv_sections(self) -> None:
@@ -361,7 +364,7 @@ class TestToldAchievements(unittest.TestCase):
     """A one-page resume does not list again an achievement that one of its entries tells."""
 
     def setUp(self) -> None:
-        self.prepared = _candidate("en", standard="anglo_saxon")[1]
+        self.sanitized, self.prepared = _candidate("en", standard="anglo_saxon")
 
     def test_an_event_a_project_names_leaves_the_achievements(self) -> None:
         """Years, case and emphasis aside; with none left the section goes too."""
@@ -376,7 +379,7 @@ class TestToldAchievements(unittest.TestCase):
         both = _told(LEAD_ANSWER.replace("award-1 -->", "award-1, award-2 -->"))
         lead = without_told_achievements(_lead(both), self.prepared, "en")
         self.assertEqual(lead.refs[-1], "award-2")
-        shown = with_listed_achievements(lead.text, lead.refs, self.prepared, "en")
+        shown = with_listed_achievements(lead.text, lead.refs, self.prepared, self.sanitized, "en")
         self.assertIn("- [**BRAFITEC Excellence Scholarship**](https://brafitec.test)", shown)
         self.assertNotIn("Top 10 Finalist", shown)
 
@@ -416,7 +419,7 @@ class TestToldAchievements(unittest.TestCase):
         self.assertEqual(lead.refs, ("edu-1", "proj-2", "exp-1", "award-2"))
         self.assertEqual(lead.titles["award-2"], "BRAFITEC Excellence Scholarship")
         self.assertNotIn("award-1", lead.titles)
-        shown = with_listed_achievements(lead.text, lead.refs, self.prepared, "en")
+        shown = with_listed_achievements(lead.text, lead.refs, self.prepared, self.sanitized, "en")
         self.assertIn("BRAFITEC", shown)
         self.assertNotIn("Airbus & IBM Hackathon", shown)
 

@@ -16,11 +16,7 @@ from src.utils.data_sanitizer import (
     compact_professional_data_for_llm,
     sanitize_professional_data,
 )
-from src.utils.latex_renderer import (
-    ResumeSelectionPayload,
-    render_deterministic_master_cv,
-    render_resume_from_selection,
-)
+from src.utils.latex_renderer import render_deterministic_master_cv
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import SharedSelection, with_entry_refs
 from src.utils.shown_skills import keep_skills, proven_skill_ids
@@ -149,7 +145,7 @@ class TestSkillsSection(unittest.TestCase):
             section.strip().splitlines(),
             [
                 "- **Languages:** Python, React & Next.js",
-                "- **Spoken Languages:** English (Native), French (Fluent -- C1)",
+                "- **Spoken Languages:** English (Native), French (Fluent – C1)",
             ],
         )
         self.assertIn("Java is not mentioned in the database.", text)
@@ -231,31 +227,6 @@ class TestSkillsSection(unittest.TestCase):
         job = _job("en", "master_cv", title="Skills & Languages")
         self.assertIn("C#, Java, Python, React", write_blueprint(job))
         self.assertIn("Java", render_deterministic_master_cv(job.sanitized, language="en"))
-
-    def test_a_resume_rendered_without_a_model_follows_the_rule(self) -> None:
-        """The direct renderer lists the skills of the entries it is told to show."""
-        latex = render_resume_from_selection(
-            _job("en").sanitized,
-            ResumeSelectionPayload(project_ids=("proj-1",), experience_ids=("exp-1",)),
-            strategy=GENERALIST,
-        )
-        self.assertIn(r"C\#, React \& Next.js", latex)
-        self.assertNotIn("Java", latex)
-        self.assertNotIn("Python", latex)
-
-    def test_the_rendered_summary_proves_skills_too(self) -> None:
-        """The direct renderer also lists the skills its summary names."""
-        latex = render_resume_from_selection(
-            _job("en").sanitized,
-            ResumeSelectionPayload(
-                summary="Ships *Java* services.",
-                project_ids=("proj-1",),
-                experience_ids=("exp-1",),
-            ),
-            strategy=GENERALIST,
-        )
-        self.assertIn(r"C\#, Java, React \& Next.js", latex)
-        self.assertNotIn("Python", latex)
 
 
 if __name__ == "__main__":

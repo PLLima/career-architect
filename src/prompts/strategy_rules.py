@@ -2,6 +2,12 @@
 Module containing strategy rules for different types of resumes and cover letters.
 """
 
+from typing import Literal
+
+from src.utils.skill_sorter import normalize_language_code
+
+CulturalStandard = Literal["anglo_saxon", "continental"]
+
 POSTING_IS_NOT_PROOF = (
     "POSTING IS NOT PROOF (MANDATORY): the posting says what the employer wants, never what "
     "the candidate did. Describe each experience in the candidate JSON's own terms, and NEVER "
@@ -316,6 +322,20 @@ def get_default_profile_photo(
     if strategy in ("master_cv", "networking_resume", "in_person"):
         return "ProfilePhoto.jpg"
     return "ProfilePhoto_light.jpg"
+
+
+def resolve_cultural_standard(
+    cultural_standard: str | None, strategy: str, language: str
+) -> CulturalStandard:
+    """
+    The standard a document follows: the one that was researched or chosen, or else the
+    usual one of its language. A Master CV is always continental.
+    """
+    if strategy == "master_cv" or cultural_standard == "continental":
+        return "continental"
+    if cultural_standard == "anglo_saxon" or normalize_language_code(language) == "en":
+        return "anglo_saxon"
+    return "continental"
 
 
 def get_strategy_rules(strategy: str, document_type: str = "resume") -> str:

@@ -1,0 +1,503 @@
+{
+  "_id": "6a997dee4142bcbd49a90bc4",
+  "name": "Ada Lovelace",
+  "contact": {
+    "email": "ada@example.com",
+    "phone": "+33 6 12 34 56 78",
+    "website": "ada.dev",
+    "linkedin": "linkedin.com/in/ada-lovelace",
+    "github": "github.com/ada"
+  },
+  "location": {
+    "en": "Paris Area, France",
+    "fr": "Région parisienne, France",
+    "pt-br": "Região de Paris, França"
+  },
+  "metadata": {"profilePicturePath": "ProfilePhoto.jpg", "defaultLanguage": "en", "resumeMaxPages": 1},
+  "i18n_strings": {
+    "about": {
+      "en": "*Computer Engineering* student who builds embedded and data-driven systems in *C++* and *Python*, from rocket flight software to calibrated risk models.",
+      "fr": "Étudiante en *ingénierie informatique* : systèmes embarqués et science des données en *C++* et *Python*, du logiciel de vol aux modèles de risque calibrés.",
+      "pt-br": "Estudante de *Engenharia de Computação* que cria sistemas embarcados e de dados em *C++* e *Python*, do software de voo a modelos de risco calibrados."
+    }
+  },
+  "skills": [
+    {
+      "_id": "skill-1",
+      "category": "hard_skill",
+      "subCategory": "Languages",
+      "name": {"en": "C++", "fr": "C++", "pt-br": "C++"}
+    },
+    {
+      "_id": "skill-2",
+      "category": "hard_skill",
+      "subCategory": "Languages",
+      "name": {"en": "Python", "fr": "Python", "pt-br": "Python"}
+    },
+    {
+      "_id": "skill-3",
+      "category": "hard_skill",
+      "subCategory": "Languages",
+      "name": {"en": "SQL", "fr": "SQL", "pt-br": "SQL"}
+    },
+    {
+      "_id": "skill-4",
+      "category": "hard_skill",
+      "subCategory": "Languages",
+      "name": {"en": "TypeScript", "fr": "TypeScript", "pt-br": "TypeScript"}
+    },
+    {
+      "_id": "skill-5",
+      "category": "hard_skill",
+      "subCategory": "Frameworks & Libraries",
+      "name": {"en": "FastAPI", "fr": "FastAPI", "pt-br": "FastAPI"}
+    },
+    {
+      "_id": "skill-6",
+      "category": "hard_skill",
+      "subCategory": "Frameworks & Libraries",
+      "name": {"en": "PyTorch", "fr": "PyTorch", "pt-br": "PyTorch"}
+    },
+    {
+      "_id": "skill-7",
+      "category": "hard_skill",
+      "subCategory": "Frameworks & Libraries",
+      "name": {"en": "React & Next.js", "fr": "React & Next.js", "pt-br": "React & Next.js"}
+    },
+    {
+      "_id": "skill-8",
+      "category": "hard_skill",
+      "subCategory": "Frameworks & Libraries",
+      "name": {"en": "XGBoost", "fr": "XGBoost", "pt-br": "XGBoost"}
+    },
+    {
+      "_id": "skill-9",
+      "category": "hard_skill",
+      "subCategory": "Tools & Environments",
+      "name": {"en": "CMake", "fr": "CMake", "pt-br": "CMake"}
+    },
+    {
+      "_id": "skill-10",
+      "category": "hard_skill",
+      "subCategory": "Tools & Environments",
+      "name": {"en": "Docker", "fr": "Docker", "pt-br": "Docker"}
+    },
+    {
+      "_id": "skill-11",
+      "category": "hard_skill",
+      "subCategory": "Tools & Environments",
+      "name": {"en": "Git", "fr": "Git", "pt-br": "Git"}
+    },
+    {
+      "_id": "skill-12",
+      "category": "hard_skill",
+      "subCategory": "Tools & Environments",
+      "name": {"en": "PostgreSQL", "fr": "PostgreSQL", "pt-br": "PostgreSQL"}
+    },
+    {
+      "_id": "skill-13",
+      "category": "hard_skill",
+      "subCategory": "Core Competencies",
+      "name": {"en": "Distributed Systems", "fr": "Distributed Systems", "pt-br": "Distributed Systems"}
+    },
+    {
+      "_id": "skill-14",
+      "category": "hard_skill",
+      "subCategory": "Core Competencies",
+      "name": {"en": "Embedded Systems", "fr": "Embedded Systems", "pt-br": "Embedded Systems"}
+    },
+    {
+      "_id": "skill-15",
+      "category": "hard_skill",
+      "subCategory": "Core Competencies",
+      "name": {"en": "Machine Learning", "fr": "Machine Learning", "pt-br": "Machine Learning"}
+    },
+    {
+      "_id": "sk-4",
+      "category": "soft_skill",
+      "subCategory": "Soft Skills",
+      "name": {"en": "Leadership", "fr": "Leadership", "pt-br": "Liderança"}
+    }
+  ],
+  "languages": [
+    {
+      "_id": "l-1",
+      "language": {"en": "French", "fr": "Français", "pt-br": "Francês"},
+      "level": {"en": "Fluent – C1", "fr": "Courant – C1", "pt-br": "Fluente – C1"}
+    },
+    {
+      "_id": "l-2",
+      "language": {"en": "English", "fr": "Anglais", "pt-br": "Inglês"},
+      "level": {"en": "Native", "fr": "Langue maternelle", "pt-br": "Nativo"}
+    }
+  ],
+  "education": [
+    {
+      "_id": "edu-cs",
+      "institutionUrl": "https://centralesupelec.fr",
+      "timeline": {"startDate": "2025-09", "courseworkEndDate": "2027-06", "endDate": "2028-12"},
+      "metadata": {"ongoing": true, "type": "degree"},
+      "institution": {"en": "CentraleSupélec", "fr": "CentraleSupélec", "pt-br": "CentraleSupélec"},
+      "degree": {
+        "en": "Master of Engineering",
+        "fr": "Diplôme d'Ingénieur",
+        "pt-br": "Mestrado em Engenharia"
+      },
+      "country": {"en": "France", "fr": "France", "pt-br": "França"},
+      "resumeDescription": {
+        "en": "Awarded *BRAFITEC* scholarship (100% merit).",
+        "fr": "Lauréate *BRAFITEC* : sélection nationale.",
+        "pt-br": "Bolsista *BRAFITEC* (100% mérito)."
+      },
+      "highlights": {
+        "en": ["Ranked 2nd out of 26 candidates."],
+        "fr": ["Classée 2e sur 26 candidats."],
+        "pt-br": ["2º lugar entre 26 candidatos."]
+      },
+      "detailedDescription": {
+        "en": ["Coursework in Machine Learning & Distributed Systems."],
+        "fr": ["Cours en apprentissage automatique et systèmes distribués."],
+        "pt-br": ["Disciplinas em Aprendizado de Máquina e Sistemas Distribuídos."]
+      }
+    },
+    {
+      "_id": "edu-bachelor",
+      "institutionUrl": "https://ufrgs.test",
+      "timeline": {"startDate": "2022-08", "endDate": "2028-12"},
+      "metadata": {"ongoing": true, "type": "degree"},
+      "institution": {
+        "en": "Federal University of the South",
+        "fr": "Université fédérale du Sud",
+        "pt-br": "Universidade Federal do Sul"
+      },
+      "degree": {
+        "en": "Bachelor of Computer Engineering",
+        "fr": "Licence en génie informatique",
+        "pt-br": "Bacharelado em Engenharia de Computação"
+      },
+      "country": {"en": "Brazil", "fr": "Brésil", "pt-br": "Brasil"},
+      "resumeDescription": {
+        "en": "Double degree; 3.9/4.0 grade average.",
+        "fr": "Double diplôme ; moyenne de 3,9/4,0.",
+        "pt-br": "Duplo diploma; média de 3,9/4,0."
+      },
+      "highlights": {
+        "en": ["Ranked 2nd out of 26 candidates."],
+        "fr": ["Classée 2e sur 26 candidats."],
+        "pt-br": ["2º lugar entre 26 candidatos."]
+      },
+      "detailedDescription": {
+        "en": ["Coursework in Machine Learning & Distributed Systems."],
+        "fr": ["Cours en apprentissage automatique et systèmes distribués."],
+        "pt-br": ["Disciplinas em Aprendizado de Máquina e Sistemas Distribuídos."]
+      }
+    },
+    {
+      "_id": "edu-old",
+      "institutionUrl": "",
+      "timeline": {"startDate": "2021-01", "endDate": "2022-06"},
+      "metadata": {"ongoing": false, "type": "language_course"},
+      "institution": {"en": "Alliance Française"},
+      "degree": {"en": "French B2 Diploma"},
+      "country": {"en": "Brazil"},
+      "briefDescription": {"en": "Completed intensive C1 preparation."}
+    }
+  ],
+  "projects": [
+    {
+      "_id": "project-flight",
+      "url": "https://github.com/ada/flight",
+      "timeline": {"startDate": "2026-02", "endDate": "2026-08"},
+      "metadata": {"priorityScore": 9},
+      "techStackRefs": ["skill-1", "skill-9", "skill-14"],
+      "name": {
+        "en": "Flight Computer for a Sounding Rocket",
+        "fr": "Calculateur de vol pour une fusée‑sonde",
+        "pt-br": "Computador de Voo para um Foguete de Sondagem"
+      },
+      "briefDescription": {
+        "en": "Real-time *C++* flight software that logs 1,000 samples per second and deploys two parachutes.",
+        "fr": "Logiciel de vol temps réel en *C++*, 1 000 mesures par seconde et déploiement de deux parachutes.",
+        "pt-br": "Software de voo em tempo real em *C++*, com 1.000 amostras por segundo e dois paraquedas."
+      },
+      "detailedDescription": {
+        "en": [
+          "Wrote the *C++* flight software with a team of *5*, from sensor drivers to the state machine.",
+          "Cut the control loop from *4 ms to 0.9 ms* with fixed-point filters & DMA transfers.",
+          "Tested every flight phase on a bench that replays *12* recorded launches."
+        ],
+        "fr": [
+          "Développement en équipe de *5* du logiciel de vol en *C++*, des pilotes de capteurs à la machine d'états.",
+          "Réduction de la boucle de contrôle de *4 ms à 0,9 ms* grâce aux filtres à virgule fixe et au DMA.",
+          "Validation de chaque phase de vol sur un banc rejouant *12* lancements enregistrés."
+        ],
+        "pt-br": [
+          "Desenvolvi com uma equipe de *5* o software de voo em *C++*, dos drivers à máquina de estados.",
+          "Reduzi o laço de controle de *4 ms para 0,9 ms* com filtros de ponto fixo e DMA.",
+          "Testei cada fase de voo em uma bancada que reproduz *12* lançamentos gravados."
+        ]
+      }
+    },
+    {
+      "_id": "project-corrosion",
+      "url": "https://github.com/ada/corrosion",
+      "timeline": {"startDate": "2026-06", "endDate": "2026-06"},
+      "metadata": {"priorityScore": 10},
+      "techStackRefs": ["skill-2", "skill-8", "skill-15"],
+      "name": {
+        "en": "Aircraft Corrosion Risk Model",
+        "fr": "Modèle de risque de corrosion aéronautique",
+        "pt-br": "Modelo de Risco de Corrosão em Aeronaves"
+      },
+      "briefDescription": {
+        "en": "Calibrated risk model that ranks 320 aircraft for inspection → fewer hangar days.",
+        "fr": "Modèle de risque calibré qui classe 320 avions à inspecter.",
+        "pt-br": "Modelo de risco calibrado que ordena 320 aeronaves para inspeção."
+      },
+      "detailedDescription": {
+        "en": [
+          "Built an *XGBoost* pipeline with a *0.18* Brier score on 40,000 inspection records.",
+          "Prevented data leakage with temporal folds across *6* years of flights."
+        ],
+        "fr": [
+          "Conception d'un pipeline *XGBoost* : score de Brier de *0,18* sur 40 000 inspections.",
+          "Prévention des fuites de données par une validation temporelle sur *6* ans de vols."
+        ],
+        "pt-br": [
+          "Desenvolvi um pipeline *XGBoost* com Brier score de *0,18* em 40.000 inspeções.",
+          "Evitei vazamento de dados com validação temporal em *6* anos de voos."
+        ]
+      }
+    },
+    {
+      "_id": "project-energy",
+      "url": "https://github.com/ada/energy",
+      "timeline": {"startDate": "2025-11", "endDate": "2026-01"},
+      "metadata": {"priorityScore": 8},
+      "techStackRefs": ["skill-2", "skill-6"],
+      "name": {
+        "en": "Hourly Energy Demand Forecasting for 14 Regions of the United Kingdom with Public Weather Data",
+        "fr": "Prévision horaire de la demande d'énergie de 14 régions du Royaume-Uni avec des données météo publiques",
+        "pt-br": "Previsão Horária da Demanda de Energia de 14 Regiões do Reino Unido com Dados Meteorológicos Públicos"
+      },
+      "briefDescription": {
+        "en": "Compared 12 models on 4,000+ rows and published the \"best of three\" ensemble.",
+        "fr": "Comparaison de 12 modèles sur plus de 4 000 lignes et publication du meilleur ensemble.",
+        "pt-br": "Comparação de 12 modelos em mais de 4.000 linhas e publicação do melhor conjunto."
+      },
+      "detailedDescription": {
+        "en": ["Evaluated *12 models* and reached a validation RMSE of 0.0082."],
+        "fr": ["Évaluation de *12 modèles*, avec un RMSE de validation de 0,0082."],
+        "pt-br": ["Avaliei *12 modelos* e alcancei RMSE de validação de 0,0082."]
+      }
+    },
+    {
+      "_id": "project-library",
+      "url": "",
+      "timeline": {"startDate": "2025-03", "endDate": "2025-06"},
+      "metadata": {"priorityScore": 5},
+      "techStackRefs": ["skill-4", "skill-7"],
+      "name": {
+        "en": "Neighborhood Library Catalog",
+        "fr": "Catalogue d'une bibliothèque de quartier",
+        "pt-br": "Catálogo de uma Biblioteca de Bairro"
+      },
+      "briefDescription": {
+        "en": "Accessible *Next.js* catalog that lends 2,300 books to 410 members.",
+        "fr": "Catalogue accessible en *Next.js* : 2 300 livres prêtés à 410 membres.",
+        "pt-br": "Catálogo acessível em *Next.js* que empresta 2.300 livros a 410 pessoas."
+      },
+      "detailedDescription": {
+        "en": ["Designed the search and the loans with *React* and *PostgreSQL*."],
+        "fr": ["Conception de la recherche et des prêts avec *React* et *PostgreSQL*."],
+        "pt-br": ["Projetei a busca e os empréstimos com *React* e *PostgreSQL*."]
+      }
+    }
+  ],
+  "experiences": [
+    {
+      "_id": "job-acme",
+      "companyUrl": "https://acme.test",
+      "timeline": {"startDate": "2026-01", "endDate": null},
+      "techStackRefs": ["skill-5", "skill-10", "skill-12", "skill-13"],
+      "company": {"en": "Acme Systems", "fr": "Acme Systems", "pt-br": "Acme Systems"},
+      "title": {"en": "Software Engineer", "fr": "Ingénieure logiciel", "pt-br": "Engenheira de Software"},
+      "location": {"en": "Paris, France", "fr": "Paris, France", "pt-br": "Paris, França"},
+      "briefDescription": {
+        "en": "Runs the *FastAPI* services behind 120 public portals, with 99.95% uptime.",
+        "fr": "Exploitation des services *FastAPI* de 120 portails publics, disponibles à 99,95 %.",
+        "pt-br": "Mantém os serviços *FastAPI* de 120 portais públicos, com 99,95% de disponibilidade."
+      },
+      "detailedDescription": {
+        "en": [
+          "Split a monolith into *7* services with *FastAPI* and *Docker*, without downtime.",
+          "Cut the median response time by *38%* with *PostgreSQL* indexes and caching.",
+          "Mentored *2* interns through their first production releases."
+        ],
+        "fr": [
+          "Découpage d'un monolithe en *7* services avec *FastAPI* et *Docker*, sans interruption.",
+          "Réduction de *38 %* du temps de réponse médian grâce aux index *PostgreSQL* et au cache.",
+          "Encadrement de *2* stagiaires jusqu'à leurs premières mises en production."
+        ],
+        "pt-br": [
+          "Dividi um monólito em *7* serviços com *FastAPI* e *Docker*, sem interrupção.",
+          "Reduzi em *38%* o tempo de resposta mediano com índices *PostgreSQL* e cache.",
+          "Orientei *2* estagiários até as primeiras entregas em produção."
+        ]
+      }
+    },
+    {
+      "_id": "job-orbit",
+      "companyUrl": "https://orbit.test",
+      "timeline": {"startDate": "2024-02", "endDate": "2025-07"},
+      "techStackRefs": ["skill-1", "skill-14"],
+      "company": {
+        "en": "Orbit Labs & Partners",
+        "fr": "Orbit Labs & Partners",
+        "pt-br": "Orbit Labs & Partners"
+      },
+      "title": {
+        "en": "Embedded Software Intern",
+        "fr": "Stagiaire en logiciel embarqué",
+        "pt-br": "Estagiária de Software Embarcado"
+      },
+      "location": {"en": "Porto Alegre, Brazil", "fr": "Porto Alegre, Brésil", "pt-br": "Porto Alegre, Brasil"},
+      "briefDescription": {
+        "en": "Developed *C++* drivers for 3 generations of ground‑station antennas.",
+        "fr": "Développement de pilotes *C++* pour 3 générations d'antennes au sol.",
+        "pt-br": "Desenvolvimento de drivers *C++* para 3 gerações de antenas de solo."
+      },
+      "detailedDescription": {
+        "en": ["Developed *C++* drivers for antenna motors, tested on *3* hardware generations."],
+        "fr": ["Développement de pilotes *C++* pour moteurs d'antenne, testés sur *3* générations."],
+        "pt-br": ["Desenvolvi drivers *C++* para motores de antena, testados em *3* gerações."]
+      }
+    },
+    {
+      "_id": "job-campus",
+      "companyUrl": "",
+      "timeline": {"startDate": "2023-03", "endDate": "2023-12"},
+      "techStackRefs": ["skill-2"],
+      "company": {
+        "en": "Campus Observatory",
+        "fr": "Observatoire du campus",
+        "pt-br": "Observatório do Campus"
+      },
+      "title": {"en": "Teaching Assistant", "fr": "Monitrice", "pt-br": "Monitora"},
+      "location": {"en": "Porto Alegre, Brazil", "fr": "Porto Alegre, Brésil", "pt-br": "Porto Alegre, Brasil"},
+      "briefDescription": {
+        "en": "Taught *Python* labs to 60 first-year students.",
+        "fr": "Animation de travaux pratiques en *Python* pour 60 étudiants de première année.",
+        "pt-br": "Ministrou laboratórios de *Python* para 60 calouros."
+      }
+    },
+    {
+      "_id": "job-shop",
+      "companyUrl": "",
+      "timeline": {"startDate": "2022-06", "endDate": "2022-12"},
+      "company": {"en": "Corner Bookshop", "fr": "Librairie du coin", "pt-br": "Livraria da Esquina"},
+      "title": {"en": "Sales Assistant", "fr": "Vendeuse", "pt-br": "Vendedora"},
+      "location": {"en": "Porto Alegre, Brazil", "fr": "Porto Alegre, Brésil", "pt-br": "Porto Alegre, Brasil"},
+      "briefDescription": {
+        "en": "Advised customers and kept the stock of 1,800 titles in order.",
+        "fr": "Conseil aux clients et tenue d'un stock de 1 800 titres.",
+        "pt-br": "Atendimento aos clientes e controle de um estoque de 1.800 títulos."
+      }
+    }
+  ],
+  "volunteering": [
+    {
+      "_id": "vol-1",
+      "organizationUrl": "https://outreach.test",
+      "timeline": {"startDate": "2026-09", "endDate": "2026-10"},
+      "organization": {"en": "Student Outreach"},
+      "roleTitle": {"en": "Team Coordinator"},
+      "location": {"en": "Paris"},
+      "detailedDescription": {"en": ["Coordinated 6 nocturnal patrols."]}
+    }
+  ],
+  "achievements": [
+    {
+      "_id": "award-energy",
+      "link": "https://energy-challenge.test",
+      "dateIssued": ["2026-01"],
+      "event": {"en": "Open Energy Challenge", "fr": "Défi Open Energy", "pt-br": "Desafio Open Energy"},
+      "awardOrRole": {"en": "2nd of 140 teams", "fr": "2e sur 140 équipes", "pt-br": "2º lugar entre 140 equipes"},
+      "issuer": {
+        "en": "Grid & Data Institute",
+        "fr": "Grid & Data Institute",
+        "pt-br": "Grid & Data Institute"
+      }
+    },
+    {
+      "_id": "award-hack",
+      "link": "",
+      "dateIssued": ["2026-06"],
+      "event": {
+        "en": "Airbus & IBM Hackathon",
+        "fr": "Airbus & IBM Hackathon",
+        "pt-br": "Airbus & IBM Hackathon"
+      },
+      "awardOrRole": {"en": "Top 10 Finalist", "fr": "Finaliste, top 10", "pt-br": "Finalista, top 10"},
+      "issuer": {"en": "Airbus & IBM", "fr": "Airbus & IBM", "pt-br": "Airbus & IBM"}
+    },
+    {
+      "_id": "award-olympiad",
+      "link": "https://olympiad.test",
+      "dateIssued": ["2020-10", "2021-10"],
+      "event": {
+        "en": "National Mathematics Olympiad",
+        "fr": "Olympiade nationale de mathématiques",
+        "pt-br": "Olimpíada Nacional de Matemática"
+      },
+      "awardOrRole": {"en": "Gold medal", "fr": "Médaille d'or", "pt-br": "Medalha de ouro"},
+      "issuer": {
+        "en": "Institute of Pure Mathematics",
+        "fr": "Institute of Pure Mathematics",
+        "pt-br": "Institute of Pure Mathematics"
+      }
+    },
+    {
+      "_id": "award-talk",
+      "link": "",
+      "dateIssued": "2025-05",
+      "event": {
+        "en": "Student Robotics Days",
+        "fr": "Journées étudiantes de robotique",
+        "pt-br": "Jornadas Estudantis de Robótica"
+      },
+      "awardOrRole": {"en": "Participant", "fr": "Participante", "pt-br": "Participante"},
+      "issuer": {"en": "Robotics League", "fr": "Robotics League", "pt-br": "Robotics League"}
+    }
+  ],
+  "interests": [
+    {
+      "_id": "interest-1",
+      "title": {"en": "Chess", "fr": "Échecs", "pt-br": "Xadrez"},
+      "description": {"en": "Tournament tactics", "fr": "Tactique de tournoi", "pt-br": "Tática de torneio"}
+    },
+    {
+      "_id": "interest-2",
+      "title": {"en": "Trail running", "fr": "Course en sentier", "pt-br": "Corrida em trilha"},
+      "description": {
+        "en": "Two mountain races a year",
+        "fr": "Deux courses de montagne par an",
+        "pt-br": "Duas provas de montanha por ano"
+      }
+    },
+    {
+      "_id": "interest-3",
+      "title": {"en": "Amateur radio", "fr": "Radioamateurisme", "pt-br": "Radioamadorismo"},
+      "description": {
+        "en": "Contacts with 31 countries",
+        "fr": "Contacts avec 31 pays",
+        "pt-br": "Contatos com 31 países"
+      }
+    },
+    {
+      "_id": "interest-4",
+      "title": {"en": "Baking", "fr": "Boulangerie", "pt-br": "Panificação"},
+      "description": {"en": "Sourdough", "fr": "Levain", "pt-br": "Fermento"}
+    }
+  ]
+}

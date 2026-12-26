@@ -1,6 +1,8 @@
 """
-Localized typography, inline emphasis conversion, date formatting, and skill
-grouping utilities shared by the deterministic JSON-to-LaTeX renderer.
+Localized typography, dates, and skill grouping of the resumes that Python writes.
+
+Dates and labels come out as plain text, the same in a plan and on the page; only the
+functions with `latex` in their name write LaTeX.
 """
 
 from __future__ import annotations
@@ -15,19 +17,29 @@ from src.utils.latex_scaffold import (
     escape_latex_text,
     escape_latex_url,
     extract_localized_str,
-    normalize_https_url,
 )
+from src.utils.local_time import local_now
 from src.utils.skill_sorter import (
     is_soft_skill_category,
     normalize_language_code,
 )
 
 _YEAR_MONTH_RE = re.compile(r"^(\d{4})(?:-(\d{2}))?")
-_MD_BOLD_OR_ITALIC_RE = re.compile(
-    r"(\*\*[^*\n]+?\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*)"
+_MD_INLINE_RE = re.compile(
+    r"\[(?P<label>[^\]\n]+)\]\((?P<url>https?://[^\s)]+)\)"
+    r"|\*\*(?P<bold>(?:[^*\n]|(?<!\*)\*(?!\*))+?)\*\*"
+    r"|\*(?!\s)(?P<italic>[^*\n]+?)(?<!\s)\*"
+    r"|`(?P<code>[^`\n]+)`"
 )
 _FR_COLON_SPACE_RE = re.compile(r"(?<!~)\s*([:;])(?=\s|$)")
-_FR_UNIT_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\\%|€)")
+# "100 %", "20 €" and "10 000" never part at the end of a line.
+_FR_UNIT_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\\%|€|\d{3}(?!\d))")
+_FR_OPENING_QUOTE_RE = re.compile(r"«[\s~]*")
+_FR_CLOSING_QUOTE_RE = re.compile(r"[\s~]*»")
+_STRAIGHT_QUOTES_RE = re.compile(r'"([^"\n]+)"')
+# Not the apostrophe of "students' projects" or "the '90s".
+_STRAIGHT_SINGLE_QUOTES_RE = re.compile(r"(?<![^\W_])'(?=\S)([^'\n]+)(?<=\S)'(?![^\W_])")
+_LATEX_ESCAPE_RE = re.compile(r"\\([&%#_$])")
 
 
 @dataclass(frozen=True)
@@ -90,9 +102,9 @@ _LOCALE_BUNDLES: dict[str, LocaleBundle] = {
         ),
         date_labels={
             "present": "Présent",
-            "expected": "Diplôme attendu~:",
-            "coursework": "Fin de cours~:",
-            "completed": "Diplôme obtenu~:",
+            "expected": "Diplôme attendu\u00a0:",
+            "coursework": "Fin de cours\u00a0:",
+            "completed": "Diplôme obtenu\u00a0:",
         },
         # French titles take a capital on their first word only, and "et", not "&".
         sections={
@@ -117,7 +129,7 @@ _LOCALE_BUNDLES: dict[str, LocaleBundle] = {
             "* Projets complémentaires et codes sources disponibles sur mon ",
             "profil GitHub",
         ),
-        colon="~:",
+        colon="\u00a0:",
     ),
     "pt-br": LocaleBundle(
         months=(
@@ -192,50 +204,57 @@ def extract_localized_list(value: Any, language: str) -> list[str]:
     return []
 
 
-def escape_plain_segment(segment: str, *, language: str) -> str:
-    """Escape a plain prose segment for LaTeX and enforce French NBSP typography."""
+def plain_label(latex_text: str) -> str:
+    """A title or label of the table above as Markdown and people write it."""
+    return _LATEX_ESCAPE_RE.sub(r"\1", latex_text)
+
+
+def _with_typeset_quotes(text: str, *, language: str) -> str:
+    """Straight quotes as the language prints them; one that has no partner stays."""
+    is_french = normalize_language_code(language) == "fr"
+    double = "«\u00a0\\1\u00a0»" if is_french else "“\\1”"
+    return _STRAIGHT_SINGLE_QUOTES_RE.sub("‘\\1’", _STRAIGHT_QUOTES_RE.sub(double, text))
+
+
+def _escape_prose(segment: str, *, language: str) -> str:
+    """Escape a prose segment for LaTeX and enforce French NBSP typography."""
     cleaned = segment.replace("\u2013", "--").replace("\u2014", "---")
-    escaped = escape_latex_text(cleaned)
+    # Portuguese gives a straight quote a meaning of its own.
+    escaped = escape_latex_text(cleaned).replace('"', r"\textquotedbl{}")
     if normalize_language_code(language) == "fr":
         escaped = _FR_COLON_SPACE_RE.sub(r"~\1", escaped)
         escaped = _FR_UNIT_SPACE_RE.sub("~", escaped)
+        escaped = _FR_CLOSING_QUOTE_RE.sub("~»", _FR_OPENING_QUOTE_RE.sub("«~", escaped))
     return escaped
 
 
-def markdown_to_latex_inline(
-    text: str,
-    *,
-    language: str = "en",
-    db_syntax: bool = False,
-) -> str:
-    """
-    Convert inline emphasis markers into escaped LaTeX (`\\textbf{}` / `\\textit{}`).
-
-    When `db_syntax=False` (default, sanitized payloads), `**text**` maps to bold
-    and `*text*` maps to italic. When `db_syntax=True` (raw MongoDB storage),
-    `*text*` maps to bold and `**text**` maps to italic.
-    """
-    if not text:
-        return ""
+def _inline_to_latex(text: str, *, language: str) -> str:
     parts: list[str] = []
     cursor = 0
-    for match in _MD_BOLD_OR_ITALIC_RE.finditer(text):
-        start_idx = match.start()
-        if start_idx > cursor:
-            parts.append(
-                escape_plain_segment(text[cursor:start_idx], language=language)
-            )
-        token = match.group(0)
-        is_double = token.startswith("**") and token.endswith("**")
-        inner = token[2:-2] if is_double else token[1:-1]
-        escaped_inner = escape_plain_segment(inner, language=language)
-        use_bold = (not is_double) if db_syntax else is_double
-        cmd = r"\textbf" if use_bold else r"\textit"
-        parts.append(f"{cmd}{{{escaped_inner}}}")
+    for match in _MD_INLINE_RE.finditer(text):
+        start = match.start()
+        parts.append(_escape_prose(text[cursor:start], language=language))
+        shown = next(match[kind] for kind in ("label", "bold", "italic", "code") if match[kind])
+        inner = _inline_to_latex(shown, language=language)
+        if match["url"]:
+            parts.append(rf"\href{{{escape_latex_url(match['url'])}}}{{{inner}}}")
+        elif match["bold"]:
+            parts.append(rf"\textbf{{{inner}}}")
+        else:
+            parts.append(rf"\textit{{{inner}}}" if match["italic"] else inner)
         cursor = match.end()
-    if cursor < len(text):
-        parts.append(escape_plain_segment(text[cursor:], language=language))
+    parts.append(_escape_prose(text[cursor:], language=language))
     return "".join(parts)
+
+
+def markdown_to_latex_inline(text: str, *, language: str = "en") -> str:
+    """One line of Markdown (`**bold**`, `*italic*`, `[label](https://...)`) as LaTeX."""
+    return _inline_to_latex(_with_typeset_quotes(text, language=language), language=language)
+
+
+def plain_to_latex(text: str, *, language: str = "en") -> str:
+    """A name, role or date as LaTeX: its characters mean only themselves."""
+    return _escape_prose(_with_typeset_quotes(text, language=language), language=language)
 
 
 def format_year_month(raw_value: Any, language: str) -> str:
@@ -245,7 +264,7 @@ def format_year_month(raw_value: Any, language: str) -> str:
         return ""
     match = _YEAR_MONTH_RE.match(text)
     if match is None:
-        return escape_latex_text(text)
+        return text
     year, month_str = match.group(1), match.group(2)
     if not month_str:
         return year
@@ -277,16 +296,38 @@ def format_entry_timeline(timeline: Any, language: str) -> str:
     return end_fmt or start_fmt
 
 
+def _one_page_education_date(entry: dict[str, Any], language: str) -> str:
+    """`Expected: <next milestone>` for an ongoing degree, `Completed: <end>` otherwise."""
+    timeline = entry["timeline"]
+    ends = sorted(
+        str(timeline[key]).strip() for key in ("courseworkEndDate", "endDate") if timeline.get(key)
+    )
+    if not ends:
+        return ""
+    labels = get_locale_bundle(language).date_labels
+    metadata = entry.get("metadata")
+    if isinstance(metadata, dict) and metadata.get("ongoing") is True:
+        this_month = local_now().strftime("%Y-%m")
+        coming = next((end for end in ends if end >= this_month), ends[-1])
+        return f"{labels['expected']} {format_year_month(coming, language)}"
+    return f"{labels['completed']} {format_year_month(ends[-1], language)}"
+
+
 def format_education_date(
     entry: dict[str, Any], language: str, *, one_page: bool = False
 ) -> str:
-    """Format education timeline honoring `ongoing` and `courseworkEndDate`."""
+    """
+    When a degree ends. A Master CV gives every milestone; a one-page resume only the
+    next one, which is what a recruiter needs to know.
+    """
     labels = get_locale_bundle(language).date_labels
     timeline = entry.get("timeline")
     meta = entry.get("metadata")
     is_ongoing = isinstance(meta, dict) and meta.get("ongoing") is True
     if not isinstance(timeline, dict):
         return ""
+    if one_page:
+        return _one_page_education_date(entry, language)
 
     end_raw = str(timeline.get("endDate") or "").strip()
     cw_raw = str(timeline.get("courseworkEndDate") or "").strip()
@@ -296,11 +337,7 @@ def format_education_date(
 
     if is_ongoing:
         if cw_fmt and end_fmt and cw_raw != end_raw:
-            return (
-                f"{labels['expected']} {end_fmt}"
-                if one_page
-                else f"{labels['expected']} {end_fmt} ({labels['coursework']} {cw_fmt})"
-            )
+            return f"{labels['expected']} {end_fmt} ({labels['coursework']} {cw_fmt})"
         target = end_fmt or cw_fmt
         return f"{labels['expected']} {target}" if target else labels["present"]
 
@@ -314,12 +351,11 @@ def format_education_date(
 
 
 def format_achievement_dates(raw_dates: Any, language: str) -> str:
-    """Format single or multi-date achievements (`YYYY \\& YYYY` for multiple dates)."""
+    """Format single or multi-date achievements (`YYYY & YYYY` for multiple dates)."""
     if isinstance(raw_dates, str):
         cleaned = raw_dates.strip()
         if "&" in cleaned:
-            parts = [p.strip() for p in cleaned.split("&") if p.strip()]
-            return r" \& ".join(escape_latex_text(p) for p in parts)
+            return " & ".join(part.strip() for part in cleaned.split("&") if part.strip())
         return format_year_month(cleaned, language)
 
     if not isinstance(raw_dates, list):
@@ -335,7 +371,7 @@ def format_achievement_dates(raw_dates: Any, language: str) -> str:
         yr = match.group(1) if match else token
         if yr not in years:
             years.append(yr)
-    return r" \& ".join(escape_latex_text(y) for y in years)
+    return " & ".join(years)
 
 
 def entry_sort_date(entry: dict[str, Any]) -> str:
@@ -388,17 +424,12 @@ def order_dated_entries(data: dict[str, Any]) -> dict[str, Any]:
     return ordered
 
 
-def format_black_link(label: str, raw_url: Any, *, bold: bool = True) -> str:
-    """Wrap an entry title in a black clickable `\\href` when a valid URL is provided."""
-    safe_label = escape_latex_text(label)
-    styled = rf"\textbf{{{safe_label}}}" if bold else safe_label
-    url_text = str(raw_url or "").strip()
-    if not url_text:
+def format_black_link(label: str, url: str, *, language: str = "en") -> str:
+    """An entry's title in bold, as a black clickable `\\href` when it has a URL."""
+    styled = rf"\textbf{{{plain_to_latex(label, language=language)}}}"
+    if not url:
         return styled
-    full_url, _ = normalize_https_url(url_text)
-    if not full_url:
-        return styled
-    return rf"\href{{{escape_latex_url(full_url)}}}{{\textcolor{{black}}{{{styled}}}}}"
+    return rf"\href{{{escape_latex_url(url)}}}{{\textcolor{{black}}{{{styled}}}}}"
 
 
 def _group_skills_from_dict(
@@ -465,21 +496,10 @@ def collect_grouped_skills(
 
 def format_spoken_languages(raw_langs: Any, language: str) -> str:
     """Format spoken languages alphabetically with localized proficiency levels."""
-    if not isinstance(raw_langs, list):
-        return ""
     formatted: list[tuple[str, str]] = []
-    for entry in raw_langs:
-        if not isinstance(entry, dict):
-            continue
-        lang_name = extract_localized_str(entry.get("language"), language)
-        if not lang_name:
-            continue
-        level = extract_localized_str(entry.get("level"), language)
-        safe_name = escape_latex_text(lang_name)
-        if level:
-            safe_level = escape_plain_segment(level, language=language)
-            formatted.append((lang_name, f"{safe_name} ({safe_level})"))
-        else:
-            formatted.append((lang_name, safe_name))
-    formatted.sort(key=lambda pair: nfkd_key(pair[0]))
-    return ", ".join(item[1] for item in formatted)
+    for entry in raw_langs if isinstance(raw_langs, list) else []:
+        name = extract_localized_str(entry.get("language"), language) if isinstance(entry, dict) else ""
+        if name:
+            level = extract_localized_str(entry.get("level"), language)
+            formatted.append((nfkd_key(name), f"{name} ({level})" if level else name))
+    return ", ".join(text for _, text in sorted(formatted))

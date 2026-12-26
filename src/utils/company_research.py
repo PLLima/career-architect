@@ -13,11 +13,11 @@ from urllib.parse import quote
 
 import httpx
 
+from src.prompts.strategy_rules import CulturalStandard, resolve_cultural_standard
 from src.utils.countries import country_name, find_country
 
 logger = logging.getLogger(__name__)
 
-CulturalStandard = Literal["anglo_saxon", "continental"]
 ResolvedLanguage = Literal["en", "fr", "pt-br"]
 CompanyType = Literal[
     "startup",
@@ -883,9 +883,7 @@ class CompanyResearchClient:
 
         if resolved_strategy == "generalist_online_resume":
             final_lang: ResolvedLanguage = explicit_lang or "en"
-            standard: CulturalStandard = (
-                "anglo_saxon" if final_lang == "en" else "continental"
-            )
+            standard = resolve_cultural_standard(None, resolved_strategy, final_lang)
             rationale = (
                 "Generalist Online Resume defaults to Anglo-Saxon Standard for English."
                 if standard == "anglo_saxon"

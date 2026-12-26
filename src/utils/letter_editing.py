@@ -19,7 +19,7 @@ from src.agents.coder import CoderAgent
 from src.prompts.strategy_rules import LETTER_BOLD_PER_PARAGRAPH
 from src.utils.clarification_detector import MONTH_PATTERN
 from src.utils.fact_checks import changed_fact
-from src.utils.latex_scaffold import extract_localized_str
+from src.utils.latex_scaffold import TYPED_CHARACTERS, extract_localized_str
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import ENTRY_NAMES
 from src.utils.shown_skills import prose_of
@@ -60,7 +60,6 @@ _ANSWER_MARK_RE = re.compile(r"^[ \t]*\[(\d+)\][ \t]*", re.MULTILINE)
 _MARKDOWN_BOLD_RE = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 # Characters pdflatex does not know, or that would start a comment, math or a parameter.
 _UNSAFE_RE = re.compile(r"(?<!\\)[%$#_^*]|(?<!\\)&")
-_TYPED_CHARACTERS = str.maketrans({"\u2011": "-", "\u00a0": "~", "\u202f": "~", "\u200b": ""})
 _MONTH_CHOICE_RE = re.compile(
     rf"\b({MONTH_PATTERN})\s+(?:\d{{4}}\s+)?(?:or|ou)\s+({MONTH_PATTERN})\b", re.IGNORECASE
 )
@@ -196,7 +195,7 @@ def _read_answer(answer: str) -> dict[int, str]:
     parts = _ANSWER_MARK_RE.split(answer)
     return {
         int(number): _MARKDOWN_BOLD_RE.sub(r"\\textbf{\1}", text)
-        .translate(_TYPED_CHARACTERS)
+        .translate(TYPED_CHARACTERS)
         .strip()
         for number, text in zip(parts[1::2], parts[2::2], strict=True)
     }

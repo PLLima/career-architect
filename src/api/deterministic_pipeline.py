@@ -1,17 +1,12 @@
 """
-Deterministic JSON-to-LaTeX pipeline helpers and REST endpoint registration.
+The Master CV in the document pipeline: written from the Career Database, without a model.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from typing import Any, Literal
-
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
 
 from src.api.pipeline_helpers import (
-    NO_PROFILE_MESSAGE,
     StreamContext,
     StreamProgress,
     resolve_photo_for_document,
@@ -20,47 +15,15 @@ from src.api.pipeline_helpers import (
 from src.api.run_progress import RunDocument, creating_pdf, writing
 from src.api.schemas import (
     BlueprintResponse,
-    CompileLatexRequest,
     CompileResponse,
-    CulturalStandardType,
     DocumentType,
-    LatexGenerationResponse,
-    StrategyType,
 )
 from src.api.sse import format_sse_event
 from src.config import Config
-from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.latex_renderer import (
-    ResumeSelectionPayload,
-    build_default_generalist_selection,
     build_deterministic_master_cv_blueprint,
     render_deterministic_master_cv,
-    render_resume_from_selection,
 )
-
-
-class DeterministicRenderRequest(BaseModel):
-    """Request payload for deterministic JSON-to-LaTeX rendering."""
-
-    strategy: StrategyType = "master_cv"
-    language: Literal["en", "fr", "pt-br"] = "en"
-    cultural_standard: CulturalStandardType | None = None
-    profile_photo: str | None = None
-    summary: str = ""
-    seeking_headline: str = ""
-    education_ids: list[str] = Field(default_factory=list)
-    project_ids: list[str] = Field(default_factory=list)
-    experience_ids: list[str] = Field(default_factory=list)
-    volunteering_ids: list[str] = Field(default_factory=list)
-    achievement_ids: list[str] = Field(default_factory=list)
-    interest_ids: list[str] = Field(default_factory=list)
-    bullet_overrides: dict[str, list[str]] = Field(default_factory=dict)
-    include_github_footnote: bool = True
-    compile_pdf: bool = True
-    role: str = ""
-    company: str = "none"
-    country: str = "none"
-    professional_id: str | None = None
 
 
 def should_use_deterministic_master_cv(strategy: str, doc_type: DocumentType) -> bool:
@@ -127,103 +90,3 @@ def stream_deterministic_master_cv(
     compiled_payload["document_type"] = "resume"
     compiled_payload["language"] = active_language
     yield format_sse_event("compiled", compiled_payload)
-
-
-def render_deterministic_document(
-    professional_data: dict[str, Any],
-    req: DeterministicRenderRequest,
-) -> str:
-    """Render deterministic LaTeX from MongoDB data and a structured request."""
-    resolved_strategy = (
-        "generalist_online_resume" if req.strategy == "auto" else req.strategy
-    )
-    sanitized = sanitize_professional_data(
-        professional_data, resolved_strategy, target_language=req.language
-    )
-    if resolved_strategy == "master_cv":
-        return render_deterministic_master_cv(
-            sanitized,
-            language=req.language,
-            profile_photo_filename=req.profile_photo,
-        )
-
-    resolved_std = req.cultural_standard or (
-        "continental" if req.language in {"fr", "pt-br"} else "anglo_saxon"
-    )
-    has_explicit_ids = any(
-        (
-            req.education_ids,
-            req.project_ids,
-            req.experience_ids,
-            req.achievement_ids,
-            req.interest_ids,
-            req.summary.strip(),
-        )
-    )
-    if has_explicit_ids:
-        selection = ResumeSelectionPayload(
-            summary=req.summary,
-            seeking_headline=req.seeking_headline,
-            education_ids=tuple(req.education_ids),
-            project_ids=tuple(req.project_ids),
-            experience_ids=tuple(req.experience_ids),
-            volunteering_ids=tuple(req.volunteering_ids),
-            achievement_ids=tuple(req.achievement_ids),
-            interest_ids=tuple(req.interest_ids),
-            bullet_overrides={k: tuple(v) for k, v in req.bullet_overrides.items()},
-            include_github_footnote=req.include_github_footnote,
-        )
-    else:
-        selection = build_default_generalist_selection(
-            sanitized, language=req.language, cultural_standard=resolved_std
-        )
-
-    return render_resume_from_selection(
-        sanitized,
-        selection,
-        strategy=resolved_strategy,
-        language=req.language,
-        cultural_standard=resolved_std,
-        profile_photo_filename=req.profile_photo,
-    )
-
-
-def register_deterministic_latex_routes(api: FastAPI, studio: Any) -> None:
-    """Register `/api/latex/render-deterministic` on the FastAPI application."""
-
-    @api.post(
-        "/api/latex/render-deterministic",
-        response_model=LatexGenerationResponse,
-    )
-    def render_deterministic(
-        req: DeterministicRenderRequest,
-    ) -> LatexGenerationResponse:
-        db_client = studio.create_db_client()
-        professional_data = db_client.get_professional_data(req.professional_id)
-        if not professional_data:
-            raise HTTPException(status_code=404, detail=NO_PROFILE_MESSAGE)
-        latex_code = render_deterministic_document(professional_data, req)
-        compile_resp: CompileResponse | None = None
-        if req.compile_pdf:
-            compiled = studio.compile_latex(
-                CompileLatexRequest(
-                    latex_code=latex_code,
-                    document_type="resume",
-                    language=req.language,
-                    strategy=req.strategy,
-                    role=req.role or (
-                        "master-cv"
-                        if req.strategy == "master_cv"
-                        else "generalist-online-resume"
-                    ),
-                    company=req.company,
-                    country=req.country,
-                ),
-                professional_data=professional_data,
-            )
-            compile_resp = compiled
-            latex_code = compiled.sanitized_latex
-        return LatexGenerationResponse(
-            latex_code=latex_code,
-            compile_result=compile_resp,
-        )

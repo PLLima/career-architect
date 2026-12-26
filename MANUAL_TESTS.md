@@ -379,6 +379,7 @@ The app never sends a document for you, so the last check is always a person rea
 - ☐ Nothing is listed twice, such as a prize that its project already names.
 - ☐ Results come before events you only took part in.
 - ☐ A resume or letter has one page, with no large empty space. The Master CV leaves nothing out.
+- ☐ A title that is too long for its line continues on the next one, with its date at the right edge. Signs that you typed, such as `→` or `≥`, are printed, and quotation marks are those of the language.
 - ☐ The three languages show the same entries, and each reads naturally, with its own accents and dates.
 - ☐ The Generalist Online Resume has no phone number.
 - ☐ The letter gives your start date as you wrote it, tells your interest as an interest and not as experience, names the company correctly, and carries your signature and one date.

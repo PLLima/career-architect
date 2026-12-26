@@ -2,16 +2,18 @@
 Job applications and the postings they answer (`applications` and `jobPostings` in
 `def-database-structure.md`).
 
-Both are created when the first document for a position has been saved, and joined by the
-next one. Every change is one write; where two records change, the one that others point at
-is stored first and removed last, so that being stopped in between leaves an extra posting
-that no list shows, never an application without one.
+Both are created when the first document for a position has been saved, or before, when a test
+or an interview comes first, and joined by the next document. Every change is one write; where
+two records change, the one that others point at is stored first and removed last, so that being
+stopped in between leaves an extra posting that no list shows, never an application without one.
 """
 
 from __future__ import annotations
 
 import datetime
+import threading
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from bson.objectid import ObjectId
@@ -25,6 +27,7 @@ from src.api.application_schemas import (
     EnglishInput,
     EnglishText,
     HistoryStep,
+    NewApplicationInput,
     PostingBrief,
     PostingInput,
     PostingSchema,
@@ -61,8 +64,12 @@ from src.utils.latex_formatting import nfkd_key
 from src.utils.local_time import local_now, stored_now
 
 NOT_FOUND = "This application is no longer there. Refresh the list."
+ALREADY_OPEN = "You already have an open application for this position."
 # A posting without an application this old was left by a save that was cut short.
 _ABANDONED_AFTER = datetime.timedelta(hours=1)
+# To see that a position has no application and to create one are two steps: requests that come
+# together, such as a button selected twice, take them one after the other.
+_CREATING = threading.Lock()
 # The field that holds each document, and where the document is.
 _DOCUMENT_FIELDS: dict[str, tuple[str, DocumentArchiveCollection]] = {
     "resume": ("resumeId", "resumes"),
@@ -197,8 +204,48 @@ def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
     )
 
 
+class OpenApplicationError(RuntimeError):
+    """Raised when a position that is followed already would be followed twice."""
+
+    def __init__(self) -> None:
+        super().__init__(ALREADY_OPEN)
+
+
 class _WasSentError(Exception):
     """The employer has another document, which the application keeps."""
+
+
+@dataclass(frozen=True)
+class _Position:
+    """What is stored about a company, job title and country already."""
+
+    postings: dict[Any, dict[str, Any]]
+    applications: list[dict[str, Any]]
+
+    @property
+    def open_application(self) -> dict[str, Any] | None:
+        """The application in which something can still happen."""
+        return next(filter(_is_open, self.applications), None)
+
+    @property
+    def unused_posting_id(self) -> Any:
+        """A posting that a stopped save left without its application, or `None`."""
+        used = {application.get("jobPostingId") for application in self.applications}
+        return next((posting_id for posting_id in self.postings if posting_id not in used), None)
+
+    def find_untouched(
+        self, posting: Mapping[str, Any], fields: Mapping[str, Any]
+    ) -> dict[str, Any] | None:
+        """The application that was created with exactly this, and never changed since."""
+        for application in self.applications:
+            is_unchanged = application.get("updatedAt") == application.get("createdAt")
+            its_posting = self.postings[application["jobPostingId"]]
+            is_same = fields.items() <= application.items() and (
+                posting.items() <= its_posting.items()
+            )
+            if is_unchanged and is_same:
+                return application
+        return None
 
 
 class ApplicationRepository:
@@ -478,17 +525,81 @@ class ApplicationRepository:
 
     def delete(self, application_id: str) -> None:
         """Delete an application, then its posting and any that a stopped save left alone."""
-        application = self._find(application_id)
-        self._db.applications.delete_one({"_id": application["_id"]})
-        used = {app.get("jobPostingId") for app in self._db.applications.find(self._owner)}
-        limit = stored_now() - _ABANDONED_AFTER
-        abandoned = {
-            posting["_id"]
-            for posting in self._db.jobPostings.find(self._owner, {"fetchedAt": 1})
-            if (_as_utc(posting.get("fetchedAt")) or limit) < limit
+        with _CREATING:
+            application = self._find(application_id)
+            self._db.applications.delete_one({"_id": application["_id"]})
+            used = {app.get("jobPostingId") for app in self._db.applications.find(self._owner)}
+            limit = stored_now() - _ABANDONED_AFTER
+            abandoned = {
+                posting["_id"]
+                for posting in self._db.jobPostings.find(self._owner, {"fetchedAt": 1})
+                if (_as_utc(posting.get("fetchedAt")) or limit) < limit
+            }
+            unused = {application.get("jobPostingId"), *abandoned} - used
+            self._db.jobPostings.delete_many({"_id": {"$in": list(unused)}, **self._owner})
+
+    def _find_position(self, posting: Mapping[str, Any]) -> _Position:
+        """What is stored about a position, however its names were typed."""
+        postings = {
+            stored["_id"]: stored
+            for stored in self._db.jobPostings.find(self._owner)
+            if _position_key(stored) == _position_key(posting)
         }
-        unused = {application.get("jobPostingId"), *abandoned} - used
-        self._db.jobPostings.delete_many({"_id": {"$in": list(unused)}, **self._owner})
+        answers_one = {"jobPostingId": {"$in": list(postings)}, **self._owner}
+        return _Position(postings, list(self._db.applications.find(answers_one)))
+
+    def _create(
+        self, position: _Position, posting: Mapping[str, Any], fields: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """
+        Store a new application, its posting first. A posting that is there without one gets
+        what is known now, so that doing it again after a stop leaves neither of them twice.
+        """
+        now = stored_now()
+        its_posting = {**posting, "fetchedAt": now}
+        posting_id = position.unused_posting_id
+        if posting_id is None:
+            posting_id = self._db.jobPostings.insert_one(
+                {"professionalId": self._owner_id, **its_posting}
+            ).inserted_id
+        else:
+            self._db.jobPostings.update_one(
+                {"_id": posting_id, **self._owner}, {"$set": its_posting}
+            )
+        application = {
+            "professionalId": self._owner_id,
+            "jobPostingId": posting_id,
+            "resumeId": None,
+            "coverLetterId": None,
+            **_NOTHING_SENT,
+            "companyResearchSummary": "",
+            "answeredQuestions": [],
+            "notes": "",
+            **fields,
+            "createdAt": now,
+            "updatedAt": now,
+        }
+        return {**application, "_id": self._db.applications.insert_one(application).inserted_id}
+
+    def track(self, entered: NewApplicationInput) -> ApplicationSchema:
+        """
+        Follow a position before any document is written for it. The same again, because the
+        answer to the first request got lost, gives the application that is there.
+        """
+        posting = stored_posting(entered.posting)
+        fields = {
+            "source": entered.source,
+            "eventName": entered.event_name,
+            "statusHistory": [_stored_step(entered.step)],
+        }
+        with _CREATING:
+            position = self._find_position(posting)
+            if position.open_application is not None:
+                raise OpenApplicationError
+            application = position.find_untouched(posting, fields)
+            if application is None:
+                application = self._create(position, posting, fields)
+        return self._format([application])[0]
 
     def record_document(
         self,
@@ -506,71 +617,57 @@ class ApplicationRepository:
         """
         field = _DOCUMENT_FIELDS[document][0]
         document_id = ObjectId(record_id)
-        linked = self._db.applications.find_one({field: document_id, **self._owner})
-        if linked:
-            return RecordedApplication(id=str(linked["_id"]), is_new=False)
-        # The names may have been corrected since the first document of the same run.
-        if self._can_join(application_id):
-            return self._join(application_id, document, document_id, known)
-
         new_posting = stored_posting(posting)
-        postings = [
-            stored["_id"]
-            for stored in self._db.jobPostings.find(self._owner)
-            if _position_key(stored) == _position_key(new_posting)
-        ]
-        applications = list(
-            self._db.applications.find({"jobPostingId": {"$in": postings}, **self._owner})
-        )
-        current = next(filter(_is_open, applications), None)
-        if current is not None:
-            return self._join(str(current["_id"]), document, document_id, known)
-
-        taken = {application["jobPostingId"] for application in applications}
-        posting_id = next((stored for stored in postings if stored not in taken), None)
-        now = stored_now()
-        if posting_id is None:
-            posting_id = self._db.jobPostings.insert_one(
-                {"professionalId": self._owner_id, **new_posting, "fetchedAt": now}
-            ).inserted_id
-        first = StatusInput(
-            stage="preparation", state="to_do", date=local_now().date().isoformat()
-        )
-        new_id = self._db.applications.insert_one(
-            {
-                "professionalId": self._owner_id,
-                "jobPostingId": posting_id,
-                "resumeId": None,
-                "coverLetterId": None,
+        with _CREATING:
+            linked = self._db.applications.find_one({field: document_id, **self._owner})
+            if linked:
+                return RecordedApplication(id=str(linked["_id"]), is_new=False)
+            position = self._find_position(new_posting)
+            # The names may have been corrected since the first document of the same run.
+            current = self._find_open(application_id) or position.open_application
+            if current is not None:
+                return self._join(current, document, document_id, posting, known)
+            first = HistoryStep(
+                stage="preparation", state="to_do", date=local_now().date().isoformat()
+            )
+            answers = [_stored_answer(item) for item in known.answered_questions]
+            fields = {
                 field: document_id,
                 "source": known.source,
                 "eventName": known.event_name,
-                **_NOTHING_SENT,
                 "statusHistory": [_stored_step(first)],
                 "companyResearchSummary": known.company_research,
-                "answeredQuestions": [_stored_answer(item) for item in known.answered_questions],
-                "notes": "",
-                "createdAt": now,
-                "updatedAt": now,
+                "answeredQuestions": answers,
             }
-        ).inserted_id
-        return RecordedApplication(id=str(new_id), is_new=True)
+            created = self._create(position, new_posting, fields)
+        return RecordedApplication(id=str(created["_id"]), is_new=True)
 
-    def _can_join(self, application_id: str) -> bool:
-        """Whether this is an application of the person in which something can still happen."""
+    def _find_open(self, application_id: str) -> dict[str, Any] | None:
+        """This application, when it is the person's and something can still happen in it."""
         try:
-            return _is_open(self._find(application_id))
+            application = self._find(application_id)
         except ProfileItemNotFoundError:
-            return False
+            return None
+        return application if _is_open(application) else None
 
     def _join(
         self,
-        application_id: str,
+        current: Mapping[str, Any],
         document: str,
         document_id: ObjectId,
+        posting: PostingInput,
         details: ApplicationDetailsInput,
     ) -> RecordedApplication:
-        """Add a document to an application, which keeps the one that was sent."""
+        """
+        Add a document to an application, which keeps the one that was sent. A posting that was
+        followed without its text gets it first; notes about an event are not that text.
+        """
+        application_id = str(current["_id"])
+        if posting.description and posting.status != "none":
+            without_text = {"_id": current.get("jobPostingId"), "description": {"$in": ["", None]}}
+            self._db.jobPostings.update_one(
+                {**without_text, **self._owner}, {"$set": {"description": posting.description}}
+            )
 
         def change(application: dict[str, Any]) -> dict[str, Any]:
             if document in (application.get("sentDocuments") or []):

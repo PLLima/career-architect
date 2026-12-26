@@ -1,6 +1,6 @@
 """
-FastAPI endpoints of the Applications view. Applications are created by saving a document
-(`src/api/application_record.py`), so there is no endpoint that creates one.
+FastAPI endpoints of the Applications view. Saving a document creates its application
+(`src/api/application_record.py`); one is created here when a test or an interview comes first.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from src.api.application_schemas import (
     DeleteApplicationResponse,
     EnglishDraft,
     EnglishInput,
+    NewApplicationInput,
     PostingInput,
     StageOrderInput,
     StatusInput,
@@ -26,7 +27,7 @@ from src.api.http_errors import call_with_upstream_error_mapping
 from src.api.profile_routes import profile_mutation_errors
 from src.api.schemas import GeminiTierType, LLMProviderType
 from src.api.service import DocumentStudioService
-from src.db.applications import ApplicationRepository
+from src.db.applications import ApplicationRepository, OpenApplicationError
 
 
 class EnglishRequest(BaseModel):
@@ -38,10 +39,15 @@ class EnglishRequest(BaseModel):
 
 @contextmanager
 def _application_errors() -> Iterator[None]:
-    """Like the errors of the profile, and a change that does not fit is a 422."""
+    """
+    Like the errors of the profile. A change that does not fit is a 422, and a position that
+    is followed already a 409.
+    """
     with profile_mutation_errors():
         try:
             yield
+        except OpenApplicationError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -56,6 +62,14 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
     def list_applications(professional_id: str | None = None) -> ApplicationsResponse:
         with _application_errors():
             return ApplicationsResponse(applications=_repo(professional_id).list_applications())
+
+    @api.post("/api/applications", response_model=ApplicationSchema)
+    def track_application(
+        entered: NewApplicationInput, professional_id: str | None = None
+    ) -> ApplicationSchema:
+        """Follow a position before any document is written for it."""
+        with _application_errors():
+            return _repo(professional_id).track(entered)
 
     @api.put("/api/applications/{application_id}", response_model=ApplicationSchema)
     def update_application(

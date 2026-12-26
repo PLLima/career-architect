@@ -81,8 +81,8 @@ def check_day(raw: str, today: datetime.date | None = None) -> str:
 
 def check_order(steps: Iterable[tuple[str, str]]) -> None:
     """
-    From applying on, no step (its stage and day) is dated before an earlier one. The day of
-    the preparation is only when the app heard of the position, which can be later.
+    No step (its stage and day) is dated before an earlier one. The day of the preparation is
+    only when the app heard of the position, which can be before or after the steps around it.
     """
     latest = ""
     for stage, day in steps:

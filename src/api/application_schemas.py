@@ -189,6 +189,13 @@ class StatusInput(HistoryStep):
     sent_documents: list[SentDocument] | None = Field(default=None, max_length=2)
 
 
+class NewApplicationInput(FoundThrough):
+    """A position that is followed before a document is written for it, and what happened."""
+
+    posting: PostingInput
+    step: HistoryStep
+
+
 class StageOrderInput(BaseModel):
     """The order of the stages at one employer; empty for the usual one."""
 

@@ -26,14 +26,20 @@ from src.api.application_schemas import (
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.application_status import (
+    ALWAYS_HINT,
     DAY_HINT,
     FUTURE_HINT,
+    OFFER_HINT,
     OPEN_STATES,
+    PREPARATION_HINT,
+    STAGES_HINT,
     STATES,
+    TWICE_HINT,
     Stage,
     State,
     check_day,
     check_order,
+    check_stage_order,
 )
 from src.utils.english_texts import BRIEF_PARTS
 from tests.fake_mongo import FakeCollection, FakeDB
@@ -53,7 +59,8 @@ class StatusRulesTest(unittest.TestCase):
         known = {stage: list(states) for stage, states in STATES.items()}
         self.assertEqual(known, EXAMPLES["states"])
         self.assertEqual(sorted(OPEN_STATES), sorted(EXAMPLES["openStates"]))
-        self.assertEqual(set(get_args(Stage)), set(STATES))
+        self.assertEqual(list(get_args(Stage)), list(STATES))
+        self.assertEqual(list(STATES), list(EXAMPLES["states"]), "in the same order")
         self.assertEqual(set(get_args(State)), {s for states in STATES.values() for s in states})
 
     def test_both_sides_offer_the_same_choices(self) -> None:
@@ -77,6 +84,20 @@ class StatusRulesTest(unittest.TestCase):
                         check_order(example["steps"])
                 else:
                     check_order(example["steps"])
+
+    def test_orders_of_stages_are_checked_alike(self) -> None:
+        """Every order has the documents, prepared before they are sent, and ends in an offer."""
+        hints = {
+            "twice": TWICE_HINT, "missing": ALWAYS_HINT, "preparation": PREPARATION_HINT,
+            "offer": OFFER_HINT, "unknown": STAGES_HINT,
+        }  # fmt: skip
+        for example in EXAMPLES["stageOrders"]:
+            with self.subTest(example["stages"]):
+                if "error" in example:
+                    with self.assertRaisesRegex(ValueError, hints[example["error"]]):
+                        check_stage_order(example["stages"])
+                else:
+                    self.assertEqual(check_stage_order(example["stages"]), example["stages"])
 
     def test_days_are_checked_alike(self) -> None:
         """A day is one that exists and has come."""

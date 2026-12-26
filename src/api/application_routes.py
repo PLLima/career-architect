@@ -19,6 +19,7 @@ from src.api.application_schemas import (
     EnglishDraft,
     EnglishInput,
     PostingInput,
+    StageOrderInput,
     StatusInput,
 )
 from src.api.http_errors import call_with_upstream_error_mapping
@@ -87,6 +88,14 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
         """Take back the last step."""
         with _application_errors():
             return _repo(professional_id).undo_status(application_id)
+
+    @api.put("/api/applications/{application_id}/stages", response_model=ApplicationSchema)
+    def set_stage_order(
+        application_id: str, order: StageOrderInput, professional_id: str | None = None
+    ) -> ApplicationSchema:
+        """Say in which order the stages come at this employer."""
+        with _application_errors():
+            return _repo(professional_id).set_stage_order(application_id, order)
 
     @api.post("/api/applications/{application_id}/suggestions", response_model=EnglishDraft)
     def draft_english(

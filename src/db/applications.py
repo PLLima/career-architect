@@ -29,6 +29,7 @@ from src.api.application_schemas import (
     PostingInput,
     PostingSchema,
     RecordedApplication,
+    StageOrderInput,
     StatusInput,
     StatusStep,
     StoredAnswer,
@@ -41,6 +42,7 @@ from src.db.application_records import (
     read_applied_at,
     read_history,
     read_records,
+    read_stage_order,
     read_text,
     was_sent,
 )
@@ -248,6 +250,7 @@ class ApplicationRepository:
                 posting=_format_posting(postings.get(application.get("jobPostingId"), {})),
                 status=_step(next(reversed(application["statusHistory"]), {})),
                 history=[_step(step) for step in application["statusHistory"]],
+                stage_order=read_stage_order(application),
                 source=application["source"],
                 event_name=application["eventName"],
                 applied_at=read_applied_at(application["statusHistory"]),
@@ -405,6 +408,10 @@ class ApplicationRepository:
             return {"statusHistory": left, **(_NOTHING_SENT if takes_back else {})}
 
         return self._change(application_id, change)
+
+    def set_stage_order(self, application_id: str, order: StageOrderInput) -> ApplicationSchema:
+        """Store the order of the stages at this employer, whatever happened already."""
+        return self._change(application_id, lambda _: {"stageOrder": list(order.stages)})
 
     def draft_english(
         self,

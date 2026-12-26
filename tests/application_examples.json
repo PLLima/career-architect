@@ -1,9 +1,10 @@
 {
   "states": {
     "preparation": ["to_do", "withdrawn", "canceled"],
-    "documents": ["to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"],
-    "assessment": ["to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"],
-    "interview": ["to_do", "waiting", "rejected", "withdrawn", "canceled", "no_answer"],
+    "documents": ["to_do", "waiting", "waitlisted", "rejected", "withdrawn", "canceled", "no_answer"],
+    "assessment": ["to_do", "waiting", "waitlisted", "rejected", "withdrawn", "canceled", "no_answer"],
+    "interview": ["to_do", "waiting", "waitlisted", "rejected", "withdrawn", "canceled", "no_answer"],
+    "checks": ["to_do", "waiting", "waitlisted", "rejected", "withdrawn", "canceled", "no_answer"],
     "offer": ["to_do", "waiting", "accepted", "declined", "rejected"]
   },
   "choices": {
@@ -19,7 +20,20 @@
     "summary", "responsibilities", "requirements", "preferred", "tools", "conditions", "process",
     "team", "other"
   ],
-  "openStates": ["to_do", "waiting"],
+  "openStates": ["to_do", "waiting", "waitlisted"],
+  "stageOrders": [
+    { "stages": [] },
+    { "stages": ["preparation", "documents", "offer"] },
+    { "stages": ["preparation", "documents", "assessment", "interview", "checks", "offer"] },
+    { "stages": ["assessment", "preparation", "documents", "interview", "offer"] },
+    { "stages": ["interview", "assessment", "preparation", "checks", "documents", "offer"] },
+    { "stages": ["preparation", "documents", "interview", "interview", "offer"], "error": "twice" },
+    { "stages": ["interview", "offer"], "error": "missing" },
+    { "stages": ["preparation", "documents", "interview"], "error": "missing" },
+    { "stages": ["documents", "preparation", "offer"], "error": "preparation" },
+    { "stages": ["preparation", "documents", "offer", "checks"], "error": "offer" },
+    { "stages": ["preparation", "documents", "hired", "offer"], "error": "unknown" }
+  ],
   "orders": [
     { "steps": [["preparation", "2026-12-05"], ["documents", "2026-12-02"]] },
     { "steps": [["documents", "2026-12-02"], ["interview", "2026-12-02"], ["offer", ""]] },
@@ -32,6 +46,18 @@
       "steps": [["documents", "2026-12-02"], ["preparation", "2026-12-01"], ["documents", "2026-11-30"]],
       "wrong": 2,
       "after": "2026-12-02"
+    },
+    { "steps": [["assessment", "2026-12-02"], ["preparation", "2026-11-30"], ["documents", "2026-12-04"]] },
+    { "steps": [["interview", "2026-12-02"], ["preparation", "2026-12-09"], ["documents", "2026-12-04"]] },
+    {
+      "steps": [["assessment", "2026-12-02"], ["preparation", "2026-11-30"], ["documents", "2026-12-01"]],
+      "wrong": 2,
+      "after": "2026-12-02"
+    },
+    {
+      "steps": [["interview", "2026-12-02"], ["offer", "2026-12-08"], ["checks", "2026-12-07"]],
+      "wrong": 2,
+      "after": "2026-12-08"
     }
   ],
   "today": "2026-12-24",

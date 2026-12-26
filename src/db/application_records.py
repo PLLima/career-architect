@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from src.utils.application_status import check_stage_order
+
 # What only older records hold. What an older posting still says about how it was found is not
 # read any more once its application says it.
 NO_LONGER_STORED: Final = ("status", "appliedAt")
@@ -60,6 +62,14 @@ def in_current_form(
         "eventName": read_text(found, "eventName"),
         "statusHistory": read_history(application),
     }
+
+
+def read_stage_order(application: Mapping[str, Any]) -> list[str]:
+    """The order of its stages, or the usual one (empty) when there is none that can be."""
+    try:
+        return check_stage_order(application.get("stageOrder") or [])
+    except ValueError:
+        return []
 
 
 def read_applied_at(history: list[dict[str, Any]]) -> str:

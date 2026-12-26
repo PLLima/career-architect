@@ -17,6 +17,7 @@ from src.utils.application_status import (
     State,
     check_day,
     check_order,
+    check_stage_order,
     check_status,
 )
 from src.utils.countries import COUNTRY_HINT, country_name, find_country
@@ -70,6 +71,11 @@ def _lines(raw: object) -> list[str]:
         if len(lines) > MAX_BRIEF_LINES:
             raise ValueError(f"Use at most {MAX_BRIEF_LINES} lines.")
         return lines
+
+
+def _stage_order(raw: object) -> list[str]:
+    with entered_value():
+        return check_stage_order(raw)
 
 
 _LongText = Annotated[str, _text(check_text, 5_000)]
@@ -183,6 +189,12 @@ class StatusInput(HistoryStep):
     sent_documents: list[SentDocument] | None = Field(default=None, max_length=2)
 
 
+class StageOrderInput(BaseModel):
+    """The order of the stages at one employer; empty for the usual one."""
+
+    stages: Annotated[list[Stage], BeforeValidator(_stage_order)]
+
+
 class EnglishText(BaseModel):
     """One text of an application, as it was and in English."""
 
@@ -257,6 +269,8 @@ class ApplicationSchema(BaseModel):
     posting: PostingSchema
     status: StatusStep
     history: list[StatusStep]
+    # Empty: the usual order.
+    stage_order: list[str] = Field(default_factory=list)
     source: str | None = None
     event_name: str = ""
     applied_at: str = ""

@@ -60,6 +60,7 @@ SAVES = {
     ("PUT", "/api/applications/{application_id}/posting"),
     ("POST", "/api/applications/{application_id}/status"),
     ("DELETE", "/api/applications/{application_id}/status"),
+    ("PUT", "/api/applications/{application_id}/stages"),
     ("PUT", "/api/applications/{application_id}/english"),
     ("DELETE", "/api/applications/{application_id}"),
 }

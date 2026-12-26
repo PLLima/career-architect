@@ -339,7 +339,8 @@ const BRIEF = {
   process: ['Online form, then a technical interview'],
 };
 const application = (index) => {
-  const date = `2026-12-0${1 + (index % 4)}`;
+  // Not in step with the paths, so that a list of one kind has several days to filter by.
+  const date = `2026-12-0${1 + (index % 5)}`;
   const history = PATHS[index % PATHS.length].map(([stage, state]) =>
     stage === 'preparation'
       ? { stage, state, date: '2026-11-30', note: '' }

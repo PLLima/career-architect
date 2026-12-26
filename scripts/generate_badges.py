@@ -1,6 +1,8 @@
 """
 Generate Shields.io endpoint JSON badges (`tests.json` and `coverage.json`)
-combining Python, Frontend (Vitest + V8), and Rust (cargo test) CI results.
+combining the CI results of Python, Frontend (Vitest + V8), Rust (cargo test), and
+the two checks in a real browser: the manual tests a program does (`check:app`) and
+the views at every window size (`check:layout`).
 """
 
 from __future__ import annotations
@@ -21,6 +23,11 @@ class StackMetrics:
     total: int = 0
     covered_lines: int = 0
     total_lines: int = 0
+
+    @property
+    def is_missing(self) -> bool:
+        """No stack is without tests, so its report did not arrive or is empty."""
+        return self.total == 0
 
 
 def load_json_dict(path: Path | None) -> dict[str, Any] | None:
@@ -47,6 +54,8 @@ def add_report_path_arguments(parser: argparse.ArgumentParser) -> None:
         "--frontend-coverage", default="frontend/coverage/coverage-summary.json"
     )
     parser.add_argument("--rust-tests", default="test-results/rust-tests.json")
+    parser.add_argument("--app-tests", default="test-results/app-tests.json")
+    parser.add_argument("--layout-tests", default="test-results/layout-tests.json")
 
 
 def parse_python_metrics(
@@ -91,11 +100,11 @@ def parse_frontend_metrics(
     )
 
 
-def parse_rust_metrics(rust_data: dict[str, Any] | None) -> StackMetrics:
-    """Extract Rust `cargo test` counts from normalized JSON."""
-    passed = int((rust_data or {}).get("passed", 0))
-    failed = int((rust_data or {}).get("failed", 0))
-    total = int((rust_data or {}).get("total", passed + failed))
+def parse_counts(report: dict[str, Any] | None) -> StackMetrics:
+    """Extract the counts of tests without coverage: Rust, `check:app` or `check:layout`."""
+    passed = int((report or {}).get("passed", 0))
+    failed = int((report or {}).get("failed", 0))
+    total = int((report or {}).get("total", passed + failed))
     return StackMetrics(passed=passed, failed=failed, total=total)
 
 
@@ -125,6 +134,14 @@ def build_badge_payloads(
             "label": "tests",
             "message": f"{total_passed} passed, {total_failed} failed",
             "color": "red",
+        }
+    elif total_passed > 0 and any(item.is_missing for item in stacks):
+        # Fewer tests than there are must not look like all of them.
+        tests_badge = {
+            "schemaVersion": 1,
+            "label": "tests",
+            "message": f"{total_passed} passed, incomplete",
+            "color": "orange",
         }
     elif total_passed > 0:
         tests_badge = {
@@ -167,6 +184,8 @@ def generate_badges(
     frontend_tests: Path | None,
     frontend_coverage: Path | None,
     rust_tests: Path | None,
+    app_tests: Path | None,
+    layout_tests: Path | None,
     output_dir: Path,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Load available test/coverage JSON artifacts and write Shields.io badge files."""
@@ -177,7 +196,7 @@ def generate_badges(
         parse_frontend_metrics(
             load_json_dict(frontend_tests), load_json_dict(frontend_coverage)
         ),
-        parse_rust_metrics(load_json_dict(rust_tests)),
+        *(parse_counts(load_json_dict(path)) for path in (rust_tests, app_tests, layout_tests)),
     ]
     tests_badge, coverage_badge = build_badge_payloads(stacks)
 
@@ -212,6 +231,8 @@ def main() -> int:
         frontend_tests=Path(args.frontend_tests),
         frontend_coverage=Path(args.frontend_coverage),
         rust_tests=Path(args.rust_tests),
+        app_tests=Path(args.app_tests),
+        layout_tests=Path(args.layout_tests),
         output_dir=Path(args.output_dir),
     )
     print(f"tests.json -> {tests_badge['message']} ({tests_badge['color']})")

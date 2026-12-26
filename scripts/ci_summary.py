@@ -1,7 +1,7 @@
 """
 Format a multi-stack CI Quality & Test Report in GitHub-Flavored Markdown for
-`$GITHUB_STEP_SUMMARY`, combining Python, Frontend (Vitest + V8), and Rust
-test outcomes and collapsible per-file coverage tables.
+`$GITHUB_STEP_SUMMARY`, combining Python, Frontend (Vitest + V8), Rust, and
+real-browser test outcomes and collapsible per-file coverage tables.
 """
 
 from __future__ import annotations
@@ -11,19 +11,20 @@ from pathlib import Path
 from typing import Any
 
 from scripts.generate_badges import (
+    StackMetrics,
     add_report_path_arguments,
     build_badge_payloads,
     load_json_dict,
+    parse_counts,
     parse_frontend_metrics,
     parse_python_metrics,
-    parse_rust_metrics,
 )
 
 
-def _status_icon(failed: int, total: int) -> str:
-    if total == 0:
-        return "⚪ Skipped"
-    return "✅ Passed" if failed == 0 else "❌ Failed"
+def _status_icon(stack: StackMetrics) -> str:
+    if stack.is_missing:
+        return "⚠️ No results"
+    return "✅ Passed" if stack.failed == 0 else "❌ Failed"
 
 
 def _format_pct(covered: int, total: int) -> str:
@@ -69,6 +70,11 @@ def _build_frontend_file_rows(coverage_summary: dict[str, Any] | None) -> list[s
     return rows
 
 
+def _failed_names(report: dict[str, Any] | None) -> list[str]:
+    """The numbers of the manual tests, or the names of the views, that failed."""
+    return [f"`{test['name']}`" for test in (report or {}).get("tests", []) if test["problems"]]
+
+
 def build_markdown_summary(
     *,
     python_tests: dict[str, Any] | None,
@@ -76,16 +82,27 @@ def build_markdown_summary(
     frontend_tests: dict[str, Any] | None,
     frontend_coverage: dict[str, Any] | None,
     rust_tests: dict[str, Any] | None,
+    app_tests: dict[str, Any] | None,
+    layout_tests: dict[str, Any] | None,
 ) -> str:
     """Render the complete Markdown CI Quality & Test Report."""
-    py_metrics = parse_python_metrics(python_tests, python_coverage)
-    fe_metrics = parse_frontend_metrics(frontend_tests, frontend_coverage)
-    rs_metrics = parse_rust_metrics(rust_tests)
-    tests_badge, cov_badge = build_badge_payloads([py_metrics, fe_metrics, rs_metrics])
+    stacks = {
+        "Python (`src/` + FastAPI)": parse_python_metrics(python_tests, python_coverage),
+        "Frontend (React + Vitest)": parse_frontend_metrics(frontend_tests, frontend_coverage),
+        "Desktop Shell (Rust / Tauri 2)": parse_counts(rust_tests),
+        "Manual Tests by a Program (`check:app`)": parse_counts(app_tests),
+        "Views at Every Window Size (`check:layout`)": parse_counts(layout_tests),
+    }
+    tests_badge, cov_badge = build_badge_payloads(list(stacks.values()))
 
-    total_passed = py_metrics.passed + fe_metrics.passed + rs_metrics.passed
-    total_failed = py_metrics.failed + fe_metrics.failed + rs_metrics.failed
-    total_tests = py_metrics.total + fe_metrics.total + rs_metrics.total
+    total = StackMetrics(
+        passed=sum(stack.passed for stack in stacks.values()),
+        failed=sum(stack.failed for stack in stacks.values()),
+        total=sum(stack.total for stack in stacks.values()),
+    )
+    missing = [name for name, stack in stacks.items() if stack.is_missing]
+    is_incomplete = bool(missing) and total.total > 0 and total.failed == 0
+    failed_in_browser = _failed_names(app_tests) + _failed_names(layout_tests)
 
     lines: list[str] = [
         "# Career Architect — CI Quality & Test Report",
@@ -99,30 +116,31 @@ def build_markdown_summary(
         "",
         "| Stack | Status | Passed | Failed | Line Coverage |",
         "| :--- | :--- | :---: | :---: | :---: |",
-        (
-            f"| **Python (`src/` + FastAPI)** | "
-            f"{_status_icon(py_metrics.failed, py_metrics.total)} | "
-            f"{py_metrics.passed} | {py_metrics.failed} | "
-            f"{_format_pct(py_metrics.covered_lines, py_metrics.total_lines)} |"
+        *(
+            f"| **{name}** | {_status_icon(stack)} | "
+            f"{stack.passed} | {stack.failed} | "
+            f"{_format_pct(stack.covered_lines, stack.total_lines)} |"
+            for name, stack in stacks.items()
         ),
         (
-            f"| **Frontend (React + Vitest)** | "
-            f"{_status_icon(fe_metrics.failed, fe_metrics.total)} | "
-            f"{fe_metrics.passed} | {fe_metrics.failed} | "
-            f"{_format_pct(fe_metrics.covered_lines, fe_metrics.total_lines)} |"
-        ),
-        (
-            f"| **Desktop Shell (Rust / Tauri 2)** | "
-            f"{_status_icon(rs_metrics.failed, rs_metrics.total)} | "
-            f"{rs_metrics.passed} | {rs_metrics.failed} | — |"
-        ),
-        (
-            f"| **Total** | {_status_icon(total_failed, total_tests)} | "
-            f"**{total_passed}** | **{total_failed}** | "
+            f"| **Total** | {'⚠️ Incomplete' if is_incomplete else _status_icon(total)} | "
+            f"**{total.passed}** | **{total.failed}** | "
             f"**{cov_badge['message']}** |"
         ),
         "",
     ]
+    if missing:
+        lines.extend(
+            [
+                (
+                    f"⚠️ **The totals are incomplete.** No results arrived from: "
+                    f"{', '.join(missing)}. The step that writes them failed or did not run."
+                ),
+                "",
+            ]
+        )
+    if failed_in_browser:
+        lines.extend([f"❌ **Failed in the browser:** {', '.join(failed_in_browser)}.", ""])
 
     py_suites = (python_tests or {}).get("suites") or []
     if py_suites:
@@ -185,6 +203,8 @@ def main() -> int:
             frontend_tests=load_json_dict(Path(args.frontend_tests)),
             frontend_coverage=load_json_dict(Path(args.frontend_coverage)),
             rust_tests=load_json_dict(Path(args.rust_tests)),
+            app_tests=load_json_dict(Path(args.app_tests)),
+            layout_tests=load_json_dict(Path(args.layout_tests)),
         )
     )
     return 0

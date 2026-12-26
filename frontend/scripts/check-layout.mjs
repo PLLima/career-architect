@@ -4,9 +4,10 @@
  * cut off or outside the window, controls covering one another, and pages that
  * scroll sideways.
  *
- *   npm run check:layout                 every view, every size
- *   npm run check:layout -- result,repos only these views
- *   npm run check:layout -- all shots/   also saves a picture of each view and size
+ *   npm run check:layout                          every view, every size
+ *   npm run check:layout -- result,repos          only these views
+ *   npm run check:layout -- all shots/            also saves a picture of each view and size
+ *   npm run check:layout -- --output layout.json  also writes the results to a file, as CI does
  *
  * It needs Chrome, Chromium or Edge; LAYOUT_BROWSER points at one that is not
  * found by itself.
@@ -14,6 +15,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { countOf, findBrowser, inWindow, servePages } from './browser.mjs';
+import { readArguments, writeResults } from './check-results.mjs';
 import { answerRequest } from './layout/data.mjs';
 import { findLayoutProblems } from './layout/problems.mjs';
 import { makeScenes } from './layout/scenes.mjs';
@@ -33,34 +35,38 @@ const SIZES = [
 const PORT = 5198;
 const WORKERS = 4;
 
+/** Each view with what does not fit in it, at any size: a view is one test. */
 function checkScenes(executablePath, names, picturesDir) {
   return inWindow(executablePath, async (page, context) => {
-    const problems = [];
-    page.on('pageerror', (error) => problems.push(`${error}`));
+    const views = [];
+    page.on('pageerror', (error) => views.at(-1).problems.push(`${error}`));
     await context.route((url) => url.port !== String(PORT), answerRequest);
     const scenes = makeScenes(page, `http://127.0.0.1:${PORT}/`);
     for (const name of names) {
+      const problems = [];
+      views.push({ name, problems });
       try {
         await scenes.open(name);
       } catch (error) {
-        problems.push(`${name}: could not be opened (${String(error).split('\n')[0]})`);
+        problems.push(`could not be opened (${String(error).split('\n')[0]})`);
         continue;
       }
       for (const [width, height] of SIZES) {
         await scenes.resize(name, width, height);
         for (const problem of await page.evaluate(findLayoutProblems)) {
-          problems.push(`${name} at ${width} x ${height}: ${problem}`);
+          problems.push(`at ${width} x ${height}: ${problem}`);
         }
         if (picturesDir) {
           await page.screenshot({ path: join(picturesDir, `${name}-${width}.png`) });
         }
       }
     }
-    return problems;
+    return views;
   });
 }
 
-const [, , chosen = 'all', picturesDir] = process.argv;
+const { words, output } = readArguments();
+const [chosen = 'all', picturesDir] = words;
 const browser = findBrowser();
 if (picturesDir) {
   mkdirSync(picturesDir, { recursive: true });
@@ -74,13 +80,17 @@ try {
   const results = await Promise.all(
     shares.map((share) => checkScenes(browser, share, picturesDir)),
   );
-  const problems = results.flat();
+  const views = results.flat();
+  const problems = views.flatMap((view) => view.problems.map((problem) => `${view.name}: ${problem}`));
   problems.forEach((problem) => console.log(problem));
   console.log(
     problems.length === 0
       ? `Layout OK: ${countOf(names.length, 'view')} at ${SIZES.length} window sizes.`
       : `${countOf(problems.length, 'layout problem')} in ${countOf(names.length, 'view')}.`,
   );
+  if (output) {
+    writeResults(output, views);
+  }
   process.exitCode = problems.length === 0 ? 0 : 1;
 } finally {
   await server.close();

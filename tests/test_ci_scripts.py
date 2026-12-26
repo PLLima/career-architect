@@ -1,25 +1,30 @@
 """
 Unit tests for CI badge generation (`scripts/generate_badges.py`),
-Markdown Job Summary formatting (`scripts/ci_summary.py`), and the Vite
+Markdown Job Summary formatting (`scripts/ci_summary.py`), the Vite
 post-build circular chunk import guard (`frontend/scripts/verify-bundle.mjs`),
+the results of the checks in a real browser (`frontend/scripts/check-results.mjs`),
 and the package installer of the workflows (`.github/scripts/apt-install.sh`).
 """
 
+import argparse
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from scripts.ci_summary import build_markdown_summary
 from scripts.ci_summary import main as ci_summary_main
 from scripts.generate_badges import (
     StackMetrics,
+    add_report_path_arguments,
     build_badge_payloads,
     coverage_color,
     generate_badges,
@@ -106,6 +111,128 @@ class TestAptInstall(unittest.TestCase):
                 )
 
 
+# One skipped test on purpose: it is no reason to call the totals incomplete.
+_ALL_PASSED: dict[str, Any] = {
+    "python_tests": {"total": 11, "passed": 10, "failed": 0, "errors": 0, "skipped": 1},
+    "python_coverage": None,
+    "frontend_tests": {"numTotalTests": 5, "numPassedTests": 5, "numFailedTests": 0},
+    "frontend_coverage": None,
+    "rust_tests": {"total": 3, "passed": 3, "failed": 0},
+    "app_tests": {"total": 2, "passed": 2, "failed": 0, "tests": []},
+    "layout_tests": {"total": 1, "passed": 1, "failed": 0, "tests": []},
+}
+
+
+def _missing_reports(folder: Path) -> list[str]:
+    """Options that lead to no report at all, whatever an earlier check left in the project."""
+    names = ("python-tests", "python-coverage", "frontend-tests", "frontend-coverage",
+             "rust-tests", "app-tests", "layout-tests")
+    return [part for name in names for part in (f"--{name}", str(folder / "missing.json"))]
+
+
+class TestBrowserResults(unittest.TestCase):
+    """
+    The badge counted three stacks only: the 132 manual tests a program does and the check of
+    every window size never ran in CI, and a stack without a report was left out in silence.
+    """
+
+    def _badge(self, reports: dict[str, Any]) -> tuple[str, str]:
+        """The words and the color of the tests badge for these reports."""
+        with tempfile.TemporaryDirectory() as folder:
+            paths: dict[str, Any] = {}
+            for name, report in reports.items():
+                paths[name] = Path(folder) / f"{name}.json"
+                if report is not None:
+                    paths[name].write_text(json.dumps(report), encoding="utf-8")
+            badge, _ = generate_badges(**paths, output_dir=Path(folder) / "badges")
+        return badge["message"], badge["color"]
+
+    def _written_by_a_check(self, tests: list[dict[str, Any]]) -> dict[str, Any]:
+        """What `check:app` and `check:layout` write with `--output`."""
+        script = ROOT / "frontend" / "scripts" / "check-results.mjs"
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "new" / "results.json"
+            program = (
+                f"import {{ readArguments, writeResults }} from {json.dumps(script.as_uri())};"
+                "const { words, output } = readArguments();"
+                f"writeResults(output, {json.dumps(tests)});"
+                "console.log(JSON.stringify(words));"
+            )
+            done = subprocess.run(
+                [
+                    *("node", "--input-type=module", "-e", program, "--"),
+                    *("the check", "TRK-3,PUB", "--output", str(file)),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(json.loads(done.stdout), ["TRK-3,PUB"])
+            results = load_json_dict(file)
+        assert results is not None
+        return results
+
+    def test_a_failed_browser_test_turns_the_badge_red_and_is_named(self) -> None:
+        """From the file the check writes to the badge and the summary."""
+        report = self._written_by_a_check(
+            [
+                {"name": "TRK-3", "problems": ["The title: expected A, found B"]},
+                {"name": "PUB-1", "problems": []},
+                {"name": "PUB-5", "problems": []},
+            ]
+        )
+        self.assertEqual((report["total"], report["passed"], report["failed"]), (3, 2, 1))
+        for name in ("app_tests", "layout_tests"):
+            with self.subTest(report=name):
+                reports = {**_ALL_PASSED, name: report}
+                message, color = self._badge(reports)
+                self.assertRegex(message, r"^\d+ passed, 1 failed$")
+                self.assertEqual(color, "red")
+                summary = build_markdown_summary(**reports)
+                self.assertIn("❌ **Failed in the browser:** `TRK-3`.", summary)
+                self.assertRegex(summary, r"\*\*Total\*\* \| ❌ Failed")
+
+    def test_a_missing_report_is_never_left_out_in_silence(self) -> None:
+        """Fewer tests than there are do not look like all of them."""
+        self.assertEqual(self._badge(_ALL_PASSED), ("21 passed", "brightgreen"))
+        self.assertNotIn("incomplete", build_markdown_summary(**_ALL_PASSED))
+        for name, stack in {
+            "python_tests": "Python",
+            "frontend_tests": "Frontend",
+            "rust_tests": "Desktop Shell",
+            "app_tests": "Manual Tests by a Program",
+            "layout_tests": "Views at Every Window Size",
+        }.items():
+            for report in (None, {"total": 0, "passed": 0, "failed": 0}):
+                with self.subTest(missing=name, report=report):
+                    reports = {**_ALL_PASSED, name: report}
+                    message, color = self._badge(reports)
+                    self.assertRegex(message, r"^\d+ passed, incomplete$")
+                    self.assertEqual(color, "orange")
+                    summary = build_markdown_summary(**reports)
+                    self.assertRegex(summary, rf"No results arrived from: {stack} ")
+                    self.assertRegex(summary, rf"\| \*\*{stack} .*\| ⚠️ No results \| 0 \| 0 \|")
+                    self.assertRegex(summary, r"\*\*Total\*\* \| ⚠️ Incomplete")
+
+    def test_the_workflow_hands_over_every_report_that_is_counted(self) -> None:
+        """A renamed file or job would make the badge incomplete."""
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        parser = argparse.ArgumentParser()
+        add_report_path_arguments(parser)
+        for name, path in vars(parser.parse_args([])).items():
+            with self.subTest(report=name):
+                self.assertIn(path.removesuffix("coverage-summary.json"), workflow)
+        self.assertIn("needs: [quality, browser]", workflow)
+        self.assertIn("needs: report", workflow)
+        uploaded = set(re.findall(r"^          name: (\S+)$", workflow, re.MULTILINE))
+        self.assertLessEqual(
+            set(re.findall(r"^          pattern: (\S+)$", workflow, re.MULTILINE)), uploaded
+        )
+        checks = (ROOT / "frontend" / "scripts" / "check-app.mjs").read_text(encoding="utf-8")
+        self.assertIn("join(tmpdir(), 'career-architect-check')", checks)
+        self.assertIn("path: /tmp/career-architect-check/", workflow)
+
+
 class TestCiMonitoringScripts(unittest.TestCase):
     """Test cases for Shields.io badge payloads, Job Summary, and chunk cycle verifier."""
 
@@ -143,6 +270,8 @@ class TestCiMonitoringScripts(unittest.TestCase):
             fe_tests = root / "frontend-results.json"
             fe_cov = root / "coverage-summary.json"
             rs_tests = root / "rust-tests.json"
+            app_tests = root / "app-tests.json"
+            layout_tests = root / "layout-tests.json"
             out_dir = root / "badges"
 
             py_tests.write_text(
@@ -201,6 +330,18 @@ class TestCiMonitoringScripts(unittest.TestCase):
                 json.dumps({"total": 7, "passed": 7, "failed": 0}),
                 encoding="utf-8",
             )
+            for path, name in ((app_tests, "TRK-3"), (layout_tests, "result")):
+                path.write_text(
+                    json.dumps(
+                        {
+                            "total": 1,
+                            "passed": 1,
+                            "failed": 0,
+                            "tests": [{"name": name, "problems": []}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
 
             tests_badge, cov_badge = generate_badges(
                 python_tests=py_tests,
@@ -208,9 +349,11 @@ class TestCiMonitoringScripts(unittest.TestCase):
                 frontend_tests=fe_tests,
                 frontend_coverage=fe_cov,
                 rust_tests=rs_tests,
+                app_tests=app_tests,
+                layout_tests=layout_tests,
                 output_dir=out_dir,
             )
-            self.assertEqual(tests_badge["message"], "157 passed")
+            self.assertEqual(tests_badge["message"], "159 passed")
             self.assertEqual(cov_badge["message"], "85.0%")
             self.assertTrue((out_dir / "tests.json").exists())
             self.assertTrue((out_dir / "coverage.json").exists())
@@ -221,8 +364,15 @@ class TestCiMonitoringScripts(unittest.TestCase):
                 frontend_tests=json.loads(fe_tests.read_text(encoding="utf-8")),
                 frontend_coverage=json.loads(fe_cov.read_text(encoding="utf-8")),
                 rust_tests=json.loads(rs_tests.read_text(encoding="utf-8")),
+                app_tests=json.loads(app_tests.read_text(encoding="utf-8")),
+                layout_tests=json.loads(layout_tests.read_text(encoding="utf-8")),
             )
-            self.assertIn("157 passed", summary)
+            self.assertIn("159 passed", summary)
+            self.assertIn(
+                "| **Manual Tests by a Program (`check:app`)** | ✅ Passed | 1 | 0 | — |", summary
+            )
+            self.assertIn("| **Total** | ✅ Passed | **159** | **0** | **85.0%** |", summary)
+            self.assertNotIn("incomplete", summary)
             self.assertIn("85.0%", summary)
             self.assertIn("`src/config.py`", summary)
             self.assertIn("`frontend/src/App.tsx`", summary)
@@ -306,8 +456,10 @@ class TestCiMonitoringScripts(unittest.TestCase):
                 frontend_tests=None,
                 frontend_coverage={"total": {}, "bad_entry": "not-a-dict"},
                 rust_tests=None,
+                app_tests=None,
+                layout_tests=None,
             )
-            self.assertIn("⚪ Skipped", empty_summary)
+            self.assertIn("| **Total** | ⚠️ No results |", empty_summary)
             self.assertIn("—", empty_summary)
 
             # generate_badges CLI
@@ -317,16 +469,7 @@ class TestCiMonitoringScripts(unittest.TestCase):
                     "sys.argv",
                     [
                         "generate_badges.py",
-                        "--python-tests",
-                        str(root / "missing.json"),
-                        "--python-coverage",
-                        str(root / "missing.json"),
-                        "--frontend-tests",
-                        str(root / "missing.json"),
-                        "--frontend-coverage",
-                        str(root / "missing.json"),
-                        "--rust-tests",
-                        str(root / "missing.json"),
+                        *_missing_reports(root),
                         "--output-dir",
                         str(out_badges),
                     ],
@@ -343,16 +486,7 @@ class TestCiMonitoringScripts(unittest.TestCase):
                     "sys.argv",
                     [
                         "ci_summary.py",
-                        "--python-tests",
-                        str(root / "missing.json"),
-                        "--python-coverage",
-                        str(root / "missing.json"),
-                        "--frontend-tests",
-                        str(root / "missing.json"),
-                        "--frontend-coverage",
-                        str(root / "missing.json"),
-                        "--rust-tests",
-                        str(root / "missing.json"),
+                        *_missing_reports(root),
                     ],
                 ),
                 patch("sys.stdout", new=stdout_buf),
@@ -418,35 +552,25 @@ class TestCiMonitoringScripts(unittest.TestCase):
             out_dir = root / "badges"
             base_args = [
                 "generate_badges.py",
-                "--python-tests",
-                str(root / "missing.json"),
-                "--python-coverage",
-                str(py_cov),
-                "--frontend-tests",
-                str(root / "missing.json"),
-                "--frontend-coverage",
-                str(root / "missing.json"),
-                "--rust-tests",
-                str(root / "missing.json"),
+                *_missing_reports(root),
                 "--output-dir",
                 str(out_dir),
             ]
+            with_coverage = [*base_args, "--python-coverage", str(py_cov)]
             with (
-                patch("sys.argv", [*base_args, "--min-coverage", "95"]),
+                patch("sys.argv", [*with_coverage, "--min-coverage", "95"]),
                 patch("sys.stdout", new=io.StringIO()),
             ):
                 self.assertEqual(generate_badges_main(), 0)
 
             with (
-                patch("sys.argv", [*base_args, "--min-coverage", "97"]),
+                patch("sys.argv", [*with_coverage, "--min-coverage", "97"]),
                 patch("sys.stdout", new=io.StringIO()),
             ):
                 self.assertEqual(generate_badges_main(), 1)
 
-            na_args = [*base_args]
-            na_args[4] = str(root / "missing.json")
             with (
-                patch("sys.argv", [*na_args, "--min-coverage", "95"]),
+                patch("sys.argv", [*base_args, "--min-coverage", "95"]),
                 patch("sys.stdout", new=io.StringIO()),
             ):
                 self.assertEqual(generate_badges_main(), 1)

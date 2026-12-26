@@ -3,15 +3,16 @@
  * real browser, with the real service behind it, an invented profile in a database in
  * memory, and a model that answers from a script. Nothing real is read, changed or paid.
  *
- *   npm run check:app                  every test it knows
- *   npm run check:app -- TRK-3,PUB     only these tests and areas
+ *   npm run check:app                       every test it knows
+ *   npm run check:app -- TRK-3,PUB          only these tests and areas
+ *   npm run check:app -- --output app.json  also writes the results to a file, as CI does
  *
  * It needs Chrome, Chromium or Edge (LAYOUT_BROWSER points at one that is not found by
  * itself), the Python environment, pdflatex and Poppler. A picture of the window is kept
  * for every test that fails.
  */
 import { mkdirSync } from 'node:fs';
-import { cpus, tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applicationTests } from './app/applications.mjs';
 import { databaseTests } from './app/database.mjs';
@@ -25,6 +26,7 @@ import { startService } from './app/service.mjs';
 import { studioTests } from './app/studio.mjs';
 import { windowTests } from './app/window.mjs';
 import { countOf, findBrowser, inWindow, servePages } from './browser.mjs';
+import { readArguments, writeResults } from './check-results.mjs';
 
 const FIRST_PORT = 5210;
 /** Each side has a service, pages and a browser of its own, and does the next test in line. */
@@ -42,7 +44,8 @@ const TESTS = {
   ...applicationTests,
 };
 
-const chosen = (process.argv[2] ?? '').split(',').filter(Boolean);
+const { words, output } = readArguments();
+const chosen = (words[0] ?? '').split(',').filter(Boolean);
 const names = Object.keys(TESTS).filter(
   (name) => chosen.length === 0 || chosen.some((part) => name === part || name.startsWith(`${part}-`)),
 );
@@ -53,7 +56,8 @@ if (names.length === 0) {
 
 const browser = findBrowser();
 const waiting = [...names];
-const failed = new Set();
+/** What went wrong in each test that is done: nothing, when it passed. */
+const problems = new Map();
 
 /** What went wrong in one test, or nothing. */
 async function runTest(name, app, faults) {
@@ -117,9 +121,7 @@ async function startSide(number) {
         const problem = await runTest(name, app, faults);
         const seconds = ((Date.now() - started) / 1000).toFixed(1);
         console.log(problem ? `❌ ${name}: ${problem}` : `✅ ${name} (${seconds} s)`);
-        if (problem) {
-          failed.add(name);
-        }
+        problems.set(name, problem ? [problem] : []);
       }
     });
   const stop = async () => {
@@ -129,19 +131,23 @@ async function startSide(number) {
   return { work, stop };
 }
 
-const count = Math.min(names.length, MOST_SIDES, Math.max(1, Math.floor(cpus().length / 4)));
+const count = Math.min(names.length, MOST_SIDES, Math.max(1, Math.floor(availableParallelism() / 4)));
 const sides = [];
 try {
   for (let number = 0; number < count; number += 1) {
     sides.push(await startSide(number));
   }
   await Promise.all(sides.map((side) => side.work()));
+  const failed = names.filter((name) => problems.get(name).length > 0);
   console.log(
-    failed.size === 0
+    failed.length === 0
       ? `${countOf(names.length, 'manual test')} passed.`
-      : `${failed.size} of ${countOf(names.length, 'manual test')} failed: ${[...failed].join(', ')}.`,
+      : `${failed.length} of ${countOf(names.length, 'manual test')} failed: ${failed.join(', ')}.`,
   );
-  process.exitCode = failed.size === 0 ? 0 : 1;
+  if (output) {
+    writeResults(output, names.map((name) => ({ name, problems: problems.get(name) })));
+  }
+  process.exitCode = failed.length === 0 ? 0 : 1;
 } finally {
   await Promise.all(sides.map((side) => side.stop()));
 }

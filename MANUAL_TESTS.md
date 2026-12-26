@@ -47,6 +47,8 @@ It works on the source code with its development setup (see "Developer Verificat
 
 NAV-5 has a program of its own, `npm --prefix frontend run check:layout`, which measures every view at ten window sizes.
 
+GitHub also runs both programs after every change to the main branch, and the tests badge at the top of the README counts them.
+
 **Cost.** Known costs with `gemini-helium`: about €0.03 for a Career Intake request, €0.12 to €0.15 for a Generalist Online Resume in three languages, €0.26 to €0.29 for a targeted resume with its letter, and €0.05 for the LinkedIn headline and About. Added up, a full check should cost about €1 to €2; nobody has measured it as a whole. The Master CV costs nothing.
 
 ## Prepare

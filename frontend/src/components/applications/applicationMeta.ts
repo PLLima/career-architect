@@ -40,6 +40,8 @@ export const ORIGIN_LABELS: Record<AnswerOrigin, string> = {
   interview: 'In an interview or a call',
 };
 
+/** Most characters of the name of a company, a job or an event. */
+export const MAX_NAME_CHARS = 200;
 /** Most characters of a note, an answer or the research about a company. */
 export const MAX_TEXT_CHARS = 5_000;
 

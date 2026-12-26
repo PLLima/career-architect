@@ -57,6 +57,13 @@ describe('useKeptDraft', () => {
     expect(keptDraftOf(KEY)).toEqual({ kind: 'person', id: 'p-2' });
   });
 
+  it('leaves out a field the form no longer has, and brings the others back', () => {
+    kept({ kind: 'person', id: 'p-1', draft: { name: 'Ada L.', age: '36' } });
+    const { result } = open();
+    expect(result.current).toMatchObject({ draft: { ...SAVED, name: 'Ada L.' }, isRestored: true });
+    expect(loadStoredObject(KEY).draft).toEqual({ name: 'Ada L.' });
+  });
+
   it.each([
     ['another type', { name: 3 }],
     ['a list where a text was', { name: ['Ada'] }],
@@ -64,7 +71,7 @@ describe('useKeptDraft', () => {
     ['a text where a list was', { tags: 'math' }],
     ['a text where an object was', { links: 'x' }],
     ['an object where a number was', { pages: {} }],
-    ['a value the form does not have', { age: '36' }],
+    ['only a value the form does not have', { age: '36' }],
     ['no values at all', null],
   ])('ignores %s', (_what, draft) => {
     kept({ kind: 'person', id: 'p-1', draft });

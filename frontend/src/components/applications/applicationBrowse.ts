@@ -1,4 +1,4 @@
-import type { Application, Posting } from '../../api/applicationTypes';
+import type { Application } from '../../api/applicationTypes';
 import {
   SITUATION_LABELS,
   type Situation,
@@ -28,29 +28,26 @@ export const applicationText = ({ posting, notes, ...application }: Application)
     posting.title,
     posting.company,
     posting.country,
-    posting.event_name,
+    application.event_name,
     posting.external_id,
     ...posting.brief.tools,
     statusLabel(application.status),
     notes,
   ].join(' ');
 
-/** A filter by one of the names a posting has. */
+/** A filter by one of the names an application has. */
 const byName = (
-  key: 'company' | 'country' | 'event_name',
+  key: string,
   label: string,
   allLabel: string,
-): FilterDef<Application, null> => {
-  const read = ({ posting }: { posting: Posting }) => posting[key];
-  return {
-    key,
-    label,
-    allLabel,
-    options: (items) =>
-      distinctOptions(items, (item) => [{ value: read(item), label: read(item) }]),
-    matches: (item, value) => read(item) === value,
-  };
-};
+  read: (application: Application) => string,
+): FilterDef<Application, null> => ({
+  key,
+  label,
+  allLabel,
+  options: (items) => distinctOptions(items, (item) => [{ value: read(item), label: read(item) }]),
+  matches: (item, value) => read(item) === value,
+});
 
 export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
   filters: [
@@ -70,16 +67,16 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
         STATUS_KEYS.map((key) => ({ value: key, label: statusLabel(statusOf(key)) })),
       matches: ({ status }, value) => keyOf(status) === value,
     },
-    byName('company', 'Company', 'All companies'),
-    byName('country', 'Country', 'All countries'),
+    byName('company', 'Company', 'All companies', ({ posting }) => posting.company),
+    byName('country', 'Country', 'All countries', ({ posting }) => posting.country),
     {
       key: 'source',
       label: 'Found through',
       allLabel: 'All sources',
       options: () => optionsOf(SOURCE_LABELS),
-      matches: ({ posting }, value) => posting.source === value,
+      matches: ({ source }, value) => source === value,
     },
-    byName('event_name', 'Event', 'All events'),
+    byName('event', 'Event', 'All events', ({ event_name: event }) => event),
     {
       key: 'stage',
       label: 'Stage reached',
@@ -134,7 +131,7 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
     {
       key: 'added',
       label: 'Day added',
-      value: ({ posting }) => posting.fetched_at || null,
+      value: ({ created_at: created }) => created || null,
       defaultDir: 'desc',
     },
     {

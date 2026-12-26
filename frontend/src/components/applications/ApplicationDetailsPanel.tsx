@@ -136,11 +136,11 @@ export function ApplicationDetailsPanel({
   const facts = [
     ['Applied on', application.applied_at],
     ['How you applied', application.channel && CHANNEL_LABELS[application.channel]],
-    ['Found through', posting.source && SOURCE_LABELS[posting.source]],
-    ['Event', posting.event_name],
+    ['Found through', application.source && SOURCE_LABELS[application.source]],
+    ['Event', application.event_name],
     ["Employer's reference", posting.external_id],
     ['Job posting', posting.status !== 'unknown' && POSTING_STATUS_LABELS[posting.status]],
-    ['Added on', posting.fetched_at && localIsoDate(posting.fetched_at)],
+    ['Added on', application.created_at && localIsoDate(application.created_at)],
   ].filter((fact): fact is [string, string] => Boolean(fact[1]));
 
   return (

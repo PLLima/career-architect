@@ -88,11 +88,14 @@ export function useKeptDraft<T extends object>({
     if (stored.kind !== kind || stored.id !== id || !isRecord(stored.draft)) {
       return null;
     }
-    const { draft: kept } = stored;
-    const isUsable =
-      takesAnything ||
-      Object.entries(kept).every(([name, value]) => name in initial && fits(value, initial[name]));
-    return isUsable ? (withChanges(initial, kept) as T) : null;
+    if (takesAnything) {
+      return withChanges(initial, stored.draft) as T;
+    }
+    // An earlier version of the form can have had other fields: those are left out.
+    const kept = Object.entries(stored.draft).filter(([name]) => name in initial);
+    return kept.length > 0 && kept.every(([name, value]) => fits(value, initial[name]))
+      ? (withChanges(initial, Object.fromEntries(kept)) as T)
+      : null;
   });
   const [draft, setDraft] = useState<T>(start ?? restored ?? (initial as T));
   const changes = useMemo(() => changesOf(draft as Values, initial), [draft, initial]);

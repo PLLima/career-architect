@@ -28,6 +28,7 @@ import {
   documentsOf,
   optionsOf,
 } from './applicationMeta';
+import { FoundThroughFields } from './FoundThroughFields';
 import { HistoryFields } from './HistoryFields';
 import { ChannelField, SentDocumentsField } from './SentFields';
 
@@ -72,7 +73,7 @@ interface DetailsDialogProps {
   onClose: () => void;
 }
 
-/** Edits what was sent, what was asked and answered, and what to remember. */
+/** Edits how it was found, what was sent, what was asked and answered, and what to remember. */
 export function DetailsDialog({
   application,
   documents,
@@ -91,6 +92,8 @@ export function DetailsDialog({
       cover_letter_id: application.cover_letter_id,
       sent_documents: application.sent_documents,
       channel: application.channel,
+      source: application.source,
+      event_name: application.event_name,
       history: application.history,
       company_research: application.company_research,
       answered_questions: application.answered_questions,
@@ -201,6 +204,10 @@ export function DetailsDialog({
           </div>
         </>
       )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FoundThroughFields value={draft} onChange={edit} />
+      </div>
 
       <CheckedArea
         label="About the company (optional)"

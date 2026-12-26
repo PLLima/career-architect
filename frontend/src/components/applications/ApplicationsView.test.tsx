@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Application } from '../../api/applicationTypes';
-import { makeApplication, makeBrief, makeDocument } from '../../test/applications';
+import { makeApplication, makeBrief, makeDocument, makeStep } from '../../test/applications';
 import { accessibilityProblems } from '../../test/axe';
 import { createMockApi } from '../../test/mockStudioApi';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
@@ -26,21 +26,20 @@ const SECOND = makeApplication({
     title: 'Data Engineer',
     country: 'Brazil',
     description: '',
-    source: 'event',
-    event_name: 'Forum',
     external_id: '',
     status: 'unknown',
     brief: NO_BRIEF,
   },
-  status: { stage: 'preparation', state: 'to_do', date: '', note: '' },
-  history: [{ stage: 'preparation', state: 'to_do', date: '', note: '' }],
-  applied_at: '',
+  source: 'event',
+  event_name: 'Forum',
+  history: [makeStep('preparation/to_do')],
   channel: null,
   sent_documents: [],
   cover_letter_id: 'c-9',
   company_research: '',
   answered_questions: [],
   notes: '',
+  created_at: '2026-11-01T10:00:00+00:00',
   updated_at: '2026-11-01T10:00:00+00:00',
 });
 
@@ -181,6 +180,7 @@ describe('ApplicationsView', () => {
       'Stage reached',
       'Last change',
       'Day of the last step',
+      'Day added',
     ]) {
       chooseOption(screen.getByRole('combobox', { name: /^Sort/ }), sort);
       expect(titles()[0], sort).toBe(
@@ -212,7 +212,7 @@ describe('ApplicationsView', () => {
   it('takes the next step in the words of what happened', async () => {
     const { api, user } = await renderView();
     const invited = makeApplication({
-      status: { stage: 'interview', state: 'to_do', date: '2026-12-20', note: '' },
+      history: [...makeApplication().history, makeStep('interview/to_do', '2026-12-20')],
     });
     const add = vi.spyOn(api, 'addApplicationStatus').mockResolvedValue(invited);
     const button = card().getByRole('button', { name: 'Update Status' });
@@ -302,7 +302,7 @@ describe('ApplicationsView', () => {
 
   it('takes the last step back, and deletes only when it is confirmed', async () => {
     const { api, onCountChange } = await renderView(undefined, { initialId: 'a-1' });
-    const undone = makeApplication({ status: SECOND.status, history: SECOND.history });
+    const undone = makeApplication({ history: SECOND.history });
     const undo = vi.spyOn(api, 'undoApplicationStatus').mockResolvedValue(undone);
     const remove = vi
       .spyOn(api, 'deleteApplication')
@@ -330,12 +330,11 @@ describe('ApplicationsView', () => {
   });
 
   it('corrects the job posting, and says what is missing', async () => {
-    const { api, user } = await renderView(undefined, { initialId: 'a-1' });
+    const { api } = await renderView(undefined, { initialId: 'a-1' });
     const update = vi.spyOn(api, 'updateApplicationPosting').mockResolvedValue(makeApplication());
     press(card(), 'Edit Job Posting');
     const field = (name: string) => dialog().getByRole('textbox', { name });
     expect(await accessibilityProblems()).toEqual([]);
-    expect(dialog().queryByRole('textbox', { name: 'Event (optional)' })).toBeNull();
     fireEvent.change(field('Job title'), { target: { value: ' ' } });
     press(dialog(), 'Save Job Posting');
     expect(field('Job title')).toHaveAccessibleDescription('Enter the job title.');
@@ -346,9 +345,7 @@ describe('ApplicationsView', () => {
     fireEvent.change(field("Employer's reference (optional)"), { target: { value: '' } });
     fireEvent.change(field('Original text (optional)'), { target: { value: 'More.' } });
     chooseOption(dialog().getByRole('button', { name: 'Country: France' }), 'Germany');
-    chooseOption(dialog().getByRole('combobox', { name: 'Found through' }), 'An event');
     chooseOption(dialog().getByRole('combobox', { name: 'Job posting' }), /^Closed/);
-    await user.type(field('Event (optional)'), 'Forum');
     press(dialog(), 'Standard Form');
     expect(field('Tools and technologies')).toHaveValue('Python\nMATLAB');
     fireEvent.change(field('Nice to have'), { target: { value: `Rust\n${'x'.repeat(501)}` } });
@@ -366,8 +363,6 @@ describe('ApplicationsView', () => {
       title: 'Engineer',
       country: 'Germany',
       description: 'More.',
-      source: 'event',
-      event_name: 'Forum',
       external_id: '',
       status: 'closed',
       brief: makeBrief({ preferred: ['Rust', 'Go'] }),
@@ -390,6 +385,9 @@ describe('ApplicationsView', () => {
     fireEvent.change(dialog().getByRole('textbox', { name: 'Day you applied (optional)' }), {
       target: { value: '2026-12-02' },
     });
+    expect(dialog().queryByRole('textbox', { name: 'Event (optional)' })).toBeNull();
+    chooseOption(dialog().getByRole('combobox', { name: 'Found through' }), 'An event');
+    await user.type(dialog().getByRole('textbox', { name: 'Event (optional)' }), 'Forum');
     press(dialog(), 'Add Question');
     press(dialog(), 'Save Application');
     expect(group('Question 2').getByRole('textbox', { name: 'Question' })).toHaveFocus();
@@ -417,6 +415,8 @@ describe('ApplicationsView', () => {
       cover_letter_id: 'c-1',
       sent_documents: ['resume', 'cover_letter'],
       channel: 'in_person',
+      source: 'event',
+      event_name: 'Forum',
       history: [
         { stage: 'preparation', state: 'to_do', date: '2026-11-30', note: '' },
         { stage: 'documents', state: 'waiting', date: '2026-12-02', note: '' },
@@ -672,6 +672,21 @@ describe('ApplicationsView', () => {
     expect(loadStoredObject(APPLICATION_DRAFT_KEY)).toEqual({});
   });
 
+  it('brings back a form of an earlier version without the fields it no longer has', async () => {
+    window.localStorage.setItem(
+      APPLICATION_DRAFT_KEY,
+      JSON.stringify({
+        kind: 'posting',
+        id: 'a-1',
+        draft: { company: 'Acme SA', source: 'event', event_name: 'Forum' },
+      }),
+    );
+    await renderView();
+    expect(dialog().getByRole('textbox', { name: 'Company' })).toHaveValue('Acme SA');
+    expect(dialog().getByRole('status')).toHaveTextContent('Your changes from last time are back.');
+    expect(loadStoredObject(APPLICATION_DRAFT_KEY).draft).toEqual({ company: 'Acme SA' });
+  });
+
   it('says so when the application of a kept form is gone', async () => {
     window.localStorage.setItem(
       APPLICATION_DRAFT_KEY,
@@ -687,6 +702,7 @@ describe('ApplicationsView', () => {
   it.each([
     { kind: 'details', id: 'a-1', draft: { notes: 3 } },
     { kind: 'details', id: 'a-1', draft: 'x' },
+    { kind: 'posting', id: 'a-1', draft: { source: 'event' } },
     { kind: 'unknown', id: 'a-1', draft: {} },
     { kind: 'details', id: 'gone', draft: {} },
   ])('ignores a kept form that cannot be read: %j', async (kept) => {
@@ -713,7 +729,7 @@ describe('ApplicationsView', () => {
     const closed = makeApplication({
       id: 'a-3',
       posting: { ...makeApplication().posting, title: 'Analyst' },
-      status: { stage: 'documents', state: 'rejected', date: '', note: '' },
+      history: [makeStep('documents/rejected')],
     });
     const { onWriteDocument, unmount } = await renderView([makeApplication(), closed], {
       initialId: 'a-1',

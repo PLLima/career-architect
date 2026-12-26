@@ -37,6 +37,21 @@ const historyOf = (app) =>
     .getByRole('listitem')
     .evaluateAll((steps) => steps.map((step) => step.innerText.split('\n').filter(Boolean)));
 
+/** The job titles of the list, from the first one to the last. */
+const titlesOf = (app) =>
+  app.page.getByRole('article').getByRole('heading', { level: 3 }).allInnerTexts();
+
+/** Says what happened to one of several applications, on a day. */
+async function takeStep(app, title, what, { day } = {}) {
+  await app.button('Update Status', true, app.application(title)).click();
+  const dialog = app.page.getByRole('dialog', { name: 'Update Status' });
+  await app.tick(what, dialog);
+  if (day) {
+    await app.field('Day (optional)', dialog).fill(day);
+  }
+  await save(app, dialog, 'Save Status');
+}
+
 export const applicationTests = {
   'TRK-1': async (app) => {
     await publishResume(app);
@@ -189,14 +204,16 @@ export const applicationTests = {
     await app.addApplication({ role: 'Test Engineer', company: 'TEST Other' });
     await app.openApplications();
     await app.openDetails();
-    const dialog = await openDialog(app, 'Edit Job Posting');
-    await dialog.getByRole('textbox', { name: 'Job title' }).fill('');
+    const posting = await openDialog(app, 'Edit Job Posting');
+    await posting.getByRole('textbox', { name: 'Job title' }).fill('');
     await app.button('Save Job Posting').click();
-    await app.sees(dialog.getByRole('alert'));
-    await dialog.getByRole('textbox', { name: 'Job title' }).fill('Robot Engineer');
+    await app.sees(posting.getByRole('alert'));
+    await posting.getByRole('textbox', { name: 'Job title' }).fill('Robot Engineer');
+    await save(app, posting, 'Save Job Posting');
+    const dialog = await openDialog(app, 'Edit Application');
     await app.choose('Found through', 'An event', dialog);
     await app.field('Event (optional)', dialog).fill('Forum TEST 2026');
-    await save(app, dialog, 'Save Job Posting');
+    await save(app, dialog, 'Save Application');
     await app.sees('Forum TEST 2026', app.application('Robot Engineer'));
     await app.field('Search').fill('forum test');
     await app.sees('Showing 1 of 2 applications');
@@ -284,16 +301,9 @@ export const applicationTests = {
     await app.addApplication({ role: 'Open One', company: 'TEST Alpha' });
     await app.addApplication({ role: 'Old One', company: 'TEST Gamma' });
     await app.openApplications();
-    const titles = () => app.page.getByRole('article').getByRole('heading', { level: 3 }).allInnerTexts();
-    const applied = async (title, day) => {
-      await app.button('Update Status', true, app.application(title)).click();
-      const dialog = app.page.getByRole('dialog', { name: 'Update Status' });
-      await app.tick('I applied', dialog);
-      await app.field('Day (optional)', dialog).fill(day);
-      await save(app, dialog, 'Save Status');
-    };
-    await applied('Old One', dayFromToday(-20));
-    await applied('Sent One', dayFromToday(-2));
+    const titles = () => titlesOf(app);
+    await takeStep(app, 'Old One', 'I applied', { day: dayFromToday(-20) });
+    await takeStep(app, 'Sent One', 'I applied', { day: dayFromToday(-2) });
     // What waits for the person comes first.
     await app.expect('The first one', async () => (await titles())[0], 'Open One');
     const everything = await titles();
@@ -429,5 +439,18 @@ export const applicationTests = {
     await app.sees(app.page.getByRole('heading', { name: 'Context' }));
     await app.sees('Stage de 6 mois chez Example Robotics');
     await app.seesNo(app.button('Put in English with AI'));
+  },
+  'TRK-19': async (app) => {
+    await app.addApplication({ role: 'Early One', company: 'TEST Alpha' });
+    await app.addApplication({ role: 'Late One', company: 'TEST Beta' });
+    await app.openApplications();
+    await takeStep(app, 'Early One', 'I applied', { day: dayFromToday(-9) });
+    await takeStep(app, 'Late One', 'I applied', { day: dayFromToday(-4) });
+    await app.choose('Sort by', 'Day of the last step');
+    await app.expect('The newest step first', () => titlesOf(app), ['Late One', 'Early One']);
+    await takeStep(app, 'Early One', 'I was invited to an interview', { day: dayFromToday(-1) });
+    await app.expect('After another step', () => titlesOf(app), ['Early One', 'Late One']);
+    await app.button('Sort descending').click();
+    await app.expect('The oldest step first', () => titlesOf(app), ['Late One', 'Early One']);
   },
 };

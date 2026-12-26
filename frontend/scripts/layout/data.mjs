@@ -331,6 +331,10 @@ const application = (index) => {
   const [stage, state] = STATUSES[index % STATUSES.length];
   const hasApplied = stage !== 'preparation';
   const date = `2026-12-0${1 + (index % 4)}`;
+  const history = [
+    { stage: 'preparation', state: 'to_do', date: '2026-11-30', note: '' },
+    { stage, state, date, note: 'The first round is by phone, with two people of the team.' },
+  ];
   return {
     id: `application-${index}`,
     posting: {
@@ -341,18 +345,16 @@ const application = (index) => {
       ][index % 2],
       country: 'France',
       description: 'Rust and C++ simulation for embedded systems, with formal methods.\n'.repeat(30),
-      source: index % 2 ? 'company_site' : 'event',
-      event_name: index % 2 ? '' : 'Forum CentraleSupélec 2026',
       external_id: '!X_TEST_AB_EXAMPLE27-WITH-A-VERY-LONG-REFERENCE-WITHOUT-A-BREAK',
       status: ['open', 'closed', 'none'][index % 3],
       brief: index % 4 === 3 ? NO_BRIEF : BRIEF,
       fetched_at: '2026-11-30T09:00:00+00:00',
     },
-    status: { stage, state, date, note: '' },
-    history: [
-      { stage: 'preparation', state: 'to_do', date: '2026-11-30', note: '' },
-      { stage, state, date, note: 'The first round is by phone, with two people of the team.' },
-    ],
+    source: index % 2 ? 'company_site' : 'event',
+    event_name: index % 2 ? '' : 'Forum CentraleSupélec 2026',
+    history,
+    status: history.at(-1),
+    stage_order: [],
     applied_at: hasApplied ? date : '',
     channel: hasApplied ? 'online_form' : null,
     sent_documents: hasApplied ? ['resume'] : [],
@@ -374,6 +376,7 @@ const application = (index) => {
     notes_original: '',
     needs_english: index % 4 === 3,
     notes: 'Met at the forum: https://example.com/a-long-link/that-has-no/place-to-break-anywhere-at-all',
+    created_at: '2026-11-30T09:00:00+00:00',
     updated_at: '2026-12-01T10:00:00+00:00',
   };
 };

@@ -345,7 +345,7 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-5 🤖 | Select **Undo Last Step** and confirm. Then select **Update Status**, **Something else**, and choose any status. | The offer waits for you again. Every status can be chosen, also one that seldom follows. |
 | ☐ | TRK-6 🤖 💻 | In **Update Status**, select **Save Status** without a choice. Then type `08/09/2026` as the day, then tomorrow's date, and then choose a day in the calendar with the arrow keys and `Enter`. | It asks what happened. The first two days are refused with one sentence, and nothing is saved until the day is right. The calendar offers no day after today. |
 | ☐ | TRK-7 🤖 | Select **Edit Application**. Open the list of resumes. Add a question and its answer, a note, and what you know about the company. Remove a question, and save. | Each resume in the list says its language, company and day, and until all are there, the list says that it is loading them. Everything you saved is under **Details**. An empty question or answer is refused, and the first wrong field gets the keyboard. |
-| ☐ | TRK-8 🤖 | Select **Edit Job Posting**. Empty the title and save, then correct it, choose **An event** under **Found through**, and name the event. | The empty title is refused. After saving, the event is in the details, and a search for its name finds the application. |
+| ☐ | TRK-8 🤖 | Select **Edit Job Posting**. Empty the title and save, then correct it and save. Then select **Edit Application**, choose **An event** under **Found through**, name the event, and save. | The empty title is refused. After saving, the event is in the details, and a search for its name finds the application. |
 | ☐ | TRK-9 🤖 💻 | Open **Edit Application**, type a note, wait two seconds, and kill the app. Open it again, and select **Open Applications** in the notice on the Main Menu. | The notice says that your changes to an application are kept, but not saved yet. The form opens again with your note. **Cancel** drops it, and neither the form nor the notice comes back. |
 | ☐ | TRK-10 🤖 | In an open application without a letter, select **Write a Cover Letter**. Do it again after typing another job title in the Document Studio. | The Studio opens with the position, the posting and your earlier answers, ready to write a letter. The second time, it asks before it replaces what you typed. |
 | ☐ | TRK-11 🤖 🌐 | Publish another resume for the same company, title and country: once while the application is open and its resume was sent, and once after the status says **Rejected after document review**. | The first time, the notice says that the application keeps the resume you sent. The second time, a new application is created. |
@@ -356,6 +356,7 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-16 🤖 € | Add a note in French to an application, save, and select **Put in English with AI**. Close the app while it works, open it again, and select it again. | Closing asks first. Nothing is lost, and the second time the note is in English, with the original below it. |
 | ☐ | TRK-17 🤖 | In **Edit Application**, open **Status History**. Add a step, save without a status, then choose one, give it a day before the step before it, and correct that. Move it up, remove another step, and save. | The missing status and the wrong day are refused with one sentence each. **History** shows the corrected steps, and the last one is where the application stands. |
 | ☐ | TRK-18 🤖 | In **Edit Job Posting**, open **Standard Form** and change a line. Then change **Job posting** to **There was no posting**. | The line is changed under **Details**. Without a posting, its text is shown as context, and nothing asks to put it in its standard form. |
+| ☐ | TRK-19 🤖 | Sort by **Day of the last step**. Then update the status of the application that comes last, and give the step a later day than all others have. | The application with the newest step comes first, and the updated one moves there. The button next to the list of orders turns them around. |
 
 ---
 
@@ -395,7 +396,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | What is kept or cleared | CLR, SAF, TRK-9 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8 and TRK-17 |
-| What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5 and TRK-12 |
+| What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12 and TRK-19 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11 and TRK-13 |

@@ -4,7 +4,6 @@ import type {
   BriefPart,
   PostingBrief,
   PostingInput,
-  PostingSource,
   PostingStatus,
 } from '../../api/applicationTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
@@ -21,13 +20,12 @@ import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import {
   BRIEF_LABELS,
   BRIEF_PARTS,
+  MAX_NAME_CHARS,
   POSTING_STATUS_LABELS,
-  SOURCE_LABELS,
   hasBrief,
   optionsOf,
 } from './applicationMeta';
 
-const MAX_NAME_CHARS = 200;
 const MAX_REFERENCE_CHARS = 100;
 const MAX_DESCRIPTION_CHARS = 200_000;
 const MAX_BRIEF_LINES = 40;
@@ -56,7 +54,6 @@ function findLineError(text: string): string | undefined {
 
 const checkCompany = checkRequired('the company', MAX_NAME_CHARS);
 const checkTitle = checkRequired('the job title', MAX_NAME_CHARS);
-const checkEvent = checkOptional(MAX_NAME_CHARS);
 const checkReference = checkOptional(MAX_REFERENCE_CHARS);
 
 interface PostingDialogProps {
@@ -75,7 +72,7 @@ export function PostingDialog({
   onSave,
   onClose,
 }: PostingDialogProps) {
-  const { company, title, description, source, status } = application.posting;
+  const { company, title, description, status } = application.posting;
   const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<PostingDraft>({
     key: APPLICATION_DRAFT_KEY,
     kind: 'posting',
@@ -85,8 +82,6 @@ export function PostingDialog({
       title,
       country: application.posting.country,
       description,
-      source,
-      event_name: application.posting.event_name,
       external_id: application.posting.external_id,
       status,
       brief: eachPart((part) => application.posting.brief[part].join('\n')),
@@ -148,26 +143,12 @@ export function PostingDialog({
           placeholder="REQ-1234"
           onChange={(reference) => edit({ external_id: reference })}
         />
-        <ListField<PostingSource | ''>
-          label="Found through"
-          value={draft.source ?? ''}
-          onChange={(source) => edit({ source: source || null })}
-          options={[{ value: '', label: 'Not specified' }, ...optionsOf(SOURCE_LABELS)]}
-        />
         <ListField<PostingStatus>
           label="Job posting"
           value={draft.status}
           onChange={(status) => edit({ status })}
           options={optionsOf(POSTING_STATUS_LABELS)}
         />
-        {draft.source === 'event' && (
-          <CheckedField
-            label="Event (optional)"
-            value={draft.event_name}
-            check={checkEvent}
-            onChange={(name) => edit({ event_name: name })}
-          />
-        )}
       </div>
       <CheckedArea
         label="Original text (optional)"

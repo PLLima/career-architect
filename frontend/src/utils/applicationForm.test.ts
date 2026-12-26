@@ -26,9 +26,9 @@ describe('another document for an application', () => {
   });
 
   it('is a handout for an event only when it is a resume', () => {
-    const { posting } = makeApplication();
     const event = makeApplication({
-      posting: { ...posting, source: 'event', event_name: 'Forum' },
+      source: 'event',
+      event_name: 'Forum',
       answered_questions: [],
     });
     expect(formForApplication(event, 'resume')).toMatchObject({

@@ -1,5 +1,6 @@
-import type { Application, PostingBrief } from '../api/applicationTypes';
+import type { Application, PostingBrief, StatusStep } from '../api/applicationTypes';
 import type { ArchivedDocument } from '../api/profileTypes';
+import { type StatusKey, statusOf } from '../utils/applicationStatus';
 
 export const makeDocument = (patch: Partial<ArchivedDocument> = {}): ArchivedDocument => ({
   id: 'r-1',
@@ -30,9 +31,24 @@ export const makeBrief = (patch: Partial<PostingBrief> = {}): PostingBrief => ({
   ...patch,
 });
 
-/** An application whose resume was sent on December 1. */
-export function makeApplication(patch: Partial<Application> = {}): Application {
-  const step = { stage: 'documents', state: 'waiting', date: '2026-12-01', note: '' } as const;
+/** One step of a history. */
+export const makeStep = (key: StatusKey, date = '', note = ''): StatusStep => ({
+  ...statusOf(key),
+  date,
+  note,
+});
+
+/**
+ * An application whose resume was sent on December 1. Where it stands and when it was sent
+ * follow from its history, as in the service.
+ */
+export function makeApplication({
+  history = [
+    makeStep('preparation/to_do', '2026-11-30'),
+    makeStep('documents/waiting', '2026-12-01'),
+  ],
+  ...patch
+}: Partial<Omit<Application, 'status' | 'applied_at'>> = {}): Application {
   return {
     id: 'a-1',
     posting: {
@@ -40,16 +56,17 @@ export function makeApplication(patch: Partial<Application> = {}): Application {
       title: 'Simulation Engineer',
       country: 'France',
       description: 'Build engines.',
-      source: 'company_site',
-      event_name: '',
       external_id: 'REQ-1234',
       status: 'open',
       brief: makeBrief(),
       fetched_at: '2026-11-30T09:00:00+00:00',
     },
-    status: step,
-    history: [{ stage: 'preparation', state: 'to_do', date: '2026-11-30', note: '' }, step],
-    applied_at: '2026-12-01',
+    source: 'company_site',
+    event_name: '',
+    history,
+    status: history[history.length - 1],
+    stage_order: [],
+    applied_at: history.find(({ stage }) => stage === 'documents')?.date ?? '',
     channel: 'online_form',
     sent_documents: ['resume'],
     resume_id: 'r-1',
@@ -70,6 +87,7 @@ export function makeApplication(patch: Partial<Application> = {}): Application {
     company_research_original: '',
     notes_original: '',
     needs_english: false,
+    created_at: '2026-11-30T09:00:00+00:00',
     updated_at: '2026-12-01T10:00:00+00:00',
     ...patch,
   };

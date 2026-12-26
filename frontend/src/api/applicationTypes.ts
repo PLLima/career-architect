@@ -49,13 +49,12 @@ export type BriefPart =
   | 'other';
 export type PostingBrief = Record<BriefPart, string[]>;
 
+/** What is true of a position for everybody. */
 export interface PostingInput {
   company: string;
   title: string;
   country: string;
   description: string;
-  source: PostingSource | null;
-  event_name: string;
   external_id: string;
   status: PostingStatus;
   /** What the posting says, in English and always in the same parts. */
@@ -88,8 +87,15 @@ export interface AnsweredQuestion {
   original_answer: string;
 }
 
+/** How somebody heard of a position. */
+export interface FoundThrough {
+  source: PostingSource | null;
+  /** Only when the source is an event. */
+  event_name: string;
+}
+
 /** What can be edited in an application, besides its posting. */
-export interface ApplicationDetails {
+export interface ApplicationDetails extends FoundThrough {
   resume_id: string | null;
   cover_letter_id: string | null;
   sent_documents: SentDocument[];
@@ -104,7 +110,10 @@ export interface ApplicationDetails {
 export interface Application extends ApplicationDetails {
   id: string;
   posting: Posting;
+  /** The last step of the history. */
   status: StatusStep;
+  /** The order of the stages that somebody expects, or none for the usual one. */
+  stage_order: Stage[];
   /** The day the documents were sent, or "". */
   applied_at: string;
   /** `null` with an ID: the document was deleted since. */
@@ -115,6 +124,7 @@ export interface Application extends ApplicationDetails {
   notes_original: string;
   /** Whether something is not in English yet, or the posting not in its standard form. */
   needs_english: boolean;
+  created_at: string;
   updated_at: string;
 }
 

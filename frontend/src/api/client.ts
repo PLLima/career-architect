@@ -407,6 +407,11 @@ export class StudioApiClient {
     return parseJsonResponse<StrategyResolution>(response);
   }
 
+  /** Has the next document about a company look it up again, instead of using what is kept. */
+  public async lookUpCompanyAgain(company: string): Promise<void> {
+    await this.postJson('/api/companies/look-up-again', { company });
+  }
+
   public async checkClarifications(
     payload: ClarificationCheckRequest,
     signal?: AbortSignal,

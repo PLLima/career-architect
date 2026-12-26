@@ -1,16 +1,19 @@
 import { Compass, Cpu, Database, ExternalLink } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type {
   CompanyType,
   DocumentType,
   StrategyResolution,
   StrategyType,
 } from '../api/types';
+import { errorMessage } from '../utils/errorMessage';
 import { languageName } from '../utils/languageNames';
 
 interface StrategyBannerProps {
   resolution: StrategyResolution;
   documentType?: DocumentType;
+  /** Has the company looked up again for the next document. */
+  onLookUpAgain?: () => Promise<void>;
 }
 
 const STRATEGY_LABELS: Record<StrategyType, string> = {
@@ -50,11 +53,68 @@ function formatOf(resolution: StrategyResolution, isCoverLetter: boolean): strin
   return anglo ? 'Anglo-Saxon format (no photo)' : 'Continental format (photo and interests)';
 }
 
+const DAY = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+
+/** "December 1, 2026" for "2026-12-01"; nothing for anything else, since it can be a stored value. */
+function dayOf(value: unknown): string {
+  const time = typeof value === 'string' ? Date.parse(`${value}T00:00:00Z`) : Number.NaN;
+  return Number.isNaN(time) ? '' : DAY.format(time);
+}
+
+interface ResearchDayProps {
+  resolution: StrategyResolution;
+  onLookUpAgain: () => Promise<void>;
+}
+
+/** When the company was looked up, and the way to have that done again. */
+function ResearchDay({ resolution, onLookUpAgain }: ResearchDayProps) {
+  const [request, setRequest] = useState({ about: resolution, isAsked: false, outcome: '' });
+  // It belongs to this answer only: the next one can come on the same day.
+  const { isAsked, outcome } =
+    request.about === resolution ? request : { isAsked: false, outcome: '' };
+  const ask = async () => {
+    if (isAsked) {
+      return;
+    }
+    const about = resolution;
+    setRequest({ about, isAsked: true, outcome: '' });
+    try {
+      await onLookUpAgain();
+      const done = 'The next document will look this company up again.';
+      setRequest({ about, isAsked: true, outcome: done });
+    } catch (err) {
+      const problem = errorMessage(err, 'The company cannot be looked up again.');
+      setRequest({ about, isAsked: false, outcome: problem });
+    }
+  };
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+      <span className="cursor-text select-text">Found on {dayOf(resolution.researched_on)}.</span>
+      <button
+        type="button"
+        aria-disabled={isAsked || undefined}
+        onClick={() => void ask()}
+        className="cursor-pointer font-medium text-accent hover:underline aria-disabled:cursor-default aria-disabled:text-text-muted aria-disabled:no-underline"
+      >
+        Look Up Again
+      </button>
+      <span role="status" className="cursor-text select-text">
+        {outcome}
+      </span>
+    </span>
+  );
+}
+
 /**
  * How the open document was planned: its kind, language, format and the
- * employer it targets, then why. Plain text, since none of it is a control.
+ * employer it targets, then why. Plain text, except for the pages about the
+ * employer and the way to look it up again.
  */
-export function StrategyBanner({ resolution, documentType = 'resume' }: StrategyBannerProps) {
+export function StrategyBanner({
+  resolution,
+  documentType = 'resume',
+  onLookUpAgain,
+}: StrategyBannerProps) {
   const isCoverLetter = documentType === 'cover_letter';
   const employer = [COMPANY_TYPE_LABELS[resolution.company_type], resolution.origin_country]
     .filter(Boolean)
@@ -109,6 +169,9 @@ export function StrategyBanner({ resolution, documentType = 'resume' }: Strategy
               <ExternalLink aria-hidden="true" className="h-2.5 w-2.5" />
             </a>
           ))}
+          {onLookUpAgain && dayOf(resolution.researched_on) && (
+            <ResearchDay resolution={resolution} onLookUpAgain={onLookUpAgain} />
+          )}
         </div>
       )}
 

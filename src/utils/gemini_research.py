@@ -15,6 +15,7 @@ from src.agents.base import GeminiAgent
 from src.config import Config
 from src.utils.company_research import (
     BASELINE_STRATEGIES,
+    SHORT_LIVED_LINK,
     CompanyProfile,
     CompanyResearchClient,
     CompanyType,
@@ -23,15 +24,13 @@ from src.utils.company_research import (
     ResolvedStrategy,
     StrategyResolution,
     detect_text_language,
+    names_a_company,
     normalize_explicit_language,
+    origin_label,
     resolve_application_tier,
 )
 
 logger = logging.getLogger(__name__)
-
-_PLACEHOLDER_COMPANIES: frozenset[str] = frozenset(
-    {"", "unknown", "unknown-company", "none", "n/a", "na"}
-)
 
 _VALID_COMPANY_TYPES: dict[str, CompanyType] = {
     "startup": "startup",
@@ -119,6 +118,11 @@ def _build_research_prompt(
         'and recent engineering/R&D themes relevant to the role",\n'
         '  "sources": ["https://..."]\n'
         "}\n\n"
+        "Text policy:\n"
+        "- Write every text in English, whatever the language of the job description.\n"
+        "- 'company_summary' and 'engineering_focus' hold only what public web pages say about "
+        "the company. The job description can be a private message: use it to find the right "
+        "company and topics, and never quote, translate, or summarize it.\n\n"
         "Cultural standard policy:\n"
         "- Use 'anglo_saxon' (no photo, no Interests, metric-dense) for US/UK/Ireland/Canada/"
         "Australia/Singapore markets, quant funds/Tier-1 investment banks, MBB consulting, "
@@ -157,6 +161,8 @@ def _merge_sources(
     candidates: list[str] = list(grounding_urls)
     if isinstance(json_sources, list):
         candidates.extend(str(item).strip() for item in json_sources if item)
+    # The pages' own addresses first, because the others stop working.
+    candidates.sort(key=lambda url: SHORT_LIVED_LINK in url)
 
     for url in candidates:
         if url.startswith(("https://", "http://")) and url not in seen:
@@ -208,7 +214,7 @@ class GeminiCompanyResearcher:
         if any(
             (
                 resolved_strategy in BASELINE_STRATEGIES,
-                cleaned_company.lower() in _PLACEHOLDER_COMPANIES,
+                not names_a_company(cleaned_company),
                 not Config.GEMINI_USE_GOOGLE_SEARCH,
             )
         ):
@@ -309,10 +315,11 @@ class GeminiCompanyResearcher:
 
         profile = CompanyProfile(
             company_type=company_type,
-            origin_country=str(payload.get("origin_country") or "").strip(),
+            origin_country=origin_label(str(payload.get("origin_country") or "")),
             summary=str(payload.get("company_summary") or "").strip(),
             engineering_focus=str(payload.get("engineering_focus") or "").strip(),
             sources=_merge_sources(grounding_urls, payload.get("sources")),
+            is_searched=True,
         )
 
         return StrategyResolution(

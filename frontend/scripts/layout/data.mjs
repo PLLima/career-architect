@@ -190,6 +190,7 @@ const strategy = {
   engineering_focus: 'Rust, C++, Kubernetes, simulation',
   sources: ['https://acme.example/careers', 'https://acme.example/blog'],
   corpus_precedent: 'Calibrated to Continental from 2/3 past approved resumes.',
+  researched_on: '2026-12-01',
 };
 
 const latex = [

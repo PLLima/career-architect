@@ -75,6 +75,8 @@ export interface StrategyResolution {
   engineering_focus: string;
   sources: string[];
   corpus_precedent: string;
+  /** The day the company was looked up, such as "2026-12-01", when what was found is kept. */
+  researched_on?: string;
 }
 
 export interface ResolveStrategyRequest {

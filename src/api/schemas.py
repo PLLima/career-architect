@@ -65,6 +65,8 @@ class StrategyResolutionSchema(BaseModel):
     engineering_focus: str = ""
     sources: list[str] = Field(default_factory=list)
     corpus_precedent: str = ""
+    # The day (YYYY-MM-DD) of the kept facts about the company, or "" when none are kept.
+    researched_on: str = Field(default="", max_length=10)
 
 
 class ResolveStrategyRequest(BaseModel):

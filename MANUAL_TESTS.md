@@ -56,7 +56,7 @@ GitHub also runs both programs after every change to the main branch, and the te
 ### Protect your real data
 The app works on the database named in its settings file. Choose one way:
 
-- **A copy (safest).** In MongoDB Compass, create a database named `portfolio_test` and import the collections of `portfolio` that you exported as JSON (`professionals`, `resumes`, `coverLetters`, `jobPostings`, `applications`). In the settings file, set `DB_NAME=portfolio_test`, and leave the Cloudinary and website update settings empty, because a published Generalist Online Resume or Master CV replaces the real one online even when the database is a copy. Publishing then saves in the copy only. Leave out the other tests marked 🌐: MED-2, MED-3, PUB-4, PUB-9, GIT-4 and GIT-6.
+- **A copy (safest).** In MongoDB Compass, create a database named `portfolio_test` and import the collections of `portfolio` that you exported as JSON (`professionals`, `resumes`, `coverLetters`, `jobPostings`, `applications`, `companies`). In the settings file, set `DB_NAME=portfolio_test`, and leave the Cloudinary and website update settings empty, because a published Generalist Online Resume or Master CV replaces the real one online even when the database is a copy. Publishing then saves in the copy only. Leave out the other tests marked 🌐: MED-2, MED-3, PUB-4, PUB-9, GIT-4 and GIT-6.
 - **Your own database.** Start the name of everything you add with `TEST`, and delete it at the end. Do the 🌐 tests only when you are happy to replace what is online.
 
 ### Files to have ready
@@ -204,6 +204,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-6 🤖 | Paste the posting as text, and attach the PDF and the notes file by dropping them. | They become chips below the description, and nothing is added to the text. |
 | ☐ | APP-7 🤖 € | Generate a resume for a posting written in French, in France. | The resume is in French, and the line about the format says why. |
 | ☐ | APP-8 🤖 | Open **Country**, type a word that is no country, and press `Esc`. Then type `braz` and press `Enter`. | The first finds nothing, and `Esc` closes only the list. The second chooses Brazil. |
+| ☐ | APP-9 🤖 € | Generate a resume for another position at the company of APP-1, with a similar job title. Then select **Look Up Again** in the lines about the company, and generate the resume once more. | The second run says that it uses what was found about the company, and on which day, instead of researching it. The lines about the company show the same day. After **Look Up Again**, the next run researches the company. When the search with Gemini failed and only free encyclopedias answered, nothing is kept, and there is no **Look Up Again**. |
 
 ### 8. Networking handout (NET)
 

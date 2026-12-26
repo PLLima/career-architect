@@ -7,7 +7,7 @@ import os
 import uuid
 from collections.abc import Callable, Generator, Iterator, Sequence
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 from typing import Any
 
 from src.agents.coder import CoderAgent
@@ -18,6 +18,12 @@ from src.api.blueprint_stage import (
     build_blueprint_job,
     go_on_from,
     write_blueprint,
+)
+from src.api.company_lookup import (
+    Position,
+    look_up_company,
+    recall_company,
+    using_known_company,
 )
 from src.api.continued_run import documents_of_run, finished_document, known_strategy
 from src.api.deterministic_pipeline import (
@@ -282,6 +288,17 @@ class DocumentStudioService:
             language=language,
         )
 
+    def _look_up_company(
+        self, db_client: DatabaseClient, position: Position,
+        req: GenerateRequest | ResolveStrategyRequest,
+    ) -> StrategyResolution:
+        """Research a company nobody looked up lately, and keep what is found."""
+        provider = Config.resolve_provider(req.provider)
+        research = partial(
+            self._resolve_company_strategy, provider=provider, gemini_tier=req.gemini_tier
+        )
+        return look_up_company(db_client, position, research)
+
     @cached_property
     def _shared_db(self) -> DatabaseClient:
         """One connection pool for the whole service, opened when first needed."""
@@ -343,24 +360,18 @@ class DocumentStudioService:
         self, req: ResolveStrategyRequest
     ) -> StrategyResolutionSchema:
         """Resolve strategy tier, language, and standard via web research + corpus calibration."""
-        active_provider = Config.resolve_provider(req.provider)
         enriched_jd = enrich_networking_context(
             job_description=req.job_description,
             event_name=req.event_name,
             event_urls=req.event_urls,
             strategy=req.strategy,
         )
-        resolution = self._resolve_company_strategy(
-            provider=active_provider,
-            company=req.company,
-            role=req.role,
-            country=req.country,
-            job_description=enriched_jd,
-            requested_strategy=req.strategy,
-            language=req.language,
-            gemini_tier=req.gemini_tier,
+        db_client = self._db_factory()
+        position = Position.of(req, enriched_jd)
+        resolution = recall_company(db_client, position) or self._look_up_company(
+            db_client, position, req
         )
-        corpus = load_requested_corpus(self._db_factory(), req.professional_id)
+        corpus = load_requested_corpus(db_client, req.professional_id)
         calibrated = calibrate_resolution_with_corpus(
             resolution,
             CorpusQuery(
@@ -393,15 +404,9 @@ class DocumentStudioService:
             event_urls=req.event_urls,
             strategy=req.strategy,
         )
-        raw_resolution = self._resolve_company_strategy(
-            provider=active_provider,
-            company=req.company,
-            role=req.role or "",
-            country=req.country,
-            job_description=enriched_jd,
-            requested_strategy=req.strategy,
-            language=req.language,
-            gemini_tier=req.gemini_tier,
+        position = Position.of(req, enriched_jd)
+        raw_resolution = recall_company(db_client, position) or self._look_up_company(
+            db_client, position, req
         )
         raw_prof_id = professional_data.get("_id")
         corpus = load_historical_corpus(db_client, raw_prof_id)
@@ -864,20 +869,15 @@ class DocumentStudioService:
             )
             if enriched_jd != req.job_description:
                 req = req.model_copy(update={"job_description": enriched_jd})
-            known_resolution = known_strategy(req)
-            raw_resolution = known_resolution or self._resolve_company_strategy(
-                provider=active_provider,
-                company=req.company,
-                role=req.role or "",
-                country=req.country,
-                job_description=req.job_description,
-                requested_strategy=req.strategy,
-                language=req.language,
-                gemini_tier=req.gemini_tier,
-            )
+            known = known_strategy(req)
+            db_client = self._db_factory()
+            position = Position.of(req, enriched_jd)
+            recalled = None if known else recall_company(db_client, position)
+            if recalled is not None:
+                yield steps.within(using_known_company(req.company, recalled))
+            found = known or recalled or self._look_up_company(db_client, position, req)
 
             yield steps.begin(reading_database())
-            db_client = self._db_factory()
             professional_data = db_client.get_professional_data(req.professional_id)
             if not professional_data:
                 yield format_sse_event("error", {"message": NO_PROFILE_MESSAGE})
@@ -885,8 +885,8 @@ class DocumentStudioService:
 
             raw_prof_id = professional_data.get("_id")
             corpus = load_historical_corpus(db_client, raw_prof_id)
-            resolution = known_resolution or calibrate_resolution_with_corpus(
-                raw_resolution,
+            resolution = known or calibrate_resolution_with_corpus(
+                found,
                 CorpusQuery(
                     company=req.company,
                     role=req.role or "",

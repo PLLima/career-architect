@@ -231,6 +231,7 @@ def to_strategy_schema(resolution: StrategyResolution) -> StrategyResolutionSche
         engineering_focus=resolution.engineering_focus,
         sources=list(resolution.sources),
         corpus_precedent=resolution.corpus_precedent,
+        researched_on=resolution.researched_on,
     )
 
 

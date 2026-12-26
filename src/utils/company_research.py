@@ -13,6 +13,8 @@ from urllib.parse import quote
 
 import httpx
 
+from src.utils.countries import country_name, find_country
+
 logger = logging.getLogger(__name__)
 
 CulturalStandard = Literal["anglo_saxon", "continental"]
@@ -438,9 +440,27 @@ _CONTINENTAL_ORIGINS: frozenset[str] = frozenset(
     }
 )
 
+# What stands in a form or a posting for a company that nobody names.
 _PLACEHOLDER_COMPANIES: frozenset[str] = frozenset(
-    {"", "none", "unknown", "unknown-company", "default", "portfolio"}
-)
+    {
+        "", "none", "unknown", "unknown company", "default", "portfolio", "n/a", "na",
+        "confidential", "confidentiel", "confidencial", "undisclosed", "anonymous",
+    }
+)  # fmt: skip
+
+
+def names_a_company(name: str) -> bool:
+    """Whether there is a company to look up under this name."""
+    return " ".join(name.lower().replace("-", " ").split()) not in _PLACEHOLDER_COMPANIES
+
+
+def origin_label(country: str) -> str:
+    """The country of a head office as the rules below name it: "US", "UK" or its English name."""
+    return {"US": "US", "GB": "UK"}.get(find_country(country) or "", country_name(country))
+
+
+# In a link of Google's search to a page it read, which works for about a month.
+SHORT_LIVED_LINK = "/grounding-api-redirect/"
 
 _EN_MARKERS_RE = re.compile(
     r"\b(we are|you will|responsibilities|requirements|qualifications|"
@@ -480,6 +500,9 @@ class CompanyProfile:
     summary: str = ""
     engineering_focus: str = ""
     sources: tuple[str, ...] = ()
+    # Found by a search that read about this company. The encyclopedia, which answers without a
+    # model, takes the first page with a similar name, and can mean another one.
+    is_searched: bool = False
 
 
 @dataclass(frozen=True)
@@ -492,6 +515,8 @@ class StrategyResolution:
     rationale: str
     company_profile: CompanyProfile
     corpus_precedent: str = ""
+    # The day (YYYY-MM-DD) of the kept facts about the company, or "" when none are kept.
+    researched_on: str = ""
 
     @property
     def company_summary(self) -> str:
@@ -776,7 +801,7 @@ class CompanyResearchClient:
     ) -> tuple[str, list[str]]:
         """Query Wikipedia, DuckDuckGo Instant Answer, and DuckDuckGo Lite for employer profile."""
         cleaned = company.strip()
-        if cleaned.lower() in _PLACEHOLDER_COMPANIES:
+        if not names_a_company(cleaned):
             return ("", [])
 
         summary, sources = self._query_wikipedia(cleaned)
@@ -802,7 +827,7 @@ class CompanyResearchClient:
     ) -> tuple[str, list[str]]:
         """Query DuckDuckGo Lite for concrete employer products, stack, or open networking roles."""
         cleaned = company.strip()
-        if cleaned.lower() in _PLACEHOLDER_COMPANIES:
+        if not names_a_company(cleaned):
             return ("", [])
         cleaned_role = role.strip()
         if is_networking and cleaned_role.lower() in {
@@ -891,25 +916,46 @@ class CompanyResearchClient:
             engineering_focus=engineering_focus,
             sources=_merge_unique_sources(profile_sources, eng_sources),
         )
-        resolved_language, lang_reason = self._infer_target_language(
-            explicit_lang=explicit_lang,
+        return self.resolve_with_profile(
+            profile,
+            company=company,
+            role=role,
+            country=country,
+            job_description=job_description,
+            requested_strategy=requested_strategy,
+            language=language,
+        )
+
+    @classmethod
+    def resolve_with_profile(
+        cls,
+        profile: CompanyProfile,
+        *,
+        company: str,
+        role: str,
+        country: str,
+        job_description: str = "",
+        requested_strategy: str = "auto",
+        language: str = "auto",
+    ) -> StrategyResolution:
+        """The language and the standard for a company that is known, decided without a model."""
+        resolved_language, lang_reason = cls._infer_target_language(
+            explicit_lang=normalize_explicit_language(language),
             country=country,
             profile=profile,
             job_description=job_description,
         )
-        cultural_standard, std_reason = self._classify_cultural_standard(
+        cultural_standard, std_reason = cls._classify_cultural_standard(
             company=company,
             country=country,
             profile=profile,
             resolved_language=resolved_language,
         )
-
-        rationale = f"{std_reason} {lang_reason}".strip()
         return StrategyResolution(
-            strategy=resolved_strategy,
+            strategy=resolve_application_tier(requested_strategy, role),
             cultural_standard=cultural_standard,
             resolved_language=resolved_language,
-            rationale=rationale,
+            rationale=f"{std_reason} {lang_reason}".strip(),
             company_profile=profile,
         )
 

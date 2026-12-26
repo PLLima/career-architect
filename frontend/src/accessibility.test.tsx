@@ -107,11 +107,13 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
             company_type: 'unknown',
             origin_country: '',
             rationale: 'Generalist Online Resume defaults to the Anglo-Saxon standard for English.',
-            company_summary: '',
+            company_summary: 'Builds simulators.',
             engineering_focus: '',
-            sources: [],
+            sources: ['https://acme.example/careers'],
             corpus_precedent: '',
+            researched_on: '2026-12-01',
           }}
+          onLookUpAgain={() => Promise.resolve()}
         />
       </main>,
     );

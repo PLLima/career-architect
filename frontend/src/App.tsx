@@ -1819,6 +1819,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
   };
 
+  const researchedCompany = currentDoc.target?.company ?? '';
   const pdfPreviewUrl = currentDoc.compileResult?.artifact_id
     ? api.getArtifactPdfUrl(currentDoc.compileResult.artifact_id)
     : null;
@@ -2206,7 +2207,15 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             )}
 
             {(isBusy || hasAnyCategoryOutput) && activeSlotResolution && (
-              <StrategyBanner resolution={activeSlotResolution} documentType={activeDocType} />
+              <StrategyBanner
+                resolution={activeSlotResolution}
+                documentType={activeDocType}
+                onLookUpAgain={
+                  researchedCompany
+                    ? () => api.lookUpCompanyAgain(researchedCompany)
+                    : undefined
+                }
+              />
             )}
 
             {errorBanner && (

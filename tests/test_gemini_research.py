@@ -103,7 +103,7 @@ class TestGeminiCompanyResearcher(unittest.TestCase):
         fallback.resolve_strategy.assert_not_called()
         self.assertEqual(resolution.strategy, "targeted_resume")
         self.assertEqual(resolution.company_type, "scaleup")
-        self.assertEqual(resolution.origin_country, "FR")
+        self.assertEqual(resolution.origin_country, "France")
         self.assertEqual(resolution.cultural_standard, "continental")
         # Clear French JD overrides model's 'en' guess.
         self.assertEqual(resolution.resolved_language, "fr")

@@ -53,6 +53,7 @@ from src.db.client import DatabaseClient
 from src.desktop_backend import serve
 from src.utils.cloudinary_client import CloudinaryClient, CloudinaryCredentials
 from src.utils.company_research import CompanyResearchClient
+from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.github_profile import GitHubProfileClient
 from tests.app_check_answers import answer_to
@@ -167,6 +168,31 @@ class OfflineResearch(CompanyResearchClient):
         return f"{company} builds mobile robots for warehouses.", ["https://example.com"]
 
 
+class ScriptedSearch:  # pylint: disable=too-few-public-methods
+    """A search that finds pages about one company, and says how often it was asked."""
+
+    company = "TEST Searched Robotics"
+    searches = 0
+
+    def generate_with_search(self, prompt: str, **_options: Any) -> tuple[str, tuple[str, ...]]:
+        """What the model found; the encyclopedia answers about every other company."""
+        Conditions.meet()
+        if self.company not in prompt:
+            raise LookupError("No page is about this company.")
+        ScriptedSearch.searches += 1
+        answer = {
+            "company_type": "scaleup",
+            "origin_country": "France",
+            "resolved_language": "en",
+            "cultural_standard": "continental",
+            "rationale": "A company in France.",
+            "company_summary": f"It builds robots for warehouses (search {self.searches}).",
+            "engineering_focus": "Its software plans the paths of the robots.",
+            "sources": ["https://example.com/robots"],
+        }
+        return json.dumps(answer), ()
+
+
 def _fill(collections: FakeDB) -> None:
     """The database as each test finds it: the invented profile, and nothing else."""
     profile = {**trilingual_profile(), "_id": ObjectId()}
@@ -193,6 +219,7 @@ def _add_check_routes(
         storage.credentials = None
         Conditions.seconds_per_answer = 0.0
         Conditions.is_offline = False
+        ScriptedSearch.searches = 0
 
     def set_conditions(
         seconds: float = 0.0, offline: bool = False, storage_set_up: bool = False,
@@ -220,6 +247,7 @@ def main() -> None:
     _fill(collections)
     database = DatabaseClient(db=collections)
     stage: Any = ScriptedStage()
+    search: Any = ScriptedSearch()
     github = ScriptedGitHub()
     storage = CloudinaryClient(
         http_client=httpx.Client(transport=httpx.MockTransport(_store_online))
@@ -229,6 +257,9 @@ def main() -> None:
         reasoner_factory=lambda: stage,
         coder_factory=lambda: stage,
         company_research_client=OfflineResearch(),
+        gemini_research_client=GeminiCompanyResearcher(
+            fallback_client=OfflineResearch(), agent_factory=lambda: search
+        ),
         cloudinary_client=storage,
         github_deploy_client=GitHubDeployClient(
             token="scripted",

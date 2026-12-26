@@ -139,6 +139,20 @@ describe('StudioApiClient', () => {
     vi.unstubAllGlobals();
   });
 
+  it('has a company looked up again', async () => {
+    const fetchSpy = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('{"company":"Stripe"}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await new StudioApiClient('http://127.0.0.1:8000').lookUpCompanyAgain('Stripe');
+
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('http://127.0.0.1:8000/api/companies/look-up-again');
+    expect(init).toMatchObject({ method: 'POST', body: '{"company":"Stripe"}' });
+    vi.unstubAllGlobals();
+  });
+
   it('calls POST /api/jd/extract-image and parses screenshot extraction response', async () => {
     const extracted = {
       job_description: 'Embedded C++ engineer in Paris.',

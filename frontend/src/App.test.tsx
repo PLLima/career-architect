@@ -74,6 +74,7 @@ describe('App Studio Workspace', () => {
               engineering_focus: 'Low-latency global payment APIs.',
               sources: ['https://en.wikipedia.org/wiki/Stripe,_Inc.'],
               corpus_precedent: 'Cross-checked with 1 past doc(s) for Stripe.',
+              researched_on: '2026-12-01',
             },
           },
           {
@@ -195,6 +196,13 @@ describe('App Studio Workspace', () => {
     expect(banner).toHaveTextContent(/English.*Anglo-Saxon format \(no photo\)/i);
     expect(banner).toHaveTextContent(/Multinational, US/i);
     expect(banner).toHaveTextContent(/Low-latency global payment APIs/i);
+
+    // It is about the company of the document, whatever the form says now.
+    const lookUpAgain = vi.spyOn(api, 'lookUpCompanyAgain').mockResolvedValue(undefined);
+    await user.type(screen.getByLabelText(/^Company/i), ' Brazil');
+    await user.click(within(banner).getByRole('button', { name: 'Look Up Again' }));
+    await screen.findByText('The next document will look this company up again.');
+    expect(lookUpAgain).toHaveBeenCalledWith('Stripe');
 
     await user.click(
       screen.getByRole('button', { name: /Fix with AI & Recompile/i }),

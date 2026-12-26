@@ -3,7 +3,8 @@ In-memory stand-ins for the MongoDB collections the repository touches.
 
 They support exactly the query and update operators the app uses: equality,
 `$in`, `$ne`, `$exists` and `$regex` filters (including `section.field` matches on
-embedded arrays), a top-level `$or`, and `$set` and `$unset` updates of whole fields.
+embedded arrays), a top-level `$or`, `$set` and `$unset` updates of whole fields, and
+the replacement of a document that may not be there yet.
 """
 
 from __future__ import annotations
@@ -114,6 +115,18 @@ class FakeCollection:
                 return MagicMock(matched_count=1)
         return MagicMock(matched_count=0)
 
+    def replace_one(
+        self, filt: dict[str, Any], doc: dict[str, Any], *, upsert: bool = False
+    ) -> None:
+        """Put a document in place of the first matching one, or add it with `upsert`."""
+        self.writes += 1
+        for index, stored in enumerate(self.docs):
+            if self._matches(stored, filt):
+                self.docs[index] = {**copy.deepcopy(doc), "_id": stored["_id"]}
+                return
+        if upsert:
+            self.insert_one(doc)
+
     def insert_one(self, doc: dict[str, Any]) -> Any:
         """Insert a document copy and return an object with `inserted_id`."""
         stored = copy.deepcopy(doc)
@@ -151,6 +164,7 @@ class FakeDB:
         )
         self.jobPostings = FakeCollection()  # pylint: disable=invalid-name
         self.applications = FakeCollection()
+        self.companies = FakeCollection()
 
 
 def profile_test_client(**sections: Any) -> tuple[TestClient, FakeDB]:

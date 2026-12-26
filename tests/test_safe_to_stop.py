@@ -64,6 +64,7 @@ SAVES = {
     ("PUT", "/api/applications/{application_id}/stages"),
     ("PUT", "/api/applications/{application_id}/english"),
     ("DELETE", "/api/applications/{application_id}"),
+    ("POST", "/api/companies/look-up-again"),
 }
 CAN_END_ANYWHERE = {
     ("POST", "/api/strategy/resolve"),

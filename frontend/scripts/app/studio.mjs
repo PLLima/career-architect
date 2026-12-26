@@ -140,6 +140,29 @@ export const studioTests = {
     await app.sees('French', banner);
     await app.sees(/'FR' from the job description/, banner);
   },
+  'APP-9': async (app) => {
+    const banner = app.page.getByTestId('strategy-resolution-banner');
+    const generate = async (search) => {
+      await app.generate();
+      await app.sees(`It builds robots for warehouses (search ${search}).`, banner);
+      await app.sees(/^Found on /, banner);
+    };
+    await app.describeJob({ ...JOB, company: 'TEST Searched Robotics' });
+    await generate(1);
+    // Another position there that is about similar work.
+    await app.page.getByLabel(/Job Title/).fill('Rocket Software Engineer');
+    await app.conditions({ seconds: 1 });
+    await app.button(/^Generate /).click();
+    await app.button('Skip & Generate').click();
+    await app.sees(/^Using what was found about TEST Searched Robotics on /);
+    await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
+    await app.sees(/\(search 1\)/, banner);
+    await app.conditions({ seconds: 0 });
+    await app.button('Look Up Again', true, banner).click();
+    await app.sees('The next document will look this company up again.', banner);
+    await generate(2);
+    await app.seesNo('The next document will look this company up again.', banner);
+  },
   'BAS-2': async (app) => {
     await app.chooseBaseline(ONLINE_RESUME);
     await app.generate();

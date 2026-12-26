@@ -1,4 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ComponentProps, ReactNode } from 'react';
 import type { HealthResponse, StrategyResolution } from '../api/types';
@@ -458,6 +459,57 @@ describe('Studio UI Components', () => {
     );
     rerender(<StrategyBanner resolution={{ ...res, resolved_language: 'de' as never }} />);
     expect(banner).toHaveTextContent('Targeted ATS Resume·, DE·, Anglo-Saxon format (no photo)');
+  });
+
+  it('says when the company was looked up, and has that done again once', async () => {
+    const user = userEvent.setup();
+    const found = {
+      strategy: 'targeted_resume',
+      cultural_standard: 'continental',
+      resolved_language: 'fr',
+      company_type: 'multinational',
+      origin_country: 'France',
+      rationale: 'A French group.',
+      company_summary: 'Builds simulators.',
+      engineering_focus: '',
+      sources: [],
+      corpus_precedent: '',
+      researched_on: '2026-12-01',
+    } satisfies StrategyResolution;
+    const lookUpAgain = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('The database does not answer.'))
+      .mockResolvedValue(undefined);
+    const banner = (resolution: StrategyResolution, onLookUpAgain?: () => Promise<void>) => (
+      <StrategyBanner resolution={resolution} onLookUpAgain={onLookUpAgain} />
+    );
+    const { rerender } = render(banner(found, lookUpAgain));
+    const button = () => screen.getByRole('button', { name: 'Look Up Again' });
+    expect(screen.getByText('Found on December 1, 2026.')).toBeInTheDocument();
+
+    await user.click(button());
+    expect(await screen.findByText('The database does not answer.')).toBeInTheDocument();
+    await user.click(button());
+    const done = 'The next document will look this company up again.';
+    expect(await screen.findByText(done)).toBe(screen.getByRole('status'));
+    // It keeps the focus, and does nothing more.
+    expect(button()).toHaveFocus();
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button());
+    expect(lookUpAgain).toHaveBeenCalledTimes(2);
+
+    // What the next document found can be of the same day.
+    rerender(banner({ ...found }, lookUpAgain));
+    expect(screen.queryByText(done)).not.toBeInTheDocument();
+    expect(button()).not.toHaveAttribute('aria-disabled');
+
+    // Nothing is kept, a value that cannot be read, or a document about no company.
+    for (const researched_on of ['', undefined, 'soon', 20261201 as never]) {
+      rerender(banner({ ...found, researched_on }, lookUpAgain));
+      expect(screen.queryByText(/^Found on/)).not.toBeInTheDocument();
+    }
+    rerender(banner(found));
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('covers ClarificationDialog multiline textarea, submit, skip, and Escape cancel', () => {

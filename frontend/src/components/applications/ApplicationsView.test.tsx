@@ -303,6 +303,30 @@ describe('ApplicationsView', () => {
     });
   });
 
+  it('asks for the documents after an exam, and only then what was sent', async () => {
+    const examined = makeApplication({ history: [makeStep('assessment/waiting', '2026-12-10')] });
+    const prepared = makeApplication({
+      history: [...examined.history, makeStep('preparation/to_do', '2026-12-24')],
+    });
+    const { api, user } = await renderView([examined]);
+    vi.spyOn(api, 'addApplicationStatus').mockResolvedValue(prepared);
+    press(card(), 'Update Status');
+    const forward = within(dialog().getByRole('group', { name: 'It goes on' }));
+    expect(forward.getByText('Test to take, such as an exam, a task or a trial day')).toBeVisible();
+    const ends = within(dialog().getByRole('group', { name: 'It ends here' }));
+    expect(ends.getByRole('radio', { name: /^I decided not to go on/ })).toBeInTheDocument();
+    await user.click(forward.getByRole('radio', { name: 'They asked for my documents Documents to prepare' }));
+    expect(dialog().queryByText('What did you send?')).not.toBeInTheDocument();
+    press(dialog(), 'Save Status');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(card().getByText('Documents to prepare')).toBeInTheDocument();
+
+    press(card(), 'Update Status');
+    expect(dialog().getByText(/Now: Documents to prepare\.$/)).toBeInTheDocument();
+    await user.click(dialog().getByRole('radio', { name: /^I sent my documents/ }));
+    expect(dialog().getByText('What did you send?')).toBeInTheDocument();
+  });
+
   it('offers every other status too, and asks before dropping a choice', async () => {
     const { api, user } = await renderView();
     const add = vi.spyOn(api, 'addApplicationStatus').mockResolvedValue(makeApplication());

@@ -353,6 +353,17 @@ export function makeScenes(page, address) {
       await button('Save Status').click();
       await page.getByRole('alert').waitFor();
     },
+    // The most choices there are.
+    applicationSteps: async () => {
+      await goTo(5);
+      await page
+        .getByRole('article')
+        .filter({ hasText: 'Awaiting the interview result' })
+        .getByRole('button', { name: 'Update Status' })
+        .first()
+        .click();
+      await page.getByRole('group', { name: 'It ends here' }).waitFor();
+    },
     dayCalendar: async () => {
       await goTo(5);
       await button('Update Status').first().click();

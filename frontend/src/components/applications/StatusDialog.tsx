@@ -2,9 +2,12 @@ import { useId, useRef, useState } from 'react';
 import type { Application, Channel, SentDocument, StatusInput } from '../../api/applicationTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import {
+  type NextStep,
   STATUS_KEYS,
+  asksWhatWasSent,
   currentLabel,
   dayBefore,
+  isWayOut,
   keyOf,
   nextSteps,
   statusLabel,
@@ -43,8 +46,9 @@ interface StatusDialogProps {
 /** Asks what happened, in the words of the person, and says where the application is then. */
 export function StatusDialog({ application, isSaving, error, onSave, onClose }: StatusDialogProps) {
   const { status, history, posting } = application;
-  const steps = nextSteps(status);
-  const options = [...steps, { key: OTHER, label: 'Something else' } as const];
+  const steps = nextSteps(history);
+  const waysOut = steps.filter(isWayOut);
+  const waysForward = steps.filter((step) => !isWayOut(step));
   const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<StatusDraft>({
     key: APPLICATION_DRAFT_KEY,
     kind: 'status',
@@ -55,12 +59,16 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
       date: today(),
       note: '',
       channel: application.channel,
-      sent: documentsOf(application),
+      sent:
+        application.sent_documents.length > 0
+          ? application.sent_documents
+          : documentsOf(application),
     },
   });
   const { date, note, channel, sent } = draft;
   // An answer that is kept from before may not fit the status any more.
-  const choice = options.find(({ key: value }) => value === draft.choice)?.key ?? '';
+  const choice =
+    draft.choice === OTHER ? OTHER : (steps.find(({ key: step }) => step === draft.choice)?.key ?? '');
   const other = STATUS_KEYS.find((value) => value === draft.other) ?? '';
   const [isAsked, setAsked] = useState(false);
   const groupRef = useRef<HTMLFieldSetElement | null>(null);
@@ -68,7 +76,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
 
   const key = choice === OTHER ? other : choice;
   const next = key ? statusOf(key) : null;
-  const isApplying = status.stage === 'preparation' && next !== null && next.stage !== 'preparation';
+  const isSending = next !== null && asksWhatWasSent(history, next);
   const choiceError = isAsked && !choice ? 'Choose what happened.' : undefined;
 
   const handleSave = () => {
@@ -81,15 +89,43 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
       ...next,
       date,
       note,
-      ...(isApplying ? { channel, sent_documents: sent } : {}),
+      ...(isSending ? { channel, sent_documents: sent } : {}),
     });
   };
+
+  const card = (value: string, label: string, detail?: string) => (
+    <label key={value} className={choiceCardClass(choice === value)}>
+      <input
+        type="radio"
+        name={`${baseId}-step`}
+        value={value}
+        checked={choice === value}
+        onChange={() => edit({ choice: value })}
+        className="mt-0.5 shrink-0 accent-accent"
+      />
+      <span className="min-w-0">
+        <span className="block font-medium text-text-primary">{label}</span>
+        {detail && <span className="block text-[11px] text-text-muted">{detail}</span>}
+      </span>
+    </label>
+  );
+  const stepCard = ({ key: value, label, hint }: NextStep) =>
+    card(value, label, `${statusLabel(statusOf(value), history)}${hint ? `, such as ${hint}` : ''}`);
+  const group = (title: string, listed: readonly NextStep[]) =>
+    listed.length > 0 && (
+      <div role="group" aria-label={title} className="space-y-1.5">
+        <p aria-hidden="true" className="cursor-text select-text text-[11px] text-text-muted">
+          {title}
+        </p>
+        <div className="grid gap-1.5 sm:grid-cols-2">{listed.map(stepCard)}</div>
+      </div>
+    );
 
   return (
     <FormDialog
       title="Update Status"
       description={`${posting.title}, ${posting.company}. Now: ${currentLabel(application)}.`}
-      widthClass="max-w-lg"
+      widthClass="max-w-2xl"
       saveLabel="Save Status"
       isSaving={isSaving}
       error={error}
@@ -103,32 +139,15 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
       {isRestored && <RestoredDraftNote />}
       <fieldset
         ref={groupRef}
-        className="min-w-0 space-y-1.5"
+        className="min-w-0 space-y-2.5"
         aria-describedby={choiceError ? `${baseId}-error` : undefined}
       >
         <legend className="mb-1.5 cursor-text select-text text-xs font-semibold text-text-primary">
           What happened?
         </legend>
-        {options.map(({ key: value, label }) => (
-          <label key={value} className={choiceCardClass(choice === value)}>
-            <input
-              type="radio"
-              name={`${baseId}-step`}
-              value={value}
-              checked={choice === value}
-              onChange={() => edit({ choice: value })}
-              className="mt-0.5 shrink-0 accent-accent"
-            />
-            <span className="min-w-0">
-              <span className="block font-medium text-text-primary">{label}</span>
-              {value !== OTHER && (
-                <span className="block text-[11px] text-text-muted">
-                  {statusLabel(statusOf(value), history)}
-                </span>
-              )}
-            </span>
-          </label>
-        ))}
+        {group('It goes on', waysForward)}
+        {group('It ends here', waysOut)}
+        {card(OTHER, 'Something else')}
         <FieldError id={`${baseId}-error`} error={choiceError} />
       </fieldset>
 
@@ -142,7 +161,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
         />
       )}
 
-      {isApplying && (
+      {isSending && (
         <>
           <SentDocumentsField application={application} value={sent} onChange={(next) => edit({ sent: next })} />
           <ChannelField value={channel} onChange={(next) => edit({ channel: next })} />

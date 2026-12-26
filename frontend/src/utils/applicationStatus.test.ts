@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import examples from '../../../tests/application_examples.json';
 import {
   STAGES,
+  STAGE_LABELS,
   STATUS_KEYS,
+  type StatusKey,
   applyingStep,
+  asksWhatWasSent,
   canHaveSent,
   currentLabel,
   dayAfter,
   dayBefore,
   isOpen,
+  isWayOut,
   keyOf,
   nextSteps,
   situationOf,
@@ -17,6 +21,7 @@ import {
   statusOf,
 } from './applicationStatus';
 import type { Stage } from '../api/applicationTypes';
+import { stageTrack } from './stageTrack';
 import { checkDay, checkStepDay, readDay } from './days';
 
 const HINTS = {
@@ -87,36 +92,213 @@ describe('where an application can stand', () => {
     expect(situationOf({ state: 'declined' })).toBe('closed');
   });
 
-  it.each(STATUS_KEYS)('offers possible steps from %s, never the same one unless it repeats', (key) => {
-    const steps = nextSteps(statusOf(key));
-    expect(steps.length).toBeGreaterThan(0);
-    expect(new Set(steps.map((step) => step.label)).size).toBe(steps.length);
-    for (const step of steps) {
-      expect(STATUS_KEYS).toContain(step.key);
-      expect(keyOf(statusOf(step.key))).toBe(step.key);
-      expect(step.key).not.toBe(key);
+  it.each(STATUS_KEYS)('offers possible steps from %s, and few enough to take in', (key) => {
+    const before = ['preparation/to_do', 'documents/waiting', 'interview/waiting', 'offer/accepted'];
+    // Whatever happened before it.
+    for (let taken = 0; taken <= before.length; taken += 1) {
+      const history = [...(before.slice(0, taken) as StatusKey[]), key].map(statusOf);
+      const steps = nextSteps(history);
+      expect(steps.length).toBeGreaterThan(0);
+      expect(steps.length).toBeLessThanOrEqual(9);
+      expect(new Set(steps.map((step) => step.label)).size).toBe(steps.length);
+      expect(new Set(steps.map((step) => step.key)).size).toBe(steps.length);
+      for (const step of steps) {
+        expect(STATUS_KEYS).toContain(step.key);
+        expect(step.key).not.toBe(key);
+      }
+      // The ways out come after the ways forward.
+      expect(steps.map(isWayOut)).toEqual(steps.map(isWayOut).sort());
     }
   });
 
   it('words the steps for where the application is', () => {
-    const labels = (key: (typeof STATUS_KEYS)[number]) =>
-      nextSteps(statusOf(key)).map(({ label }) => label);
+    const labels = (...keys: StatusKey[]) => nextSteps(keys.map(statusOf)).map(({ label }) => label);
+    expect(labels()).toEqual(labels('preparation/to_do'));
     expect(labels('preparation/to_do')).toEqual([
       'I applied',
+      'I have a test first',
+      'I have an interview first',
       'I decided not to apply',
       'The posting closed before I applied',
     ]);
-    expect(labels('assessment/to_do')[0]).toBe('I took the test');
-    expect(labels('interview/to_do')[0]).toBe('I had the interview');
-    expect(labels('interview/waiting')).toContain('I was invited to another interview');
-    expect(labels('offer/to_do')).toContain('I declined the offer');
+    expect(labels('preparation/withdrawn')).toEqual(['I want to apply after all', 'I applied']);
+    expect(labels('documents/waiting')).toEqual([
+      'I was invited to an interview',
+      'I was invited to a test',
+      'They asked for more information',
+      'They have checks to do first',
+      'I received an offer',
+      'They said no',
+      'They never answered',
+      'I withdrew my application',
+      'They canceled the position',
+    ]);
+    // Nothing was sent yet.
+    expect(labels('assessment/waiting')).toEqual([
+      'I was invited to an interview',
+      'I was invited to another test',
+      'They asked for my documents',
+      'They have checks to do first',
+      'They put me on a waiting list',
+      'I received an offer',
+      'They said no',
+      'They never answered',
+      'I decided not to go on',
+    ]);
+    expect(labels('documents/waiting', 'interview/waiting')).toContain('They canceled the position');
+    expect(labels('documents/waiting', 'interview/waiting')).not.toContain(
+      'They asked for my documents',
+    );
+    expect(labels('documents/to_do')[0]).toBe('I sent my documents');
+    expect(labels('documents/waiting', 'documents/to_do')[0]).toBe('I sent the information');
+    expect(labels('interview/waiting', 'preparation/canceled')[0]).toBe('I want to go on after all');
     expect(labels('documents/no_answer')).toContain('I was invited to an interview');
-    expect(labels('documents/waiting')).toContain('They asked for more information');
-    expect(labels('documents/to_do')[0]).toBe('I sent the information');
-    expect(labels('offer/to_do')).toContain('I asked to discuss the offer');
+    expect(labels('documents/waiting', 'interview/waitlisted')).toEqual([
+      'I received an offer',
+      'I was invited to another interview',
+      'I was invited to a test',
+      'They have checks to do first',
+      'The list ended',
+      'I withdrew my application',
+      'They said no',
+    ]);
+    expect(labels('documents/waiting', 'offer/to_do')).toEqual([
+      'I accepted the offer',
+      'I asked to discuss the offer',
+      'They have checks to do first',
+      'I declined the offer',
+      'They withdrew the offer',
+    ]);
     expect(labels('offer/waiting')).toContain('They answered about the offer');
-    expect(labels('offer/accepted')).toContain('They withdrew the offer');
-    expect(labels('offer/declined')).not.toContain('They withdrew the offer');
+    expect(labels('documents/waiting', 'offer/accepted')).toEqual([
+      'They have checks to do first',
+      'The offer is open again',
+      'They withdrew the offer',
+    ]);
+    expect(labels('offer/declined')).toEqual(['The offer is open again']);
+    // An offer that is over is not final once the checks are done.
+    expect(labels('offer/rejected', 'checks/waiting')[0]).toBe('I received an offer');
+  });
+
+  /** Real ways to a job: what happened, step by step, and where the application is then. */
+  it.each<{ order: string; start: StatusKey; steps: [string, string][]; row: string }>([
+    {
+      order: 'a civil service exam',
+      start: 'assessment/to_do',
+      steps: [
+        ['I took the test', 'Awaiting the test result'],
+        ['I was invited to another test', 'Test to take'],
+        ['I took the test', 'Awaiting the test result'],
+        ['They put me on a waiting list', 'On a waiting list after the test'],
+        ['They asked for my documents', 'Documents to prepare'],
+        ['I sent my documents', 'Sent, awaiting an answer'],
+        ['They have checks to do first', 'Checks to complete'],
+        ['I did my part', 'Awaiting the result of the checks'],
+        ['I received an offer', 'Offer to answer'],
+        ['I accepted the offer', 'Offer accepted'],
+      ],
+      row: 'Test, Preparation, Documents, Checks, (Interview), Offer*',
+    },
+    {
+      order: 'a job that needs a visa',
+      start: 'preparation/to_do',
+      steps: [
+        ['I applied', 'Sent, awaiting an answer'],
+        ['I was invited to an interview', 'Interview to attend'],
+        ['I had the interview', 'Awaiting the interview result'],
+        ['I received an offer', 'Offer to answer'],
+        ['I accepted the offer', 'Offer accepted'],
+        ['They have checks to do first', 'Checks to complete'],
+        ['I did my part', 'Awaiting the result of the checks'],
+        ['They need something else from me', 'Checks to complete'],
+        ['I did my part', 'Awaiting the result of the checks'],
+        ['The offer is final', 'Offer accepted'],
+      ],
+      row: 'Preparation, Documents, (Test), Interview, Checks, Offer*',
+    },
+    {
+      order: 'a working trial, without documents',
+      start: 'preparation/to_do',
+      steps: [
+        ['I have a test first', 'Test to take'],
+        ['I took the test', 'Awaiting the test result'],
+        ['I received an offer', 'Offer to answer'],
+        ['I accepted the offer', 'Offer accepted'],
+      ],
+      row: 'Preparation, Test, (Documents), (Interview), Offer*',
+    },
+    {
+      order: 'somebody who was headhunted',
+      start: 'interview/to_do',
+      steps: [
+        ['I had the interview', 'Awaiting the interview result'],
+        ['I was invited to another interview', 'Interview to attend'],
+        ['I had the interview', 'Awaiting the interview result'],
+        ['I received an offer', 'Offer to answer'],
+        ['They asked for my documents', 'Documents to prepare'],
+        ['I sent my documents', 'Sent, awaiting an answer'],
+        // Nobody accepted it yet.
+        ['The offer is final', 'Offer to answer'],
+        ['I accepted the offer', 'Offer accepted'],
+      ],
+      row: 'Interview, Preparation, Documents, Offer*',
+    },
+    {
+      order: 'an app job',
+      start: 'preparation/to_do',
+      steps: [
+        ['I applied', 'Sent, awaiting an answer'],
+        ['They have checks to do first', 'Checks to complete'],
+        ['I did my part', 'Awaiting the result of the checks'],
+        ['I received an offer', 'Offer to answer'],
+        ['I accepted the offer', 'Offer accepted'],
+      ],
+      row: 'Preparation, Documents, Checks, (Test), (Interview), Offer*',
+    },
+    {
+      order: 'a waiting list that ended',
+      start: 'preparation/to_do',
+      steps: [
+        ['I applied', 'Sent, awaiting an answer'],
+        ['I was invited to a test', 'Test to take'],
+        ['I took the test', 'Awaiting the test result'],
+        ['They put me on a waiting list', 'On a waiting list after the test'],
+        ['The list ended', 'No answer after the test'],
+      ],
+      row: 'Preparation, Documents, Test*, (Interview), (Offer)',
+    },
+  ])('leads through $order without a wrong word', ({ start, steps, row }) => {
+    const history = [statusOf(start)];
+    let asked = 0;
+    for (const [label, status] of steps) {
+      const step = nextSteps(history).find((choice) => choice.label === label);
+      expect(step, `“${label}” after ${history.map(keyOf).join(', ')}`).toBeDefined();
+      const next = statusOf(step!.key);
+      asked += asksWhatWasSent(history, next) ? 1 : 0;
+      history.push(next);
+      expect(stepLabel(history, history.length - 1)).toBe(status);
+    }
+    // What was sent is asked once, and only when something was.
+    expect(asked).toBe(history.some(({ stage }) => stage === 'documents') ? 1 : 0);
+    expect(
+      stageTrack(history)
+        .map(({ stage, look }) => {
+          const name = STAGE_LABELS[stage];
+          return look === 'current' ? `${name}*` : look === 'passed' ? name : `(${name})`;
+        })
+        .join(', '),
+    ).toBe(row);
+  });
+
+  it('asks what was sent with the first documents, not when they are only asked for', () => {
+    const asks = (next: StatusKey, ...keys: StatusKey[]) =>
+      asksWhatWasSent(keys.map(statusOf), statusOf(next));
+    expect(asks('documents/waiting', 'preparation/to_do')).toBe(true);
+    expect(asks('documents/rejected', 'interview/waiting')).toBe(true);
+    expect(asks('interview/to_do', 'preparation/to_do')).toBe(false);
+    expect(asks('documents/to_do', 'preparation/to_do')).toBe(false);
+    expect(asks('documents/waiting', 'preparation/to_do', 'documents/to_do')).toBe(true);
+    expect(asks('documents/waiting', 'documents/waiting', 'documents/to_do')).toBe(false);
   });
 });
 

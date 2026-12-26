@@ -133,18 +133,21 @@ export interface NextStep {
   key: StatusKey;
   /** What happened, in the words of the person. */
   label: string;
+  /** What also counts as it, where one word cannot say it. */
+  hint?: string;
 }
 
-const APPLIED: NextStep = { key: 'documents/waiting', label: 'I applied' };
-const TEST: NextStep = { key: 'assessment/to_do', label: 'I was invited to a test' };
-const INTERVIEW: NextStep = { key: 'interview/to_do', label: 'I was invited to an interview' };
-const OFFER: NextStep = { key: 'offer/to_do', label: 'I received an offer' };
+/** Few enough to take in at a glance; every other status is under "Something else". */
+const MOST_STEPS = 9;
 
-const ends = (stage: keyof typeof DONE): NextStep[] => [
-  { key: `${stage}/rejected`, label: 'They said no' },
-  { key: `${stage}/no_answer`, label: 'They never answered' },
-  { key: `${stage}/withdrawn`, label: 'I withdrew my application' },
-  { key: `${stage}/canceled`, label: 'They canceled the position' },
+/** Whether a step ends the application without the job. */
+export const isWayOut = ({ key }: NextStep): boolean =>
+  key !== 'offer/accepted' && !isOpen(statusOf(key));
+
+/** The choices, the ways forward first. The ways out that seldom happen give way to them. */
+const choices = (forward: readonly NextStep[], out: readonly NextStep[] = []): NextStep[] => [
+  ...forward,
+  ...out.slice(0, MOST_STEPS - forward.length),
 ];
 
 const DONE = {
@@ -154,60 +157,159 @@ const DONE = {
   checks: 'I did my part',
 } as const;
 
-/** What usually happens next; every other status can be chosen too. */
-export function nextSteps(status: Status): NextStep[] {
+/** The next steps that depend on what happened before, in the words that are true then. */
+function stepsAfter(history: readonly Status[]) {
+  const offer = history.filter(({ stage }) => stage === 'offer').at(-1)?.state;
+  const isOffered = offer !== undefined && offer !== 'declined' && offer !== 'rejected';
+  const hasSent = wasAt(history, 'documents');
+  const another = (stage: Stage, first: string, next: string) =>
+    wasAt(history, stage) ? next : first;
+  return {
+    isOffered,
+    hasSent,
+    sent: {
+      key: 'documents/waiting',
+      label: hasBegun(history) ? 'I sent my documents' : 'I applied',
+    },
+    asked: { key: 'preparation/to_do', label: 'They asked for my documents' },
+    test: {
+      key: 'assessment/to_do',
+      label: `I was invited to ${another('assessment', 'a test', 'another test')}`,
+      hint: 'an exam, a task or a trial day',
+    },
+    interview: {
+      key: 'interview/to_do',
+      label: `I was invited to ${another('interview', 'an interview', 'another interview')}`,
+    },
+    checks: {
+      key: 'checks/to_do',
+      label: 'They have checks to do first',
+      hint: 'references, a medical exam or a visa',
+    },
+    // An offer that nobody accepted yet still has to be answered.
+    offer: isOffered
+      ? { key: offer === 'accepted' ? 'offer/accepted' : 'offer/to_do', label: 'The offer is final' }
+      : { key: 'offer/to_do', label: 'I received an offer' },
+    withdrew: hasSent && !isOffered ? 'I withdrew my application' : 'I decided not to go on',
+  } satisfies Record<string, NextStep | string | boolean>;
+}
+
+/** What usually happens next, in any order of the stages; every other status can be chosen too. */
+export function nextSteps(history: readonly Status[]): readonly NextStep[] {
+  const status = history.at(-1) ?? statusOf('preparation/to_do');
   const { stage, state } = status;
+  const after = stepsAfter(history);
+  const { isOffered, hasSent, sent, asked, test, interview, checks, offer } = after;
+  const documents = hasSent ? [] : [asked];
+
   if (stage === 'preparation') {
-    return state === 'to_do'
+    const isFirst = !hasBegun(history);
+    if (state !== 'to_do') {
+      const label = isFirst ? 'I want to apply after all' : 'I want to go on after all';
+      return [{ key: 'preparation/to_do', label }, sent];
+    }
+    return isFirst
       ? [
-          APPLIED,
+          sent,
+          { ...test, label: 'I have a test first' },
+          { ...interview, label: 'I have an interview first' },
           { key: 'preparation/withdrawn', label: 'I decided not to apply' },
           { key: 'preparation/canceled', label: 'The posting closed before I applied' },
         ]
-      : [{ key: 'preparation/to_do', label: 'I want to apply after all' }, APPLIED];
+      : [
+          sent,
+          interview,
+          test,
+          offer,
+          { key: 'preparation/withdrawn', label: after.withdrew },
+          { key: 'preparation/canceled', label: 'They canceled the position' },
+        ];
   }
+
   if (stage === 'offer') {
-    const withdrawn: NextStep = { key: 'offer/rejected', label: 'They withdrew the offer' };
-    if (!isOpen(status)) {
-      return [
-        { key: 'offer/to_do', label: 'The offer is open again' },
-        ...(state === 'accepted' ? [withdrawn] : []),
-      ];
+    const reopened: NextStep = { key: 'offer/to_do', label: 'The offer is open again' };
+    const lost: NextStep = { key: 'offer/rejected', label: 'They withdrew the offer' };
+    if (state === 'accepted') {
+      return [checks, ...documents, reopened, lost];
     }
-    return [
-      { key: 'offer/accepted', label: 'I accepted the offer' },
-      { key: 'offer/declined', label: 'I declined the offer' },
-      state === 'to_do'
-        ? { key: 'offer/waiting', label: 'I asked to discuss the offer' }
-        : { key: 'offer/to_do', label: 'They answered about the offer' },
-      withdrawn,
-    ];
+    return isOpen(status)
+      ? [
+          { key: 'offer/accepted', label: 'I accepted the offer' },
+          state === 'to_do'
+            ? { key: 'offer/waiting', label: 'I asked to discuss the offer' }
+            : { key: 'offer/to_do', label: 'They answered about the offer' },
+          checks,
+          ...documents,
+          { key: 'offer/declined', label: 'I declined the offer' },
+          lost,
+        ]
+      : [reopened];
+  }
+
+  const ends: NextStep[] = [
+    { key: `${stage}/rejected`, label: 'They said no' },
+    { key: `${stage}/no_answer`, label: 'They never answered' },
+    { key: `${stage}/withdrawn`, label: after.withdrew },
+    { key: `${stage}/canceled`, label: 'They canceled the position' },
+  ];
+  if (state === 'to_do') {
+    const isFirstTime = stage === 'documents' && !wasAt(history.slice(0, -1), 'documents');
+    const done = isFirstTime ? 'I sent my documents' : DONE[stage];
+    return choices(
+      [
+        { key: `${stage}/waiting`, label: done },
+        ...(stage === 'checks' ? [offer] : []),
+        ...documents,
+      ],
+      ends,
+    );
+  }
+  if (state === 'waitlisted') {
+    const [rejected, , withdrawn] = ends;
+    return choices(
+      [offer, interview, test, checks, ...documents],
+      [{ key: `${stage}/no_answer`, label: 'The list ended' }, withdrawn, rejected],
+    );
   }
   if (!isOpen(status)) {
-    return [
-      { key: `${stage}/waiting`, label: 'I am waiting for an answer again' },
-      TEST,
-      INTERVIEW,
-      OFFER,
-    ];
+    const again: NextStep = {
+      key: `${stage}/waiting`,
+      label: 'I am waiting for an answer again',
+    };
+    return [again, interview, test, ...documents, offer];
   }
-  if (state === 'to_do') {
-    return [{ key: `${stage}/waiting`, label: DONE[stage] }, ...ends(stage)];
-  }
-  const another = (step: NextStep, name: string): NextStep => ({
-    ...step,
-    label: `I was invited to another ${name}`,
-  });
-  return [
-    ...(stage === 'documents'
-      ? [{ key: 'documents/to_do', label: 'They asked for more information' } as const]
-      : []),
-    stage === 'assessment' ? another(TEST, 'test') : TEST,
-    stage === 'interview' ? another(INTERVIEW, 'interview') : INTERVIEW,
-    OFFER,
-    ...ends(stage),
-  ];
+
+  const listed: NextStep = {
+    key: `${stage}/waitlisted`,
+    label: 'They put me on a waiting list',
+  };
+  const more = (label: string): NextStep => ({ key: `${stage}/to_do`, label });
+  const met = [interview, test, ...documents, checks, listed, offer];
+  const forward: Record<typeof stage, readonly NextStep[]> = {
+    documents: isOffered
+      ? [offer, checks, more('They asked for more information')]
+      : [interview, test, more('They asked for more information'), checks, offer],
+    assessment: met,
+    interview: met,
+    checks: [
+      offer,
+      more('They need something else from me'),
+      ...(isOffered ? [] : [interview]),
+      ...documents,
+      listed,
+    ],
+  };
+  return choices(forward[stage], ends);
 }
+
+/**
+ * Whether to ask which documents were sent, and how: with the step that sends the first ones.
+ * What was only asked for is not sent yet.
+ */
+export const asksWhatWasSent = (history: readonly Status[], next: Status): boolean =>
+  next.stage === 'documents' &&
+  next.state !== 'to_do' &&
+  !history.some(({ stage, state }) => stage === 'documents' && state !== 'to_do');
 
 type DatedStep = Pick<StatusStep, 'stage' | 'date'>;
 

@@ -497,7 +497,7 @@ export const applicationTests = {
       'Interview (passed)',
       'Offer*',
     ]);
-    await app.updateStatus('Something else', { other: 'Checks to complete' });
+    await app.updateStatus('They have checks to do first');
     await app.expect('The stages', () => stagesOf(app), [
       'Preparation (passed)',
       'Documents (passed)',
@@ -507,5 +507,64 @@ export const applicationTests = {
       'Offer (received, not final)',
     ]);
     await seesStatus(app, 'Checks to complete');
+    await app.updateStatus('I did my part');
+    await app.updateStatus('The offer is final');
+    await seesStatus(app, 'Offer accepted');
+    await app.expect('The stages', () => stagesOf(app), [
+      'Preparation (passed)',
+      'Documents (passed)',
+      'Test',
+      'Interview (passed)',
+      'Checks (passed)',
+      'Offer*',
+    ]);
+  },
+  'TRK-22': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.updateStatus('I applied');
+    await app.updateStatus('I was invited to a test');
+    await app.updateStatus('I took the test');
+    await app.updateStatus('They put me on a waiting list');
+    await seesStatus(app, 'On a waiting list after the test');
+    await app.expect('Waiting for an answer', () => app.countOf('Waiting for an answer'), 1);
+    await app.expect('Closed', () => app.countOf('Closed'), 0);
+    const dialog = await openDialog(app, 'Update Status');
+    await app.sees(dialog.getByRole('radio', { name: /^I received an offer/ }));
+    await app.button('Cancel', true, dialog).click();
+    await app.updateStatus('The list ended');
+    await seesStatus(app, 'No answer after the test');
+    await app.expect('Closed', () => app.countOf('Closed'), 1);
+  },
+  'TRK-23': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.updateStatus('I have a test first');
+    await app.openDetails();
+    await app.expect('The stages', () => stagesOf(app), [
+      'Preparation (passed)',
+      'Test*',
+      'Documents',
+      'Interview',
+      'Offer',
+    ]);
+    await app.updateStatus('I took the test');
+    await app.updateStatus('They asked for my documents');
+    await seesStatus(app, 'Documents to prepare');
+    const dialog = await openDialog(app, 'Update Status');
+    await app.seesNo('What did you send?', dialog);
+    await app.tick('I sent my documents', dialog);
+    await app.sees('What did you send?', dialog);
+    await app.choose('How did you apply?', 'In person', dialog);
+    await save(app, dialog, 'Save Status');
+    await app.sees('In person', app.application());
+    await app.sees(`Applied ${dayFromToday(0)}`, app.application());
+    await app.expect('The stages', () => stagesOf(app), [
+      'Test (passed)',
+      'Preparation (passed)',
+      'Documents*',
+      'Interview',
+      'Offer',
+    ]);
   },
 };

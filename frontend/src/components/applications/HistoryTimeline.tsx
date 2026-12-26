@@ -1,5 +1,5 @@
 import type { StatusStep } from '../../api/applicationTypes';
-import { statusLabel } from '../../utils/applicationStatus';
+import { stepLabel } from '../../utils/applicationStatus';
 import { stateIcon, stateTone } from './stateLook';
 
 /** Every step of an application, the oldest first, with its day and note. */
@@ -25,7 +25,7 @@ export function HistoryTimeline({ history }: { history: readonly StatusStep[] })
             </span>
             <span className="min-w-0 cursor-text select-text pt-0.5 text-xs text-text-secondary">
               <span className={`block ${isLast ? 'font-semibold' : 'font-medium'} text-text-primary`}>
-                {statusLabel(step)}
+                {stepLabel(history, index)}
               </span>
               <span className="block text-[11px] tabular-nums text-text-muted">
                 {step.date || 'Day not known'}

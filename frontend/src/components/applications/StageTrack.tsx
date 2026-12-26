@@ -1,31 +1,37 @@
-import { FileText, Handshake, ListChecks, type LucideIcon, MessagesSquare, Send } from 'lucide-react';
-import type { Stage, StatusStep } from '../../api/applicationTypes';
-import { STAGES, STAGE_LABELS } from '../../utils/applicationStatus';
+import type { Application } from '../../api/applicationTypes';
+import { STAGE_LABELS } from '../../utils/applicationStatus';
+import { type TrackedStage, stageTrack } from '../../utils/stageTrack';
+import { STAGE_ICONS } from './stageLook';
 import { stateTone } from './stateLook';
 
-const STAGE_ICONS: Record<Stage, LucideIcon> = {
-  preparation: FileText,
-  documents: Send,
-  assessment: ListChecks,
-  interview: MessagesSquare,
-  offer: Handshake,
+const AHEAD_CLASS = 'border-border-subtle text-text-muted';
+const LOOK_CLASS: Record<Exclude<TrackedStage['look'], 'current'>, string> = {
+  passed: 'border-text-muted bg-surface-elevated text-text-secondary',
+  received: 'border-dashed border-text-muted bg-surface-elevated text-text-secondary',
+  skipped: AHEAD_CLASS,
+  coming: AHEAD_CLASS,
+};
+/** Without the room for every name, only the one of the current stage is shown. */
+const NAME_CLASS = {
+  five: { other: 'sr-only @xs:not-sr-only', first: 'self-start @xs:self-auto' },
+  six: { other: 'sr-only @md:not-sr-only', first: 'self-start @md:self-auto' },
 };
 
 interface StageTrackProps {
-  status: Pick<StatusStep, 'stage' | 'state'>;
-  /** Some applications skip a stage: only those they went through are marked. */
-  history: readonly Pick<StatusStep, 'stage'>[];
+  application: Pick<Application, 'status' | 'history' | 'stage_order'>;
 }
 
-/** How far an application got, from the preparation to the offer. */
-export function StageTrack({ status, history }: StageTrackProps) {
-  const reached = STAGES.indexOf(status.stage);
+/** How far an application got, in the order it really happened. */
+export function StageTrack({ application }: StageTrackProps) {
+  const { status, history, stage_order: order } = application;
+  const row = stageTrack(history.length > 0 ? history : [status], order);
+  const reached = row.findIndex(({ look }) => look === 'current');
+  const nameClass = NAME_CLASS[row.length > 5 ? 'six' : 'five'];
   return (
     <ol aria-label="Stages" className="flex items-start">
-      {STAGES.map((stage, index) => {
+      {row.map(({ stage, look }, index) => {
         const Icon = STAGE_ICONS[stage];
-        const isCurrent = index === reached;
-        const isPassed = index < reached && history.some((step) => step.stage === stage);
+        const isCurrent = look === 'current';
         return (
           <li
             key={stage}
@@ -44,23 +50,29 @@ export function StageTrack({ status, history }: StageTrackProps) {
             <span className="relative rounded-full bg-surface-panel">
               <span
                 className={`flex h-6 w-6 items-center justify-center rounded-full border ${
-                  isCurrent
-                    ? stateTone(status)
-                    : isPassed
-                      ? 'border-text-muted bg-surface-elevated text-text-secondary'
-                      : 'border-border-subtle text-text-muted'
+                  isCurrent ? stateTone(status) : LOOK_CLASS[look]
                 }`}
               >
                 <Icon aria-hidden="true" className="h-3 w-3" />
               </span>
             </span>
             <span
-              className={`cursor-text select-text text-[11px] leading-tight wrap-anywhere ${
-                isCurrent ? 'font-semibold text-text-primary' : 'text-text-muted'
+              className={`cursor-text select-text text-[11px] leading-tight ${
+                isCurrent
+                  ? `whitespace-nowrap font-semibold text-text-primary ${index === 0 ? nameClass.first : ''}`
+                  : `text-text-muted ${nameClass.other}`
               }`}
             >
               {STAGE_LABELS[stage]}
-              {isPassed && <span className="sr-only"> (passed)</span>}
+              {look === 'passed' && <span className="sr-only"> (passed)</span>}
+              {look === 'received' && (
+                <>
+                  <span className="sr-only"> (received, not final)</span>
+                  <span aria-hidden="true" className="block">
+                    not final
+                  </span>
+                </>
+              )}
             </span>
           </li>
         );

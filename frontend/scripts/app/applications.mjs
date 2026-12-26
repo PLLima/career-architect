@@ -37,6 +37,18 @@ const historyOf = (app) =>
     .getByRole('listitem')
     .evaluateAll((steps) => steps.map((step) => step.innerText.split('\n').filter(Boolean)));
 
+/** The row of stages, in its order: where it stands has a star, and what is still ahead no mark. */
+const stagesOf = (app) =>
+  app.page
+    .getByRole('list', { name: 'Stages' })
+    .getByRole('listitem')
+    .evaluateAll((stages) =>
+      stages.map((stage) => {
+        const [, name, mark = ''] = /^(\w+)( \([^)]+\))?/.exec(stage.innerText.trim());
+        return `${name}${stage.ariaCurrent ? '*' : mark}`;
+      }),
+    );
+
 /** The job titles of the list, from the first one to the last. */
 const titlesOf = (app) =>
   app.page.getByRole('article').getByRole('heading', { level: 3 }).allInnerTexts();
@@ -468,5 +480,32 @@ export const applicationTests = {
     await app.sees('Open Cover Letter', app.application('Robotics Intern'));
     await app.sees('Open Resume', app.application('Robotics Intern'));
     await app.expect('The number of applications', () => app.page.getByRole('article').count(), 1);
+  },
+  'TRK-21': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.updateStatus('I applied');
+    await app.updateStatus('I was invited to an interview');
+    await app.updateStatus('I had the interview');
+    await app.updateStatus('I received an offer');
+    await app.updateStatus('I accepted the offer');
+    await app.openDetails();
+    await app.expect('The stages', () => stagesOf(app), [
+      'Preparation (passed)',
+      'Documents (passed)',
+      'Test',
+      'Interview (passed)',
+      'Offer*',
+    ]);
+    await app.updateStatus('Something else', { other: 'Checks to complete' });
+    await app.expect('The stages', () => stagesOf(app), [
+      'Preparation (passed)',
+      'Documents (passed)',
+      'Test',
+      'Interview (passed)',
+      'Checks*',
+      'Offer (received, not final)',
+    ]);
+    await seesStatus(app, 'Checks to complete');
   },
 };

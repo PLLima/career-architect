@@ -100,6 +100,7 @@ export function HistoryFields({ steps, onChange }: HistoryFieldsProps) {
                 <StatusField
                   label="Status"
                   value={keyOf(step)}
+                  before={steps.slice(0, index)}
                   onChange={(next) => editStep(index, statusOf(next))}
                 />
                 <DayField

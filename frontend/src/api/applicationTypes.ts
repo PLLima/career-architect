@@ -1,12 +1,25 @@
 import type { ArchivedDocument } from './profileTypes';
 import type { GeminiTier, LLMProvider } from './types';
 
-/** How far an application got. */
-export type Stage = 'preparation' | 'documents' | 'assessment' | 'interview' | 'offer';
-/** What happens there: `to_do` is one's own turn, `waiting` the employer's, the rest are ends. */
+/**
+ * How far an application got. `checks` are references, a medical exam, a visa and the like,
+ * before or after an offer.
+ */
+export type Stage =
+  | 'preparation'
+  | 'documents'
+  | 'assessment'
+  | 'interview'
+  | 'checks'
+  | 'offer';
+/**
+ * What happens there: `to_do` is one's own turn, `waiting` and `waitlisted` (on a waiting or
+ * reserve list) are the employer's, the rest are ends.
+ */
 export type State =
   | 'to_do'
   | 'waiting'
+  | 'waitlisted'
   | 'rejected'
   | 'withdrawn'
   | 'canceled'

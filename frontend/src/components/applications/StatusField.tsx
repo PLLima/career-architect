@@ -1,3 +1,4 @@
+import type { StatusStep } from '../../api/applicationTypes';
 import {
   STATUS_KEYS,
   type StatusKey,
@@ -7,19 +8,19 @@ import {
 import { ChosenField } from '../ui/ChosenField';
 import { SelectMenu } from '../ui/SelectMenu';
 
-const OPTIONS = STATUS_KEYS.map((value) => ({ value, label: statusLabel(statusOf(value)) }));
-
 interface StatusFieldProps {
   label: string;
   /** Anything that is not a status counts as not chosen yet. */
   value: string;
   /** A status that cannot be chosen, because the application has it already. */
   except?: StatusKey;
+  /** The steps before it, which some statuses are named after. */
+  before: readonly StatusStep[];
   onChange: (value: StatusKey) => void;
 }
 
 /** One of all the statuses an application can have, which has to be chosen. */
-export function StatusField({ label, value, except, onChange }: StatusFieldProps) {
+export function StatusField({ label, value, except, before, onChange }: StatusFieldProps) {
   const chosen = STATUS_KEYS.find((key) => key === value) ?? '';
   return (
     <ChosenField label={label} value={chosen} error={chosen ? undefined : 'Choose a status.'}>
@@ -31,7 +32,10 @@ export function StatusField({ label, value, except, onChange }: StatusFieldProps
           value={chosen}
           placeholder="Choose a status"
           onChange={(next) => next && onChange(next)}
-          options={OPTIONS.filter((option) => option.value !== except)}
+          options={STATUS_KEYS.filter((key) => key !== except).map((key) => ({
+            value: key,
+            label: statusLabel(statusOf(key), before),
+          }))}
         />
       )}
     </ChosenField>

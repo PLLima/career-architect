@@ -32,7 +32,7 @@ export const documentText = (doc: ArchivedDocument): string =>
     documentFacts(doc),
     documentType(doc),
     doc.target_language && languageName(doc.target_language),
-    ...doc.applications.map(statusLabel),
+    ...doc.applications.map((application) => statusLabel(application)),
   ].join(' ');
 
 const named = (label: string): BrowseOption[] => [{ value: label, label }];

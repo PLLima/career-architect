@@ -145,7 +145,7 @@ export function ApplicationDetailsPanel({
 
   return (
     <div id={id} className="mt-3.5 space-y-4 border-t border-border-subtle pt-3.5">
-      <StageTrack status={status} history={history} />
+      <StageTrack application={application} />
       <EnglishNotice
         application={application}
         english={english}

@@ -133,6 +133,29 @@ describe('ApplicationsView', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('shows the stages in the order they happened, and an offer that is not final', async () => {
+    const checked = makeApplication({
+      history: [
+        makeStep('interview/waiting', '2026-11-20'),
+        makeStep('offer/accepted', '2026-11-25'),
+        makeStep('preparation/to_do', '2026-11-26'),
+      ],
+    });
+    await renderView([checked], { initialId: 'a-1' });
+    // The documents were not the first step, and are named for that everywhere.
+    expect(card().getAllByText('Documents to prepare')).toHaveLength(2);
+    const stages = within(card().getByRole('list', { name: 'Stages' })).getAllByRole('listitem');
+    expect(stages.map((stage) => stage.textContent)).toEqual([
+      'Interview (passed)',
+      'Preparation',
+      'Documents',
+      'Offer (received, not final)not final',
+    ]);
+    expect(stages[1]).toHaveAttribute('aria-current', 'step');
+    expect(within(stages[3]).getByText('not final')).toHaveAttribute('aria-hidden', 'true');
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('shows what was known about an event instead of a job posting', async () => {
     const { posting } = SECOND;
     const handout = (description: string) =>

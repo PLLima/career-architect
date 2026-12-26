@@ -8,7 +8,7 @@ import type {
 } from '../../api/applicationTypes';
 import type { ArchivedDocument, ArchivedDocumentsResponse } from '../../api/profileTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
-import { applyingStep, dayAfter, dayBefore } from '../../utils/applicationStatus';
+import { applyingStep, canHaveSent, dayAfter, dayBefore } from '../../utils/applicationStatus';
 import { checkRequired } from '../../utils/contactChecks';
 import { languageName } from '../../utils/languageNames';
 import { localIsoDate } from '../../utils/localTime';
@@ -104,7 +104,7 @@ export function DetailsDialog({
   const { history, answered_questions: answers } = draft;
   const applying = applyingStep(history);
   // An application that ends before it was sent has nothing that was sent.
-  const wasSent = history.at(-1)?.stage !== 'preparation';
+  const wasSent = canHaveSent(history);
   const editAnswer = (index: number, patch: Partial<AnsweredQuestion>) =>
     edit(({ answered_questions: now }) => ({
       answered_questions: now.map((item, at) => (at === index ? { ...item, ...patch } : item)),

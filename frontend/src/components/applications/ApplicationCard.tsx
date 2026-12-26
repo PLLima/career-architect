@@ -3,7 +3,7 @@ import { useId } from 'react';
 import type { Application, SentDocument } from '../../api/applicationTypes';
 import type { DocumentArchiveCollection } from '../../api/profileTypes';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
-import { type Situation, situationOf } from '../../utils/applicationStatus';
+import { type Situation, canHaveSent, situationOf } from '../../utils/applicationStatus';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { ApplicationDetailsPanel } from './ApplicationDetailsPanel';
@@ -57,10 +57,10 @@ export interface ApplicationCardProps {
 /** One application: where it stands, what was sent, and on request everything else. */
 export function ApplicationCard(props: ApplicationCardProps) {
   const { application, isExpanded, onToggle, documentUrl, onAction } = props;
-  const { posting, status } = application;
+  const { posting, status, history } = application;
   const titleId = useId();
   const detailsId = useId();
-  const hasApplied = status.stage !== 'preparation';
+  const showsSent = canHaveSent([...history, status]);
   const written = documentsOf(application);
 
   return (
@@ -92,7 +92,7 @@ export function ApplicationCard(props: ApplicationCardProps) {
                 <Fact icon={CalendarDays}>{`Applied ${application.applied_at}`}</Fact>
               )}
             </p>
-            <StatusPill status={status} />
+            <StatusPill status={status} before={history.slice(0, -1)} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -135,7 +135,7 @@ export function ApplicationCard(props: ApplicationCardProps) {
               ) : (
                 <span className="cursor-text select-text">{DOCUMENT_NAMES[name]} deleted</span>
               )}
-              {hasApplied && (
+              {showsSent && (
                 <span className="cursor-text select-text">
                   {application.sent_documents.includes(name) ? 'Sent' : 'Not sent'}
                 </span>

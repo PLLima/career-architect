@@ -320,6 +320,17 @@ export function makeScenes(page, address) {
       await button('Details', true).first().click();
       await page.getByRole('list', { name: 'Stages' }).waitFor();
     },
+    // The longest row of stages, with an offer that is not final yet.
+    applicationChecks: async () => {
+      await goTo(5);
+      await page
+        .getByRole('article')
+        .filter({ hasText: 'Checks to complete' })
+        .getByRole('button', { name: 'Details', exact: true })
+        .first()
+        .click();
+      await page.getByRole('list', { name: 'Stages' }).scrollIntoViewIfNeeded();
+    },
     applicationOriginal: async () => {
       await scenes.applicationDetails();
       await button('Original text: Job posting').click();

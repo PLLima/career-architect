@@ -4,6 +4,7 @@ import {
   CircleHelp,
   CircleX,
   Hourglass,
+  ListOrdered,
   type LucideIcon,
   MailQuestion,
   PencilLine,
@@ -16,6 +17,7 @@ import { situationOf } from '../../utils/applicationStatus';
 const STATE_ICONS: Record<State, LucideIcon> = {
   to_do: PencilLine,
   waiting: Hourglass,
+  waitlisted: ListOrdered,
   accepted: CircleCheck,
   rejected: CircleX,
   declined: Undo2,

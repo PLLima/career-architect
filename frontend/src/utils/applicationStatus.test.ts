@@ -4,6 +4,8 @@ import {
   STAGES,
   STATUS_KEYS,
   applyingStep,
+  canHaveSent,
+  currentLabel,
   dayAfter,
   dayBefore,
   isOpen,
@@ -11,6 +13,7 @@ import {
   nextSteps,
   situationOf,
   statusLabel,
+  stepLabel,
   statusOf,
 } from './applicationStatus';
 import type { Stage } from '../api/applicationTypes';
@@ -23,10 +26,10 @@ const HINTS = {
 
 describe('where an application can stand', () => {
   it('is the same as in the service, each with its own name', () => {
-    expect(STATUS_KEYS).toEqual(
-      Object.entries(examples.states).flatMap(([stage, states]) =>
-        states.map((state) => `${stage}/${state}`),
-      ),
+    expect([...STATUS_KEYS].sort()).toEqual(
+      Object.entries(examples.states)
+        .flatMap(([stage, states]) => states.map((state) => `${stage}/${state}`))
+        .sort(),
     );
     expect(STAGES).toEqual(Object.keys(examples.states));
     expect(new Set(STATUS_KEYS.map((key) => statusLabel(statusOf(key)))).size).toBe(
@@ -39,9 +42,48 @@ describe('where an application can stand', () => {
     expect(statusLabel({ stage: 'offer', state: 'no_answer' })).toBe('Unknown status');
   });
 
+  it.each([
+    ['preparation/to_do', 'Not applied yet', 'Documents to prepare'],
+    ['preparation/withdrawn', 'Not used', 'Withdrawn before sending documents'],
+    [
+      'preparation/canceled',
+      'Closed before you applied',
+      'Position canceled before you sent documents',
+    ],
+  ] as const)('has another name for %s once a test or an interview came first', (key, usual, later) => {
+    const status = statusOf(key);
+    expect(statusLabel(status)).toBe(usual);
+    expect(statusLabel(status, [{ stage: 'preparation' }])).toBe(usual);
+    expect(statusLabel(status, [{ stage: 'assessment' }])).toBe(later);
+  });
+
+  it('asks for more information only when documents were sent before', () => {
+    const status = statusOf('documents/to_do');
+    expect(statusLabel(status)).toBe('More information to send');
+    expect(statusLabel(status, [{ stage: 'documents' }])).toBe('More information to send');
+    expect(statusLabel(status, [{ stage: 'interview' }])).toBe('Documents to send');
+    const history = [statusOf('interview/waiting'), statusOf('preparation/to_do'), status];
+    expect(history.map((_, index) => stepLabel(history, index))).toEqual([
+      'Awaiting the interview result',
+      'Documents to prepare',
+      'Documents to send',
+    ]);
+    expect(currentLabel({ status, history })).toBe('Documents to send');
+  });
+
+  it('has nothing sent before the documents, and keeps what was sent afterwards', () => {
+    const at = (...stages: Stage[]) => canHaveSent(stages.map((stage) => ({ stage })));
+    expect(at('preparation')).toBe(false);
+    expect(at('assessment', 'preparation')).toBe(false);
+    expect(at('assessment')).toBe(true);
+    expect(at('assessment', 'preparation', 'documents')).toBe(true);
+    expect(at('documents', 'interview', 'preparation')).toBe(true);
+  });
+
   it('says whose turn it is', () => {
     expect(situationOf({ state: 'to_do' })).toBe('mine');
     expect(situationOf({ state: 'waiting' })).toBe('theirs');
+    expect(situationOf({ state: 'waitlisted' })).toBe('theirs');
     expect(situationOf({ state: 'declined' })).toBe('closed');
   });
 

@@ -5,10 +5,9 @@ import {
   STAGES,
   STAGE_LABELS,
   STATUS_KEYS,
+  currentLabel,
   keyOf,
   situationOf,
-  statusLabel,
-  statusOf,
 } from '../../utils/applicationStatus';
 import {
   type BrowseConfig,
@@ -31,7 +30,7 @@ export const applicationText = ({ posting, notes, ...application }: Application)
     application.event_name,
     posting.external_id,
     ...posting.brief.tools,
-    statusLabel(application.status),
+    currentLabel(application),
     notes,
   ].join(' ');
 
@@ -63,9 +62,15 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
       key: 'status',
       label: 'Status',
       allLabel: 'All statuses',
-      options: () =>
-        STATUS_KEYS.map((key) => ({ value: key, label: statusLabel(statusOf(key)) })),
-      matches: ({ status }, value) => keyOf(status) === value,
+      // By name, because some statuses have another one when the documents did not come first.
+      options: (items) =>
+        STATUS_KEYS.flatMap((key) =>
+          distinctOptions(
+            items.filter(({ status }) => keyOf(status) === key),
+            (item) => [{ value: currentLabel(item), label: currentLabel(item) }],
+          ),
+        ),
+      matches: (item, value) => currentLabel(item) === value,
     },
     byName('company', 'Company', 'All companies', ({ posting }) => posting.company),
     byName('country', 'Country', 'All countries', ({ posting }) => posting.country),

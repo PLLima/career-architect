@@ -3,6 +3,7 @@ import type { Application, Channel, SentDocument, StatusInput } from '../../api/
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import {
   STATUS_KEYS,
+  currentLabel,
   dayBefore,
   keyOf,
   nextSteps,
@@ -41,7 +42,7 @@ interface StatusDialogProps {
 
 /** Asks what happened, in the words of the person, and says where the application is then. */
 export function StatusDialog({ application, isSaving, error, onSave, onClose }: StatusDialogProps) {
-  const { status, posting } = application;
+  const { status, history, posting } = application;
   const steps = nextSteps(status);
   const options = [...steps, { key: OTHER, label: 'Something else' } as const];
   const { draft, edit, isChanged, isRestored, forget } = useKeptDraft<StatusDraft>({
@@ -87,7 +88,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
   return (
     <FormDialog
       title="Update Status"
-      description={`${posting.title}, ${posting.company}. Now: ${statusLabel(status)}.`}
+      description={`${posting.title}, ${posting.company}. Now: ${currentLabel(application)}.`}
       widthClass="max-w-lg"
       saveLabel="Save Status"
       isSaving={isSaving}
@@ -122,7 +123,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
               <span className="block font-medium text-text-primary">{label}</span>
               {value !== OTHER && (
                 <span className="block text-[11px] text-text-muted">
-                  {statusLabel(statusOf(value))}
+                  {statusLabel(statusOf(value), history)}
                 </span>
               )}
             </span>
@@ -132,7 +133,13 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
       </fieldset>
 
       {choice === OTHER && (
-        <StatusField label="New status" value={other} except={keyOf(status)} onChange={(next) => edit({ other: next })} />
+        <StatusField
+          label="New status"
+          value={other}
+          except={keyOf(status)}
+          before={history}
+          onChange={(next) => edit({ other: next })}
+        />
       )}
 
       {isApplying && (
@@ -149,7 +156,7 @@ export function StatusDialog({ application, isSaving, error, onSave, onClose }: 
         range={
           next?.stage === 'preparation'
             ? {}
-            : { after: dayBefore(application.history, application.history.length) }
+            : { after: dayBefore(history, history.length) }
         }
         onChange={(next) => edit({ date: next })}
       />

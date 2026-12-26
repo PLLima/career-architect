@@ -7,34 +7,51 @@ import type { Stage, State, StatusStep } from '../api/applicationTypes';
 type Status = Pick<StatusStep, 'stage' | 'state'>;
 export type StatusKey = `${Stage}/${State}`;
 
-/** Every status with its name, in the order an application goes through them. */
+/** Every status with its name, by how far an application got. */
 const STATUS_LABELS: Partial<Record<StatusKey, string>> = {
   'preparation/to_do': 'Not applied yet',
   'preparation/withdrawn': 'Not used',
   'preparation/canceled': 'Closed before you applied',
   'documents/to_do': 'More information to send',
   'documents/waiting': 'Sent, awaiting an answer',
+  'documents/waitlisted': 'On a waiting list after applying',
   'documents/rejected': 'Rejected after document review',
   'documents/withdrawn': 'Withdrawn after applying',
   'documents/canceled': 'Position canceled after you applied',
   'documents/no_answer': 'No answer to the application',
   'assessment/to_do': 'Test to take',
   'assessment/waiting': 'Awaiting the test result',
+  'assessment/waitlisted': 'On a waiting list after the test',
   'assessment/rejected': 'Rejected after the test',
   'assessment/withdrawn': 'Withdrawn at the test stage',
   'assessment/canceled': 'Position canceled at the test stage',
   'assessment/no_answer': 'No answer after the test',
   'interview/to_do': 'Interview to attend',
   'interview/waiting': 'Awaiting the interview result',
+  'interview/waitlisted': 'On a waiting list after the interview',
   'interview/rejected': 'Rejected after the interview',
   'interview/withdrawn': 'Withdrawn at the interview stage',
   'interview/canceled': 'Position canceled at the interview stage',
   'interview/no_answer': 'No answer after the interview',
+  'checks/to_do': 'Checks to complete',
+  'checks/waiting': 'Awaiting the result of the checks',
+  'checks/waitlisted': 'On a waiting list after the checks',
+  'checks/rejected': 'Rejected after the checks',
+  'checks/withdrawn': 'Withdrawn during the checks',
+  'checks/canceled': 'Position canceled during the checks',
+  'checks/no_answer': 'No answer after the checks',
   'offer/to_do': 'Offer to answer',
   'offer/waiting': 'Offer under discussion',
   'offer/accepted': 'Offer accepted',
   'offer/declined': 'Offer declined',
   'offer/rejected': 'Offer withdrawn by the employer',
+};
+
+/** Their names when a test, an interview or an offer came before the documents. */
+const LATER_LABELS: Partial<Record<StatusKey, string>> = {
+  'preparation/to_do': 'Documents to prepare',
+  'preparation/withdrawn': 'Withdrawn before sending documents',
+  'preparation/canceled': 'Position canceled before you sent documents',
 };
 
 export const STATUS_KEYS = Object.keys(STATUS_LABELS) as StatusKey[];
@@ -44,8 +61,10 @@ export const STAGE_LABELS: Record<Stage, string> = {
   documents: 'Documents',
   assessment: 'Test',
   interview: 'Interview',
+  checks: 'Checks',
   offer: 'Offer',
 };
+/** By how far an application got. The order they come in is up to each one (`stageTrack.ts`). */
 export const STAGES = Object.keys(STAGE_LABELS) as Stage[];
 
 export const keyOf = ({ stage, state }: Status): StatusKey => `${stage}/${state}`;
@@ -55,8 +74,40 @@ export function statusOf(key: StatusKey): Status {
   return { stage, state };
 }
 
-export const statusLabel = (status: Status): string =>
-  STATUS_LABELS[keyOf(status)] ?? 'Unknown status';
+type Visit = Pick<Status, 'stage'>;
+
+const wasAt = (steps: readonly Visit[], stage: Stage): boolean =>
+  steps.some((step) => step.stage === stage);
+/** Whether anything happened besides hearing of the position. */
+const hasBegun = (steps: readonly Visit[]): boolean =>
+  steps.some(({ stage }) => stage !== 'preparation');
+
+/**
+ * Whether documents can have been sent. Preparing them after a test or an interview that came
+ * first, or once more, takes nothing back.
+ */
+export const canHaveSent = (steps: readonly Visit[]): boolean =>
+  wasAt(steps, 'documents') || steps.at(-1)?.stage !== 'preparation';
+
+/** The name of a status, with the steps `before` it when they are known. */
+export function statusLabel(status: Status, before?: readonly Visit[]): string {
+  const key = keyOf(status);
+  if (before && key === 'documents/to_do' && !wasAt(before, 'documents')) {
+    return 'Documents to send';
+  }
+  const later = before && hasBegun(before) ? LATER_LABELS[key] : undefined;
+  return later ?? STATUS_LABELS[key] ?? 'Unknown status';
+}
+
+/** The name of where an application stands. */
+export const currentLabel = (application: {
+  status: Status;
+  history: readonly Status[];
+}): string => statusLabel(application.status, application.history.slice(0, -1));
+
+/** The name of a step of a history. */
+export const stepLabel = (history: readonly Status[], index: number): string =>
+  statusLabel(history[index], history.slice(0, index));
 
 /** Whose turn it is. */
 export type Situation = 'mine' | 'theirs' | 'closed';
@@ -67,8 +118,14 @@ export const SITUATION_LABELS: Record<Situation, string> = {
   closed: 'Closed',
 };
 
+const SITUATIONS: Partial<Record<State, Situation>> = {
+  to_do: 'mine',
+  waiting: 'theirs',
+  waitlisted: 'theirs',
+};
+
 export const situationOf = ({ state }: Pick<Status, 'state'>): Situation =>
-  state === 'to_do' ? 'mine' : state === 'waiting' ? 'theirs' : 'closed';
+  SITUATIONS[state] ?? 'closed';
 
 export const isOpen = (status: Pick<Status, 'state'>): boolean => situationOf(status) !== 'closed';
 
@@ -83,7 +140,7 @@ const TEST: NextStep = { key: 'assessment/to_do', label: 'I was invited to a tes
 const INTERVIEW: NextStep = { key: 'interview/to_do', label: 'I was invited to an interview' };
 const OFFER: NextStep = { key: 'offer/to_do', label: 'I received an offer' };
 
-const ends = (stage: 'documents' | 'assessment' | 'interview'): NextStep[] => [
+const ends = (stage: keyof typeof DONE): NextStep[] => [
   { key: `${stage}/rejected`, label: 'They said no' },
   { key: `${stage}/no_answer`, label: 'They never answered' },
   { key: `${stage}/withdrawn`, label: 'I withdrew my application' },
@@ -94,6 +151,7 @@ const DONE = {
   documents: 'I sent the information',
   assessment: 'I took the test',
   interview: 'I had the interview',
+  checks: 'I did my part',
 } as const;
 
 /** What usually happens next; every other status can be chosen too. */

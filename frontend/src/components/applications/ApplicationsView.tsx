@@ -7,7 +7,7 @@ import { useBrowse } from '../../hooks/useBrowse';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import { forgetDraft, keptDraftOf } from '../../hooks/useKeptDraft';
 import { announce } from '../../utils/announce';
-import { statusLabel } from '../../utils/applicationStatus';
+import { currentLabel, stepLabel } from '../../utils/applicationStatus';
 import { errorMessage } from '../../utils/errorMessage';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { APPLICATION_DRAFT_KEY, APPLICATION_FORMS } from '../../utils/unsavedForms';
@@ -155,7 +155,7 @@ export function ApplicationsView({
       },
       (now) => {
         const changed = now.find((other) => other.id === id);
-        return changed ? `Saved. ${statusLabel(changed.status)}.` : 'Saved.';
+        return changed ? `Saved. ${currentLabel(changed)}.` : 'Saved.';
       },
     );
 
@@ -171,7 +171,6 @@ export function ApplicationsView({
     );
 
   const formProps = { isSaving, error, onClose: closeDialog };
-  const previousStep = open?.history.at(-2);
 
   return (
     <main
@@ -309,7 +308,7 @@ export function ApplicationsView({
           onSave={(details) => void change(open.id, () => api.updateApplication(open.id, details))}
         />
       )}
-      {open && previousStep && dialog?.action === 'undo' && (
+      {open && open.history.length > 1 && dialog?.action === 'undo' && (
         <ConfirmDialog
           title="Undo the last step?"
           confirmLabel="Undo Step"
@@ -319,8 +318,8 @@ export function ApplicationsView({
         >
           {error ?? (
             <>
-              “{statusLabel(open.status)}” and its note are removed. The application is at “
-              {statusLabel(previousStep)}” again.
+              “{currentLabel(open)}” and its note are removed. The application is at “
+              {stepLabel(open.history, open.history.length - 2)}” again.
             </>
           )}
         </ConfirmDialog>

@@ -358,6 +358,7 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-18 🤖 | In **Edit Job Posting**, open **Standard Form** and change a line. Then change **Job posting** to **There was no posting**. | The line is changed under **Details**. Without a posting, its text is shown as context, and nothing asks to put it in its standard form. |
 | ☐ | TRK-19 🤖 | Sort by **Day of the last step**. Then update the status of the application that comes last, and give the step a later day than all others have. | The application with the newest step comes first, and the updated one moves there. The button next to the list of orders turns them around. |
 | ☐ | TRK-20 🤖 🌐 | Write a resume and a letter for one posting, and publish only the resume. Correct the job title in its application with **Edit Job Posting**, go back to the Document Studio, and publish the letter. | The letter joins the same application, which keeps the corrected title. There is no second one. |
+| ☐ | TRK-21 🤖 | Accept an offer. Then select **Update Status**, **Something else**, and **Checks to complete**, for the references, the medical exam or the visa that the employer still asks for. | The row of stages gets **Checks**, where the application stands. The offer stays at the end, with a dashed circle and the words "not final". A stage that was skipped is still shown, but dimmed. |
 
 ---
 

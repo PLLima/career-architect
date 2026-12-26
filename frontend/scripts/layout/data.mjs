@@ -296,13 +296,24 @@ const readme = `# Hi, I am Ada\n\n${list(
 ).join('\n')}`;
 
 // Every kind of status, with the longest names and texts, and documents that are gone.
-const STATUSES = [
-  ['interview', 'waiting'],
-  ['preparation', 'to_do'],
-  ['assessment', 'to_do'],
-  ['documents', 'waiting'],
-  ['documents', 'rejected'],
-  ['offer', 'accepted'],
+const PREPARING = ['preparation', 'to_do'];
+const PATHS = [
+  [PREPARING, ['interview', 'waiting']],
+  [PREPARING],
+  [PREPARING, ['assessment', 'to_do']],
+  [PREPARING, ['documents', 'waiting']],
+  [PREPARING, ['documents', 'rejected']],
+  [PREPARING, ['documents', 'waiting'], ['offer', 'accepted']],
+  // The longest row of stages: checks before an accepted offer is final.
+  [
+    PREPARING,
+    ['documents', 'waiting'],
+    ['interview', 'waiting'],
+    ['offer', 'accepted'],
+    ['checks', 'to_do'],
+  ],
+  // An exam that came before the documents.
+  [['assessment', 'waitlisted']],
 ];
 const NO_BRIEF = {
   summary: [],
@@ -328,13 +339,13 @@ const BRIEF = {
   process: ['Online form, then a technical interview'],
 };
 const application = (index) => {
-  const [stage, state] = STATUSES[index % STATUSES.length];
-  const hasApplied = stage !== 'preparation';
   const date = `2026-12-0${1 + (index % 4)}`;
-  const history = [
-    { stage: 'preparation', state: 'to_do', date: '2026-11-30', note: '' },
-    { stage, state, date, note: 'The first round is by phone, with two people of the team.' },
-  ];
+  const history = PATHS[index % PATHS.length].map(([stage, state]) =>
+    stage === 'preparation'
+      ? { stage, state, date: '2026-11-30', note: '' }
+      : { stage, state, date, note: 'The first round is by phone, with two people of the team.' },
+  );
+  const hasApplied = history.some(({ stage }) => stage === 'documents');
   return {
     id: `application-${index}`,
     posting: {

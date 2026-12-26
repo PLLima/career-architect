@@ -321,3 +321,11 @@ class DatabaseClient:
             reverse=True,
         )
         return docs[:limit]
+
+    def get_application_outcomes(self, professional_id: Any) -> list[dict[str, Any]]:
+        """Which documents each application of a person sent, and the steps that came after."""
+        fields = (
+            "resumeId", "coverLetterId", "sentDocuments", "statusHistory", "status", "appliedAt",
+        )  # fmt: skip
+        owner = {"professionalId": build_professional_id_match(professional_id)}
+        return list(self.db.applications.find(owner, dict.fromkeys(fields, 1)))

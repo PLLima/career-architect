@@ -49,6 +49,7 @@ from src.utils.document_corpus import (
     HistoricalCorpus,
     build_exemplar_block,
 )
+from src.utils.document_standing import read_standings
 from src.utils.document_types import stored_type
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
@@ -400,13 +401,12 @@ def build_exemplar_for_provider(
     gemini_tier: str | None = "paid",
 ) -> str:
     """
-    Return a historical exemplar block for Paid Cloud runs, or empty for
-    bounded local Ollama and Free Tier (`gemini-3.5-flash-lite`) runs so
-    smaller models never imitate raw `.tex` syntax inside Stage 1 blueprints.
+    An earlier letter as an example of the person's tone, for a letter by a paid cloud model.
+    The smaller models copy what an example says, and a resume needs none.
     """
-    if active_provider == "ollama" or gemini_tier == "free":
+    if doc_type != "cover_letter" or active_provider == "ollama" or gemini_tier == "free":
         return ""
-    return build_exemplar_block(doc_type, language, query, corpus, max_chars=1000)
+    return build_exemplar_block(language, query, corpus)
 
 
 def start_selection(
@@ -421,8 +421,9 @@ def load_historical_corpus(
     db_client: DatabaseClient, professional_id: Any
 ) -> HistoricalCorpus:
     """
-    The saved resumes and cover letters of one person. Without a person there are none,
-    because everybody else's are not theirs, and a database that fails does not stop a run.
+    The saved resumes and cover letters of one person, and how well each one did. Without a
+    person there are none, because everybody else's are not theirs, and a database that fails
+    does not stop a run.
     """
     if professional_id is None:
         return HistoricalCorpus()
@@ -438,6 +439,7 @@ def load_historical_corpus(
             cover_letters=(
                 tuple(cover_letters) if isinstance(cover_letters, list) else ()
             ),
+            standings=read_standings(db_client.get_application_outcomes(professional_id)),
         )
     except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         logger.debug("Skipping historical corpus calibration: %s", exc)

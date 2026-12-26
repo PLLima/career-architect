@@ -1,18 +1,17 @@
 """
-Post-web historical document corpus advisor.
+What the saved documents of a person teach the next one.
 
-Runs strictly AFTER fresh web research to:
-1. Calibrate uncertain cultural-standard / target-language decisions using
-   previously approved resumes and cover letters in MongoDB.
-2. Retrieve a single compact, token-budgeted style/structure exemplar in the
-   target language (especially valuable for Cover Letters) without risking
-   context overflow on local 8192-token models.
+1. They choose which earlier documents to learn from: those that got further first, and the
+   rejected ones only while there are few (`used_documents`).
+2. After the company research, they settle a doubtful language or cultural standard.
+3. The best earlier letter shows the model how the person writes.
 """
 
 import re
 from collections import Counter
-from dataclasses import dataclass, replace
-from typing import Any, Literal
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
+from typing import Any, Final, Literal
 
 from src.utils.company_research import (
     BASELINE_STRATEGIES,
@@ -24,7 +23,15 @@ from src.utils.company_research import (
 )
 from src.utils.count_of import count_of
 from src.utils.countries import country_name
-from src.utils.document_types import read_type
+from src.utils.document_standing import Standing
+from src.utils.document_types import COVER_LETTER, read_type
+from src.utils.letter_editing import letter_prose
+from src.utils.role_words import role_words
+
+# Only documents of one kind are compared.
+DocumentKind = Literal["targeted_resume", "networking_resume", "cover_letter"]
+# With fewer than this, even a rejected document is better than none.
+ENOUGH_DOCUMENTS: Final = 5
 
 _ANGLO_MARKET_COUNTRIES: frozenset[str] = frozenset(
     {
@@ -69,10 +76,9 @@ _INTERESTS_RE = re.compile(
     r"\\section\*?\{[^}]*(?:interests|centres d['’]int[eé]r[eê]t|interesses)[^}]*\}",
     re.IGNORECASE,
 )
-_TOKEN_RE = re.compile(r"[a-zA-ZÀ-ÿ0-9+#]{3,}")
 _BEGIN_DOC_RE = re.compile(r"\\begin\{document\}", re.IGNORECASE)
-_END_DOC_RE = re.compile(r"\\end\{document\}", re.IGNORECASE)
-_LATEX_COMMENT_RE = re.compile(r"(?m)^\s*%.*$")
+# Shorter than this, an example shows nothing of how somebody writes.
+_SHORTEST_EXAMPLE = 80
 
 
 @dataclass(frozen=True)
@@ -88,10 +94,26 @@ class CorpusQuery:
 
 @dataclass(frozen=True)
 class HistoricalCorpus:
-    """Projected historical resumes and cover letters fetched from MongoDB."""
+    """The saved documents of a person, the newest first, and how well each one did."""
 
     resumes: tuple[dict[str, Any], ...] = ()
     cover_letters: tuple[dict[str, Any], ...] = ()
+    # By the ID of a document. One that is missing here is not known to have done anything.
+    standings: Mapping[str, Standing] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class UsedDocument:
+    """An earlier document that is good enough to learn from."""
+
+    record: dict[str, Any]
+    standing: Standing
+    is_letter: bool = False
+
+    @property
+    def metadata(self) -> dict[str, Any]:
+        """What it was written for."""
+        return self.record["metadata"]
 
 
 def _normalize_doc_language(raw_lang: Any) -> ResolvedLanguage | None:
@@ -100,13 +122,13 @@ def _normalize_doc_language(raw_lang: Any) -> ResolvedLanguage | None:
     return normalize_explicit_language(raw_lang)
 
 
-def _is_baseline_doc(doc: dict[str, Any]) -> bool:
-    meta = doc.get("metadata")
-    if not isinstance(meta, dict):
-        return False
-    document_type = read_type(str(meta.get("templateUsed") or ""))
-    role = str(meta.get("targetRole") or "").strip().lower()
-    return document_type in _BASELINE_TYPES or role in _BASELINE_ROLES
+def _resume_kind(metadata: Mapping[str, Any]) -> DocumentKind | None:
+    """What a saved resume was for; None for a baseline, which answers no position."""
+    document_type = read_type(str(metadata.get("templateUsed") or ""))
+    role = str(metadata.get("targetRole") or "").strip().lower()
+    if document_type in _BASELINE_TYPES or role in _BASELINE_ROLES:
+        return None
+    return "networking_resume" if document_type == "networking_resume" else "targeted_resume"
 
 
 def detect_latex_standard(raw_latex: str) -> CulturalStandard | None:
@@ -120,29 +142,14 @@ def detect_latex_standard(raw_latex: str) -> CulturalStandard | None:
     return None
 
 
-def extract_latex_body_excerpt(raw_latex: str, *, max_chars: int = 1000) -> str:
-    """
-    Extract a compact, comment-stripped body excerpt from stored LaTeX so an
-    exemplar fits comfortably inside local LLM token budgets.
-    """
-    if not raw_latex or not raw_latex.strip():
-        return ""
-    body = raw_latex
-    begin_match = _BEGIN_DOC_RE.search(body)
-    if begin_match:
-        body = body[begin_match.end():]
-    end_match = _END_DOC_RE.search(body)
-    if end_match:
-        body = body[:end_match.start()]
-    body = _LATEX_COMMENT_RE.sub("", body)
-    body = re.sub(r"\n{3,}", "\n\n", body).strip()
-    if len(body) <= max_chars:
-        return body
-    return body[:max_chars].rsplit(" ", 1)[0] + "\n[...]"
-
-
-def _tokenize(text: str) -> set[str]:
-    return {tok.lower() for tok in _TOKEN_RE.findall(text)}
+def extract_letter_excerpt(raw_latex: str, *, max_chars: int = 1400) -> str:
+    """The first whole paragraphs of a letter that fit, as plain text; "" when none does."""
+    kept: list[str] = []
+    for paragraph in letter_prose(raw_latex):
+        if sum(map(len, kept)) + len(paragraph) > max_chars:
+            break
+        kept.append(paragraph)
+    return "\n\n".join(kept)
 
 
 def _extract_raw_latex(doc: dict[str, Any]) -> str:
@@ -170,12 +177,59 @@ def _country_matches(target_country: str, doc_country: str) -> bool:
     return t_norm == d_norm
 
 
-@dataclass(frozen=True)
-class _TaggedDoc:
-    """Historical corpus record paired with its collection kind."""
+def _comparable(corpus: HistoricalCorpus, kind: DocumentKind) -> Iterator[UsedDocument]:
+    """Every readable document of one kind, the newest first."""
+    is_letter = kind == COVER_LETTER
+    for record in corpus.cover_letters if is_letter else corpus.resumes:
+        metadata = record.get("metadata")
+        if isinstance(metadata, dict) and (is_letter or _resume_kind(metadata) == kind):
+            standing = corpus.standings.get(str(record.get("_id")), Standing.UNKNOWN)
+            yield UsedDocument(record, standing, is_letter)
 
-    doc: dict[str, Any]
-    is_resume: bool
+
+def used_documents(
+    corpus: HistoricalCorpus,
+    kind: DocumentKind,
+    query: CorpusQuery,
+    *,
+    language: ResolvedLanguage | None = None,
+) -> list[UsedDocument]:
+    """
+    The earlier documents of one kind to learn from, the best first, in one language if the
+    use needs it.
+
+    Those that got further come first, then those nobody knows anything about, the unanswered
+    and the rejected, until there are `ENOUGH_DOCUMENTS`; the others are left out. Among equals,
+    the one most like the position comes first: its company, role and country, then the newest.
+    """
+    groups: dict[Standing, list[UsedDocument]] = {}
+    for document in _comparable(corpus, kind):
+        written_in = _normalize_doc_language(document.metadata.get("targetLanguage"))
+        if language is None or written_in == language:
+            # However far they got, those that got further are one group.
+            group = min(document.standing, Standing.WAITING_LIST)
+            groups.setdefault(group, []).append(document)
+    used: list[UsedDocument] = []
+    for _, documents in sorted(groups.items(), reverse=True):
+        if len(used) >= ENOUGH_DOCUMENTS:
+            break
+        used.extend(documents)
+
+    about_role = role_words(query.role)
+
+    def rank(document: UsedDocument) -> tuple[Standing, bool, int, bool]:
+        about = {
+            key: str(document.metadata.get(key) or "")
+            for key in ("targetCompany", "targetRole", "targetCountry")
+        }
+        return (
+            document.standing,
+            _company_matches(query.company, about["targetCompany"]),
+            len(about_role & role_words(about["targetRole"])),
+            _country_matches(query.country, about["targetCountry"]),
+        )
+
+    return sorted(used, key=rank, reverse=True)
 
 
 @dataclass(frozen=True)
@@ -189,30 +243,20 @@ class _PrecedentTally:
 
 
 def _collect_precedent_votes(
-    docs: list[_TaggedDoc],
-    query: CorpusQuery,
-) -> tuple[list[_TaggedDoc], str]:
-    company_hits: list[_TaggedDoc] = []
-    region_hits: list[_TaggedDoc] = []
-    role_tokens = _tokenize(query.role)
+    documents: list[UsedDocument], query: CorpusQuery
+) -> tuple[list[UsedDocument], str]:
+    company_hits: list[UsedDocument] = []
+    region_hits: list[UsedDocument] = []
+    about_role = role_words(query.role)
 
-    for item in docs:
-        doc = item.doc
-        if _is_baseline_doc(doc):
-            continue
-        meta = doc.get("metadata")
-        if not isinstance(meta, dict):
-            continue
-        doc_company = str(meta.get("targetCompany") or "")
-        doc_country = str(meta.get("targetCountry") or "")
-        doc_role = str(meta.get("targetRole") or "")
-
-        if _company_matches(query.company, doc_company):
-            company_hits.append(item)
-        elif _country_matches(query.country, doc_country):
-            overlap = role_tokens & _tokenize(doc_role)
-            if overlap or not role_tokens:
-                region_hits.append(item)
+    for document in documents:
+        meta = document.metadata
+        if _company_matches(query.company, str(meta.get("targetCompany") or "")):
+            company_hits.append(document)
+        elif _country_matches(query.country, str(meta.get("targetCountry") or "")):
+            overlap = about_role & role_words(str(meta.get("targetRole") or ""))
+            if overlap or not about_role:
+                region_hits.append(document)
 
     if company_hits:
         return (company_hits, "company")
@@ -221,18 +265,16 @@ def _collect_precedent_votes(
     return ([], "")
 
 
-def _tally_precedents(matched_docs: list[_TaggedDoc]) -> _PrecedentTally:
+def _tally_precedents(matched_docs: list[UsedDocument]) -> _PrecedentTally:
     lang_votes: Counter[ResolvedLanguage] = Counter()
     std_votes: Counter[CulturalStandard] = Counter()
-    for item in matched_docs:
-        meta = item.doc.get("metadata") or {}
-        doc_lang = _normalize_doc_language(meta.get("targetLanguage"))
+    for document in matched_docs:
+        doc_lang = _normalize_doc_language(document.metadata.get("targetLanguage"))
         if doc_lang is not None:
             lang_votes[doc_lang] += 1
-        # Only resumes define Continental (photo + Interests) vs. Anglo-Saxon layout;
-        # cover letters omit photos/Interests by rule and must never skew CV standard votes.
-        if item.is_resume:
-            doc_std = detect_latex_standard(_extract_raw_latex(item.doc))
+        # Letters have neither photo nor interests, so only resumes show a standard.
+        if not document.is_letter:
+            doc_std = detect_latex_standard(_extract_raw_latex(document.record))
             if doc_std is not None:
                 std_votes[doc_std] += 1
     top_lang = lang_votes.most_common(1)[0][0] if lang_votes else None
@@ -263,14 +305,16 @@ def calibrate_resolution_with_corpus(
     if resolution.strategy in BASELINE_STRATEGIES:
         return resolution
 
-    all_docs: list[_TaggedDoc] = [
-        *(_TaggedDoc(doc=doc, is_resume=True) for doc in corpus.resumes),
-        *(_TaggedDoc(doc=doc, is_resume=False) for doc in corpus.cover_letters),
-    ]
-    if not all_docs:
-        return resolution
-
-    matched_docs, match_scope = _collect_precedent_votes(all_docs, query)
+    resume_kind: DocumentKind = (
+        "networking_resume" if resolution.strategy == "networking_resume" else "targeted_resume"
+    )
+    matched_docs, match_scope = _collect_precedent_votes(
+        [
+            *used_documents(corpus, resume_kind, query),
+            *used_documents(corpus, "cover_letter", query),
+        ],
+        query,
+    )
     if not matched_docs:
         return resolution
 
@@ -354,62 +398,22 @@ def calibrate_resolution_with_corpus(
 
 
 def build_exemplar_block(
-    document_type: Literal["resume", "cover_letter"],
     target_language: ResolvedLanguage,
     query: CorpusQuery,
     corpus: HistoricalCorpus,
-    *,
-    max_chars: int = 1000,
 ) -> str:
-    """
-    Select the single highest-scoring historical document in `target_language`
-    and format a compact, token-budgeted style & phrasing reference block.
-    """
-    pool = corpus.cover_letters if document_type == "cover_letter" else corpus.resumes
-    role_tokens = _tokenize(query.role)
-
-    best_score = -1
-    best_meta: dict[str, Any] = {}
-    best_excerpt = ""
-
-    for idx, doc in enumerate(pool):
-        if document_type == "resume" and _is_baseline_doc(doc):
-            continue
-        meta = doc.get("metadata")
-        if not isinstance(meta, dict):
-            continue
-        if _normalize_doc_language(meta.get("targetLanguage")) != target_language:
-            continue
-        excerpt = extract_latex_body_excerpt(
-            _extract_raw_latex(doc), max_chars=max_chars
-        )
-        if len(excerpt) < 80:
-            continue
-
-        score = 1
-        if _company_matches(query.company, str(meta.get("targetCompany") or "")):
-            score += 10
-        score += 3 * len(role_tokens & _tokenize(str(meta.get("targetRole") or "")))
-        total = score * 10 + max(0, 5 - idx)
-
-        if total > best_score:
-            best_score = total
-            best_meta = meta
-            best_excerpt = excerpt
-
-    if not best_excerpt:
-        return ""
-
-    past_role = str(best_meta.get("targetRole") or "previous application")
-    past_company = str(best_meta.get("targetCompany") or "previous employer")
-    label = "Cover Letter" if document_type == "cover_letter" else "Resume"
-
-    return (
-        f"Historical Approved {label} Exemplar "
-        f"(Language: {target_language.upper()} | Past Role: {past_role} | "
-        f"Past Company: {past_company}):\n"
-        "Use this exemplar strictly for tone, native phrasing, cultural formatting, "
-        "and structural cadence. NEVER copy facts or claims that do not match the "
-        "new employer.\n"
-        f"{best_excerpt}"
-    )
+    """The best earlier letter in this language, as an example of how the person writes."""
+    for letter in used_documents(corpus, "cover_letter", query, language=target_language):
+        excerpt = extract_letter_excerpt(_extract_raw_latex(letter.record))
+        if len(excerpt) >= _SHORTEST_EXAMPLE:
+            past_role = str(letter.metadata.get("targetRole") or "previous application")
+            past_company = str(letter.metadata.get("targetCompany") or "previous employer")
+            return (
+                f"Historical Approved Cover Letter Exemplar "
+                f"(Language: {target_language.upper()} | Past Role: {past_role} | "
+                f"Past Company: {past_company}):\n"
+                "Use these paragraphs strictly for tone, native phrasing, and cadence. "
+                "NEVER copy facts or claims that do not match the new employer.\n"
+                f"{excerpt}"
+            )
+    return ""

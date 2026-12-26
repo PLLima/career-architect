@@ -384,10 +384,10 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             mock_ext.extract_from_inputs.call_args.kwargs["gemini_tier"], "free"
         )
 
-    def test_free_tier_omits_tex_exemplar_and_propagates_upstream_429(self) -> None:
+    def test_a_resume_gets_no_example_and_an_upstream_429_stays_a_429(self) -> None:
         """
-        Verify Gemini Free Tier suppresses raw .tex exemplars in Stage 1 Reasoner
-        and upstream 429/503 API errors return their real status code with CORS.
+        Python writes the LaTeX of a resume, so no tier shows the model an earlier one, and
+        upstream 429/503 API errors return their real status code with CORS.
         """
         self.mock_db.get_historical_documents.return_value = [
             {
@@ -417,7 +417,7 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
                 "timeline": {"courseworkEndDate": "2027-06", "endDate": "2028-12"},
             }
         ]
-        # Free Tier must NOT receive raw LaTeX exemplar and MUST collapse courseworkEndDate
+        # The Free Tier must collapse courseworkEndDate
         resp_free = self.client.post(
             "/api/pipeline/blueprint",
             json={
@@ -438,7 +438,7 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
         self.assertNotIn("courseworkEndDate", free_edu_tl)
         self.assertEqual(free_edu_tl["endDate"], "2027-06")
 
-        # Paid Tier still receives exemplar context and preserves courseworkEndDate untouched
+        # The paid tier keeps courseworkEndDate untouched
         resp_paid = self.client.post(
             "/api/pipeline/blueprint",
             json={
@@ -453,7 +453,8 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
         self.assertEqual(resp_paid.status_code, 200)
         paid_call_kwargs = self.mock_reasoner.analyze_and_filter.call_args.kwargs
         paid_jd = paid_call_kwargs["job_description"]
-        self.assertIn("Historical Approved", paid_jd)
+        self.assertNotIn("Historical Approved", paid_jd)
+        self.assertNotIn("calibrated risk modeling", paid_jd)
         paid_edu_tl = paid_call_kwargs["professional_data"]["education"][0]["timeline"]
         self.assertEqual(paid_edu_tl["courseworkEndDate"], "2027-06")
         self.assertEqual(paid_edu_tl["endDate"], "2028-12")

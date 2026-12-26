@@ -380,6 +380,7 @@ The app never sends a document for you, so the last check is always a person rea
 - ☐ The three languages show the same entries, and each reads naturally, with its own accents and dates.
 - ☐ The Generalist Online Resume has no phone number.
 - ☐ The letter gives your start date as you wrote it, tells your interest as an interest and not as experience, names the company correctly, and carries your signature and one date.
+- ☐ The letter sounds like your earlier ones, but repeats none of their sentences, companies or reasons.
 - ☐ The photo is there in countries where it is usual, and missing where it is not (the United States, the United Kingdom).
 
 ## Known limits

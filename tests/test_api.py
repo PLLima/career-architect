@@ -528,7 +528,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
             "Resolved Strategy Tier: targeted_resume",
             coder_calls[1].kwargs["filtered_content"],
         )
-        # Local Ollama omits raw .tex exemplars to protect 8K context; Cloud Gemini keeps them
+        # A local model gets no example of a letter, and a cloud model does
         self.assertNotIn(
             "Historical Approved Cover Letter Exemplar",
             coder_calls[1].kwargs["filtered_content"],

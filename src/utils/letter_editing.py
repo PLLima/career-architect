@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 _TOLD_SECTIONS = ("projects", "experiences", "volunteering")
 
 _BEGIN_DOCUMENT = r"\begin{document}"
+_COMMENT_RE = re.compile(r"(?m)(?<!\\)%.*\n?")
 _BLANK_LINE_RE = re.compile(r"(\n[ \t]*\n\s*)")
 _LEADING_SPACE_RE = re.compile(r"\A(?:\s*\\vspace\*?\{[^}]*\}\s*)*")
 # Line breaks and environments belong to the address, the sign-off and the layout.
@@ -107,6 +108,13 @@ def _split_letter(latex: str) -> tuple[list[str], list[int]]:
         if _is_prose(block[prose_at:]):
             paragraphs.append(len(pieces) - 1)
     return pieces, paragraphs
+
+
+def letter_prose(latex: str) -> list[str]:
+    """The paragraphs of a letter as they are read, without its address, sign-off and layout."""
+    text = _COMMENT_RE.sub("", latex).partition(r"\end{document}")[0]
+    pieces, paragraphs = _split_letter(text)
+    return [" ".join(_plain_text(pieces[place]).split()) for place in paragraphs]
 
 
 def _closing_brace(text: str, opening: int) -> int:

@@ -3,6 +3,7 @@ Unit tests for post-web MongoDB document corpus calibration and style exemplar r
 """
 
 import unittest
+from dataclasses import replace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -18,8 +19,9 @@ from src.utils.document_corpus import (
     build_exemplar_block,
     calibrate_resolution_with_corpus,
     detect_latex_standard,
-    extract_latex_body_excerpt,
+    extract_letter_excerpt,
 )
+from src.utils.document_standing import Standing
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import LocalClient
 
@@ -58,16 +60,20 @@ Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distin
 class TestDocumentCorpusAdvisor(unittest.TestCase):
     """Test cases for LaTeX standard detection, post-web calibration, and exemplar ranking."""
 
-    def test_detect_latex_standard_and_excerpt_extraction(self) -> None:
+    def test_detect_latex_standard_and_letter_excerpt(self) -> None:
         """Verify photo/Interests detection distinguishes Continental vs. Anglo-Saxon LaTeX."""
         self.assertEqual(detect_latex_standard(_CONTINENTAL_LATEX), "continental")
         self.assertEqual(detect_latex_standard(_ANGLO_LATEX), "anglo_saxon")
         self.assertIsNone(detect_latex_standard("plain text"))
 
-        excerpt = extract_latex_body_excerpt(_FR_COVER_LETTER_LATEX, max_chars=240)
-        self.assertNotIn("\\documentclass", excerpt)
-        self.assertIn("Madame, Monsieur", excerpt)
-        self.assertLessEqual(len(excerpt), 250)
+        opening = "Actuellement étudiant en double diplôme ingénieur à CentraleSupélec"
+        self.assertTrue(extract_letter_excerpt(_FR_COVER_LETTER_LATEX).startswith(opening))
+        # Whole paragraphs only, and none when the first one is too long.
+        letter = _FR_COVER_LETTER_LATEX.replace("Je vous prie", "Pour finir, je vous prie")
+        self.assertIn("industriels.\n\nPour finir", extract_letter_excerpt(letter))
+        short = extract_letter_excerpt(letter, max_chars=300)
+        self.assertTrue(short.endswith("vos enjeux industriels."))
+        self.assertEqual(extract_letter_excerpt(letter, max_chars=100), "")
 
     def test_post_web_calibration_refines_unknown_firm_without_overriding_strong_web(
         self,
@@ -173,14 +179,14 @@ class TestDocumentCorpusAdvisor(unittest.TestCase):
             role="Ingénieur Embarqué",
             country="France",
         )
-        exemplar = build_exemplar_block(
-            "cover_letter", "fr", query, corpus, max_chars=400
-        )
+        exemplar = build_exemplar_block("fr", query, corpus)
         self.assertIn("Historical Approved Cover Letter Exemplar", exemplar)
         self.assertIn("Language: FR", exemplar)
         self.assertIn("Past Company: Thales", exemplar)
-        self.assertIn("Madame, Monsieur", exemplar)
+        self.assertIn("mon stage de césure de six mois", exemplar)
         self.assertNotIn("Dear Hiring Team", exemplar)
+        self.assertIn("Dear Hiring Team", build_exemplar_block("en", query, corpus))
+        self.assertEqual(build_exemplar_block("pt-br", query, corpus), "")
 
     def test_strong_company_resume_consensus_calibrates_standard_and_ignores_cover_letters(
         self,
@@ -253,7 +259,7 @@ class TestDocumentCorpusAdvisor(unittest.TestCase):
     ) -> None:
         """Verify defensive guards for non-dict metadata, short/empty LaTeX, and country matches."""
         self.assertIsNone(detect_latex_standard(r"\documentclass{article} no begin doc"))
-        self.assertEqual(extract_latex_body_excerpt("   "), "")
+        self.assertEqual(extract_letter_excerpt("   "), "")
 
         baseline_doc = {
             "metadata": {"templateUsed": "master_cv", "targetLanguage": "en"},
@@ -317,14 +323,43 @@ class TestDocumentCorpusAdvisor(unittest.TestCase):
         )
         self.assertEqual(empty_match.corpus_precedent, "")
 
-        # build_exemplar_block skips baseline, malformed, short docs and selects country_doc
-        block = build_exemplar_block(
-            document_type="resume",
-            target_language="en",
-            query=query,
-            corpus=corpus,
+        # A letter without readable paragraphs is no example.
+        empty_doc = {"metadata": country_doc["metadata"], "finalOutput": "not-a-dict"}
+        letters = HistoricalCorpus(cover_letters=(malformed_doc, short_doc, empty_doc))
+        self.assertEqual(build_exemplar_block("en", query, letters), "")
+
+    def test_rejected_resumes_do_not_vote_once_there_are_enough_others(self) -> None:
+        """Two rejected resumes for a company would otherwise settle its format."""
+
+        def resume(number: int, company: str, latex: str) -> dict[str, Any]:
+            return {
+                "_id": number,
+                "metadata": {
+                    "targetLanguage": "fr", "targetCompany": company,
+                    "targetRole": "Engineer", "templateUsed": "targeted_resume",
+                },
+                "finalOutput": {"rawLatexCode": latex},
+            }  # fmt: skip
+
+        resolution = StrategyResolution(
+            strategy="targeted_resume",
+            cultural_standard="anglo_saxon",
+            resolved_language="en",
+            rationale="A startup.",
+            company_profile=CompanyProfile(company_type="startup", summary="A startup."),
         )
-        self.assertIn("Bosch", block)
+        query = CorpusQuery(company="Acme", role="Engineer", country="France")
+        rejected = tuple(resume(number, "Acme", _CONTINENTAL_LATEX) for number in (1, 2))
+        others = tuple(resume(number, "Other", _ANGLO_LATEX) for number in range(3, 8))
+        standings = {"1": Standing.REJECTED, "2": Standing.REJECTED}
+        few = HistoricalCorpus(resumes=rejected + others[:2], standings=standings)
+        calibrated = calibrate_resolution_with_corpus(resolution, query, few)
+        self.assertEqual(calibrated.cultural_standard, "continental")
+        many = HistoricalCorpus(resumes=rejected + others, standings=standings)
+        self.assertEqual(calibrate_resolution_with_corpus(resolution, query, many), resolution)
+        # A handout is another kind of document, so these do not count for it.
+        handout = replace(resolution, strategy="networking_resume")
+        self.assertEqual(calibrate_resolution_with_corpus(handout, query, few), handout)
 
 
 class TestStrategyPreviewCorpus(unittest.TestCase):

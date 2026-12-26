@@ -44,7 +44,7 @@ const stagesOf = (app) =>
     .getByRole('listitem')
     .evaluateAll((stages) =>
       stages.map((stage) => {
-        const [, name, mark = ''] = /^(\w+)( \([^)]+\))?/.exec(stage.innerText.trim());
+        const [, name, mark = ''] = /^(\w+)( \([^)]+\))?/.exec(stage.textContent);
         return `${name}${stage.ariaCurrent ? '*' : mark}`;
       }),
     );
@@ -668,7 +668,7 @@ export const applicationTests = {
     const title = app.page.getByLabel(/Job Title/);
     await app.expect('The job title', () => title.inputValue(), ROLE);
     await app.generate();
-    await app.button('Save & Publish Resume').click();
+    await app.button('Save & Publish').click();
     await app.sees('Saved Resume to Saved Documents.');
     await app.button('Open Application').click();
     await app.sees(app.application(ROLE).getByRole('link', { name: 'Open Resume' }));

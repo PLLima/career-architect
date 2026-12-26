@@ -183,8 +183,9 @@ class RecordingTest(ApplicationsTest):
         )
         posting = application["posting"]
         self.assertEqual(posting["description"], "Build engines.\n[PDF: posting.pdf]\nPaid.")
-        self.assertEqual((posting["source"], posting["status"]), (None, "open"))
-        self.assertTrue(posting["fetched_at"].endswith("+00:00"))
+        self.assertEqual((application["source"], posting["status"]), (None, "open"))
+        for moment in (posting["fetched_at"], application["created_at"], application["updated_at"]):
+            self.assertTrue(moment.endswith("+00:00"), moment)
         self.assertEqual(self.db.jobPostings.docs[0]["professionalId"], self.owner)
 
     def test_a_letter_written_later_joins_the_resume(self) -> None:
@@ -223,9 +224,11 @@ class RecordingTest(ApplicationsTest):
             strategy="networking_resume",
             context={"event_name": "Career Fair 2026", "description": "https://fair.example"},
         )
-        posting = self.listed()[0]["posting"]
-        self.assertEqual((posting["source"], posting["event_name"]), ("event", "Career Fair 2026"))
-        self.assertEqual(posting["status"], "none")
+        application = self.listed()[0]
+        found = (application["source"], application["event_name"])
+        self.assertEqual(found, ("event", "Career Fair 2026"))
+        self.assertEqual(application["posting"]["status"], "none")
+        self.assertFalse({"source", "eventName"} & self.db.jobPostings.docs[0].keys())
 
     def test_the_save_endpoint_tells_about_the_application(self) -> None:
         """From the published document to the application, through the real endpoint."""
@@ -284,6 +287,10 @@ class RecordingTest(ApplicationsTest):
         """The reason is told, in words that people understand."""
         _, told = self.save_document(role="")
         self.assertEqual(told, {"problem": "Enter the job title."})
+        _, told = self.save_document(
+            strategy="networking_resume", context={"event_name": "x" * 201}
+        )
+        self.assertEqual(told, {"problem": "Use at most 200 characters."})
         with (
             patch.object(FakeCollection, "insert_one", side_effect=RuntimeError("secret detail")),
             self.assertLogs("src.api.application_record", "WARNING"),
@@ -423,6 +430,8 @@ class ChangingTest(ApplicationsTest):
             "cover_letter_id": letter,
             "sent_documents": ["cover_letter", "resume"],
             "channel": "online_form",
+            "source": "event",
+            "event_name": "Career Fair 2026",
             "company_research": "Acme.",
             "answered_questions": [answer],
             "notes": "Ask Bob.",
@@ -442,6 +451,12 @@ class ChangingTest(ApplicationsTest):
         )
         self.assertEqual((len(saved["history"]), saved["applied_at"]), (2, "2026-12-01"))
 
+    def test_only_an_event_has_a_name(self) -> None:
+        """It goes with a source that is none."""
+        details = {"source": "job_board", "event_name": "Career Fair 2026"}
+        saved = self.client.put(f"/api/applications/{self.app_id}", json=details).json()
+        self.assertEqual((saved["source"], saved["event_name"]), ("job_board", ""))
+
     def test_wrong_details_are_refused(self) -> None:
         """Each with a sentence that says what to do."""
         answer = {"question": "", "answer": "Yes"}
@@ -452,6 +467,8 @@ class ChangingTest(ApplicationsTest):
             ({"cover_letter_id": "nonsense"}, "Choose a cover letter from the list."),
             ({"answered_questions": [answer]}, "Enter the question."),
             ({"notes": "x" * 5_001}, "Use at most 5,000 characters."),
+            ({"source": "event", "event_name": "x" * 201}, "Use at most 200 characters."),
+            ({"source": "a friend"}, "Input should be"),
         ):
             with self.subTest(expected):
                 response = self.client.put(f"/api/applications/{self.app_id}", json=details)
@@ -486,15 +503,15 @@ class ChangingTest(ApplicationsTest):
         self.assertEqual(response.json()["resume_id"], self.resume_id)
 
     def test_the_posting_is_corrected_on_its_own(self) -> None:
-        """Its country is one of the list, and only an event has a name."""
+        """Its country is one of the list."""
         url = f"/api/applications/{self.app_id}/posting"
         posting = {
-            **POSTING, "country": "Allemagne", "source": "job_board", "event_name": "Fair",
-            "external_id": " R-1 ", "status": "closed", "description": "Engines",
+            **POSTING, "country": "Allemagne", "external_id": " R-1 ", "status": "closed",
+            "description": "Engines",
         }  # fmt: skip
         saved = self.client.put(url, json=posting).json()["posting"]
         self.assertEqual((saved["country"], saved["external_id"]), ("Germany", "R-1"))
-        self.assertEqual((saved["event_name"], saved["status"]), ("", "closed"))
+        self.assertEqual((saved["description"], saved["status"]), ("Engines", "closed"))
         for wrong, expected in (
             ({"country": "Atlantis"}, "Choose a country from the list."),
             ({"country": ""}, "Choose a country from the list."),

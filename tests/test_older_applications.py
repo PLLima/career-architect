@@ -74,6 +74,9 @@ class OlderApplicationTest(ApplicationsTest):
             "channel": "email",
             "sentDocuments": ["resume"],
         }
+        del self.stored["source"], self.stored["eventName"]
+        self.posting = self.db.jobPostings.docs[0]
+        self.posting |= {"source": "event", "eventName": "Career Fair 2026"}
 
     def change(self, kind: str) -> Any:
         """One of the ways to change an application."""
@@ -83,13 +86,19 @@ class OlderApplicationTest(ApplicationsTest):
             return self.client.delete(f"{self.url}/status")
         if kind == "english":
             return self.client.put(f"{self.url}/english", json={})
-        return self.client.put(self.url, json={"resume_id": self.resume_id, "notes": "Bob."})
+        details = {
+            "resume_id": self.resume_id, "notes": "Bob.",
+            "source": "event", "event_name": "Career Fair 2026",
+        }  # fmt: skip
+        return self.client.put(self.url, json=details)
 
     def test_it_is_read_without_being_changed(self) -> None:
         """Opening the list writes nothing."""
         application = self.listed()[0]
         self.assertEqual(application["status"], SENT)
         self.assertEqual(application["applied_at"], "2026-12-01")
+        found = (application["source"], application["event_name"])
+        self.assertEqual(found, ("event", "Career Fair 2026"))
         self.assertEqual(self.db.applications.writes, 0)
 
     def test_every_change_stores_its_new_form_in_one_write(self) -> None:
@@ -106,8 +115,32 @@ class OlderApplicationTest(ApplicationsTest):
                 self.assertEqual(response.status_code, 200, response.text)
                 self.assertEqual(response.json()["status"]["stage"], stands)
                 self.assertEqual(self.db.applications.writes, writes + 1)
-                self.assertFalse({"status", "appliedAt"} & self.db.applications.docs[0].keys())
+                stored = self.db.applications.docs[0]
+                self.assertFalse({"status", "appliedAt"} & stored.keys())
+                found = (stored["source"], stored["eventName"])
+                self.assertEqual(found, ("event", "Career Fair 2026"))
                 self.assertEqual(self.listed()[0], response.json())
+
+    def test_what_the_application_says_is_what_counts(self) -> None:
+        """How it was found can be corrected and cleared, whatever its posting still says."""
+        self.client.put(self.url, json={"resume_id": self.resume_id, "source": "referral"})
+        self.assertEqual(self.listed()[0]["source"], "referral")
+        self.client.put(self.url, json={"resume_id": self.resume_id})
+        self.assertEqual((self.listed()[0]["source"], self.listed()[0]["event_name"]), (None, ""))
+        self.assertEqual(self.posting["source"], "event", "older postings stay as they are")
+
+    def test_correcting_its_posting_keeps_how_it_was_found(self) -> None:
+        """The form of the posting does not know about it any more."""
+        posting = {"company": "Acme", "title": "Data Engineer", "country": "France"}
+        saved = self.client.put(f"{self.url}/posting", json=posting).json()
+        self.assertEqual((saved["posting"]["title"], saved["source"]), ("Data Engineer", "event"))
+        self.assertNotIn("source", saved["posting"])
+
+    def test_an_application_without_its_posting_can_be_changed(self) -> None:
+        """How it was found is not known then."""
+        self.db.jobPostings.docs.clear()
+        changed = self.change("status").json()
+        self.assertEqual((changed["source"], changed["event_name"]), (None, ""))
 
     def test_a_record_without_steps_keeps_what_it_says(self) -> None:
         """Its status would be gone with the old fields if it did not become a step first."""

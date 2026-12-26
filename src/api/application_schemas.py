@@ -106,24 +106,29 @@ class PostingBrief(BaseModel):
         return {part: lines for part, lines in self.model_dump().items() if lines} or None
 
 
-class PostingInput(BaseModel):
-    """What somebody applies to."""
+class FoundThrough(BaseModel):
+    """How somebody found a position. It is about the person: others found it another way."""
 
-    company: Annotated[str, _text(check_line, MAX_NAME_CHARS, "the company")]
-    title: Annotated[str, _text(check_line, MAX_NAME_CHARS, "the job title")]
-    country: Annotated[str, checked(_known_country)]
-    description: Annotated[str, _text(check_text, MAX_DESCRIPTION_CHARS)] = ""
     source: PostingSource | None = None
     event_name: Annotated[str, _text(check_line, MAX_NAME_CHARS)] = ""
-    external_id: Annotated[str, _text(check_line, MAX_REFERENCE_CHARS)] = ""
-    status: PostingStatus = "unknown"
-    brief: PostingBrief = Field(default_factory=PostingBrief)
 
     @model_validator(mode="after")
     def _only_an_event_has_a_name(self) -> Self:
         if self.source != "event":
             self.event_name = ""
         return self
+
+
+class PostingInput(BaseModel):
+    """What somebody applies to, as it is for everybody."""
+
+    company: Annotated[str, _text(check_line, MAX_NAME_CHARS, "the company")]
+    title: Annotated[str, _text(check_line, MAX_NAME_CHARS, "the job title")]
+    country: Annotated[str, checked(_known_country)]
+    description: Annotated[str, _text(check_text, MAX_DESCRIPTION_CHARS)] = ""
+    external_id: Annotated[str, _text(check_line, MAX_REFERENCE_CHARS)] = ""
+    status: PostingStatus = "unknown"
+    brief: PostingBrief = Field(default_factory=PostingBrief)
 
 
 class HistoryStep(BaseModel):
@@ -141,7 +146,7 @@ class HistoryStep(BaseModel):
         return self
 
 
-class ApplicationDetailsInput(BaseModel):
+class ApplicationDetailsInput(FoundThrough):
     """
     What can be edited in an application, besides its posting. The last step of `history` is
     where it stands, and its first one with documents says when they were sent.
@@ -237,8 +242,6 @@ class PostingSchema(BaseModel):
     title: str
     country: str
     description: str = ""
-    source: str | None = None
-    event_name: str = ""
     external_id: str = ""
     status: str = "unknown"
     brief: PostingBrief = Field(default_factory=PostingBrief)
@@ -252,6 +255,8 @@ class ApplicationSchema(BaseModel):
     posting: PostingSchema
     status: StatusStep
     history: list[StatusStep]
+    source: str | None = None
+    event_name: str = ""
     applied_at: str = ""
     channel: str | None = None
     sent_documents: list[str] = Field(default_factory=list)
@@ -268,6 +273,7 @@ class ApplicationSchema(BaseModel):
     notes_original: str = ""
     # Whether something in it is not in English yet, or the posting not in its standard form.
     needs_english: bool = False
+    created_at: str = ""
     updated_at: str = ""
 
 

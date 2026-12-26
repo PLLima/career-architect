@@ -10,7 +10,9 @@ from typing import Any
 from pydantic import ValidationError
 
 from src.api.application_schemas import (
+    AnsweredQuestion,
     ApplicationContext,
+    ApplicationDetailsInput,
     PostingInput,
     RecordedApplication,
 )
@@ -50,13 +52,24 @@ def record_application(  # pylint: disable=too-many-arguments
             title=role,
             country=country,
             description=context.description,
+            status="none" if is_event else "open",
+        )
+        known = ApplicationDetailsInput(
             source="event" if is_event else None,
             event_name=context.event_name,
-            status="none" if is_event else "open",
+            company_research=context.company_research,
+            answered_questions=[
+                AnsweredQuestion(
+                    question=item.get("question", ""),
+                    answer=item.get("answer", ""),
+                    origin="before_writing",
+                )
+                for item in context.answers
+            ],
         )
         return (
             ApplicationRepository(db_client, str(professional_id)).record_document(
-                document_type, record_id, posting, context
+                document_type, record_id, posting, known
             ),
             "",
         )

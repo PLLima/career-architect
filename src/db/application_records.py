@@ -1,9 +1,10 @@
 """
-How the steps of an application are stored. Where it stands and the day it was sent are read
-from them, so that nothing can say something else.
+How an application is stored. Where it stands and the day it was sent are read from its steps,
+so that nothing can say something else.
 
-Up to v2.5.0 both were stored next to the steps, without the day and note of the last one.
-Such records are read here, and get their new form together with their next change.
+Up to v2.5.0 both were stored next to the steps, without the day and note of the last one, and
+how the position was found was stored with its posting. Such records are read here, and get
+their new form together with their next change.
 """
 
 from __future__ import annotations
@@ -11,7 +12,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
-# What only older records hold.
+# What only older records hold. What an older posting still says about how it was found is not
+# read any more once its application says it.
 NO_LONGER_STORED: Final = ("status", "appliedAt")
 
 
@@ -45,6 +47,19 @@ def read_history(application: Mapping[str, Any]) -> list[dict[str, Any]]:
         return [{"note": "", **status}]
     # Sent and still waiting is one step; everything else came after it.
     return [sent] if status.items() <= sent.items() else [sent, {"note": "", **status}]
+
+
+def in_current_form(
+    application: Mapping[str, Any], posting: Mapping[str, Any]
+) -> dict[str, Any]:
+    """An application with everything it holds now, whichever version stored it."""
+    found = application if "source" in application else posting
+    return {
+        **{name: value for name, value in application.items() if name not in NO_LONGER_STORED},
+        "source": read_text(found, "source") or None,
+        "eventName": read_text(found, "eventName"),
+        "statusHistory": read_history(application),
+    }
 
 
 def read_applied_at(history: list[dict[str, Any]]) -> str:

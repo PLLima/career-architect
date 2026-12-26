@@ -19,7 +19,6 @@ from bson.objectid import ObjectId
 from src.agents.base import BaseAgent
 from src.api.application_schemas import (
     AnsweredQuestion,
-    ApplicationContext,
     ApplicationDetailsInput,
     ApplicationSchema,
     EnglishDraft,
@@ -37,6 +36,7 @@ from src.api.application_schemas import (
 from src.api.profile_schemas import DocumentArchiveCollection
 from src.db.application_records import (
     NO_LONGER_STORED,
+    in_current_form,
     is_unsent,
     read_applied_at,
     read_history,
@@ -175,27 +175,10 @@ def stored_posting(posting: PostingInput) -> dict[str, Any]:
         "title": posting.title,
         "country": posting.country,
         "description": posting.description,
-        "source": posting.source,
-        "eventName": posting.event_name,
         "externalId": posting.external_id,
         "status": posting.status,
         "brief": posting.brief.stored(),
     }
-
-
-def _read_context(context: ApplicationContext) -> ApplicationDetailsInput:
-    """The company research and the answers of a run, checked like anything entered."""
-    return ApplicationDetailsInput(
-        company_research=context.company_research,
-        answered_questions=[
-            AnsweredQuestion(
-                question=item.get("question", ""),
-                answer=item.get("answer", ""),
-                origin="before_writing",
-            )
-            for item in context.answers
-        ],
-    )
 
 
 def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
@@ -204,8 +187,6 @@ def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
         title=read_text(record, "title"),
         country=read_text(record, "country"),
         description=read_text(record, "description"),
-        source=read_text(record, "source") or None,
-        event_name=read_text(record, "eventName"),
         external_id=read_text(record, "externalId"),
         status=read_text(record, "status") or "unknown",
         brief=_read_brief(record),
@@ -236,12 +217,15 @@ class ApplicationRepository:
         return found
 
     def _format(self, stored: list[dict[str, Any]]) -> list[ApplicationSchema]:
-        applications = [{**record, "statusHistory": read_history(record)} for record in stored]
-        posting_ids = [application.get("jobPostingId") for application in applications]
+        posting_ids = [application.get("jobPostingId") for application in stored]
         postings = {
             posting["_id"]: posting
             for posting in self._db.jobPostings.find({"_id": {"$in": posting_ids}, **self._owner})
         }
+        applications = [
+            in_current_form(record, postings.get(record.get("jobPostingId"), {}))
+            for record in stored
+        ]
         documents = {
             field: summarize_documents(
                 getattr(self._db, collection),
@@ -259,6 +243,8 @@ class ApplicationRepository:
                 posting=_format_posting(postings.get(application.get("jobPostingId"), {})),
                 status=_step(next(reversed(application["statusHistory"]), {})),
                 history=[_step(step) for step in application["statusHistory"]],
+                source=application["source"],
+                event_name=application["eventName"],
                 applied_at=read_applied_at(application["statusHistory"]),
                 channel=read_text(application, "channel") or None,
                 sent_documents=[str(name) for name in application.get("sentDocuments") or []],
@@ -274,6 +260,7 @@ class ApplicationRepository:
                 notes=read_text(application, "notes"),
                 company_research_original=read_text(application, "companyResearchOriginal"),
                 notes_original=read_text(application, "notesOriginal"),
+                created_at=_moment(application.get("createdAt")),
                 updated_at=_moment(application.get("updatedAt")),
             )
             for application in applications
@@ -288,6 +275,13 @@ class ApplicationRepository:
         """Every application with its posting and documents, the latest change first."""
         return self._format(list(self._db.applications.find(self._owner)))
 
+    def _older_posting(self, application: Mapping[str, Any]) -> dict[str, Any]:
+        """The posting of an application that does not say yet how it was found."""
+        if "source" in application:
+            return {}
+        its_posting = {"_id": application.get("jobPostingId"), **self._owner}
+        return self._db.jobPostings.find_one(its_posting) or {}
+
     def _change(
         self, application_id: str, change: Callable[[dict[str, Any]], dict[str, Any]]
     ) -> ApplicationSchema:
@@ -297,12 +291,15 @@ class ApplicationRepository:
         again instead of undoing it.
         """
         for _ in range(MAX_WRITE_ATTEMPTS):
-            current = self._find(application_id)
-            as_read = {"_id": current["_id"], "updatedAt": current.get("updatedAt")}
-            known = {"statusHistory": read_history(current)}
-            for name in NO_LONGER_STORED:
-                current.pop(name, None)
-            fields = {**known, **change({**current, **known}), "updatedAt": stored_now()}
+            stored = self._find(application_id)
+            as_read = {"_id": stored["_id"], "updatedAt": stored.get("updatedAt")}
+            current = in_current_form(stored, self._older_posting(stored))
+            moved = {
+                name: value
+                for name, value in current.items()
+                if name not in stored or stored[name] != value
+            }
+            fields = {**moved, **change(current), "updatedAt": stored_now()}
             update = {"$set": fields, "$unset": dict.fromkeys(NO_LONGER_STORED, "")}
             if self._db.applications.update_one(as_read, update).matched_count:
                 return self._format([{**current, **fields}])[0]
@@ -355,6 +352,8 @@ class ApplicationRepository:
                 "coverLetterId": self._document_id(
                     "cover_letter", details.cover_letter_id, current.get("coverLetterId")
                 ),
+                "source": details.source,
+                "eventName": details.event_name,
                 "sentDocuments": list(details.sent_documents),
                 "channel": details.channel,
                 "answeredQuestions": [_stored_answer(item) for item in details.answered_questions],
@@ -484,7 +483,7 @@ class ApplicationRepository:
         document: str,
         record_id: str,
         posting: PostingInput,
-        context: ApplicationContext,
+        known: ApplicationDetailsInput,
     ) -> RecordedApplication:
         """
         Link a saved document to the application for its position, which is created with its
@@ -505,7 +504,6 @@ class ApplicationRepository:
         applications = list(
             self._db.applications.find({"jobPostingId": {"$in": postings}, **self._owner})
         )
-        known = _read_context(context)
         current = next(filter(_is_open, applications), None)
         if current is not None:
             return self._join(current, document, document_id, known)
@@ -527,6 +525,8 @@ class ApplicationRepository:
                 "resumeId": None,
                 "coverLetterId": None,
                 field: document_id,
+                "source": known.source,
+                "eventName": known.event_name,
                 **_NOTHING_SENT,
                 "statusHistory": [_stored_step(first)],
                 "companyResearchSummary": known.company_research,

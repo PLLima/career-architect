@@ -3,7 +3,7 @@ In-memory stand-ins for the MongoDB collections the repository touches.
 
 They support exactly the query and update operators the app uses: equality,
 `$in`, `$ne`, `$exists` and `$regex` filters (including `section.field` matches on
-embedded arrays), a top-level `$or`, and `$set` updates of whole fields.
+embedded arrays), a top-level `$or`, and `$set` and `$unset` updates of whole fields.
 """
 
 from __future__ import annotations
@@ -101,10 +101,15 @@ class FakeCollection:
         return values
 
     def update_one(self, filt: dict[str, Any], update: dict[str, Any]) -> Any:
-        """Apply a `$set` to the first matching doc; the result says whether there was one."""
+        """Change the first matching doc; the result says whether there was one."""
+        removed = update.get("$unset", {})
+        if both := removed.keys() & update["$set"].keys():
+            raise ValueError(f"The database refuses to set and remove the same field: {both}")
         for doc in self.docs:
             if self._matches(doc, filt):
                 doc.update(copy.deepcopy(update["$set"]))
+                for name in removed:
+                    doc.pop(name, None)
                 self.writes += 1
                 return MagicMock(matched_count=1)
         return MagicMock(matched_count=0)

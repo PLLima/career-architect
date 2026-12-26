@@ -333,7 +333,17 @@ class ChangingTest(ApplicationsTest):
             ],
         )
         self.assertEqual(final["history"][2]["note"], "90 minutes")
-        self.assertEqual(final["status"]["state"], "rejected")
+        self.assertEqual(final["status"], final["history"][-1])
+
+    def test_where_it_stands_comes_with_its_day_and_note(self) -> None:
+        """The list is sorted by the day of the last step."""
+        self.step(self.app_id, "documents", "waiting", date="2026-12-01", note="By email.")
+        expected = {
+            "stage": "documents", "state": "waiting", "date": "2026-12-01", "note": "By email.",
+        }  # fmt: skip
+        self.assertEqual(self.listed()[0]["status"], expected)
+        self.client.delete(f"/api/applications/{self.app_id}/status")
+        self.assertEqual(self.listed()[0]["status"], self.listed()[0]["history"][0])
 
     def test_a_step_is_one_write(self) -> None:
         """The status never says something else than the history."""
@@ -459,7 +469,7 @@ class ChangingTest(ApplicationsTest):
             [{"id": self.app_id, "stage": "documents", "state": "waiting"}],
         )
         self.assertEqual(documents["cover_letters"][0]["applications"], [])
-        self.db.applications.docs[0]["status"] = "?"
+        self.db.applications.docs[0]["statusHistory"] = "?"
         documents = self.client.get("/api/profile/documents").json()
         self.assertEqual(documents["resumes"][0]["applications"], [])
 
@@ -556,6 +566,42 @@ class ChangingTest(ApplicationsTest):
     def test_the_menu_knows_how_many_there_are(self) -> None:
         """Next to the numbers of the other sections."""
         self.assertEqual(self.client.get("/api/profile").json()["counts"]["applications"], 1)
+
+
+class SentTest(ApplicationsTest):
+    """What was sent, whatever happens after or before it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.resume_id, told = self.save_document()
+        self.app_id = told["id"]
+
+    def test_what_was_sent_stays_when_documents_are_prepared_again(self) -> None:
+        """An employer who asks for another resume still has the first one."""
+        self.step(
+            self.app_id, "documents", "waiting",
+            date="2026-12-01", channel="email", sent_documents=["resume"],
+        )  # fmt: skip
+        again = self.step(self.app_id, "preparation", "to_do", date="2026-12-10").json()
+        sent = ("2026-12-01", "email", ["resume"])
+        self.assertEqual((again["applied_at"], again["channel"], again["sent_documents"]), sent)
+        kept = self.client.put(
+            f"/api/applications/{self.app_id}",
+            json={"resume_id": self.resume_id, "sent_documents": ["resume"], "channel": "email"},
+        )
+        self.assertEqual(kept.status_code, 200, kept.text)
+        undone = self.client.delete(f"/api/applications/{self.app_id}/status").json()
+        self.assertEqual((undone["applied_at"], undone["channel"], undone["sent_documents"]), sent)
+
+    def test_what_was_sent_goes_with_the_step_that_said_so(self) -> None:
+        """Also after a test that came first, where undoing does not lead to the preparation."""
+        history = [{"stage": "assessment", "state": "waiting", "date": "2026-11-20"}]
+        details = {"resume_id": self.resume_id, "history": history}
+        self.client.put(f"/api/applications/{self.app_id}", json=details)
+        self.step(self.app_id, "documents", "waiting", channel="mail", sent_documents=["resume"])
+        undone = self.client.delete(f"/api/applications/{self.app_id}/status").json()
+        self.assertEqual(undone["status"]["stage"], "assessment")
+        self.assertEqual((undone["channel"], undone["sent_documents"]), (None, []))
 
 
 class HistoryTest(ApplicationsTest):

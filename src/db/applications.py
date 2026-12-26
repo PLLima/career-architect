@@ -35,6 +35,15 @@ from src.api.application_schemas import (
     StoredAnswer,
 )
 from src.api.profile_schemas import DocumentArchiveCollection
+from src.db.application_records import (
+    NO_LONGER_STORED,
+    is_unsent,
+    read_applied_at,
+    read_history,
+    read_records,
+    read_text,
+    was_sent,
+)
 from src.db.client import DatabaseClient, build_professional_id_match
 from src.db.professional_crud import (
     MAX_WRITE_ATTEMPTS,
@@ -59,7 +68,7 @@ _DOCUMENT_FIELDS: dict[str, tuple[str, DocumentArchiveCollection]] = {
 }
 
 # What an application holds until something was sent.
-_NOTHING_SENT: dict[str, Any] = {"sentDocuments": [], "channel": None, "appliedAt": None}
+_NOTHING_SENT: dict[str, Any] = {"sentDocuments": [], "channel": None}
 
 
 def _as_utc(value: Any) -> datetime.datetime | None:
@@ -78,27 +87,14 @@ def _id_text(value: Any) -> str | None:
     return str(value) if value else None
 
 
-def _records(value: Any) -> list[dict[str, Any]]:
-    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
-
-
-def _text(record: Mapping[str, Any], key: str) -> str:
-    return str(record.get(key) or "")
-
-
 def _position_key(posting: Mapping[str, Any]) -> tuple[str, str, str]:
     """The same for one position, however its names were typed."""
-    company, title, country = (_text(posting, key) for key in ("company", "title", "country"))
+    company, title, country = (read_text(posting, key) for key in ("company", "title", "country"))
     return (nfkd_key(company), nfkd_key(title), nfkd_key(country_name(country)))
 
 
 def _step(record: Mapping[str, Any]) -> StatusStep:
-    return StatusStep(**{key: _text(record, key) for key in ("stage", "state", "date", "note")})
-
-
-def _applied_at(history: list[dict[str, Any]]) -> str | None:
-    """The day of the step that sent the documents."""
-    return next((step.get("date") for step in history if _text(step, "stage") == "documents"), None)
+    return StatusStep(**{key: read_text(record, key) for key in ("stage", "state", "date", "note")})
 
 
 def _stored_answer(item: AnsweredQuestion) -> dict[str, Any]:
@@ -116,11 +112,11 @@ def _stored_answer(item: AnsweredQuestion) -> dict[str, Any]:
 
 def _read_answer(item: Mapping[str, Any]) -> StoredAnswer:
     return StoredAnswer(
-        question=_text(item, "question"),
-        answer=_text(item, "answer"),
-        origin=_text(item, "origin"),
-        original_question=_text(item, "originalQuestion"),
-        original_answer=_text(item, "originalAnswer"),
+        question=read_text(item, "question"),
+        answer=read_text(item, "answer"),
+        origin=read_text(item, "origin"),
+        original_question=read_text(item, "originalQuestion"),
+        original_answer=read_text(item, "originalAnswer"),
     )
 
 
@@ -166,9 +162,10 @@ def _stored_step(step: HistoryStep) -> dict[str, Any]:
     return {"stage": step.stage, "state": step.state, **dated, "note": step.note}
 
 
-def _status_of(application: Mapping[str, Any]) -> dict[str, Any]:
-    status = application.get("status")
-    return status if isinstance(status, dict) else {}
+def _is_open(application: Mapping[str, Any]) -> bool:
+    """Whether something can still happen in it."""
+    history = read_history(application)
+    return bool(history) and is_open(read_text(history[-1], "state"))
 
 
 def stored_posting(posting: PostingInput) -> dict[str, Any]:
@@ -203,14 +200,14 @@ def _read_context(context: ApplicationContext) -> ApplicationDetailsInput:
 
 def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
     return PostingSchema(
-        company=_text(record, "company"),
-        title=_text(record, "title"),
-        country=_text(record, "country"),
-        description=_text(record, "description"),
-        source=_text(record, "source") or None,
-        event_name=_text(record, "eventName"),
-        external_id=_text(record, "externalId"),
-        status=_text(record, "status") or "unknown",
+        company=read_text(record, "company"),
+        title=read_text(record, "title"),
+        country=read_text(record, "country"),
+        description=read_text(record, "description"),
+        source=read_text(record, "source") or None,
+        event_name=read_text(record, "eventName"),
+        external_id=read_text(record, "externalId"),
+        status=read_text(record, "status") or "unknown",
         brief=_read_brief(record),
         fetched_at=_moment(record.get("fetchedAt")),
     )
@@ -238,7 +235,8 @@ class ApplicationRepository:
             raise ProfileItemNotFoundError(NOT_FOUND)
         return found
 
-    def _format(self, applications: list[dict[str, Any]]) -> list[ApplicationSchema]:
+    def _format(self, stored: list[dict[str, Any]]) -> list[ApplicationSchema]:
+        applications = [{**record, "statusHistory": read_history(record)} for record in stored]
         posting_ids = [application.get("jobPostingId") for application in applications]
         postings = {
             posting["_id"]: posting
@@ -259,22 +257,23 @@ class ApplicationRepository:
             ApplicationSchema(
                 id=str(application["_id"]),
                 posting=_format_posting(postings.get(application.get("jobPostingId"), {})),
-                status=_step(_status_of(application)),
-                history=[_step(step) for step in _records(application.get("statusHistory"))],
-                applied_at=_text(application, "appliedAt"),
-                channel=_text(application, "channel") or None,
+                status=_step(next(reversed(application["statusHistory"]), {})),
+                history=[_step(step) for step in application["statusHistory"]],
+                applied_at=read_applied_at(application["statusHistory"]),
+                channel=read_text(application, "channel") or None,
                 sent_documents=[str(name) for name in application.get("sentDocuments") or []],
                 resume_id=_id_text(application.get("resumeId")),
                 cover_letter_id=_id_text(application.get("coverLetterId")),
                 resume=documents["resumeId"].get(str(application.get("resumeId"))),
                 cover_letter=documents["coverLetterId"].get(str(application.get("coverLetterId"))),
-                company_research=_text(application, "companyResearchSummary"),
+                company_research=read_text(application, "companyResearchSummary"),
                 answered_questions=[
-                    _read_answer(item) for item in _records(application.get("answeredQuestions"))
+                    _read_answer(item)
+                    for item in read_records(application.get("answeredQuestions"))
                 ],
-                notes=_text(application, "notes"),
-                company_research_original=_text(application, "companyResearchOriginal"),
-                notes_original=_text(application, "notesOriginal"),
+                notes=read_text(application, "notes"),
+                company_research_original=read_text(application, "companyResearchOriginal"),
+                notes_original=read_text(application, "notesOriginal"),
                 updated_at=_moment(application.get("updatedAt")),
             )
             for application in applications
@@ -293,14 +292,19 @@ class ApplicationRepository:
         self, application_id: str, change: Callable[[dict[str, Any]], dict[str, Any]]
     ) -> ApplicationSchema:
         """
-        Store what `change` makes of an application in one write. When another change was
-        stored meanwhile, this one is worked out again instead of undoing it.
+        Store what `change` makes of an application in one write, which also gives an older
+        record its new form. When another change was stored meanwhile, this one is worked out
+        again instead of undoing it.
         """
         for _ in range(MAX_WRITE_ATTEMPTS):
             current = self._find(application_id)
             as_read = {"_id": current["_id"], "updatedAt": current.get("updatedAt")}
-            fields = {**change(current), "updatedAt": stored_now()}
-            if self._db.applications.update_one(as_read, {"$set": fields}).matched_count:
+            known = {"statusHistory": read_history(current)}
+            for name in NO_LONGER_STORED:
+                current.pop(name, None)
+            fields = {**known, **change({**current, **known}), "updatedAt": stored_now()}
+            update = {"$set": fields, "$unset": dict.fromkeys(NO_LONGER_STORED, "")}
+            if self._db.applications.update_one(as_read, update).matched_count:
                 return self._format([{**current, **fields}])[0]
         raise ProfileBusyError
 
@@ -331,8 +335,8 @@ class ApplicationRepository:
         current: Mapping[str, Any], key: str, original_key: str, text: str
     ) -> dict[str, Any]:
         """A text and its original, which goes when the text is new and not in English."""
-        is_kept = bool(text) and (text == _text(current, key) or is_english(text))
-        return {key: text, original_key: _text(current, original_key) if is_kept else ""}
+        is_kept = bool(text) and (text == read_text(current, key) or is_english(text))
+        return {key: text, original_key: read_text(current, original_key) if is_kept else ""}
 
     def update_details(
         self, application_id: str, details: ApplicationDetailsInput
@@ -340,21 +344,13 @@ class ApplicationRepository:
         """Replace everything that can be edited besides the posting."""
 
         def change(current: dict[str, Any]) -> dict[str, Any]:
-            stage = _text(_status_of(current), "stage")
-            fields: dict[str, Any] = {}
+            history = current["statusHistory"]
             if details.history:
-                last = details.history[-1]
-                stage = last.stage
                 history = [_stored_step(step) for step in details.history]
-                fields = {
-                    "status": {"stage": stage, "state": last.state},
-                    "statusHistory": history,
-                    "appliedAt": None if stage == "preparation" else _applied_at(history),
-                }
-            if stage == "preparation" and (details.sent_documents or details.channel):
+            if is_unsent(history) and (details.sent_documents or details.channel):
                 raise ValueError("First update the status to say that you applied.")
             return {
-                **fields,
+                "statusHistory": history,
                 "resumeId": self._document_id("resume", details.resume_id, current.get("resumeId")),
                 "coverLetterId": self._document_id(
                     "cover_letter", details.cover_letter_id, current.get("coverLetterId")
@@ -375,15 +371,11 @@ class ApplicationRepository:
         """Take the next step, together with what was sent when it is the first one."""
 
         def change(current: dict[str, Any]) -> dict[str, Any]:
-            history = [*_records(current.get("statusHistory")), _stored_step(step)]
-            check_order((_text(taken, "stage"), _text(taken, "date")) for taken in history)
-            fields: dict[str, Any] = {
-                "status": {"stage": step.stage, "state": step.state},
-                "statusHistory": history,
-            }
+            history = [*current["statusHistory"], _stored_step(step)]
+            check_order((read_text(taken, "stage"), read_text(taken, "date")) for taken in history)
+            fields: dict[str, Any] = {"statusHistory": history}
             if step.stage == "preparation":
-                return fields | _NOTHING_SENT
-            fields["appliedAt"] = _applied_at(history)
+                return fields | (_NOTHING_SENT if is_unsent(history) else {})
             if step.channel:
                 fields["channel"] = step.channel
             if step.sent_documents is not None:
@@ -400,14 +392,13 @@ class ApplicationRepository:
         """Take back the last step."""
 
         def change(current: dict[str, Any]) -> dict[str, Any]:
-            history = _records(current.get("statusHistory"))
+            history = current["statusHistory"]
             if len(history) < 2:
                 raise ValueError("There is no step to undo.")
-            status = {key: _text(history[-2], key) for key in ("stage", "state")}
-            fields: dict[str, Any] = {"status": status, "statusHistory": history[:-1]}
-            if status["stage"] == "preparation":
-                return fields | _NOTHING_SENT
-            return fields | {"appliedAt": _applied_at(history[:-1])}
+            left = history[:-1]
+            # What was sent goes with the step that said so, whatever came before it.
+            takes_back = is_unsent(left) or (was_sent(history) and not was_sent(left))
+            return {"statusHistory": left, **(_NOTHING_SENT if takes_back else {})}
 
         return self._change(application_id, change)
 
@@ -455,7 +446,7 @@ class ApplicationRepository:
         translations = {item.original: item.text for item in english.texts if item.text}
 
         def translate(record: Mapping[str, Any], key: str, original_key: str) -> dict[str, Any]:
-            text = _text(record, key)
+            text = read_text(record, key)
             return {key: translations[text], original_key: text} if text in translations else {}
 
         def change(current: dict[str, Any]) -> dict[str, Any]:
@@ -468,7 +459,7 @@ class ApplicationRepository:
                         **translate(item, "question", "originalQuestion"),
                         **translate(item, "answer", "originalAnswer"),
                     }
-                    for item in _records(current.get("answeredQuestions"))
+                    for item in read_records(current.get("answeredQuestions"))
                 ],
             }
 
@@ -515,9 +506,7 @@ class ApplicationRepository:
             self._db.applications.find({"jobPostingId": {"$in": postings}, **self._owner})
         )
         known = _read_context(context)
-        current = next(
-            (app for app in applications if is_open(_text(_status_of(app), "state"))), None
-        )
+        current = next(filter(_is_open, applications), None)
         if current is not None:
             return self._join(current, document, document_id, known)
 
@@ -539,7 +528,6 @@ class ApplicationRepository:
                 "coverLetterId": None,
                 field: document_id,
                 **_NOTHING_SENT,
-                "status": {"stage": first.stage, "state": first.state},
                 "statusHistory": [_stored_step(first)],
                 "companyResearchSummary": known.company_research,
                 "answeredQuestions": [_stored_answer(item) for item in known.answered_questions],
@@ -563,11 +551,11 @@ class ApplicationRepository:
             return RecordedApplication(id=application_id, is_new=False, is_linked=False)
 
         def change(application: dict[str, Any]) -> dict[str, Any]:
-            known = _records(application.get("answeredQuestions"))
+            known = read_records(application.get("answeredQuestions"))
             asked = {
                 (
-                    _text(item, "originalQuestion") or _text(item, "question"),
-                    _text(item, "originalAnswer") or _text(item, "answer"),
+                    read_text(item, "originalQuestion") or read_text(item, "question"),
+                    read_text(item, "originalAnswer") or read_text(item, "answer"),
                 )
                 for item in known
             }
@@ -576,7 +564,7 @@ class ApplicationRepository:
                 for item in details.answered_questions
                 if (item.question, item.answer) not in asked
             ]
-            research = _text(application, "companyResearchSummary") or details.company_research
+            research = read_text(application, "companyResearchSummary") or details.company_research
             return {
                 _DOCUMENT_FIELDS[document][0]: document_id,
                 "companyResearchSummary": research,

@@ -23,6 +23,7 @@ from src.api.profile_schemas import (
     ProfileSectionName,
     validate_section_item_payload,
 )
+from src.db.application_records import read_history, read_text
 from src.db.archive_preview import (
     THUMBNAIL_DPI,
     build_archived_pdf_filename,
@@ -460,14 +461,14 @@ class ProfessionalRepository:
     ) -> dict[str, list[DocumentApplication]]:
         """Where the applications of each resume and cover letter stand, by its ID."""
         found: dict[str, list[DocumentApplication]] = {}
-        fields = {"resumeId": 1, "coverLetterId": 1, "status": 1}
+        steps = {"statusHistory.stage": 1, "statusHistory.state": 1, "status": 1}
+        fields = {"resumeId": 1, "coverLetterId": 1, **steps}
         for application in self._db_client.db.applications.find(owner, fields):
-            status = application.get("status")
-            if isinstance(status, dict):
+            if history := read_history(application):
                 standing = DocumentApplication(
                     id=str(application["_id"]),
-                    stage=str(status.get("stage") or ""),
-                    state=str(status.get("state") or ""),
+                    stage=read_text(history[-1], "stage"),
+                    state=read_text(history[-1], "state"),
                 )
                 for doc_id in filter(None, map(application.get, ("resumeId", "coverLetterId"))):
                     found.setdefault(str(doc_id), []).append(standing)

@@ -5,6 +5,7 @@ import type {
   EnglishInput,
   EnglishRequest,
   PostingInput,
+  Stage,
   StatusInput,
 } from './applicationTypes';
 import type {
@@ -888,6 +889,11 @@ export class StudioApiClient {
   /** Takes the next step of an application. */
   public async addApplicationStatus(id: string, step: StatusInput): Promise<Application> {
     return this.sendJson('POST', `${applicationPath(id)}/status`, step);
+  }
+
+  /** Changes the order of the stages that are expected; an empty list is the usual one. */
+  public async updateStageOrder(id: string, stages: Stage[]): Promise<Application> {
+    return this.sendJson('PUT', `${applicationPath(id)}/stages`, { stages });
   }
 
   /** Takes back the last step. */

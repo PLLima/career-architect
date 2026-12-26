@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Briefcase,
   Building2,
   FilePlus2,
@@ -145,7 +146,19 @@ export function ApplicationDetailsPanel({
 
   return (
     <div id={id} className="mt-3.5 space-y-4 border-t border-border-subtle pt-3.5">
-      <StageTrack application={application} />
+      <div className="space-y-1">
+        <StageTrack application={application} />
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => onAction('stages')}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-text-muted transition-colors hover:text-text-primary"
+          >
+            <ArrowLeftRight aria-hidden="true" className="h-3 w-3" />
+            Change the order
+          </button>
+        </div>
+      </div>
       <EnglishNotice
         application={application}
         english={english}

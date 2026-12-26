@@ -7,3 +7,6 @@ export const primaryButtonClass = `${BASE} bg-accent font-semibold text-white sh
 export const secondaryButtonClass = `${BASE} border border-border-subtle bg-surface-panel font-medium text-text-secondary enabled:hover:border-accent/50 enabled:hover:text-text-primary`;
 /** Leaving without doing anything. */
 export const quietButtonClass = `${BASE} font-medium text-text-muted enabled:hover:text-text-primary`;
+/** What a row of a list can do, next to it. */
+export const smallButtonClass =
+  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-subtle px-2 text-xs text-text-muted transition enabled:hover:border-accent/50 enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45';

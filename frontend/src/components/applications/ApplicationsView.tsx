@@ -21,6 +21,7 @@ import { APPLICATION_BROWSE, SITUATION_FILTER, applicationText } from './applica
 import { DetailsDialog } from './DetailsDialog';
 import { PostingDialog } from './PostingDialog';
 import { SituationFilter } from './SituationFilter';
+import { StageOrderDialog } from './StageOrderDialog';
 import { StatusDialog } from './StatusDialog';
 
 interface OpenDialog {
@@ -288,6 +289,13 @@ export function ApplicationsView({
           {...formProps}
           application={open}
           onSave={(step) => void change(open.id, () => api.addApplicationStatus(open.id, step))}
+        />
+      )}
+      {open && dialog?.action === 'stages' && (
+        <StageOrderDialog
+          {...formProps}
+          application={open}
+          onSave={(stages) => void change(open.id, () => api.updateStageOrder(open.id, stages))}
         />
       )}
       {open && dialog?.action === 'posting' && (

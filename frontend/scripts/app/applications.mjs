@@ -567,4 +567,64 @@ export const applicationTests = {
       'Offer',
     ]);
   },
+  'TRK-24': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.updateStatus('I applied');
+    await app.openDetails();
+    const dialog = await openDialog(app, 'Change the order');
+    await app.expect('The choices', () => dialog.getByRole('radio').count(), 7);
+    await app.tick('Interview before the test', dialog);
+    await save(app, dialog, 'Save Order');
+    await app.expect('The stages', () => stagesOf(app), [
+      'Preparation (passed)',
+      'Documents*',
+      'Interview',
+      'Test',
+      'Offer',
+    ]);
+    await openDialog(app, 'Change the order');
+    await app.sees(dialog.getByRole('radio', { name: 'Interview before the test', checked: true }));
+    await app.tick('Usual order', dialog);
+    await save(app, dialog, 'Save Order');
+    await app.expect('The stages', () => stagesOf(app), [
+      'Preparation (passed)',
+      'Documents*',
+      'Test',
+      'Interview',
+      'Offer',
+    ]);
+  },
+  'TRK-25': async (app) => {
+    await app.addApplication();
+    await app.openApplications();
+    await app.openDetails();
+    const dialog = await openDialog(app, 'Change the order');
+    await app.tick('Your own order', dialog);
+    for (const name of ['Preparation', 'Documents', 'Offer']) {
+      const remove = app.button(`Remove ${name}`, true, dialog);
+      await app.expect(`Remove ${name} can be pressed`, () => remove.isEnabled(), false);
+    }
+    const focused = () => app.page.evaluate(() => document.activeElement?.ariaLabel);
+    await app.button('Remove Test', true, dialog).click();
+    await app.button('Add Checks', true, dialog).click();
+    await app.expect('What has the keyboard', focused, 'Move Checks up');
+    for (let press = 0; press < 3; press += 1) {
+      await app.page.keyboard.press('Enter');
+    }
+    await app.expect('What has the keyboard', focused, 'Move Checks down');
+    await app.page.waitForTimeout(2000);
+    await app.restart();
+    await app.openApplications();
+    await app.sees('Your changes from last time are back.', dialog);
+    await save(app, dialog, 'Save Order');
+    await app.openDetails();
+    await app.expect('The stages', () => stagesOf(app), [
+      'Checks',
+      'Preparation*',
+      'Documents',
+      'Interview',
+      'Offer',
+    ]);
+  },
 };

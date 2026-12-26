@@ -6,6 +6,7 @@ import { makeApplication, makeBrief, makeDocument, makeStep } from '../../test/a
 import { accessibilityProblems } from '../../test/axe';
 import { createMockApi } from '../../test/mockStudioApi';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
+import { STAGE_ORDERS } from '../../utils/stageTrack';
 import { loadStoredObject } from '../../utils/storedRecord';
 import { ApplicationsView } from './ApplicationsView';
 import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
@@ -325,6 +326,27 @@ describe('ApplicationsView', () => {
     expect(dialog().getByText(/Now: Documents to prepare\.$/)).toBeInTheDocument();
     await user.click(dialog().getByRole('radio', { name: /^I sent my documents/ }));
     expect(dialog().getByText('What did you send?')).toBeInTheDocument();
+  });
+
+  it('changes the order of the stages', async () => {
+    const { api } = await renderView(undefined, { initialId: 'a-1' });
+    const names = () =>
+      within(card().getByRole('list', { name: 'Stages' }))
+        .getAllByRole('listitem')
+        .map((stage) => stage.textContent);
+    const order = [...STAGE_ORDERS.interview_test.stages];
+    const update = vi
+      .spyOn(api, 'updateStageOrder')
+      .mockResolvedValue(makeApplication({ stage_order: order }));
+    const button = card().getByRole('button', { name: 'Change the order' });
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.click(dialog().getByRole('radio', { name: 'Interview before the test' }));
+    press(dialog(), 'Save Order');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(update).toHaveBeenCalledExactlyOnceWith('a-1', order);
+    expect(names()).toEqual(['Preparation (passed)', 'Documents', 'Interview', 'Test', 'Offer']);
+    expect(button).toHaveFocus();
   });
 
   it('offers every other status too, and asks before dropping a choice', async () => {

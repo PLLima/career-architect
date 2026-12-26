@@ -361,6 +361,8 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-21 🤖 | Accept an offer. Then select **Update Status** and **They have checks to do first**, for the references, the medical exam or the visa that the employer still asks for. After that, select **I did my part**, and then **The offer is final**. | The row of stages gets **Checks**, where the application stands. The offer stays at the end, with a dashed circle and the words "not final", until it is final. A stage that was skipped is still shown, but dimmed. |
 | ☐ | TRK-22 🤖 | Take a test in another application, and select **They put me on a waiting list**. Look at the choices, and then select **The list ended**. | The status says **On a waiting list after the test**, and the application counts under **Waiting for an answer**. From there, an offer, an interview, a test or checks can follow. At the end it is closed, with **No answer after the test**. |
 | ☐ | TRK-23 🤖 | In an application that was not sent yet, select **Update Status** and **I have a test first**. Go on with **I took the test**, **They asked for my documents** and **I sent my documents**. | The row of stages follows what happened, with the test before the documents. The status says **Documents to prepare** instead of **Not applied yet**. What you sent, and how, is asked only at the end. |
+| ☐ | TRK-24 🤖 | Under the row of stages of an application that was sent, select **Change the order**. Look at the choices, select **Interview before the test**, and save. Then open it again, and go back to **Usual order**. | Every choice shows its order as a small row of icons, with an example of who works like this. The row of stages follows, with the interview before the test, and what happened already stays where it is. The second time, the order you chose is ticked. |
+| ☐ | TRK-25 🤖 💻 | In **Change the order**, select **Your own order**. Remove the test, add the checks, and move them up with the keyboard until they come first. Kill the app, open it again, and save. | **Preparation**, **Documents** and **Offer** cannot be removed, and a button that would break the order cannot be pressed. The keyboard stays on a button that still does something. Your order is back after the restart, and the row of stages follows it once it is saved. |
 
 ---
 
@@ -397,7 +399,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | :--- | :--- |
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
-| What is kept or cleared | CLR, SAF, TRK-9 and GIT-8 |
+| What is kept or cleared | CLR, SAF, TRK-9, TRK-25 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8 and TRK-17 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12 and TRK-19 |

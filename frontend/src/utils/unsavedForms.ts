@@ -10,7 +10,7 @@ export const ENTRY_DRAFT_KEY = 'career-architect:unsaved-entry:v1';
 export const PROFILE_DRAFT_KEY = 'career-architect:unsaved-profile:v1';
 
 /** The forms of an application, by the name its draft is kept under. */
-export const APPLICATION_FORMS = ['status', 'details', 'posting'] as const;
+export const APPLICATION_FORMS = ['status', 'stages', 'details', 'posting'] as const;
 
 /** Forms with unsaved changes in one place of the app. */
 export interface UnsavedForms {

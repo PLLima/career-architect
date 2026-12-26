@@ -5,15 +5,13 @@ import { announce } from '../../utils/announce';
 import { dayAfter, dayBefore, keyOf, statusOf } from '../../utils/applicationStatus';
 import { CheckedArea } from '../ui/CheckedField';
 import { DayField } from '../ui/DayField';
-import { secondaryButtonClass } from '../ui/dialogButtons';
+import { secondaryButtonClass, smallButtonClass } from '../ui/dialogButtons';
 import { MAX_TEXT_CHARS } from './applicationMeta';
 import { StatusField } from './StatusField';
 
 const MAX_STEPS = 100;
 /** Without a status, which has to be chosen before the form can be saved. */
 const NEW_STEP = { stage: '', state: '', date: '', note: '' } as unknown as StatusStep;
-const SMALL_BUTTON_CLASS =
-  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-subtle px-2 text-xs text-text-muted transition enabled:hover:border-accent/50 enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45';
 
 interface HistoryFieldsProps {
   steps: StatusStep[];
@@ -71,7 +69,7 @@ export function HistoryFields({ steps, onChange }: HistoryFieldsProps) {
                     aria-label={`Move step ${index + 1} up`}
                     disabled={index === 0}
                     onClick={() => move(index, -1)}
-                    className={SMALL_BUTTON_CLASS}
+                    className={smallButtonClass}
                   >
                     <ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />
                   </button>
@@ -80,7 +78,7 @@ export function HistoryFields({ steps, onChange }: HistoryFieldsProps) {
                     aria-label={`Move step ${index + 1} down`}
                     disabled={index === steps.length - 1}
                     onClick={() => move(index, 1)}
-                    className={SMALL_BUTTON_CLASS}
+                    className={smallButtonClass}
                   >
                     <ArrowDown aria-hidden="true" className="h-3.5 w-3.5" />
                   </button>
@@ -89,7 +87,7 @@ export function HistoryFields({ steps, onChange }: HistoryFieldsProps) {
                     aria-label={`Remove step ${index + 1}`}
                     disabled={steps.length === 1}
                     onClick={() => remove(index)}
-                    className={SMALL_BUTTON_CLASS}
+                    className={smallButtonClass}
                   >
                     <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                     Remove

@@ -364,6 +364,18 @@ export function makeScenes(page, address) {
         .click();
       await page.getByRole('group', { name: 'It ends here' }).waitFor();
     },
+    // Every common order with its icons.
+    applicationOrder: async () => {
+      await scenes.applicationChecks();
+      await button('Change the order').click();
+      await page.getByRole('dialog', { name: 'Change the Order' }).waitFor();
+    },
+    applicationOwnOrder: async () => {
+      await scenes.applicationOrder();
+      await page.getByRole('radio', { name: 'Your own order' }).check();
+      await button('Remove Test').click();
+      await button('Add Checks').scrollIntoViewIfNeeded();
+    },
     dayCalendar: async () => {
       await goTo(5);
       await button('Update Status').first().click();

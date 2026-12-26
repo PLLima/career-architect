@@ -11,7 +11,7 @@ import { DOCUMENT_NAMES, documentsOf } from './applicationMeta';
 import { StatusPill } from './StatusPill';
 
 /** What a dialog of an application is for. */
-export type ApplicationAction = 'status' | 'posting' | 'details' | 'undo' | 'delete';
+export type ApplicationAction = 'status' | 'stages' | 'posting' | 'details' | 'undo' | 'delete';
 
 const EDGE_CLASS: Record<Situation, string> = {
   mine: 'border-l-amber-500',

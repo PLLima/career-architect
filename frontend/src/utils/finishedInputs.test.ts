@@ -14,6 +14,7 @@ const target = (company: string) => ({
   country: 'France',
   eventName: '',
   jobDescription: '',
+  applicationId: '',
 });
 
 const written = (company: string, latexCode = 'A'): DocumentSlotState => ({
@@ -31,6 +32,7 @@ const runFor = (company: string, slots: WorkspaceSlotKey[] = ['resume'], isCompl
   key: 'k',
   slots,
   request: target(company) as never,
+  applicationId: '',
   isComplete,
 });
 

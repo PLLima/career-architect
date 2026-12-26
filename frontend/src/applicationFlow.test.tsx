@@ -19,7 +19,8 @@ function renderApp(...saves: Partial<SaveDocumentResponse>[]) {
   const api = createMockApi();
   vi.spyOn(api, 'fetchApplications').mockResolvedValue([makeApplication()]);
   vi.spyOn(api, 'streamPipeline').mockImplementation(async (request, onEvent) => {
-    const types = request.document_mode === 'both' ? ['resume', 'cover_letter'] : ['resume'];
+    const mode = request.document_mode ?? 'resume';
+    const types = mode === 'both' ? ['resume', 'cover_letter'] : [mode];
     for (const document_type of types as ('resume' | 'cover_letter')[]) {
       onEvent({ event: 'latex', data: { document_type, language: 'en', latex_code: LATEX } });
       const pdf = {
@@ -74,6 +75,7 @@ describe('from a document to its application and back', () => {
     await press(/^Save & Publish/);
     await press('Open Application');
     expect(save.mock.calls[0][0].application).toEqual({
+      application_id: '',
       description: 'Python.',
       event_name: '',
       company_research: '',
@@ -95,6 +97,40 @@ describe('from a document to its application and back', () => {
     expect(field(/Job Title/).value).toBe('Simulation Engineer');
     expect(field(/^Company/).value).toBe('Acme');
     expect(screen.getByRole('button', { name: 'Generate Cover Letter' })).toBeInTheDocument();
+  });
+
+  it('says which application a document is for, as long as it is for that position', async () => {
+    const { save } = renderApp(
+      { application: { id: 'a-1', is_new: false, is_linked: true } },
+      { application: { id: 'a-2', is_new: true, is_linked: true } },
+    );
+    const applicationIds = () => save.mock.calls.map(([{ application }]) => application?.application_id);
+    fireEvent.click(screen.getByRole('button', { name: 'Applications' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    await press('Write a Cover Letter');
+    await press('Generate Cover Letter');
+    await press(/^Save & Publish/);
+    await waitFor(() => expect(applicationIds()).toEqual(['a-1']));
+
+    // The Studio is told the position of the application, and then of another one.
+    fill(/Job Title/, 'Analyst');
+    await press('Generate Cover Letter');
+    await press(/^Save & Publish/);
+    await waitFor(() => expect(applicationIds()).toEqual(['a-1', '']));
+  });
+
+  it('saves the second document of a run for the application of the first one', async () => {
+    const application = { id: 'a-1', is_new: true, is_linked: true };
+    const { save } = renderApp({ application }, { application });
+    describePosition();
+    fireEvent.click(screen.getByRole('button', { name: 'Cover Letter' }));
+    await press('Generate Resume + Cover Letter');
+    await press(/^Save & Publish Both/);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.calls.map(([request]) => request.application?.application_id)).toEqual([
+      '',
+      'a-1',
+    ]);
   });
 
   it('says which document its application did not take, and why', async () => {

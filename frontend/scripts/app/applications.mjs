@@ -453,4 +453,20 @@ export const applicationTests = {
     await app.button('Sort descending').click();
     await app.expect('The oldest step first', () => titlesOf(app), ['Late One', 'Early One']);
   },
+  'TRK-20': async (app) => {
+    await publishResume(app);
+    await app.openApplications();
+    await app.openDetails(ROLE);
+    const dialog = await openDialog(app, 'Edit Job Posting');
+    await dialog.getByRole('textbox', { name: 'Job title' }).fill('Robotics Intern');
+    await save(app, dialog, 'Save Job Posting');
+    await app.goTo(2);
+    await app.page.getByRole('tab', { name: /^Cover Letter/ }).click();
+    await app.button('Save & Publish Cover Letter').click();
+    await app.sees('Saved Cover Letter to Saved Documents.');
+    await app.button('Open Application').click();
+    await app.sees('Open Cover Letter', app.application('Robotics Intern'));
+    await app.sees('Open Resume', app.application('Robotics Intern'));
+    await app.expect('The number of applications', () => app.page.getByRole('article').count(), 1);
+  },
 };

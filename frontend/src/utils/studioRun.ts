@@ -17,6 +17,8 @@ export interface StudioRun {
   key: string;
   slots: WorkspaceSlotKey[];
   request: GenerateRequest;
+  /** The application its documents are for, or "" while none is known. */
+  applicationId: string;
   /** It ended by itself, with every document written. */
   isComplete: boolean;
 }
@@ -89,13 +91,14 @@ export function readRun(
   if (!isRecord(stored) || !isRecord(stored.request) || !Array.isArray(stored.slots)) {
     return null;
   }
-  const { key, slots, request, isComplete } = stored;
+  const { key, slots, request, applicationId, isComplete } = stored;
   const kept = known.filter((slot) => slots.includes(slot));
   return typeof key === 'string' && kept.length > 0
     ? {
         key,
         slots: kept,
         request: request as unknown as GenerateRequest,
+        applicationId: typeof applicationId === 'string' ? applicationId : '',
         isComplete: isComplete === true,
       }
     : null;

@@ -20,6 +20,13 @@ describe('another document for an application', () => {
       company: 'Acme',
       country: 'France',
       eventName: '',
+      application: {
+        id: 'a-1',
+        role: 'Simulation Engineer',
+        company: 'Acme',
+        country: 'France',
+        eventName: '',
+      },
       jobDescription:
         'Build engines.\n\n[Candidate Clarifications]\n- Start date: March 2027',
     });

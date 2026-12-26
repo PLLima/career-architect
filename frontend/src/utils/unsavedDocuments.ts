@@ -1,6 +1,10 @@
 import type { LanguageCode, StrategyResolution } from '../api/types';
 import { readTarget, targetOf } from './documentDetails';
-import { ALL_BASELINE_LANGUAGES, type StudioFormState } from './formValidation';
+import {
+  ALL_BASELINE_LANGUAGES,
+  type FormApplication,
+  type StudioFormState,
+} from './formValidation';
 import { isRecord, loadStoredObject } from './storedRecord';
 import { INITIAL_FORM } from './studioRequests';
 import { type StudioRun, documentsLeft, hasText, isPublished, readRun } from './studioRun';
@@ -100,6 +104,15 @@ export function collectUnsavedDocuments(
     : null;
 }
 
+/** The application that filled in the position, or nothing when it cannot be read. */
+function readApplication(stored: unknown): FormApplication | undefined {
+  const { id, role, company, country, eventName } = isRecord(stored) ? stored : {};
+  const texts = [id, role, company, country, eventName];
+  return texts.every((text) => typeof text === 'string')
+    ? ({ id, role, company, country, eventName } as FormApplication)
+    : undefined;
+}
+
 /** The kept settings, with the usual value for anything missing or of another type. */
 function readForm(stored: unknown): StudioFormState {
   const values = isRecord(stored) ? stored : {};
@@ -116,6 +129,7 @@ function readForm(stored: unknown): StudioFormState {
     ...form,
     baselineLanguages: [...languages],
     keepEntries: typeof values.keepEntries === 'boolean' ? values.keepEntries : undefined,
+    application: readApplication(values.application),
   };
 }
 
@@ -157,7 +171,7 @@ export function restoreStudio(): RestoredStudio {
         workspace.docs[slot] = {
           // One kept by an earlier version does not say its position, but its run does.
           ...createEmptyDocSlot(
-            readTarget(doc.target) ?? (run?.slots.includes(slot) ? targetOf(run.request) : null),
+            readTarget(doc.target) ?? (run?.slots.includes(slot) ? targetOf(run.request, run.applicationId) : null),
           ),
           status: doc.latexCode.trim() ? 'ready' : 'idle',
           blueprint: doc.blueprint,

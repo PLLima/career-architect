@@ -7,20 +7,22 @@ import type { StudioFormState } from './formValidation';
  * were given before the first one, so that nobody has to give them again.
  */
 export function formForApplication(
-  { posting, source, event_name: eventName, answered_questions: answers }: Application,
+  { id, posting, source, event_name: eventName, answered_questions: answers }: Application,
   document: SentDocument,
 ): Partial<StudioFormState> {
   const isResume = document === 'resume';
+  const { title: role, company, country } = posting;
   return {
     workflowMode: 'application',
     includeResume: isResume,
     includeCoverLetter: !isResume,
     // A handout is a resume; a letter after an event is one like any other.
     networkingHandout: isResume && source === 'event',
-    role: posting.title,
-    company: posting.company,
-    country: posting.country,
+    role,
+    company,
+    country,
     eventName,
+    application: { id, role, company, country, eventName },
     jobDescription: mergeClarificationsIntoJd(
       posting.description,
       clarificationBlockOf(answers.filter(({ origin }) => origin === 'before_writing')),

@@ -64,6 +64,7 @@ import {
 import {
   ALL_BASELINE_LANGUAGES,
   type StudioFormState,
+  applicationIdOf,
   getMissingRequiredFields,
 } from './utils/formValidation';
 import { buildDefaultFixFeedback } from './utils/latexDiagnostics';
@@ -116,7 +117,12 @@ import {
 } from './utils/unsavedDocuments';
 import { announce, announcementRegion } from './utils/announce';
 import { formForApplication } from './utils/applicationForm';
-import { applicationContext, documentDetails, targetOf } from './utils/documentDetails';
+import {
+  applicationContext,
+  documentDetails,
+  targetOf,
+  withApplication,
+} from './utils/documentDetails';
 import { isJobFinished, isTypedFor } from './utils/finishedInputs';
 import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { errorMessage } from './utils/errorMessage';
@@ -1068,7 +1074,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         ? {
             ...prev.docs,
             ...Object.fromEntries(
-              left.map((slot) => [slot, createEmptyDocSlot(targetOf(run.request))]),
+              left.map((slot) => [
+                slot,
+                createEmptyDocSlot(targetOf(run.request, run.applicationId)),
+              ]),
             ),
           }
         : prev.docs,
@@ -1122,6 +1131,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         key: runKey(buildGenerateRequest(sourceForm)),
         slots: resolveTargetSlotsForForm(sourceForm, request.document_mode),
         request,
+        applicationId: applicationIdOf(sourceForm),
         isComplete: false,
       },
       { isNew: true, execOverride },
@@ -1598,8 +1608,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     targetSlot: WorkspaceSlotKey,
     signal: AbortSignal,
     triggerPortfolioDeploy = true,
+    written = docs,
   ): Promise<SaveDocumentResponse | null> => {
-    const slot = docs[targetSlot];
+    const slot = written[targetSlot];
     const artifactId = slot.compileResult?.artifact_id;
     if (!artifactId || !slot.latexCode.trim()) {
       return null;
@@ -1624,6 +1635,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       savedArtifactId: artifactId,
       savedBlueprint: slot.blueprint,
     }));
+    const { application } = res;
+    if (application) {
+      setDocs((prev) => withApplication(prev, targetSlot, application.id));
+    }
     if (isBaselineSlot(targetSlot)) {
       // The choice was for this resume: the next one starts from its own default.
       setForm((prev) => ({ ...prev, keepEntries: undefined }));
@@ -1698,11 +1713,15 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           savedMap.set(slotKey, existing);
         }
       }
+      let written = docs;
       for (let idx = 0; idx < pendingSlots.length; idx += 1) {
         const slotKey = pendingSlots[idx];
         const isLast = idx === pendingSlots.length - 1;
-        const res = await persistSingleSlot(slotKey, controller.signal, isLast);
+        const res = await persistSingleSlot(slotKey, controller.signal, isLast, written);
         savedNow.push(res);
+        if (res?.application) {
+          written = withApplication(written, slotKey, res.application.id);
+        }
         if (res) {
           savedMap.set(slotKey, res);
         }

@@ -12,7 +12,13 @@ const REQUEST: GenerateRequest = {
   provider: 'gemini',
   gemini_tier: 'free',
 };
-const RUN = { key: 'k', slots: ['resume' as const], request: REQUEST, isComplete: false };
+const RUN = {
+  key: 'k',
+  slots: ['resume' as const],
+  request: REQUEST,
+  applicationId: 'a-1',
+  isComplete: false,
+};
 
 describe('a run that can go on', () => {
   it('is the same run with another model, and another one for another job', () => {
@@ -40,6 +46,8 @@ describe('a run that can go on', () => {
   it('is read again only when it is whole', () => {
     const known = ['resume', 'cover_letter'] as const;
     expect(readRun(RUN, known)).toEqual(RUN);
+    // An earlier version did not keep the application.
+    expect(readRun({ ...RUN, applicationId: undefined }, known)?.applicationId).toBe('');
     expect(readRun({ ...RUN, slots: ['resume', 'gone'] }, known)?.slots).toEqual(['resume']);
     for (const damaged of [
       null,

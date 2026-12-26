@@ -4,14 +4,20 @@ import { App } from './App';
 import type { CompileResponse, DocumentType, StrategyResolution } from './api/types';
 import { createMockApi } from './test/mockStudioApi';
 import { chooseCountry } from './test/selectMenu';
-import { applicationContext, documentDetails, readTarget } from './utils/documentDetails';
+import {
+  applicationContext,
+  documentDetails,
+  readTarget,
+  withApplication,
+} from './utils/documentDetails';
+import { applicationIdOf } from './utils/formValidation';
 import { INITIAL_FORM } from './utils/studioRequests';
 import { UNSAVED_DOCUMENTS_KEY, restoreStudio } from './utils/unsavedDocuments';
 import { createEmptyDocSlot, createInitialWorkspaces } from './utils/workspaceState';
 
 const LATEX = '\\documentclass{article}';
 const ACME = { role: 'Engineer', company: 'Acme', country: 'France' };
-const TARGET = { ...ACME, eventName: '', jobDescription: 'Python.' };
+const TARGET = { ...ACME, eventName: '', jobDescription: 'Python.', applicationId: '' };
 const FRENCH = { strategy: 'targeted_resume', resolved_language: 'fr' } as StrategyResolution;
 
 const fill = (label: RegExp, value: string) =>
@@ -115,8 +121,48 @@ describe('a document written for a position', () => {
     });
   });
 
+  it('belongs to the application of another one for the same position, once that is saved', () => {
+    const { docs } = createInitialWorkspaces().targeted;
+    const written = {
+      ...docs,
+      resume: createEmptyDocSlot(TARGET),
+      cover_letter: createEmptyDocSlot({ ...TARGET, jobDescription: 'Rust.' }),
+      'baseline:en': createEmptyDocSlot({ ...TARGET, role: 'Analyst' }),
+      'baseline:fr': createEmptyDocSlot({ ...TARGET, applicationId: 'other' }),
+    };
+    const saved = withApplication(written, 'resume', 'a-1');
+    const idOf = (slot: keyof typeof docs) => saved[slot].target?.applicationId;
+    expect([idOf('resume'), idOf('cover_letter')]).toEqual(['a-1', 'a-1']);
+    expect([idOf('baseline:en'), idOf('baseline:fr'), idOf('baseline:pt-br')]).toEqual([
+      '',
+      'other',
+      undefined,
+    ]);
+    // A closed application gets no more documents, so the next one can be saved for another.
+    const again = withApplication(saved, 'cover_letter', 'a-2');
+    expect(again.resume.target?.applicationId).toBe('a-2');
+    expect(withApplication(docs, 'resume', 'a-1')).toBe(docs);
+  });
+
+  it('is still for the application that filled in the form after a restart', () => {
+    const application = { id: 'a-1', ...ACME, eventName: '' };
+    const keptFormOf = (stored: unknown) => {
+      window.localStorage.setItem(
+        UNSAVED_DOCUMENTS_KEY,
+        JSON.stringify({ form: { ...INITIAL_FORM, ...ACME, application: stored } }),
+      );
+      return restoreStudio().form;
+    };
+    expect(applicationIdOf(keptFormOf({ ...application, extra: 1 }))).toBe('a-1');
+    expect(keptFormOf({ ...application, id: 3 }).application).toBeUndefined();
+    expect(applicationIdOf(keptFormOf('a-1'))).toBe('');
+  });
+
   it('is read back only when it is whole', () => {
-    expect(readTarget({ ...TARGET, extra: 1 })).toEqual(TARGET);
+    expect(readTarget({ ...TARGET, applicationId: 'a-1', extra: 1 })).toEqual({
+      ...TARGET,
+      applicationId: 'a-1',
+    });
     // An earlier version kept less.
     expect(readTarget(ACME)).toEqual({ ...TARGET, jobDescription: '' });
     expect(readTarget({ ...ACME, role: 3 })).toBeNull();
@@ -127,7 +173,12 @@ describe('a document written for a position', () => {
     const { targeted } = createInitialWorkspaces();
     const jobDescription =
       'Build engines.\n\n[Candidate Clarifications]\n- Preferred Start Date: March 2027';
-    const doc = createEmptyDocSlot({ ...TARGET, eventName: 'Forum', jobDescription });
+    const doc = createEmptyDocSlot({
+      ...TARGET,
+      eventName: 'Forum',
+      jobDescription,
+      applicationId: 'a-1',
+    });
     targeted.strategyResolution = {
       ...FRENCH,
       company_summary: 'Acme builds engines. ',
@@ -135,6 +186,7 @@ describe('a document written for a position', () => {
     };
     expect(applicationContext('resume', doc, targeted, INITIAL_FORM)).toEqual({
       application: {
+        application_id: 'a-1',
         description: 'Build engines.',
         event_name: 'Forum',
         company_research: 'Acme builds engines.\n\nRust.',
@@ -144,14 +196,20 @@ describe('a document written for a position', () => {
     expect(applicationContext('baseline:en', doc, targeted, INITIAL_FORM)).toEqual({});
 
     // Without its own position, the form is what it was written for.
-    const form = { ...INITIAL_FORM, eventName: 'Forum', jobDescription: 'Notes.' };
-    const { application } = applicationContext(
-      'resume',
-      createEmptyDocSlot(),
-      createInitialWorkspaces().targeted,
-      form,
-    );
-    expect(application).toEqual({
+    const position = { ...ACME, eventName: 'Forum' };
+    const form = {
+      ...INITIAL_FORM,
+      ...position,
+      jobDescription: 'Notes.',
+      application: { id: 'a-1', ...position },
+    };
+    const contextOf = (now: typeof form) =>
+      applicationContext('resume', createEmptyDocSlot(), createInitialWorkspaces().targeted, now)
+        .application;
+    // Another position than the one of the application is not written for it.
+    expect(contextOf({ ...form, role: 'Analyst' })?.application_id).toBe('');
+    expect(contextOf(form)).toEqual({
+      application_id: 'a-1',
       description: 'Notes.',
       event_name: '',
       company_research: '',

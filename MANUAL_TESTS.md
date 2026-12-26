@@ -357,6 +357,7 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-17 🤖 | In **Edit Application**, open **Status History**. Add a step, save without a status, then choose one, give it a day before the step before it, and correct that. Move it up, remove another step, and save. | The missing status and the wrong day are refused with one sentence each. **History** shows the corrected steps, and the last one is where the application stands. |
 | ☐ | TRK-18 🤖 | In **Edit Job Posting**, open **Standard Form** and change a line. Then change **Job posting** to **There was no posting**. | The line is changed under **Details**. Without a posting, its text is shown as context, and nothing asks to put it in its standard form. |
 | ☐ | TRK-19 🤖 | Sort by **Day of the last step**. Then update the status of the application that comes last, and give the step a later day than all others have. | The application with the newest step comes first, and the updated one moves there. The button next to the list of orders turns them around. |
+| ☐ | TRK-20 🤖 🌐 | Write a resume and a letter for one posting, and publish only the resume. Correct the job title in its application with **Edit Job Posting**, go back to the Document Studio, and publish the letter. | The letter joins the same application, which keeps the corrected title. There is no second one. |
 
 ---
 
@@ -399,7 +400,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12 and TRK-19 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
-| Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11 and TRK-13 |
+| Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13 and TRK-20 |
 | Applications and their postings | TRK, PUB-3 and PUB-8 |
 | A new feature | Add its tests here, in the same change, and to the program when it can do them |
 

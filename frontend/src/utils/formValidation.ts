@@ -24,7 +24,25 @@ export interface StudioFormState {
   country: string;
   eventName: string;
   jobDescription: string;
+  /** The application that filled in the position, as long as it is still that position. */
+  application?: FormApplication;
 }
+
+type Position = Pick<StudioFormState, 'role' | 'company' | 'country' | 'eventName'>;
+
+/** An application, with its position as it was written into the form. */
+export interface FormApplication extends Position {
+  id: string;
+}
+
+const POSITION_FIELDS = ['role', 'company', 'country', 'eventName'] as const;
+
+export const isSamePosition = (one: Position, other: Position): boolean =>
+  POSITION_FIELDS.every((field) => one[field].trim() === other[field].trim());
+
+/** The application the form still describes, or "". */
+export const applicationIdOf = (form: StudioFormState): string =>
+  form.application && isSamePosition(form, form.application) ? form.application.id : '';
 
 export function isNetworkingMode(form: StudioFormState): boolean {
   return form.workflowMode === 'application' && form.networkingHandout;

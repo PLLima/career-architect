@@ -214,6 +214,8 @@ export interface LatexGenerationResponse {
 }
 
 export interface ApplicationContext {
+  /** The application the document was written for, or "" to find it by the position. */
+  application_id: string;
   /** The text of the job posting, or the notes about the event. */
   description: string;
   event_name: string;

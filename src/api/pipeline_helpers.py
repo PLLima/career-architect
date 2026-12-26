@@ -418,9 +418,14 @@ def start_selection(
 
 
 def load_historical_corpus(
-    db_client: DatabaseClient, professional_id: Any | None = None
+    db_client: DatabaseClient, professional_id: Any
 ) -> HistoricalCorpus:
-    """Safely fetch historical resumes and cover letters without failing on empty DB."""
+    """
+    The saved resumes and cover letters of one person. Without a person there are none,
+    because everybody else's are not theirs, and a database that fails does not stop a run.
+    """
+    if professional_id is None:
+        return HistoricalCorpus()
     try:
         resumes = db_client.get_historical_documents(
             "resumes", professional_id=professional_id
@@ -437,6 +442,18 @@ def load_historical_corpus(
     except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         logger.debug("Skipping historical corpus calibration: %s", exc)
         return HistoricalCorpus()
+
+
+def load_requested_corpus(
+    db_client: DatabaseClient, professional_id: str | None
+) -> HistoricalCorpus:
+    """The documents of the person a request names, or else of the one in the database."""
+    try:
+        profile = db_client.get_professional_data(professional_id)
+    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        logger.debug("Skipping historical corpus calibration: %s", exc)
+        return HistoricalCorpus()
+    return load_historical_corpus(db_client, (profile or {}).get("_id"))
 
 
 @dataclass(frozen=True)

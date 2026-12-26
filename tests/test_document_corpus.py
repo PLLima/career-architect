@@ -3,7 +3,14 @@ Unit tests for post-web MongoDB document corpus calibration and style exemplar r
 """
 
 import unittest
+from typing import Any
+from unittest.mock import MagicMock
 
+from bson.objectid import ObjectId
+
+from src.api.app import create_app
+from src.api.service import DocumentStudioService
+from src.db.client import DatabaseClient
 from src.utils.company_research import CompanyProfile, StrategyResolution
 from src.utils.document_corpus import (
     CorpusQuery,
@@ -13,6 +20,8 @@ from src.utils.document_corpus import (
     detect_latex_standard,
     extract_latex_body_excerpt,
 )
+from tests.fake_mongo import FakeDB
+from tests.shared_fixtures import LocalClient
 
 _CONTINENTAL_LATEX = r"""
 \documentclass[10pt]{article}
@@ -316,6 +325,64 @@ class TestDocumentCorpusAdvisor(unittest.TestCase):
             corpus=corpus,
         )
         self.assertIn("Bosch", block)
+
+
+class TestStrategyPreviewCorpus(unittest.TestCase):
+    """The preview of a strategy learns from the documents of one person, not of everybody."""
+
+    def setUp(self) -> None:
+        self.ada, self.grace = ObjectId(), ObjectId()
+        self.db = FakeDB(
+            professionals=[{"_id": self.ada, "name": "Ada"}, {"_id": self.grace, "name": "Grace"}],
+            resumes=[
+                {
+                    "professionalId": self.grace,
+                    "metadata": {
+                        "generatedAt": "2026-10-01T10:00:00Z",
+                        "targetLanguage": "en",
+                        "targetCompany": "Acme",
+                        "targetCountry": "France",
+                        "targetRole": "Engineer",
+                    },
+                    "finalOutput": {"rawLatexCode": _ANGLO_LATEX},
+                }
+            ],
+        )
+        research = MagicMock()
+        research.resolve_strategy.return_value = StrategyResolution(
+            strategy="targeted_resume",
+            cultural_standard="continental",
+            resolved_language="en",
+            rationale="Fresh research.",
+            company_profile=CompanyProfile(),
+        )
+        service = DocumentStudioService(
+            db_factory=lambda: DatabaseClient(db=self.db), company_research_client=research
+        )
+        self.client = LocalClient(create_app(service))
+
+    def precedent(self, **request: Any) -> str:
+        """What the preview says about earlier documents."""
+        position = {"company": "Acme", "role": "Engineer", "country": "France"}
+        choices = {"strategy": "targeted_resume", "provider": "ollama", **request}
+        response = self.client.post("/api/strategy/resolve", json=position | choices)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["corpus_precedent"]
+
+    def test_only_documents_of_the_person_count(self) -> None:
+        """The one the request names, or else the one in the database."""
+        self.assertIn("Acme", self.precedent(professional_id=str(self.grace)))
+        self.assertEqual(self.precedent(professional_id=str(self.ada)), "")
+        self.assertEqual(self.precedent(), "")
+        self.db.professionals.docs.reverse()
+        self.assertIn("Acme", self.precedent())
+
+    def test_without_a_person_the_research_stands_alone(self) -> None:
+        """An unknown person, one that cannot be, and an empty database."""
+        self.assertEqual(self.precedent(professional_id=str(ObjectId())), "")
+        self.assertEqual(self.precedent(professional_id="nobody"), "")
+        self.db.professionals.docs.clear()
+        self.assertEqual(self.precedent(), "")
 
 
 if __name__ == "__main__":

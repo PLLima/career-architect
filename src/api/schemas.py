@@ -78,6 +78,8 @@ class ResolveStrategyRequest(BaseModel):
     event_name: JobText = ""
     event_urls: list[str] = Field(default_factory=list, max_length=5)
     strategy: RequestedStrategyType = "auto"
+    # Whose documents show what worked before.
+    professional_id: str | None = None
     provider: LLMProviderType | None = None
     gemini_tier: GeminiTierType | None = None
 

@@ -49,6 +49,7 @@ from src.api.pipeline_helpers import (
     enrich_networking_context,
     format_verified_header_block,
     load_historical_corpus,
+    load_requested_corpus,
     normalize_document_scope,
     persist_compiled_document,
     prepare_llm_candidate_data,
@@ -359,7 +360,7 @@ class DocumentStudioService:
             language=req.language,
             gemini_tier=req.gemini_tier,
         )
-        corpus = load_historical_corpus(self._db_factory())
+        corpus = load_requested_corpus(self._db_factory(), req.professional_id)
         calibrated = calibrate_resolution_with_corpus(
             resolution,
             CorpusQuery(

@@ -23,14 +23,21 @@ const websiteUpdates = async (app) => (await app.service.ask('/api/check/github'
 /** Puts the caret at the end of the line that holds a text: the editor draws only what is in view. */
 async function goToLine(app, text) {
   const line = code(app).locator('.cm-line', { hasText: text }).first();
-  await code(app).click();
-  await app.page.keyboard.press('ControlOrMeta+Home');
-  for (let page = 0; page < 40 && !(await line.isVisible()); page += 1) {
-    await app.page.keyboard.press('PageDown');
-    await app.page.waitForTimeout(50);
-  }
-  await line.click();
-  await app.page.keyboard.press('End');
+  const caretLine = code(app).locator('.cm-activeLine');
+  const goThere = async () => {
+    await code(app).click();
+    await app.page.keyboard.press('ControlOrMeta+Home');
+    for (let page = 0; page < 40 && !(await line.isVisible()); page += 1) {
+      await app.page.keyboard.press('PageDown');
+      await app.page.waitForTimeout(50);
+    }
+    await line.click();
+    await app.page.keyboard.press('End');
+    return (await caretLine.innerText()).includes(text);
+  };
+  // On a busy computer the editor may still move its lines during the click, which then
+  // puts the caret in another one.
+  await app.expectWithin(30_000, `The caret in the line with "${text}"`, goThere, true);
 }
 
 async function openLatex(app) {

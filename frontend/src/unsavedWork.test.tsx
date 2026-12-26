@@ -257,10 +257,12 @@ describe('forms nobody has saved yet', () => {
     keep(APPLICATION_DRAFT_KEY, 'unknown', 'a-1');
     keep(ENTRY_DRAFT_KEY, 'pets', '');
     expect(unsavedForms()).toEqual([]);
-    for (const kind of ['status', 'details', 'posting']) {
+    for (const kind of ['status', 'stages', 'details', 'posting']) {
       keep(APPLICATION_DRAFT_KEY, kind, 'a-1');
       expect(unsavedForms()).toMatchObject([{ subjects: ['an application'] }]);
     }
+    keep(APPLICATION_DRAFT_KEY, 'new', '');
+    expect(unsavedForms()).toMatchObject([{ subjects: ['a new application'] }]);
     keep(PROFILE_DRAFT_KEY, 'core', '');
     expect(unsavedForms()[1]).toMatchObject({ subjects: ['Profile Core'], section: 'core' });
     keep(ENTRY_DRAFT_KEY, 'education', 'e-1');

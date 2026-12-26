@@ -334,7 +334,7 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 
 ### 18. Applications (TRK)
 
-An application is created when the first document for a position or an event is published. Use the `TEST` company of the job application, with a resume and a letter that are not published yet.
+An application is created when the first document for a position or an event is published, or by hand with **Add Application**. Use the `TEST` company of the job application, with a resume and a letter that are not published yet.
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
@@ -363,6 +363,9 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-23 🤖 | In an application that was not sent yet, select **Update Status** and **I have a test first**. Go on with **I took the test**, **They asked for my documents** and **I sent my documents**. | The row of stages follows what happened, with the test before the documents. The status says **Documents to prepare** instead of **Not applied yet**. What you sent, and how, is asked only at the end. |
 | ☐ | TRK-24 🤖 | Under the row of stages of an application that was sent, select **Change the order**. Look at the choices, select **Interview before the test**, and save. Then open it again, and go back to **Usual order**. | Every choice shows its order as a small row of icons, with an example of who works like this. The row of stages follows, with the interview before the test, and what happened already stays where it is. The second time, the order you chose is ticked. |
 | ☐ | TRK-25 🤖 💻 | In **Change the order**, select **Your own order**. Remove the test, add the checks, and move them up with the keyboard until they come first. Kill the app, open it again, and save. | **Preparation**, **Documents** and **Offer** cannot be removed, and a button that would break the order cannot be pressed. The keyboard stays on a button that still does something. Your order is back after the restart, and the row of stages follows it once it is saved. |
+| ☐ | TRK-26 🤖 🌐 | Select **Add Application**, and then **Save Application** without filling anything in. Then type a `TEST` position with its posting, and choose **Test to take** under **Where it stands now**. Go on with **I took the test** and **They asked for my documents**, write a resume with the button in its details, publish it, open the application, and select **I sent my documents**. | What is missing is said under each field, and the first one gets the keyboard. The new application opens unfolded, with the test at the start of its row of stages. The resume joins it, so there is no second application, and **History** has every step from the test on. |
+| ☐ | TRK-27 🤖 | Select **Add Application** and add a position with the same company, job title and country as an open application. Then change the job title, and save again. | The form says that you already have an open application for this position, and keeps what you typed. With the other title, it is saved. |
+| ☐ | TRK-28 🤖 💻 | In **Add Application**, type a position, wait two seconds, and kill the app. Open it again, select **Open Applications** in the notice, and save. | The notice says that your changes to a new application are kept, but not saved yet. The form opens again with what you typed, and the application is there once. |
 
 ---
 
@@ -399,13 +402,13 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | :--- | :--- |
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
-| What is kept or cleared | CLR, SAF, TRK-9, TRK-25 and GIT-8 |
+| What is kept or cleared | CLR, SAF, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8 and TRK-17 |
+| How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12 and TRK-19 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
-| Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13 and TRK-20 |
+| Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13, TRK-20 and TRK-26 |
 | Applications and their postings | TRK, PUB-3 and PUB-8 |
 | A new feature | Add its tests here, in the same change, and to the program when it can do them |
 

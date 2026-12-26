@@ -4,19 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Application } from '../../api/applicationTypes';
 import { makeApplication, makeBrief, makeDocument, makeStep } from '../../test/applications';
 import { accessibilityProblems } from '../../test/axe';
+import { ApiError } from '../../api/client';
 import { createMockApi } from '../../test/mockStudioApi';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
 import { STAGE_ORDERS } from '../../utils/stageTrack';
 import { loadStoredObject } from '../../utils/storedRecord';
+import { NO_BRIEF } from './applicationMeta';
 import { ApplicationsView } from './ApplicationsView';
 import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 
-const NO_BRIEF = makeBrief({
-  summary: [],
-  responsibilities: [],
-  requirements: [],
-  tools: [],
-});
 const ENGLISH = { englishRuns: {}, englishResult: null, onPutInEnglish: vi.fn() };
 
 const SECOND = makeApplication({
@@ -64,6 +60,13 @@ const card = (name = 'Simulation Engineer') => within(screen.getByRole('article'
 const dialog = () => within(screen.getByRole('dialog'));
 const press = (scope: ReturnType<typeof within>, name: string | RegExp) =>
   fireEvent.click(scope.getByRole('button', { name }));
+
+const MANY = Array.from({ length: 30 }, (_, index) =>
+  makeApplication({
+    id: `m-${index}`,
+    posting: { ...makeApplication().posting, title: `Position ${index}` },
+  }),
+);
 
 describe('ApplicationsView', () => {
   beforeEach(() => {
@@ -220,13 +223,7 @@ describe('ApplicationsView', () => {
   });
 
   it('pages a long list', async () => {
-    const many = Array.from({ length: 30 }, (_, index) =>
-      makeApplication({
-        id: `a-${index}`,
-        posting: { ...makeApplication().posting, title: `Position ${index}` },
-      }),
-    );
-    await renderView(many);
+    await renderView(MANY);
     const shown = screen.getAllByRole('article').length;
     expect(shown).toBeLessThan(30);
     fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
@@ -774,6 +771,7 @@ describe('ApplicationsView', () => {
     { kind: 'posting', id: 'a-1', draft: { source: 'event' } },
     { kind: 'unknown', id: 'a-1', draft: {} },
     { kind: 'details', id: 'gone', draft: {} },
+    { kind: 'new', id: 'gone', draft: { title: 'x' } },
   ])('ignores a kept form that cannot be read: %j', async (kept) => {
     window.localStorage.setItem(APPLICATION_DRAFT_KEY, JSON.stringify(kept));
     await renderView();
@@ -813,6 +811,105 @@ describe('ApplicationsView', () => {
     unmount();
     await renderView([makeApplication()], { initialId: 'a-1', isStudioBusy: true });
     expect(card().getByRole('button', { name: 'Write a Cover Letter' })).toBeDisabled();
+  });
+
+  describe('adding a position by hand', () => {
+    const EXAM = makeApplication({
+      id: 'a-9',
+      posting: { ...makeApplication().posting, title: 'Tax Officer', company: 'Tax Office' },
+      history: [makeStep('assessment/to_do', '2026-12-24', 'In the town hall.')],
+    });
+    const openForm = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Add Application' }));
+    const type = (name: string, value: string) =>
+      fireEvent.change(dialog().getByRole('textbox', { name }), { target: { value } });
+    const fillIn = () => {
+      openForm();
+      type('Job title', 'Tax Officer');
+      type('Company', 'Tax Office');
+      chooseOption(dialog().getByRole('button', { name: /^Country: / }), 'France');
+    };
+
+    it('asks for what is missing before anything is saved', async () => {
+      const { api } = await renderView([]);
+      const add = vi.spyOn(api, 'addApplication');
+      openForm();
+      expect(await accessibilityProblems()).toEqual([]);
+      press(dialog(), 'Save Application');
+      expect(dialog().getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+        'Enter the job title.',
+        'Enter the company.',
+        'Choose a country from the list.',
+      ]);
+      expect(dialog().getByRole('textbox', { name: 'Job title' })).toHaveFocus();
+      expect(await accessibilityProblems()).toEqual([]);
+      expect(add).not.toHaveBeenCalled();
+    });
+
+    it('shows the new one with its details, wherever the list was', async () => {
+      const { api, onCountChange } = await renderView(MANY);
+      const add = vi.spyOn(api, 'addApplication').mockResolvedValue(EXAM);
+      chooseOption(screen.getByRole('combobox', { name: /^Sort/ }), 'Job title');
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
+      expect(screen.queryByRole('article')).not.toBeInTheDocument();
+
+      fillIn();
+      chooseOption(dialog().getByRole('combobox', { name: 'Found through' }), 'An event');
+      type('Event (optional)', 'Career Day');
+      chooseOption(dialog().getByRole('combobox', { name: 'Where it stands now' }), 'Test to take');
+      type('Note (optional)', 'In the town hall.');
+      type('Text of the job posting (optional)', 'Check taxes.');
+      press(dialog(), 'Save Application');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(add).toHaveBeenCalledExactlyOnceWith({
+        posting: {
+          title: 'Tax Officer',
+          company: 'Tax Office',
+          country: 'France',
+          description: 'Check taxes.',
+          external_id: '',
+          status: 'unknown',
+          brief: NO_BRIEF,
+        },
+        source: 'event',
+        event_name: 'Career Day',
+        step: { stage: 'assessment', state: 'to_do', date: '2026-12-24', note: 'In the town hall.' },
+      });
+      // The last one by its title, so it is on the last page.
+      expect(card('Tax Officer').getByRole('list', { name: 'Stages' })).toBeInTheDocument();
+      expect(screen.queryByRole('article', { name: 'Position 0' })).not.toBeInTheDocument();
+      expect(onCountChange).toHaveBeenLastCalledWith(31);
+      expect(loadStoredObject(APPLICATION_DRAFT_KEY)).toEqual({});
+    });
+
+    it('says that a position is there already, and loads it', async () => {
+      const { api } = await renderView([]);
+      const message = 'You already have an open application for this position.';
+      vi.spyOn(api, 'addApplication').mockRejectedValue(new ApiError(message, 409));
+      vi.spyOn(api, 'fetchApplications').mockResolvedValue([EXAM]);
+      fillIn();
+      press(dialog(), 'Save Application');
+      expect(await dialog().findByRole('alert')).toHaveTextContent(message);
+      expect(dialog().getByRole('textbox', { name: 'Company' })).toHaveValue('Tax Office');
+      press(dialog(), 'Cancel');
+      expect(await screen.findByRole('article', { name: 'Tax Officer' })).toBeInTheDocument();
+    });
+
+    it('keeps the form while nothing can be saved, and after a restart', async () => {
+      const first = await renderView([]);
+      vi.spyOn(first.api, 'addApplication').mockRejectedValue(new Error('No connection.'));
+      fillIn();
+      press(dialog(), 'Save Application');
+      expect(await dialog().findByRole('alert')).toHaveTextContent('No connection.');
+      expect(first.api.fetchApplications).toHaveBeenCalledOnce();
+      first.unmount();
+      await renderView([]);
+      expect(dialog().getByText(/^Your changes from last time are back/)).toBeInTheDocument();
+      expect(dialog().getByRole('textbox', { name: 'Job title' })).toHaveValue('Tax Officer');
+      expect(screen.queryByText(/no longer exists/)).not.toBeInTheDocument();
+      press(dialog(), 'Cancel');
+      expect(loadStoredObject(APPLICATION_DRAFT_KEY)).toEqual({});
+    });
   });
 
   it('leads to the Studio while there are none, and loads again after a failure', async () => {

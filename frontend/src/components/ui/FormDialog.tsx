@@ -1,5 +1,5 @@
 import { Save } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { primaryButtonClass, secondaryButtonClass } from './dialogButtons';
 import { DialogFrame } from './DialogFrame';
@@ -38,6 +38,11 @@ export function FormDialog({
 }: FormDialogProps) {
   const formId = useId();
   const [isAsking, setAsking] = useState(false);
+  const errorRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    // The form can be scrolled to its end, where it was saved.
+    errorRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
 
   return (
     <>
@@ -74,6 +79,7 @@ export function FormDialog({
         >
           {error && (
             <div
+              ref={errorRef}
               role="alert"
               className="cursor-text select-text rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-danger"
             >

@@ -21,6 +21,9 @@ describe('running work', () => {
     ['DELETE', '/api/profile/documents/resumes/r1', 'save', 'Deleting a document'],
     ['POST', '/api/profile/sections/projects?hide_on_website=p1', 'save', 'Saving to your Career Database'],
     ['POST', '/api/intake/commit', 'save', 'Saving to your Career Database'],
+    ['POST', '/api/applications', 'save', 'Adding an application'],
+    ['PUT', '/api/applications/a-1/stages', 'save', 'Updating an application'],
+    ['DELETE', '/api/applications/a-1', 'save', 'Deleting an application'],
     ['POST', '/api/something/new', 'save', 'Saving your changes'],
   ])('%s %s is a %s', (method, path, kind, label) => {
     expect(describeWork(method, path)).toEqual({ kind, label });

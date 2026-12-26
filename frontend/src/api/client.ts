@@ -4,6 +4,7 @@ import type {
   EnglishDraft,
   EnglishInput,
   EnglishRequest,
+  NewApplication,
   PostingInput,
   Stage,
   StatusInput,
@@ -876,6 +877,11 @@ export class StudioApiClient {
   public async fetchApplications(signal?: AbortSignal): Promise<Application[]> {
     const response = await this.performFetch('/api/applications', { signal });
     return (await parseJsonResponse<{ applications: Application[] }>(response)).applications;
+  }
+
+  /** Adds a position that has no documents yet. */
+  public async addApplication(application: NewApplication): Promise<Application> {
+    return this.sendJson('POST', '/api/applications', application);
   }
 
   public async updateApplication(id: string, details: ApplicationDetails): Promise<Application> {

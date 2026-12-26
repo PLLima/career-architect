@@ -558,6 +558,9 @@ export function answerRequest(route) {
   if (url.pathname === '/api/linkedin/texts') {
     return json(LINKEDIN_TEXT);
   }
+  if (url.pathname === '/api/applications' && request.method() === 'POST') {
+    return json({ detail: 'You already have an open application for this position.' }, 409);
+  }
   const answer = ANSWERS[url.pathname];
   return answer ? json(answer) : json({ detail: 'Not found' }, 404);
 }

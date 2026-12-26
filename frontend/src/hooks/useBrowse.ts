@@ -63,6 +63,13 @@ export function useBrowse<T, C>({
     /** The items of the current page. */
     pageItems: slice.items,
     visible,
+    /** Goes to the page of one item of `all`, without the search and filters that could hide it. */
+    reveal: (item: T, all: T[]) => {
+      const next = { ...state, filters: {} };
+      setState(next);
+      setQuery('');
+      setPage(Math.floor(browseItems(config, all, next, ctx).indexOf(item) / pageSize) + 1);
+    },
     sortProps: { sorts, state, onChange: change },
     barProps: {
       filters,

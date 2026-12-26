@@ -42,6 +42,8 @@ export const ORIGIN_LABELS: Record<AnswerOrigin, string> = {
 
 /** Most characters of the name of a company, a job or an event. */
 export const MAX_NAME_CHARS = 200;
+/** Most characters of the text of a job posting. */
+export const MAX_DESCRIPTION_CHARS = 200_000;
 /** Most characters of a note, an answer or the research about a company. */
 export const MAX_TEXT_CHARS = 5_000;
 
@@ -79,6 +81,19 @@ export const BRIEF_LABELS: Record<BriefPart, string> = {
   other: 'Other details',
 };
 export const BRIEF_PARTS = Object.keys(BRIEF_LABELS) as BriefPart[];
+
+/** A posting without its standard form. */
+export const NO_BRIEF: PostingBrief = {
+  summary: [],
+  responsibilities: [],
+  requirements: [],
+  preferred: [],
+  tools: [],
+  conditions: [],
+  process: [],
+  team: [],
+  other: [],
+};
 
 export const hasBrief = (brief: PostingBrief): boolean =>
   BRIEF_PARTS.some((part) => brief[part].length > 0);

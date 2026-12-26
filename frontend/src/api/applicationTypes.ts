@@ -86,6 +86,13 @@ export interface StatusStep {
   note: string;
 }
 
+/** A position somebody adds by hand, before there is a document for it. */
+export interface NewApplication extends FoundThrough {
+  posting: PostingInput;
+  /** Where it stands when it is added. */
+  step: StatusStep;
+}
+
 export interface StatusInput extends StatusStep {
   channel?: Channel | null;
   sent_documents?: SentDocument[];

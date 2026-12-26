@@ -1,7 +1,7 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Application, SentDocument } from '../../api/applicationTypes';
-import type { StudioApiClient } from '../../api/client';
+import type { Application, NewApplication, SentDocument } from '../../api/applicationTypes';
+import { ApiError, type StudioApiClient } from '../../api/client';
 import type { ArchivedDocumentsResponse } from '../../api/profileTypes';
 import { useBrowse } from '../../hooks/useBrowse';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
@@ -16,6 +16,7 @@ import { BrowseBar } from '../ui/BrowseBar';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { SortControls } from '../ui/SortControls';
+import { AddApplicationDialog } from './AddApplicationDialog';
 import { type ApplicationAction, ApplicationCard } from './ApplicationCard';
 import { APPLICATION_BROWSE, SITUATION_FILTER, applicationText } from './applicationBrowse';
 import { DetailsDialog } from './DetailsDialog';
@@ -25,7 +26,8 @@ import { StageOrderDialog } from './StageOrderDialog';
 import { StatusDialog } from './StatusDialog';
 
 interface OpenDialog {
-  action: ApplicationAction;
+  action: ApplicationAction | 'new';
+  /** Empty for a new application. */
   id: string;
 }
 
@@ -69,6 +71,7 @@ export function ApplicationsView({
   const [documents, setDocuments] = useState<ArchivedDocumentsResponse | null>(null);
   const [documentsFailed, setDocumentsFailed] = useState(false);
   const [expandedId, setExpandedId] = useState(initialId);
+  const [addedId, setAddedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(keptDialog);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +85,8 @@ export function ApplicationsView({
         setApplications(loaded);
         onCountChange(loaded.length);
         const kept = keptDialog();
-        if (kept && !loaded.some(({ id }) => id === kept.id)) {
+        const isNew = kept?.action === 'new' && !kept.id;
+        if (kept && !isNew && !loaded.some(({ id }) => id === kept.id)) {
           forgetDraft(APPLICATION_DRAFT_KEY);
           setDraftLost(true);
         }
@@ -117,7 +121,17 @@ export function ApplicationsView({
     }
   }, [api, needsDocuments]);
 
-  const { pageItems, visible, sortProps, barProps, paginationProps } = useBrowse({
+  // The new one can be anywhere in the list.
+  useEffect(() => {
+    if (addedId) {
+      listRef.current
+        ?.querySelector('[aria-expanded="true"]')
+        ?.closest('article')
+        ?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [addedId]);
+
+  const { pageItems, visible, reveal, sortProps, barProps, paginationProps } = useBrowse({
     items: applications ?? NO_APPLICATIONS,
     config: APPLICATION_BROWSE,
     ctx: null,
@@ -126,6 +140,10 @@ export function ApplicationsView({
 
   const open = applications?.find(({ id }) => id === dialog?.id);
 
+  const openDialog = (action: OpenDialog['action'], id = '') => {
+    setError(null);
+    setDialog({ action, id });
+  };
   const closeDialog = () => {
     setDialog(null);
     setError(null);
@@ -160,6 +178,28 @@ export function ApplicationsView({
       },
     );
 
+  const add = (application: NewApplication) =>
+    save(
+      async () => {
+        try {
+          const added = await api.addApplication(application);
+          const now = [added, ...(applications ?? [])];
+          reveal(added, now);
+          setExpandedId(added.id);
+          setAddedId(added.id);
+          onCountChange(now.length);
+          return now;
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 409) {
+            // The one that is there already may have been added a moment ago, without an answer.
+            void load();
+          }
+          throw err;
+        }
+      },
+      ([added]) => `Application added. ${currentLabel(added)}.`,
+    );
+
   const remove = (id: string) =>
     save(
       async () => {
@@ -186,10 +226,23 @@ export function ApplicationsView({
               Applications
             </h2>
             <p className="cursor-text select-text text-xs text-text-muted">
-              Every position and event you saved documents for, from the first document to the answer.
+              Every position and event, from the first step to the answer. You can also add one by
+              hand.
             </p>
           </div>
-          <SortControls {...sortProps} />
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <SortControls {...sortProps} />
+            {applications && (
+              <button
+                type="button"
+                onClick={() => openDialog('new')}
+                className={`${secondaryButtonClass} h-8`}
+              >
+                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                Add Application
+              </button>
+            )}
+          </div>
         </header>
 
         {isDraftLost && (
@@ -220,7 +273,8 @@ export function ApplicationsView({
           <div className="space-y-3 rounded-xl border border-dashed border-border-subtle p-6 text-center">
             <p className="cursor-text select-text text-xs text-text-muted">
               No applications yet. Save a targeted resume, a cover letter or a networking handout,
-              and its application appears here.
+              and its application appears here. Is there a test or an interview first? Then add the
+              application by hand.
             </p>
             <button type="button" onClick={onOpenStudio} className={primaryButtonClass}>
               Open Document Studio
@@ -254,10 +308,7 @@ export function ApplicationsView({
                   }
                   documentUrl={(collection, id) => api.getArchivedDocumentOpenUrl(collection, id)}
                   isStudioBusy={isStudioBusy}
-                  onAction={(action) => {
-                    setError(null);
-                    setDialog({ action, id: application.id });
-                  }}
+                  onAction={(action) => openDialog(action, application.id)}
                   onWriteDocument={(document) => onWriteDocument(application, document)}
                   english={englishRuns[application.id]}
                   onPutInEnglish={() => onPutInEnglish(application.id)}
@@ -284,6 +335,9 @@ export function ApplicationsView({
         )}
       </div>
 
+      {applications && dialog?.action === 'new' && (
+        <AddApplicationDialog {...formProps} onSave={(application) => void add(application)} />
+      )}
       {open && dialog?.action === 'status' && (
         <StatusDialog
           {...formProps}

@@ -7,27 +7,24 @@ import type {
   PostingStatus,
 } from '../../api/applicationTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
-import { checkOptional, checkRequired, tooLong } from '../../utils/contactChecks';
-import { countryName, findCountry } from '../../utils/countries';
+import { checkOptional, tooLong } from '../../utils/contactChecks';
 import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CheckedArea, CheckedField } from '../ui/CheckedField';
-import { ChosenField } from '../ui/ChosenField';
 import { CollapsibleFields } from '../ui/CollapsibleFields';
-import { CountrySelect } from '../ui/CountrySelect';
 import { FormDialog } from '../ui/FormDialog';
 import { ListField } from '../ui/ListField';
 import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import {
   BRIEF_LABELS,
   BRIEF_PARTS,
-  MAX_NAME_CHARS,
+  MAX_DESCRIPTION_CHARS,
   POSTING_STATUS_LABELS,
   hasBrief,
   optionsOf,
 } from './applicationMeta';
+import { PositionFields } from './PositionFields';
 
 const MAX_REFERENCE_CHARS = 100;
-const MAX_DESCRIPTION_CHARS = 200_000;
 const MAX_BRIEF_LINES = 40;
 const MAX_BRIEF_LINE_CHARS = 500;
 
@@ -52,8 +49,6 @@ function findLineError(text: string): string | undefined {
   return long < 0 ? undefined : `Line ${long + 1}: ${tooLong(MAX_BRIEF_LINE_CHARS)}`;
 }
 
-const checkCompany = checkRequired('the company', MAX_NAME_CHARS);
-const checkTitle = checkRequired('the job title', MAX_NAME_CHARS);
 const checkReference = checkOptional(MAX_REFERENCE_CHARS);
 
 interface PostingDialogProps {
@@ -87,7 +82,6 @@ export function PostingDialog({
       brief: eachPart((part) => application.posting.brief[part].join('\n')),
     },
   });
-  const country = draft.country.trim();
 
   return (
     <FormDialog
@@ -108,34 +102,7 @@ export function PostingDialog({
     >
       {isRestored && <RestoredDraftNote />}
       <div className="grid gap-4 sm:grid-cols-2">
-        <CheckedField
-          label="Job title"
-          value={draft.title}
-          check={checkTitle}
-          required
-          onChange={(title) => edit({ title })}
-        />
-        <CheckedField
-          label="Company"
-          value={draft.company}
-          check={checkCompany}
-          required
-          onChange={(company) => edit({ company })}
-        />
-        <ChosenField
-          label="Country"
-          value={country}
-          error={findCountry(country) ? undefined : 'Choose a country from the list.'}
-        >
-          {(list) => (
-            <CountrySelect
-              {...list}
-              label="Country"
-              value={country}
-              onChange={(code) => edit({ country: countryName(code) })}
-            />
-          )}
-        </ChosenField>
+        <PositionFields value={draft} onChange={edit} />
         <CheckedField
           label="Employer's reference (optional)"
           value={draft.external_id}

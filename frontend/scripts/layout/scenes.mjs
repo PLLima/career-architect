@@ -315,6 +315,38 @@ export function makeScenes(page, address) {
       await tab('Announcement post').click();
     },
     applications: () => goTo(5),
+    applicationsNone: async () => {
+      await page.evaluate(() => {
+        const answer = window.fetch;
+        window.fetch = (input, init) =>
+          String(input).endsWith('/api/applications')
+            ? Promise.resolve(Response.json({ applications: [] }))
+            : answer(input, init);
+      });
+      await goTo(5);
+      await page.getByText(/^No applications yet/).waitFor();
+    },
+    // What is missing, in the form with all its fields.
+    applicationAdd: async () => {
+      await goTo(5);
+      await button('Add Application').click();
+      const form = page.getByRole('dialog', { name: 'Add Application' });
+      await form.getByRole('combobox', { name: 'Found through' }).click();
+      await page.getByRole('option', { name: 'An event' }).click();
+      await button('Save Application').click();
+      await page.getByRole('alert').nth(2).waitFor();
+    },
+    applicationTwice: async () => {
+      await goTo(5);
+      await button('Add Application').click();
+      const form = page.getByRole('dialog', { name: 'Add Application' });
+      await form.getByLabel('Job title').fill('Quant Intern');
+      await form.getByLabel('Company').fill('Acme');
+      await form.getByRole('button', { name: /^Country: / }).click();
+      await page.getByRole('option', { name: 'France', exact: true }).click();
+      await button('Save Application').click();
+      await page.getByRole('alert').waitFor();
+    },
     applicationDetails: async () => {
       await goTo(5);
       await button('Details', true).first().click();

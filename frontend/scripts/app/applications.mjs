@@ -64,6 +64,21 @@ async function takeStep(app, title, what, { day } = {}) {
   await save(app, dialog, 'Save Status');
 }
 
+/** Fills in the form for a position without documents, and leaves it open. */
+async function describePosition(app, { status, posting } = {}) {
+  const dialog = await openDialog(app, 'Add Application');
+  await app.field('Job title', dialog).fill(ROLE);
+  await app.field('Company', dialog).fill(COMPANY);
+  await app.choose('Country', 'France', dialog);
+  if (status) {
+    await app.choose('Where it stands now', status, dialog);
+  }
+  if (posting) {
+    await app.field('Text of the job posting (optional)', dialog).fill(posting);
+  }
+  return dialog;
+}
+
 export const applicationTests = {
   'TRK-1': async (app) => {
     await publishResume(app);
@@ -626,5 +641,75 @@ export const applicationTests = {
       'Interview',
       'Offer',
     ]);
+  },
+  'TRK-26': async (app) => {
+    await app.openApplications();
+    const dialog = await openDialog(app, 'Add Application');
+    await app.button('Save Application', true, dialog).click();
+    await app.expect('The errors', () => dialog.getByRole('alert').allInnerTexts(), [
+      'Enter the job title.',
+      'Enter the company.',
+      'Choose a country from the list.',
+    ]);
+    await app.button('Cancel', true, dialog).click();
+    await describePosition(app, { status: 'Test to take', posting: POSTING });
+    await save(app, dialog, 'Save Application');
+    await seesStatus(app, 'Test to take', ROLE);
+    await app.expect('The stages', () => stagesOf(app), [
+      'Test*',
+      'Preparation',
+      'Documents',
+      'Interview',
+      'Offer',
+    ]);
+    await app.updateStatus('I took the test');
+    await app.updateStatus('They asked for my documents');
+    await app.button('Write a Resume').click();
+    const title = app.page.getByLabel(/Job Title/);
+    await app.expect('The job title', () => title.inputValue(), ROLE);
+    await app.generate();
+    await app.button('Save & Publish Resume').click();
+    await app.sees('Saved Resume to Saved Documents.');
+    await app.button('Open Application').click();
+    await app.sees(app.application(ROLE).getByRole('link', { name: 'Open Resume' }));
+    await app.expect('The applications', () => app.countOf('All applications'), 1);
+    await app.updateStatus('I sent my documents');
+    await app.expect('The stages', () => stagesOf(app), [
+      'Test (passed)',
+      'Preparation (passed)',
+      'Documents*',
+      'Interview',
+      'Offer',
+    ]);
+    await app.expect('The history', async () => (await historyOf(app)).map(([name]) => name), [
+      'Test to take',
+      'Awaiting the test result',
+      'Documents to prepare',
+      'Sent, awaiting an answer',
+    ]);
+  },
+  'TRK-27': async (app) => {
+    await app.openApplications();
+    await save(app, await describePosition(app), 'Save Application');
+    const dialog = await describePosition(app);
+    await app.button('Save Application', true, dialog).click();
+    await app.sees('You already have an open application for this position.', dialog);
+    await app.expect('The company', () => app.field('Company', dialog).inputValue(), COMPANY);
+    await app.field('Job title', dialog).fill('Another job');
+    await save(app, dialog, 'Save Application');
+    await app.expect('The applications', () => app.countOf('All applications'), 2);
+  },
+  'TRK-28': async (app) => {
+    await app.openApplications();
+    const dialog = await describePosition(app);
+    await app.page.waitForTimeout(2000);
+    await app.restart();
+    const notice = app.page.getByTestId('unsaved-applications');
+    await app.sees('Your changes to a new application are kept, but not saved yet.', notice);
+    await app.button('Open Applications', true, notice).click();
+    await app.sees('Your changes from last time are back.', dialog);
+    await app.expect('The company', () => app.field('Company', dialog).inputValue(), COMPANY);
+    await save(app, dialog, 'Save Application');
+    await seesStatus(app, 'Not applied yet', ROLE);
   },
 };

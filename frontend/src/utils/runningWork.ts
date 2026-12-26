@@ -38,6 +38,7 @@ const DESCRIPTIONS: ReadonlyArray<[RegExp, Description | null]> = [
   [/ \/api\/media\//, { kind: 'save', label: 'Updating your photo and signature' }],
   [/^DELETE \/api\/profile\/documents\//, { kind: 'save', label: 'Deleting a document' }],
   [/^DELETE \/api\/applications\/[^/]+$/, { kind: 'save', label: 'Deleting an application' }],
+  [/^POST \/api\/applications$/, { kind: 'save', label: 'Adding an application' }],
   [/ \/api\/applications\//, { kind: 'save', label: 'Updating an application' }],
   [/ \/api\/(profile|intake)\//, { kind: 'save', label: 'Saving to your Career Database' }],
 ];

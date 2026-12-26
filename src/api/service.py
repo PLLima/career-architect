@@ -5,7 +5,7 @@ Application service orchestrating the Document Studio API endpoints and SSE stre
 import logging
 import os
 import uuid
-from collections.abc import Callable, Generator, Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cached_property, partial
 from typing import Any
@@ -14,9 +14,6 @@ from src.agents.coder import CoderAgent
 from src.agents.reasoner import ReasonerAgent
 from src.api.blueprint_stage import (
     BlueprintJob,
-    build_blueprint_context,
-    build_blueprint_job,
-    go_on_from,
     write_blueprint,
 )
 from src.api.company_lookup import (
@@ -25,11 +22,9 @@ from src.api.company_lookup import (
     recall_company,
     using_known_company,
 )
-from src.api.continued_run import documents_of_run, finished_document, known_strategy
-from src.api.deterministic_pipeline import (
-    should_use_deterministic_master_cv,
-    stream_deterministic_master_cv,
-)
+from src.api.continued_run import documents_of_run, known_strategy
+from src.api.deterministic_pipeline import should_use_deterministic_master_cv
+from src.api.document_stream import PageTools, stream_document
 from src.api.http_errors import describe_error
 from src.api.latex_stage import (
     AutoRepairSpec,
@@ -59,7 +54,6 @@ from src.api.pipeline_helpers import (
     normalize_document_scope,
     persist_compiled_document,
     prepare_llm_candidate_data,
-    resolve_photo_for_document,
     resolve_photo_for_standard,
     resolve_target_documents,
     resolve_target_languages,
@@ -67,10 +61,8 @@ from src.api.pipeline_helpers import (
     to_strategy_schema,
 )
 from src.api.run_progress import (
-    RunDocument,
     RunSteps,
     continuing,
-    planning,
     reading_database,
     researching,
 )
@@ -692,162 +684,16 @@ class DocumentStudioService:
             compile_result=compile_response,
         )
 
-    def _stream_blueprint(
-        self,
-        ctx: StreamContext,
-        models: StageModels,
-        progress: StreamProgress,
-        doc_type: DocumentType,
-        strategy_sections: list[str],
-    ) -> Generator[str, None, str]:
-        """Stage 1 of a document: stream its step and its blueprint, and return the latter."""
-        shared = progress.shared_selection
-        language = ctx.resolution.resolved_language
-        document = RunDocument(doc_type, language, ctx.resolution.strategy)
-        yield progress.steps.begin(
-            planning(
-                document,
-                same_entries=doc_type == "resume" and shared.lead is not None,
-                kept=shared.kept_from_earlier(language),
-            ),
-            document,
-        )
-        doc_jd = build_blueprint_context(
-            ctx, doc_type, strategy_sections, progress.resume_blueprint
-        )
-        blueprint = write_blueprint(build_blueprint_job(ctx, models, doc_type, doc_jd), shared)
-        if doc_type == "resume":
-            progress.resume_blueprint = blueprint
-        payload = BlueprintResponse(
-            professional_id=ctx.candidate.prof_id,
-            blueprint=blueprint,
-            resolved_role=ctx.resolved_role,
-            job_description_used=doc_jd,
-            language=language,
-            strategy=ctx.resolution.strategy,
-            document_type=doc_type,
-            strategy_resolution=to_strategy_schema(ctx.resolution),
-            entry_ids=list(shared.entry_ids),
-        )
-        yield format_sse_event("blueprint", payload.model_dump())
-        return blueprint
-
-    def _stream_single_document(
-        self,
-        ctx: StreamContext,
-        models: StageModels | None,
-        progress: StreamProgress,
-        doc_type: DocumentType,
-        *,
-        is_last_doc: bool,
-    ) -> Iterator[str]:
-        finished = finished_document(ctx.req, doc_type, ctx.resolution.resolved_language)
-        if should_use_deterministic_master_cv(ctx.resolution.strategy, doc_type):
-            if finished is not None and finished.is_written:
-                return
-            compile_fn = self._build_compile_fn(
-                document_type="resume", language=ctx.resolution.resolved_language,
-                strategy="master_cv", role=ctx.resolved_role,
-                company=ctx.req.company, country=ctx.req.country,
-                professional_data=ctx.candidate.sanitized,
-            )
-            yield from stream_deterministic_master_cv(ctx, progress, self._clean_latex, compile_fn)
-            return
-        if models is None:
-            raise RuntimeError("Stage models must be initialized for LLM pipeline runs.")
-
-        active_strategy = ctx.resolution.strategy
-        active_language = ctx.resolution.resolved_language
-        shared = progress.shared_selection
-        if finished is not None and finished.blueprint.strip() and doc_type == "resume":
-            go_on_from(build_blueprint_job(ctx, models, doc_type, ""), finished, shared)
-            progress.resume_blueprint = finished.blueprint
-        if finished is not None and finished.is_written:
-            return
-        strategy_context = format_strategy_context_block(
-            ctx.resolution, document_type=doc_type
-        )
-        active_provider = Config.resolve_provider(ctx.req.provider)
-        exemplar_block = build_exemplar_for_provider(
-            active_provider,
-            doc_type,
-            active_language,
-            CorpusQuery(
-                company=ctx.req.company,
-                role=ctx.resolved_role,
-                country=ctx.req.country,
-                job_description=ctx.req.job_description,
-                requested_language=ctx.req.language,
-            ),
-            ctx.corpus,
-            gemini_tier=ctx.req.gemini_tier,
-        )
-        shield = ctx.candidate.pii_shield
-        if finished is not None:
-            blueprint = finished.blueprint
-        else:
-            sections = [strategy_context, exemplar_block] if exemplar_block else [strategy_context]
-            blueprint = yield from self._stream_blueprint(ctx, models, progress, doc_type, sections)
-
-        coder_keep_alive: float | str = 0 if is_last_doc else models.warm_keep_alive
-        photo_for_doc = resolve_photo_for_document(
-            doc_type, ctx.resolution, ctx.req.profile_photo
-        )
-        header_block = format_verified_header_block(
-            ctx.candidate.sanitized,
-            active_strategy,
-            active_language,
-            document_type=doc_type,
-        )
-        coder_sections = [strategy_context]
-        if header_block:
-            coder_sections.append(header_block)
-        if doc_type == "cover_letter" and exemplar_block:
-            coder_sections.append(exemplar_block)
-        coder_sections.append(blueprint)
-        render_target = RepairTarget(
-            document_type=doc_type,
-            language=active_language,
-            strategy=active_strategy,
-            profile_photo_filename=photo_for_doc,
-            cultural_standard=ctx.resolution.cultural_standard,
-        )
-        written: list[str] = []
-        yield from stream_stage2_latex(
-            Stage2RenderSpec(
-                provider=active_provider,
-                coder=models.coder,
-                shield=shield,
-                clean_fn=self._clean_latex,
-                target=render_target,
-                sanitized_data=ctx.candidate.sanitized,
-                keep_alive=coder_keep_alive,
-            ),
-            "\n\n".join(coder_sections),
-            progress.steps,
-            result_holder=written,
-        )
-
-        compile_fn = self._build_compile_fn(
-            document_type=doc_type, language=active_language, strategy=active_strategy,
-            role=ctx.resolved_role, company=ctx.req.company, country=ctx.req.country,
+    def _compiler_for(
+        self, ctx: StreamContext, document_type: DocumentType
+    ) -> Callable[[str], CompileResponse]:
+        """What compiles one document of a run."""
+        return self._build_compile_fn(
+            document_type=document_type, language=ctx.resolution.resolved_language,
+            strategy=ctx.resolution.strategy, role=ctx.resolved_role,
+            company=ctx.req.company, country=ctx.req.country,
             professional_data=ctx.candidate.sanitized,
         )
-        repair_spec = AutoRepairSpec(
-            coder=models.coder, shield=shield, compile_fn=compile_fn,
-            clean_fn=self._clean_latex, target=render_target,
-            policy=RepairPolicy(
-                keep_alive_during_repair=models.warm_keep_alive,
-                keep_alive_final=coder_keep_alive,
-                max_attempts=Config.MAX_AUTO_REPAIR_ATTEMPTS,
-            ),
-        )
-        holder: list[CompileResponse] = []
-        yield from stream_compile_with_auto_repair(
-            repair_spec, written[-1], progress.steps, result_holder=holder
-        )
-        if holder:
-            progress.all_succeeded = progress.all_succeeded and holder[-1].success
 
     def _iter_full_pipeline_events(self, req: GenerateRequest) -> Iterator[str]:
         try:
@@ -922,6 +768,7 @@ class DocumentStudioService:
                 yield format_sse_event("error", {"message": NOTHING_TO_KEEP_MESSAGE})
                 return
             progress = StreamProgress(steps, shared_selection=selection)
+            tools = PageTools(self._clean_latex, self._compiler_for)
             is_multi_lang_baseline = all(
                 (
                     resolution.strategy in BASELINE_STRATEGIES,
@@ -939,18 +786,18 @@ class DocumentStudioService:
                     lang_ctx = build_stream_context(
                         req, lang_resolution, professional_data, corpus, active_provider
                     )
-                    yield from self._stream_single_document(
-                        lang_ctx, models, progress, "resume",
-                        is_last_doc=idx == len(target_languages) - 1,
+                    yield from stream_document(
+                        lang_ctx, models, progress, "resume", tools,
+                        is_last=idx == len(target_languages) - 1,
                     )
             else:
                 ctx = build_stream_context(
                     req, resolution, professional_data, corpus, active_provider
                 )
                 for idx, doc_type in enumerate(target_docs):
-                    yield from self._stream_single_document(
-                        ctx, models, progress, doc_type,
-                        is_last_doc=idx == len(target_docs) - 1,
+                    yield from stream_document(
+                        ctx, models, progress, doc_type, tools,
+                        is_last=idx == len(target_docs) - 1,
                     )
 
             yield format_sse_event(

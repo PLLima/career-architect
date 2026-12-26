@@ -69,7 +69,7 @@ def record_application(  # pylint: disable=too-many-arguments
         )
         return (
             ApplicationRepository(db_client, str(professional_id)).record_document(
-                document_type, record_id, posting, known
+                document_type, record_id, posting, known, application_id=context.application_id
             ),
             "",
         )

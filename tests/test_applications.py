@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime
 import json
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, get_args
 from unittest.mock import MagicMock, patch
@@ -139,6 +141,20 @@ class ApplicationsTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["applications"]
 
+    @contextmanager
+    def changed_meanwhile(self, **fields: Any) -> Iterator[None]:
+        """Another change of the first application is stored right before the next one."""
+        update_one = self.db.applications.update_one
+        pending = [{**fields, "updatedAt": "later"}]
+
+        def update_after_another(filt: dict[str, Any], update: dict[str, Any]) -> Any:
+            if pending:
+                self.db.applications.docs[0].update(pending.pop())
+            return update_one(filt, update)
+
+        with patch.object(self.db.applications, "update_one", update_after_another):
+            yield
+
     def step(self, application_id: str, stage: str, state: str, **more: Any) -> Any:
         """Take the next step."""
         return self.client.post(
@@ -232,7 +248,7 @@ class RecordingTest(ApplicationsTest):
 
     def test_the_save_endpoint_tells_about_the_application(self) -> None:
         """From the published document to the application, through the real endpoint."""
-        request = {
+        request: dict[str, Any] = {
             "document_type": "cover_letter",
             "strategy": "targeted_resume",
             "role": "Engineer",
@@ -251,6 +267,13 @@ class RecordingTest(ApplicationsTest):
         self.assertEqual(application["cover_letter_id"], told["record_id"])
         self.assertEqual(application["cover_letter"]["template_used"], "cover_letter")
         self.assertEqual(application["posting"]["description"], "Build engines.")
+
+        request |= {"document_type": "resume", "role": "Data Engineer"}
+        request["application"] = {"application_id": application["id"]}
+        with patch.object(DocumentStudioService, "get_artifact_pdf_path", return_value="/b.pdf"):
+            again = self.client.post("/api/documents/save", json=request).json()
+        self.assertEqual(again["application"]["id"], application["id"])
+        self.assertEqual(self.listed()[0]["resume_id"], again["record_id"])
 
     def test_baseline_cvs_answer_no_position(self) -> None:
         """Neither does a document without a company."""
@@ -272,6 +295,42 @@ class RecordingTest(ApplicationsTest):
         self.step(first["id"], "documents", "waiting", sent_documents=["resume"])
         _, second = self.save_document()
         self.assertEqual((second["id"], second["is_linked"]), (first["id"], False))
+        self.assertEqual(self.listed()[0]["resume_id"], sent)
+
+    def test_a_document_written_for_an_application_joins_it_by_name_or_not(self) -> None:
+        """The job title was corrected between the two documents of one run."""
+        _, first = self.save_document()
+        letter_id, second = self.save_document(
+            "cover_letter", role="Data Engineer", context={"application_id": first["id"]}
+        )
+        self.assertEqual((second["id"], second["is_new"]), (first["id"], False))
+        self.assertEqual(len(self.db.jobPostings.docs), 1)
+        application = self.listed()[0]
+        self.assertEqual(application["cover_letter_id"], letter_id)
+        self.assertEqual(application["posting"]["title"], "Engineer", "corrected by hand only")
+
+    def test_an_application_that_cannot_be_joined_is_looked_for_by_name(self) -> None:
+        """One that is over, of somebody else, gone, or not an application at all."""
+        _, closed = self.save_document(role="Tester")
+        self.step(closed["id"], "documents", "rejected")
+        _, foreign = self.save_document(role="Analyst")
+        self.db.applications.docs[-1]["professionalId"] = ObjectId()
+        _, by_name = self.save_document()
+        for named in (closed["id"], foreign["id"], str(ObjectId()), "x\0", ""):
+            with self.subTest(named):
+                _, told = self.save_document(
+                    "cover_letter", context={"application_id": named}
+                )
+                self.assertEqual((told["id"], told["is_new"]), (by_name["id"], False))
+        _, told = self.save_document(role="Tester", context={"application_id": closed["id"]})
+        self.assertTrue(told["is_new"], "a rejection starts a new application")
+
+    def test_a_document_sent_meanwhile_is_not_replaced(self) -> None:
+        """Whether it was sent is looked at together with the change, not before it."""
+        sent, first = self.save_document()
+        with self.changed_meanwhile(sentDocuments=["resume"]):
+            _, second = self.save_document(context={"application_id": first["id"]})
+        self.assertFalse(second["is_linked"])
         self.assertEqual(self.listed()[0]["resume_id"], sent)
 
     def test_a_closed_application_is_not_joined(self) -> None:
@@ -404,15 +463,7 @@ class ChangingTest(ApplicationsTest):
 
     def test_a_change_stored_meanwhile_is_kept(self) -> None:
         """The step is worked out again on what is stored now."""
-        update_one = self.db.applications.update_one
-        pending = [{"notes": "Written elsewhere", "updatedAt": "later"}]
-
-        def update_after_another(filt: dict[str, Any], update: dict[str, Any]) -> Any:
-            if pending:
-                self.db.applications.docs[0].update(pending.pop())
-            return update_one(filt, update)
-
-        with patch.object(self.db.applications, "update_one", update_after_another):
+        with self.changed_meanwhile(notes="Written elsewhere"):
             self.assertEqual(self.step(self.app_id, "documents", "waiting").status_code, 200)
         self.assertEqual(self.listed()[0]["notes"], "Written elsewhere")
         with patch.object(

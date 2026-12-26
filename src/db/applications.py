@@ -147,7 +147,8 @@ def _foreign_texts(application: ApplicationSchema) -> list[str]:
             )
         ),
     ]
-    return list(dict.fromkeys(text for text, original in texts if not original and not is_english(text)))
+    missing = (text for text, original in texts if not original and not is_english(text))
+    return list(dict.fromkeys(missing))
 
 
 def _posting_to_read(application: ApplicationSchema) -> str:
@@ -192,6 +193,10 @@ def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
         brief=_read_brief(record),
         fetched_at=_moment(record.get("fetchedAt")),
     )
+
+
+class _WasSentError(Exception):
+    """The employer has another document, which the application keeps."""
 
 
 class ApplicationRepository:
@@ -484,16 +489,22 @@ class ApplicationRepository:
         record_id: str,
         posting: PostingInput,
         known: ApplicationDetailsInput,
+        *,
+        application_id: str = "",
     ) -> RecordedApplication:
         """
-        Link a saved document to the application for its position, which is created with its
-        posting when there is none that is still open. Doing it again changes nothing.
+        Link a saved document to the application it was written for (`application_id`), or
+        else to the one for its position, which is created with its posting when there is none
+        that is still open. Doing it again changes nothing.
         """
         field = _DOCUMENT_FIELDS[document][0]
         document_id = ObjectId(record_id)
         linked = self._db.applications.find_one({field: document_id, **self._owner})
         if linked:
             return RecordedApplication(id=str(linked["_id"]), is_new=False)
+        # The names may have been corrected since the first document of the same run.
+        if self._can_join(application_id):
+            return self._join(application_id, document, document_id, known)
 
         new_posting = stored_posting(posting)
         postings = [
@@ -506,7 +517,7 @@ class ApplicationRepository:
         )
         current = next(filter(_is_open, applications), None)
         if current is not None:
-            return self._join(current, document, document_id, known)
+            return self._join(str(current["_id"]), document, document_id, known)
 
         taken = {application["jobPostingId"] for application in applications}
         posting_id = next((stored for stored in postings if stored not in taken), None)
@@ -518,7 +529,7 @@ class ApplicationRepository:
         first = StatusInput(
             stage="preparation", state="to_do", date=local_now().date().isoformat()
         )
-        application_id = self._db.applications.insert_one(
+        new_id = self._db.applications.insert_one(
             {
                 "professionalId": self._owner_id,
                 "jobPostingId": posting_id,
@@ -536,21 +547,27 @@ class ApplicationRepository:
                 "updatedAt": now,
             }
         ).inserted_id
-        return RecordedApplication(id=str(application_id), is_new=True)
+        return RecordedApplication(id=str(new_id), is_new=True)
+
+    def _can_join(self, application_id: str) -> bool:
+        """Whether this is an application of the person in which something can still happen."""
+        try:
+            return _is_open(self._find(application_id))
+        except ProfileItemNotFoundError:
+            return False
 
     def _join(
         self,
-        current: dict[str, Any],
+        application_id: str,
         document: str,
         document_id: ObjectId,
         details: ApplicationDetailsInput,
     ) -> RecordedApplication:
         """Add a document to an application, which keeps the one that was sent."""
-        application_id = str(current["_id"])
-        if document in (current.get("sentDocuments") or []):
-            return RecordedApplication(id=application_id, is_new=False, is_linked=False)
 
         def change(application: dict[str, Any]) -> dict[str, Any]:
+            if document in (application.get("sentDocuments") or []):
+                raise _WasSentError
             known = read_records(application.get("answeredQuestions"))
             asked = {
                 (
@@ -571,5 +588,8 @@ class ApplicationRepository:
                 "answeredQuestions": [*known, *new],
             }
 
-        self._change(application_id, change)
+        try:
+            self._change(application_id, change)
+        except _WasSentError:
+            return RecordedApplication(id=application_id, is_new=False, is_linked=False)
         return RecordedApplication(id=application_id, is_new=False)

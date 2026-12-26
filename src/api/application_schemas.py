@@ -210,6 +210,8 @@ class ApplicationContext(BaseModel):
     it is stored: nothing in it may keep the document itself from being saved.
     """
 
+    # The application the document was written for, once an earlier one of its run has it.
+    application_id: str = ""
     description: str = ""
     event_name: str = ""
     company_research: str = ""

@@ -506,25 +506,27 @@ class TestMultiLanguageRun(unittest.TestCase):
                 },
             )
         self.assertEqual(response.status_code, 200)
-        coder_inputs = [
-            call.kwargs["filtered_content"] for call in coder.generate_latex.call_args_list
+        pages = [
+            json.loads(event.partition("\ndata: ")[2])["latex_code"]
+            for event in response.text.split("\n\n")
+            if event.startswith("event: latex")
         ]
-        return reasoner, coder_inputs, response.text
+        return reasoner, pages, response.text
 
     def test_every_language_shows_the_same_entries_after_one_choice(self) -> None:
-        """The entries reach the LaTeX step unchanged in the three languages."""
+        """The entries reach the page unchanged in the three languages."""
         for provider in ("gemini", "ollama"):
             with self.subTest(provider=provider):
-                reasoner, coder_inputs, stream = self._run(provider)
+                reasoner, pages, stream = self._run(provider)
                 self.assertNotIn("event: error", stream)
                 self.assertEqual(reasoner.analyze_and_filter.call_count, 1)
                 self.assertEqual(reasoner.translate_blueprint.call_count, 2)
-                self.assertEqual(len(coder_inputs), 3)
-                for blueprint in coder_inputs:
-                    for chosen in ("UK Energy", "Acme Systems", "Airbus & IBM Hackathon"):
-                        self.assertIn(chosen, blueprint)
+                self.assertEqual(len(pages), 3)
+                for page in pages[1:]:
+                    for chosen in ("UK Energy", "Acme Systems", r"Airbus \& IBM Hackathon"):
+                        self.assertIn(chosen, page)
                     for left_out in ("Corrosion", "BRAFITEC Excellence", "selection:", "proj-2"):
-                        self.assertNotIn(left_out, blueprint)
+                        self.assertNotIn(left_out, page)
                 self.assertIn("writing the same entries in French", stream)
 
 

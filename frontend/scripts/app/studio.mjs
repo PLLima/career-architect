@@ -2,9 +2,11 @@
 import { FRENCH_POSTING } from './driver.mjs';
 import { NOTES_FILE, PDF_FILE, SCREENSHOT } from './files.mjs';
 
-/** What the scripted plan names. */
+/** What the scripted plan names, and what the resumes say. */
 const SCHOOL = 'CentraleSupélec';
 const PROJECT = 'UK Energy Forecasting';
+const EMPLOYER = 'Acme Systems';
+const SUMMARY = 'who builds simulators';
 const ONLINE_RESUME = 'Generalist Online Resume';
 const JOB = { role: 'Rocket Engineer', company: 'TEST Example Robotics' };
 const pages = (app) => app.page.getByRole('region', { name: 'PDF pages' });
@@ -52,6 +54,17 @@ async function breakLatex(app) {
   await goToLine(app, 'begin{document}');
   await app.page.keyboard.press('Backspace');
   await app.button(/^Recompile/).click();
+}
+
+/** Changes the plan as text, and has the document made from it. */
+async function editPlan(app, change, whileWriting = async () => {}) {
+  await app.button(/^1\. Blueprint/).click();
+  await app.button('Edit Raw').click();
+  const plan = app.page.getByRole('textbox', { name: /blueprint/i });
+  await plan.fill(change(await plan.inputValue()));
+  await app.button('Generate LaTeX from Blueprint').click();
+  await whileWriting();
+  await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
 }
 
 export const studioTests = {
@@ -238,23 +251,24 @@ export const studioTests = {
     await app.describeJob(JOB);
     await app.generate();
     await openLatex(app);
-    await hasPdfWith(app, SCHOOL);
-    await app.button(/^1\. Blueprint/).click();
-    await app.button('Edit Raw').click();
-    const plan = app.page.getByRole('textbox', { name: /blueprint/i });
-    const lines = (await plan.inputValue()).split('\n');
-    await plan.fill(lines.filter((line) => !line.includes(SCHOOL)).join('\n'));
-    await app.button('Generate LaTeX from Blueprint').click();
-    await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
+    await hasPdfWith(app, EMPLOYER);
+    await editPlan(app, (plan) =>
+      plan
+        .split('\n\n')
+        .filter((block) => !block.includes(EMPLOYER))
+        .join('\n\n')
+        .replace('Forecasting across', 'Predicting demand across'),
+    );
     await openLatex(app);
-    await hasPdfWith(app, SCHOOL, false);
-    await hasPdfWith(app, 'builds simulators');
+    await hasPdfWith(app, EMPLOYER, false);
+    await hasPdfWith(app, 'Predicting demand across 4,000+ rows.');
+    await hasPdfWith(app, SUMMARY);
   },
   'EDT-3': async (app) => {
     await app.describeJob(JOB);
     await app.generate();
     await openLatex(app);
-    await goToLine(app, 'A document of the automatic check.');
+    await goToLine(app, SUMMARY);
     await app.page.keyboard.type(' Changed by hand.');
     await app.page.keyboard.press('ControlOrMeta+Enter');
     await hasPdfWith(app, 'Changed by hand.');
@@ -296,7 +310,7 @@ export const studioTests = {
     await app.sees(code(app).locator('.cm-line', { hasText: 'begin{document}' }));
     await app.button(/^Recompile/).click();
     await error.waitFor({ state: 'hidden' });
-    await hasPdfWith(app, 'automatic check');
+    await hasPdfWith(app, SUMMARY);
   },
   'EDT-8': async (app) => {
     await app.describeJob(JOB);
@@ -307,7 +321,17 @@ export const studioTests = {
     await app.button(/^Fix with AI & Recompile/).click();
     await app.page.getByText('Compile errors', { exact: true }).waitFor({ state: 'hidden' });
     await goToLine(app, 'begin{document}');
-    await hasPdfWith(app, 'automatic check');
+    await hasPdfWith(app, SUMMARY);
+  },
+  'EDT-9': async (app) => {
+    await app.describeJob(JOB);
+    await app.generate();
+    await app.conditions({ seconds: 2 });
+    await editPlan(app, (plan) => `${plan}\n\n(make the summary shorter)`, async () => {
+      await app.sees(/The plan has lines in a form of their own, so the AI model/);
+    });
+    await openLatex(app);
+    await hasPdfWith(app, 'A document of the automatic check.');
   },
   'PUB-4': async (app) => {
     await app.chooseBaseline(ONLINE_RESUME);

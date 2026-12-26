@@ -34,6 +34,11 @@ class RunDocument(NamedTuple):
     is_planned: bool = False
 
     @property
+    def is_one_page_resume(self) -> bool:
+        """Python lays such a resume out from its plan; a model writes other documents."""
+        return self.document_type == "resume" and self.strategy != "master_cv"
+
+    @property
     def name(self) -> str:
         """As in "Planning the resume (EN)"."""
         kind = "cover letter" if self.document_type == "cover_letter" else "resume"
@@ -112,15 +117,20 @@ def planning(
     return StepText("reasoner", f"Planning the {document.name}...", detail)
 
 
-def writing(document: RunDocument) -> StepText:
-    """Stage 2: the text itself."""
-    return StepText(
-        "coder",
-        f"Writing the {document.name}...",
-        "Your saved entries are laid out as they are, without an AI model."
-        if document.from_database
-        else "The AI model is turning the plan into the finished text.",
-    )
+def writing(document: RunDocument, *, from_plan: bool = False) -> StepText:
+    """Stage 2: the text itself. `from_plan`: the page is laid out without a model."""
+    if document.from_database:
+        detail = "Your saved entries are laid out as they are, without an AI model."
+    elif from_plan:
+        detail = "The page is laid out exactly as the plan says, without an AI model."
+    elif document.is_one_page_resume:
+        detail = (
+            "The plan has lines in a form of their own, so the AI model is turning it into the "
+            "finished text."
+        )
+    else:
+        detail = "The AI model is turning the plan into the finished text."
+    return StepText("coder", f"Writing the {document.name}...", detail)
 
 
 def proofreading(document: RunDocument) -> StepText:

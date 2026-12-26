@@ -46,7 +46,7 @@ def _run(studio: Studio, request: dict[str, Any]) -> dict[str, list[dict[str, An
     """Every event of one run, by its name."""
     studio.reasoner.reset_mock()
     studio.coder.reset_mock()
-    no_pdf = patch("src.api.service.stream_compile_with_auto_repair", return_value=())
+    no_pdf = patch("src.api.document_stream.stream_compile_with_auto_repair", return_value=())
     with no_pdf, tempfile.TemporaryDirectory() as folder:
         response = studio.http(folder).post("/api/pipeline/stream", json=request)
     assert response.status_code == 200, response.text
@@ -101,8 +101,8 @@ class ContinuedResumesTest(unittest.TestCase):
         self.assertEqual([event["language"] for event in events["latex"]], ["fr", "pt-br"])
         self.assertEqual(events["blueprint"][0]["blueprint"], self.first["pt-br"]["blueprint"])
         self.assertEqual(events["blueprint"][0]["entry_ids"], self.first["pt-br"]["entry_ids"])
-        french = self.studio.coder.generate_latex.call_args_list[0].kwargs["filtered_content"]
-        self.assertIn(self.first["fr"]["blueprint"], french)
+        self.assertIn(r"\section{Projets techniques}", events["latex"][0]["latex_code"])
+        self.studio.coder.generate_latex.assert_not_called()
         self.assertTrue(events["done"][0]["success"])
 
     def test_the_steps_count_only_what_is_missing(self) -> None:

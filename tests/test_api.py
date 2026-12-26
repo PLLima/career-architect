@@ -322,7 +322,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.assertEqual(fix_body["compile_result"]["page_count"], 1)
         self.assertFalse(fix_body["compile_result"]["page_overflow"])
 
-    def test_stream_pipeline_emits_ordered_sse_events_and_keeps_shared_model_warm(
+    def test_stream_pipeline_emits_ordered_sse_events_and_lets_go_of_the_model(
         self,
     ) -> None:
         """Verify POST /api/pipeline/stream streams status, blueprint, latex, compiled, done."""
@@ -360,13 +360,9 @@ class TestDocumentStudioAPI(unittest.TestCase):
             ],
         )
 
-        # Shared model keeps weights warm after Stage 1 and unloads after Stage 2
+        # The plan of the last resume is the last call that a model is expected for
         self.assertEqual(
-            self.mock_reasoner.analyze_and_filter.call_args.kwargs["keep_alive"],
-            Config.OLLAMA_KEEP_ALIVE,
-        )
-        self.assertEqual(
-            self.mock_coder.generate_latex.call_args.kwargs["keep_alive"], 0
+            self.mock_reasoner.analyze_and_filter.call_args.kwargs["keep_alive"], 0
         )
 
         compiled_payload = dict(events)["compiled"]
@@ -511,6 +507,8 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.assertEqual(steps, [(number, 8) for number in range(1, 9)])
 
         # All 4 calls run sequentially keeping weights warm until the final Cover Letter Coder call
+        for call in self.mock_reasoner.analyze_and_filter.call_args_list:
+            self.assertEqual(call.kwargs["keep_alive"], Config.OLLAMA_KEEP_ALIVE)
         coder_calls = self.mock_coder.generate_latex.call_args_list
         self.assertEqual(len(coder_calls), 2)
         self.assertEqual(coder_calls[0].kwargs["keep_alive"], Config.OLLAMA_KEEP_ALIVE)

@@ -179,6 +179,7 @@ export interface CompileResponse {
 }
 
 export interface GenerateLatexRequest {
+  professional_id?: string | null;
   blueprint: string;
   document_type: DocumentType;
   language: LanguageCode;

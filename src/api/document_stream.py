@@ -5,7 +5,7 @@ One document of a run, from its plan to its PDF, as the events the Document Stud
 from __future__ import annotations
 
 from collections.abc import Callable, Generator, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from src.api.blueprint_stage import (
     build_blueprint_context,
@@ -142,7 +142,10 @@ def stream_document(  # pylint: disable=too-many-locals
         blueprint = finished.blueprint
     else:
         sections = [strategy_context, exemplar_block] if exemplar_block else [strategy_context]
-        blueprint = yield from _stream_blueprint(ctx, models, progress, document_type, sections)
+        # No model lays a one-page resume out, so the last call of the run lets go of the model.
+        ends_here = is_last and RunDocument(document_type, language, strategy).is_one_page_resume
+        planner = replace(models, warm_keep_alive=0) if ends_here else models
+        blueprint = yield from _stream_blueprint(ctx, planner, progress, document_type, sections)
 
     header_block = format_verified_header_block(
         ctx.candidate.sanitized, strategy, language, document_type=document_type
@@ -169,6 +172,7 @@ def stream_document(  # pylint: disable=too-many-locals
             target=target,
             sanitized_data=ctx.candidate.sanitized,
             keep_alive=keep_alive,
+            plan=blueprint,
         ),
         "\n\n".join(filter(None, coder_sections)),
         progress.steps,

@@ -80,7 +80,7 @@ class Studio:
         """The blueprint event of each language, and any error, of one run."""
         self.reasoner.reset_mock()
         # What is planned matters here, not its PDF.
-        no_pdf = patch("src.api.service.stream_compile_with_auto_repair", return_value=())
+        no_pdf = patch("src.api.document_stream.stream_compile_with_auto_repair", return_value=())
         with no_pdf, tempfile.TemporaryDirectory() as folder:
             response = self.http(folder).post(
                 "/api/pipeline/stream",

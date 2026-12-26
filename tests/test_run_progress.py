@@ -108,6 +108,7 @@ class TestRunProgress(unittest.TestCase):
             planning(_MASTER, same_entries=True),
             continuing(),
             planning(RunDocument("resume", "en", "generalist_online_resume")),
+            writing(_RESUME, from_plan=True),
             *(
                 step(document)
                 for step in (planning, writing, proofreading, creating_pdf)

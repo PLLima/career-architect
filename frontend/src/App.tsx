@@ -1204,6 +1204,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
 
     await api.streamGenerateLatex(
       {
+        professional_id: professionalId,
         blueprint: slotDoc.blueprint,
         ...detailsOf(targetSlot, slotDoc),
         cultural_standard: slotResolution?.cultural_standard ?? null,

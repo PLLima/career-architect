@@ -230,6 +230,8 @@ class CompileResponse(BaseModel):
 class GenerateLatexRequest(BaseModel):
     """Input payload for Stage 2 LaTeX generation from an approved blueprint."""
 
+    # Whose name and contact data the page shows; without it, the only profile's.
+    professional_id: str | None = None
     blueprint: str = Field(..., min_length=1)
     document_type: DocumentType = "resume"
     language: str = Field(default="en", min_length=2, max_length=16)

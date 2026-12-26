@@ -62,16 +62,29 @@ from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import trilingual_profile
 
 PLAN = """## Professional Summary
+
 Computer engineer who builds simulators.
 
 ## Education
+
 ### **CentraleSupélec** [Why?](#why "It taught the methods the posting names.")
+**Role:** Engineering Degree | **Date:** Expected: Jun 2027
 
-## Projects
+## Technical & Language Skills
+
+- **Programming Languages:** Python, C#
+
+## Technical Projects
+
 ### **UK Energy Forecasting** [Why?](#why "It is close to the work the posting describes.")
+**Date:** Nov 2025 -- Jan 2026
+- Forecasting across 4,000+ rows.
 
-## Skills
-Python, C++
+## Experience
+
+### **Acme Systems** [Why?](#why "Real users.")
+**Role:** Software Engineer | **Location:** Paris, France | **Date:** Jan 2024 -- Present
+- Architected a portal serving 120+ cases.
 """
 LATEX = r"""\documentclass[10pt,a4paper]{article}
 \usepackage[T1]{fontenc}
@@ -120,7 +133,7 @@ class ScriptedAgent(BaseAgent):
 
 
 class ScriptedStage:
-    """Both stages of a document: the same plan each time, and a page with its words."""
+    """The same plan each time, and a page with the words of a letter's or a free plan."""
 
     model_name = "scripted"
     provider = "scripted"
@@ -132,6 +145,7 @@ class ScriptedStage:
 
     def translate_blueprint(self, *_args: Any, **_options: Any) -> str:
         """The texts of the plan in another language."""
+        Conditions.meet()
         return json.dumps({"summary": "Résumé.", "reasons": {}})
 
     def generate_latex(self, filtered_content: str, *_args: Any, **_options: Any) -> str:

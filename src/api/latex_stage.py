@@ -1,6 +1,9 @@
 """
-Stage 2 of the document pipeline: the LaTeX written from a blueprint, its PDF, and the
-corrections of a document that does not compile or runs past its last page.
+Stage 2 of the document pipeline: the LaTeX of a blueprint, its PDF, and the corrections of
+a document that does not compile or runs past its last page.
+
+Python lays out a one-page resume from its plan. A model writes the letters, and the resumes
+whose plan has a form of its own (one of an older version, or rewritten by hand).
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from src.api.run_progress import (
 from src.api.schemas import CompileResponse, CulturalStandardType, DocumentType
 from src.api.sse import format_sse_event
 from src.config import Config, LLMProviderName
+from src.utils.latex_renderer import render_resume
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,
     build_local_latex_scaffold,
@@ -31,6 +35,7 @@ from src.utils.layout_fit import fit_on_pages
 from src.utils.letter_editing import finish_letter
 from src.utils.pdf_compiler import LatexDiagnostic, build_auto_repair_feedback
 from src.utils.pii_shield import PIIShield
+from src.utils.resume_plan import read_plan
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +57,11 @@ class RepairTarget:
 
 
 @dataclass(frozen=True)
-class Stage2RenderSpec:
-    """Parameters for invoking Stage 2 Coder with optional local deterministic scaffolding."""
+class Stage2RenderSpec:  # pylint: disable=too-many-instance-attributes
+    """
+    What the LaTeX of one document is written from: its plan, or the model that writes it,
+    with optional local deterministic scaffolding.
+    """
 
     provider: LLMProviderName
     coder: CoderAgent
@@ -62,6 +70,7 @@ class Stage2RenderSpec:
     target: RepairTarget
     sanitized_data: dict[str, Any] | None = None
     keep_alive: float | str = 0
+    plan: str = ""
 
 
 def _latex_event(target: RepairTarget, latex: str) -> str:
@@ -75,6 +84,57 @@ def _latex_event(target: RepairTarget, latex: str) -> str:
     )
 
 
+def _page_of_plan(spec: Stage2RenderSpec) -> str | None:
+    """The page of a one-page resume, or None when only a model can lay its plan out."""
+    target = spec.target
+    if not target.document.is_one_page_resume or not spec.sanitized_data:
+        return None
+    content = read_plan(spec.plan, strategy=target.strategy, language=target.language)
+    if content is None:
+        return None
+    return render_resume(
+        content,
+        spec.sanitized_data,
+        cultural_standard=target.cultural_standard,
+        profile_photo_filename=target.profile_photo_filename,
+    )
+
+
+def _written_by_model(spec: Stage2RenderSpec, coder_input: str) -> str:
+    """
+    The LaTeX of the Stage 2 Coder, in the deterministic scaffold when that is active
+    (Local Ollama always; Cloud Gemini when `USE_LATEX_SCAFFOLD=True`).
+    """
+    target = spec.target
+    use_scaffold = spec.provider == "ollama" or Config.USE_LATEX_SCAFFOLD
+    options: dict[str, Any] = (
+        {"cultural_standard": target.cultural_standard, "use_local_scaffold": True}
+        if use_scaffold
+        else {}
+    )
+    raw_latex = spec.coder.generate_latex(
+        filtered_content=spec.shield.mask_text(coder_input),
+        document_type=target.document_type,
+        strategy=target.strategy,
+        profile_photo_filename=target.profile_photo_filename,
+        target_language=target.language,
+        keep_alive=spec.keep_alive,
+        **options,
+    )
+    restored = spec.shield.restore_text(raw_latex)
+    if not use_scaffold:
+        return restored
+    scaffold = build_local_latex_scaffold(
+        spec.sanitized_data,
+        strategy=target.strategy,
+        document_type=target.document_type,
+        target_language=target.language,
+        cultural_standard=target.cultural_standard,
+        profile_photo_filename=target.profile_photo_filename,
+    )
+    return assemble_local_latex_document(scaffold, restored)
+
+
 def stream_stage2_latex(
     spec: Stage2RenderSpec,
     coder_input: str,
@@ -83,52 +143,22 @@ def stream_stage2_latex(
     result_holder: list[str] | None = None,
 ) -> Iterator[str]:
     """
-    Run Stage 2 Coder, assemble the deterministic LaTeX scaffold when active
-    (Local Ollama always; Cloud Gemini when `USE_LATEX_SCAFFOLD=True`), edit the wording
-    of a cover letter, and sanitize, streaming `status` and the final `latex` SSE events.
+    Lay the plan of a one-page resume out, or run the Stage 2 Coder on `coder_input` and edit
+    the wording of a cover letter, streaming `status` and the final `latex` SSE events.
     """
-    document = spec.target.document
-    yield steps.begin(writing(document), document)
-    use_scaffold = spec.provider == "ollama" or Config.USE_LATEX_SCAFFOLD
     target = spec.target
-    if use_scaffold:
-        raw_latex = spec.coder.generate_latex(
-            filtered_content=spec.shield.mask_text(coder_input),
-            document_type=target.document_type,
-            strategy=target.strategy,
-            profile_photo_filename=target.profile_photo_filename,
-            target_language=target.language,
-            keep_alive=spec.keep_alive,
-            cultural_standard=target.cultural_standard,
-            use_local_scaffold=True,
-        )
-    else:
-        raw_latex = spec.coder.generate_latex(
-            filtered_content=spec.shield.mask_text(coder_input),
-            document_type=target.document_type,
-            strategy=target.strategy,
-            profile_photo_filename=target.profile_photo_filename,
-            target_language=target.language,
-            keep_alive=spec.keep_alive,
-        )
-    restored = spec.shield.restore_text(raw_latex)
-    if use_scaffold:
-        scaffold = build_local_latex_scaffold(
-            spec.sanitized_data,
-            strategy=target.strategy,
-            document_type=target.document_type,
-            target_language=target.language,
-            cultural_standard=target.cultural_standard,
-            profile_photo_filename=target.profile_photo_filename,
-        )
-        restored = assemble_local_latex_document(scaffold, restored)
+    document = target.document
+    latex = _page_of_plan(spec)
+    yield steps.begin(writing(document, from_plan=latex is not None), document)
+    if latex is None:
+        latex = _written_by_model(spec, coder_input)
     if target.document_type == "cover_letter":
         if spec.provider == "gemini":
             yield steps.begin(proofreading(document), document)
-        restored = finish_letter(
-            restored, spec.coder, spec.shield, target.language, spec.sanitized_data
+        latex = finish_letter(
+            latex, spec.coder, spec.shield, target.language, spec.sanitized_data
         )
-    cleaned = spec.clean_fn(restored)
+    cleaned = spec.clean_fn(latex)
     if result_holder is not None:
         result_holder.append(cleaned)
     yield _latex_event(target, cleaned)

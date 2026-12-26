@@ -221,9 +221,10 @@ class DocumentStudioService:
         strategy: str,
         language: str,
         document_type: DocumentType,
+        professional_id: str | None = None,
     ) -> tuple[PIIShield, str, dict[str, Any] | None, dict[str, Any] | None]:
         """Load sanitized candidate data once for Stage 2 shield, header, scaffold, and page cap."""
-        raw_data = self.get_professional_snapshot()
+        raw_data = self.get_professional_snapshot(professional_id)
         if not raw_data:
             return (PIIShield(), "", None, None)
         sanitized = sanitize_professional_data(
@@ -545,7 +546,11 @@ class DocumentStudioService:
         """What writing a blueprint's LaTeX needs, what the Coder reads, and its repair."""
         active_provider = Config.resolve_provider(req.provider)
         shield, header_block, raw_data, sanitized = self._load_stage2_context(
-            active_provider, req.strategy, req.language, req.document_type
+            active_provider,
+            req.strategy,
+            req.language,
+            req.document_type,
+            req.professional_id,
         )
         coder = self._create_coder(active_provider, gemini_tier=req.gemini_tier)
         resolved_photo = resolve_photo_for_standard(
@@ -569,6 +574,7 @@ class DocumentStudioService:
             target=render_target,
             sanitized_data=sanitized,
             keep_alive=0,
+            plan=req.blueprint,
         )
         compile_fn = self._build_compile_fn(
             document_type=req.document_type,
@@ -592,7 +598,7 @@ class DocumentStudioService:
     def run_stage2_latex(
         self, req: GenerateLatexRequest
     ) -> LatexGenerationResponse:
-        """Run Stage 2 (Coder) from a blueprint with optional auto-repaired compilation."""
+        """Run Stage 2 from a blueprint with optional auto-repaired compilation."""
         render_spec, coder_input, repair_spec = self._prepare_stage2_generation(req)
         cleaned_latex = generate_stage2_latex(render_spec, coder_input)
         compile_response: CompileResponse | None = None
@@ -640,7 +646,7 @@ class DocumentStudioService:
             )
 
     def stream_stage2_latex(self, req: GenerateLatexRequest) -> Iterator[str]:
-        """Stream Stage 2 Coder + pdflatex progress with SSE keepalive heartbeats."""
+        """Stream Stage 2 + pdflatex progress with SSE keepalive heartbeats."""
         return stream_with_keepalive(self._iter_stage2_latex_events(req))
 
     def fix_latex(self, req: FixLatexRequest) -> LatexGenerationResponse:

@@ -149,7 +149,7 @@ export function ApplicationsView({
     setError(null);
   };
 
-  /** Saves a change; what was typed stays in its dialog when that fails. */
+  /** Saves a change and says what is `done`; what was typed stays in its dialog when that fails. */
   const save = async (work: () => Promise<Application[]>, done: (now: Application[]) => string) => {
     setSaving(true);
     setError(null);
@@ -182,13 +182,7 @@ export function ApplicationsView({
     save(
       async () => {
         try {
-          const added = await api.addApplication(application);
-          const now = [added, ...(applications ?? [])];
-          reveal(added, now);
-          setExpandedId(added.id);
-          setAddedId(added.id);
-          onCountChange(now.length);
-          return now;
+          return [await api.addApplication(application), ...(applications ?? [])];
         } catch (err) {
           if (err instanceof ApiError && err.status === 409) {
             // The one that is there already may have been added a moment ago, without an answer.
@@ -197,7 +191,14 @@ export function ApplicationsView({
           throw err;
         }
       },
-      ([added]) => `Application added. ${currentLabel(added)}.`,
+      (now) => {
+        const [added] = now;
+        reveal(added, now);
+        setExpandedId(added.id);
+        setAddedId(added.id);
+        onCountChange(now.length);
+        return `Application added. ${currentLabel(added)}.`;
+      },
     );
 
   const remove = (id: string) =>

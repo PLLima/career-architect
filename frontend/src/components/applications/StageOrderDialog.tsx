@@ -62,7 +62,10 @@ export function StageOrderDialog({
   const card = (key: string, label: string, example: string, stages: readonly Stage[]) => {
     const id = `${baseId}-${key}`;
     return (
-      <label key={key} className={`@container ${choiceCardClass(choice === key)} ${key === OWN ? 'sm:col-span-2' : ''}`}>
+      <label
+        key={key}
+        className={`@container ${choiceCardClass(choice === key)} ${key === OWN ? 'sm:col-span-2' : ''}`}
+      >
         <input
           type="radio"
           name={`${baseId}-order`}

@@ -28,7 +28,7 @@ export function StageTrack({ application }: StageTrackProps) {
   const reached = row.findIndex(({ look }) => look === 'current');
   const nameClass = NAME_CLASS[row.length > 5 ? 'six' : 'five'];
   return (
-    <ol aria-label="Stages" className="flex items-start">
+    <ol aria-label="Stages" className="isolate flex items-start">
       {row.map(({ stage, look }, index) => {
         const Icon = STAGE_ICONS[stage];
         const isCurrent = look === 'current';
@@ -46,8 +46,8 @@ export function StageTrack({ application }: StageTrackProps) {
                 }`}
               />
             )}
-            {/* Its own background keeps the line from shining through. */}
-            <span className="relative rounded-full bg-surface-panel">
+            {/* Above the lines on both sides, with a background they do not shine through. */}
+            <span className="relative z-1 rounded-full bg-surface-panel">
               <span
                 className={`flex h-6 w-6 items-center justify-center rounded-full border ${
                   isCurrent ? stateTone(status) : LOOK_CLASS[look]

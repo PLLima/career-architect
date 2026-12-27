@@ -783,7 +783,7 @@ describe('App Studio Workspace', () => {
           id: 'mongodb',
           name: 'MongoDB',
           status: 'error',
-          detail: 'MongoDB ping failed (ServerSelectionTimeoutError).',
+          detail: 'Your Career Database could not be reached.',
           required: true,
         },
         { id: 'gemini', name: 'Gemini API', status: 'ok', detail: 'Verified.', required: false },
@@ -818,7 +818,7 @@ describe('App Studio Workspace', () => {
     expect(diagBtn).toHaveTextContent(/1 issue: MongoDB/i);
     await user.click(diagBtn);
     const popover = screen.getByTestId('system-diagnostics-popover');
-    expect(popover).toHaveTextContent(/ServerSelectionTimeoutError/i);
+    expect(popover).toHaveTextContent(/Your Career Database could not be reached/i);
 
     // Start a multi-language run and verify workspace tabs are hidden while in-flight
     await user.click(screen.getByRole('button', { name: /Baseline CVs/i }));

@@ -59,7 +59,8 @@ function getActiveHealthIssues(
         id: 'pdflatex',
         name: 'pdflatex',
         status: 'error',
-        detail: 'pdflatex compiler not found on PATH.',
+        detail:
+          'The program that makes the PDFs is not installed. Install TeX Live or MacTeX.',
         required: true,
       });
     }

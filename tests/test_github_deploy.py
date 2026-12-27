@@ -80,7 +80,7 @@ class TestGitHubDeployClient(unittest.TestCase):
 
         ok, detail = client.ping()
         self.assertFalse(ok)
-        self.assertIn("not configured", detail)
+        self.assertIn("not set up", detail)
 
     @patch("src.utils.github_deploy.httpx.Client")
     def test_ping_and_trigger_use_default_httpx_client_when_none_injected(
@@ -101,7 +101,7 @@ class TestGitHubDeployClient(unittest.TestCase):
         )
         ok, detail = client.ping()
         self.assertTrue(ok)
-        self.assertIn("deploy.yml", detail)
+        self.assertEqual(detail, "The website can be updated.")
         client.trigger_portfolio_deploy()
         mock_ctx.__enter__.return_value.post.assert_called_once()
 

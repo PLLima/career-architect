@@ -3,6 +3,7 @@ Unit tests for live and static backend component health probes.
 """
 
 import os
+import re
 import tempfile
 import unittest
 from contextlib import ExitStack
@@ -230,7 +231,7 @@ class TestHealthProbes(unittest.TestCase):
             unconfigured_cloud = CloudinaryClient(credentials=None)
             ok, detail = unconfigured_cloud.ping()
             self.assertFalse(ok)
-            self.assertIn("not configured", detail)
+            self.assertIn("not set up", detail)
 
         failing_http = MagicMock(spec=httpx.Client)
         failing_http.get.side_effect = httpx.ConnectError("offline")
@@ -240,7 +241,9 @@ class TestHealthProbes(unittest.TestCase):
         )
         ok_c, detail_c = cloud.ping()
         self.assertFalse(ok_c)
-        self.assertIn("ConnectError", detail_c)
+        self.assertEqual(
+            detail_c, "Cloudinary could not be reached. Check your internet connection."
+        )
 
         gh = GitHubDeployClient(
             token="tok",
@@ -251,7 +254,9 @@ class TestHealthProbes(unittest.TestCase):
         )
         ok_g, detail_g = gh.ping()
         self.assertFalse(ok_g)
-        self.assertIn("ConnectError", detail_g)
+        self.assertEqual(
+            detail_g, "GitHub could not be reached. Check your internet connection."
+        )
 
     @patch("src.utils.health_probes.genai.Client")
     def test_optional_gemini_free_probe_included_only_when_configured(
@@ -381,6 +386,76 @@ class TestHealthProbes(unittest.TestCase):
                 live_probe=True,
             )
         self.assertEqual({i.component_id: i for i in res3}["ollama"].status, "error")
+
+    def test_what_is_wrong_is_said_without_settings_addresses_or_error_names(self) -> None:
+        """
+        System Diagnostics showed "MongoDB ping failed (ServerSelectionTimeoutError)" and
+        "Ollama daemon unreachable at http://127.0.0.1:9" to people.
+        """
+        settings = {
+            "MONGODB_URI": "mongodb+srv://ada:my-password@cluster.example/ada",
+            "DB_NAME": "ada-database",
+            "GEMINI_API_KEY": "paid-key",
+            "GEMINI_FREE_API_KEY": "free-key",
+            "GEMINI_REASONER_MODEL": "gemini-paid",
+            "GEMINI_FREE_REASONER_MODEL": "gemini-free",
+            "OLLAMA_HOST": "http://127.0.0.1:9",
+        }
+        values = "|".join(map(re.escape, settings.values()))
+        not_for_people = re.compile(
+            rf"{values}|\w+(?:Error|Exception|Timeout)\b|https?:|PATH|ada-cloud|ada/website"
+        )
+
+        def details(live: bool, failure: Exception | None, status: int) -> dict[str, str]:
+            """What each service says when `failure` or an HTTP `status` answers."""
+            http = MagicMock()
+            http.get.side_effect = failure
+            http.get.return_value = MagicMock(status_code=status)
+            http.get.return_value.json.return_value = {"models": []}
+            with (
+                ExitStack() as during,
+                patch("src.utils.health_probes.MongoClient") as mongo,
+                patch("src.utils.health_probes.genai.Client") as google,
+                patch("src.utils.health_probes.httpx.Client") as ollama,
+                patch("src.utils.health_probes.time.sleep"),
+            ):
+                for name, value in settings.items():
+                    during.enter_context(patch.object(Config, name, value))
+                mongo.return_value.admin.command.side_effect = failure
+                google.return_value.models.get.side_effect = failure
+                ollama.return_value.__enter__.return_value = http
+                results = run_health_probes(
+                    cloudinary_client=CloudinaryClient(
+                        credentials=CloudinaryCredentials("ada-cloud", "key", "secret"),
+                        http_client=http,
+                    ),
+                    github_deploy=GitHubDeployClient(
+                        token="token", repo="ada/website", workflow="w.yml", ref="main",
+                        http_client=http,
+                    ),
+                    live_probe=live,
+                )
+            return {item.component_id: item.detail for item in results}
+
+        offline = details(True, httpx.ConnectError("[Errno -2] Name not known"), 200)
+        self.assertIn("Your Career Database could not be reached.", offline["mongodb"])
+        for service in ("gemini", "gemini_free"):
+            self.assertEqual(
+                offline[service], "Gemini could not be reached. Check your internet connection."
+            )
+        self.assertIn("could not be reached", offline["ollama"])
+        slow = details(True, httpx.ReadTimeout("too slow"), 200)
+        self.assertEqual(slow["gemini"], offline["gemini"])
+        refused = details(True, RuntimeError("401 API key not valid: paid-key"), 401)
+        self.assertIn("Gemini refused the request. Check the API key", refused["gemini"])
+        answers = (
+            offline, slow, refused,
+            details(True, None, 200), details(True, None, 500), details(False, None, 200),
+        )
+        for said in answers:
+            for service, detail in said.items():
+                with self.subTest(service, detail=detail):
+                    self.assertIsNone(not_for_people.search(detail))
 
     def test_load_project_env_falls_back_when_file_missing(self) -> None:
         """Verify load_project_env falls back cleanly when explicit path does not exist."""

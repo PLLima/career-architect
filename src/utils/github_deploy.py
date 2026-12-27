@@ -42,7 +42,7 @@ class GitHubDeployClient:
     def ping(self, *, timeout: float = 3.0) -> tuple[bool, str]:
         """Verify the GitHub PAT and target Actions workflow are accessible."""
         if not self.is_configured():
-            return (False, "GitHub auto-deploy is not configured.")
+            return (False, "Website updates are not set up.")
 
         endpoint = (
             f"https://api.github.com/repos/{self.repo}/actions/workflows/{self.workflow}"
@@ -56,16 +56,10 @@ class GitHubDeployClient:
                 with httpx.Client(timeout=timeout, transport=transport) as client:
                     response = client.get(endpoint, headers=headers)
             if response.status_code == 200:
-                return (True, f"Verified workflow '{self.workflow}' on {self.repo}.")
-            return (
-                False,
-                (
-                    f"GitHub workflow check failed (HTTP {response.status_code}). "
-                    "Check PAT/permissions."
-                ),
-            )
-        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-            return (False, f"GitHub API unreachable: {type(exc).__name__}.")
+                return (True, "The website can be updated.")
+            return (False, str(github_error(response, "the update of the website")))
+        except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            return (False, "GitHub could not be reached. Check your internet connection.")
 
     def trigger_portfolio_deploy(self) -> None:
         """

@@ -427,7 +427,7 @@ class CloudinaryClient:
     def ping(self, *, timeout: float = 3.0) -> tuple[bool, str]:
         """Verify live Cloudinary API connectivity and credentials via Admin `/ping`."""
         if self.credentials is None:
-            return (False, "Cloudinary credentials are not configured.")
+            return (False, "The cloud storage is not set up.")
 
         endpoint = (
             f"https://api.cloudinary.com/v1_1/{self.credentials.cloud_name}/ping"
@@ -441,13 +441,13 @@ class CloudinaryClient:
                 with httpx.Client(timeout=timeout, transport=transport) as client:
                     response = client.get(endpoint, auth=auth)
             if response.status_code == 200:
-                return (True, f"Connected to Cloudinary cloud '{self.credentials.cloud_name}'.")
+                return (True, "The cloud storage is connected.")
             return (
                 False,
-                f"Cloudinary ping failed (HTTP {response.status_code}). Check API key/secret.",
+                "Cloudinary refused the connection. Check its values in the settings file.",
             )
-        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-            return (False, f"Cloudinary unreachable: {type(exc).__name__}.")
+        except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            return (False, "Cloudinary could not be reached. Check your internet connection.")
 
     def _require_credentials(self) -> CloudinaryCredentials:
         if self.credentials is None:

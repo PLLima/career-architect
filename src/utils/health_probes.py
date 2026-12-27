@@ -3,7 +3,8 @@ Live and lightweight component health probes for the Document Studio backend.
 
 Verifies real connectivity and tool readiness for MongoDB, Gemini API, Local
 Ollama, `pdflatex`, Tesseract OCR, Cloudinary, and GitHub Auto-Deploy without
-incurring billable LLM tokens or exposing secret credentials in error text.
+incurring billable LLM tokens. What they say is read by people, so it names what to
+check, and never a setting, a key, an address or the kind of an error.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from pymongo import MongoClient
 
 from src.config import Config, switched_off_settings
 from src.utils.cloudinary_client import CloudinaryClient
+from src.utils.count_of import count_of
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.jd_image_extractor import is_tesseract_available
 
@@ -56,7 +58,7 @@ def _probe_mongodb(live_probe: bool, timeout_ms: int = 2500) -> ComponentProbeRe
             name="MongoDB",
             status="ok" if configured else "error",
             detail=(
-                f"Configured for database '{Config.DB_NAME}' (live ping not requested)."
+                "The database connection is set up."
                 if configured
                 else _unset_detail("The database connection is not set up.", "MONGODB_URI")
             ),
@@ -75,20 +77,49 @@ def _probe_mongodb(live_probe: bool, timeout_ms: int = 2500) -> ComponentProbeRe
             component_id="mongodb",
             name="MongoDB",
             status="ok",
-            detail=f"Connected to MongoDB database '{Config.DB_NAME}'.",
+            detail="Your Career Database is connected.",
             required=True,
         )
-    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+    except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         return ComponentProbeResult(
             component_id="mongodb",
             name="MongoDB",
             status="error",
-            detail=f"MongoDB ping failed ({type(exc).__name__}). Check network/URI/IP allowlist.",
+            detail=(
+                "Your Career Database could not be reached. Check your internet connection, "
+                "the database connection in the settings file, and that the database allows "
+                "connections from your network."
+            ),
             required=True,
         )
     finally:
         if client is not None:
             client.close()
+
+
+def _gemini_problem(api_key: str, model: str) -> str | None:
+    """Why Gemini cannot be used with this key, or None when it can."""
+    problem = "Gemini could not be reached. Check your internet connection."
+    for attempt in range(2):
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=5_000))
+        try:
+            client.models.get(model=model)
+            return None
+        except httpx.TransportError as exc:
+            if not isinstance(exc, httpx.ConnectError):
+                break
+            if attempt == 0:
+                time.sleep(0.15)
+        except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            problem = (
+                "Gemini refused the request. Check the API key and the name of the model in "
+                "the settings file."
+            )
+            break
+        finally:
+            if hasattr(client, "close"):
+                client.close()
+    return problem
 
 
 def _probe_gemini(live_probe: bool) -> ComponentProbeResult:
@@ -100,49 +131,16 @@ def _probe_gemini(live_probe: bool) -> ComponentProbeResult:
             detail=_unset_detail("Not set up (Cloud Mode needs it).", "GEMINI_API_KEY"),
             required=False,
         )
-    if not live_probe:
-        return ComponentProbeResult(
-            component_id="gemini",
-            name="Gemini API",
-            status="ok",
-            detail=f"API key configured for {Config.GEMINI_REASONER_MODEL}.",
-            required=False,
-        )
-
-    last_exc: Exception | None = None
-    for attempt in range(2):
-        client = genai.Client(
-            api_key=Config.GEMINI_API_KEY,
-            http_options=types.HttpOptions(timeout=5_000),
-        )
-        try:
-            client.models.get(model=Config.GEMINI_REASONER_MODEL)
-            return ComponentProbeResult(
-                component_id="gemini",
-                name="Gemini API",
-                status="ok",
-                detail=f"Verified access to {Config.GEMINI_REASONER_MODEL}.",
-                required=False,
-            )
-        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-            last_exc = exc
-            if isinstance(exc, httpx.ConnectError) and attempt == 0:
-                time.sleep(0.15)
-                continue
-            break
-        finally:
-            if hasattr(client, "close"):
-                client.close()
-
+    problem = (
+        _gemini_problem(Config.GEMINI_API_KEY, Config.GEMINI_REASONER_MODEL)
+        if live_probe
+        else None
+    )
     return ComponentProbeResult(
         component_id="gemini",
         name="Gemini API",
-        status="error",
-        detail=(
-            f"Gemini API check failed for {Config.GEMINI_REASONER_MODEL} "
-            f"({type(last_exc).__name__ if last_exc is not None else 'Error'}). "
-            "Verify the API key and network access."
-        ),
+        status="error" if problem else "ok",
+        detail=problem or "Cloud Mode is set up.",
         required=False,
     )
 
@@ -156,55 +154,16 @@ def _probe_gemini_free(live_probe: bool) -> ComponentProbeResult:
             detail="Not set up (optional retry fallback).",
             required=False,
         )
-    if not live_probe:
-        return ComponentProbeResult(
-            component_id="gemini_free",
-            name="Gemini Free Fallback",
-            status="ok",
-            detail=(
-                f"Free-tier fallback configured for "
-                f"{Config.GEMINI_FREE_REASONER_MODEL}."
-            ),
-            required=False,
-        )
-
-    last_exc: Exception | None = None
-    for attempt in range(2):
-        client = genai.Client(
-            api_key=Config.GEMINI_FREE_API_KEY,
-            http_options=types.HttpOptions(timeout=5_000),
-        )
-        try:
-            client.models.get(model=Config.GEMINI_FREE_REASONER_MODEL)
-            return ComponentProbeResult(
-                component_id="gemini_free",
-                name="Gemini Free Fallback",
-                status="ok",
-                detail=(
-                    f"Verified Free Tier fallback access to "
-                    f"{Config.GEMINI_FREE_REASONER_MODEL}."
-                ),
-                required=False,
-            )
-        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-            last_exc = exc
-            if isinstance(exc, httpx.ConnectError) and attempt == 0:
-                time.sleep(0.15)
-                continue
-            break
-        finally:
-            if hasattr(client, "close"):
-                client.close()
-
+    problem = (
+        _gemini_problem(Config.GEMINI_FREE_API_KEY, Config.GEMINI_FREE_REASONER_MODEL)
+        if live_probe
+        else None
+    )
     return ComponentProbeResult(
         component_id="gemini_free",
         name="Gemini Free Fallback",
-        status="degraded",
-        detail=(
-            f"Free Tier fallback check failed for {Config.GEMINI_FREE_REASONER_MODEL} "
-            f"({type(last_exc).__name__ if last_exc is not None else 'Error'}). "
-            "Verify the Free Tier API key."
-        ),
+        status="degraded" if problem else "ok",
+        detail=problem or "The free tier of Gemini is set up.",
         required=False,
     )
 
@@ -224,13 +183,12 @@ def _probe_ollama(live_probe: bool, timeout: float = 2.0) -> ComponentProbeResul
             if model.strip()
         )
     )
-    model_summary = ", ".join(required_models) if required_models else Config.REASONER_MODEL
     if not live_probe:
         return ComponentProbeResult(
             component_id="ollama",
             name="Local Ollama",
             status="ok",
-            detail=f"Configured for {model_summary} at {Config.OLLAMA_HOST}.",
+            detail="Local Mode is set up.",
             required=False,
         )
 
@@ -246,7 +204,7 @@ def _probe_ollama(live_probe: bool, timeout: float = 2.0) -> ComponentProbeResul
                 component_id="ollama",
                 name="Local Ollama",
                 status="error",
-                detail=f"Ollama returned HTTP {response.status_code} at {Config.OLLAMA_HOST}.",
+                detail="Ollama is running, but did not answer as expected. Restart Ollama.",
                 required=False,
             )
         payload = response.json()
@@ -262,23 +220,21 @@ def _probe_ollama(live_probe: bool, timeout: float = 2.0) -> ComponentProbeResul
             if not _matches_ollama_model(installed, model)
         ]
         if not missing:
-            installed_label = ", ".join(f"'{model}'" for model in required_models)
             return ComponentProbeResult(
                 component_id="ollama",
                 name="Local Ollama",
                 status="ok",
-                detail=f"Ollama running with {installed_label} installed.",
+                detail="Ollama is running, and the models of Local Mode are installed.",
                 required=False,
             )
-        missing_label = ", ".join(f"'{model}'" for model in missing)
         pull_commands = "; ".join(f"ollama pull {model}" for model in missing)
         return ComponentProbeResult(
             component_id="ollama",
             name="Local Ollama",
             status="degraded",
             detail=(
-                f"Ollama is running, but {missing_label} is not pulled "
-                f"(run: {pull_commands})."
+                f"Ollama is running, but Local Mode needs {count_of(len(missing), 'more model')}. "
+                f"To install what is missing, run: {pull_commands}"
             ),
             required=False,
         )
@@ -287,7 +243,7 @@ def _probe_ollama(live_probe: bool, timeout: float = 2.0) -> ComponentProbeResul
             component_id="ollama",
             name="Local Ollama",
             status="error",
-            detail=f"Ollama daemon unreachable at {Config.OLLAMA_HOST}.",
+            detail="Ollama could not be reached. Local Mode needs it: install or start Ollama.",
             required=False,
         )
 
@@ -299,9 +255,9 @@ def _probe_pdflatex() -> ComponentProbeResult:
         name="pdflatex",
         status="ok" if available else "error",
         detail=(
-            "pdflatex compiler found on PATH."
+            "The program that makes the PDFs is installed."
             if available
-            else "pdflatex binary not found on PATH. Install TeX Live or MacTeX."
+            else "The program that makes the PDFs is not installed. Install TeX Live or MacTeX."
         ),
         required=True,
     )
@@ -314,9 +270,9 @@ def _probe_tesseract() -> ComponentProbeResult:
         name="Tesseract OCR",
         status="ok" if available else "degraded",
         detail=(
-            "Tesseract OCR binary found on PATH."
+            "The program that reads screenshots in Local Mode is installed."
             if available
-            else "Tesseract OCR not installed (needed for offline local screenshot import)."
+            else "Tesseract is not installed. Local Mode needs it to read screenshots."
         ),
         required=False,
     )
@@ -332,7 +288,7 @@ def _probe_cloudinary(
             name="Cloudinary",
             status="unconfigured",
             detail=_unset_detail(
-                "Cloudinary not configured; compiled PDFs remain local.",
+                "Not set up. PDFs stay on this computer.",
                 "CLOUDINARY_URL",
                 "CLOUDINARY_CLOUD_NAME",
                 "CLOUDINARY_API_KEY",
@@ -345,7 +301,7 @@ def _probe_cloudinary(
             component_id="cloudinary",
             name="Cloudinary",
             status="ok",
-            detail="Cloudinary credentials configured.",
+            detail="The cloud storage is set up.",
             required=False,
         )
     ok, detail = cloudinary_client.ping()
@@ -368,7 +324,7 @@ def _probe_github_deploy(
             name="pllima.com Auto-Deploy",
             status="unconfigured",
             detail=_unset_detail(
-                "GitHub Actions auto-deploy token/repo not configured.",
+                "Not set up. The website is not updated from here.",
                 "GITHUB_DEPLOY_TOKEN",
                 "GITHUB_PORTFOLIO_REPO",
             ),
@@ -379,7 +335,7 @@ def _probe_github_deploy(
             component_id="github_deploy",
             name="pllima.com Auto-Deploy",
             status="ok",
-            detail="GitHub Actions auto-deploy configured.",
+            detail="Website updates are set up.",
             required=False,
         )
     ok, detail = github_deploy.ping()

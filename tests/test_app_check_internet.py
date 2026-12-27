@@ -7,10 +7,12 @@ import unittest
 import httpx
 import httpx2
 
+from src.utils.page_reader import UnreadablePageError, read_page
 from tests import app_check_internet
 from tests.app_check_internet import Internet
 
 SITE = "site.invalid"
+LOOKED_UP, ADDRESS = "looked-up.invalid", "3ffe::1"
 
 
 class TestInventedInternet(unittest.TestCase):
@@ -20,7 +22,11 @@ class TestInventedInternet(unittest.TestCase):
         app_check_internet.strays.clear()
         self.addCleanup(app_check_internet.strays.clear)
         self.internet = Internet(
-            {SITE: lambda request: httpx.Response(201, json={"said": request.content.decode()})}
+            {
+                SITE: lambda request: httpx.Response(201, json={"said": request.content.decode()}),
+                LOOKED_UP: lambda request: httpx.Response(200, text=f"Page {request.url.path}"),
+            },
+            addresses={LOOKED_UP: ADDRESS},
         )
 
     def test_both_libraries_end_at_the_invented_sites(self) -> None:
@@ -46,6 +52,42 @@ class TestInventedInternet(unittest.TestCase):
                 with self.subTest(library.__name__), self.assertRaises(library.ConnectError):
                     library.get(f"https://{SITE}/a")
         self.assertEqual(app_check_internet.strays, [])
+
+    def test_a_site_that_is_looked_up_answers_at_its_address(self) -> None:
+        """The page of a link is read as from a real site, and only from the invented one."""
+        with self.internet.is_the_only_one():
+            self.assertEqual(read_page(f"https://{LOOKED_UP}/a").text, "Page /a")
+            self.assertEqual(app_check_internet.strays, [])
+            # The other invented site has no address, so the app would have to ask a real one.
+            for name in (SITE, "other.invalid"):
+                with self.subTest(name), self.assertRaises(UnreadablePageError):
+                    read_page(f"https://{name}/a")
+                self.assertEqual(app_check_internet.strays, [name])
+                app_check_internet.strays.clear()
+            self.internet.is_offline = True
+            with self.assertRaises(UnreadablePageError):
+                read_page(f"https://{LOOKED_UP}/a")
+        self.assertEqual(app_check_internet.strays, [])
+
+    def test_a_site_that_is_looked_up_answers_nowhere_else(self) -> None:
+        """A connection by name would look it up again, and could end at another computer."""
+        named = {"Host": LOOKED_UP}
+        for address, headers, extensions in (
+            (f"https://{LOOKED_UP}/a", named, {"sni_hostname": LOOKED_UP}),
+            (f"https://[{ADDRESS}]/a", {}, {"sni_hostname": LOOKED_UP}),
+            (f"https://[{ADDRESS}]/a", named, {}),
+            (f"https://[{ADDRESS}]/a", named, {"sni_hostname": SITE}),
+            ("https://[3ffe::2]/a", named, {"sni_hostname": LOOKED_UP}),
+        ):
+            with (
+                self.subTest(address, headers=headers, extensions=extensions),
+                self.internet.is_the_only_one(),
+                httpx.Client() as client,
+            ):
+                with self.assertRaises(httpx.ConnectError):
+                    client.get(address, headers=headers, extensions=extensions)
+                self.assertEqual(app_check_internet.strays, [address])
+                app_check_internet.strays.clear()
 
     def test_nothing_else_gets_past_the_door(self) -> None:
         """In a process of its own, because the door cannot be opened again."""

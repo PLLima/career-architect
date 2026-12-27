@@ -216,6 +216,12 @@ _INTAKE: tuple[tuple[str, str, list[dict[str, Any]]], ...] = (
         [_entry("projects", _project("TEST Rocket Simulator", url="example.com/rocket"))],
     ),
     (
+        # The text of the page behind a link.
+        "A small team of students simulated a launch",
+        "I drafted the project of the page.",
+        [_entry("projects", _project("TEST Rocket Simulator", url="pages.invalid/rocket"))],
+    ),
+    (
         "link of its repository",
         "I drafted the project.",
         [

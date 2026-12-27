@@ -11,7 +11,7 @@ import httpx
 
 ACCOUNT = "ada"
 README = "# Hello\n\nThese are my own words.\n"
-_REPOSITORY_RE = re.compile(rf"^/repos/{ACCOUNT}/([\w.-]+)(/.*)?$")
+_REPOSITORY_RE = re.compile(r"^/repos/([\w.-]+/[\w.-]+)(/.*)?$")
 
 
 def _repository(name: str, description: str = "", **values: Any) -> dict[str, Any]:
@@ -30,6 +30,15 @@ def _repository(name: str, description: str = "", **values: Any) -> dict[str, An
         "pushed_at": "2025-12-01T10:00:00Z",
         **values,
     }
+
+
+# A repository of somebody else, which the app may only read.
+THEIRS = _repository(
+    "moon-lander",
+    "It lands.",
+    full_name="grace/moon-lander",
+    html_url="https://github.com/grace/moon-lander",
+)
 
 
 class ScriptedGitHub:
@@ -72,12 +81,12 @@ class ScriptedGitHub:
         if path == f"/users/{ACCOUNT}/repos":
             return httpx.Response(200, json=list(self.repositories.values()))
         found = _REPOSITORY_RE.match(path)
-        if found is None:
-            return httpx.Response(404, json={"message": "Not Found"})
-        name, part = found.group(1), found.group(2) or ""
-        if name == ACCOUNT and part.startswith("/contents/"):
+        name, part = (found[1], found[2] or "") if found else ("", "")
+        if name == f"{ACCOUNT}/{ACCOUNT}" and part.startswith("/contents/"):
             return self._answer_readme(request)
-        repository = self.repositories.get(name)
+        repository = self.repositories.get(name.removeprefix(f"{ACCOUNT}/"))
+        if name == THEIRS["full_name"] and request.method == "GET":
+            repository = THEIRS
         if repository is None:
             return httpx.Response(404, json={"message": "Not Found"})
         return self._answer_repository(request, repository, part)

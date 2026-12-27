@@ -61,6 +61,7 @@ from tests.app_check_github import ScriptedGitHub
 from tests.app_check_google import InventedGoogle
 from tests.app_check_internet import Internet, close_the_door, strays
 from tests.app_check_storage import CLOUD, ScriptedStorage, pictures
+from tests.app_check_website import ADDRESS, SITE, answer_visit, visits
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import choice_answer, trilingual_profile
 
@@ -264,6 +265,7 @@ class InventedServices:
         # The photo and the signature that a test uploaded.
         shutil.rmtree(FOLDER / Config.LATEX_ASSETS_DIR, ignore_errors=True)
         self.search.searches = 0
+        visits.clear()
         strays.clear()
         self.set_conditions()
 
@@ -296,6 +298,7 @@ def _add_check_routes(app: FastAPI, services: InventedServices) -> None:
         "asked": lambda: services.google.asked,
         "pictures": pictures,
         "strays": lambda: strays,
+        "visits": lambda: visits,
     }.items():
         app.add_api_route(f"/api/check/{name}", answer, methods=["GET"])
 
@@ -317,7 +320,9 @@ def main() -> None:
             "generativelanguage.googleapis.com": google.answer,
             "api.cloudinary.com": storage.answer,
             "res.cloudinary.com": storage.answer,
-        }
+            SITE: answer_visit,
+        },
+        addresses={SITE: ADDRESS},
     )
     search: Any = ScriptedSearch(internet)
     services = InventedServices(

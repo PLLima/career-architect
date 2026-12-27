@@ -20,6 +20,7 @@ import { documentTests } from './app/documents.mjs';
 import { driveApp, keepCopies, pretendWindow } from './app/driver.mjs';
 import { entryTests } from './app/entries.mjs';
 import { intakeTests } from './app/intake.mjs';
+import { linkTests } from './app/links.mjs';
 import { outsideTests } from './app/outside.mjs';
 import { profileTests } from './app/profiles.mjs';
 import { restartTests } from './app/restart.mjs';
@@ -43,6 +44,7 @@ const TESTS = {
   ...documentTests,
   ...studioTests,
   ...intakeTests,
+  ...linkTests,
   ...restartTests,
   ...profileTests,
   ...applicationTests,

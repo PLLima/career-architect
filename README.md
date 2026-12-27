@@ -338,7 +338,7 @@ npm --prefix frontend run dev
 | **Python (Linters & Types)** | `.venv/bin/python -m ruff check src tests scripts && .venv/bin/python -m flake8 src tests scripts && .venv/bin/python -m pylint src tests scripts && .venv/bin/python -m mypy src tests scripts && .venv/bin/python -m pyright src tests scripts` |
 | **Frontend (Full Check)** | `npm --prefix frontend run check` (`lint` + `typecheck` + `test:coverage` + `build` + `verify:bundle`) |
 | **Frontend (Window Sizes)** | `npm --prefix frontend run check:layout` (every view in Chrome or Chromium at 10 window sizes, with invented data and no network; `-- result,repositories` checks only those views, `-- all shots` also saves pictures and `-- --output layout.json` the results) |
-| **Manual Tests, Done by a Program** | `npm --prefix frontend run check:app` (the tests marked 🤖 in [MANUAL_TESTS.md](MANUAL_TESTS.md), in Chrome or Chromium with the real service, an invented profile in memory, a scripted model, and an invented GitHub account and online storage; about 4 minutes, `-- TRK,PUB-5` does only those and `-- --output app.json` also saves the results; it needs pdflatex and Poppler) |
+| **Manual Tests, Done by a Program** | `npm --prefix frontend run check:app` (the tests marked 🤖 in [MANUAL_TESTS.md](MANUAL_TESTS.md), in Chrome or Chromium with the real service, an invented profile in memory, a scripted model, and an invented GitHub account, online storage and website; about 4 minutes, `-- TRK,PUB-5` does only those and `-- --output app.json` also saves the results; it needs pdflatex and Poppler) |
 | **Rust / Tauri** | `cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
 
 ---

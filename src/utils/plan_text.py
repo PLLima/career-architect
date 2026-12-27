@@ -23,6 +23,8 @@ REASON_RE = re.compile(r"\(#why\s+[\"“](.*)[\"”]\s*\)")
 # The title in any of the languages, accents aside.
 _ACHIEVEMENTS_TITLE_RE = re.compile(r"achievements|awards|distinctions|conquistas|premios")
 _SUMMARY_TITLE_RE = re.compile(r"summary|\bprofil\b|resumo|perfil")
+# A line drawn between two sections.
+_RULE_RE = re.compile(r"\s*([-*_])(?:\s*\1){2,}\s*")
 
 
 def _heading_rank(line: str) -> int:
@@ -52,7 +54,7 @@ def summary_of(blueprint: str) -> str:
     if span is None:
         return ""
     start, end = span
-    return "\n".join(lines[start:end][1:]).strip()
+    return "\n".join(line for line in lines[start:end][1:] if not _RULE_RE.fullmatch(line)).strip()
 
 
 def with_stored_achievements(blueprint: str, data: Mapping[str, Any], language: str) -> str:

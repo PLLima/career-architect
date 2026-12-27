@@ -150,6 +150,13 @@ class TestSkillsSection(unittest.TestCase):
                 self.assertEqual(summary_of(text), "Builds *C++* tools.\nShips fast.")
         self.assertEqual(summary_of("## Projects\n- C"), "")
 
+    def test_a_rule_between_two_sections_is_no_part_of_the_summary(self) -> None:
+        """Models drew one after each section, and it was printed as a dash."""
+        for rule in ("---", "***", "- - -", "_____"):
+            with self.subTest(rule=rule):
+                text = f"## Professional Summary\nBuilds tools.\n\n{rule}\n\n## Projects\n- C"
+                self.assertEqual(summary_of(text), "Builds tools.")
+
     def test_the_summary_proves_skills_too(self) -> None:
         """A skill the summary names joins the list, in every language of the run."""
         shared = SharedSelection()

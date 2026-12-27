@@ -116,7 +116,7 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 | ☐ | NAV-5 💻 | Make the window as small as it goes, then fill the largest screen you have. Visit each view. | Nothing is cut off or covered, and nothing scrolls sideways. |
 | ☐ | NAV-6 🤖 💻 | Switch the system between light and dark. | The app follows at once, and all text is easy to read. |
 | ☐ | NAV-7 💻 | Turn on the system's screen reader (Orca, Narrator or VoiceOver) and go through the Document Studio form. | Every field and button says what it is, and messages are read when they appear. |
-| ☐ | NAV-8 💻 | Select any link that leaves the app, such as **Open my LinkedIn profile**. | It opens in your browser, and the app stays where it was. |
+| ☐ | NAV-8 🤖 💻 | Select any link that leaves the app, such as **Open my LinkedIn profile**. | It opens in your browser, and the app stays where it was. |
 | ☐ | NAV-9 🤖 💻 | On the Main Menu, drop a file onto the window. | The app says where files can be attached. It does not open the file. |
 | ☐ | NAV-10 🤖 💻 | Type a few words in fields without bold and italics: the **Company** of a job application, a search box, and a website in Profile Core. In each, press `Ctrl`+`Z` (`⌘`+`Z`) several times, then `Ctrl`+`Shift`+`Z` (`⌘`+`Shift`+`Z`). | The words go and come back in the same order, one by one. Each field has its own steps. |
 
@@ -167,10 +167,10 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | MED-1 💻 | Enlarge the photo and the signature, then **Download** one, and **Download all shown**. | They open large, and are saved in the folder you choose. **Open Folder** shows them. |
-| ☐ | MED-2 🌐 | Select **Upload Profile Photo** and choose the photo from your phone. | Two versions are made, and the notice says that the camera and place data were removed. Upload your usual photo again afterwards. |
-| ☐ | MED-3 🌐 | Select **Upload Signature** with a picture of a signature. | It is turned into the format the letters use. Upload your usual one again afterwards. |
-| ☐ | MED-4 | Select **Sync from Cloud**, once without a connection to the internet. | It says how many files it downloaded, or that the cloud could not be reached. |
+| ☐ | MED-1 🤖 💻 | Enlarge the photo and the signature, then **Download** one, and **Download all shown**. | They open large, and are saved in the folder you choose. **Open Folder** shows them. |
+| ☐ | MED-2 🤖 🌐 | Select **Upload Profile Photo** and choose the photo from your phone. | Two versions are made, and the notice says that the camera and place data were removed. Upload your usual photo again afterwards. |
+| ☐ | MED-3 🤖 🌐 | Select **Upload Signature** with a picture of a signature. | It is turned into the format the letters use. Upload your usual one again afterwards. |
+| ☐ | MED-4 🤖 | Select **Sync from Cloud**, once without a connection to the internet. | It says how many files it downloaded, or that the cloud could not be reached. |
 
 ### 6. Career Intake (INT)
 
@@ -250,13 +250,13 @@ Use the documents of the last section.
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | PUB-1 💻 | Select **Export PDF** and choose a folder. Do it a second time in the same folder. Then cancel a third one. | The system's own folder window opens. The second file gets ` (2)`, nothing is replaced, and canceling changes nothing. |
-| ☐ | PUB-2 💻 | Select **Export All PDFs**, then **Open Folder**. | Every PDF is there under a readable name, and opens in your PDF program. |
+| ☐ | PUB-1 🤖 💻 | Select **Export PDF** and choose a folder. Do it a second time in the same folder. Then cancel a third one. | The system's own folder window opens. The second file gets ` (2)`, nothing is replaced, and canceling changes nothing. |
+| ☐ | PUB-2 🤖 💻 | Select **Export All PDFs**, then **Open Folder**. | Every PDF is there under a readable name, and opens in your PDF program. |
 | ☐ | PUB-3 🤖 🌐 | Select **Save & Publish** for a targeted resume. | The notice names what was saved, opens it in **Saved Documents**, and opens its application with **Open Application**. Without Cloudinary, it says that the document is not online. |
 | ☐ | PUB-4 🤖 🌐 | Publish the three Generalist Online Resumes with **Save & Publish All**. | The website update starts once. Some minutes later, the website shows the new resume, and the old link opens it too. When the update cannot start, the notice says so and why: the resumes are saved and online all the same. |
 | ☐ | PUB-5 🤖 | In **Saved Documents**, switch between **Resumes & CVs** and **Cover Letters**, and between the list and **Cards**. Search, filter by type, company and language, and sort. Choose **Saved from** in the calendar (under **More filters**, unless the window is wide), and type `soon` in **Saved until**. | The list follows, and each card shows the first page. The calendar is the app's own, like the one in the forms; `soon` is refused with one sentence and filters nothing. The date is your local day, and languages have their names. The types are **Master CV**, **Generalist Online Resume**, **Targeted ATS Resume** and **Networking Handout**, and every resume has one of them. |
-| ☐ | PUB-6 💻 | Enlarge a document, turn its pages with the arrow keys, and copy a sentence. Then **Open PDF**. | It works like a book, and the published PDF opens in your browser. |
-| ☐ | PUB-7 💻 | Filter the list and select **Download all shown**. | Only the documents that are shown are saved. |
+| ☐ | PUB-6 🤖 💻 | Enlarge a document, turn its pages with the arrow keys, and copy a sentence. Then **Open PDF**. | It works like a book, and the published PDF opens in your browser. |
+| ☐ | PUB-7 🤖 💻 | Filter the list and select **Download all shown**. | Only the documents that are shown are saved. |
 | ☐ | PUB-8 🤖 🌐 | Delete the `TEST` documents. | It asks first, and removes them here and online. Their applications stay, and say that the document was deleted. |
 | ☐ | PUB-9 🤖 🌐 | Select **Deploy pllima.com** in the Career Database. | It says that the update started, and GitHub shows it running. When GitHub refuses, a message says why. |
 | ☐ | PUB-10 🤖 | In both tabs of **Saved Documents**, filter by **Application status**, and choose **No application**. Clear the filter, and sort by **Application status** in both directions. Then change the status of one application, and come back. | Each document shows where its application stands, in the list and on the cards. Sorted, the ones that got furthest come first, and the button next to it turns them around. Baseline CVs have no application, and come last both ways. The new status is there without a restart. |

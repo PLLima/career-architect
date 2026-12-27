@@ -20,6 +20,7 @@ import { documentTests } from './app/documents.mjs';
 import { driveApp, keepCopies, pretendWindow } from './app/driver.mjs';
 import { entryTests } from './app/entries.mjs';
 import { intakeTests } from './app/intake.mjs';
+import { outsideTests } from './app/outside.mjs';
 import { profileTests } from './app/profiles.mjs';
 import { restartTests } from './app/restart.mjs';
 import { startService } from './app/service.mjs';
@@ -46,6 +47,7 @@ const TESTS = {
   ...profileTests,
   ...applicationTests,
   ...settingsTests,
+  ...outsideTests,
 };
 
 const { words, output } = readArguments();

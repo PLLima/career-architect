@@ -151,13 +151,17 @@ export const documentTests = {
     await app.expect('Sorted the other way', () => titlesOf(app), sorted.toReversed());
   },
   'PUB-8': async (app) => {
+    const online = async () => (await app.service.ask('/api/check/online')).length;
+    await app.conditions({ storage_set_up: true });
     await app.addApplication();
+    await app.expect('The documents online', online, 2);
     await app.restart();
     await openSavedDocuments(app);
     await app.button('Delete Simulation Engineer').click();
     await app.expect('Before confirming', () => titlesOf(app), ['Simulation Engineer']);
     await app.button('Confirm', true).click();
     await app.sees('No saved resumes yet.');
+    await app.expect('The documents still online', online, 1);
     await app.openApplications();
     await app.sees('Resume deleted', app.application());
     await app.sees('Open Cover Letter', app.application());

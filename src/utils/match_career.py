@@ -24,7 +24,7 @@ from src.utils.named_tools import is_in_text, is_listed
 from src.utils.shown_skills import linked_skill_ids, prose_of
 
 # What proves that somebody can do something, the strongest proof first.
-PROVING_SECTIONS: Final = (
+PROOF_SECTIONS: Final = (
     "experiences", "projects", "education", "volunteering", "achievements", "interests",
     "skills", "languages",
 )  # fmt: skip
@@ -196,7 +196,7 @@ def find_tool(tool: str, career: Career) -> tuple[Fact, ...]:
     """The entries that use a tool, the work before the skill of that name."""
     found = (
         fact
-        for fact in career.facts_of(PROVING_SECTIONS)
+        for fact in career.facts_of(PROOF_SECTIONS)
         if (
             is_listed(tool, [fact.title])
             if fact.section == "skills"

@@ -25,7 +25,7 @@ from src.utils.fact_checks import unsourced_numbers
 from src.utils.latex_formatting import nfkd_key
 from src.utils.match_career import (
     MAX_PROOF,
-    PROVING_SECTIONS,
+    PROOF_SECTIONS,
     Career,
     Fact,
     find_tool,
@@ -83,7 +83,7 @@ _GROUPS: Final = (
     _Group(
         title="WHAT THEY ASK FOR",
         kinds=frozenset({"required", "preferred", "tool"}),
-        sections=frozenset(PROVING_SECTIONS),
+        sections=frozenset(PROOF_SECTIONS),
         verdicts=frozenset({"met", "partly", "missing", "only_you"}),
         proven=frozenset({"met", "partly"}),
     ),

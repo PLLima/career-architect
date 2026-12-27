@@ -79,7 +79,7 @@ def resolve_application_tier(
 
 _USER_AGENT = "AI-Resume-Architect/0.1 (local desktop studio)"
 
-_ANGLO_SAXON_COUNTRIES: frozenset[str] = frozenset(
+ANGLO_SAXON_COUNTRIES: frozenset[str] = frozenset(
     {
         "us",
         "usa",
@@ -1086,7 +1086,7 @@ class CompanyResearchClient:
             )
 
         country_lower = country.strip().lower()
-        if country_lower in _ANGLO_SAXON_COUNTRIES:
+        if country_lower in ANGLO_SAXON_COUNTRIES:
             return (
                 "en",
                 f"Language inferred as 'EN' for Anglo-Saxon market '{country.strip()}'.",
@@ -1133,7 +1133,7 @@ class CompanyResearchClient:
         country_lower = country.strip().lower()
         company_label = company.strip() or "the target firm"
 
-        if country_lower in _ANGLO_SAXON_COUNTRIES:
+        if country_lower in ANGLO_SAXON_COUNTRIES:
             return (
                 "anglo_saxon",
                 (

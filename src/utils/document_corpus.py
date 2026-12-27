@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal
 
 from src.utils.company_research import (
+    ANGLO_SAXON_COUNTRIES,
     BASELINE_STRATEGIES,
     CulturalStandard,
     ResolvedLanguage,
@@ -32,26 +33,6 @@ from src.utils.role_words import role_words
 DocumentKind = Literal["targeted_resume", "networking_resume", "cover_letter"]
 # With fewer than this, even a rejected document is better than none.
 ENOUGH_DOCUMENTS: Final = 5
-
-_ANGLO_MARKET_COUNTRIES: frozenset[str] = frozenset(
-    {
-        "us",
-        "usa",
-        "united states",
-        "united states of america",
-        "uk",
-        "united kingdom",
-        "england",
-        "scotland",
-        "london",
-        "canada",
-        "australia",
-        "new zealand",
-        "ireland",
-        "singapore",
-        "hong kong",
-    }
-)
 
 _BASELINE_TYPES: frozenset[str] = frozenset({"master_cv", "generalist_online_resume"})
 _BASELINE_ROLES: frozenset[str] = frozenset(
@@ -344,7 +325,7 @@ def calibrate_resolution_with_corpus(
             tally.top_std_count >= 2,
             tally.total_std_votes > 0,
             (tally.top_std_count / max(tally.total_std_votes, 1)) >= 0.75,
-            query.country.strip().lower() not in _ANGLO_MARKET_COUNTRIES,
+            query.country.strip().lower() not in ANGLO_SAXON_COUNTRIES,
         )
     )
 

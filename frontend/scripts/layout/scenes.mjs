@@ -51,7 +51,7 @@ export function makeScenes(page, address) {
     'https://slow.example/jobs/7',
     ...[1, 2, 3, 4, 5, 6].map((number) => `https://other.example/${'very-'.repeat(12)}long/${number}`),
   ].join('\n');
-  const readLinks = async () => {
+  const readLinks = async (onceRead = () => button(/^Show Text/).click()) => {
     await page.evaluate(() => {
       const answer = window.fetch;
       window.fetch = (input, init) =>
@@ -60,7 +60,7 @@ export function makeScenes(page, address) {
           : answer(input, init);
     });
     await button(/^Read This Link: careers/).click();
-    await button(/^Show Text/).click();
+    await onceRead();
     await button(/^Read This Link: intranet/).click();
     await button(/^Try Again/).waitFor();
     await button(/^Read This Link: slow/).click();
@@ -561,6 +561,12 @@ export function makeScenes(page, address) {
       await page.getByRole('textbox', { name: 'Job title' }).fill('');
       await button('Save Job Posting').click();
       await page.getByRole('alert').waitFor();
+    },
+    postingLinks: async () => {
+      await scenes.applicationDetails();
+      await button('Edit Job Posting').click();
+      await page.getByRole('textbox', { name: 'Original text' }).fill(LINKS);
+      await readLinks(() => page.getByText(/characters are in the field/).waitFor());
     },
     applicationDelete: async () => {
       await scenes.applicationDetails();

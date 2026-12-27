@@ -36,7 +36,13 @@ import {
   isOpaquePaste,
   readDesktopClipboard,
 } from '../utils/localAttachments';
-import { type LinkReader, isReadingLink, linkRows, unreadLinksHint } from '../utils/pastedLinks';
+import {
+  type LinkReader,
+  READING_A_LINK,
+  isReadingLink,
+  linkRows,
+  unreadLinksHint,
+} from '../utils/pastedLinks';
 import { canStartFrom } from '../utils/startingResumes';
 import { appendContextBlock } from '../utils/studioRequests';
 import { hasJobDetails } from '../utils/unsavedDocuments';
@@ -744,7 +750,7 @@ export function JobConfigSidebar({
             {attaching
               ? 'Waiting for attachments to finish attaching…'
               : readingLink
-                ? 'Waiting for the page of a link…'
+                ? READING_A_LINK
                 : 'Reading attachments…'}
           </p>
         )}

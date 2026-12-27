@@ -24,6 +24,7 @@ import { countOf } from '../../utils/countOf';
 import { fileToDataUrl } from '../../utils/fileEncoding';
 import {
   type LinkState,
+  READING_A_LINK,
   isReadingLink,
   linkRows,
   linksIn,
@@ -690,7 +691,7 @@ export function MultimodalIntakeView({
                   attaching
                     ? 'Waiting for attachments to finish attaching…'
                     : readingLink
-                      ? 'Waiting for the page of a link…'
+                      ? READING_A_LINK
                     : `Draft Entry (${submitShortcutLabel()})`
                 }
                 onClick={() => void executeDraft()}

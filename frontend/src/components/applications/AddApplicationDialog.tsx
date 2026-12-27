@@ -1,5 +1,6 @@
 import type { FoundThrough, NewApplication, PostingInput } from '../../api/applicationTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
+import { type ReadLink, usePostingLinks } from '../../hooks/useLinkReader';
 import { STATUS_KEYS, statusOf } from '../../utils/applicationStatus';
 import { today } from '../../utils/days';
 import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
@@ -7,9 +8,10 @@ import { CheckedArea } from '../ui/CheckedField';
 import { DayField } from '../ui/DayField';
 import { FormDialog } from '../ui/FormDialog';
 import { RestoredDraftNote } from '../ui/RestoredDraftNote';
-import { MAX_DESCRIPTION_CHARS, MAX_TEXT_CHARS, NO_BRIEF } from './applicationMeta';
+import { MAX_TEXT_CHARS, NO_BRIEF } from './applicationMeta';
 import { FoundThroughFields } from './FoundThroughFields';
 import { PositionFields } from './PositionFields';
+import { PostingTextField } from './PostingTextField';
 import { StatusField } from './StatusField';
 
 interface NewDraft
@@ -23,6 +25,7 @@ interface NewDraft
 interface AddApplicationDialogProps {
   isSaving: boolean;
   error: string | null;
+  readLink: ReadLink;
   onSave: (application: NewApplication) => void;
   onClose: () => void;
 }
@@ -31,6 +34,7 @@ interface AddApplicationDialogProps {
 export function AddApplicationDialog({
   isSaving,
   error,
+  readLink,
   onSave,
   onClose,
 }: AddApplicationDialogProps) {
@@ -52,12 +56,15 @@ export function AddApplicationDialog({
   });
   const { title, company, country, source, event_name, description, status, date, note } = draft;
 
+  const { links, waitsFor } = usePostingLinks(readLink, edit);
+
   return (
     <FormDialog
       title="Add Application"
       description="For a position you have no documents for yet. The ones you save for it later join it."
       saveLabel="Save Application"
       isSaving={isSaving}
+      waitsFor={waitsFor}
       error={error}
       isChanged={isChanged}
       onSave={() => {
@@ -111,12 +118,12 @@ export function AddApplicationDialog({
         placeholder="Shown with this step in the history"
         onChange={(next) => edit({ note: next })}
       />
-      <CheckedArea
+      <PostingTextField
+        links={links}
         label="Text of the job posting (optional)"
         value={description}
-        max={MAX_DESCRIPTION_CHARS}
         rows={6}
-        placeholder="Postings are taken down, so keep the text here"
+        placeholder="Postings are taken down, so keep the text here. A link in it can be read."
         onChange={(next) => edit({ description: next })}
       />
     </FormDialog>

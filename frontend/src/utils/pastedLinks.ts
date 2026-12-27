@@ -111,6 +111,9 @@ export function linkRows(
   return { rows: shown, waiting: rows.length - shown.length };
 }
 
+/** What a document or a form waits for while a page is being read. */
+export const READING_A_LINK = 'Waiting for the page of a link…';
+
 /** Whether a page is being read, which is worth waiting for. */
 export const isReadingLink = ({ states }: LinkReader): boolean =>
   [...states.values()].some(({ phase }) => phase === 'reading');

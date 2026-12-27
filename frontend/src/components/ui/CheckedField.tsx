@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, useId } from 'react';
+import { type InputHTMLAttributes, type ReactNode, type RefObject, useId } from 'react';
 import { useFieldError } from '../../hooks/useFieldError';
 import { type Check, tooLong } from '../../utils/contactChecks';
 
@@ -88,7 +88,7 @@ export function CheckedField({
   );
 }
 
-interface CheckedAreaProps {
+export interface CheckedAreaProps {
   label: string;
   value: string;
   /** Most characters. */
@@ -100,6 +100,8 @@ interface CheckedAreaProps {
   /** What else is wrong with it. */
   findError?: (text: string) => string | undefined;
   onChange: (value: string) => void;
+  /** What belongs under the field, such as the links in it. */
+  below?: (field: RefObject<HTMLTextAreaElement | null>) => ReactNode;
 }
 
 /** A longer text that is checked: it is never cut, and says when there is too much of it. */
@@ -112,6 +114,7 @@ export function CheckedArea({
   placeholder,
   findError,
   onChange,
+  below,
 }: CheckedAreaProps) {
   const id = useId();
   const text = value.trim();
@@ -134,6 +137,7 @@ export function CheckedArea({
         {...inputProps}
       />
       <FieldError id={errorId} error={shownError} />
+      {below?.(inputProps.ref)}
     </div>
   );
 }

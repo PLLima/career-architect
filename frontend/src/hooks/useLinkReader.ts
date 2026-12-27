@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReadLinkResponse } from '../api/types';
 import { errorMessage } from '../utils/errorMessage';
-import type { LinkReader, LinkState } from '../utils/pastedLinks';
+import {
+  type LinkReader,
+  type LinkState,
+  READING_A_LINK,
+  isReadingLink,
+} from '../utils/pastedLinks';
 import { quotedPages } from '../utils/quotedPages';
+import { appendContextBlock } from '../utils/studioRequests';
 import type { AttachmentList } from './useAttachmentList';
 
 export type ReadLink = (url: string, signal: AbortSignal) => Promise<ReadLinkResponse>;
@@ -91,4 +97,18 @@ export function useAttachedLinks(
       }
     },
   };
+}
+
+/**
+ * The same for a form with the text of a job posting: each page is written below that text.
+ * The form waits while one is read, and says so.
+ */
+export function usePostingLinks(
+  readLink: ReadLink,
+  edit: (change: (now: { description: string }) => { description: string }) => void,
+): { links: LinkReader; waitsFor?: string } {
+  const links = useLinkReader(readLink, ({ quote }) =>
+    edit(({ description }) => ({ description: appendContextBlock(description, quote) })),
+  );
+  return { links, waitsFor: isReadingLink(links) ? READING_A_LINK : undefined };
 }

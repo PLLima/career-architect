@@ -13,6 +13,7 @@ import type { ArchivedDocumentsResponse } from '../../api/profileTypes';
 import { useBrowse } from '../../hooks/useBrowse';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import { forgetDraft, keptDraftOf } from '../../hooks/useKeptDraft';
+import type { ReadLink } from '../../hooks/useLinkReader';
 import type { MatchRun } from '../../hooks/useMatchChecks';
 import { announce } from '../../utils/announce';
 import { currentLabel, stepLabel } from '../../utils/applicationStatus';
@@ -266,6 +267,7 @@ export function ApplicationsView({
     );
 
   const formProps = { isSaving, error, onClose: closeDialog };
+  const readLink: ReadLink = (url, signal) => api.readLink(url, signal);
 
   return (
     <main
@@ -395,7 +397,11 @@ export function ApplicationsView({
       </div>
 
       {applications && dialog?.action === 'new' && (
-        <AddApplicationDialog {...formProps} onSave={(application) => void add(application)} />
+        <AddApplicationDialog
+          {...formProps}
+          readLink={readLink}
+          onSave={(application) => void add(application)}
+        />
       )}
       {open && dialog?.action === 'status' && (
         <StatusDialog
@@ -414,6 +420,7 @@ export function ApplicationsView({
       {open && dialog?.action === 'posting' && (
         <PostingDialog
           {...formProps}
+          readLink={readLink}
           application={open}
           onSave={(posting) =>
             void change(

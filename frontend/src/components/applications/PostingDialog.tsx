@@ -7,6 +7,7 @@ import type {
   PostingStatus,
 } from '../../api/applicationTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
+import { type ReadLink, usePostingLinks } from '../../hooks/useLinkReader';
 import { checkOptional, tooLong } from '../../utils/contactChecks';
 import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CheckedArea, CheckedField } from '../ui/CheckedField';
@@ -17,12 +18,12 @@ import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import {
   BRIEF_LABELS,
   BRIEF_PARTS,
-  MAX_DESCRIPTION_CHARS,
   POSTING_STATUS_LABELS,
   hasBrief,
   optionsOf,
 } from './applicationMeta';
 import { PositionFields } from './PositionFields';
+import { PostingTextField } from './PostingTextField';
 
 const MAX_REFERENCE_CHARS = 100;
 const MAX_BRIEF_LINES = 40;
@@ -58,6 +59,7 @@ interface PostingDialogProps {
   application: Application;
   isSaving: boolean;
   error: string | null;
+  readLink: ReadLink;
   onSave: (posting: PostingInput) => void;
   onClose: () => void;
 }
@@ -67,6 +69,7 @@ export function PostingDialog({
   application,
   isSaving,
   error,
+  readLink,
   onSave,
   onClose,
 }: PostingDialogProps) {
@@ -86,12 +89,15 @@ export function PostingDialog({
     },
   });
 
+  const { links, waitsFor } = usePostingLinks(readLink, edit);
+
   return (
     <FormDialog
       title="Edit Job Posting"
       description="Postings are taken down, so the text is kept here."
       saveLabel="Save Job Posting"
       isSaving={isSaving}
+      waitsFor={waitsFor}
       error={error}
       isChanged={isChanged}
       onSave={() => {
@@ -121,10 +127,10 @@ export function PostingDialog({
           options={optionsOf(POSTING_STATUS_LABELS)}
         />
       </div>
-      <CheckedArea
+      <PostingTextField
+        links={links}
         label="Original text (optional)"
         value={draft.description}
-        max={MAX_DESCRIPTION_CHARS}
         rows={10}
         onChange={(description) => edit({ description })}
       />

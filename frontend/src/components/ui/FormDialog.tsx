@@ -11,6 +11,8 @@ interface FormDialogProps {
   widthClass?: string;
   saveLabel: string;
   isSaving: boolean;
+  /** What saving waits for, said next to the button. */
+  waitsFor?: string;
   /** Why the last attempt to save failed. */
   error: string | null;
   /** Whether closing would drop something. */
@@ -29,6 +31,7 @@ export function FormDialog({
   widthClass = 'max-w-3xl',
   saveLabel,
   isSaving,
+  waitsFor,
   error,
   isChanged,
   onSave,
@@ -59,10 +62,20 @@ export function FormDialog({
         canClose={!isSaving}
         footer={
           <>
+            {waitsFor && (
+              <span className="mr-auto cursor-text select-text text-[11px] text-text-muted">
+                {waitsFor}
+              </span>
+            )}
             <button type="button" onClick={onClose} className={secondaryButtonClass}>
               Cancel
             </button>
-            <button type="submit" form={formId} disabled={isSaving} className={primaryButtonClass}>
+            <button
+              type="submit"
+              form={formId}
+              disabled={isSaving || Boolean(waitsFor)}
+              className={primaryButtonClass}
+            >
               <Save aria-hidden="true" className="h-3.5 w-3.5" />
               {isSaving ? 'Saving...' : saveLabel}
             </button>

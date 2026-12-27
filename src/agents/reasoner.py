@@ -4,45 +4,20 @@ Reasoner Agent module for selecting relevant professional data.
 
 from typing import Any
 
-from src.agents.base import AgentFactory
-from src.config import Config, GeminiTierName
+from src.agents.base import StageAgent
+from src.config import Config, StageName
 from src.prompts.entry_choice_prompt import get_entry_choice_prompt
 from src.prompts.local_prompts import get_local_reasoner_prompt
 from src.prompts.reasoner_prompts import get_reasoner_prompt
 from src.prompts.strategy_rules import is_one_page_resume, resolve_cultural_standard
 
 
-class ReasonerAgent:
+class ReasonerAgent(StageAgent):
     """
     Agent responsible for reasoning and filtering professional data based on a job description.
     """
 
-    def __init__(
-        self,
-        model_name: str | None = None,
-        think: bool | None = None,
-        provider: str | None = None,
-        gemini_tier: str | None = None,
-    ) -> None:
-        self.provider = Config.resolve_provider(provider)
-        self.gemini_tier: GeminiTierName = (
-            Config.resolve_gemini_tier(gemini_tier)
-            if self.provider == "gemini"
-            else "paid"
-        )
-        self.model_name = model_name or Config.get_stage_model(
-            self.provider, "reasoner", gemini_tier=self.gemini_tier
-        )
-        self.think = (
-            Config.get_stage_think(self.provider, "reasoner")
-            if think is None
-            else think
-        )
-        self.llm = (
-            AgentFactory.create_agent(self.provider, gemini_tier=self.gemini_tier)
-            if self.provider == "gemini" and self.gemini_tier == "free"
-            else AgentFactory.create_agent(self.provider)
-        )
+    stage: StageName = "reasoner"
 
     def _prompt(
         self,
@@ -97,21 +72,15 @@ class ReasonerAgent:
         The answer is the JSON of `entry_choice_prompt.py` for a one-page resume, and the
         blueprint itself for a cover letter or a Master CV.
         """
-        mode_label = "thinking ON" if self.think else "thinking OFF"
-        provider_label = (
-            f"{self.provider}:{self.gemini_tier}"
-            if self.provider == "gemini" and self.gemini_tier == "free"
-            else self.provider
-        )
         print(
             f"🧠 STARTING STAGE 1: {self.model_name} "
-            f"({provider_label} | Reasoning and Selection | {mode_label})"
+            f"({self.provider_label} | Reasoning and Selection | {self.mode_label})"
         )
         options: dict[str, Any] = {}
         if self.provider == "ollama":
             print(f"Loading {self.model_name} into RAM (This might take a few seconds)...")
         else:
-            print(f"Sending PII-shielded prompt to {self.model_name} ({provider_label})...")
+            print(f"Sending PII-shielded prompt to {self.model_name} ({self.provider_label})...")
             options["thinking_level"] = (
                 Config.get_reasoner_thinking_level(strategy) if self.think else None
             )

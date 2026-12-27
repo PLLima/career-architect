@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from src.utils.local_time import ENGLISH_MONTHS
 from src.utils.strategy_tier import BASELINE_STRATEGIES, resolve_application_tier
 
 _PLACEHOLDER_VALUES: frozenset[str] = frozenset(
@@ -168,21 +169,6 @@ _CANDIDATE_HOME_COUNTRIES: frozenset[str] = frozenset(
     {"france", "frança", "franca", "brazil", "brasil", "brésil", "bresil"}
 )
 
-_MONTHS_EN: tuple[str, ...] = (
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-)
-
 _YEAR_MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
 
 ContractKind = Literal["internship", "apprenticeship", "fixed_term", "permanent"]
@@ -240,7 +226,7 @@ def _suggest_start_date(professional_data: dict[str, Any] | None) -> str:
         return ""
     year, month = min(milestones)
     # `month` counts from 1, so it is also the index of the month after it.
-    first, second = _MONTHS_EN[month % 12], _MONTHS_EN[(month + 1) % 12]
+    first, second = ENGLISH_MONTHS[month % 12], ENGLISH_MONTHS[(month + 1) % 12]
     if month == 11:
         return f"{first} {year} or {second} {year + 1}"
     return f"{first} or {second} {year + month // 12}"
@@ -259,18 +245,11 @@ def _has_direct_company_tie(
         ("volunteering", "organization"),
     ):
         entries = professional_data.get(section)
-        if not isinstance(entries, list):
-            continue
-        for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            raw_val = entry.get(field)
-            if isinstance(raw_val, str) and company_lower in raw_val.lower():
+        for entry in entries if isinstance(entries, list) else []:
+            name = entry.get(field) if isinstance(entry, dict) else None
+            names = name.values() if isinstance(name, dict) else (name,)
+            if any(isinstance(text, str) and company_lower in text.lower() for text in names):
                 return True
-            if isinstance(raw_val, dict):
-                for localized in raw_val.values():
-                    if isinstance(localized, str) and company_lower in localized.lower():
-                        return True
     return False
 
 

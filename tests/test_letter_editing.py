@@ -316,7 +316,7 @@ class TestLetterEditing(unittest.TestCase):
         self.assertTrue(
             with_records.endswith("- Engine: Built it.\n\nLetter:\n[1] Bonjour.\n")
         )
-        with patch("src.agents.coder.AgentFactory.create_agent") as create:
+        with patch("src.agents.base.AgentFactory.create_agent") as create:
             create.return_value.generate.return_value = "[1] Bonjour !"
             answer = CoderAgent(provider="gemini").edit_letter("[1] Bonjour.", "fr")
         self.assertEqual(answer, "[1] Bonjour !")

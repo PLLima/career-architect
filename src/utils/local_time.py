@@ -1,8 +1,23 @@
-"""The date and time where the person is."""
+"""The date and time where the person is, and the names of the months in English."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
+
+ENGLISH_MONTHS: tuple[str, ...] = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 
 
 def local_now() -> datetime:

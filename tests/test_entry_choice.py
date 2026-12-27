@@ -361,7 +361,7 @@ class JsonModeTest(unittest.TestCase):
             for is_compact in (True, False):
                 stub = StubAgent("{}")
                 with (
-                    patch("src.agents.reasoner.AgentFactory.create_agent", return_value=stub),
+                    patch("src.agents.base.AgentFactory.create_agent", return_value=stub),
                     patch.object(Config, "COMPACT_CLOUD_PROMPTS", is_compact),
                 ):
                     reasoner = ReasonerAgent(model_name="m", provider=provider)

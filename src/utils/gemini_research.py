@@ -212,6 +212,19 @@ class GeminiCompanyResearcher:
         Resolve employer profile, target language, and CV standard via Gemini
         Google Search grounding, falling back to `CompanyResearchClient` on any issue.
         """
+
+        def without_gemini() -> StrategyResolution:
+            # The same facts under the same names, which the other client hands on as well.
+            # pylint: disable=duplicate-code
+            return self._fallback.resolve_strategy(
+                company=company,
+                role=role,
+                country=country,
+                job_description=job_description,
+                requested_strategy=requested_strategy,
+                language=language,
+            )
+
         resolved_strategy = resolve_application_tier(requested_strategy, role)
         cleaned_company = company.strip()
 
@@ -222,14 +235,7 @@ class GeminiCompanyResearcher:
                 not Config.GEMINI_USE_GOOGLE_SEARCH,
             )
         ):
-            return self._fallback.resolve_strategy(
-                company=company,
-                role=role,
-                country=country,
-                job_description=job_description,
-                requested_strategy=requested_strategy,
-                language=language,
-            )
+            return without_gemini()
 
         explicit_lang = normalize_explicit_language(language)
         resolved_tier = Config.resolve_gemini_tier(gemini_tier)
@@ -271,14 +277,7 @@ class GeminiCompanyResearcher:
                 cleaned_company,
                 exc,
             )
-            return self._fallback.resolve_strategy(
-                company=company,
-                role=role,
-                country=country,
-                job_description=job_description,
-                requested_strategy=requested_strategy,
-                language=language,
-            )
+            return without_gemini()
 
     @staticmethod
     def _build_resolution(

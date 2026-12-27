@@ -387,7 +387,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         with self.assertRaises(ValueError):
             AgentFactory.create_agent("unknown-provider")
 
-    @patch("src.agents.reasoner.AgentFactory.create_agent")
+    @patch("src.agents.base.AgentFactory.create_agent")
     def test_reasoner_agent_forwards_language_think_and_keep_alive(
         self, mock_factory: MagicMock
     ) -> None:
@@ -417,7 +417,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         gemini_reasoner = ReasonerAgent(provider="gemini")
         self.assertEqual(gemini_reasoner.model_name, Config.GEMINI_REASONER_MODEL)
 
-    @patch("src.agents.coder.AgentFactory.create_agent")
+    @patch("src.agents.base.AgentFactory.create_agent")
     def test_coder_agent_forwards_language_think_and_keep_alive(
         self, mock_factory: MagicMock
     ) -> None:
@@ -448,7 +448,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         gemini_coder = CoderAgent(provider="gemini")
         self.assertEqual(gemini_coder.model_name, Config.GEMINI_CODER_MODEL)
 
-    @patch("src.agents.coder.AgentFactory.create_agent")
+    @patch("src.agents.base.AgentFactory.create_agent")
     def test_coder_agent_fix_latex_forwards_feedback_and_think(
         self, mock_factory: MagicMock
     ) -> None:

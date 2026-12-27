@@ -437,10 +437,8 @@ class CloudinaryClient:
             if self._http_client is not None:
                 response = self._http_client.get(endpoint, auth=auth)
             else:
-                with httpx.Client(
-                    timeout=timeout,
-                    transport=httpx.HTTPTransport(retries=1),
-                ) as client:
+                transport = httpx.HTTPTransport(retries=1)
+                with httpx.Client(timeout=timeout, transport=transport) as client:
                     response = client.get(endpoint, auth=auth)
             if response.status_code == 200:
                 return (True, f"Connected to Cloudinary cloud '{self.credentials.cloud_name}'.")

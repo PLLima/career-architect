@@ -2,8 +2,8 @@
 Coder Agent module for generating LaTeX code.
 """
 
-from src.agents.base import AgentFactory
-from src.config import Config, GeminiTierName
+from src.agents.base import StageAgent
+from src.config import Config, StageName
 from src.prompts.coder_prompts import get_coder_prompt, get_coder_retry_prompt
 from src.prompts.letter_editor_prompt import get_letter_editor_prompt
 from src.prompts.local_prompts import (
@@ -12,40 +12,12 @@ from src.prompts.local_prompts import (
 )
 
 
-class CoderAgent:
+class CoderAgent(StageAgent):
     """
     Agent responsible for generating and repairing LaTeX code based on filtered data.
     """
 
-    def __init__(
-        self,
-        model_name: str | None = None,
-        think: bool | None = None,
-        provider: str | None = None,
-        gemini_tier: str | None = None,
-    ) -> None:
-        """
-        Initializes the CoderAgent with a specified provider, tier, model, and thinking mode.
-        """
-        self.provider = Config.resolve_provider(provider)
-        self.gemini_tier: GeminiTierName = (
-            Config.resolve_gemini_tier(gemini_tier)
-            if self.provider == "gemini"
-            else "paid"
-        )
-        self.model_name = model_name or Config.get_stage_model(
-            self.provider, "coder", gemini_tier=self.gemini_tier
-        )
-        self.think = (
-            Config.get_stage_think(self.provider, "coder")
-            if think is None
-            else think
-        )
-        self.llm = (
-            AgentFactory.create_agent(self.provider, gemini_tier=self.gemini_tier)
-            if self.provider == "gemini" and self.gemini_tier == "free"
-            else AgentFactory.create_agent(self.provider)
-        )
+    stage: StageName = "coder"
 
     def generate_latex(
         self,
@@ -62,15 +34,9 @@ class CoderAgent:
         """
         Generates LaTeX code based on the filtered professional data.
         """
-        mode_label = "thinking ON" if self.think else "thinking OFF"
-        provider_label = (
-            f"{self.provider}:{self.gemini_tier}"
-            if self.provider == "gemini" and self.gemini_tier == "free"
-            else self.provider
-        )
         print(
             f"👨‍💻 STARTING STAGE 2: {self.model_name} "
-            f"({provider_label} | LaTeX Generation | {mode_label})"
+            f"({self.provider_label} | LaTeX Generation | {self.mode_label})"
         )
         print(f"Preparing {self.model_name} for LaTeX generation...")
 
@@ -136,15 +102,9 @@ class CoderAgent:
         """
         Repairs LaTeX compilation errors or page-overflow issues using compiler feedback.
         """
-        mode_label = "thinking ON" if self.think else "thinking OFF"
-        provider_label = (
-            f"{self.provider}:{self.gemini_tier}"
-            if self.provider == "gemini" and self.gemini_tier == "free"
-            else self.provider
-        )
         print(
             f"🛠️ STARTING LATEX REPAIR: {self.model_name} "
-            f"({provider_label} | {mode_label})"
+            f"({self.provider_label} | {self.mode_label})"
         )
 
         if self.provider == "ollama" or Config.COMPACT_CLOUD_PROMPTS:

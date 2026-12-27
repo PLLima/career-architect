@@ -11,7 +11,7 @@ from src.utils.entry_checks import SKILL_GROUPS
 from src.utils.latex_formatting import order_dated_entries
 from src.utils.skill_sorter import (
     is_soft_skill_category,
-    normalize_language_code,
+    locales_to_try,
     sort_professional_skills_and_languages,
 )
 
@@ -120,15 +120,7 @@ def _select_localized_entry(
     lowered_to_orig: dict[str, str] = {
         str(k).strip().lower().replace("_", "-"): str(k) for k in mapping
     }
-    normalized = normalize_language_code(target_language)
-    candidates: list[str] = [normalized]
-    if normalized == "pt-br":
-        candidates.append("pt")
-    elif "-" in normalized:
-        candidates.append(normalized.split("-", 1)[0])
-    if "en" not in candidates:
-        candidates.append("en")
-
+    candidates = locales_to_try(target_language)
     for candidate in candidates:
         orig_key = lowered_to_orig.get(candidate)
         if orig_key is not None and _has_non_empty_localized_value(mapping[orig_key]):

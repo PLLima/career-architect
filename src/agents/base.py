@@ -13,7 +13,7 @@ import ollama
 from google import genai
 from google.genai import types as genai_types
 
-from src.config import Config
+from src.config import Config, GeminiTierName, StageName
 from src.utils.running_work import raise_if_stopped
 
 logger = logging.getLogger(__name__)
@@ -382,3 +382,48 @@ class AgentFactory:
         if active_provider == "gemini":
             return GeminiAgent(tier=gemini_tier)
         raise ValueError(f"Unsupported LLM provider: {active_provider}")
+
+
+class StageAgent:
+    """The agent of one stage of the pipeline, with its provider, tier, model and thinking mode."""
+
+    stage: StageName
+
+    def __init__(
+        self,
+        model_name: str | None = None,
+        think: bool | None = None,
+        provider: str | None = None,
+        gemini_tier: str | None = None,
+    ) -> None:
+        self.provider = Config.resolve_provider(provider)
+        self.gemini_tier: GeminiTierName = (
+            Config.resolve_gemini_tier(gemini_tier)
+            if self.provider == "gemini"
+            else "paid"
+        )
+        self.model_name = model_name or Config.get_stage_model(
+            self.provider, self.stage, gemini_tier=self.gemini_tier
+        )
+        self.think = (
+            Config.get_stage_think(self.provider, self.stage)
+            if think is None
+            else think
+        )
+        self.llm = (
+            AgentFactory.create_agent(self.provider, gemini_tier=self.gemini_tier)
+            if self.provider == "gemini" and self.gemini_tier == "free"
+            else AgentFactory.create_agent(self.provider)
+        )
+
+    @property
+    def provider_label(self) -> str:
+        """The provider as the progress lines name it, with its free tier."""
+        if self.provider == "gemini" and self.gemini_tier == "free":
+            return f"{self.provider}:{self.gemini_tier}"
+        return self.provider
+
+    @property
+    def mode_label(self) -> str:
+        """The thinking mode as the progress lines name it."""
+        return "thinking ON" if self.think else "thinking OFF"

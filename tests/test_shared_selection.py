@@ -298,7 +298,7 @@ class TestWriteBlueprint(unittest.TestCase):
     def test_the_translation_is_a_short_call_without_thinking(self) -> None:
         """The Reasoner's own model translates, with no extended thinking."""
         stub = StubAgent("{}")
-        with patch("src.agents.reasoner.AgentFactory.create_agent", return_value=stub):
+        with patch("src.agents.base.AgentFactory.create_agent", return_value=stub):
             reasoner = ReasonerAgent(model_name="m", provider="ollama")
         self.assertEqual(reasoner.translate_blueprint("Translate", keep_alive="5m"), "{}")
         call = stub.calls[0]

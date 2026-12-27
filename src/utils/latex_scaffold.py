@@ -21,23 +21,9 @@ from src.prompts.strategy_rules import (
     get_default_profile_photo,
     resolve_cultural_standard,
 )
-from src.utils.local_time import local_now
+from src.utils.local_time import ENGLISH_MONTHS, local_now
 from src.utils.skill_sorter import normalize_language_code
 
-_EN_MONTHS: tuple[str, ...] = (
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-)
 _FR_MONTHS: tuple[str, ...] = (
     "janvier",
     "février",
@@ -67,7 +53,7 @@ _PT_MONTHS: tuple[str, ...] = (
     "dezembro",
 )
 
-_MONTH_NAMES = "|".join((*_EN_MONTHS, *_FR_MONTHS, *_PT_MONTHS))
+_MONTH_NAMES = "|".join((*ENGLISH_MONTHS, *_FR_MONTHS, *_PT_MONTHS))
 # A line that holds only a letter's date, with or without a city: "Paris, le 22 décembre 2026"
 _LETTER_DATE_RE = re.compile(
     r"(?:[^\W\d][^\d,]{0,40},\s*)?(?:le\s+)?"
@@ -158,7 +144,7 @@ def format_localized_full_date(language: str, target_date: date | None = None) -
         return f"{day_str} {_FR_MONTHS[today.month - 1]} {today.year}"
     if norm == "pt-br":
         return f"{today.day} de {_PT_MONTHS[today.month - 1]} de {today.year}"
-    return f"{_EN_MONTHS[today.month - 1]} {today.day}, {today.year}"
+    return f"{ENGLISH_MONTHS[today.month - 1]} {today.day}, {today.year}"
 
 
 def normalize_https_url(raw: str) -> tuple[str, str]:

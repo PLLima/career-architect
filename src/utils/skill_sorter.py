@@ -28,6 +28,19 @@ def normalize_language_code(target_language: str) -> str:
     return code
 
 
+def locales_to_try(target_language: str) -> list[str]:
+    """Where to look for a text: in the target language, its base language, then in English."""
+    normalized = normalize_language_code(target_language)
+    candidates: list[str] = [normalized]
+    if normalized == "pt-br":
+        candidates.append("pt")
+    elif "-" in normalized:
+        candidates.append(normalized.split("-", 1)[0])
+    if "en" not in candidates:
+        candidates.append("en")
+    return candidates
+
+
 def format_target_language(target_language: str) -> str:
     """Formats a language code into an explicit display label for LLM prompts."""
     normalized = normalize_language_code(target_language)
@@ -52,15 +65,7 @@ def get_localized_text(value: Any, target_language: str) -> str:
     if not lowered_map:
         return ""
 
-    normalized = normalize_language_code(target_language)
-    candidates: list[str] = [normalized]
-    if normalized == "pt-br":
-        candidates.append("pt")
-    elif "-" in normalized:
-        candidates.append(normalized.split("-", 1)[0])
-    candidates.append("en")
-
-    for key in candidates:
+    for key in locales_to_try(target_language):
         if key in lowered_map:
             return lowered_map[key]
 

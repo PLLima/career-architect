@@ -52,10 +52,8 @@ class GitHubDeployClient:
             if self._http_client is not None:
                 response = self._http_client.get(endpoint, headers=headers)
             else:
-                with httpx.Client(
-                    timeout=timeout,
-                    transport=httpx.HTTPTransport(retries=1),
-                ) as client:
+                transport = httpx.HTTPTransport(retries=1)
+                with httpx.Client(timeout=timeout, transport=transport) as client:
                     response = client.get(endpoint, headers=headers)
             if response.status_code == 200:
                 return (True, f"Verified workflow '{self.workflow}' on {self.repo}.")

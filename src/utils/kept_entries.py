@@ -204,7 +204,8 @@ def saved_entries(record: Mapping[str, Any], profile: Mapping[str, Any]) -> list
     listed = {
         str(entry_id): section
         for name, section in _OLDEST_LISTS.items()
-        for entry_id in ((lists.get(name) or []) if isinstance(lists, Mapping) else [])
+        if isinstance(lists, Mapping) and isinstance(lists.get(name), list)
+        for entry_id in lists[name]
     }
     if listed:
         stored = {entry.entry_id: entry for entry in _stored_entries(profile, set(listed))}

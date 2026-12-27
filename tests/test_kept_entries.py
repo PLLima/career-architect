@@ -550,6 +550,8 @@ class EarlierResumeTest(unittest.TestCase):
                 "includedProjectIds": [ObjectId(), project["_id"]],
                 "includedExperienceIds": [job["_id"]],
                 "includedAchievementIds": None,
+                # Something that is no list costs nothing else.
+                "includedEducationIds": 7,
                 "includedSkillIds": [ObjectId()],
             },
             "finalOutput": {"latexPromptContext": "Target Company: Example Robotics."},

@@ -20,12 +20,13 @@ from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.kept_entries import (
     KEEPING_STRATEGY,
+    WrittenResume,
     choice_to_store,
     read_earlier_resume,
     shown_entries,
 )
 from src.utils.pdf_compiler import PDFCompiler
-from src.utils.plan_text import summary_of
+from src.utils.plan_text import WHY_LINK_RE, summary_of
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import LocalClient, choice_answer, sse_events
 from tests.test_shared_selection import REASONS, SUMMARY, profile_with_choices
@@ -58,6 +59,17 @@ Engineer of calibrated ML systems, tested on 4,000+ rows.
 
 ## Achievements
 - **Airbus & IBM Hackathon** [Why?](#why "Recent teamwork.")"""
+
+
+def page_of(plan: str) -> str:
+    """A LaTeX page that shows every line of a plan."""
+    body = WHY_LINK_RE.sub("", plan).replace("&", r"\&").replace("#", "")
+    return f"\\begin{{document}}\n{body}\n\\end{{document}}"
+
+
+def written(plan: str, language: str = "en") -> WrittenResume:
+    """A resume whose page shows what its plan says."""
+    return WrittenResume(plan, page_of(plan), language)
 
 
 def _profile() -> dict[str, Any]:
@@ -140,8 +152,7 @@ class Studio:
                     "resumeChoice": choice_to_store(
                         self.profile,
                         KEEPING_STRATEGY,
-                        payload["blueprint"],
-                        language,
+                        written(payload["blueprint"], language),
                         payload["entry_ids"],
                     ),
                 }
@@ -177,14 +188,64 @@ class ReadingTheChoiceTest(unittest.TestCase):
     def test_the_choice_holds_ids_and_the_about_text(self) -> None:
         """The run's own ids count; without them, the blueprint is read."""
         profile = _profile()
-        given = choice_to_store(profile, KEEPING_STRATEGY, OLD_PLAN, "fr", ["proj-1", "gone"])
+        french = written(OLD_PLAN, "fr")
+        given = choice_to_store(profile, KEEPING_STRATEGY, french, ["proj-1", "gone"])
         self.assertEqual([entry["id"] for entry in given["entries"]], ["proj-1"])
         self.assertEqual(given["about"], profile["i18n_strings"]["about"]["fr"])
-        read = choice_to_store(profile, KEEPING_STRATEGY, OLD_PLAN, "en")
+        read = choice_to_store(profile, KEEPING_STRATEGY, written(OLD_PLAN))
         self.assertLessEqual(set(KEPT_IDS), {entry["id"] for entry in read["entries"]})
         self.assertIn(
             {"section": "experiences", "id": "exp-1", "title": "Acme Systems"}, read["entries"]
         )
+
+
+class EntriesOnThePageTest(unittest.TestCase):
+    """What is stored is what the page shows, also when its LaTeX was changed after the plan."""
+
+    def _stored(self, page: str, plan: str = OLD_PLAN, **profile: Any) -> set[str]:
+        """The entries stored for a resume whose plan was chosen as it stands."""
+        data = _profile() | profile
+        ids = list(shown_entries(plan, data, "en"))
+        resume = WrittenResume(plan, page, "en")
+        choice = choice_to_store(data, "targeted_resume", resume, ids)
+        return {entry["id"] for entry in choice["entries"]}
+
+    def test_an_entry_taken_off_the_page_is_not_stored(self) -> None:
+        """A model that makes a page fit drops whole entries, which nobody has seen then."""
+        kept, _, _ = OLD_PLAN.partition("## Achievements")
+        self.assertEqual(self._stored(page_of(OLD_PLAN)), {"edu-cs", *KEPT_IDS})
+        self.assertEqual(self._stored(page_of(kept)), {"edu-cs", "proj-2", "exp-1"})
+
+    def test_a_title_is_found_however_latex_writes_it(self) -> None:
+        """Symbols, accents, dashes and emphasis are written in more than one way."""
+        page = r"""\begin{document}
+\textbf{Centrale\-Sup\'elec}
+\textbf{UK \textit{Energy} Forecasting}
+\resumeEntry{Acme~Systems}{Software Engineer}
+\item \textbf{Airbus \& IBM Hackathon}
+\end{document}"""
+        self.assertEqual(self._stored(page), {"edu-cs", *KEPT_IDS})
+
+    def test_one_of_two_positions_at_a_company_can_go(self) -> None:
+        """Their company alone does not say which of them is on the page."""
+        jobs = [
+            {"_id": f"exp-{number}", "company": {"en": "Acme Systems"}, "title": {"en": title}}
+            for number, title in enumerate(("Software Engineer", "Intern"), start=1)
+        ]
+        first = "## Experience\n### **Acme Systems** | Software Engineer\n- Built it."
+        both = f"{first}\n\n### **Acme Systems** | Intern\n- Learned it."
+        self.assertEqual(self._stored(page_of(both), both, experiences=jobs), {"exp-1", "exp-2"})
+        self.assertEqual(self._stored(page_of(first), both, experiences=jobs), {"exp-1"})
+
+    def test_an_entry_renamed_since_its_plan_stays(self) -> None:
+        """Neither the plan nor the page has its new title, so nothing says that it is gone."""
+        profile = _profile()
+        renamed = [{**entry} for entry in profile["projects"]]
+        next(e for e in renamed if e["_id"] == "proj-2")["name"] = {"en": "Demand Forecasts"}
+        choice = choice_to_store(
+            profile | {"projects": renamed}, "targeted_resume", written(OLD_PLAN), KEPT_IDS
+        )
+        self.assertEqual({entry["id"] for entry in choice["entries"]}, set(KEPT_IDS))
 
 
 class SavedEntriesTest(unittest.TestCase):
@@ -199,7 +260,7 @@ class SavedEntriesTest(unittest.TestCase):
             {
                 "strategy": strategy,
                 "blueprint": blueprint,
-                "latex_code": "x",
+                "latex_code": page_of(blueprint),
                 "artifact_id": "a",
                 "company": "Acme",
                 "role": "Engineer",
@@ -242,6 +303,21 @@ class SavedEntriesTest(unittest.TestCase):
         saved = self._saved("targeted_resume", OLD_PLAN)
         stored = {entry["id"] for entry in saved["resumeChoice"]["entries"]}
         self.assertEqual(stored, {"edu-cs", *KEPT_IDS})
+
+    def test_what_a_repair_took_off_the_page_is_not_saved(self) -> None:
+        """The page counts, although the run still names the entries it chose."""
+        event = self.studio.run(("en",), strategy="targeted_resume")["en"]
+        shorter, _, _ = event["blueprint"].partition("## Experience")
+        saved = self._saved(
+            "targeted_resume",
+            event["blueprint"],
+            entry_ids=event["entry_ids"],
+            latex_code=page_of(shorter),
+        )
+        self.assertIn("exp-1", event["entry_ids"])
+        stored = {entry["id"] for entry in saved["resumeChoice"]["entries"]}
+        self.assertIn("proj-2", stored)
+        self.assertNotIn("exp-1", stored)
 
     def test_a_letter_and_a_master_cv_store_no_choice(self) -> None:
         """A letter shows no entry, and a Master CV shows them all."""

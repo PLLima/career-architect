@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -32,6 +33,7 @@ from src.utils.skill_sorter import normalize_language_code
 KEEPING_STRATEGY = "generalist_online_resume"
 # Sections whose entries are single bullets; the others start with a title line.
 _LISTED_SECTIONS = frozenset({"achievements", "interests"})
+_LATEX_COMMAND_RE = re.compile(r"\\[a-zA-Z]+\*?")
 # Where the oldest resumes, saved before the app wrote them, list their entries.
 _OLDEST_LISTS = (
     "includedEducationIds",
@@ -111,18 +113,6 @@ def _about(data: Mapping[str, Any], language: str) -> str:
     return extract_localized_str(about, normalize_language_code(language))
 
 
-def entries_to_store(
-    profile: Mapping[str, Any], blueprint: str, language: str, entry_ids: Sequence[str] = ()
-) -> dict[str, Any]:
-    """
-    The entries that a saved resume shows: `entry_ids`, or those the blueprint names when it
-    was edited by hand since the entries were chosen.
-    """
-    return _stored_choice(
-        profile, set(entry_ids) or set(shown_entries(blueprint, profile, language))
-    )
-
-
 def _stored_choice(profile: Mapping[str, Any], entry_ids: set[str]) -> dict[str, Any]:
     """The entries with these `_id`s, as a saved resume names them."""
     return {
@@ -139,15 +129,59 @@ def _stored_choice(profile: Mapping[str, Any], entry_ids: set[str]) -> dict[str,
     }
 
 
+def _letters_of(text: str) -> str:
+    """The letters and digits of a text alone, however its page sets quotes, accents or dashes."""
+    return re.sub(r"[\W_]+", "", nfkd_key(_LATEX_COMMAND_RE.sub("", text)))
+
+
+def _missing_on_page(
+    named: Mapping[str, tuple[str, str]], page: str, profile: Mapping[str, Any], language: str
+) -> set[str]:
+    """
+    The entries `named` by a plan that its page does not show: a model that repairs a page
+    leaves some out to make it fit, and so does somebody who edits its LaTeX.
+    """
+    text, norm_lang = _letters_of(page), normalize_language_code(language)
+    names = {
+        entry_id: [
+            _letters_of(name)
+            for name in entry_names(section, _entries_by_id(profile, section)[entry_id], norm_lang)
+        ]
+        for entry_id, (section, _) in named.items()
+    }
+    titles = [title for title, *_ in names.values()]
+    return {
+        entry_id
+        for entry_id, keys in names.items()
+        # Two positions at one company are told apart by what they are called below it.
+        if any(key not in text for key in (keys if titles.count(keys[0]) > 1 else keys[:1]))
+    }
+
+
+@dataclass(frozen=True)
+class WrittenResume:
+    """A resume as it is saved: its plan, the LaTeX of its page, and their language."""
+
+    blueprint: str
+    latex: str
+    language: str
+
+
 def choice_to_store(
     profile: Mapping[str, Any],
     strategy: str,
-    blueprint: str,
-    language: str,
+    resume: WrittenResume,
     entry_ids: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """What a saved one-page resume remembers of its choice."""
-    choice = entries_to_store(profile, blueprint, language, entry_ids)
+    """
+    What a saved one-page resume remembers of its choice: the entries on its page. They are
+    those of `entry_ids`, or of its plan when that was edited by hand since they were chosen,
+    without those that the plan names and the page does not show.
+    """
+    language = resume.language
+    named = shown_entries(resume.blueprint, profile, language)
+    missing = _missing_on_page(named, resume.latex, profile, language)
+    choice = _stored_choice(profile, (set(entry_ids) or set(named)) - missing)
     if strategy == KEEPING_STRATEGY:
         choice["about"] = _about(profile, language)
     return choice
@@ -169,7 +203,8 @@ def _choice_of(record: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[st
     }
     if listed:
         return _stored_choice(profile, listed)
-    return entries_to_store(profile, _blueprint_of(record), _language_of(record))
+    named = shown_entries(_blueprint_of(record), profile, _language_of(record))
+    return _stored_choice(profile, set(named))
 
 
 def _blueprint_of(record: Mapping[str, Any]) -> str:

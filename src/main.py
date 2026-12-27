@@ -35,7 +35,7 @@ from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.document_types import read_type, stored_type
 from src.utils.entry_choice import EntryChoiceError
 from src.utils.github_deploy import GitHubDeployClient
-from src.utils.kept_entries import choice_to_store
+from src.utils.kept_entries import WrittenResume, choice_to_store
 from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler
 from src.utils.pii_shield import PIIShield
@@ -365,8 +365,7 @@ def _publish_cli_result(
         metadata["resumeChoice"] = choice_to_store(
             professional_data,
             target.strategy,
-            document.blueprint,
-            target.language,
+            WrittenResume(document.blueprint, compile_result.sanitized_latex, target.language),
             document.entry_ids,
         )
     if target.document_type == "resume":

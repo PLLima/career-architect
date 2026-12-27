@@ -36,12 +36,6 @@ from src.db.professional_crud import find_earlier_resume
 from src.db.starting_resumes import find_starting_entries
 from src.prompts.strategy_rules import is_one_page_resume
 from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
-from src.utils.company_research import (
-    ResolvedLanguage,
-    StrategyResolution,
-    format_strategy_context_block,
-    normalize_explicit_language,
-)
 from src.utils.data_sanitizer import (
     compact_professional_data_for_llm,
     sanitize_professional_data,
@@ -69,7 +63,10 @@ from src.utils.pdf_compiler import (
 )
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import EarlierResumeError, SharedSelection
+from src.utils.strategy_context import format_strategy_context_block
+from src.utils.strategy_resolution import StrategyResolution
 from src.utils.target_context import describe_target
+from src.utils.target_language import ResolvedLanguage, normalize_explicit_language
 from src.utils.track_record import TrackRecord, read_track_record
 
 logger = logging.getLogger(__name__)

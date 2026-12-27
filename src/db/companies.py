@@ -13,7 +13,7 @@ import datetime
 from dataclasses import dataclass
 from typing import Any, Final, get_args
 
-from src.utils.company_research import (
+from src.utils.company_profile import (
     SHORT_LIVED_LINK,
     CompanyProfile,
     CompanyType,

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from src.api.entered_values import checked
 from src.api.service import DocumentStudioService
 from src.db.companies import look_up_again
-from src.utils.company_research import names_a_company
+from src.utils.company_profile import names_a_company
 
 
 def _named(company: str) -> str:

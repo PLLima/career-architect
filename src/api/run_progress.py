@@ -15,9 +15,9 @@ from src.api.schemas import CompileResponse, DocumentType
 from src.api.sse import format_sse_event
 from src.config import LLMProviderName
 from src.prompts.strategy_rules import is_one_page_resume
-from src.utils.company_research import BASELINE_STRATEGIES
 from src.utils.count_of import count_of
 from src.utils.shared_selection import Kept
+from src.utils.strategy_tier import BASELINE_STRATEGIES
 
 _LANGUAGE_NAMES = {"en": "English", "fr": "French", "pt-br": "Portuguese"}
 # Before the documents: the research, then the Career Database.

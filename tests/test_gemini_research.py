@@ -7,12 +7,10 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from src.config import Config
-from src.utils.company_research import (
-    CompanyProfile,
-    CompanyResearchClient,
-    StrategyResolution,
-)
+from src.utils.company_profile import CompanyProfile
+from src.utils.company_research import CompanyResearchClient
 from src.utils.gemini_research import GeminiCompanyResearcher
+from src.utils.strategy_resolution import StrategyResolution
 
 
 class TestGeminiCompanyResearcher(unittest.TestCase):

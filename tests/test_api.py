@@ -18,11 +18,7 @@ from src.api.service import DocumentStudioService
 from src.api.sse import stream_with_keepalive
 from src.config import Config
 from src.utils.cloudinary_client import CloudinaryUploadResult
-from src.utils.company_research import (
-    CompanyProfile,
-    StrategyResolution,
-    normalize_explicit_language,
-)
+from src.utils.company_profile import CompanyProfile
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.jd_image_extractor import (
     ExtractedJobPosting,
@@ -30,6 +26,8 @@ from src.utils.jd_image_extractor import (
 )
 from src.utils.pdf_compiler import PDFCompiler
 from src.utils.pii_shield import EMAIL_PLACEHOLDER, PHONE_PLACEHOLDER
+from src.utils.strategy_resolution import StrategyResolution
+from src.utils.target_language import normalize_explicit_language
 from tests.shared_fixtures import (
     LocalClient,
     choice_answer,

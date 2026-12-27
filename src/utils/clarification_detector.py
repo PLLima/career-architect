@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from src.utils.company_research import BASELINE_STRATEGIES, resolve_application_tier
+from src.utils.strategy_tier import BASELINE_STRATEGIES, resolve_application_tier
 
 _PLACEHOLDER_VALUES: frozenset[str] = frozenset(
     {"", "none", "unknown", "unknown-company", "unknown-country", "n/a", "na"}

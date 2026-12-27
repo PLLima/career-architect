@@ -18,15 +18,11 @@ from src.api.run_progress import StepText
 from src.api.schemas import GenerateRequest, ResolveStrategyRequest
 from src.db.client import DatabaseClient
 from src.db.companies import read_company, store_company
-from src.utils.company_research import (
-    BASELINE_STRATEGIES,
-    CompanyResearchClient,
-    StrategyResolution,
-    resolve_application_tier,
-)
 from src.utils.english_texts import is_english
 from src.utils.latex_scaffold import format_localized_full_date
 from src.utils.role_words import is_similar_role
+from src.utils.strategy_resolution import StrategyResolution, resolve_with_profile
+from src.utils.strategy_tier import BASELINE_STRATEGIES, resolve_application_tier
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +80,7 @@ def recall_company(db_client: DatabaseClient, position: Position) -> StrategyRes
         return None
     if known is None or not is_similar_role(known.focus_role, position.role):
         return None
-    resolution = CompanyResearchClient.resolve_with_profile(
+    resolution = resolve_with_profile(
         known.profile,
         company=position.company,
         role=position.role,

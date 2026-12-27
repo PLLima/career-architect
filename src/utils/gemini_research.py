@@ -13,21 +13,25 @@ from typing import Any
 
 from src.agents.base import GeminiAgent
 from src.config import Config
-from src.utils.company_research import (
-    BASELINE_STRATEGIES,
+from src.prompts.strategy_rules import CulturalStandard
+from src.utils.company_profile import (
     SHORT_LIVED_LINK,
     CompanyProfile,
-    CompanyResearchClient,
     CompanyType,
-    CulturalStandard,
-    ResolvedLanguage,
-    ResolvedStrategy,
-    StrategyResolution,
-    detect_text_language,
     names_a_company,
-    normalize_explicit_language,
     origin_label,
+)
+from src.utils.company_research import CompanyResearchClient
+from src.utils.strategy_resolution import StrategyResolution
+from src.utils.strategy_tier import (
+    BASELINE_STRATEGIES,
+    ResolvedStrategy,
     resolve_application_tier,
+)
+from src.utils.target_language import (
+    ResolvedLanguage,
+    detect_text_language,
+    normalize_explicit_language,
 )
 
 logger = logging.getLogger(__name__)

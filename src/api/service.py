@@ -87,12 +87,7 @@ from src.api.sse import format_sse_event, stream_with_keepalive
 from src.config import Config, LLMProviderName
 from src.db.client import DatabaseClient
 from src.utils.cloudinary_client import CloudinaryClient
-from src.utils.company_research import (
-    BASELINE_STRATEGIES,
-    CompanyResearchClient,
-    StrategyResolution,
-    format_strategy_context_block,
-)
+from src.utils.company_research import CompanyResearchClient
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.document_corpus import (
     CorpusQuery,
@@ -104,6 +99,9 @@ from src.utils.jd_image_extractor import JobDescriptionImageExtractor
 from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
+from src.utils.strategy_context import format_strategy_context_block
+from src.utils.strategy_resolution import StrategyResolution
+from src.utils.strategy_tier import BASELINE_STRATEGIES
 from src.utils.track_record import read_track_record
 
 logger = logging.getLogger(__name__)

@@ -12,13 +12,10 @@ from src.api.deterministic_pipeline import should_use_deterministic_master_cv
 from src.api.pipeline_helpers import resolve_target_documents, resolve_target_languages
 from src.api.run_progress import RunDocument
 from src.api.schemas import DocumentType, FinishedDocument, GenerateRequest
-from src.utils.company_research import (
-    BASELINE_STRATEGIES,
-    CompanyProfile,
-    ResolvedLanguage,
-    StrategyResolution,
-    resolve_application_tier,
-)
+from src.utils.company_profile import CompanyProfile
+from src.utils.strategy_resolution import StrategyResolution
+from src.utils.strategy_tier import BASELINE_STRATEGIES, resolve_application_tier
+from src.utils.target_language import ResolvedLanguage
 
 
 def finished_document(

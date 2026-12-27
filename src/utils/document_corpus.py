@@ -13,21 +13,20 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal
 
-from src.utils.company_research import (
-    ANGLO_SAXON_COUNTRIES,
-    BASELINE_STRATEGIES,
-    CulturalStandard,
-    ResolvedLanguage,
-    StrategyResolution,
-    detect_text_language,
-    normalize_explicit_language,
-)
+from src.prompts.strategy_rules import CulturalStandard
 from src.utils.count_of import count_of
 from src.utils.countries import country_name
 from src.utils.document_standing import Standing
 from src.utils.document_types import COVER_LETTER, read_type
 from src.utils.letter_editing import letter_prose
 from src.utils.role_words import role_words
+from src.utils.strategy_resolution import ANGLO_SAXON_COUNTRIES, StrategyResolution
+from src.utils.strategy_tier import BASELINE_STRATEGIES
+from src.utils.target_language import (
+    ResolvedLanguage,
+    detect_text_language,
+    normalize_explicit_language,
+)
 
 # Only documents of one kind are compared.
 DocumentKind = Literal["targeted_resume", "networking_resume", "cover_letter"]

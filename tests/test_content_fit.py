@@ -14,12 +14,13 @@ from src.api.run_progress import shortened
 from src.api.schemas import CompileResponse
 from src.api.service import DocumentStudioService
 from src.prompts.strategy_rules import CulturalStandard
-from src.utils.company_research import CompanyProfile, StrategyResolution
+from src.utils.company_profile import CompanyProfile
 from src.utils.content_fit import shorter_choices, what_changed
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.pdf_compiler import PDFCompiler
 from src.utils.resume_content import ResumeChoice, ResumeContent, build_resume_content
 from src.utils.shared_selection import EarlierResume, SharedSelection
+from src.utils.strategy_resolution import StrategyResolution
 from tests.shared_fixtures import LocalClient, choice_answer, rich_profile, sse_events
 from tests.test_shared_selection import job_for, stub_reasoner
 

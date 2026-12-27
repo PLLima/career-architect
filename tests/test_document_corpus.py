@@ -12,7 +12,7 @@ from bson.objectid import ObjectId
 from src.api.app import create_app
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
-from src.utils.company_research import CompanyProfile, StrategyResolution
+from src.utils.company_profile import CompanyProfile
 from src.utils.document_corpus import (
     CorpusQuery,
     HistoricalCorpus,
@@ -22,6 +22,7 @@ from src.utils.document_corpus import (
     extract_letter_excerpt,
 )
 from src.utils.document_standing import Standing
+from src.utils.strategy_resolution import StrategyResolution
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import LocalClient
 

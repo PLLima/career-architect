@@ -14,7 +14,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from src.utils.company_research import BASELINE_STRATEGIES
 from src.utils.document_corpus import (
     CorpusQuery,
     DocumentKind,
@@ -23,6 +22,7 @@ from src.utils.document_corpus import (
 )
 from src.utils.kept_entries import saved_entries
 from src.utils.role_words import is_similar_role
+from src.utils.strategy_tier import BASELINE_STRATEGIES
 
 # What fewer resumes have in common can be chance.
 ENOUGH_RESUMES: Final = 3

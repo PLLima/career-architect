@@ -8,14 +8,12 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 
-from src.utils.company_research import (
-    CompanyProfile,
-    CompanyResearchClient,
-    StrategyResolution,
-    detect_text_language,
-    format_strategy_context_block,
-    resolve_application_tier,
-)
+from src.utils.company_profile import CompanyProfile
+from src.utils.company_research import CompanyResearchClient
+from src.utils.strategy_context import format_strategy_context_block
+from src.utils.strategy_resolution import StrategyResolution
+from src.utils.strategy_tier import resolve_application_tier
+from src.utils.target_language import detect_text_language
 
 
 class TestCompanyResearchAndStrategy(unittest.TestCase):

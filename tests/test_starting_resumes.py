@@ -16,7 +16,8 @@ from bson import ObjectId
 from src.api.service import DocumentStudioService
 from src.db.starting_resumes import CANNOT_START, MOST_OFFERED
 from src.prompts.entry_choice_prompt import get_starting_entries_prompt
-from src.utils.company_research import CompanyProfile, StrategyResolution
+from src.utils.company_profile import CompanyProfile
+from src.utils.strategy_resolution import StrategyResolution
 from tests.fake_mongo import FakeCollection
 from tests.shared_fixtures import rich_profile
 from tests.test_continued_run import RESEARCH

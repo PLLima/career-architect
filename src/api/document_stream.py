@@ -48,8 +48,8 @@ from src.api.schemas import BlueprintResponse, CompileResponse, DocumentType
 from src.api.sse import format_sse_event
 from src.config import Config
 from src.prompts.strategy_rules import is_one_page_resume
-from src.utils.company_research import format_strategy_context_block
 from src.utils.document_corpus import CorpusQuery
+from src.utils.strategy_context import format_strategy_context_block
 
 
 @dataclass(frozen=True)

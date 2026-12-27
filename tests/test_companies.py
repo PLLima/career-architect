@@ -16,14 +16,11 @@ from src.api.service import DocumentStudioService
 from src.config import Config
 from src.db.client import DatabaseClient
 from src.db.companies import MAX_AGE, look_up_again, read_company, store_company
-from src.utils.company_research import (
-    CompanyProfile,
-    CompanyResearchClient,
-    StrategyResolution,
-    names_a_company,
-)
+from src.utils.company_profile import CompanyProfile, names_a_company
+from src.utils.company_research import CompanyResearchClient
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.local_time import local_now, stored_now
+from src.utils.strategy_resolution import StrategyResolution
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import LocalClient
 

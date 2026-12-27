@@ -16,8 +16,9 @@ from src.api.pipeline_helpers import (
 )
 from src.api.service import DocumentStudioService
 from src.api.sse import stream_with_keepalive
-from src.utils.company_research import CompanyProfile, StrategyResolution
+from src.utils.company_profile import CompanyProfile
 from src.utils.pdf_compiler import PDFCompiler
+from src.utils.strategy_resolution import StrategyResolution
 from tests.shared_fixtures import (
     LocalClient,
     choice_answer,

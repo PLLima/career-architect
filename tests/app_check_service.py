@@ -1,7 +1,8 @@
 """
 The real service for `npm --prefix frontend run check:app`, with nothing real around it:
 an invented profile in a database in memory, a model that answers from a script, and no
-way to the network or to the credentials of this computer.
+way to the network or to the credentials of this computer. Its settings are read from the
+file `settings.env` in its folder when it starts, as the installed app reads its own.
 
     python -m tests.app_check_service <port> <folder for its files>
 """
@@ -12,10 +13,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 import time
-from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -25,15 +28,11 @@ _PRIVATE_PREFIXES = ("GEMINI", "GOOGLE", "CLOUDINARY", "GITHUB", "MONGO", "OLLAM
 
 
 def _forget_this_computer() -> None:
-    """Before the settings are read: no key, no stored file, and an empty settings file."""
-    settings = FOLDER / "settings.env"
-    settings.write_text("", encoding="utf-8")
+    """Before the settings are read: no key and no stored file, only the check's settings."""
     for name in [name for name in os.environ if name.startswith(_PRIVATE_PREFIXES)]:
         del os.environ[name]
     os.environ.update(
-        CAREER_ARCHITECT_SETTINGS_FILE=str(settings),
-        GEMINI_API_KEY="none",
-        LLM_PROVIDER="gemini",
+        CAREER_ARCHITECT_SETTINGS_FILE=str(FOLDER / "settings.env"),
         **dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(FOLDER)),
     )
     # Its documents, the photo and the signature are looked for in the folder it runs in.
@@ -42,13 +41,14 @@ def _forget_this_computer() -> None:
 
 _forget_this_computer()
 
-import httpx
 from bson.objectid import ObjectId
 from fastapi import FastAPI
+from pymongo.errors import ServerSelectionTimeoutError
 
-from src.agents.base import BaseAgent
+from src.agents.base import GeminiAgent
 from src.api.app import create_app
 from src.api.service import DocumentStudioService
+from src.config import Config
 from src.db.client import DatabaseClient
 from src.desktop_backend import serve
 from src.utils.cloudinary_client import CloudinaryClient, CloudinaryCredentials
@@ -58,6 +58,9 @@ from src.utils.github_deploy import GitHubDeployClient
 from src.utils.github_profile import GitHubProfileClient
 from tests.app_check_answers import answer_to
 from tests.app_check_github import ScriptedGitHub
+from tests.app_check_google import InventedGoogle
+from tests.app_check_internet import Internet, close_the_door, strays
+from tests.app_check_storage import CLOUD, ScriptedStorage, pictures
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import choice_answer, trilingual_profile
 
@@ -76,6 +79,16 @@ NEW_SUMMARY = choice_answer(
     {"exp-1": "Real users."},
     "Computer engineer who tests what others build.",
     targets=["exp-1"],
+)
+# The same choice by a model that makes up a year, an address and what the person can do.
+INVENTED_CHOICE = json.dumps(
+    {
+        "entries": [
+            {**entry, "title": "A Made-up Title", "date": "1999", "url": "https://made-up.example"}
+            for entry in json.loads(CHOICE)["entries"]
+        ],
+        "summary": "Engineer with 25 years of experience who leads 300 people at Made-up Corp.",
+    }
 )
 LETTER_PLAN = f"""## Opening
 
@@ -100,59 +113,60 @@ _DELETED_BRACE_RE = re.compile(r"\\begin\{document(?!\})")
 _PLAN_START_RE = re.compile(r"^## (?:Professional Summary|Opening)$", re.MULTILINE)
 
 
-class Conditions:  # pylint: disable=too-few-public-methods
-    """What the check makes harder for one test: a slow model, or no connection to it."""
+class InventedDatabase:
+    """The server of the settings file, as far as the diagnostics ask for it."""
 
-    seconds_per_answer = 0.0
-    is_offline = False
+    def __init__(self, internet: Internet, address: str, **_options: Any) -> None:
+        self._internet = internet
+        self.address = address
+        self.admin = self
 
-    @classmethod
-    def meet(cls) -> None:
-        """Before each answer of the model."""
-        time.sleep(cls.seconds_per_answer)
-        if cls.is_offline:
-            raise httpx.ConnectError("[Errno -3] Temporary failure in name resolution")
+    def command(self, _name: str) -> dict[str, int]:
+        """The answer to a ping."""
+        if self._internet.is_offline:
+            raise ServerSelectionTimeoutError(f"{self.address}: [Errno -3] Temporary failure")
+        return {"ok": 1}
 
-
-class ScriptedAgent(BaseAgent):
-    """Answers every request that is not a stage of a document."""
-
-    def generate(  # pylint: disable=too-many-arguments
-        self,
-        prompt: str,
-        model_name: str,
-        *,
-        think: bool | None = None,
-        thinking_level: str | None = None,
-        keep_alive: float | str | None = None,
-        images: Sequence[str | bytes] | None = None,
-        json_answer: bool = False,
-    ) -> str:
-        Conditions.meet()
-        return answer_to(prompt)
+    def close(self) -> None:
+        """Nothing is open."""
 
 
 class ScriptedStage:
-    """The same choice each time, and a page with the words of a letter's or a free plan."""
+    """
+    The same choice each time, and a page with the words of a letter's or a free plan. It asks
+    the invented Google first, which has to accept the key and to have credit.
+    """
 
     model_name = "scripted"
     provider = "scripted"
+    invents_facts = False
 
-    def analyze_and_filter(self, *_args: Any, document_type: str, **_options: Any) -> str:
+    def __init__(self, provider: str | None = None, gemini_tier: str | None = None) -> None:
+        del provider
+        self._tier = gemini_tier
+
+    def _ask(self, prompt: str) -> None:
+        GeminiAgent(tier=self._tier).generate(prompt, self.model_name)
+
+    def analyze_and_filter(
+        self, job_description: str, *_args: Any, document_type: str, **_options: Any
+    ) -> str:
         """Stage 1: the entries of a resume, or the plan of a letter."""
-        Conditions.meet()
-        return CHOICE if document_type == "resume" else LETTER_PLAN
+        self._ask(f"Write a {document_type}.\n{job_description}")
+        if document_type != "resume":
+            return LETTER_PLAN
+        return INVENTED_CHOICE if self.invents_facts else CHOICE
 
     def translate_blueprint(self, prompt: str, **_options: Any) -> str:
         """The texts of the plan in another language, or those for the entries of another one."""
-        Conditions.meet()
+        self._ask(prompt)
         if "Its entries are chosen already" in prompt:
             return NEW_SUMMARY
         return json.dumps({"summary": "Résumé.", "reasons": {}})
 
     def generate_latex(self, filtered_content: str, *_args: Any, **_options: Any) -> str:
         """Stage 2."""
-        Conditions.meet()
+        self._ask(filtered_content)
         start = _PLAN_START_RE.search(filtered_content)
         plan = start.group() + filtered_content[start.end():] if start else filtered_content
         return LATEX.replace("PLAN", _MARKUP_RE.sub("", plan))
@@ -164,14 +178,6 @@ class ScriptedStage:
     def edit_letter(self, *_args: Any, **_options: Any) -> str:
         """The wording of a letter stays as it is."""
         return ""
-
-
-def _store_online(request: httpx.Request) -> httpx.Response:
-    """The online storage takes every file, and has none of an earlier resume."""
-    Conditions.meet()
-    address = "https://res.cloudinary.com/check/raw/upload/v1/resume.pdf"
-    return httpx.Response(200, json={"secure_url": address, "resources": [], "result": "ok"},
-                          request=request)
 
 
 class OfflineResearch(CompanyResearchClient):
@@ -189,14 +195,18 @@ class ScriptedSearch:  # pylint: disable=too-few-public-methods
     """A search that finds pages about one company, and says how often it was asked."""
 
     company = "TEST Searched Robotics"
-    searches = 0
+
+    def __init__(self, internet: Internet) -> None:
+        self._internet = internet
+        self.searches = 0
 
     def generate_with_search(self, prompt: str, **_options: Any) -> tuple[str, tuple[str, ...]]:
         """What the model found; the encyclopedia answers about every other company."""
-        Conditions.meet()
+        time.sleep(self._internet.seconds_per_answer)
+        self._internet.need_connection()
         if self.company not in prompt:
             raise LookupError("No page is about this company.")
-        ScriptedSearch.searches += 1
+        self.searches += 1
         answer = {
             "company_type": "scaleup",
             "origin_country": "France",
@@ -232,79 +242,109 @@ def _age(collections: FakeDB) -> None:
         metadata["generatedAt"] = (saved - timedelta(days=1)).isoformat()
 
 
-def _add_check_routes(
-    app: FastAPI, collections: FakeDB, github: ScriptedGitHub, storage: CloudinaryClient
-) -> None:
-    """What only the check may ask: another start, and conditions for one test."""
+@dataclass(frozen=True)
+class InventedServices:
+    """Everything outside the app that it talks to."""
 
-    def start() -> None:
-        _fill(collections)
-        github.start_over()
-        storage.credentials = None
-        Conditions.seconds_per_answer = 0.0
-        Conditions.is_offline = False
-        ScriptedSearch.searches = 0
+    collections: FakeDB
+    internet: Internet
+    search: ScriptedSearch
+    github: ScriptedGitHub
+    google: InventedGoogle
+    storage: ScriptedStorage
+    # The app's own client for that storage: without credentials, none is set up.
+    storage_client: CloudinaryClient
 
-    def set_conditions(
-        seconds: float = 0.0, offline: bool = False, storage_set_up: bool = False,
-        github_refuses: bool = False, long_texts: bool = False,
+    def start(self) -> None:
+        """All of it as each test finds it."""
+        _fill(self.collections)
+        self.github.start_over()
+        self.google.start_over()
+        self.storage.start_over()
+        # The photo and the signature that a test uploaded.
+        shutil.rmtree(FOLDER / Config.LATEX_ASSETS_DIR, ignore_errors=True)
+        self.search.searches = 0
+        strays.clear()
+        self.set_conditions()
+
+    def set_conditions(  # pylint: disable=too-many-arguments
+        self, *, seconds: float = 0.0, offline: bool = False, storage_set_up: bool = False,
+        github_refuses: bool = False, long_texts: bool = False, credit_ends_at: str = "",
+        invents_facts: bool = False,
     ) -> None:
-        Conditions.seconds_per_answer = seconds
-        Conditions.is_offline = offline
-        github.refuses_updates = github_refuses
+        """What is not as usual from now on."""
+        self.internet.seconds_per_answer = seconds
+        self.internet.is_offline = offline
+        ScriptedStage.invents_facts = invents_facts
+        self.github.refuses_updates = github_refuses
+        self.google.credit_ends_at = credit_ends_at
         if long_texts:
-            _tell_at_length(collections)
-        storage.credentials = (
-            CloudinaryCredentials("check", "key", "secret") if storage_set_up else None
+            _tell_at_length(self.collections)
+        self.storage_client.credentials = (
+            CloudinaryCredentials(CLOUD, "key", "secret") if storage_set_up else None
         )
 
+
+def _add_check_routes(app: FastAPI, services: InventedServices) -> None:
+    """What only the check may ask: another start, conditions, and what arrived outside."""
     for name, answer in {
-        "start": start,
-        "a-day-later": lambda: _age(collections),
-        "conditions": set_conditions,
-        "github": github.state,
+        "start": services.start,
+        "a-day-later": lambda: _age(services.collections),
+        "conditions": services.set_conditions,
+        "github": services.github.state,
+        "online": services.storage.state,
+        "asked": lambda: services.google.asked,
+        "pictures": pictures,
+        "strays": lambda: strays,
     }.items():
         app.add_api_route(f"/api/check/{name}", answer, methods=["GET"])
 
 
 def main() -> None:
     """Serve the app until the check closes the input."""
-    collections = FakeDB(professionals=[])
-    _fill(collections)
-    database = DatabaseClient(db=collections)
-    stage: Any = ScriptedStage()
-    search: Any = ScriptedSearch()
-    github = ScriptedGitHub()
-    storage = CloudinaryClient(
-        http_client=httpx.Client(transport=httpx.MockTransport(_store_online))
-    )
-    service = DocumentStudioService(
-        db_factory=lambda: database,
-        reasoner_factory=lambda: stage,
-        coder_factory=lambda: stage,
-        company_research_client=OfflineResearch(),
-        gemini_research_client=GeminiCompanyResearcher(
-            fallback_client=OfflineResearch(), agent_factory=lambda: search
-        ),
-        cloudinary_client=storage,
-        github_deploy_client=GitHubDeployClient(
-            token="scripted",
-            repo="ada/website",
-            workflow="deploy.yml",
-            ref="main",
-            http_client=github.client(),
+    close_the_door()
+    collections, storage_client = FakeDB(professionals=[]), CloudinaryClient()
+    database = DatabaseClient(
+        db=collections,
+        cloudinary_cleanup=lambda address: (
+            storage_client.is_configured() and storage_client.delete_document_by_url(address)
         ),
     )
+    github, google, storage = ScriptedGitHub(), InventedGoogle(answer_to), ScriptedStorage()
+    internet = Internet(
+        {
+            "api.github.com": github.answer,
+            "generativelanguage.googleapis.com": google.answer,
+            "api.cloudinary.com": storage.answer,
+            "res.cloudinary.com": storage.answer,
+        }
+    )
+    search: Any = ScriptedSearch(internet)
+    services = InventedServices(
+        collections, internet, search, github, google, storage, storage_client
+    )
+    services.start()
     app = create_app(
-        service,
-        github_client=GitHubProfileClient(
-            token="scripted", username="ada", http_client=github.client()
+        DocumentStudioService(
+            # Without its setting there is no database, and the app's own client says so.
+            db_factory=lambda: database if Config.MONGODB_URI else DatabaseClient(),
+            company_research_client=OfflineResearch(),
+            gemini_research_client=GeminiCompanyResearcher(
+                fallback_client=OfflineResearch(), agent_factory=lambda: search
+            ),
+            cloudinary_client=storage_client,
+            github_deploy_client=GitHubDeployClient(
+                token="scripted", repo="ada/website", workflow="deploy.yml", ref="main"
+            ),
         ),
+        github_client=GitHubProfileClient(token="scripted", username="ada"),
     )
-    _add_check_routes(app, collections, github, storage)
+    _add_check_routes(app, services)
     with (
-        patch("src.agents.base.AgentFactory.create_agent", return_value=ScriptedAgent()),
-        patch("src.api.pipeline_helpers.run_health_probes", return_value=[]),
+        internet.is_the_only_one(),
+        patch("src.utils.health_probes.MongoClient", partial(InventedDatabase, internet)),
+        patch("src.api.service.ReasonerAgent", ScriptedStage),
+        patch("src.api.service.CoderAgent", ScriptedStage),
     ):
         serve(app, port=PORT)
 

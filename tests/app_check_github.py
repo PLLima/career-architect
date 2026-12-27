@@ -64,15 +64,11 @@ class ScriptedGitHub:
             "repositories": self.repositories,
         }
 
-    def client(self) -> httpx.Client:
-        """A connection that ends here instead of on the network."""
-        return httpx.Client(transport=httpx.MockTransport(self._answer))
-
-    def _answer(self, request: httpx.Request) -> httpx.Response:
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        """What GitHub says to one request."""
         path = request.url.path
-        if path.endswith("/dispatches"):
-            self.updates += not self.refuses_updates
-            return httpx.Response(401 if self.refuses_updates else 204)
+        if "/actions/workflows/" in path:
+            return self._answer_workflow(is_start=path.endswith("/dispatches"))
         if path == f"/users/{ACCOUNT}/repos":
             return httpx.Response(200, json=list(self.repositories.values()))
         found = _REPOSITORY_RE.match(path)
@@ -85,6 +81,13 @@ class ScriptedGitHub:
         if repository is None:
             return httpx.Response(404, json={"message": "Not Found"})
         return self._answer_repository(request, repository, part)
+
+    def _answer_workflow(self, *, is_start: bool) -> httpx.Response:
+        """Whether the update of the website is there, or its start."""
+        if not is_start:
+            return httpx.Response(200, json={"state": "active"})
+        self.updates += not self.refuses_updates
+        return httpx.Response(401 if self.refuses_updates else 204)
 
     def _answer_readme(self, request: httpx.Request) -> httpx.Response:
         if request.method == "PUT":

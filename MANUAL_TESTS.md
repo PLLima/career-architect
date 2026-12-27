@@ -35,7 +35,7 @@ One command does every test marked 🤖, about four fifths of them all, in two t
 npm --prefix frontend run check:app
 ```
 
-It opens the app in Chrome, Chromium or Edge, in a window that is not shown, and clicks, types and reads like a person. Behind it is the real service with an invented person, a database in memory, a model that answers from a script, and an invented GitHub account and online storage. Your database, your files, your clipboard, Cloudinary, GitHub and the website are not touched, and nothing is paid. It works in up to four windows at once, each with its own data. For a test that fails, it says what it expected and keeps a picture of the window. With `-- TRK` after the command it does only this area, and with `-- TRK-3,PUB-5` only these tests.
+It opens the app in Chrome, Chromium or Edge, in a window that is not shown, and clicks, types and reads like a person. Behind it is the real service with an invented person, a database in memory, a model that answers from a script, and an invented GitHub account and online storage. Where the app asks the system for a folder or a browser, the program answers instead, and notes what was asked. Your database, your files, your clipboard, Cloudinary, GitHub and the website are not touched, and nothing is paid. It works in as many windows at once as the computer has room for, up to four, each with its own data. For a test that fails, it says what it expected and keeps a picture of the window. With `-- TRK` after the command it does only this area, and with `-- TRK-3,PUB-5` only these tests.
 
 It works on the source code with its development setup (see "Developer Verification Commands" in the README), not on the installed app. What is left for you:
 

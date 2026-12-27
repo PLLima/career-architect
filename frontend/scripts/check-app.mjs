@@ -12,7 +12,7 @@
  * for every test that fails.
  */
 import { mkdirSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { availableParallelism, freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applicationTests } from './app/applications.mjs';
 import { databaseTests } from './app/database.mjs';
@@ -31,6 +31,8 @@ import { readArguments, writeResults } from './check-results.mjs';
 const FIRST_PORT = 5210;
 /** Each side has a service, pages and a browser of its own, and does the next test in line. */
 const MOST_SIDES = 4;
+/** What a side takes at most, and a little more: without it, the computer only makes room. */
+const BYTES_PER_SIDE = 1.2 * 1024 ** 3;
 const PICTURES = join(tmpdir(), 'career-architect-check');
 const TESTS = {
   ...windowTests,
@@ -63,10 +65,11 @@ const problems = new Map();
 async function runTest(name, app, faults) {
   faults.length = 0;
   try {
-    await app.service.startOver();
     await app.open();
     await TESTS[name](app);
-    return faults[0];
+    // The pages are stopped at the door; what the service asks for is only noted there.
+    const [stray] = await app.service.ask('/api/check/strays');
+    return faults[0] ?? (stray && `The service asked the internet for ${stray}`);
   } catch (error) {
     mkdirSync(PICTURES, { recursive: true });
     const picture = join(PICTURES, `${name}.png`);
@@ -141,7 +144,14 @@ async function startSide(number) {
   return { work, stop };
 }
 
-const count = Math.min(names.length, MOST_SIDES, Math.max(1, Math.floor(availableParallelism() / 4)));
+// The memory that is free, and what a limit for this program and all it starts leaves of it.
+const memory = Math.min(freemem(), process.availableMemory?.() ?? Infinity);
+const count = Math.min(
+  names.length,
+  MOST_SIDES,
+  Math.max(1, Math.floor(availableParallelism() / 4)),
+  Math.max(1, Math.floor(memory / BYTES_PER_SIDE)),
+);
 const sides = [];
 try {
   for (let number = 0; number < count; number += 1) {

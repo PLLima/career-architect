@@ -55,13 +55,17 @@ export function keepCopies() {
   });
 }
 
-/** Runs in every page: stands in for the desktop window where a test asks for it. */
+/**
+ * Runs in every page: stands in for the desktop window where a test asks for it. What the app
+ * asks of the system is only noted, and its folder window answers with the chosen folder.
+ */
 export function pretendWindow() {
   if (!sessionStorage.getItem('check:window')) {
     return;
   }
   const callbacks = [];
   let closeRequested;
+  window.askedOfSystem = [];
   window.__TAURI_INTERNALS__ = {
     transformCallback: (callback) => callbacks.push(callback) - 1,
     invoke: async (command, details) => {
@@ -71,7 +75,8 @@ export function pretendWindow() {
       if (command === 'close_window') {
         window.wasClosed = true;
       }
-      return null;
+      window.askedOfSystem.push([command, details]);
+      return command === 'pick_local_folder' ? sessionStorage.getItem('check:folder') : null;
     },
   };
   window.requestClose = () => closeRequested({ payload: null });
@@ -124,6 +129,7 @@ export function driveApp(page, address, service) {
       await page.setViewportSize(WINDOW);
       // A page without the app, which would keep its unsaved work again while it leaves.
       await page.goto(`${address}/nothing`);
+      await service.startOver();
       await page.evaluate(() => {
         localStorage.clear();
         sessionStorage.clear();
@@ -143,6 +149,13 @@ export function driveApp(page, address, service) {
       await page.goto(address);
       await page.getByTestId('main-menu-home').waitFor();
     },
+    /** Closes the app, and starts it with other values in its settings file. */
+    async startWith(settings, open = app.restart) {
+      // Without its page, which would go on asking a service that is gone.
+      await page.goto(`${address}/nothing`);
+      await service.startAgain(settings);
+      await open();
+    },
     /** Opens the app as the desktop window does, which asks before it closes. */
     async openInWindow() {
       await page.evaluate(() => sessionStorage.setItem('check:window', 'yes'));
@@ -151,10 +164,20 @@ export function driveApp(page, address, service) {
     },
     /** What happens when somebody closes the desktop window. */
     closeWindow: () => page.evaluate(() => window.requestClose()),
+    /** What the folder window of the system answers from now on; without one, it is canceled. */
+    chooseFolder: (folder = '') =>
+      page.evaluate((path) => sessionStorage.setItem('check:folder', path), folder),
+    /** What the app asked of the system with a command, one after the other. */
+    askedOfSystem: (command) =>
+      page.evaluate(
+        (name) => window.askedOfSystem.filter(([asked]) => asked === name).map(([, what]) => what),
+        command,
+      ),
     isWindowClosed: () => page.evaluate(() => window.wasClosed === true),
     /**
      * What is not as usual: `seconds` per answer, `offline`, `storage_set_up`,
-     * `github_refuses`, `long_texts` in the Career Database.
+     * `github_refuses`, `long_texts` in the Career Database, the words with which the paid
+     * `credit_ends_at`, and a model that `invents_facts`.
      */
     conditions: (unusual) => service.ask(`/api/check/conditions?${new URLSearchParams(unusual)}`),
     goTo: (view) => page.keyboard.press(`Alt+${view}`),
@@ -228,6 +251,31 @@ export function driveApp(page, address, service) {
         },
         [html, text],
       );
+    },
+    /**
+     * Selects a text on a PDF page with the mouse, copies it, and pastes it into an empty field:
+     * with the clipboard of this browser, which is not the one of the computer.
+     */
+    async copyFromPdf(pageText, text, paste) {
+      const line = pageText.getByText(text).first();
+      let selected = '';
+      // The page may still be drawn again in another size, which moves the text away.
+      const select = async () => {
+        await line.scrollIntoViewIfNeeded();
+        const { x, y, width, height } = await line.boundingBox();
+        await page.mouse.move(x + 1, y + height / 2);
+        await page.mouse.down();
+        await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
+        await page.mouse.up();
+        selected = await page.evaluate(() => getSelection().toString().trim());
+        return selected.includes(text);
+      };
+      await app.expect('The selected text', select, true);
+      await page.keyboard.press('ControlOrMeta+c');
+      const target = await paste();
+      await target.focus();
+      await page.keyboard.press('ControlOrMeta+v');
+      await app.expect('The pasted text', async () => (await target.inputValue()).trim(), selected);
     },
     confirm: (label) => button(label, true, page.getByRole('alertdialog')).click(),
 

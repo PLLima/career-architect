@@ -33,6 +33,7 @@ from src.api.schemas import (
 from src.config import Config, LLMProviderName
 from src.db.client import DatabaseClient
 from src.db.professional_crud import find_earlier_resume
+from src.prompts.strategy_rules import is_one_page_resume
 from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
 from src.utils.company_research import (
     ResolvedLanguage,
@@ -55,7 +56,7 @@ from src.utils.entry_refs import with_entry_refs
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
 from src.utils.jd_image_extractor import is_tesseract_available
-from src.utils.kept_entries import KEEPING_STRATEGY, choice_to_store
+from src.utils.kept_entries import choice_to_store
 from src.utils.latex_scaffold import (
     extract_localized_str,
     format_localized_full_date,
@@ -575,15 +576,16 @@ def persist_compiled_document(
 
     professional_id: Any = req.professional_id
     profile: dict[str, Any] | None = None
-    if not professional_id or req.strategy == KEEPING_STRATEGY:
+    is_one_page = is_one_page_resume(req.document_type, req.strategy)
+    if not professional_id or is_one_page:
         profile = db_client.get_professional_data(professional_id)
     if not professional_id and profile is not None:
         professional_id = profile.get("_id")
 
     metadata = build_document_record(req, professional_id, pdf_url)
-    if req.strategy == KEEPING_STRATEGY and profile is not None:
+    if is_one_page and profile is not None:
         metadata["resumeChoice"] = choice_to_store(
-            profile, req.blueprint, req.language, req.entry_ids
+            profile, req.strategy, req.blueprint, req.language, req.entry_ids
         )
     if req.document_type == "resume":
         record_id = db_client.save_resume(metadata)

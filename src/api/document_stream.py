@@ -87,6 +87,7 @@ def _blueprint_event(
     blueprint: str,
     job_description: str = "",
 ) -> str:
+    shared = progress.shared_selection
     payload = BlueprintResponse(
         professional_id=ctx.candidate.prof_id,
         blueprint=blueprint,
@@ -96,7 +97,8 @@ def _blueprint_event(
         strategy=ctx.resolution.strategy,
         document_type=document_type,
         strategy_resolution=to_strategy_schema(ctx.resolution),
-        entry_ids=list(progress.shared_selection.entry_ids),
+        # A letter names entries of its resume, but does not show them.
+        entry_ids=list(shared.entry_ids) if document_type == "resume" else [],
     )
     return format_sse_event("blueprint", payload.model_dump())
 

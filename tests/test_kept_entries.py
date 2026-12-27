@@ -13,7 +13,9 @@ from unittest.mock import MagicMock, patch
 from bson import ObjectId
 
 from src.api.app import create_app
+from src.api.pipeline_helpers import persist_compiled_document
 from src.api.run_progress import RunDocument, planning
+from src.api.schemas import SaveDocumentRequest
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.kept_entries import (
@@ -136,7 +138,11 @@ class Studio:
                         "pdfUrl": f"https://res.example/{language}.pdf",
                     },
                     "resumeChoice": choice_to_store(
-                        self.profile, payload["blueprint"], language, payload["entry_ids"]
+                        self.profile,
+                        KEEPING_STRATEGY,
+                        payload["blueprint"],
+                        language,
+                        payload["entry_ids"],
                     ),
                 }
             )
@@ -171,14 +177,98 @@ class ReadingTheChoiceTest(unittest.TestCase):
     def test_the_choice_holds_ids_and_the_about_text(self) -> None:
         """The run's own ids count; without them, the blueprint is read."""
         profile = _profile()
-        given = choice_to_store(profile, OLD_PLAN, "fr", ["proj-1", "gone"])
+        given = choice_to_store(profile, KEEPING_STRATEGY, OLD_PLAN, "fr", ["proj-1", "gone"])
         self.assertEqual([entry["id"] for entry in given["entries"]], ["proj-1"])
         self.assertEqual(given["about"], profile["i18n_strings"]["about"]["fr"])
-        read = choice_to_store(profile, OLD_PLAN, "en", [])
+        read = choice_to_store(profile, KEEPING_STRATEGY, OLD_PLAN, "en")
         self.assertLessEqual(set(KEPT_IDS), {entry["id"] for entry in read["entries"]})
         self.assertIn(
             {"section": "experiences", "id": "exp-1", "title": "Acme Systems"}, read["entries"]
         )
+
+
+class SavedEntriesTest(unittest.TestCase):
+    """Every saved one-page resume says which entries it shows."""
+
+    def setUp(self) -> None:
+        self.studio = Studio(_profile())
+
+    def _saved(self, strategy: str, blueprint: str, **changes: Any) -> dict[str, Any]:
+        """The record that saving a document of the profile leaves."""
+        request = SaveDocumentRequest.model_validate(
+            {
+                "strategy": strategy,
+                "blueprint": blueprint,
+                "latex_code": "x",
+                "artifact_id": "a",
+                "company": "Acme",
+                "role": "Engineer",
+                "country": "France",
+                **changes,
+            }
+        )
+        offline = MagicMock()
+        offline.is_configured.return_value = False
+        persist_compiled_document(
+            request,
+            pdf_path="/tmp/resume.pdf",
+            db_client=self.studio.client,
+            cloudinary=offline,
+            github_deploy=offline,
+        )
+        is_letter = request.document_type == "cover_letter"
+        store = self.studio.db.coverLetters if is_letter else self.studio.db.resumes
+        return dict(store.docs[-1])
+
+    def test_a_resume_for_a_posting_or_an_event_stores_its_entries(self) -> None:
+        """In stored order, and without the About text that only a kept resume compares."""
+        for strategy in ("targeted_resume", "networking_resume"):
+            with self.subTest(strategy=strategy):
+                self.studio.db.resumes.docs = []
+                event = self.studio.run(("en",), strategy=strategy)["en"]
+                self.assertLessEqual({"proj-2", "exp-1"}, set(event["entry_ids"]))
+                saved = self._saved(
+                    strategy,
+                    event["blueprint"],
+                    entry_ids=event["entry_ids"],
+                    professional_id=str(PROFILE_ID),
+                )
+                self.assertEqual(set(saved["resumeChoice"]), {"entries"})
+                stored = [entry["id"] for entry in saved["resumeChoice"]["entries"]]
+                self.assertEqual(sorted(stored), sorted(event["entry_ids"]))
+
+    def test_a_plan_edited_by_hand_says_itself_what_it_shows(self) -> None:
+        """The ids of the first choice are gone then, so the titles count."""
+        saved = self._saved("targeted_resume", OLD_PLAN)
+        stored = {entry["id"] for entry in saved["resumeChoice"]["entries"]}
+        self.assertEqual(stored, {"edu-cs", *KEPT_IDS})
+
+    def test_a_letter_and_a_master_cv_store_no_choice(self) -> None:
+        """A letter shows no entry, and a Master CV shows them all."""
+        letter = self._saved("targeted_resume", OLD_PLAN, document_type="cover_letter")
+        self.assertNotIn("resumeChoice", letter)
+        self.assertNotIn("resumeChoice", self._saved("master_cv", OLD_PLAN))
+
+    def test_only_the_resume_of_an_application_names_entries(self) -> None:
+        """The plan of its letter comes with none, although both share one choice."""
+        with patch(
+            "src.api.document_stream.stream_compile_with_auto_repair", return_value=()
+        ), tempfile.TemporaryDirectory() as folder:
+            response = self.studio.http(folder).post(
+                "/api/pipeline/stream",
+                json={
+                    "document_mode": "both",
+                    "strategy": "targeted_resume",
+                    "language": "en",
+                    "provider": "ollama",
+                },
+            )
+        named = {
+            data["document_type"]: bool(data["entry_ids"])
+            for name, data in sse_events(response.text)
+            if name == "blueprint"
+        }
+        self.assertEqual(named, {"resume": True, "cover_letter": False})
 
 
 class KeepingTheEntriesTest(unittest.TestCase):

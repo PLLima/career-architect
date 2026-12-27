@@ -40,12 +40,7 @@ from src.utils.entry_choice import (
     EntryOffer,
 )
 from src.utils.entry_refs import ENTRY_NAMES, entries_by_ref, with_entry_refs
-from src.utils.kept_entries import (
-    KEEPING_STRATEGY,
-    facts_of,
-    shown_entries,
-    written_choice,
-)
+from src.utils.kept_entries import facts_of, shown_entries, written_choice
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.pii_shield import PIIShield
 from src.utils.plan_text import summary_of, with_stored_achievements
@@ -426,8 +421,8 @@ def go_on_from(job: BlueprintJob, finished: FinishedDocument, shared: SharedSele
 
 
 def _chosen_ids(job: BlueprintJob, choice: ResumeChoice) -> tuple[str, ...]:
-    """The `_id` of each entry shown, which only a resume that can be made again needs."""
-    if job.strategy != KEEPING_STRATEGY:
+    """The `_id` of each entry that a one-page resume shows; a Master CV shows them all."""
+    if not is_one_page_resume(job.document_type, job.strategy):
         return ()
     ids = _stored_ids(job).items()
     return tuple(entry_id for ref, entry_id in ids if entry_id and ref in choice.refs)

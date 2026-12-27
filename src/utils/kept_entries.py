@@ -1,10 +1,10 @@
 """
 The entries of a saved resume, so that the next one can keep them.
 
-A saved Generalist Online Resume remembers the entries it shows by their `_id` (a `ref`
-is only a position in a list, which moves when an entry is added) and the About text its
-summary was written from. Making it again can then change nothing but the texts that
-changed in the Career Database.
+A saved one-page resume remembers the entries it shows by their `_id`, because a `ref` is
+only a position in a list, which moves when an entry is added. A Generalist Online Resume
+also remembers the About text its summary was written from: making it again can then change
+nothing but the texts that changed in the Career Database.
 """
 
 from __future__ import annotations
@@ -102,12 +102,12 @@ def _about(data: Mapping[str, Any], language: str) -> str:
     return extract_localized_str(about, normalize_language_code(language))
 
 
-def choice_to_store(
-    profile: Mapping[str, Any], blueprint: str, language: str, entry_ids: Sequence[str]
+def entries_to_store(
+    profile: Mapping[str, Any], blueprint: str, language: str, entry_ids: Sequence[str] = ()
 ) -> dict[str, Any]:
     """
-    What a saved resume remembers of its choice. The entries are `entry_ids`, or those the
-    blueprint names when it was edited by hand since the entries were chosen.
+    The entries that a saved resume shows: `entry_ids`, or those the blueprint names when it
+    was edited by hand since the entries were chosen.
     """
     known = set(entry_ids) or set(shown_entries(blueprint, profile, language))
     return {
@@ -120,9 +120,22 @@ def choice_to_store(
             for section in ENTRY_NAMES
             for entry_id, entry in _entries_by_id(profile, section).items()
             if entry_id in known
-        ],
-        "about": _about(profile, language),
+        ]
     }
+
+
+def choice_to_store(
+    profile: Mapping[str, Any],
+    strategy: str,
+    blueprint: str,
+    language: str,
+    entry_ids: Sequence[str] = (),
+) -> dict[str, Any]:
+    """What a saved one-page resume remembers of its choice."""
+    choice = entries_to_store(profile, blueprint, language, entry_ids)
+    if strategy == KEEPING_STRATEGY:
+        choice["about"] = _about(profile, language)
+    return choice
 
 
 def _choice_of(record: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[str, Any]:
@@ -130,8 +143,7 @@ def _choice_of(record: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[st
     choice = record.get("resumeChoice")
     if isinstance(choice, dict) and isinstance(choice.get("entries"), list):
         return choice
-    read = choice_to_store(profile, _blueprint_of(record), _language_of(record), ())
-    return {"entries": read["entries"]}
+    return entries_to_store(profile, _blueprint_of(record), _language_of(record))
 
 
 def _blueprint_of(record: Mapping[str, Any]) -> str:

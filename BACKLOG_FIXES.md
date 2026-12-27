@@ -112,16 +112,19 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **When it is done:** the marks in [MANUAL_TESTS.md](MANUAL_TESTS.md), its share of automated tests, and "What to test after a change" follow.
 
 ### Volunteering on the Website, Interests Not (Decided December 27, 2026, Not Started)
-- **Today:** entries of both sections can be switched on for the website, but `pllima.com` has no place that shows them. The website is a repository of its own (`PLL-Portfolio`), and most of the work is there.
+- **Today:** entries of both sections can be switched on for the website, but `pllima.com` has no place that shows them, and its published data leaves both sections out. The website is a repository of its own (`PLL-Portfolio`), and most of the work is there.
 - **Decided by the owner:** a small **Volunteering** block at the end of the experience section. Interests stay off the website, and on the resumes in the Continental style, where such a line is common.
-- **Do it after** the website finds the profile by its ID and publishes only an allowlist of fields, because that change drops both sections from the published data.
+- **Nothing is in the way:** since December 27, 2026 the website finds the profile by its ID and publishes only an allowlist of fields (`7e94173`, `be2384d` and `75a71c0` there). The owner wants this block later.
 - **On the website:**
   - The block shows the entries that are switched on, the latest first, in the look of the experiences but smaller. Without any, neither its title nor its space is there.
   - The allowlist gets only what the block shows: `_id`, `roleTitle`, `organization`, `organizationUrl`, `location`, `timeline` (`startDate`, `endDate`), `briefDescription` and `metadata.showOnWebsite`. Its test gets the same fields.
   - Its title is in English, French and Portuguese. It works with the keyboard and a screen reader, from the narrowest phone to a wide screen, in the light and the dark theme.
   - The `README.md` of the website names the block and its fields.
-- **In the Career Database, by the owner:** switch off the mathematics tutoring of 2019 for the website, because the experiences already show three more recent tutoring jobs, and leave the solidarity volunteering of 2026 on.
-- **In this app, to decide then:** the website switch of an interest does nothing. Either it goes, or the form says so.
+- **In the Career Database, by the owner, also later:** switch off the mathematics tutoring of 2019 for the website, because the experiences already show three more recent tutoring jobs, and leave the solidarity volunteering of 2026 on.
+- **In this app, decided by the owner:** the website switch of an interest does nothing. The field stays, and the form says that it changes nothing on the website. This does not have to wait for the block.
+  - One sentence next to **Show on website (pllima.com)** in the form of an interest, read out together with the switch (`aria-describedby`), such as "Interests are not shown on the website, so this changes nothing there."
+  - What is stored, the filter by website and the sort order stay as they are.
+  - With it come a component test, the axe and layout checks, and a manual test in SEC with its step in `check:app`.
 
 ### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, Released in `v2.5.0`)
 - **Status:** ⏳ PUB-3, PUB-5, PUB-8, NAV-1 and NAV-2 were done by the owner on Linux on December 24, 2026, before the second round below, and no problem was reported. TRK-9 was done on December 25, 2026: it works, and the message on the Main Menu that was missing is there now. `npm run check:app` does 132 of the 171 tests, among them TRK-1 to TRK-18, and all pass.

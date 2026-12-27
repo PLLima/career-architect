@@ -23,6 +23,7 @@ import { intakeTests } from './app/intake.mjs';
 import { profileTests } from './app/profiles.mjs';
 import { restartTests } from './app/restart.mjs';
 import { startService } from './app/service.mjs';
+import { settingsTests } from './app/settings.mjs';
 import { studioTests } from './app/studio.mjs';
 import { windowTests } from './app/window.mjs';
 import { countOf, findBrowser, inWindow, servePages } from './browser.mjs';
@@ -44,6 +45,7 @@ const TESTS = {
   ...restartTests,
   ...profileTests,
   ...applicationTests,
+  ...settingsTests,
 };
 
 const { words, output } = readArguments();

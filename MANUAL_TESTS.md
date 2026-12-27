@@ -99,10 +99,10 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
 | ☐ | INS-1 💻 | Install as the README says ("Install from a Release"). **Linux:** the `.deb` or `.rpm`. **Windows:** MiKTeX and Poppler first, then the `.msi` or `.exe`. **macOS:** MacTeX and Poppler first, then the `.dmg`. | It installs. On Linux, TeX Live and Poppler come with it. Windows and macOS warn once, because the app is not signed, and let you go on. |
-| ☐ | INS-2 💻 | Start the app from the system's menu, without a settings file. | The window opens on the **Main Menu**. The header names a problem, and opening it shows **System Diagnostics** with what is missing. |
-| ☐ | INS-3 💻 | Select **Open settings folder**. | Your file manager opens at the settings file. |
-| ☐ | INS-4 💻 | Fill in the database and Gemini settings, save the file, and start the app again. | Your name is on the Main Menu, with the number of entries of each section. The header shows no problem. |
-| ☐ | INS-5 | Disconnect from the internet and select **Check the connections again** in the header. Connect and select it again. | The problems are named in plain words, then go away. No setting, key or address is shown. |
+| ☐ | INS-2 🤖 💻 | Start the app from the system's menu, without a settings file. | The window opens on the **Main Menu**. The header names a problem, and opening it shows **System Diagnostics** with what is missing. |
+| ☐ | INS-3 🤖 💻 | Select **Open settings folder**. | Your file manager opens at the settings file. |
+| ☐ | INS-4 🤖 💻 | Fill in the database and Gemini settings, save the file, and start the app again. | Your name is on the Main Menu, with the number of entries of each section. The header shows no problem. |
+| ☐ | INS-5 🤖 | Disconnect from the internet and select **Check the connections again** in the header. Connect and select it again. | The problems are named in plain words, then go away. No setting, key or address is shown. |
 | ☐ | INS-6 💻 | Look at the settings file's permissions. | Only you can read it (Linux and macOS: `-rw-------`). |
 
 ### 2. Window, navigation and keyboard (NAV)
@@ -302,8 +302,8 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
 | ☐ | ERR-1 🤖 | Disconnect from the internet and generate a document. | The problem is explained in plain words. Connect, and **Continue** or **Generate** works again. |
-| ☐ | ERR-2 | Put a wrong Gemini key in the settings file, start the app again, and generate. Put the right one back afterwards. | A message says what is wrong, offers what can be done, and does not show the key. |
-| ☐ | ERR-3 | With a Free Tier key set, select **Retry with Gemini Free Tier** when it is offered (it is when the paid account has no credit left). | The privacy note is shown first, and only what failed is written again. |
+| ☐ | ERR-2 🤖 | Put a wrong Gemini key in the settings file, start the app again, and generate. Put the right one back afterwards. | A message says what is wrong, offers what can be done, and does not show the key. |
+| ☐ | ERR-3 🤖 | With a Free Tier key set, select **Retry with Gemini Free Tier** when it is offered (it is when the paid account has no credit left). | The privacy note is shown first, and only what failed is written again. |
 | ☐ | ERR-4 💻 | With Ollama installed, choose **Local** and generate a resume. | It is slow (about 7 minutes for a document without a graphics card), but it works, and nothing goes to Gemini. |
 | ☐ | ERR-5 💻 | In **Local**, draft a Career Intake from a screenshot. | The text of the picture is read on your computer. |
 

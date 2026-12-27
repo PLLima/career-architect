@@ -9,7 +9,7 @@ whose plan has a form of its own (one of an older version, or rewritten by hand)
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,6 +21,8 @@ from src.api.run_progress import (
     fitting,
     proofreading,
     repairing,
+    shortened,
+    shortening,
     writing,
 )
 from src.api.schemas import CompileResponse, CulturalStandardType, DocumentType
@@ -31,7 +33,7 @@ from src.utils.latex_scaffold import (
     assemble_local_latex_document,
     build_local_latex_scaffold,
 )
-from src.utils.layout_fit import fit_on_pages
+from src.utils.layout_fit import fit_on_pages, tighten_layout
 from src.utils.letter_editing import finish_letter
 from src.utils.pdf_compiler import LatexDiagnostic, build_auto_repair_feedback
 from src.utils.pii_shield import PIIShield
@@ -84,7 +86,7 @@ def _latex_event(target: RepairTarget, latex: str) -> str:
     )
 
 
-def _page_of_plan(spec: Stage2RenderSpec) -> str | None:
+def page_of_plan(spec: Stage2RenderSpec) -> str | None:
     """The page of a one-page resume, or None when only a model can lay its plan out."""
     target = spec.target
     if not target.document.is_one_page_resume or not spec.sanitized_data:
@@ -148,7 +150,7 @@ def stream_stage2_latex(
     """
     target = spec.target
     document = target.document
-    latex = _page_of_plan(spec)
+    latex = page_of_plan(spec)
     yield steps.begin(writing(document, from_plan=latex is not None), document)
     if latex is None:
         latex = _written_by_model(spec, coder_input)
@@ -183,6 +185,18 @@ class RepairPolicy:
 
 
 @dataclass(frozen=True)
+class ShorterPage:
+    """
+    A resume with less on its page, and what that is. `use` makes its plan the one of the
+    run, and returns the event that shows it.
+    """
+
+    latex: str
+    change: str
+    use: Callable[[], str]
+
+
+@dataclass(frozen=True)
 class AutoRepairSpec:
     """Parameters governing automatic Stage 2 LaTeX compile-error and overflow self-repair."""
 
@@ -192,6 +206,8 @@ class AutoRepairSpec:
     clean_fn: Callable[[str], str]
     target: RepairTarget
     policy: RepairPolicy = field(default_factory=RepairPolicy)
+    # Only for a page that Python laid out from a plan nobody changed.
+    shorter_pages: Callable[[], Iterable[ShorterPage]] | None = None
 
 
 def _is_repairable_compile_outcome(resp: CompileResponse) -> bool:
@@ -207,6 +223,39 @@ def _is_repairable_compile_outcome(resp: CompileResponse) -> bool:
     return not missing_pdflatex
 
 
+def _first_that_fits(
+    spec: AutoRepairSpec, pages: Iterable[ShorterPage]
+) -> tuple[ShorterPage, CompileResponse] | None:
+    """
+    The page that leaves out the least and fits, in its most comfortable layout. Each is
+    tried in the tightest one first, so that one build tells whether it can fit at all.
+    """
+    document_type = spec.target.document_type
+    for page in pages:
+        latex = spec.clean_fn(page.latex)
+        tightest = spec.compile_fn(tighten_layout(latex, document_type, 1.0))
+        if tightest.success and not tightest.page_overflow:
+            return page, fit_on_pages(spec.compile_fn, spec.compile_fn(latex), document_type)
+    return None
+
+
+def _stream_shortening(
+    spec: AutoRepairSpec, too_long: CompileResponse, steps: RunSteps
+) -> Generator[str, None, CompileResponse]:
+    """Leave out what matters least, without a model; `too_long` itself when nothing helps."""
+    document = spec.target.document
+    if spec.shorter_pages is None or not (too_long.success and too_long.page_overflow):
+        return too_long
+    yield steps.within(shortening(document), document)
+    found = _first_that_fits(spec, spec.shorter_pages())
+    if found is None:
+        return too_long
+    page, compiled = found
+    yield page.use()
+    yield _latex_event(spec.target, compiled.sanitized_latex)
+    return compiled.model_copy(update={"left_out": shortened(compiled.max_pages, page.change)})
+
+
 def stream_compile_with_auto_repair(
     spec: AutoRepairSpec,
     initial_latex: str,
@@ -215,9 +264,10 @@ def stream_compile_with_auto_repair(
     result_holder: list[CompileResponse] | None = None,
 ) -> Iterator[str]:
     """
-    Compile LaTeX, tighten the spacing of a document that runs past its last page, and
-    invoke bounded `CoderAgent.fix_latex()` passes for compile errors and for text that
-    is still too long, streaming `status`, `latex`, and final `compiled` SSE events.
+    Compile LaTeX, tighten the spacing of a document that runs past its last page, leave out
+    what matters least, and invoke bounded `CoderAgent.fix_latex()` passes for compile errors
+    and for text that is still too long, streaming `status`, `blueprint`, `latex`, and final
+    `compiled` SSE events.
     """
     target = spec.target
     policy = spec.policy
@@ -228,9 +278,10 @@ def stream_compile_with_auto_repair(
     if first_response.success and first_response.page_overflow:
         yield steps.within(fitting(document), document)
     compile_response = fit_on_pages(spec.compile_fn, first_response, target.document_type)
-    current_latex = compile_response.sanitized_latex
     if compile_response is not first_response:
-        yield _latex_event(target, current_latex)
+        yield _latex_event(target, compile_response.sanitized_latex)
+    compile_response = yield from _stream_shortening(spec, compile_response, steps)
+    current_latex = compile_response.sanitized_latex
 
     attempt = 0
     while attempt < policy.max_attempts and _is_repairable_compile_outcome(

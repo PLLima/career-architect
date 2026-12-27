@@ -209,6 +209,13 @@ def _fill(collections: FakeDB) -> None:
         getattr(collections, collection).docs = documents.docs
 
 
+def _tell_at_length(collections: FakeDB) -> None:
+    """The entry that answers to the posting has longer details than one page has room for."""
+    details = [f"Detail {n} of many, {'told at length, ' * 250}in the end." for n in (1, 2, 3)]
+    job = collections.professionals.docs[0]["experiences"][0]
+    job["detailedDescription"] = dict.fromkeys(("en", "fr", "pt-br"), details)
+
+
 def _age(collections: FakeDB) -> None:
     """Every saved document is a day older, so that days can be told apart."""
     for document in collections.resumes.docs + collections.coverLetters.docs:
@@ -232,11 +239,13 @@ def _add_check_routes(
 
     def set_conditions(
         seconds: float = 0.0, offline: bool = False, storage_set_up: bool = False,
-        github_refuses: bool = False,
+        github_refuses: bool = False, long_texts: bool = False,
     ) -> None:
         Conditions.seconds_per_answer = seconds
         Conditions.is_offline = offline
         github.refuses_updates = github_refuses
+        if long_texts:
+            _tell_at_length(collections)
         storage.credentials = (
             CloudinaryCredentials("check", "key", "secret") if storage_set_up else None
         )

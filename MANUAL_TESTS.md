@@ -240,6 +240,7 @@ Use the documents of the last section.
 | ☐ | EDT-8 🤖 € | Break it again, and select **Fix with AI & Recompile**. | The document compiles, with only that change. When several documents need a repair, one button repairs them all. |
 | ☐ | EDT-9 🤖 € | Select **Edit Raw** again, add a line for the model at the end, such as `(make the summary shorter)`, and select **Generate LaTeX from Blueprint**. | While it is written, the progress says that the plan has lines in a form of their own, so the AI model writes the text. |
 | ☐ | EDT-10 € | Generate a tailored resume again, and compare its plan with your entries in the Career Database. | Titles, dates, links and descriptions are the ones you saved. Only the summary and the reasons are new, and the summary claims nothing that you did not enter yourself. |
+| ☐ | EDT-11 🤖 | Give an entry that fits the posting three very long details, and generate a tailored resume. | While it is made, the progress says that the least relevant parts are being left out. The resume has one page, one sentence under the preview says what it leaves out or says less about, and the plan shows the same as the page. |
 
 ### 11. Export, publish and Saved Documents (PUB)
 

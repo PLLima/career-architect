@@ -6,11 +6,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass, replace
+from functools import partial
 
 from src.api.blueprint_stage import (
+    BlueprintJob,
+    ShorterPlan,
     build_blueprint_context,
     build_blueprint_job,
     go_on_from,
+    shorter_plans,
+    take_shorter_plan,
     write_blueprint,
 )
 from src.api.continued_run import finished_document
@@ -22,7 +27,9 @@ from src.api.latex_stage import (
     AutoRepairSpec,
     RepairPolicy,
     RepairTarget,
+    ShorterPage,
     Stage2RenderSpec,
+    page_of_plan,
     stream_compile_with_auto_repair,
     stream_stage2_latex,
 )
@@ -33,6 +40,7 @@ from src.api.pipeline_helpers import (
     build_exemplar_for_provider,
     format_verified_header_block,
     resolve_photo_for_document,
+    resolve_target_languages,
     to_strategy_schema,
 )
 from src.api.run_progress import RunDocument, planning
@@ -72,6 +80,27 @@ def _exemplar_block(ctx: StreamContext, document_type: DocumentType) -> str:
     )
 
 
+def _blueprint_event(
+    ctx: StreamContext,
+    progress: StreamProgress,
+    document_type: DocumentType,
+    blueprint: str,
+    job_description: str = "",
+) -> str:
+    payload = BlueprintResponse(
+        professional_id=ctx.candidate.prof_id,
+        blueprint=blueprint,
+        resolved_role=ctx.resolved_role,
+        job_description_used=job_description,
+        language=ctx.resolution.resolved_language,
+        strategy=ctx.resolution.strategy,
+        document_type=document_type,
+        strategy_resolution=to_strategy_schema(ctx.resolution),
+        entry_ids=list(progress.shared_selection.entry_ids),
+    )
+    return format_sse_event("blueprint", payload.model_dump())
+
+
 def _stream_blueprint(
     ctx: StreamContext,
     models: StageModels,
@@ -97,19 +126,34 @@ def _stream_blueprint(
     blueprint = write_blueprint(build_blueprint_job(ctx, models, document_type, doc_jd), shared)
     if document_type == "resume":
         progress.resume_blueprint = blueprint
-    payload = BlueprintResponse(
-        professional_id=ctx.candidate.prof_id,
-        blueprint=blueprint,
-        resolved_role=ctx.resolved_role,
-        job_description_used=doc_jd,
-        language=language,
-        strategy=ctx.resolution.strategy,
-        document_type=document_type,
-        strategy_resolution=to_strategy_schema(ctx.resolution),
-        entry_ids=list(shared.entry_ids),
-    )
-    yield format_sse_event("blueprint", payload.model_dump())
+    yield _blueprint_event(ctx, progress, document_type, blueprint, doc_jd)
     return blueprint
+
+
+def _shorter_pages(
+    ctx: StreamContext, models: StageModels, progress: StreamProgress, spec: Stage2RenderSpec
+) -> Callable[[], Iterator[ShorterPage]] | None:
+    """
+    The resume that this run just planned, with less and less on its page. None when it is
+    written in several languages, which all show the same entries, or when a model lays it out.
+    """
+    language, shared = ctx.resolution.resolved_language, progress.shared_selection
+    if len(resolve_target_languages(ctx.req, language)) > 1 or page_of_plan(spec) is None:
+        return None
+
+    def use(job: BlueprintJob, plan: ShorterPlan) -> str:
+        take_shorter_plan(job, plan, shared)
+        progress.resume_blueprint = plan.text
+        return _blueprint_event(ctx, progress, "resume", plan.text)
+
+    def pages() -> Iterator[ShorterPage]:
+        job = build_blueprint_job(ctx, models, "resume", "")
+        for plan in shorter_plans(job, shared):
+            latex = page_of_plan(replace(spec, plan=plan.text))
+            if latex is not None:
+                yield ShorterPage(latex, plan.change, partial(use, job, plan))
+
+    return pages
 
 
 def stream_document(  # pylint: disable=too-many-locals
@@ -166,17 +210,18 @@ def stream_document(  # pylint: disable=too-many-locals
     )
     keep_alive: float | str = 0 if is_last else models.warm_keep_alive
     written: list[str] = []
+    render_spec = Stage2RenderSpec(
+        provider=Config.resolve_provider(ctx.req.provider),
+        coder=models.coder,
+        shield=ctx.candidate.pii_shield,
+        clean_fn=tools.clean,
+        target=target,
+        sanitized_data=ctx.candidate.sanitized,
+        keep_alive=keep_alive,
+        plan=blueprint,
+    )
     yield from stream_stage2_latex(
-        Stage2RenderSpec(
-            provider=Config.resolve_provider(ctx.req.provider),
-            coder=models.coder,
-            shield=ctx.candidate.pii_shield,
-            clean_fn=tools.clean,
-            target=target,
-            sanitized_data=ctx.candidate.sanitized,
-            keep_alive=keep_alive,
-            plan=blueprint,
-        ),
+        render_spec,
         "\n\n".join(filter(None, coder_sections)),
         progress.steps,
         result_holder=written,
@@ -191,6 +236,10 @@ def stream_document(  # pylint: disable=too-many-locals
             keep_alive_during_repair=models.warm_keep_alive,
             keep_alive_final=keep_alive,
             max_attempts=Config.MAX_AUTO_REPAIR_ATTEMPTS,
+        ),
+        # A plan of an earlier run may have been edited since, and is printed as it is.
+        shorter_pages=(
+            None if finished else _shorter_pages(ctx, models, progress, render_spec)
         ),
     )
     holder: list[CompileResponse] = []

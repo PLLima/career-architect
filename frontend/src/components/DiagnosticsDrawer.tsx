@@ -41,6 +41,7 @@ export function DiagnosticsDrawer({
   const hasOverflow = Boolean(compileResult?.page_overflow);
   const maxPages = compileResult?.max_pages ?? 1;
   const autoRepairAttempts = compileResult?.auto_repair_attempts ?? 0;
+  const leftOut = compileResult?.left_out ?? '';
 
   return (
     <section className="min-w-0 shrink-0 border-t border-border-subtle bg-surface-panel">
@@ -116,6 +117,15 @@ export function DiagnosticsDrawer({
           )}
         </div>
       </div>
+
+      {leftOut && (
+        <p
+          data-testid="left-out-notice"
+          className="cursor-text select-text break-words border-t border-border-subtle px-4 py-2 text-xs text-text-secondary"
+        >
+          {leftOut}
+        </p>
+      )}
 
       {expanded && (
         <div className="grid gap-3 border-t border-border-subtle px-4 py-3 lg:grid-cols-2">

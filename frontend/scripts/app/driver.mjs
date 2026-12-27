@@ -152,8 +152,10 @@ export function driveApp(page, address, service) {
     /** What happens when somebody closes the desktop window. */
     closeWindow: () => page.evaluate(() => window.requestClose()),
     isWindowClosed: () => page.evaluate(() => window.wasClosed === true),
-    /** How the model behaves from now on: slow, or out of reach. */
-    /** What is not as usual: `seconds` per answer, `offline`, `storage_set_up`, `github_refuses`. */
+    /**
+     * What is not as usual: `seconds` per answer, `offline`, `storage_set_up`,
+     * `github_refuses`, `long_texts` in the Career Database.
+     */
     conditions: (unusual) => service.ask(`/api/check/conditions?${new URLSearchParams(unusual)}`),
     goTo: (view) => page.keyboard.press(`Alt+${view}`),
     async openSection(name) {

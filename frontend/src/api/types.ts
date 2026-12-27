@@ -176,6 +176,8 @@ export interface CompileResponse {
   page_overflow: boolean;
   max_pages?: number | null;
   auto_repair_attempts?: number;
+  /** What a resume that was too long does without now, as a sentence to show. */
+  left_out?: string;
 }
 
 export interface GenerateLatexRequest {

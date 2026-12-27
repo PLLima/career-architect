@@ -9,7 +9,7 @@ resume's other languages it shows the entries the first language chose.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -32,6 +32,7 @@ from src.prompts.strategy_rules import (
     page_budget,
     resolve_cultural_standard,
 )
+from src.utils.content_fit import shorter_choices, what_changed
 from src.utils.entry_choice import (
     NOTHING_TO_SHOW,
     UNREADABLE_ANSWER,
@@ -370,6 +371,39 @@ def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) ->
             blueprint = _choose_first(job, get_same_entries_rule(shared.lead.text)).text
     shared.entry_ids = _chosen_ids(job, shared.lead.choice)
     return blueprint
+
+
+@dataclass(frozen=True)
+class ShorterPlan:
+    """The plan of a resume that says less, and what it does without."""
+
+    choice: ResumeChoice
+    text: str
+    change: str
+
+
+def shorter_plans(job: BlueprintJob, shared: SharedSelection) -> Iterator[ShorterPlan]:
+    """
+    The plan that `shared` just chose, with less and less in it. There is none for a resume
+    that keeps the entries of an earlier one, because the user asked for exactly those.
+    """
+    if shared.lead is None or shared.earlier is not None:
+        return
+    chosen = shared.lead.choice
+    full = _content(job, chosen)
+    brief = _content(job, replace(chosen, target_matches=frozenset()))
+    for shorter in shorter_choices(chosen, full, brief):
+        # A skill that only a left-out entry proved goes with it.
+        skill_ids = _with_proven_skills(job, shorter).skill_ids or chosen.skill_ids
+        choice = replace(shorter, skill_ids=skill_ids)
+        content = _content(job, choice)
+        yield ShorterPlan(choice, write_plan(content), what_changed(full, content))
+
+
+def take_shorter_plan(job: BlueprintJob, plan: ShorterPlan, shared: SharedSelection) -> None:
+    """Make a shorter plan the choice of the run, as the letter and a saved resume need it."""
+    shared.lead = LeadBlueprint(job.language, plan.text, plan.choice)
+    shared.entry_ids = _chosen_ids(job, plan.choice)
 
 
 def go_on_from(job: BlueprintJob, finished: FinishedDocument, shared: SharedSelection) -> None:

@@ -384,6 +384,7 @@ describe('Studio UI Components', () => {
     expect(onJump).toHaveBeenCalledWith(12);
     fireEvent.click(screen.getByTestId('batch-fix-ai-drawer-button'));
     expect(onRunBatchFix).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('left-out-notice')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Raw pdflatex Log/i }));
     expect(screen.getByText('! Undefined control sequence.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Diagnostics/i }));
@@ -404,6 +405,7 @@ describe('Studio UI Components', () => {
           page_overflow: false,
           max_pages: 1,
           auto_repair_attempts: 2,
+          left_out: 'To fit on one page, the resume leaves out Chess.',
           artifact_id: 'art-1',
         }}
         fixFeedback=""
@@ -417,6 +419,7 @@ describe('Studio UI Components', () => {
     expect(screen.getByTestId('auto-repaired-badge')).toHaveTextContent(
       'Auto-repaired (2 passes)',
     );
+    expect(screen.getByTestId('left-out-notice')).toHaveTextContent('leaves out Chess.');
   });
 
   it('describes the open document in plain text, with the cover letter register', () => {

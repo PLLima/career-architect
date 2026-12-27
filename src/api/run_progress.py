@@ -163,6 +163,22 @@ def fitting(document: RunDocument) -> StepText:
     )
 
 
+def shortening(document: RunDocument) -> StepText:
+    """The free correction of a one-page resume that no spacing makes fit."""
+    return StepText(
+        "fit",
+        f"Shortening the {document.name}...",
+        "The text is still too long, so the least relevant parts are being left out, without "
+        "the AI model.",
+    )
+
+
+def shortened(max_pages: int | None, change: str) -> str:
+    """What the user reads about a resume that had to say less."""
+    limit = "one page" if (max_pages or 1) == 1 else count_of(max_pages or 1, "page")
+    return f"To fit on {limit}, the resume {change}. The plan says what the page shows now."
+
+
 def repairing(
     document: RunDocument, compiled: CompileResponse, attempt: int, max_attempts: int
 ) -> StepText:

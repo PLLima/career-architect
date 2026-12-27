@@ -221,6 +221,9 @@ const compiled = (failed) => ({
   page_overflow: failed,
   max_pages: 1,
   auto_repair_attempts: 1,
+  left_out:
+    'To fit on one page, the resume leaves out Analytical Engine Simulator for Three Platforms and ' +
+    'says less about Example Robotics. The plan says what the page shows now.',
 });
 
 /** The events of a finished run: two documents, the first with errors. */

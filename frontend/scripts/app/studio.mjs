@@ -333,6 +333,18 @@ export const studioTests = {
     await openLatex(app);
     await hasPdfWith(app, 'A document of the automatic check.');
   },
+  'EDT-11': async (app) => {
+    await app.conditions({ long_texts: true });
+    await app.describeJob(JOB);
+    await app.generate();
+    await app.sees(/^To fit on one page, the resume says less about Acme Systems\./);
+    await openLatex(app);
+    await hasPdfWith(app, 'Detail 1 of many');
+    await hasPdfWith(app, 'Detail 3 of many', false);
+    await app.button(/^1\. Blueprint/).click();
+    await app.sees(/^Detail 1 of many/);
+    await app.expect('The third detail', () => app.page.getByText(/^Detail 3 of/).count(), 0);
+  },
   'PUB-4': async (app) => {
     await app.chooseBaseline(ONLINE_RESUME);
     await app.generate();

@@ -225,6 +225,8 @@ class CompileResponse(BaseModel):
     page_overflow: bool = False
     max_pages: int | None = None
     auto_repair_attempts: int = 0
+    # What a page that was too long does without now, as one sentence for the user.
+    left_out: str = ""
 
 
 class GenerateLatexRequest(BaseModel):

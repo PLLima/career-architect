@@ -614,8 +614,8 @@ class ChangingTest(ApplicationsTest):
         self.client.put(url, json=POSTING)
         self.assertEqual(self.db.jobPostings.docs[0]["brief"], {"summary": ["An internship."]})
         self.client.put(url, json={**POSTING, "brief": {}})
-        self.assertIsNone(self.db.jobPostings.docs[0]["brief"])
-        self.assertIsNone(self.db.jobPostings.docs[0]["briefBasis"])
+        for name in ("brief", "briefBasis"):
+            self.assertNotIn(name, self.db.jobPostings.docs[0], "absent is what not written means")
         self.db.jobPostings.docs[0]["brief"] = {"tools": "?", "summary": [1, "Kept."], "x": ["y"]}
         self.assertEqual(self.listed()[0]["posting"]["brief"]["summary"], ["Kept."])
 
@@ -898,7 +898,7 @@ class EnglishTest(ApplicationsTest):
             with self.subTest(wrong):
                 refused = self.client.put(f"{self.url}/english", json=wrong)
                 self.assertEqual(refused.status_code, 422)
-        self.assertIsNone(self.db.jobPostings.docs[0]["brief"])
+        self.assertNotIn("brief", self.db.jobPostings.docs[0])
 
 
 if __name__ == "__main__":

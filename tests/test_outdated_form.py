@@ -125,7 +125,7 @@ class OutdatedFormTest(FormTest):
 
         self.db.applications.docs.clear()
         self.save_document(context={"description": "Sell engines."})
-        self.assertEqual((self.posting["brief"], self.posting["briefBasis"]), (None, None))
+        self.assertFalse({"brief", "briefBasis"} & set(self.posting), "both are gone")
         self.assertEqual(len(self.db.jobPostings.docs), 2, "the same posting")
 
 

@@ -168,8 +168,10 @@ class TrackingTest(ApplicationsTest):
         self.assertEqual((self.stored(), self.listed()), ((1, 0), []))
         left = self.db.jobPostings.docs[0]
         left["fetchedAt"] = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
+        left["brief"] = {"summary": ["Another exam."]}
         again = self.track(description="An exam in May.").json()
         self.assertEqual(again["posting"]["description"], "An exam in May.")
+        self.assertNotIn("brief", left, "what is entered now has none")
         self.assertEqual(self.stored(), (1, 1))
         _, other = self.save_document()
         self.client.delete(f"/api/applications/{other['id']}")
@@ -179,6 +181,10 @@ class TrackingTest(ApplicationsTest):
         """Also when it was over at once, where being open does not tell that it is there."""
         failed = {**EXAM, "state": "rejected"}
         first = self.track(failed, source="referral").json()
+        self.assertNotIn("brief", self.db.jobPostings.docs[0])
+        self.assertEqual(self.track(failed, source="referral").json(), first)
+        # Up to v2.5.0, a standard form that was not written yet was stored as empty.
+        self.db.jobPostings.docs[0]["brief"] = None
         self.assertEqual(self.track(failed, source="referral").json(), first)
         self.assertEqual(self.stored(), (1, 1))
         # Anything else is another attempt, and so is the same one once it was changed.

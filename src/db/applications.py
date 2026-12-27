@@ -79,6 +79,8 @@ FORM_NOT_REPLACED = (
     "The job posting was changed meanwhile, so its standard form was not replaced. "
     "Look at it, and try again."
 )
+# The standard form of a posting, and which text it was written from.
+_FORM_FIELDS = ("brief", "briefBasis")
 # A posting without an application this old was left by a save that was cut short.
 _ABANDONED_AFTER = datetime.timedelta(hours=1)
 # To see that a position has no application and to create one are two steps: requests that come
@@ -181,9 +183,12 @@ def _is_open(application: Mapping[str, Any]) -> bool:
 
 
 def _stored_form(brief: PostingBrief | None, basis: str) -> dict[str, Any]:
-    """A standard form and which text it was written from: only ever stored together."""
+    """
+    A standard form and which text it was written from: only ever stored together, and both
+    left out while there is none.
+    """
     lines = brief.stored() if brief else None
-    return {"brief": lines, "briefBasis": basis if lines else None}
+    return {"brief": lines, "briefBasis": basis} if lines else {}
 
 
 def _is_form_outdated(posting: Mapping[str, Any]) -> bool:
@@ -197,7 +202,7 @@ def _is_form_outdated(posting: Mapping[str, Any]) -> bool:
 
 
 def stored_posting(posting: PostingInput) -> dict[str, Any]:
-    """The fields of a posting that can be edited, as they are stored."""
+    """The fields of a posting that can be edited, as they are stored: no `brief` without one."""
     return {
         "company": posting.company,
         "title": posting.title,
@@ -207,6 +212,12 @@ def stored_posting(posting: PostingInput) -> dict[str, Any]:
         "status": posting.status,
         **_stored_form(posting.brief, basis_of(posting.description)),
     }
+
+
+def _replace_posting(fields: Mapping[str, Any]) -> dict[str, Any]:
+    """The change that gives a posting these fields, and takes a standard form it lost away."""
+    lost = {name: "" for name in _FORM_FIELDS if name not in fields}
+    return {"$set": dict(fields), **({"$unset": lost} if lost else {})}
 
 
 def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
@@ -421,9 +432,10 @@ class ApplicationRepository:
         its_posting = {"_id": application["jobPostingId"], **self._owner}
         stored = self._db.jobPostings.find_one(its_posting) or {}
         fields = stored_posting(posting)
+        change = _replace_posting(fields)
         if posting.brief is None or posting.brief.stored() == _read_brief(stored).stored():
-            del fields["brief"], fields["briefBasis"]
-        self._db.jobPostings.update_one(its_posting, {"$set": fields})
+            change = {"$set": {name: fields[name] for name in fields if name not in _FORM_FIELDS}}
+        self._db.jobPostings.update_one(its_posting, change)
         return self._format([application])[0]
 
     def _document_id(self, name: str, chosen: str | None, current: Any) -> Any:
@@ -571,7 +583,7 @@ class ApplicationRepository:
         form = _stored_form(english.brief, english.brief_basis)
         if english.replaces:
             self._replace_form(its_posting, form, english.replaces)
-        elif form["brief"]:
+        elif form:
             self._db.jobPostings.update_one({**its_posting, "brief": None}, {"$set": form})
         translations = {item.original: item.text for item in english.texts if item.text}
         if english.replaces and not translations:
@@ -697,7 +709,7 @@ class ApplicationRepository:
             ).inserted_id
         else:
             self._db.jobPostings.update_one(
-                {"_id": posting_id, **self._owner}, {"$set": its_posting}
+                {"_id": posting_id, **self._owner}, _replace_posting(its_posting)
             )
         application = {
             "professionalId": self._owner_id,

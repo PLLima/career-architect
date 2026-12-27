@@ -96,15 +96,16 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Decided on the way:** a posting that was saved before this says nothing, because nobody knows which text its form came from. A new form replaces the old one only while the text and the form are the ones that were read, so **Stop**, a lost connection or a change meanwhile leaves the old one.
 - **To do by hand:** TRK-36 once with a real model.
 
-### Audit of the Manual Tests That a Program Could Do (Noted December 27, 2026, Not Started)
-- **Today:** `npm run check:app` does 153 of the 187 manual tests, and 34 are left to a person. The audit goes through those 34 one by one, automates what it can, and says for each of the others why a person has to do it.
-- **First guess, to be checked by the audit:**
-  - *Likely with what `check:app` has* (the invented account and storage, the scripted model, a browser): INS-5, NAV-8, COR-9, MED-1 to MED-4, BAS-4, EDT-5, EDT-6, PUB-2, PUB-6, PUB-7, ERR-2 and ERR-3. The part that opens a folder window or another program stays with a person.
-  - *Only on an installed app, on a clean system* (a container or a machine of GitHub, for each system): INS-1 to INS-4, INS-6, SAF-6, UPD-1 to UPD-3, and the smallest window of NAV-5, which `check:layout` measures in a browser only. `scripts/smoke_desktop_backend.py` already starts the frozen backend there.
-  - *Partly, because the point is what a real model answers:* APP-11 (that the request names the entries that worked) and EDT-10 (that titles, dates and links are the stored ones).
-  - *A person:* NAV-7 (listening to a screen reader), NET-2 and TRK-34 (judging a real answer), PUB-1 (the folder window of the system), SAF-8 (restarting the computer), ERR-4 and ERR-5 (Ollama on this computer).
-- **Also part of it:** the tests that a program does already but that are marked €, 🌐 or 💻, too. For each, note what the program does not see, so that a person repeats only that.
-- **When it is done:** the marks in [MANUAL_TESTS.md](MANUAL_TESTS.md), its share of automated tests, and "What to test after a change" follow.
+### ✅ Audit of the Manual Tests That a Program Could Do (`8c76d9b` to `d82d5f4`, Done December 27, 2026)
+- **Result:** `npm run check:app` does 177 of the 190 manual tests, up from 156. Of the 34 that were left to a person, a program does 6 completely and 15 up to a small rest. [What is left for you](MANUAL_TESTS.md#what-is-left-for-you) says what the program does not see, and a test keeps that table complete.
+- **Still a person, and why:**
+  - *A clean system or an installed app:* INS-1, INS-6, SAF-6, UPD-1 to UPD-3, and the smallest installed window (NAV-5).
+  - *Listening, or judging what a real model wrote:* NAV-7, NET-2 and TRK-34.
+  - *This computer itself:* SAF-8 (restarting it), ERR-4 and ERR-5 (Ollama).
+- **Found on the way, and fixed:** four mistakes in what the app says or does without a connection, and with links in a PDF preview (the ledger).
+- **Nothing real is reached:** in trial runs, the check asked the real Google with an invented key, because Google's client uses another library than the one that was replaced. Every request was refused, and nothing personal was sent. The service of the check refuses every address outside this computer now, and `test_app_check_internet.py` guards it.
+- **To do by hand:** EDT-5 and EDT-6 once in the installed window, whose pages another browser draws.
+- **Observed once:** Python itself crashed in one run of its tests (signal 11, Python 3.14.4), in no line of this project. It did not come back in a full run and 40 repeats of the tests where it happened.
 
 ### ✅ Every Record of the Database Has the New Structure (`34e5345`, `73b109b`, Done December 27, 2026)
 - **Owner's request:** bring every record to the structure of `def-database-structure.md`, the old lists of entries of the resumes, too, instead of waiting for its next change.
@@ -583,6 +584,11 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **An Outdated Form Could Only Be Emptied** | **Write It Again with AI** replaces it after asking. Stop, a lost connection or a change meanwhile leaves the old one. A stopped check of a match, or writing in English, asks no model any more. | `0578528` | `test_outdated_form.py`, `MatchPart.test.tsx`, `ApplicationsView.test.tsx`, TRK-36 |
 | **A Typo Made the Form Out of Date** | A corrected typo in the text of a posting marked its standard form, and only a paid renewal or a change of the form took that away. **It Still Fits** keeps the form for the text as it is now, unless one of them changed meanwhile. | `68bf1ae` | `test_outdated_form.py`, `PostingPart.test.tsx`, layout view `applicationFormFits`, TRK-35 |
 | **Records in Older Forms** | Records kept the form of the version that stored them until their next change, and nothing said which ones differ. `scripts/update_database.py` reports every difference, asks what only a person can know, and converts each record in one write; a copy is needed first, and can be brought back. | `34e5345`, `73b109b` | `test_database_update.py`, `test_database_update_records.py`, `test_database_update_pages.py`, `test_database_update_files.py` |
+| **Diagnostics in Technical Words** | System Diagnostics showed error names, addresses and settings when a connection failed. They now say in plain words what is wrong. | `8c76d9b` | `test_health_probes.py`, `test_github_deploy.py`, INS-2, INS-5 |
+| **Links of a PDF Preview Did Nothing** | The selectable text lay above the links and took every click. A click that selects nothing now opens the link below, and the text of a link can still be selected. | `90034b1` | `pdfLinks.test.ts`, `PdfPreview.test.tsx`, EDT-5, EDT-6 |
+| **"Nothing to Download" While Offline** | **Sync from Cloud** said that the cloud was empty when it could not be reached. | `67193c1` | `test_media_manager.py`, MED-4 |
+| **A Lost Connection to Gemini in Technical Words** | The error named the library's exception. It now says that Gemini could not be reached. | `a4655f0` | `test_http_errors.py`, ERR-1 |
+| **Manual Tests a Program Can Do** | 34 tests were left to a person. A program now does 21 of them, 177 of 190 in all, and the guide says what it does not see. | `8d0bcaa`, `c87c77b`, `d19558e`, `bc5ddc9`, `d82d5f4` | `test_app_check_internet.py`, `test_manual_tests_guide.py`, `check:app` |
 
 ---
 

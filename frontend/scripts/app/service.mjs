@@ -114,6 +114,8 @@ export async function startService(port) {
     /** Ends it, and starts it with other values in its settings file than the usual ones. */
     async startAgain(others = {}) {
       await end();
+      // The next one does not know the PDFs that this one made.
+      artifacts.clear();
       hasUsualSettings = false;
       await start({ ...SETTINGS, ...others });
       hasUsualSettings = Object.keys(others).length === 0;

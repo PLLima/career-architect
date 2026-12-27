@@ -178,6 +178,13 @@ export const documentTests = {
     await app.expect('With one', async () => (await titlesOf(app)).includes('Simulation Engineer'), false);
     await app.choose('Application status', 'Not applied yet');
     await app.expect('Not applied yet', () => titlesOf(app), ['Simulation Engineer']);
+    await app.button('Clear filters').click();
+    await app.choose('Sort by', 'Application status');
+    for (const direction of ['Sort descending', 'Sort ascending']) {
+      const [first] = await titlesOf(app);
+      await app.expect('The one without an application is last', () => first, 'Simulation Engineer');
+      await app.button(direction).click();
+    }
     await app.openApplications();
     await app.updateStatus('I applied');
     await openSavedDocuments(app);

@@ -93,6 +93,16 @@ export const DOCUMENT_BROWSE: BrowseConfig<ArchivedDocument, null> = {
     { key: 'title', label: 'Title', value: (doc) => doc.target_role || null, defaultDir: 'asc' },
     { key: 'type', label: 'Type', value: documentType, defaultDir: 'asc' },
     {
+      // The furthest first, also of a document that several employers got.
+      key: 'application',
+      label: 'Application status',
+      value: ({ applications }) =>
+        applications.length > 0
+          ? Math.max(...applications.map((application) => STATUS_KEYS.indexOf(keyOf(application))))
+          : null,
+      defaultDir: 'desc',
+    },
+    {
       key: 'language',
       label: 'Language',
       value: (doc) => doc.target_language && languageName(doc.target_language),

@@ -1,4 +1,10 @@
-import { distinctOptions, yesNoFilter, type BrowseConfig } from './browse';
+import {
+  choiceSort,
+  distinctOptions,
+  yesNoFilter,
+  type BrowseConfig,
+  type FilterDef,
+} from './browse';
 import type { LinkedInBlock, LinkedInField } from './linkedinExport';
 
 /** How the LinkedIn blocks are searched, filtered and sorted. */
@@ -35,6 +41,27 @@ export function linkedInSearchText(entry: LinkedInEntry): string {
   ].join(' ');
 }
 
+const copyFilter: FilterDef<LinkedInEntry, LinkedInBrowseContext> = {
+  key: 'status',
+  label: 'Copy status',
+  allLabel: 'Any status',
+  options: () => [
+    { value: 'update', label: 'To update on LinkedIn' },
+    { value: 'copied', label: 'Already copied' },
+  ],
+  matches: (entry, value, { needsCopy }) =>
+    entry.fields.some((field) => !field.info && needsCopy(entry, field)) === (value === 'update'),
+};
+
+const lengthFilter = yesNoFilter<LinkedInEntry, LinkedInBrowseContext>(
+  'limit',
+  'Length',
+  'Any length',
+  (entry) => entry.fields.some((field) => overLimit(field) > 0),
+  'Over a limit',
+  'Within the limits',
+);
+
 export const LINKEDIN_BROWSE_CONFIG: BrowseConfig<LinkedInEntry, LinkedInBrowseContext> = {
   filters: [
     {
@@ -48,18 +75,7 @@ export const LINKEDIN_BROWSE_CONFIG: BrowseConfig<LinkedInEntry, LinkedInBrowseC
       matches: (entry, value) => entry.sectionLabel === value,
       scope: true,
     },
-    {
-      key: 'status',
-      label: 'Copy status',
-      allLabel: 'Any status',
-      options: () => [
-        { value: 'update', label: 'To update on LinkedIn' },
-        { value: 'copied', label: 'Already copied' },
-      ],
-      matches: (entry, value, { needsCopy }) =>
-        entry.fields.some((field) => !field.info && needsCopy(entry, field)) ===
-        (value === 'update'),
-    },
+    copyFilter,
     {
       key: 'organization',
       label: 'Organization',
@@ -88,24 +104,25 @@ export const LINKEDIN_BROWSE_CONFIG: BrowseConfig<LinkedInEntry, LinkedInBrowseC
         distinctOptions(entries, (entry) => [{ value: yearOf(entry), label: yearOf(entry) }]),
       matches: (entry, value) => yearOf(entry) === value,
     },
-    yesNoFilter(
-      'limit',
-      'Length',
-      'Any length',
-      (entry) => entry.fields.some((field) => overLimit(field) > 0),
-      'Over a limit',
-      'Within the limits',
-    ),
+    lengthFilter,
   ],
   sorts: [
     { key: 'order', label: 'Current first', defaultDir: 'asc', value: ({ position }) => position },
     { key: 'date', label: 'Date', defaultDir: 'desc', value: ({ date }) => date || null },
     { key: 'title', label: 'Title', defaultDir: 'asc', value: ({ title }) => title },
     {
+      key: 'section',
+      label: 'Section',
+      defaultDir: 'asc',
+      value: ({ sectionLabel }) => sectionLabel,
+    },
+    choiceSort(copyFilter),
+    {
       key: 'organization',
       label: 'Organization',
       defaultDir: 'asc',
       value: ({ organization }) => organization || null,
     },
+    choiceSort(lengthFilter),
   ],
 };

@@ -12,6 +12,7 @@ import {
 import {
   type BrowseConfig,
   type FilterDef,
+  type SortDef,
   dayFilters,
   distinctOptions,
 } from '../../utils/browse';
@@ -46,6 +47,18 @@ const byName = (
   allLabel,
   options: (items) => distinctOptions(items, (item) => [{ value: read(item), label: read(item) }]),
   matches: (item, value) => read(item) === value,
+});
+
+/** The order by such a name; an application without one comes last. */
+const sortByName = (
+  key: string,
+  label: string,
+  read: (application: Application) => string | null | false | undefined,
+): SortDef<Application, null> => ({
+  key,
+  label,
+  value: (application) => read(application) || null,
+  defaultDir: 'asc',
 });
 
 export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
@@ -145,18 +158,18 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
       value: ({ status }) => STAGES.indexOf(status.stage),
       defaultDir: 'desc',
     },
-    { key: 'title', label: 'Job title', value: ({ posting }) => posting.title, defaultDir: 'asc' },
     {
-      key: 'company',
-      label: 'Company',
-      value: ({ posting }) => posting.company,
-      defaultDir: 'asc',
+      key: 'status',
+      label: 'Status',
+      value: ({ status }) => STATUS_KEYS.indexOf(keyOf(status)),
+      defaultDir: 'desc',
     },
-    {
-      key: 'country',
-      label: 'Country',
-      value: ({ posting }) => posting.country || null,
-      defaultDir: 'asc',
-    },
+    sortByName('title', 'Job title', ({ posting }) => posting.title),
+    sortByName('company', 'Company', ({ posting }) => posting.company),
+    sortByName('country', 'Country', ({ posting }) => posting.country),
+    sortByName('source', 'Found through', ({ source }) => source && SOURCE_LABELS[source]),
+    sortByName('event', 'Event', ({ event_name: event }) => event),
+    sortByName('channel', 'How you applied', ({ channel }) => channel && CHANNEL_LABELS[channel]),
+    sortByName('posting', 'Job posting', ({ posting }) => POSTING_STATUS_LABELS[posting.status]),
   ],
 };

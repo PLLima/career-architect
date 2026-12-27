@@ -6,6 +6,7 @@
  */
 import type { LocalizedString, ProfileLocale, ProfileSectionName } from '../../api/profileTypes';
 import {
+  choiceSort,
   distinctOptions,
   yesNoFilter,
   type BrowseConfig,
@@ -137,6 +138,17 @@ const websiteFilter = yesNoFilter<Item, BrowseContext>(
   'Hidden from website',
 );
 
+const websiteSort = choiceSort(websiteFilter);
+
+const portfolioFilter = yesNoFilter<Item, BrowseContext>(
+  'active',
+  'Portfolio',
+  'Any status',
+  (item) => Boolean(record(item, 'metadata').isActive),
+  'Active',
+  'Inactive',
+);
+
 const skillFilter: SectionFilterDef = {
   key: 'skill',
   label: 'Linked skill',
@@ -228,6 +240,12 @@ function languageStandard(item: Item): string {
     : text(item.frameworkOrStandard).toUpperCase();
 }
 
+function standardLabel(standard: string): string {
+  return standard === NATIVE_STANDARD
+    ? 'Native'
+    : (findFrameworkSpec(standard)?.label ?? (standard || 'No standard'));
+}
+
 // ---------------------------------------------------------------------------
 // Per-section configuration
 
@@ -246,6 +264,8 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       startSort,
       localizedSort('title', 'Role title'),
       localizedSort('company', 'Company'),
+      choiceSort(statusFilter()),
+      websiteSort,
       linkedSkillsSort,
     ],
   },
@@ -261,6 +281,8 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       recentSort(),
       startSort,
       localizedSort('name', 'Name'),
+      choiceSort(statusFilter()),
+      websiteSort,
       linkedSkillsSort,
     ],
   },
@@ -285,6 +307,13 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       startSort,
       localizedSort('institution', 'Institution'),
       localizedSort('degree', 'Degree / program'),
+      textSort('type', 'Type', (item, { locale }) => {
+        const type = text(record(item, 'metadata').type);
+        return type && choiceLabel('educationType', type, locale);
+      }),
+      choiceSort(statusFilter(educationOngoing)),
+      websiteSort,
+      localizedSort('country', 'Country'),
     ],
   },
   skills: {
@@ -351,6 +380,10 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
             choiceLabel('skillGroup', text(item.subCategory), locale),
           ].join(' '),
       ),
+      textSort('subCategory', 'Sub-category', (item, { locale }) => {
+        const group = text(item.subCategory);
+        return group && choiceLabel('skillGroup', group, locale);
+      }),
       {
         key: 'proficiency',
         label: 'Proficiency',
@@ -375,13 +408,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
           distinctOptions(items, (item) => {
             const standard = languageStandard(item);
             return [
-              {
-                value: standard || 'none',
-                label:
-                  standard === NATIVE_STANDARD
-                    ? 'Native'
-                    : (findFrameworkSpec(standard)?.label ?? (standard || 'No standard')),
-              },
+              { value: standard || 'none', label: standardLabel(standard) },
             ];
           }),
         matches: (item, value) => (languageStandard(item) || 'none') === value,
@@ -391,20 +418,15 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       displayOrderSort,
       localizedSort('language', 'Language'),
       { key: 'level', label: 'Proficiency', defaultDir: 'desc', value: languageLevelRank },
+      textSort('standard', 'Standard', (item) => {
+        const standard = languageStandard(item);
+        return standard && standardLabel(standard);
+      }),
     ],
   },
   focusAreas: {
-    filters: [
-      yesNoFilter(
-        'active',
-        'Portfolio',
-        'Any status',
-        (item) => Boolean(record(item, 'metadata').isActive),
-        'Active',
-        'Inactive',
-      ),
-    ],
-    sorts: [displayOrderSort, localizedSort('title', 'Title')],
+    filters: [portfolioFilter],
+    sorts: [displayOrderSort, localizedSort('title', 'Title'), choiceSort(portfolioFilter)],
   },
   volunteering: {
     filters: [
@@ -417,6 +439,8 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       startSort,
       localizedSort('roleTitle', 'Role'),
       localizedSort('organization', 'Organization'),
+      choiceSort(statusFilter()),
+      websiteSort,
     ],
   },
   achievements: {
@@ -451,10 +475,11 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       localizedSort('event', 'Event / award'),
       localizedSort('issuer', 'Issuer'),
       localizedSort('eventType', 'Event type'),
+      websiteSort,
     ],
   },
   interests: {
     filters: [websiteFilter],
-    sorts: [displayOrderSort, localizedSort('title', 'Title')],
+    sorts: [displayOrderSort, localizedSort('title', 'Title'), websiteSort],
   },
 };

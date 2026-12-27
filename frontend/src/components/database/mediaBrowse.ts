@@ -1,6 +1,7 @@
 /** What each managed picture is, and the criteria the Visual Media Manager browses by. */
 import type { ManagedMediaAsset } from '../../api/profileTypes';
 import {
+  choiceSort,
   distinctOptions,
   yesNoFilter,
   type BrowseConfig,
@@ -73,19 +74,24 @@ function listFilter(
 const pixels = (asset: ManagedMediaAsset) =>
   asset.width && asset.height ? asset.width * asset.height : null;
 
+const kindOf = (asset: ManagedMediaAsset) => describeAsset(asset).kind;
+const formatOf = (asset: ManagedMediaAsset) => asset.asset_format.toUpperCase();
+
+const cloudFilter = yesNoFilter<ManagedMediaAsset, null>(
+  'cloud',
+  'Cloud copy',
+  'Any status',
+  (asset) => Boolean(asset.cloudinary_bytes),
+  'Saved in the cloud',
+  'Not in the cloud',
+);
+
 export const MEDIA_BROWSE_CONFIG: BrowseConfig<ManagedMediaAsset, null> = {
   filters: [
-    listFilter('kind', 'Type', 'All types', (asset) => [describeAsset(asset).kind]),
+    listFilter('kind', 'Type', 'All types', (asset) => [kindOf(asset)]),
     listFilter('usedIn', 'Used in', 'Any document', (asset) => describeAsset(asset).usedIn),
-    listFilter('format', 'Format', 'All formats', (asset) => [asset.asset_format.toUpperCase()]),
-    yesNoFilter(
-      'cloud',
-      'Cloud copy',
-      'Any status',
-      (asset) => Boolean(asset.cloudinary_bytes),
-      'Saved in the cloud',
-      'Not in the cloud',
-    ),
+    listFilter('format', 'Format', 'All formats', (asset) => [formatOf(asset)]),
+    cloudFilter,
   ],
   sorts: [
     {
@@ -94,6 +100,9 @@ export const MEDIA_BROWSE_CONFIG: BrowseConfig<ManagedMediaAsset, null> = {
       defaultDir: 'asc',
       value: (asset) => describeAsset(asset).label,
     },
+    { key: 'kind', label: 'Type', defaultDir: 'asc', value: kindOf },
+    { key: 'format', label: 'Format', defaultDir: 'asc', value: formatOf },
+    choiceSort(cloudFilter),
     {
       key: 'size',
       label: 'Cloud size',

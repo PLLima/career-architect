@@ -3,7 +3,13 @@ import type {
   RepositoryPatch,
   RepositorySuggestion,
 } from '../api/githubTypes';
-import { distinctOptions, yesNoFilter, type BrowseConfig } from './browse';
+import {
+  choiceSort,
+  distinctOptions,
+  yesNoFilter,
+  type BrowseConfig,
+  type FilterDef,
+} from './browse';
 import { checkLink } from './contactChecks';
 import { loadStoredRecord, saveStoredRecord, sessionStore } from './storedRecord';
 
@@ -139,27 +145,56 @@ const MISSING: ReadonlyArray<{
   { value: 'homepage', label: 'No website', isMissing: (repo) => !repo.homepage.trim() },
 ];
 
+type RepositoryFilter = FilterDef<GitHubRepository, SuggestionMap>;
+
+const suggestionFilter: RepositoryFilter = {
+  key: 'suggestions',
+  label: 'Suggestions',
+  allLabel: 'Any status',
+  options: () => [
+    { value: 'ready', label: 'To review' },
+    { value: 'done', label: 'Nothing to change' },
+    { value: 'none', label: 'Not asked yet' },
+  ],
+  matches: (repo, value, suggestions) => {
+    const suggestion = suggestions[repo.full_name];
+    const status = !suggestion
+      ? 'none'
+      : suggestionCount(repo, suggestion) > 0
+        ? 'ready'
+        : 'done';
+    return status === value;
+  },
+};
+
+const projectFilter: RepositoryFilter = yesNoFilter(
+  'project',
+  'Career Database',
+  'Any',
+  (repo) => Boolean(repo.project_id),
+  'Linked to a project',
+  'Not linked',
+);
+const forkFilter: RepositoryFilter = yesNoFilter(
+  'fork',
+  'Type',
+  'All types',
+  (repo) => repo.fork,
+  'Forks',
+  'My own',
+);
+const archivedFilter: RepositoryFilter = yesNoFilter(
+  'archived',
+  'State',
+  'Any state',
+  (repo) => repo.archived,
+  'Archived',
+  'Active',
+);
+
 export const REPOSITORY_BROWSE_CONFIG: BrowseConfig<GitHubRepository, SuggestionMap> = {
   filters: [
-    {
-      key: 'suggestions',
-      label: 'Suggestions',
-      allLabel: 'Any status',
-      options: () => [
-        { value: 'ready', label: 'To review' },
-        { value: 'done', label: 'Nothing to change' },
-        { value: 'none', label: 'Not asked yet' },
-      ],
-      matches: (repo, value, suggestions) => {
-        const suggestion = suggestions[repo.full_name];
-        const status = !suggestion
-          ? 'none'
-          : suggestionCount(repo, suggestion) > 0
-            ? 'ready'
-            : 'done';
-        return status === value;
-      },
-    },
+    suggestionFilter,
     {
       key: 'missing',
       label: 'Missing',
@@ -186,16 +221,9 @@ export const REPOSITORY_BROWSE_CONFIG: BrowseConfig<GitHubRepository, Suggestion
         ),
       matches: (repo, value) => repo.topics.includes(value),
     },
-    yesNoFilter(
-      'project',
-      'Career Database',
-      'Any',
-      (repo) => Boolean(repo.project_id),
-      'Linked to a project',
-      'Not linked',
-    ),
-    yesNoFilter('fork', 'Type', 'All types', (repo) => repo.fork, 'Forks', 'My own'),
-    yesNoFilter('archived', 'State', 'Any state', (repo) => repo.archived, 'Archived', 'Active'),
+    projectFilter,
+    forkFilter,
+    archivedFilter,
   ],
   sorts: [
     {
@@ -212,5 +240,15 @@ export const REPOSITORY_BROWSE_CONFIG: BrowseConfig<GitHubRepository, Suggestion
       defaultDir: 'desc',
       value: (repo) => repo.created_at || null,
     },
+    choiceSort(suggestionFilter),
+    {
+      key: 'language',
+      label: 'Language',
+      defaultDir: 'asc',
+      value: (repo) => repo.language || null,
+    },
+    choiceSort(projectFilter),
+    choiceSort(forkFilter),
+    choiceSort(archivedFilter),
   ],
 };

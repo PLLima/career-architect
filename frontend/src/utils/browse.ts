@@ -98,6 +98,21 @@ export function yesNoFilter<T, C>(
   };
 }
 
+/** The order that goes with a filter of fixed choices: that of its list. */
+export function choiceSort<T, C>(filter: FilterDef<T, C>): SortDef<T, C> {
+  return {
+    key: filter.key,
+    label: filter.label,
+    defaultDir: 'asc',
+    value: (item, ctx) => {
+      const own = filter
+        .options([item], ctx)
+        .findIndex(({ value }) => filter.matches(item, value, ctx));
+      return own < 0 ? null : own;
+    },
+  };
+}
+
 /** The filters "from" and "until" a day. One that is not complete yet filters nothing. */
 export function dayFilters<T, C>(
   labels: { from: string; until: string },

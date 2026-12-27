@@ -88,11 +88,11 @@ describe('LinkedIn browsing', () => {
     };
     expect(offered({})).toEqual({
       filters: ['section', 'status', 'organization', 'skill', 'year', 'limit'],
-      sorts: ['order', 'date', 'title', 'organization'],
+      sorts: ['order', 'date', 'title', 'section', 'status', 'organization', 'limit'],
     });
     expect(offered({ section: 'Projects' })).toEqual({
       filters: ['section', 'status', 'skill', 'limit'],
-      sorts: ['order', 'date', 'title', 'organization'],
+      sorts: ['order', 'date', 'title', 'status', 'organization', 'limit'],
     });
     // Languages have no date or organization, and one block has nothing to narrow or sort.
     expect(offered({ section: 'Languages' })).toEqual({

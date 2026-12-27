@@ -214,7 +214,7 @@ class GeminiCompanyResearcher:
         """
 
         def without_gemini() -> StrategyResolution:
-            # The same facts under the same names, which the other client hands on as well.
+            # The same facts under the same names, as every lookup of a company takes them.
             # pylint: disable=duplicate-code
             return self._fallback.resolve_strategy(
                 company=company,

@@ -172,6 +172,9 @@ class TitledText:
 class LinkedInText:  # pylint: disable=too-many-instance-attributes
     """The parts written in one language; those of other sections stay empty."""
 
+    # The API lists these fields itself, so that it never sends one that was only added here.
+    # pylint: disable=duplicate-code
+
     # Headline and about.
     headline: str = ""
     intro: str = ""

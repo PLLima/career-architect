@@ -8,6 +8,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from src.api.application_schemas import ApplicationContext, RecordedApplication
 from src.api.entered_values import checked
+from src.utils.company_profile import CompanyType
 from src.utils.countries import check_job_country, country_name
 
 DocumentType = Literal["resume", "cover_letter"]
@@ -30,18 +31,6 @@ RequestedStrategyType = Literal[
 ]
 CulturalStandardType = Literal["anglo_saxon", "continental"]
 ResolvedLanguageCode = Literal["en", "fr", "pt-br"]
-CompanyType = Literal[
-    "startup",
-    "scaleup",
-    "midsize",
-    "multinational",
-    "quant_ib",
-    "consulting",
-    "research_lab",
-    "public_institution",
-    "local_corporate",
-    "unknown",
-]
 ProfilePhotoType = Literal["ProfilePhoto.jpg", "ProfilePhoto_light.jpg"]
 
 

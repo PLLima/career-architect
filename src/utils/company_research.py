@@ -288,6 +288,8 @@ class CompanyResearchClient:
             engineering_focus=engineering_focus,
             sources=_merge_unique_sources(profile_sources, eng_sources),
         )
+        # The same facts under the same names, as every lookup of a company takes them.
+        # pylint: disable=duplicate-code
         return resolve_with_profile(
             profile,
             company=company,

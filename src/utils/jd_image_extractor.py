@@ -59,6 +59,9 @@ Return ONLY a valid JSON object with these exact string keys:
 class ExtractedJobPosting:
     """Structured text and optional metadata extracted from application images."""
 
+    # The API lists these fields itself, so that it never sends one that was only added here.
+    # pylint: disable=duplicate-code
+
     job_description: str
     role: str = ""
     company: str = ""

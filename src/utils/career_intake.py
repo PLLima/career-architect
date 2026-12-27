@@ -82,6 +82,9 @@ class IntakeEntryDraft:  # pylint: disable=too-many-instance-attributes
     `profileCore` holds the profile's `tagline` and `about`.
     """
 
+    # The API lists these fields itself, so that it never sends one that was only added here.
+    # pylint: disable=duplicate-code
+
     section: IntakeTargetName
     item: dict[str, Any]
     matched_skill_ids: list[str]

@@ -178,6 +178,9 @@ ContractKind = Literal["internship", "apprenticeship", "fixed_term", "permanent"
 class ClarificationQuestion:
     """Single optional pre-generation clarification question for the candidate."""
 
+    # The API lists these fields itself, so that it never sends one that was only added here.
+    # pylint: disable=duplicate-code
+
     id: str
     label: str
     question: str

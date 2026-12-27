@@ -125,6 +125,9 @@ class LatexDiagnostic:
 class CompileResult:  # pylint: disable=too-many-instance-attributes
     """Structured outcome of a LaTeX compilation attempt."""
 
+    # The API lists these fields itself, so that it never sends one that was only added here.
+    # pylint: disable=duplicate-code
+
     success: bool
     pdf_path: str
     tex_path: str

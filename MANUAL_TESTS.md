@@ -205,6 +205,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-7 🤖 € | Generate a resume for a posting written in French, in France. | The resume is in French, and the line about the format says why. |
 | ☐ | APP-8 🤖 | Open **Country**, type a word that is no country, and press `Esc`. Then type `braz` and press `Enter`. | The first finds nothing, and `Esc` closes only the list. The second chooses Brazil. |
 | ☐ | APP-9 🤖 € | Generate a resume for another position at the company of APP-1, with a similar job title. Then select **Look Up Again** in the lines about the company, and generate the resume once more. | The second run says that it uses what was found about the company, and on which day, instead of researching it. The lines about the company show the same day. After **Look Up Again**, the next run researches the company. When the search with Gemini failed and only free encyclopedias answered, nothing is kept, and there is no **Look Up Again**. |
+| ☐ | APP-10 🤖 🌐 | Generate a resume for an internship whose start date is flexible, answer the start date, and publish it. Then change the company in the form, select **Generate Resume**, and read the questions. | The start date holds your last answer, and the line below it says for which position and on which day you gave it. It can be changed, and nothing is written before you select **Apply & Generate**. A start date that has passed is never suggested, nor is the duration of another kind of contract. For a letter, your motivation is suggested only for the same company. |
 
 ### 8. Networking handout (NET)
 
@@ -412,6 +413,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13, TRK-20 and TRK-26 |
 | Applications and their postings | TRK, PUB-3 and PUB-8 |
+| What is remembered for the next document | APP-9 and APP-10 |
 | A new feature | Add its tests here, in the same change, and to the program when it can do them |
 
 ## Report

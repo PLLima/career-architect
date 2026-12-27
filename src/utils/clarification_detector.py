@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from src.utils.company_research import BASELINE_STRATEGIES, resolve_application_tier
 
@@ -185,6 +185,8 @@ _MONTHS_EN: tuple[str, ...] = (
 
 _YEAR_MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
 
+ContractKind = Literal["internship", "apprenticeship", "fixed_term", "permanent"]
+
 
 @dataclass(frozen=True)
 class ClarificationQuestion:
@@ -195,6 +197,8 @@ class ClarificationQuestion:
     question: str
     placeholder: str = ""
     suggested_default: str = ""
+    # Which earlier answer of the person is suggested, in a sentence they read.
+    suggestion_source: str = ""
     multiline: bool = False
 
 
@@ -293,6 +297,22 @@ def _classify_contract_scope(
     if is_full_time and not is_networking:
         return (False, True)
     return (is_networking, False)
+
+
+def contract_kind(role: str, job_description: str) -> ContractKind:
+    """
+    The contract that a posting offers, by the first word that names one: an internship, an
+    apprenticeship and a fixed-term job last differently and start at another time of the
+    studies. A posting without such a word is for a permanent job.
+    """
+    is_limited, _ = _classify_contract_scope(role, job_description, is_networking=False)
+    named = _ROLE_FIXED_TERM_RE.search(role) or _JD_FIXED_TERM_RE.search(job_description)
+    if not is_limited or named is None:
+        return "permanent"
+    word = named.group(0).lower()
+    if word.startswith(("alternance", "apprentice")):
+        return "apprenticeship"
+    return "fixed_term" if word.startswith(("fixed", "cdd", "v")) else "internship"
 
 
 def detect_clarification_questions(

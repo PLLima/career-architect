@@ -21,6 +21,7 @@ from src.api.local_downloads import local_save_errors
 from src.api.media_routes import register_media_manager_routes
 from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.profile_routes import register_profile_routes
+from src.api.question_suggestions import suggest_earlier_answers
 from src.api.safe_to_stop import SafeToStopMiddleware
 from src.api.schemas import (
     BlueprintResponse,
@@ -221,6 +222,7 @@ def create_app(
             strategy=req.strategy,
             professional_data=prof_doc,
         )
+        questions = suggest_earlier_answers(studio, req, questions, prof_doc)
         return ClarificationCheckResponse(
             questions=[
                 ClarificationQuestionSchema(
@@ -229,6 +231,7 @@ def create_app(
                     question=q.question,
                     placeholder=q.placeholder,
                     suggested_default=q.suggested_default,
+                    suggestion_source=q.suggestion_source,
                     multiline=q.multiline,
                 )
                 for q in questions

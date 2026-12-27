@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { LanguageCode } from './api/types';
 import type { AppView } from './appViews';
+import { ClarificationDialog } from './components/ClarificationDialog';
 import { CloseGuard } from './components/CloseGuard';
 import { KeepEntriesChoice } from './components/KeepEntriesChoice';
 import { RestoredWorkNotice } from './components/RestoredWorkNotice';
@@ -135,6 +136,27 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
           }))}
         />
       </main>,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in the questions before writing', async () => {
+    render(
+      <ClarificationDialog
+        actionLabel="Generate Resume"
+        onConfirm={vi.fn()}
+        onSkip={vi.fn()}
+        onCancel={vi.fn()}
+        questions={[false, true].map((multiline) => ({
+          id: `question-${multiline}`,
+          label: multiline ? 'Personal Motivation & Focus' : 'Preferred Start Date',
+          question: 'The posting does not say this.',
+          placeholder: 'e.g. July 2027',
+          suggested_default: 'July 2027',
+          suggestion_source: 'Suggested from your answer for Intern at Acme on December 1, 2026.',
+          multiline,
+        }))}
+      />,
     );
     expect(await accessibilityProblems()).toEqual([]);
   });

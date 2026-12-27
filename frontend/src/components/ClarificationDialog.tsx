@@ -27,7 +27,7 @@ function buildInitialAnswers(
 const ANSWER_FIELD_CLASS =
   'w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none';
 
-/** One answer box, with Ctrl/Cmd+Enter to apply. */
+/** One answer box, with Ctrl/Cmd+Enter to apply, and where its suggestion comes from. */
 function ClarificationAnswer({
   question,
   labelId,
@@ -46,20 +46,34 @@ function ClarificationAnswer({
     onChange,
     onSubmit,
   });
+  const sourceId = question.suggestion_source ? `clarify-source-${question.id}` : undefined;
   const common = {
     id: `clarify-${question.id}`,
     'aria-labelledby': labelId,
+    'aria-describedby': sourceId,
     placeholder: question.placeholder,
     ...bindings,
   };
-  return question.multiline ? (
-    <textarea
-      rows={3}
-      {...common}
-      className={`${ANSWER_FIELD_CLASS} resize-y p-2.5 font-sans`}
-    />
-  ) : (
-    <input type="text" {...common} className={`${ANSWER_FIELD_CLASS} px-3 py-2`} />
+  return (
+    <>
+      {question.multiline ? (
+        <textarea
+          rows={3}
+          {...common}
+          className={`${ANSWER_FIELD_CLASS} resize-y p-2.5 font-sans`}
+        />
+      ) : (
+        <input type="text" {...common} className={`${ANSWER_FIELD_CLASS} px-3 py-2`} />
+      )}
+      {sourceId && (
+        <p
+          id={sourceId}
+          className="cursor-text select-text break-words text-[11px] leading-relaxed text-text-muted"
+        >
+          {question.suggestion_source}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -88,7 +102,7 @@ export function ClarificationDialog({
       icon={HelpCircle}
       widthClass="max-w-lg"
       title="Quick Clarifications Before Generating"
-      description="These details are missing from the posting and your database. All fields are optional and apply only to this run."
+      description="These details are missing from the posting and your database. All fields are optional, and your answers can be suggested for other positions later."
       closeLabel="Cancel clarification"
       onClose={onCancel}
       footer={

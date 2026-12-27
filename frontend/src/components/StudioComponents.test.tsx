@@ -567,6 +567,47 @@ describe('Studio UI Components', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  it('says which earlier answer it suggests, and lets it be changed', () => {
+    const onConfirm = vi.fn();
+    const source =
+      'Suggested from your answer for Software Intern at Example Robotics on December 1, 2026.';
+    const question = { question: 'When?', placeholder: 'e.g. July 2027', multiline: false };
+    render(
+      <ClarificationDialog
+        actionLabel="Generate"
+        onConfirm={onConfirm}
+        onSkip={vi.fn()}
+        onCancel={vi.fn()}
+        questions={[
+          {
+            ...question,
+            id: 'preferred_start_date',
+            label: 'Preferred Start Date',
+            suggested_default: 'July 2027',
+            suggestion_source: source,
+          },
+          {
+            ...question,
+            id: 'preferred_duration',
+            label: 'Target Duration',
+            suggested_default: '',
+            suggestion_source: '',
+          },
+        ]}
+      />,
+    );
+    const start = screen.getByLabelText('Preferred Start Date');
+    expect(start).toHaveValue('July 2027');
+    expect(start).toHaveAccessibleDescription(source);
+    expect(screen.getByLabelText('Target Duration')).not.toHaveAttribute('aria-describedby');
+
+    fireEvent.change(start, { target: { value: 'September 2027' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply & Generate' }));
+    expect(onConfirm).toHaveBeenCalledWith(
+      '[Candidate Clarifications]\n- Preferred Start Date: September 2027',
+    );
+  });
+
   it('covers LatexEditor theme/readonly updates, diagnostics, and focusRequest line jumping', () => {
     const onChange = vi.fn();
     const onCompile = vi.fn();

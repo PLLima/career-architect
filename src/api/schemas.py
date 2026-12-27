@@ -349,6 +349,8 @@ class ClarificationQuestionSchema(BaseModel):
     question: str
     placeholder: str = ""
     suggested_default: str = ""
+    # Which earlier answer that is; empty when it is none.
+    suggestion_source: str = ""
     multiline: bool = False
 
 

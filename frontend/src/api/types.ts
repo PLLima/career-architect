@@ -295,6 +295,8 @@ export interface ClarificationQuestion {
   question: string;
   placeholder: string;
   suggested_default: string;
+  /** Which earlier answer is suggested, in a sentence to show; empty when it is none. */
+  suggestion_source?: string;
   multiline: boolean;
 }
 

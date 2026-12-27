@@ -477,12 +477,14 @@ const ANSWERS = {
 
 const QUESTIONS = ['start_date', 'motivation', 'relocation'].map((id) => ({
   id,
-  field: id,
   label: 'Preferred Start Date',
   question: 'The posting does not state a start date. When are you available to start this role?',
   placeholder: 'e.g. July or August 2027, September 2026, or immediately',
-  input_type: 'text',
-  suggestions: ['Immediate', '6 months'],
+  suggested_default: 'July or August 2027',
+  suggestion_source:
+    'Suggested from your answer for Embedded Flight Software Engineering Intern at Acme Aerospace ' +
+    'Research and Development on September 23, 2026.',
+  multiline: id === 'motivation',
 }));
 
 const SUGGESTION = {

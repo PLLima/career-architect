@@ -163,6 +163,34 @@ export const studioTests = {
     await generate(2);
     await app.seesNo('The next document will look this company up again.', banner);
   },
+  'APP-10': async (app) => {
+    // A day that is always ahead, whenever the check runs.
+    const start = `July ${new Date().getFullYear() + 1}`;
+    await app.describeJob(JOB);
+    await app.generate(start);
+    await app.button(/^Save & Publish/).first().click();
+    await app.sees(/^Saved Resume to Saved Documents/);
+    await app.page.getByLabel(/^Company/).fill('Another Company');
+    await app.button(/^Generate /).click();
+    const asked = app.page.getByTestId('clarification-dialog');
+    const field = asked.getByLabel('Preferred Start Date');
+    await field.waitFor();
+    await app.expect('The earlier answer', () => field.inputValue(), start);
+    await app.sees(
+      new RegExp(`^Suggested from your answer for ${JOB.role} at ${JOB.company} on `),
+      asked,
+    );
+    await field.fill('May 2020');
+    await app.button('Apply & Generate').click();
+    await stop(app).waitFor();
+    await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
+    await app.button(/^Save & Publish/).first().click();
+    await app.sees(/^Saved Resume to Saved Documents/);
+    // The last answer has passed, so the one before it is suggested.
+    await app.page.getByLabel(/^Company/).fill('A Third Company');
+    await app.button(/^Generate /).click();
+    await app.expect('The answer that is still ahead', () => field.inputValue(), start);
+  },
   'BAS-2': async (app) => {
     await app.chooseBaseline(ONLINE_RESUME);
     await app.generate();

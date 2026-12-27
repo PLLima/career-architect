@@ -32,6 +32,15 @@ from src.utils.skill_sorter import normalize_language_code
 KEEPING_STRATEGY = "generalist_online_resume"
 # Sections whose entries are single bullets; the others start with a title line.
 _LISTED_SECTIONS = frozenset({"achievements", "interests"})
+# Where the oldest resumes, saved before the app wrote them, list their entries.
+_OLDEST_LISTS = (
+    "includedEducationIds",
+    "includedProjectIds",
+    "includedExperienceIds",
+    "includedVolunteeringIds",
+    "includedAchievementIds",
+    "includedInterestIds",
+)
 
 
 def _entries_by_id(data: Mapping[str, Any], section: str) -> dict[str, dict[str, Any]]:
@@ -109,7 +118,13 @@ def entries_to_store(
     The entries that a saved resume shows: `entry_ids`, or those the blueprint names when it
     was edited by hand since the entries were chosen.
     """
-    known = set(entry_ids) or set(shown_entries(blueprint, profile, language))
+    return _stored_choice(
+        profile, set(entry_ids) or set(shown_entries(blueprint, profile, language))
+    )
+
+
+def _stored_choice(profile: Mapping[str, Any], entry_ids: set[str]) -> dict[str, Any]:
+    """The entries with these `_id`s, as a saved resume names them."""
     return {
         "entries": [
             {
@@ -119,7 +134,7 @@ def entries_to_store(
             }
             for section in ENTRY_NAMES
             for entry_id, entry in _entries_by_id(profile, section).items()
-            if entry_id in known
+            if entry_id in entry_ids
         ]
     }
 
@@ -139,10 +154,21 @@ def choice_to_store(
 
 
 def _choice_of(record: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[str, Any]:
-    """The stored choice; a resume saved before choices were kept is read from its text."""
+    """
+    The stored choice. A resume saved before choices were kept lists its entries in another
+    form, or only names them in its text.
+    """
     choice = record.get("resumeChoice")
     if isinstance(choice, dict) and isinstance(choice.get("entries"), list):
         return choice
+    lists = record.get("contentRefs")
+    listed = {
+        str(entry_id)
+        for name in _OLDEST_LISTS
+        for entry_id in ((lists.get(name) or []) if isinstance(lists, Mapping) else [])
+    }
+    if listed:
+        return _stored_choice(profile, listed)
     return entries_to_store(profile, _blueprint_of(record), _language_of(record))
 
 

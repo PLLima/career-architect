@@ -464,6 +464,28 @@ class EarlierResumeTest(unittest.TestCase):
         self.assertFalse(answer["summary_kept"])
         self.assertEqual(answer["added"], [])
 
+    def test_the_oldest_resumes_list_their_entries_by_id(self) -> None:
+        """They were saved without a plan, so nothing else says what they show."""
+        profile = _profile()
+        [project, *_], [job, *_] = profile["projects"], profile["experiences"]
+        record = {
+            "metadata": {"targetLanguage": "en", "generatedAt": SAVED_AT.isoformat()},
+            "contentRefs": {
+                "includedProjectIds": [ObjectId(), project["_id"]],
+                "includedExperienceIds": [job["_id"]],
+                "includedAchievementIds": None,
+                "includedSkillIds": [ObjectId()],
+            },
+            "finalOutput": {"latexPromptContext": "Target Company: Example Robotics."},
+        }
+        earlier = read_earlier_resume([record], profile)
+        assert earlier is not None
+        self.assertEqual(
+            [(entry.section, entry.entry_id) for entry in earlier.entries],
+            [("projects", str(project["_id"])), ("experiences", str(job["_id"]))],
+        )
+        self.assertFalse(earlier.summary_kept)
+
     def test_no_resume_or_no_entry_left_means_nothing_to_keep(self) -> None:
         """Without a project or an experience there is no resume to follow."""
         profile = self.studio.profile

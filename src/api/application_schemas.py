@@ -22,6 +22,7 @@ from src.utils.application_status import (
 )
 from src.utils.countries import COUNTRY_HINT, country_name, find_country
 from src.utils.entry_checks import check_line, check_text
+from src.utils.match_score import LineKind, MatchLevel, MatchPartName, Verdict
 
 PostingSource = Literal[
     "company_site", "job_board", "social_network", "search", "event", "recruiter", "referral",
@@ -269,6 +270,57 @@ class PostingSchema(BaseModel):
     fetched_at: str = ""
 
 
+class MatchProof(BaseModel):
+    """What proves a line, with its title at that time: an entry, an answer or the place."""
+
+    section: str
+    # Empty for an answer and for the place, which are no entries.
+    id: str
+    title: str
+
+
+class MatchLine(BaseModel):
+    """One thing a posting says, and how it compares."""
+
+    text: str
+    kind: LineKind
+    verdict: Verdict
+    proof: list[MatchProof] = Field(default_factory=list)
+    # Why it has this verdict. Empty when what the model wrote could not be trusted.
+    note: str = ""
+
+
+class MatchPart(BaseModel):
+    """One part of the number and the lines it is made of."""
+
+    name: MatchPartName
+    points: float
+    max_points: int
+    # `None` when it does not count.
+    percent: int | None = None
+    # How much of the number it makes, in percent.
+    share: int
+    # Why it does not count: fewer lines than a number needs, no focus area, nothing about the
+    # work in the posting, or no line with an answer that counts.
+    reason: Literal["", "too_few", "no_focus_areas", "nothing_said", "nothing_counts"] = ""
+    lines: list[MatchLine] = Field(default_factory=list)
+
+
+class MatchSchema(BaseModel):
+    """How much of what a posting asks for the Career Database proves."""
+
+    # `None`: too few lines count for a number.
+    score: int | None = None
+    level: MatchLevel | None = None
+    parts: list[MatchPart] = Field(default_factory=list)
+    # They do not change the number: one that does not fit can rule a position out.
+    conditions: list[MatchLine] = Field(default_factory=list)
+    checked_at: str
+    # Why it has to be checked again: the posting, an answer or the Career Database changed, or
+    # the method did, which leaves nothing to show.
+    outdated: Literal["", "changed", "method"] = ""
+
+
 class ApplicationSchema(BaseModel):
     """A stored application with its posting and the documents written for it."""
 
@@ -296,6 +348,8 @@ class ApplicationSchema(BaseModel):
     notes_original: str = ""
     # Whether something in it is not in English yet, or the posting not in its standard form.
     needs_english: bool = False
+    # `None`: not checked, or not readable any more.
+    match: MatchSchema | None = None
     created_at: str = ""
     updated_at: str = ""
 

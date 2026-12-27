@@ -9,6 +9,7 @@ their new form together with their next change.
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -22,6 +23,19 @@ NO_LONGER_STORED: Final = ("status", "appliedAt")
 def read_text(record: Mapping[str, Any], key: str) -> str:
     """A stored text, or "" without one."""
     return str(record.get(key) or "")
+
+
+def as_utc(value: Any) -> datetime.datetime | None:
+    """A stored moment: the database returns it in UTC without saying so."""
+    if not isinstance(value, datetime.datetime):
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=datetime.UTC)
+
+
+def read_moment(value: Any) -> str:
+    """A stored moment as text, or "" without one."""
+    moment = as_utc(value)
+    return moment.isoformat() if moment else ""
 
 
 def read_records(value: Any) -> list[dict[str, Any]]:

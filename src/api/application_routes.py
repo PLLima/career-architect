@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from src.api.application_schemas import (
@@ -25,13 +25,17 @@ from src.api.application_schemas import (
 )
 from src.api.http_errors import call_with_upstream_error_mapping
 from src.api.profile_routes import profile_mutation_errors
+from src.api.safe_to_stop import raise_if_nobody_waits
 from src.api.schemas import GeminiTierType, LLMProviderType
 from src.api.service import DocumentStudioService
 from src.db.applications import ApplicationRepository, OpenApplicationError
+from src.utils.running_work import RunStoppedError
+
+MATCH_STOPPED = "The check was stopped, so nothing was saved."
 
 
-class EnglishRequest(BaseModel):
-    """Which model writes (the default one when left out)."""
+class ModelChoice(BaseModel):
+    """Which model works (the default one when left out)."""
 
     provider: LLMProviderType | None = None
     gemini_tier: GeminiTierType | None = None
@@ -113,7 +117,7 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
 
     @api.post("/api/applications/{application_id}/suggestions", response_model=EnglishDraft)
     def draft_english(
-        application_id: str, req: EnglishRequest, professional_id: str | None = None
+        application_id: str, req: ModelChoice, professional_id: str | None = None
     ) -> EnglishDraft:
         """Write the job posting in its standard form and the other texts in English."""
         with _application_errors():
@@ -135,6 +139,36 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
         """Store the English texts next to the original ones."""
         with _application_errors():
             return _repo(professional_id).put_in_english(application_id, english)
+
+    @api.post("/api/applications/{application_id}/match", response_model=ApplicationSchema)
+    def check_match(
+        application_id: str,
+        req: ModelChoice,
+        request: Request,
+        professional_id: str | None = None,
+    ) -> ApplicationSchema:
+        """
+        Compare the job posting with the Career Database and store the result in one write.
+        Nothing is held or written while the model works, so it can end at any moment.
+        """
+        with _application_errors():
+            repo = _repo(professional_id)
+            comparison = repo.comparison_of(application_id)
+            try:
+                match = call_with_upstream_error_mapping(
+                    "POST /api/applications/match",
+                    lambda: repo.check_match(
+                        comparison, provider=req.provider, gemini_tier=req.gemini_tier
+                    ),
+                )
+                raise_if_nobody_waits(request)
+            except ValueError as exc:
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
+            except RunStoppedError as exc:
+                raise HTTPException(status_code=503, detail=MATCH_STOPPED) from exc
+            repo.store_match(application_id, match)
+            # Read again, so that a change that was saved meanwhile shows.
+            return _repo(professional_id).read(application_id)
 
     @api.delete("/api/applications/{application_id}", response_model=DeleteApplicationResponse)
     def delete_application(

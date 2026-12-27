@@ -9,10 +9,10 @@ entry, so it lists every skill instead.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from src.utils.latex_formatting import nfkd_key
+from src.utils.latex_formatting import nfkd_key, without_accents
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.skill_sorter import is_soft_skill_category
 
@@ -20,7 +20,7 @@ from src.utils.skill_sorter import is_soft_skill_category
 PROVING_SECTIONS = ("projects", "experiences", "volunteering")
 _NOT_PROSE = {"_id", "ref", "metadata", "timeline", "url", "link"}
 # "C" or "R" only count alone: not in "C#", "C-level", "R&D" or "C'est".
-_SHORT_NAME = 2
+SHORT_NAME = 2
 
 
 def _aliases(name: str) -> list[str]:
@@ -30,13 +30,17 @@ def _aliases(name: str) -> list[str]:
     return [alias for text in (name, *parts, *inside) if (alias := text.strip())]
 
 
+def find_name(text: str, name: str) -> Iterator[re.Match[str]]:
+    """Every place where a text has a whole name: "Java" is not in "JavaScript"."""
+    if len(name) <= SHORT_NAME:
+        return re.finditer(rf"(?<![\w+#.&'’-]){re.escape(name)}(?![\w+#&'’-]|\.\w)", text)
+    words = r"\s+".join(map(re.escape, without_accents(name).split()))
+    whole = rf"(?<![\w+#.]){words}(?![\w+#])"
+    return re.finditer(whole, without_accents(text), re.IGNORECASE)
+
+
 def _names(text: str, alias: str) -> bool:
-    if len(alias) <= _SHORT_NAME:
-        return bool(
-            re.search(rf"(?<![\w+#.&'’-]){re.escape(alias)}(?![\w+#&'’-]|\.\w)", text)
-        )
-    words = r"\s+".join(map(re.escape, nfkd_key(alias).split()))
-    return bool(re.search(rf"(?<![\w+#.]){words}(?![\w+#])", nfkd_key(text)))
+    return any(find_name(text, alias))
 
 
 def prose_of(value: Any) -> str:
@@ -52,7 +56,8 @@ def prose_of(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _linked_ids(entry: Mapping[str, Any]) -> set[str]:
+def linked_skill_ids(entry: Mapping[str, Any]) -> set[str]:
+    """The ids of the skills an entry is linked to."""
     refs = entry.get("techStackRefs")
     return {
         str(ref.get("_id") if isinstance(ref, Mapping) else ref)
@@ -74,7 +79,7 @@ def proven_skill_ids(
     Empty when nothing on the page proves one: what the job asks for never stands alone.
     """
     entries = list(shown_entries)
-    linked = set().union(*map(_linked_ids, entries))
+    linked = set().union(*map(linked_skill_ids, entries))
     prose = "\n".join([*map(prose_of, entries), summary])
     proven: set[str] = set()
     asked: set[str] = set()

@@ -83,6 +83,7 @@ CAN_END_ANYWHERE = {
     ("POST", "/api/linkedin/texts"),
     ("POST", "/api/linkedin/posts"),
     ("POST", "/api/applications/{application_id}/suggestions"),
+    ("POST", "/api/applications/{application_id}/match"),
 }
 
 

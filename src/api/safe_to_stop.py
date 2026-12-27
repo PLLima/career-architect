@@ -10,23 +10,43 @@ from __future__ import annotations
 
 import re
 
+from anyio import from_thread
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from src.utils.running_work import WORK, RunningWork, ServiceLeavingError
+from src.utils.running_work import (
+    WORK,
+    RunningWork,
+    RunStoppedError,
+    ServiceLeavingError,
+    raise_if_stopped,
+)
 
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
-# These only ask a model or build a PDF to look at: nothing lasts until it is saved.
+# These only ask a model or build a PDF to look at: nothing lasts until it is saved. A match is
+# stored by the last step, which is one write.
 _CAN_END_ANYWHERE = re.compile(
     r"/api/(strategy|pipeline|latex|jd|linkedin)/.+"
     r"|/api/intake/draft"
     r"|/api/.+/(similar|suggestions)"
+    r"|/api/applications/[^/]+/match"
 )
 
 
 def is_save(method: str, path: str) -> bool:
     """Whether stopping in the middle of this request could leave something half done."""
     return method not in _READS and _CAN_END_ANYWHERE.fullmatch(path) is None
+
+
+def raise_if_nobody_waits(request: Request) -> None:
+    """
+    Called by an endpoint that stores what a model answered, right before it does: end it when
+    the service is leaving or the page has closed the connection, as Stop does.
+    """
+    raise_if_stopped()
+    if from_thread.run(request.is_disconnected):
+        raise RunStoppedError
 
 
 class SafeToStopMiddleware:  # pylint: disable=too-few-public-methods

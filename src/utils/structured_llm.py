@@ -47,7 +47,7 @@ def extract_json_object(raw_output: str) -> dict[str, Any]:
     try:
         parsed = json.loads(candidate)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"The model's answer could not be read ({exc}). Try again.") from exc
+        raise ValueError("The model's answer could not be read. Try again.") from exc
 
     if not isinstance(parsed, dict):
         raise ValueError("The model's answer must be a JSON object.")  # noqa: TRY004

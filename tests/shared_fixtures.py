@@ -315,6 +315,22 @@ def choice_answer(reasons: dict[str, str], summary: str, *, targets: Sequence[st
     return json.dumps({"entries": entries, "summary": summary}, ensure_ascii=False)
 
 
+def matched_profile() -> dict[str, Any]:
+    """The profile with an active focus area and one that is switched off."""
+    return {
+        **trilingual_profile(),
+        "focusAreas": [
+            {
+                "_id": "f-1",
+                "title": {"en": "Compilers"},
+                "description": {"en": "Making programs run *faster*."},
+                "metadata": {"displayOrder": 1, "isActive": True},
+            },
+            {"_id": "f-2", "title": {"en": "Sales"}, "metadata": {"isActive": False}},
+        ],
+    }
+
+
 def cloudinary_folder_response(resources: list[Any]) -> httpx.Response:
     """
     Return a mocked Cloudinary Admin API `resources/by_asset_folder` payload.

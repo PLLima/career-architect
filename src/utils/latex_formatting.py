@@ -175,11 +175,15 @@ def get_locale_bundle(language: str) -> LocaleBundle:
     return _LOCALE_BUNDLES.get(norm, _LOCALE_BUNDLES["en"])
 
 
+def without_accents(text: str) -> str:
+    """The text with plain letters, in the same case."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
 def nfkd_key(text: str) -> str:
     """Accent-insensitive, case-folded sort key matching NFKD alphabetical order."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    return stripped.casefold()
+    return without_accents(text).casefold()
 
 
 def extract_localized_list(value: Any, language: str) -> list[str]:

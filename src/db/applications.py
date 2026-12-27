@@ -14,6 +14,7 @@ import datetime
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from bson.objectid import ObjectId
@@ -27,6 +28,7 @@ from src.api.application_schemas import (
     EnglishInput,
     EnglishText,
     HistoryStep,
+    MatchSchema,
     NewApplicationInput,
     PostingBrief,
     PostingInput,
@@ -38,12 +40,15 @@ from src.api.application_schemas import (
     StoredAnswer,
 )
 from src.api.profile_schemas import DocumentArchiveCollection
+from src.db.application_match import read_match, stored_match
 from src.db.application_records import (
     NO_LONGER_STORED,
+    as_utc,
     in_current_form,
     is_unsent,
     read_applied_at,
     read_history,
+    read_moment,
     read_records,
     read_stage_order,
     read_text,
@@ -62,9 +67,14 @@ from src.utils.countries import country_name
 from src.utils.english_texts import BRIEF_PARTS, is_english, write_in_english
 from src.utils.latex_formatting import nfkd_key
 from src.utils.local_time import local_now, stored_now
+from src.utils.match_career import Career, read_career
+from src.utils.match_check import Comparison, compare, what_to_compare
 
 NOT_FOUND = "This application is no longer there. Refresh the list."
 ALREADY_OPEN = "You already have an open application for this position."
+NOTHING_TO_COMPARE = "There was no job posting, so there is nothing to compare."
+NO_POSTING_TEXT = "First add the text of the job posting."
+NO_STANDARD_FORM = "First put the job posting in its standard form."
 # A posting without an application this old was left by a save that was cut short.
 _ABANDONED_AFTER = datetime.timedelta(hours=1)
 # To see that a position has no application and to create one are two steps: requests that come
@@ -78,18 +88,6 @@ _DOCUMENT_FIELDS: dict[str, tuple[str, DocumentArchiveCollection]] = {
 
 # What an application holds until something was sent.
 _NOTHING_SENT: dict[str, Any] = {"sentDocuments": [], "channel": None}
-
-
-def _as_utc(value: Any) -> datetime.datetime | None:
-    """A stored moment: the database returns it in UTC without saying so."""
-    if not isinstance(value, datetime.datetime):
-        return None
-    return value if value.tzinfo else value.replace(tzinfo=datetime.UTC)
-
-
-def _moment(value: Any) -> str:
-    moment = _as_utc(value)
-    return moment.isoformat() if moment else ""
 
 
 def _id_text(value: Any) -> str | None:
@@ -200,7 +198,7 @@ def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
         external_id=read_text(record, "externalId"),
         status=read_text(record, "status") or "unknown",
         brief=_read_brief(record),
-        fetched_at=_moment(record.get("fetchedAt")),
+        fetched_at=read_moment(record.get("fetchedAt")),
     )
 
 
@@ -260,6 +258,11 @@ class ApplicationRepository:
         self._owner_id = profile["_id"]
         self._owner = {"professionalId": build_professional_id_match(profile["_id"])}
 
+    @cached_property
+    def _career(self) -> Career:
+        """What postings are compared with: read once, and only when a match is there."""
+        return read_career(self._profile)
+
     def _find(self, application_id: str) -> dict[str, Any]:
         found = (
             self._db.applications.find_one({"_id": ObjectId(application_id), **self._owner})
@@ -269,6 +272,22 @@ class ApplicationRepository:
         if not isinstance(found, dict):
             raise ProfileItemNotFoundError(NOT_FOUND)
         return found
+
+    def _to_compare(self, application: ApplicationSchema) -> Comparison:
+        """What the posting says and what the app knows about the person."""
+        return what_to_compare(
+            application.posting.brief.model_dump(),
+            [(item.question, item.answer) for item in application.answered_questions],
+            self._career,
+        )
+
+    def _match_of(
+        self, record: Mapping[str, Any], application: ApplicationSchema
+    ) -> MatchSchema | None:
+        """How well the person matches a posting, when that was checked. An event has none."""
+        if application.posting.status == "none":
+            return None
+        return read_match(record.get("matchScore"), lambda: self._to_compare(application))
 
     def _format(self, stored: list[dict[str, Any]]) -> list[ApplicationSchema]:
         posting_ids = [application.get("jobPostingId") for application in stored]
@@ -315,20 +334,25 @@ class ApplicationRepository:
                 notes=read_text(application, "notes"),
                 company_research_original=read_text(application, "companyResearchOriginal"),
                 notes_original=read_text(application, "notesOriginal"),
-                created_at=_moment(application.get("createdAt")),
-                updated_at=_moment(application.get("updatedAt")),
+                created_at=read_moment(application.get("createdAt")),
+                updated_at=read_moment(application.get("updatedAt")),
             )
             for application in applications
         ]
-        for application in formatted:
+        for application, record in zip(formatted, applications, strict=True):
             application.needs_english = bool(
                 _posting_to_read(application) or _foreign_texts(application)
             )
+            application.match = self._match_of(record, application)
         return sorted(formatted, key=lambda application: application.updated_at, reverse=True)
 
     def list_applications(self) -> list[ApplicationSchema]:
         """Every application with its posting and documents, the latest change first."""
         return self._format(list(self._db.applications.find(self._owner)))
+
+    def read(self, application_id: str) -> ApplicationSchema:
+        """One application as the list shows it."""
+        return self._format([self._find(application_id)])[0]
 
     def _older_posting(self, application: Mapping[str, Any]) -> dict[str, Any]:
         """The posting of an application that does not say yet how it was found."""
@@ -469,7 +493,7 @@ class ApplicationRepository:
         agent: BaseAgent | None = None,
     ) -> EnglishDraft:
         """Have a model write what is not in English yet. Nothing is stored."""
-        application = self._format([self._find(application_id)])[0]
+        application = self.read(application_id)
         texts = {f"text_{n}": text for n, text in enumerate(_foreign_texts(application), 1)}
         written, model_used = write_in_english(
             _posting_to_read(application),
@@ -523,6 +547,47 @@ class ApplicationRepository:
 
         return self._change(application_id, change)
 
+    def comparison_of(self, application_id: str) -> Comparison:
+        """What is compared for an application; says what has to be done first."""
+        application = self.read(application_id)
+        posting = application.posting
+        if posting.status == "none":
+            raise ValueError(NOTHING_TO_COMPARE)
+        if not posting.brief.stored():
+            raise ValueError(NO_STANDARD_FORM if posting.description else NO_POSTING_TEXT)
+        return self._to_compare(application)
+
+    def check_match(
+        self,
+        comparison: Comparison,
+        *,
+        provider: str | None = None,
+        gemini_tier: str | None = None,
+        agent: BaseAgent | None = None,
+    ) -> dict[str, Any]:
+        """Compare a posting with the career data, as it will be stored. Nothing is yet."""
+        compared = compare(
+            comparison,
+            today=local_now().date(),
+            professional_data=self._profile,
+            provider=provider,
+            gemini_tier=gemini_tier,
+            agent=agent,
+        )
+        return stored_match(compared, comparison.basis)
+
+    def store_match(self, application_id: str, match: Mapping[str, Any]) -> None:
+        """
+        Store a match in one write. The day of the last change stays: nothing the person
+        entered changes, and a form that is open meanwhile can still be saved.
+        """
+        application = self._find(application_id)
+        written = self._db.applications.update_one(
+            {"_id": application["_id"], **self._owner}, {"$set": {"matchScore": dict(match)}}
+        )
+        if not written.matched_count:
+            raise ProfileItemNotFoundError(NOT_FOUND)
+
     def delete(self, application_id: str) -> None:
         """Delete an application, then its posting and any that a stopped save left alone."""
         with _CREATING:
@@ -533,7 +598,7 @@ class ApplicationRepository:
             abandoned = {
                 posting["_id"]
                 for posting in self._db.jobPostings.find(self._owner, {"fetchedAt": 1})
-                if (_as_utc(posting.get("fetchedAt")) or limit) < limit
+                if (as_utc(posting.get("fetchedAt")) or limit) < limit
             }
             unused = {application.get("jobPostingId"), *abandoned} - used
             self._db.jobPostings.delete_many({"_id": {"$in": list(unused)}, **self._owner})

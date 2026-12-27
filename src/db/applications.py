@@ -76,7 +76,7 @@ NOTHING_TO_COMPARE = "There was no job posting, so there is nothing to compare."
 NO_POSTING_TEXT = "First add the text of the job posting."
 NO_STANDARD_FORM = "First put the job posting in its standard form."
 FORM_NOT_REPLACED = (
-    "The job posting was changed meanwhile, so its standard form was not replaced. "
+    "The job posting was changed meanwhile, so its standard form stays as it is. "
     "Look at it, and try again."
 )
 # The standard form of a posting, and which text it was written from.
@@ -221,6 +221,7 @@ def _replace_posting(fields: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
+    brief, is_outdated = _read_brief(record), _is_form_outdated(record)
     return PostingSchema(
         company=read_text(record, "company"),
         title=read_text(record, "title"),
@@ -228,8 +229,10 @@ def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
         description=read_text(record, "description"),
         external_id=read_text(record, "externalId"),
         status=read_text(record, "status") or "unknown",
-        brief=_read_brief(record),
-        is_brief_outdated=_is_form_outdated(record),
+        brief=brief,
+        is_brief_outdated=is_outdated,
+        text_basis=basis_of(read_text(record, "description")) if is_outdated else "",
+        form_hash=hash_of(brief.stored()) if is_outdated else "",
         fetched_at=read_moment(record.get("fetchedAt")),
     )
 

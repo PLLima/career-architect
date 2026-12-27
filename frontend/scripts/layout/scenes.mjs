@@ -432,6 +432,11 @@ export function makeScenes(page, address) {
       await button('Write It Again with AI').click();
       await page.getByRole('alertdialog').waitFor();
     },
+    applicationFormFits: async () => {
+      await scenes.applicationFormOutdated();
+      await button('It Still Fits').click();
+      await page.getByRole('alertdialog').waitFor();
+    },
     // Written again without an end.
     applicationFormAgain: async () => {
       await page.evaluate(() => {

@@ -1,4 +1,4 @@
-import { Briefcase, Loader2, RefreshCcw, Square } from 'lucide-react';
+import { Briefcase, Check, Loader2, RefreshCcw, Square } from 'lucide-react';
 import { useRef } from 'react';
 import type { Posting } from '../../api/applicationTypes';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
@@ -18,11 +18,13 @@ interface PostingPartProps {
   /** Why it cannot be written again now, such as a check of the match, or nothing. */
   blocked: string | undefined;
   onRenew: () => void;
+  /** Says that the form still fits its text, after a typo was corrected for example. */
+  onKeep: () => void;
   onStop: () => void;
 }
 
 /** What the job posting says, in its standard form, and its own text on request. */
-export function PostingPart({ posting, run, blocked, onRenew, onStop }: PostingPartProps) {
+export function PostingPart({ posting, run, blocked, onRenew, onKeep, onStop }: PostingPartProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const hasForm = hasBrief(posting.brief);
   const isOutdated = posting.is_brief_outdated;
@@ -36,7 +38,8 @@ export function PostingPart({ posting, run, blocked, onRenew, onStop }: PostingP
       {isOutdated && (
         <OutdatedNote>
           This standard form is out of date, because the text of the job posting was changed after
-          it was written. Have it written again, or correct it with Edit Job Posting.
+          it was written. Have it written again, correct it with Edit Job Posting, or say that it
+          still fits.
         </OutdatedNote>
       )}
       {run && <EnglishResult run={run} />}
@@ -57,6 +60,12 @@ export function PostingPart({ posting, run, blocked, onRenew, onStop }: PostingP
             <RefreshCcw aria-hidden="true" className="h-3.5 w-3.5" />
             Write It Again with AI
           </button>
+          {!isRunning && (
+            <button type="button" onClick={onKeep} className={secondaryButtonClass}>
+              <Check aria-hidden="true" className="h-3.5 w-3.5" />
+              It Still Fits
+            </button>
+          )}
           <span role="status" className="text-xs text-text-muted">
             {isRunning && (
               <span className="inline-flex items-center gap-2">

@@ -78,6 +78,9 @@ export interface Posting extends PostingInput {
   brief: PostingBrief;
   /** Its text was changed after `brief` was written from it. */
   is_brief_outdated: boolean;
+  /** The text as it is now and the form as it is, as the service names them; "" when it fits. */
+  text_basis: string;
+  form_hash: string;
   fetched_at: string;
 }
 

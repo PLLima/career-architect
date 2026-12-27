@@ -213,6 +213,24 @@ export function ApplicationsView({
       },
     );
 
+  /** Says that the standard form of a posting belongs to its text as it is now. */
+  const keepForm = async ({ id, posting }: Application) => {
+    try {
+      return await api.putApplicationInEnglish(id, {
+        brief: posting.brief,
+        brief_basis: posting.text_basis,
+        replaces: posting.form_hash,
+        texts: [],
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // What was changed meanwhile, in another window, is what the next answer is about.
+        void load();
+      }
+      throw err;
+    }
+  };
+
   const add = (application: NewApplication) =>
     save(
       async () => {
@@ -420,6 +438,18 @@ export function ApplicationsView({
         >
           The AI writes it from the text of the job posting as it is now. The new form replaces the
           old one, together with every correction you made to it by hand.
+        </ConfirmDialog>
+      )}
+      {open && dialog?.action === 'fits' && (
+        <ConfirmDialog
+          title="Does the standard form still fit?"
+          confirmLabel="It Still Fits"
+          busy={isSaving}
+          onConfirm={() => void change(open.id, () => keepForm(open))}
+          onCancel={closeDialog}
+        >
+          {error ??
+            'The form stays as it is, and is no longer shown as out of date until the text changes again. This is right when the change of the text left every fact as it was, such as a corrected typo.'}
         </ConfirmDialog>
       )}
       {open && dialog?.action === 'details' && (

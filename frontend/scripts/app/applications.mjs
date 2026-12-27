@@ -890,6 +890,12 @@ export const applicationTests = {
     await app.openApplications();
     await app.openDetails(ROLE);
     await app.expect('After a restart', saysSo, [1, 1]);
+    await app.button('It Still Fits', true, card).click();
+    await app.confirm('It Still Fits');
+    await app.expect('With a form that still fits', saysSo, [0, 0]);
+    await app.sees('Write simulators in Python.', card);
+    await editPosting(app, 'Original text (optional)', `${POSTING} You will work in two labs.`);
+    await app.expect('With another new text', saysSo, [1, 1]);
     await editPosting(app, 'What you would do', 'Write simulators in a lab.');
     await app.expect('With a corrected form', saysSo, [0, 0]);
     await app.sees('Write simulators in a lab.', card);

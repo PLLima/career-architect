@@ -150,6 +150,8 @@ export function makeApplication({
       status: 'open',
       brief: makeBrief(),
       is_brief_outdated: false,
+      text_basis: '',
+      form_hash: '',
       fetched_at: '2026-11-30T09:00:00+00:00',
     },
     source: 'company_site',

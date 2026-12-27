@@ -469,6 +469,8 @@ const application = (index) => {
       status: ['open', 'closed', 'none'][index % 3],
       brief: index % 4 === 3 ? NO_BRIEF : BRIEF,
       is_brief_outdated: index === 1,
+      text_basis: index === 1 ? 'a'.repeat(64) : '',
+      form_hash: index === 1 ? 'b'.repeat(64) : '',
       fetched_at: '2026-11-30T09:00:00+00:00',
     },
     source: index % 2 ? 'company_site' : 'event',

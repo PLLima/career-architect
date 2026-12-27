@@ -95,6 +95,38 @@ describe('a standard form that is out of date', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('is up to date once somebody says that it still fits', async () => {
+    const posting = { ...OUTDATED.posting, text_basis: 'the text', form_hash: 'the form' };
+    const api = await show({ ...OUTDATED, posting });
+    const put = vi.spyOn(api, 'putApplicationInEnglish');
+    button('It Still Fits').focus();
+    press('It Still Fits');
+    press('Cancel');
+    expect(put).not.toHaveBeenCalled();
+
+    // Somebody else was faster: the reason is said, and the list is read again.
+    const reason = 'The job posting was changed meanwhile, so its standard form stays as it is.';
+    put.mockRejectedValueOnce(new ApiError(reason, 409));
+    press('It Still Fits');
+    const dialog = within(screen.getByRole('alertdialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'It Still Fits' }));
+    expect(await dialog.findByText(new RegExp(reason))).toBeInTheDocument();
+    expect(api.fetchApplications).toHaveBeenCalledTimes(2);
+
+    put.mockResolvedValueOnce(makeApplication({ match: makeMatch() }));
+    fireEvent.click(dialog.getByRole('button', { name: 'It Still Fits' }));
+    await waitFor(() => expect(screen.queryByText(/out of date/)).not.toBeInTheDocument());
+    expect(put).toHaveBeenLastCalledWith('a-1', {
+      brief: posting.brief,
+      brief_basis: 'the text',
+      replaces: 'the form',
+      texts: [],
+    });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 4, name: 'Job posting' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
   it('is up to date once it is corrected by hand', async () => {
     const api = await show();
     const corrected = makeApplication({ match: makeMatch({ outdated: 'changed' }) });
@@ -202,7 +234,8 @@ describe('writing a standard form again', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(part('Job posting').getByText('A job on engines.')).toBeInTheDocument();
     expect(part('Job posting').getByText(/^This standard form is out of date/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: 'Job posting' })).toHaveFocus();
+    const heading = screen.getByRole('heading', { level: 4, name: 'Job posting' });
+    await waitFor(() => expect(heading).toHaveFocus());
     await waitFor(() => expect(announced()).toHaveTextContent('The standard form is as it was.'));
   });
 

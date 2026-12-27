@@ -250,6 +250,7 @@ export function ApplicationDetailsPanel({
                 (english?.isRenewal ? undefined : writing)
               }
               onRenew={() => onAction('renewal')}
+              onKeep={() => onAction('fits')}
               onStop={onStopRenewal}
             />
           )}

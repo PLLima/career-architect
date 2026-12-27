@@ -288,6 +288,10 @@ class PostingSchema(BaseModel):
     brief: PostingBrief = Field(default_factory=PostingBrief)
     # The text was changed after `brief` was written from it. `False` when nobody knows.
     is_brief_outdated: bool = False
+    # Of an outdated form only: what says as `brief_basis` and `replaces` of an `EnglishInput`
+    # that this form still fits this text.
+    text_basis: str = ""
+    form_hash: str = ""
     fetched_at: str = ""
 
 

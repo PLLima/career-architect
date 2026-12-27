@@ -25,6 +25,7 @@ export type ApplicationAction =
   | 'stages'
   | 'posting'
   | 'renewal'
+  | 'fits'
   | 'details'
   | 'undo'
   | 'delete';

@@ -114,6 +114,27 @@ class OutdatedFormTest(FormTest):
         self.edit("Sell engines.")
         self.assertEqual([app["posting"]["is_brief_outdated"] for app in self.listed()], [True] * 2)
 
+    def test_it_can_still_fit(self) -> None:
+        """After a corrected typo: the form stays, and only for the text that somebody looked at."""
+        self.assertEqual(self.listed()[0]["posting"]["text_basis"], "", "it fits already")
+        seen = self.edit("Build engines!\nIn Paris.")
+        answer = {
+            "brief": seen["brief"],
+            "brief_basis": seen["text_basis"],
+            "replaces": seen["form_hash"],
+        }
+        self.edit("Sell engines.")
+        refused = self.client.put(f"{self.url}/english", json=answer)
+        self.assertEqual(refused.status_code, 409)
+        self.assertIn("stays as it is", refused.json()["detail"])
+        self.assertEqual(self.posting["briefBasis"], basis_of(self.TEXT))
+
+        self.edit("Build engines!\nIn Paris.")
+        kept = self.client.put(f"{self.url}/english", json=answer).json()["posting"]
+        self.assertEqual((kept["is_brief_outdated"], kept["brief"]), (False, seen["brief"]))
+        self.assertEqual(self.posting["brief"], self.BRIEF)
+        self.assertTrue(self.edit("Sell engines.")["is_brief_outdated"], "a new text counts again")
+
     def test_a_new_application_brings_both_or_neither(self) -> None:
         """Entered by hand with its form, or with a posting that a stopped save has left."""
         entered = {

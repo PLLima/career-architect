@@ -27,6 +27,12 @@ from src.utils.attached_files import (
     MAX_UPLOAD_BYTES,
     read_pdf_text,
 )
+from src.utils.connection_errors import (
+    CONNECT_ERRORS,
+    CONNECT_TIMEOUTS,
+    NETWORK_ERRORS,
+    TIMEOUTS,
+)
 from src.utils.entry_checks import check_line, check_text
 from src.utils.running_work import raise_if_stopped
 
@@ -252,7 +258,7 @@ def _answer_of(
             )
             try:
                 response = client.send(request, stream=True)
-            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            except (*CONNECT_ERRORS, *CONNECT_TIMEOUTS) as exc:
                 problem = exc
                 continue
             try:
@@ -363,9 +369,9 @@ def read_page(
         return _read(link, find or find_addresses, transport)
     except httpx.InvalidURL as exc:
         raise UnreadablePageError(NO_LINK) from exc
-    except httpx.TimeoutException as exc:
+    except TIMEOUTS as exc:
         raise UnreadablePageError(TOO_SLOW) from exc
-    except httpx.NetworkError as exc:
+    except NETWORK_ERRORS as exc:
         raise UnreadablePageError(NOT_REACHED) from exc
     except httpx.HTTPError as exc:
         raise UnreadablePageError(SITE_FAILED) from exc

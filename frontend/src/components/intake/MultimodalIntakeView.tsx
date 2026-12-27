@@ -692,7 +692,7 @@ export function MultimodalIntakeView({
                     ? 'Waiting for attachments to finish attaching…'
                     : readingLink
                       ? READING_A_LINK
-                    : `Draft Entry (${submitShortcutLabel()})`
+                      : `Draft Entry (${submitShortcutLabel()})`
                 }
                 onClick={() => void executeDraft()}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"

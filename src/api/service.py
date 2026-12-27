@@ -104,6 +104,7 @@ from src.utils.jd_image_extractor import JobDescriptionImageExtractor
 from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler, resolve_max_pages
 from src.utils.pii_shield import PIIShield
+from src.utils.track_record import read_track_record
 
 logger = logging.getLogger(__name__)
 
@@ -467,6 +468,9 @@ class DocumentStudioService:
                 keep_alive=keep_alive,
                 asked_for=f"{req.role or ''}\n{req.job_description}",
                 cultural_standard=resolution.cultural_standard,
+                track_record=read_track_record(
+                    corpus, active_strategy, req.role or "", professional_data
+                ),
             ),
             shared,
         )

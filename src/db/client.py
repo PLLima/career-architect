@@ -315,6 +315,7 @@ class DatabaseClient:
             "metadata": 1,
             "finalOutput.rawLatexCode": 1,
             "finalOutput.latexPromptContext": 1,
+            **_CHOSEN_ENTRIES,
         }
         docs = list(collection.find(query, projection))
         docs.sort(

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from src.agents.reasoner import ReasonerAgent
@@ -22,7 +22,11 @@ from src.api.pipeline_helpers import (
 )
 from src.api.schemas import DocumentType, FinishedDocument
 from src.config import Config
-from src.prompts.entry_choice_prompt import ASK_AGAIN_RULE, get_same_entries_rule
+from src.prompts.entry_choice_prompt import (
+    ASK_AGAIN_RULE,
+    get_same_entries_rule,
+    get_track_record_rule,
+)
 from src.prompts.local_prompts import (
     get_blueprint_translation_prompt,
     get_summary_update_prompt,
@@ -62,6 +66,7 @@ from src.utils.shown_achievements import with_results_first, without_told
 from src.utils.shown_skills import PROVING_SECTIONS, listed_skill_ids, proven_skill_ids
 from src.utils.structured_llm import extract_json_object
 from src.utils.summary_facts import FactSources
+from src.utils.track_record import TrackRecord
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +91,7 @@ class BlueprintJob:  # pylint: disable=too-many-instance-attributes
     keep_alive: float | str | None = 0
     asked_for: str = ""
     cultural_standard: str | None = None
+    track_record: TrackRecord = field(default_factory=TrackRecord)
 
 
 def build_blueprint_context(
@@ -147,6 +153,7 @@ def build_blueprint_job(
         keep_alive=models.warm_keep_alive,
         asked_for=f"{ctx.req.role or ''}\n{ctx.req.job_description}",
         cultural_standard=ctx.resolution.cultural_standard,
+        track_record=ctx.track_record,
     )
 
 
@@ -264,6 +271,14 @@ def _readable(job: BlueprintJob, choice: ResumeChoice) -> ResumeChoice:
     return choice if plan == content or not has_work else replace(choice, summary=_about_text(job))
 
 
+def _track_record_rule(job: BlueprintJob) -> str:
+    """How often the entries offered now were on earlier resumes that got further."""
+    ids = _stored_ids(job)
+    offered = [ref for section in ENTRY_NAMES for ref in entries_by_ref(job.candidate, section)]
+    shown = {ref: job.track_record.shown.get(ids.get(ref, ""), 0) for ref in offered}
+    return get_track_record_rule(job.track_record.resumes, shown)
+
+
 def _choose_entries(job: BlueprintJob, extra_rule: str = "") -> ResumeChoice:
     """Ask for the entries and the summary, once more when the answer names no entry."""
     if not any(entries_by_ref(job.candidate, section) for section in ENTRY_NAMES):
@@ -336,7 +351,7 @@ def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
 def _choose_first(job: BlueprintJob, extra_rule: str = "") -> LeadBlueprint:
     """The blueprint of a run's first language: a model chooses, or writes the whole Master CV."""
     if is_one_page_resume(job.document_type, job.strategy):
-        return _lead(job, _choose_entries(job, extra_rule))
+        return _lead(job, _choose_entries(job, extra_rule or _track_record_rule(job)))
     raw_text = _ask_reasoner(job, extra_rule)
     text = with_stored_achievements(raw_text, job.sanitized, job.language)
     return LeadBlueprint(job.language, text, _kept_choice(job, text, tuple(_stored_entries(job))))

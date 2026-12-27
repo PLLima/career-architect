@@ -113,20 +113,14 @@ def _about(data: Mapping[str, Any], language: str) -> str:
     return extract_localized_str(about, normalize_language_code(language))
 
 
-def _stored_choice(profile: Mapping[str, Any], entry_ids: set[str]) -> dict[str, Any]:
-    """The entries with these `_id`s, as a saved resume names them."""
-    return {
-        "entries": [
-            {
-                "section": section,
-                "id": entry_id,
-                "title": extract_localized_str(entry.get(ENTRY_NAMES[section][0]), "en"),
-            }
-            for section in ENTRY_NAMES
-            for entry_id, entry in _entries_by_id(profile, section).items()
-            if entry_id in entry_ids
-        ]
-    }
+def _stored_entries(profile: Mapping[str, Any], entry_ids: set[str]) -> list[KeptEntry]:
+    """The entries with these `_id`s that the Career Database still has."""
+    return [
+        KeptEntry(entry_id, section, extract_localized_str(entry.get(names[0]), "en"))
+        for section, names in ENTRY_NAMES.items()
+        for entry_id, entry in _entries_by_id(profile, section).items()
+        if entry_id in entry_ids
+    ]
 
 
 def _letters_of(text: str) -> str:
@@ -181,20 +175,31 @@ def choice_to_store(
     language = resume.language
     named = shown_entries(resume.blueprint, profile, language)
     missing = _missing_on_page(named, resume.latex, profile, language)
-    choice = _stored_choice(profile, (set(entry_ids) or set(named)) - missing)
+    entries = _stored_entries(profile, (set(entry_ids) or set(named)) - missing)
+    choice: dict[str, Any] = {
+        "entries": [
+            {"section": entry.section, "id": entry.entry_id, "title": entry.title}
+            for entry in entries
+        ]
+    }
     if strategy == KEEPING_STRATEGY:
         choice["about"] = _about(profile, language)
     return choice
 
 
-def _choice_of(record: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[str, Any]:
+def saved_entries(record: Mapping[str, Any], profile: Mapping[str, Any]) -> list[KeptEntry]:
     """
-    The stored choice. A resume saved before choices were kept lists its entries in another
-    form, or only names them in its text.
+    The entries that any saved resume shows. One saved before choices were kept lists them in
+    another form, or only names them in its text.
     """
     choice = record.get("resumeChoice")
-    if isinstance(choice, dict) and isinstance(choice.get("entries"), list):
-        return choice
+    stored = choice.get("entries") if isinstance(choice, Mapping) else None
+    if isinstance(stored, list):
+        return [
+            KeptEntry(str(entry["id"]), str(entry["section"]), str(entry.get("title") or ""))
+            for entry in stored
+            if isinstance(entry, Mapping) and entry.get("id") and entry.get("section")
+        ]
     lists = record.get("contentRefs")
     listed = {
         str(entry_id)
@@ -202,9 +207,9 @@ def _choice_of(record: Mapping[str, Any], profile: Mapping[str, Any]) -> dict[st
         for entry_id in ((lists.get(name) or []) if isinstance(lists, Mapping) else [])
     }
     if listed:
-        return _stored_choice(profile, listed)
+        return _stored_entries(profile, listed)
     named = shown_entries(_blueprint_of(record), profile, _language_of(record))
-    return _stored_choice(profile, set(named))
+    return _stored_entries(profile, set(named))
 
 
 def _blueprint_of(record: Mapping[str, Any]) -> str:
@@ -252,9 +257,9 @@ def _added_since(profile: Mapping[str, Any], saved_at: str, kept: set[str]) -> l
     ]
 
 
-def _compared(choice: Mapping[str, Any]) -> frozenset[str]:
+def _compared(entries: Sequence[KeptEntry]) -> frozenset[str]:
     """The entries that make two languages the same resume: only some of them show interests."""
-    return frozenset(e["id"] for e in choice["entries"] if e["section"] != "interests")
+    return frozenset(entry.entry_id for entry in entries if entry.section != "interests")
 
 
 def read_earlier_resume(
@@ -266,11 +271,8 @@ def read_earlier_resume(
     """
     if not records:
         return None
-    choices = [_choice_of(record, profile) for record in records]
-    chosen = [
-        KeptEntry(str(entry["id"]), str(entry["section"]), str(entry.get("title") or ""))
-        for entry in choices[0]["entries"]
-    ]
+    shown = [saved_entries(record, profile) for record in records]
+    chosen = shown[0]
     entries = [
         entry
         for entry in chosen
@@ -279,15 +281,15 @@ def read_earlier_resume(
     if not any(entry.section in {"projects", "experiences"} for entry in entries):
         return None
     same = [
-        (_language_of(record), _blueprint_of(record), choice)
-        for record, choice in zip(records, choices, strict=True)
-        if _compared(choice) == _compared(choices[0]) and summary_of(_blueprint_of(record))
+        (_language_of(record), _blueprint_of(record), record.get("resumeChoice"))
+        for record, its_entries in zip(records, shown, strict=True)
+        if _compared(its_entries) == _compared(chosen) and summary_of(_blueprint_of(record))
     ]
     facts = facts_of(profile)
 
-    def still_holds(language: str, text: str, choice: Mapping[str, Any]) -> bool:
-        is_same_about = choice.get("about") == _about(profile, language)
-        return is_same_about and not unsourced_numbers(summary_of(text), facts)
+    def still_holds(language: str, text: str, choice: Any) -> bool:
+        told = choice.get("about") if isinstance(choice, Mapping) else None
+        return told == _about(profile, language) and not unsourced_numbers(summary_of(text), facts)
 
     # The languages translate one another: one summary to correct means all of them.
     summary_kept = bool(same) and all(still_holds(*saved) for saved in same)

@@ -70,6 +70,22 @@ def get_same_entries_rule(plan: str) -> str:
     )
 
 
+def get_track_record_rule(resumes: int, shown: Mapping[str, int]) -> str:
+    """
+    On how many earlier resumes that got further each entry was, by `ref`; empty when that
+    says nothing. It only settles a tie (see `track_record.py`).
+    """
+    counts = [f"{ref} ({n})" for ref, n in sorted(shown.items(), key=lambda x: -x[1]) if n]
+    if not counts:
+        return ""
+    return (
+        f"TRACK RECORD: {resumes} earlier resumes for similar positions got further with the "
+        f"employer. How many of them showed each entry: {', '.join(counts)}. An entry without a "
+        "number may be newer than they are. Use this ONLY to decide between entries that fit the "
+        "posting equally well, NEVER against the posting."
+    )
+
+
 def _for_choosing(data: Mapping[str, Any]) -> dict[str, Any]:
     """The candidate without what the page takes from the database and no choice depends on."""
 

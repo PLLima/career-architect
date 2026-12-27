@@ -69,6 +69,7 @@ from src.utils.pdf_compiler import (
 from src.utils.pii_shield import PIIShield
 from src.utils.shared_selection import SharedSelection
 from src.utils.target_context import describe_target
+from src.utils.track_record import TrackRecord, read_track_record
 
 logger = logging.getLogger(__name__)
 
@@ -294,6 +295,7 @@ class StreamContext:
     base_job_description: str
     candidate: CandidatePayload
     corpus: HistoricalCorpus = field(default_factory=HistoricalCorpus)
+    track_record: TrackRecord = field(default_factory=TrackRecord)
 
 
 def build_compile_response(
@@ -367,6 +369,9 @@ def build_stream_context(
             header_block=header_block,
         ),
         corpus=corpus,
+        track_record=read_track_record(
+            corpus, resolution.strategy, req.role or "", professional_data
+        ),
     )
 
 

@@ -171,7 +171,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - **The whole posting counts:** 2,400 characters cut most postings short. The limit has to fit a posting, and a cut is said.
   - **A link to a repository on GitHub** in Career Intake leads to **Import from GitHub**, which reads it better than its page.
   - **The link stays** where it belongs: the posting keeps the address it came from, and a drafted entry can use it, character by character.
-- **To decide by the owner:** whether a pasted link is read at once or after a click on it. The rule is that nothing leaves the computer without an explicit action, so a click (**Read This Link**) is proposed. Links that a page itself contains are not followed.
+- **Decided by the owner (December 27, 2026):** a pasted link is read only after a click (**Read This Link**), because nothing leaves the computer without an explicit action. This applies to networking handouts, too, which open links by themselves today. Links that a page itself contains are not followed.
 - **Security and privacy:**
   - Build on `fetch_event_urls_context` in `src/utils/networking_context.py`, which refuses addresses of this computer and its network, checks every redirect, and limits size and time. One piece of code then serves all fields.
   - It looks the name of a site up twice, once to check it and once to connect. Connect to the address that was checked.

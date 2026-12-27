@@ -4,23 +4,17 @@ Tests for the skills of one-page resumes: only what the shown entries prove.
 
 from __future__ import annotations
 
-import json
 import unittest
-from dataclasses import replace
 from typing import Any
 from unittest.mock import MagicMock
 
 from src.api.blueprint_stage import BlueprintJob, write_blueprint
-from src.utils.blueprint_composer import summary_of, with_listed_skills
-from src.utils.data_sanitizer import (
-    compact_professional_data_for_llm,
-    sanitize_professional_data,
-)
 from src.utils.latex_renderer import render_deterministic_master_cv
-from src.utils.pii_shield import PIIShield
-from src.utils.shared_selection import SharedSelection, with_entry_refs
-from src.utils.shown_skills import keep_skills, proven_skill_ids
-from tests.shared_fixtures import trilingual_profile
+from src.utils.plan_text import summary_of
+from src.utils.shared_selection import SharedSelection
+from src.utils.shown_skills import keep_skills, listed_skill_ids, proven_skill_ids
+from tests.shared_fixtures import choice_answer, trilingual_profile
+from tests.test_shared_selection import job_for
 
 GENERALIST = "generalist_online_resume"
 
@@ -37,40 +31,25 @@ def _skill(skill_id: str, name: str, category: str = "hard_skill") -> dict[str, 
 def _profile() -> dict[str, Any]:
     """The fictional profile, with linked skills and two that no shown entry proves."""
     profile = trilingual_profile()
+    # The page has room for every project, so the skills of an unshown one need it gone.
+    profile["projects"] = profile["projects"][1:]
     profile["skills"] += [_skill("sk-5", "React & Next.js"), _skill("sk-6", "Java")]
-    profile["projects"][0]["techStackRefs"] = ["sk-1"]
-    profile["projects"][1]["techStackRefs"] = ["sk-2", "sk-4"]
+    profile["projects"][0]["techStackRefs"] = ["sk-2", "sk-4"]
     return profile
 
 
-def _blueprint(skills_title: str) -> str:
-    return (
-        "## Summary\nEngineer.\n\n"
-        f"## {skills_title}\n### Core\n- **Languages:** C#, Java, Python, React\n"
-        "**Spoken Languages**\n- English\n\n"
-        "## Projects\n### UK Energy Forecasting\n- Java is not mentioned in the database.\n"
-        "<!-- selection: proj-2, exp-1 -->"
-    )
-
-
 def _job(
-    language: str, strategy: str = GENERALIST, *, title: str = "", asked_for: str = ""
+    language: str,
+    strategy: str = GENERALIST,
+    *,
+    summary: str = "Engineer.",
+    asked_for: str = "",
+    translation: str = '{"summary": "Ingénieure."}',
 ) -> BlueprintJob:
-    sanitized = sanitize_professional_data(_profile(), strategy, target_language=language)
     reasoner = MagicMock()
-    reasoner.analyze_and_filter.return_value = _blueprint(title or "Technical & Language Skills")
-    reasoner.translate_blueprint.return_value = json.dumps({"summary": "Ingénieure."})
-    return BlueprintJob(
-        reasoner=reasoner,
-        shield=PIIShield(),
-        job_description="Context",
-        candidate=compact_professional_data_for_llm(with_entry_refs(sanitized), strategy),
-        sanitized=sanitized,
-        strategy=strategy,
-        document_type="resume",
-        language=language,
-        asked_for=asked_for,
-    )
+    reasoner.analyze_and_filter.return_value = choice_answer({"proj-1": "", "exp-1": ""}, summary)
+    reasoner.translate_blueprint.return_value = translation
+    return job_for(reasoner, language, strategy=strategy, profile=_profile(), asked_for=asked_for)
 
 
 class TestProvenSkills(unittest.TestCase):
@@ -135,12 +114,12 @@ class TestProvenSkills(unittest.TestCase):
 
 
 class TestSkillsSection(unittest.TestCase):
-    """The blueprint's skills section is written from the choice, not by the model."""
+    """The plan's skills section is written from the choice, not by the model."""
 
-    def test_the_model_cannot_pad_the_list(self) -> None:
-        """Skills of entries left out disappear, and the rest of the text stays."""
+    def test_only_proven_skills_are_listed(self) -> None:
+        """Skills that no shown entry has stay out, and the spoken languages are complete."""
         text = write_blueprint(_job("en"))
-        section = text.split("## Technical & Language Skills")[1].split("## Projects")[0]
+        section = text.split("## Technical & Language Skills")[1].split("## Technical Projects")[0]
         self.assertEqual(
             section.strip().splitlines(),
             [
@@ -148,27 +127,15 @@ class TestSkillsSection(unittest.TestCase):
                 "- **Spoken Languages:** English (Native), French (Fluent – C1)",
             ],
         )
-        self.assertIn("Java is not mentioned in the database.", text)
-        self.assertTrue(text.startswith("## Summary\nEngineer."))
 
-    def test_the_section_is_found_in_every_language(self) -> None:
-        """The three languages' titles, as Markdown headings or as bold lines."""
-        for language, title in (
-            ("en", "TECHNICAL & LANGUAGE SKILLS"),
-            ("fr", "Compétences techniques et linguistiques"),
-            ("pt-br", "Competências Técnicas e Idiomas"),
-        ):
-            for heading in (f"## {title}", f"**{title}**"):
-                with self.subTest(heading=heading):
-                    text = with_listed_skills(
-                        f"{heading}\n- Java\n## End",
-                        frozenset({"sk-2"}),
-                        _job(language).sanitized,
-                        language,
-                    )
-                    self.assertIn("Python", text)
-                    self.assertNotIn("Java", text)
-                    self.assertTrue(text.startswith(heading) and text.endswith("## End"))
+    def test_the_listed_skills_are_read_from_a_plan(self) -> None:
+        """A line that is mostly skills lists them, with or without a label; a sentence does not."""
+        skills = _profile()["skills"]
+        for line in ("- **Languages:** Python, C#", "Python | C# | Rust", "Python; C#"):
+            with self.subTest(line=line):
+                text = f"## Skills\n{line}\n- Built with Java, in two weeks, for a client."
+                self.assertEqual(listed_skill_ids(text, skills, "en"), {"sk-1", "sk-2"})
+        self.assertEqual(listed_skill_ids("", skills, "fr"), frozenset())
 
     def test_the_summary_is_found_in_every_language(self) -> None:
         """Its title in the three languages, as a Markdown heading or a bold line."""
@@ -186,19 +153,9 @@ class TestSkillsSection(unittest.TestCase):
     def test_the_summary_proves_skills_too(self) -> None:
         """A skill the summary names joins the list, in every language of the run."""
         shared = SharedSelection()
-        reasoner = MagicMock()
-        reasoner.analyze_and_filter.return_value = _blueprint(
-            "Technical & Language Skills"
-        ).replace("Engineer.", "Engineer who ships *Java* services.")
-        text = write_blueprint(replace(_job("en"), reasoner=reasoner), shared)
-        self.assertIn("- **Languages:** Java, Python, React & Next.js\n", text)
-        self.assertIn("Java, Python, React & Next.js\n", write_blueprint(_job("fr"), shared))
-
-    def test_a_text_without_the_section_is_left_alone(self) -> None:
-        """Nothing is guessed when there is no skills title or no choice."""
-        data = _job("en").sanitized
-        for text, chosen in (("## Projects\n- Java", {"sk-2"}), ("## Skills\n- Java", set())):
-            self.assertEqual(with_listed_skills(text, frozenset(chosen), data, "en"), text)
+        text = write_blueprint(_job("en", summary="Engineer who builds in *C#*."), shared)
+        self.assertIn("- **Languages:** C#, Python, React & Next.js\n", text)
+        self.assertIn("C#, Python, React & Next.js\n", write_blueprint(_job("fr"), shared))
 
     def test_a_targeted_resume_keeps_what_the_job_asks_for(self) -> None:
         """The job's skills are listed when the database holds them."""
@@ -208,24 +165,26 @@ class TestSkillsSection(unittest.TestCase):
         self.assertNotIn("Kotlin", text)
 
     def test_the_other_languages_list_the_same_skills(self) -> None:
-        """French and Portuguese take the skills of the first resume, even when it is rewritten."""
+        """French and Portuguese take the skills of the first resume, even when chosen again."""
         shared = SharedSelection()
         write_blueprint(_job("en"), shared)
         self.assertIn("Python, React & Next.js\n", write_blueprint(_job("fr"), shared))
-        reasoner = MagicMock()
-        reasoner.analyze_and_filter.return_value = _blueprint("Competências Técnicas e Idiomas")
-        reasoner.translate_blueprint.return_value = "{}"
-        again = replace(_job("pt-br"), reasoner=reasoner)
+        again = _job("pt-br", translation="{}")
+        reasoner = again.reasoner
+        assert isinstance(reasoner, MagicMock)
         again.sanitized.pop("i18n_strings")
         rewritten = write_blueprint(again, shared)
-        self.assertEqual(reasoner.analyze_and_filter.call_count, 1)
+        reasoner.analyze_and_filter.assert_called_once()
         self.assertIn("Python, React & Next.js\n", rewritten)
         self.assertNotIn("C#", rewritten)
 
     def test_a_master_cv_keeps_every_skill(self) -> None:
         """A Master CV shows every entry, whether a model writes it or not."""
-        job = _job("en", "master_cv", title="Skills & Languages")
-        self.assertIn("C#, Java, Python, React", write_blueprint(job))
+        job = _job("en", "master_cv")
+        written = "## Skills & Languages\n- C#, Java, Python, React"
+        assert isinstance(job.reasoner, MagicMock)
+        job.reasoner.analyze_and_filter.return_value = written
+        self.assertEqual(write_blueprint(job), written)
         self.assertIn("Java", render_deterministic_master_cv(job.sanitized, language="en"))
 
 

@@ -17,25 +17,19 @@ from typing import Any
 from bson import ObjectId
 
 from src.prompts.local_prompts import get_section_titles
-from src.utils.blueprint_composer import section_span, summary_of
+from src.utils.entry_refs import ENTRY_NAMES, entry_names
 from src.utils.fact_checks import unsourced_numbers
 from src.utils.latex_formatting import nfkd_key
 from src.utils.latex_scaffold import extract_localized_str
-from src.utils.shared_selection import (
-    ENTRY_NAMES,
-    WHY_LINK_RE,
-    EarlierResume,
-    KeptEntry,
-    WrittenParts,
-    entry_names,
-)
+from src.utils.plan_text import REASON_RE, WHY_LINK_RE, section_span, summary_of
+from src.utils.resume_content import ResumeChoice
+from src.utils.shared_selection import EarlierResume, KeptEntry
 from src.utils.shown_skills import prose_of
 from src.utils.skill_sorter import normalize_language_code
 
 # The one resume whose entries are chosen again for no reason but a corrected text: a
 # Master CV holds every entry, and the others answer to one posting or event.
 KEEPING_STRATEGY = "generalist_online_resume"
-_REASON_RE = re.compile(r"\(#why\s+[\"“](.*)[\"”]\s*\)")
 # Sections whose entries are single bullets; the others start with a title line.
 _LISTED_SECTIONS = frozenset({"achievements", "interests"})
 
@@ -154,8 +148,8 @@ def _language_of(record: Mapping[str, Any]) -> str:
     return normalize_language_code(_metadata_of(record, "targetLanguage") or "en")
 
 
-def _facts(profile: Mapping[str, Any]) -> str:
-    """Every text and date of the profile, to check the numbers of a kept summary."""
+def facts_of(profile: Mapping[str, Any]) -> str:
+    """Every text and date of the profile, to check what a summary claims."""
     dates = [
         str(entry.get("timeline"))
         for section in ENTRY_NAMES
@@ -216,12 +210,14 @@ def read_earlier_resume(
         for record, choice in zip(records, choices, strict=True)
         if _compared(choice) == _compared(choices[0]) and summary_of(_blueprint_of(record))
     ]
-    facts = _facts(profile)
+    facts = facts_of(profile)
+
+    def still_holds(language: str, text: str, choice: Mapping[str, Any]) -> bool:
+        is_same_about = choice.get("about") == _about(profile, language)
+        return is_same_about and not unsourced_numbers(summary_of(text), facts)
+
     # The languages translate one another: one summary to correct means all of them.
-    summary_kept = bool(same) and not any(
-        choice.get("about") != _about(profile, language) or unsourced_numbers(summary_of(text), facts)
-        for language, text, choice in same
-    )
+    summary_kept = bool(same) and all(still_holds(*saved) for saved in same)
     saved_at = _metadata_of(records[0], "generatedAt")
     return EarlierResume(
         saved_at=saved_at,
@@ -233,21 +229,22 @@ def read_earlier_resume(
     )
 
 
-def written_parts_of(
+def written_choice(
     blueprint: str, data: Mapping[str, Any], language: str, refs: Mapping[str, str]
-) -> WrittenParts:
+) -> ResumeChoice:
     """
-    The summary, reasons and tags of a saved blueprint, for the entries of `refs` (`_id` to
-    `ref`); a reason with a number the profile no longer holds is left out.
+    What a plan in any form says about the entries of `refs` (`_id` to `ref`): its summary,
+    reasons and tags; a reason with a number the profile no longer holds is left out.
     """
     lines = {
         refs[entry_id]: line
         for entry_id, (_, line) in shown_entries(blueprint, data, language).items()
         if entry_id in refs
     }
-    facts = _facts(data)
-    reasons = {ref: match[1] for ref, line in lines.items() if (match := _REASON_RE.search(line))}
-    return WrittenParts(
+    facts = facts_of(data)
+    reasons = {ref: match[1] for ref, line in lines.items() if (match := REASON_RE.search(line))}
+    return ResumeChoice(
+        refs=tuple(refs.values()),
         summary=summary_of(blueprint),
         reasons={
             ref: reason for ref, reason in reasons.items() if not unsourced_numbers(reason, facts)

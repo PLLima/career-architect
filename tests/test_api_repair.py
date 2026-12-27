@@ -2,7 +2,6 @@
 Integration tests for automatic Stage 2 LaTeX self-repair and seniority-aware page caps.
 """
 
-import json
 import shutil
 import tempfile
 import unittest
@@ -19,7 +18,12 @@ from src.api.service import DocumentStudioService
 from src.api.sse import stream_with_keepalive
 from src.utils.company_research import CompanyProfile, StrategyResolution
 from src.utils.pdf_compiler import PDFCompiler
-from tests.shared_fixtures import LocalClient
+from tests.shared_fixtures import (
+    LocalClient,
+    choice_answer,
+    degree_under_way,
+    sse_events,
+)
 
 _ONE_PAGE_TEX = (
     "\\documentclass{article}\n"
@@ -38,21 +42,6 @@ _TWO_PAGE_TEX = (
 )
 
 
-def _parse_sse_events(raw_body: str) -> list[tuple[str, dict[str, Any]]]:
-    events: list[tuple[str, dict[str, Any]]] = []
-    for block in raw_body.strip().split("\n\n"):
-        event_name = ""
-        data_lines: list[str] = []
-        for line in block.splitlines():
-            if line.startswith("event:"):
-                event_name = line.removeprefix("event:").strip()
-            elif line.startswith("data:"):
-                data_lines.append(line.removeprefix("data:").strip())
-        if event_name and data_lines:
-            events.append((event_name, json.loads("\n".join(data_lines))))
-    return events
-
-
 class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
     """Test automatic Stage 2 compile/overflow self-repair and seniority page caps."""
 
@@ -63,20 +52,15 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             "_id": "prof-junior",
             "name": "Ada Lovelace",
             "contact": {"email": "contact@ada.example", "phone": "+33 6 00 00 00 00"},
-            "experiences": [
-                {
-                    "title": {"en": "Electronics Maintenance Intern"},
-                    "company": {"en": "Braskem"},
-                    "timeline": {"startDate": "2022-01", "endDate": "2022-12"},
-                }
-            ],
+            # A model lays a resume without any work out, and may need a second try.
+            "education": [degree_under_way()],
         }
         self.mock_db.get_historical_documents.return_value = []
 
         self.mock_reasoner = MagicMock()
         self.mock_reasoner.model_name = "qwen3.5:4b"
-        self.mock_reasoner.analyze_and_filter.return_value = (
-            "[TARGET MATCH] Backend APIs"
+        self.mock_reasoner.analyze_and_filter.return_value = choice_answer(
+            {"edu-1": "Backend APIs."}, "Studies engineering."
         )
 
         self.mock_coder = MagicMock()
@@ -126,7 +110,7 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
         }
         resp = self.client.post("/api/pipeline/stream", json=payload)
         self.assertEqual(resp.status_code, 200)
-        return _parse_sse_events(resp.text)
+        return sse_events(resp.text)
 
     def test_pipeline_stream_auto_repairs_page_overflow_and_compile_errors(
         self,
@@ -185,7 +169,7 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             },
         )
         self.assertEqual(stage2_resp.status_code, 200)
-        stage2_events = _parse_sse_events(stage2_resp.text)
+        stage2_events = sse_events(stage2_resp.text)
         stage2_repairs = [
             data
             for name, data in stage2_events
@@ -215,13 +199,17 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             ],
         }
         self.mock_coder.generate_latex.return_value = _TWO_PAGE_TEX
-
-        events = self._post_resume_stream(
-            role="Principal Engineer",
-            country="United States",
-            job_description="Lead architecture.",
+        response = self.client.post(
+            "/api/pipeline/latex/stream",
+            json={
+                "blueprint": "[TARGET MATCH] Architecture",
+                "strategy": "targeted_resume",
+                "role": "Principal Engineer",
+                "country": "United States",
+                "provider": "ollama",
+            },
         )
-        compiled_payload = dict(events)["compiled"]
+        compiled_payload = dict(sse_events(response.text))["compiled"]
         self.assertTrue(compiled_payload["success"])
         self.assertEqual(compiled_payload["page_count"], 2)
         self.assertEqual(compiled_payload["max_pages"], 2)
@@ -384,9 +372,9 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
             mock_ext.extract_from_inputs.call_args.kwargs["gemini_tier"], "free"
         )
 
-    def test_a_resume_gets_no_example_and_an_upstream_429_stays_a_429(self) -> None:
+    def test_no_letter_gets_a_resume_as_example_and_an_upstream_429_stays_a_429(self) -> None:
         """
-        Python writes the LaTeX of a resume, so no tier shows the model an earlier one, and
+        The Free Tier shows no model an earlier letter, no tier an earlier resume, and
         upstream 429/503 API errors return their real status code with CORS.
         """
         self.mock_db.get_historical_documents.return_value = [
@@ -421,6 +409,7 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
         resp_free = self.client.post(
             "/api/pipeline/blueprint",
             json={
+                "document_type": "cover_letter",
                 "role": "Quant Analyst",
                 "company": "JPMorganChase",
                 "country": "France",
@@ -442,6 +431,7 @@ class TestAutoRepairAndSeniorityAPI(unittest.TestCase):
         resp_paid = self.client.post(
             "/api/pipeline/blueprint",
             json={
+                "document_type": "cover_letter",
                 "role": "Quant Analyst",
                 "company": "JPMorganChase",
                 "country": "France",

@@ -2,6 +2,7 @@
 Module containing strategy rules for different types of resumes and cover letters.
 """
 
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from src.utils.skill_sorter import normalize_language_code
@@ -336,6 +337,47 @@ def resolve_cultural_standard(
     if cultural_standard == "anglo_saxon" or normalize_language_code(language) == "en":
         return "anglo_saxon"
     return "continental"
+
+
+def is_one_page_resume(document_type: str, strategy: str) -> bool:
+    """Whether a model only chooses what the document shows, and Python writes its page."""
+    return document_type == "resume" and strategy != "master_cv"
+
+
+@dataclass(frozen=True)
+class PageBudget:
+    """How much one page has room for."""
+
+    # Projects and experiences: the most of each, and of both together.
+    projects: int = 3
+    experiences: int = 3
+    work: int = 6
+    education: int = 2
+    achievements: int = 3
+    interests: int = 0
+    # The entries that show every detail, and the most details each has room for.
+    target_matches: int = 0
+    bullets: int | None = None
+
+
+_INTERESTS_SHOWN = 3
+
+
+def page_budget(strategy: str, cultural_standard: CulturalStandard) -> PageBudget:
+    """
+    The entries of a one-page resume. A continental page also holds a photo and interests, so
+    it has room for less.
+    """
+    is_continental = cultural_standard == "continental"
+    interests = _INTERESTS_SHOWN if is_continental else 0
+    if strategy == "networking_resume":
+        most = PageBudget(projects=5, experiences=4, work=8, achievements=0, interests=interests)
+        return replace(most, projects=4, work=7) if is_continental else most
+    if strategy == "generalist_online_resume":
+        return PageBudget(interests=interests)
+    if is_continental:
+        return PageBudget(achievements=2, interests=interests, target_matches=1, bullets=3)
+    return PageBudget(target_matches=2)
 
 
 def get_strategy_rules(strategy: str, document_type: str = "resume") -> str:

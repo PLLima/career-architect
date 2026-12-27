@@ -497,8 +497,9 @@ def collect_grouped_skills(
 def format_spoken_languages(raw_langs: Any, language: str) -> str:
     """Format spoken languages alphabetically with localized proficiency levels."""
     formatted: list[tuple[str, str]] = []
-    for entry in raw_langs if isinstance(raw_langs, list) else []:
-        name = extract_localized_str(entry.get("language"), language) if isinstance(entry, dict) else ""
+    entries = raw_langs if isinstance(raw_langs, list) else []
+    for entry in (entry for entry in entries if isinstance(entry, dict)):
+        name = extract_localized_str(entry.get("language"), language)
         if name:
             level = extract_localized_str(entry.get("level"), language)
             formatted.append((nfkd_key(name), f"{name} ({level})" if level else name))

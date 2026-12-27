@@ -6,8 +6,10 @@ from typing import Any
 
 from src.agents.base import AgentFactory
 from src.config import Config, GeminiTierName
+from src.prompts.entry_choice_prompt import get_entry_choice_prompt
 from src.prompts.local_prompts import get_local_reasoner_prompt
 from src.prompts.reasoner_prompts import get_reasoner_prompt
+from src.prompts.strategy_rules import is_one_page_resume, resolve_cultural_standard
 
 
 class ReasonerAgent:
@@ -42,6 +44,43 @@ class ReasonerAgent:
             else AgentFactory.create_agent(self.provider)
         )
 
+    def _prompt(
+        self,
+        job_description: str,
+        professional_data: dict[str, Any],
+        strategy: str,
+        document_type: str,
+        target_language: str,
+        cultural_standard: str | None,
+    ) -> str:
+        """What Stage 1 asks: a choice as JSON for a one-page resume, else a plan as Markdown."""
+        if is_one_page_resume(document_type, strategy):
+            return get_entry_choice_prompt(
+                job_description,
+                professional_data,
+                strategy=strategy,
+                target_language=target_language,
+                cultural_standard=resolve_cultural_standard(
+                    cultural_standard, strategy, target_language
+                ),
+            )
+        if self.provider == "ollama" or Config.COMPACT_CLOUD_PROMPTS:
+            return get_local_reasoner_prompt(
+                job_description=job_description,
+                professional_data=professional_data,
+                strategy=strategy,
+                document_type=document_type,
+                target_language=target_language,
+                cloud_quality=self.provider != "ollama",
+            )
+        return get_reasoner_prompt(
+            job_description=job_description,
+            professional_data=professional_data,
+            strategy=strategy,
+            document_type=document_type,
+            target_language=target_language,
+        )
+
     def analyze_and_filter(
         self,
         job_description: str,
@@ -50,9 +89,13 @@ class ReasonerAgent:
         document_type: str = "resume",
         target_language: str = "en",
         keep_alive: float | str | None = 0,
+        cultural_standard: str | None = None,
     ) -> str:
         """
         Analyzes the job description and professional data to filter relevant experiences.
+
+        The answer is the JSON of `entry_choice_prompt.py` for a one-page resume, and the
+        blueprint itself for a cover letter or a Master CV.
         """
         mode_label = "thinking ON" if self.think else "thinking OFF"
         provider_label = (
@@ -64,54 +107,30 @@ class ReasonerAgent:
             f"🧠 STARTING STAGE 1: {self.model_name} "
             f"({provider_label} | Reasoning and Selection | {mode_label})"
         )
+        options: dict[str, Any] = {}
         if self.provider == "ollama":
             print(f"Loading {self.model_name} into RAM (This might take a few seconds)...")
-            prompt = get_local_reasoner_prompt(
-                job_description=job_description,
-                professional_data=professional_data,
-                strategy=strategy,
-                document_type=document_type,
-                target_language=target_language,
-            )
-            filtered_content = self.llm.generate(
-                prompt=prompt,
-                model_name=self.model_name,
-                think=self.think,
-                keep_alive=keep_alive,
-            )
         else:
             print(f"Sending PII-shielded prompt to {self.model_name} ({provider_label})...")
-            prompt = (
-                get_local_reasoner_prompt(
-                    job_description=job_description,
-                    professional_data=professional_data,
-                    strategy=strategy,
-                    document_type=document_type,
-                    target_language=target_language,
-                    cloud_quality=True,
-                    free_tier_guardrails=self.gemini_tier == "free",
-                )
-                if Config.COMPACT_CLOUD_PROMPTS
-                else get_reasoner_prompt(
-                    job_description=job_description,
-                    professional_data=professional_data,
-                    strategy=strategy,
-                    document_type=document_type,
-                    target_language=target_language,
-                )
+            options["thinking_level"] = (
+                Config.get_reasoner_thinking_level(strategy) if self.think else None
             )
-            thinking_level = (
-                Config.get_reasoner_thinking_level(strategy)
-                if self.think
-                else None
-            )
-            filtered_content = self.llm.generate(
-                prompt=prompt,
-                model_name=self.model_name,
-                think=self.think,
-                thinking_level=thinking_level,
-                keep_alive=keep_alive,
-            )
+        if is_one_page_resume(document_type, strategy):
+            options["json_answer"] = True
+        filtered_content = self.llm.generate(
+            prompt=self._prompt(
+                job_description,
+                professional_data,
+                strategy,
+                document_type,
+                target_language,
+                cultural_standard,
+            ),
+            model_name=self.model_name,
+            think=self.think,
+            keep_alive=keep_alive,
+            **options,
+        )
 
         print(f"\n✅ {self.model_name} summary completed:\n", filtered_content)
         if self.provider == "ollama":
@@ -137,4 +156,5 @@ class ReasonerAgent:
             model_name=self.model_name,
             think=False,
             keep_alive=keep_alive,
+            json_answer=True,
         )

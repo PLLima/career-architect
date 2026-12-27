@@ -18,10 +18,10 @@ from typing import Any
 from src.agents.coder import CoderAgent
 from src.prompts.strategy_rules import LETTER_BOLD_PER_PARAGRAPH
 from src.utils.clarification_detector import MONTH_PATTERN
+from src.utils.entry_refs import ENTRY_NAMES
 from src.utils.fact_checks import changed_fact
 from src.utils.latex_scaffold import TYPED_CHARACTERS, extract_localized_str
 from src.utils.pii_shield import PIIShield
-from src.utils.shared_selection import ENTRY_NAMES
 from src.utils.shown_skills import prose_of
 
 logger = logging.getLogger(__name__)

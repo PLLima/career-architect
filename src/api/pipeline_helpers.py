@@ -51,6 +51,7 @@ from src.utils.document_corpus import (
 )
 from src.utils.document_standing import read_standings
 from src.utils.document_types import stored_type
+from src.utils.entry_refs import with_entry_refs
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.health_probes import run_health_probes
 from src.utils.jd_image_extractor import is_tesseract_available
@@ -65,7 +66,7 @@ from src.utils.pdf_compiler import (
     CompileResult,
 )
 from src.utils.pii_shield import PIIShield
-from src.utils.shared_selection import SharedSelection, with_entry_refs
+from src.utils.shared_selection import SharedSelection
 from src.utils.target_context import describe_target
 
 logger = logging.getLogger(__name__)

@@ -7,6 +7,7 @@ import unittest
 from itertools import product
 
 from src.prompts.local_prompts import get_section_titles
+from src.prompts.strategy_rules import CulturalStandard
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.resume_content import (
     EntryTag,
@@ -22,6 +23,7 @@ from src.utils.resume_plan import read_plan, write_plan
 from tests.shared_fixtures import rich_profile, trilingual_profile
 
 LANGUAGES = ("en", "fr", "pt-br")
+STANDARDS: tuple[CulturalStandard, ...] = ("anglo_saxon", "continental")
 STRATEGIES = ("generalist_online_resume", "targeted_resume", "networking_resume")
 
 # Texts as people store them, with everything that Markdown or a plan gives a meaning to.
@@ -58,7 +60,10 @@ def _sanitized(language: str, strategy: str) -> dict[str, object]:
 
 
 def content_of(
-    language: str = "en", strategy: str = "targeted_resume", standard: str = "", **choice: object
+    language: str = "en",
+    strategy: str = "targeted_resume",
+    standard: CulturalStandard | None = None,
+    **choice: object,
 ) -> ResumeContent:
     """A resume of the invented profile, with two entries of each kind unless told otherwise."""
     fields = {
@@ -138,9 +143,7 @@ class TestReadingAWrittenPlan(unittest.TestCase):
 
     def test_every_language_and_strategy_comes_back_the_same(self) -> None:
         """The invented profile, with every section it can show."""
-        for language, strategy, standard in product(
-            LANGUAGES, STRATEGIES, ("anglo_saxon", "continental")
-        ):
+        for language, strategy, standard in product(LANGUAGES, STRATEGIES, STANDARDS):
             with self.subTest(language=language, strategy=strategy, standard=standard):
                 content = content_of(language, strategy, standard)
                 plan = write_plan(content)

@@ -49,7 +49,8 @@ _REASON = r'(?:\s*\[Why\?\]\(#why\s+["“”](?P<reason>.*)["“”]\s*\))?'
 _TAG = r"(?:\s*\[(?P<tag>TARGET MATCH|SECONDARY ENTRY)\])?"
 _LINKED_TITLE = r"\[(?P<bold>\*\*)?(?P<linked>.+?)(?(bold)\*\*)\]\((?P<url>https?://[^\s()]+)\)"
 _ENTRY_RE = re.compile(
-    rf"###[ \t]+(?:{_LINKED_TITLE}|\*\*(?P<title>.+?)\*\*|(?P<plain>[^*\[\]|]+?)){_TAG}{_REASON}\s*",
+    rf"###[ \t]+(?:{_LINKED_TITLE}|\*\*(?P<title>.+?)\*\*|(?P<plain>[^*\[\]|]+?))"
+    rf"{_TAG}{_REASON}\s*",
     re.IGNORECASE,
 )
 _ACHIEVEMENT_RE = re.compile(
@@ -186,7 +187,7 @@ def _read_details(line: str, entry: ResumeEntry, section: str) -> ResumeEntry:
         field = _DETAIL_FIELDS.get(nfkd_key(match["label"])) if match else None
         # A project's line has room for its title and date only.
         known = {"date"} if section == "projects" else set(_DETAIL_FIELDS.values())
-        if match is None or field not in known - found.keys():
+        if match is None or field not in known.difference(found):
             raise _UnreadablePlan(line)
         found[field] = _checked(match["value"])
     return replace(

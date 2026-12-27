@@ -5,7 +5,6 @@ and a plan in a form of its own is still written by one.
 
 from __future__ import annotations
 
-import json
 import tempfile
 import unittest
 from typing import Any
@@ -17,7 +16,7 @@ from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.pdf_compiler import PDFCompiler
 from src.utils.resume_content import ResumeChoice, build_resume_content
 from src.utils.resume_plan import write_plan
-from tests.shared_fixtures import LocalClient, rich_profile
+from tests.shared_fixtures import LocalClient, rich_profile, sse_events
 
 REFS = ("proj-1", "proj-2", "exp-1", "exp-2", "edu-1", "award-1")
 
@@ -59,13 +58,7 @@ class PlanToPageTest(unittest.TestCase):
                 json={"blueprint": plan, "provider": "ollama", "compile_pdf": False, **options},
             )
         self.assertEqual(response.status_code, 200, response.text)
-        events = [
-            (name.removeprefix("event: "), json.loads(data))
-            for name, _, data in (
-                block.partition("\ndata: ") for block in response.text.split("\n\n")
-            )
-            if name.startswith("event: ")
-        ]
+        events = sse_events(response.text)
         return next(data["latex_code"] for name, data in events if name == "latex"), events
 
     def test_a_plan_becomes_its_page_without_a_model(self) -> None:

@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from src.prompts.local_prompts import get_section_titles
+from src.prompts.strategy_rules import CulturalStandard, page_budget
+from src.utils.entry_refs import ENTRY_NAMES, entries_by_ref, with_entry_refs
 from src.utils.latex_formatting import (
     collect_grouped_skills,
     extract_localized_list,
@@ -27,7 +29,6 @@ from src.utils.latex_formatting import (
     plain_label,
 )
 from src.utils.latex_scaffold import extract_localized_str, normalize_https_url
-from src.utils.shared_selection import ENTRY_NAMES, entries_by_ref, with_entry_refs
 from src.utils.shown_skills import keep_skills
 from src.utils.skill_sorter import normalize_language_code
 
@@ -65,12 +66,10 @@ _ENTRY_DETAILS = {
     "volunteering": ("organizationUrl", "roleTitle", "location"),
     "achievements": ("link", "awardOrRole", "issuer"),
 }
-# The plan says how well these answer to the posting or the event.
-_TAGGED_SECTIONS = ("projects", "experiences", "volunteering")
-_MAX_DEFAULT_INTERESTS = 3
+# The plan of a resume that answers to a posting says how well each entry does.
+_TAGGED_STRATEGIES = frozenset({"targeted_resume", "master_cv"})
 # Everything that ends or parts a line, but not a non-breaking space.
 _BREAK_RE = re.compile(r"[ \t\n\v\f\r\x1c-\x1e\x85\u2028\u2029]+")
-_MAX_CONTINENTAL_BULLETS = 3
 
 
 @dataclass(frozen=True)
@@ -144,6 +143,17 @@ class ResumeChoice:  # pylint: disable=too-many-instance-attributes
     skill_ids: frozenset[str] = frozenset()
 
 
+def words_on_page(content: ResumeContent) -> str:
+    """What a reader sees, without the reasons and links that only the plan shows."""
+    texts: list[str] = []
+    for section in content.sections:
+        texts += [section.headline, *section.paragraphs]
+        texts += [f"{line.label} {line.text}" for line in section.lines]
+        for entry in section.entries:
+            texts += [entry.title, entry.role, entry.place, *entry.bullets]
+    return "\n".join(texts)
+
+
 def one_line(text: str) -> str:
     """The text on one line, its non-breaking spaces and composed letters kept."""
     return _BREAK_RE.sub(" ", unicodedata.normalize("NFC", text)).strip(" ")
@@ -190,7 +200,7 @@ class _Builder:
     choice: ResumeChoice
     language: str
     strategy: str
-    cultural_standard: str
+    cultural_standard: CulturalStandard
     # The Master CV that Python writes dates a degree from its start to its end.
     has_full_dates: bool = False
 
@@ -230,7 +240,7 @@ class _Builder:
             return details or brief
         if self.strategy != "targeted_resume" or ref not in self.choice.target_matches:
             return brief or details[:1]
-        most = _MAX_CONTINENTAL_BULLETS if self.cultural_standard == "continental" else None
+        most = page_budget(self.strategy, self.cultural_standard).bullets
         return (list(self.choice.bullets.get(ref, ())) or details or brief)[:most]
 
     def _entry(self, section: str, ref: str, entry: dict[str, Any]) -> ResumeEntry:
@@ -246,7 +256,8 @@ class _Builder:
             place = "" if nfkd_key(place) in nfkd_key(title) else place
         else:
             bullets = self._work_bullets(ref, entry)
-            tag = "target" if ref in self.choice.target_matches else "secondary"
+            if self.strategy in _TAGGED_STRATEGIES:
+                tag = "target" if ref in self.choice.target_matches else "secondary"
         return ResumeEntry(
             title=title,
             url=link_address(entry.get(url_key)),
@@ -282,7 +293,8 @@ class _Builder:
         stored = entries_by_ref(with_entry_refs(dict(self.data)), name)
         chosen = {ref: entry for ref, entry in stored.items() if ref in self.choice.refs}
         if name == "interests":
-            shown = chosen or dict(list(stored.items())[:_MAX_DEFAULT_INTERESTS])
+            most = page_budget(self.strategy, self.cultural_standard).interests
+            shown = chosen or dict(list(stored.items())[:most])
             return ResumeSection(name, title, lines=tuple(_interest_lines(shown, self.language)))
         entries = [self._entry(name, ref, entry) for ref, entry in chosen.items()]
         return ResumeSection(name, title, entries=tuple(entry for entry in entries if entry.title))
@@ -295,7 +307,7 @@ class _Builder:
         )
 
 
-def section_order(strategy: str, cultural_standard: str) -> tuple[str, ...]:
+def section_order(strategy: str, cultural_standard: CulturalStandard) -> tuple[str, ...]:
     """The sections of a one-page resume; interests belong to the continental standard."""
     order = _NETWORKING_ORDER if strategy == "networking_resume" else _ONE_PAGE_ORDER
     return order if cultural_standard == "continental" else order[:-1]
@@ -307,7 +319,7 @@ def build_resume_content(
     *,
     language: str,
     strategy: str,
-    cultural_standard: str,
+    cultural_standard: CulturalStandard,
 ) -> ResumeContent:
     """
     The content of a resume whose entries are chosen: a one-page one, or the Master CV that

@@ -59,32 +59,25 @@ from src.utils.github_profile import GitHubProfileClient
 from tests.app_check_answers import answer_to
 from tests.app_check_github import ScriptedGitHub
 from tests.fake_mongo import FakeDB
-from tests.shared_fixtures import trilingual_profile
+from tests.shared_fixtures import choice_answer, trilingual_profile
 
-PLAN = """## Professional Summary
+SUMMARY = "Computer engineer who builds simulators."
+CHOICE = choice_answer(
+    {
+        "proj-2": "It is close to the work the posting describes.",
+        "exp-1": "Real users.",
+        "edu-1": "It taught the methods the posting names.",
+    },
+    SUMMARY,
+    targets=["exp-1"],
+)
+LETTER_PLAN = f"""## Opening
 
-Computer engineer who builds simulators.
+{SUMMARY} [Why?](#why "It is what the posting asks for first.")
 
-## Education
+## Proof
 
-### **CentraleSupélec** [Why?](#why "It taught the methods the posting names.")
-**Role:** Engineering Degree | **Date:** Expected: Jun 2027
-
-## Technical & Language Skills
-
-- **Programming Languages:** Python, C#
-
-## Technical Projects
-
-### **UK Energy Forecasting** [Why?](#why "It is close to the work the posting describes.")
-**Date:** Nov 2025 -- Jan 2026
-- Forecasting across 4,000+ rows.
-
-## Experience
-
-### **Acme Systems** [Why?](#why "Real users.")
-**Role:** Software Engineer | **Location:** Paris, France | **Date:** Jan 2024 -- Present
-- Architected a portal serving 120+ cases.
+The portal of Acme Systems serves 120+ cases.
 """
 LATEX = r"""\documentclass[10pt,a4paper]{article}
 \usepackage[T1]{fontenc}
@@ -97,8 +90,8 @@ PLAN
 """
 _MARKUP_RE = re.compile(r"\[Why\?\]\(.*?\)|[^\w\s.,+-]|_")
 _DELETED_BRACE_RE = re.compile(r"\\begin\{document(?!\})")
-# What the app adds before the plan is for the model, not for the page.
-_PLAN_START = "## Professional Summary"
+# What the app adds before a plan is for the model, not for the page.
+_PLAN_START_RE = re.compile(r"^## (?:Professional Summary|Opening)$", re.MULTILINE)
 
 
 class Conditions:  # pylint: disable=too-few-public-methods
@@ -127,21 +120,22 @@ class ScriptedAgent(BaseAgent):
         thinking_level: str | None = None,
         keep_alive: float | str | None = None,
         images: Sequence[str | bytes] | None = None,
+        json_answer: bool = False,
     ) -> str:
         Conditions.meet()
         return answer_to(prompt)
 
 
 class ScriptedStage:
-    """The same plan each time, and a page with the words of a letter's or a free plan."""
+    """The same choice each time, and a page with the words of a letter's or a free plan."""
 
     model_name = "scripted"
     provider = "scripted"
 
-    def analyze_and_filter(self, *_args: Any, **_options: Any) -> str:
-        """Stage 1."""
+    def analyze_and_filter(self, *_args: Any, document_type: str, **_options: Any) -> str:
+        """Stage 1: the entries of a resume, or the plan of a letter."""
         Conditions.meet()
-        return PLAN
+        return CHOICE if document_type == "resume" else LETTER_PLAN
 
     def translate_blueprint(self, *_args: Any, **_options: Any) -> str:
         """The texts of the plan in another language."""
@@ -151,7 +145,8 @@ class ScriptedStage:
     def generate_latex(self, filtered_content: str, *_args: Any, **_options: Any) -> str:
         """Stage 2."""
         Conditions.meet()
-        plan = _PLAN_START + filtered_content.partition(_PLAN_START)[2]
+        start = _PLAN_START_RE.search(filtered_content)
+        plan = start.group() + filtered_content[start.end():] if start else filtered_content
         return LATEX.replace("PLAN", _MARKUP_RE.sub("", plan))
 
     def fix_latex(self, *_args: Any, broken_latex: str, **_options: Any) -> str:

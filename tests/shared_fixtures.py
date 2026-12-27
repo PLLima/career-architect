@@ -283,6 +283,19 @@ def trilingual_profile() -> dict[str, Any]:
     }
 
 
+def degree_under_way() -> dict[str, Any]:
+    """
+    The one entry of someone without any work yet: a model still lays such a resume out,
+    because its plan has no project and no experience.
+    """
+    return {
+        "institution": {"en": "CentraleSupélec"},
+        "degree": {"en": "Master of Engineering", "fr": "Diplôme d'Ingénieur"},
+        "metadata": {"ongoing": True, "type": "degree"},
+        "timeline": {"courseworkEndDate": "2027-06", "endDate": "2028-12"},
+    }
+
+
 def rich_profile() -> dict[str, Any]:
     """
     A career of a realistic size, translated in full: sections that compete for one page,
@@ -293,6 +306,15 @@ def rich_profile() -> dict[str, Any]:
     return profile
 
 
+def choice_answer(reasons: dict[str, str], summary: str, *, targets: Sequence[str] = ()) -> str:
+    """What a model answers for a one-page resume: its entries by `ref`, and the summary."""
+    entries = [
+        {"ref": ref, "why": reason, **({"target": True} if ref in targets else {})}
+        for ref, reason in reasons.items()
+    ]
+    return json.dumps({"entries": entries, "summary": summary}, ensure_ascii=False)
+
+
 def cloudinary_folder_response(resources: list[Any]) -> httpx.Response:
     """
     Return a mocked Cloudinary Admin API `resources/by_asset_folder` payload.
@@ -300,6 +322,16 @@ def cloudinary_folder_response(resources: list[Any]) -> httpx.Response:
     `resources` is typed loosely so tests can inject malformed entries.
     """
     return httpx.Response(200, json={"resources": resources})
+
+
+def sse_events(raw_body: str) -> list[tuple[str, dict[str, Any]]]:
+    """The name and content of each event that a run sent, in their order."""
+    parts = (block.partition("\ndata: ") for block in raw_body.split("\n\n"))
+    return [
+        (name.removeprefix("event: "), json.loads(data))
+        for name, _, data in parts
+        if name.startswith("event: ")
+    ]
 
 
 class LocalClient(TestClient):
@@ -325,6 +357,7 @@ class StubAgent(BaseAgent):
         thinking_level: str | None = None,
         keep_alive: float | str | None = None,
         images: Sequence[str | bytes] | None = None,
+        json_answer: bool = False,
     ) -> str:
         self.calls.append(
             {
@@ -334,6 +367,7 @@ class StubAgent(BaseAgent):
                 "thinking_level": thinking_level,
                 "keep_alive": keep_alive,
                 "images": images,
+                "json_answer": json_answer,
             }
         )
         return self.response

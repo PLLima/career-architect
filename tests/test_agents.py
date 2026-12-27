@@ -25,6 +25,7 @@ from src.config import Config
 from src.main import main as run_cli_main
 from src.utils.pdf_compiler import CompileResult
 from src.utils.pii_shield import EMAIL_PLACEHOLDER, PHONE_PLACEHOLDER
+from tests.shared_fixtures import choice_answer, degree_under_way
 
 
 class TestThinkingControlsAndAgents(unittest.TestCase):
@@ -553,14 +554,15 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
                 "phone": "+33 6 12 34 56 78",
                 "email": "contact@ada.example",
             },
+            "education": [degree_under_way()],
         }
         mock_db.save_resume.return_value = "resume-gemini-1"
         mock_db_cls.return_value = mock_db
 
         mock_reasoner = MagicMock()
         mock_reasoner.model_name = "gemini-helium"
-        mock_reasoner.analyze_and_filter.return_value = (
-            f"Contact: {PHONE_PLACEHOLDER} | {EMAIL_PLACEHOLDER}"
+        mock_reasoner.analyze_and_filter.return_value = choice_answer(
+            {"edu-1": f"Write to {EMAIL_PLACEHOLDER}."}, "Studies engineering."
         )
         mock_reasoner_cls.return_value = mock_reasoner
 
@@ -603,12 +605,9 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         self.assertNotIn(PHONE_PLACEHOLDER, compiled_tex)
 
         saved_doc = mock_db.save_resume.call_args.args[0]
-        self.assertIn(
-            "+33 6 12 34 56 78", saved_doc["finalOutput"]["latexPromptContext"]
-        )
-        self.assertNotIn(
-            PHONE_PLACEHOLDER, saved_doc["finalOutput"]["latexPromptContext"]
-        )
+        plan = saved_doc["finalOutput"]["latexPromptContext"]
+        self.assertIn("contact@ada.example", plan)
+        self.assertNotIn(EMAIL_PLACEHOLDER, plan)
 
     @patch("src.agents.base.genai.Client")
     def test_cloud_gemini_cost_optimizations_thinking_levels_and_compact_prompts(
@@ -706,7 +705,7 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
 
         with patch.object(Config, "COMPACT_CLOUD_PROMPTS", False):
             reasoner = ReasonerAgent(provider="gemini", think=False)
-            reasoner.analyze_and_filter("JD", {"name": "Ada"}, strategy="targeted_resume")
+            reasoner.analyze_and_filter("JD", {"name": "Ada"}, strategy="master_cv")
             r_legacy = mock_llm.generate.call_args.kwargs
             self.assertIsNone(r_legacy["thinking_level"])
             self.assertGreater(len(r_legacy["prompt"]), len(r_compact["prompt"]) * 3)
@@ -778,23 +777,26 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         mock_db.get_professional_data.return_value = None
         mock_db_cls.return_value = mock_db
 
-        # 1. Missing professional data exits with status 1
-        with (
-            patch("sys.argv", ["main.py", "resume", "en"]),
-            self.assertRaises(SystemExit) as ctx_exit,
-        ):
-            run_cli_main()
-        self.assertEqual(ctx_exit.exception.code, 1)
+        # 1. Missing professional data, or a profile with nothing in it, exits with status 1
+        for profile in (None, {"_id": "prof-1", "name": "Ada"}):
+            mock_db.get_professional_data.return_value = profile
+            with (
+                patch("sys.argv", ["main.py", "resume", "en"]),
+                self.assertRaises(SystemExit) as ctx_exit,
+            ):
+                run_cli_main()
+            self.assertEqual(ctx_exit.exception.code, 1)
 
         # 2. Generalist resume with Cloudinary + GitHub deploy + page_overflow + profile photo
         mock_db.get_professional_data.return_value = {
             "_id": "prof-1",
             "name": "Ada",
+            "education": [degree_under_way()],
         }
         mock_db.save_resume.return_value = "res-1"
         mock_db.save_cover_letter.return_value = "cl-1"
         mock_reasoner = MagicMock(model_name="gemini-3.5-flash-lite")
-        mock_reasoner.analyze_and_filter.return_value = "BP"
+        mock_reasoner.analyze_and_filter.return_value = choice_answer({"edu-1": ""}, "")
         mock_reasoner_cls.return_value = mock_reasoner
         mock_coder = MagicMock(model_name="gemini-3.5-flash-lite")
         mock_coder.generate_latex.return_value = r"\section{Summary}Hi"
@@ -863,24 +865,10 @@ class TestThinkingControlsAndAgents(unittest.TestCase):
         self,
         mock_factory: MagicMock,
     ) -> None:
-        """Verify Free Tier agents inject Anglo-Saxon floor while Paid agents do not."""
+        """Verify a Free Tier Coder gets the Anglo-Saxon floor while a paid one does not."""
         mock_llm = MagicMock()
         mock_llm.generate.return_value = "Output"
         mock_factory.return_value = mock_llm
-
-        paid_reasoner = ReasonerAgent(provider="gemini", gemini_tier="paid")
-        paid_reasoner.analyze_and_filter("Quant Analyst", {"name": "Ada"})
-        self.assertNotIn(
-            "FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR",
-            mock_llm.generate.call_args.kwargs["prompt"],
-        )
-
-        free_reasoner = ReasonerAgent(provider="gemini", gemini_tier="free")
-        free_reasoner.analyze_and_filter("Quant Analyst", {"name": "Ada"})
-        self.assertIn(
-            "FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR",
-            mock_llm.generate.call_args.kwargs["prompt"],
-        )
 
         paid_coder = CoderAgent(provider="gemini", gemini_tier="paid")
         paid_coder.generate_latex(

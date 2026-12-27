@@ -7,7 +7,6 @@ choice of the entries and every text, although some documents were finished and 
 
 from __future__ import annotations
 
-import json
 import tempfile
 import unittest
 from typing import Any
@@ -17,6 +16,7 @@ from src.api.continued_run import documents_of_run
 from src.api.run_progress import RunSteps
 from src.api.schemas import FinishedDocument, GenerateRequest
 from src.utils.kept_entries import KEEPING_STRATEGY
+from tests.shared_fixtures import choice_answer, sse_events
 from tests.test_kept_entries import LANGUAGES, Studio, _profile
 
 RESEARCH = {
@@ -51,10 +51,8 @@ def _run(studio: Studio, request: dict[str, Any]) -> dict[str, list[dict[str, An
         response = studio.http(folder).post("/api/pipeline/stream", json=request)
     assert response.status_code == 200, response.text
     events: dict[str, list[dict[str, Any]]] = {}
-    for block in response.text.split("\n\n"):
-        name, _, data = block.partition("\ndata: ")
-        if name.startswith("event: "):
-            events.setdefault(name.removeprefix("event: "), []).append(json.loads(data))
+    for name, data in sse_events(response.text):
+        events.setdefault(name, []).append(data)
     return events
 
 
@@ -73,7 +71,8 @@ class ContinuedResumesTest(unittest.TestCase):
         self.first = {event["language"]: event for event in whole["blueprint"]}
         self.steps = whole["status"][-1]["step_count"]
         # The model would now choose something else.
-        self.studio.reasoner.analyze_and_filter.return_value = "## Technical Projects\nOther"
+        other = choice_answer({"proj-1": "New."}, "Other.")
+        self.studio.reasoner.analyze_and_filter.return_value = other
 
     def _finished(self, language: str, *, is_written: bool, **changes: Any) -> dict[str, Any]:
         event = self.first[language]
@@ -125,8 +124,7 @@ class ContinuedResumesTest(unittest.TestCase):
             self._finished("en", is_written=False, blueprint=edited, entry_ids=[]),
             languages=["en", "fr"],
         )
-        english = self.studio.coder.generate_latex.call_args_list[0].kwargs["filtered_content"]
-        self.assertIn(edited, english)
+        self.assertIn("across 4,000 rows.", events["latex"][0]["latex_code"])
         self.studio.reasoner.analyze_and_filter.assert_not_called()
         self.assertEqual(events["blueprint"][0]["entry_ids"], self.first["fr"]["entry_ids"])
 

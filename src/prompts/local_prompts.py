@@ -13,6 +13,7 @@ multi-language example mixing, reducing Cloud API input tokens and keeping local
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -125,6 +126,12 @@ def _get_locale(target_language: str) -> _LocaleProfile:
     return _LOCALE_PROFILES.get(norm, _LOCALE_PROFILES["en"])
 
 
+def get_prose_rule(target_language: str) -> str:
+    """How to write in one language, for an answer in plain text rather than LaTeX."""
+    rule = _get_locale(target_language).style_directive
+    return rule.replace(" (~: / ~;)", "").replace("~", " ").replace("the blueprint", "the JSON")
+
+
 def get_section_titles(target_language: str, *, master: bool = False) -> dict[str, str]:
     """The resume's section titles in one language, as Markdown text."""
     locale = _get_locale(target_language)
@@ -142,8 +149,8 @@ def get_section_titles(target_language: str, *, master: bool = False) -> dict[st
 
 
 def get_blueprint_translation_prompt(
-    blueprint: str,
-    entries: dict[str, str],
+    summary: str,
+    reasons: Mapping[str, str],
     reference_summary: str,
     *,
     source_language: str,
@@ -155,23 +162,20 @@ def get_blueprint_translation_prompt(
     The entries and their texts come from the database, so the model translates
     the summary and the reasons and chooses nothing.
     """
+    parts = json.dumps({"summary": summary, "reasons": dict(reasons)}, ensure_ascii=False)
     return (
-        "You translate the written parts of a resume blueprint. Its entries are already "
-        "chosen and their texts come from a database, so you choose and add nothing.\n"
+        "You translate the written parts of a resume. Its entries are already chosen and their "
+        "texts come from a database, so you choose and add nothing.\n"
         f"From: {format_target_language(source_language)}\n"
         f"To: {format_target_language(target_language)}\n"
-        f"Language Rule: {_get_locale(target_language).style_directive} NEVER mix languages.\n\n"
-        "Return ONLY this JSON object:\n"
-        '{"summary": "...", "reasons": {"<ref>": "..."}, "target_matches": ["<ref>"]}\n'
-        "- `summary`: the blueprint's summary with the same message, length, `**bold**` spans "
-        "and facts. Take the vocabulary of the reference summary, which describes the same "
-        "person in the target language.\n"
-        "- `reasons`: for every ref below, the entry's `[Why?]` text, as 1 concise sentence.\n"
-        "- `target_matches`: the refs of the entries tagged `[TARGET MATCH]`.\n"
-        "- NEVER add a number, date, name or claim that the blueprint does not state.\n\n"
-        f"Entries by ref:\n{json.dumps(entries, ensure_ascii=False)}\n\n"
+        f"Language Rule: {get_prose_rule(target_language)} NEVER mix languages.\n\n"
+        "Return ONLY the JSON object below, with the same keys and its texts translated:\n"
+        "- `summary`: the same message, length, `**bold**` spans and facts. Take the vocabulary "
+        "of the reference summary, which describes the same person in the target language.\n"
+        "- `reasons`: each one as 1 concise sentence.\n"
+        "- NEVER add a number, date, name or claim that the text does not state.\n\n"
         f"Reference summary:\n{reference_summary}\n\n"
-        f"Blueprint:\n{blueprint}"
+        f"Texts to translate:\n{parts}"
     )
 
 
@@ -184,22 +188,12 @@ def get_summary_update_prompt(
         "length and `**bold**` spans, and change ONLY what the current entries and About text "
         "below no longer support or say differently.\n"
         f"Write it in: {format_target_language(target_language)}\n"
-        f"Language Rule: {_get_locale(target_language).style_directive} NEVER mix languages.\n\n"
+        f"Language Rule: {get_prose_rule(target_language)} NEVER mix languages.\n\n"
         'Return ONLY this JSON object:\n{"summary": "..."}\n'
         "- NEVER add a number, date, name or claim that is not stated below.\n\n"
         f"Summary to update:\n{summary}\n\n"
         f"Current About text:\n{about}\n\n"
         f"Current entries:\n{blueprint}"
-    )
-
-
-def get_same_entries_rule(blueprint: str) -> str:
-    """Tie a blueprint to the entries another language's blueprint already chose."""
-    return (
-        "SAME ENTRIES (MANDATORY): this resume already exists in another language. Include "
-        "EXACTLY the education, projects, experiences, achievements and skills of the "
-        "blueprint below, no more and no fewer, and write them in the target language.\n"
-        f"Existing blueprint:\n{blueprint}"
     )
 
 
@@ -311,19 +305,6 @@ _CLOUD_LINGUISTIC_RIGOR = (
     "whole integers), and alphabetical skill/spoken-language sorting in the target language.\n"
 )
 
-_FREE_TIER_ANGLO_REASONER_FLOOR = (
-    "- FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR (MANDATORY): ALWAYS include all 6 sections "
-    "in exact order (Summary -> Education -> Technical & Language Skills -> Technical "
-    "Projects -> Experience -> Achievements) so the 1-page resume fills ~88-95% of Page 1 "
-    "without large blank space at the bottom. Keep 3 Projects (2-3 bullets on the top 2 "
-    "[TARGET MATCH] projects, 1-2 bullets on the 3rd), 3 Experiences (prioritize active or "
-    "most recent roles, 1-2 concrete bullets each), and 3 Achievements preserving full "
-    "verified rankings/metrics from the JSON (NEVER replace verified metrics with generic "
-    "labels). Copy EVERY Month+Year date (`Mon YYYY` or `Mon YYYY -- Mon YYYY`) and verified "
-    "URL (`institutionUrl`, `companyUrl`, `url`, `link`) verbatim from the JSON — NEVER "
-    "output year-only project dates or alter any year.\n"
-)
-
 _FREE_TIER_ANGLO_CODER_FLOOR = (
     "- FREE-TIER ANGLO-SAXON RENDERING FLOOR: ALWAYS emit the Summary `\\section{...}` first "
     "(NEVER omit Summary), wrap EVERY institution, project, company, and achievement that has "
@@ -341,7 +322,6 @@ def get_local_reasoner_prompt(
     target_language: str = "en",
     *,
     cloud_quality: bool = False,
-    free_tier_guardrails: bool = False,
 ) -> str:
     """
     Return a compact, single-language Stage 1 Reasoner prompt.
@@ -365,15 +345,6 @@ def get_local_reasoner_prompt(
         strategy, document_type, locale, inferred_standard
     )
     rigor_block = _CLOUD_LINGUISTIC_RIGOR if cloud_quality else ""
-    use_free_anglo_floor = all(
-        (
-            free_tier_guardrails,
-            document_type == "resume",
-            strategy == "targeted_resume",
-            inferred_standard != "continental",
-        )
-    )
-    free_floor_block = _FREE_TIER_ANGLO_REASONER_FLOOR if use_free_anglo_floor else ""
 
     if document_type == "cover_letter":
         return (
@@ -404,7 +375,6 @@ def get_local_reasoner_prompt(
         "Strategy Rules:\n"
         f"{rules_brief}\n"
         f"{rigor_block}"
-        f"{free_floor_block}"
         "- STRICT GROUNDING: Use ONLY facts, dates, URLs, skills, and metrics present in the Candidate JSON. NEVER invent employers, awards, dates, or percentages, and NEVER append .00/,00 to whole integers.\n"
         "- ORDERING & SKILLS: Sort Projects, Experience, and Achievements strictly reverse-chronologically (most recent endDate/dateIssued first; 'Present' first). Keep all relevant technical skill subcategories (`Languages`, `Frameworks & Libraries`, `Tools & Environments`, `Core Competencies`) plus `Spoken Languages` on separate labeled lines — NEVER merge all technical skills into one line.\n"
         "- Preserve complete wording, `**bold**` spans, and verified URLs (`institutionUrl`, `companyUrl`, `url`, `link`) verbatim.\n"

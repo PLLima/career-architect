@@ -239,6 +239,7 @@ Use the documents of the last section.
 | ☐ | EDT-7 🤖 | Break the LaTeX (delete a `}`), and select **Recompile**. | The error is named with its line, and selecting it goes to that line. Undo brings the good text back. |
 | ☐ | EDT-8 🤖 € | Break it again, and select **Fix with AI & Recompile**. | The document compiles, with only that change. When several documents need a repair, one button repairs them all. |
 | ☐ | EDT-9 🤖 € | Select **Edit Raw** again, add a line for the model at the end, such as `(make the summary shorter)`, and select **Generate LaTeX from Blueprint**. | While it is written, the progress says that the plan has lines in a form of their own, so the AI model writes the text. |
+| ☐ | EDT-10 € | Generate a tailored resume again, and compare its plan with your entries in the Career Database. | Titles, dates, links and descriptions are the ones you saved. Only the summary and the reasons are new, and the summary claims nothing that you did not enter yourself. |
 
 ### 11. Export, publish and Saved Documents (PUB)
 

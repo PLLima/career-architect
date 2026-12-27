@@ -14,6 +14,7 @@ from typing import Literal, NamedTuple
 from src.api.schemas import CompileResponse, DocumentType
 from src.api.sse import format_sse_event
 from src.config import LLMProviderName
+from src.prompts.strategy_rules import is_one_page_resume
 from src.utils.company_research import BASELINE_STRATEGIES
 from src.utils.count_of import count_of
 
@@ -36,7 +37,7 @@ class RunDocument(NamedTuple):
     @property
     def is_one_page_resume(self) -> bool:
         """Python lays such a resume out from its plan; a model writes other documents."""
-        return self.document_type == "resume" and self.strategy != "master_cv"
+        return is_one_page_resume(self.document_type, self.strategy)
 
     @property
     def name(self) -> str:

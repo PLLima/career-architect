@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import tempfile
 import unittest
@@ -22,9 +23,10 @@ from src.utils.kept_entries import (
     shown_entries,
 )
 from src.utils.pdf_compiler import PDFCompiler
+from src.utils.plan_text import summary_of
 from tests.fake_mongo import FakeDB
-from tests.shared_fixtures import LocalClient, trilingual_profile
-from tests.test_shared_selection import LEAD_ANSWER
+from tests.shared_fixtures import LocalClient, choice_answer, sse_events
+from tests.test_shared_selection import REASONS, SUMMARY, profile_with_choices
 
 LANGUAGES = ("en", "fr", "pt-br")
 PROFILE_ID = ObjectId()
@@ -33,19 +35,34 @@ CORRECTED = "Forecasting demand across 4,000+ rows."
 KEPT_IDS = ["proj-2", "exp-1", "ach-2"]
 
 
+# What the model chooses, and a plan that it wrote by itself in an older version.
+FIRST_CHOICE = choice_answer({**REASONS, "proj-3": "Python.", "proj-4": "Python."}, SUMMARY)
+OLD_PLAN = """## Professional Summary
+Engineer of calibrated ML systems, tested on 4,000+ rows.
+
+## Education
+### **CentraleSupélec**
+
+## Skills
+- **Languages:** C#, Python
+
+## Technical Projects
+### **UK Energy Forecasting** [TARGET MATCH] [Why?](#why "Shows forecasting.")
+- Forecasting across 4,000+ rows.
+
+## Experience
+### **Acme Systems** | Software Engineer [SECONDARY ENTRY] [Why?](#why "Real users.")
+- Reused the **Corrosion Model**.
+
+## Achievements
+- **Airbus & IBM Hackathon** [Why?](#why "Recent teamwork.")"""
+
+
 def _profile() -> dict[str, Any]:
-    profile = trilingual_profile()
+    profile = profile_with_choices()
     profile["_id"] = PROFILE_ID
     profile["projects"][0]["name"] = {"en": "Corrosion Model"}
     return profile
-
-
-def _choice_text(profile: dict[str, Any]) -> str:
-    """The model's first blueprint, with a degree, and a project named in a position's bullet."""
-    school = profile["education"][0]["institution"]["en"]
-    return LEAD_ANSWER.replace(
-        "## Technical & Language Skills", f"## Education\n### **{school}**\n\n## Skills"
-    ).replace("\n\n## Achievements", "\n- Reused the **Corrosion Model**.\n\n## Achievements")
 
 
 class Studio:
@@ -56,12 +73,12 @@ class Studio:
         self.profile = self.db.professionals.docs[0]
         self.client = DatabaseClient(db=self.db)
         self.reasoner = MagicMock(model_name="m")
-        self.reasoner.analyze_and_filter.return_value = _choice_text(profile)
+        self.reasoner.analyze_and_filter.return_value = FIRST_CHOICE
         self.reasoner.translate_blueprint.return_value = json.dumps(
             {"summary": "Résumé court.", "reasons": {"exp-1": "Raison."}}
         )
         self.coder = MagicMock(model_name="m")
-        self.coder.generate_latex.return_value = "\\section{Resume}\nOne page."
+        self.coder.generate_latex.return_value = "\\section{Letter}\nOne page."
 
     def http(self, folder: str) -> LocalClient:
         """A client of the app."""
@@ -93,15 +110,13 @@ class Studio:
                 },
             )
         events: dict[str, Any] = {"status": []}
-        for block in response.text.split("\n\n"):
-            name, _, data = block.partition("\ndata: ")
-            if name == "event: blueprint":
-                payload = json.loads(data)
-                events[payload["language"]] = payload
-            elif name == "event: error":
-                events["error"] = json.loads(data)["message"]
-            elif name == "event: status":
-                events["status"].append(json.loads(data).get("detail", ""))
+        for name, data in sse_events(response.text):
+            if name == "blueprint":
+                events[data["language"]] = data
+            elif name == "error":
+                events["error"] = data["message"]
+            elif name == "status":
+                events["status"].append(data.get("detail", ""))
         return events
 
     def save(self, events: dict[str, Any], languages: tuple[str, ...] = LANGUAGES) -> None:
@@ -132,7 +147,7 @@ class ReadingTheChoiceTest(unittest.TestCase):
 
     def test_entries_are_read_from_their_title_lines(self) -> None:
         """A name in a bullet is not an entry, whatever its emphasis."""
-        shown = shown_entries(_choice_text(_profile()), _profile(), "en")
+        shown = shown_entries(OLD_PLAN, _profile(), "en")
         self.assertEqual(set(shown), {"edu-cs", *KEPT_IDS})
         self.assertNotIn("proj-1", shown)
         self.assertEqual(shown["exp-1"][0], "experiences")
@@ -141,7 +156,7 @@ class ReadingTheChoiceTest(unittest.TestCase):
         """ "Forecasting" is not the entry of a line titled "UK Energy Forecasting"."""
         profile = _profile()
         profile["projects"].append({"_id": "proj-3", "name": {"en": "Energy Forecasting"}})
-        self.assertNotIn("proj-3", shown_entries(_choice_text(profile), profile, "en"))
+        self.assertNotIn("proj-3", shown_entries(OLD_PLAN, profile, "en"))
 
     def test_positions_at_one_company_are_told_apart(self) -> None:
         """The title under the company says which one is shown."""
@@ -149,18 +164,17 @@ class ReadingTheChoiceTest(unittest.TestCase):
         profile["experiences"].append(
             {"_id": "exp-2", "company": {"en": "Acme Systems"}, "title": {"en": "Intern"}}
         )
-        shown = shown_entries(_choice_text(profile), profile, "en")
+        shown = shown_entries(OLD_PLAN, profile, "en")
         self.assertIn("exp-1", shown)
         self.assertNotIn("exp-2", shown)
 
     def test_the_choice_holds_ids_and_the_about_text(self) -> None:
         """The run's own ids count; without them, the blueprint is read."""
         profile = _profile()
-        text = _choice_text(profile)
-        given = choice_to_store(profile, text, "fr", ["proj-1", "gone"])
+        given = choice_to_store(profile, OLD_PLAN, "fr", ["proj-1", "gone"])
         self.assertEqual([entry["id"] for entry in given["entries"]], ["proj-1"])
         self.assertEqual(given["about"], profile["i18n_strings"]["about"]["fr"])
-        read = choice_to_store(profile, text, "en", [])
+        read = choice_to_store(profile, OLD_PLAN, "en", [])
         self.assertLessEqual(set(KEPT_IDS), {entry["id"] for entry in read["entries"]})
         self.assertIn(
             {"section": "experiences", "id": "exp-1", "title": "Acme Systems"}, read["entries"]
@@ -179,7 +193,8 @@ class KeepingTheEntriesTest(unittest.TestCase):
         """Entries, summary and reasons stay as saved, in every language."""
         self.studio.profile["projects"][1]["briefDescription"] = {"en": CORRECTED}
         # The model would now choose something else.
-        self.studio.reasoner.analyze_and_filter.return_value = "## Technical Projects\nOther"
+        other = choice_answer({"proj-1": "New."}, "Other.")
+        self.studio.reasoner.analyze_and_filter.return_value = other
         again = self.studio.run(keep_entries=True)
         self.studio.reasoner.analyze_and_filter.assert_not_called()
         self.studio.reasoner.translate_blueprint.assert_not_called()
@@ -191,7 +206,7 @@ class KeepingTheEntriesTest(unittest.TestCase):
         english = again["en"]["blueprint"]
         self.assertIn(CORRECTED, english)
         self.assertIn("Engineer of calibrated ML systems", english)
-        self.assertIn('[TARGET MATCH] [Why?](#why "Shows forecasting.")', english)
+        self.assertIn('[Why?](#why "Shows forecasting.")', english)
         self.assertEqual(again["en"]["entry_ids"], self.first["en"]["entry_ids"])
         self.assertLessEqual(set(KEPT_IDS), set(again["fr"]["entry_ids"]))
         self.assertIn(
@@ -306,6 +321,30 @@ class EarlierResumeTest(unittest.TestCase):
         self.assertEqual((answer["removed"], answer["added"]), ([], []))
         self.assertEqual(answer["summary_languages"], ["en", "fr", "pt-br"])
         self.assertTrue(answer["summary_kept"])
+
+    def test_a_summary_with_a_number_nothing_holds_is_refused(self) -> None:
+        """One in any language is enough: they all have to be written again."""
+        for language in LANGUAGES:
+            with self.subTest(language=language):
+                records = copy.deepcopy(self.studio.db.resumes.docs)
+                for record in records:
+                    if record["metadata"]["targetLanguage"] == language:
+                        plan = record["finalOutput"]["latexPromptContext"]
+                        summary = summary_of(plan)
+                        record["finalOutput"]["latexPromptContext"] = plan.replace(
+                            summary, "Engineer who served 777 people."
+                        )
+                earlier = read_earlier_resume(records, self.studio.profile)
+                assert earlier is not None
+                self.assertFalse(earlier.summary_kept)
+        # Every summary has such a number: none is left that could be kept.
+        self.studio.profile["projects"][1]["briefDescription"] = {"en": "No rows any more."}
+        self.studio.db.resumes.docs = [
+            doc for doc in self.studio.db.resumes.docs if "4,000" in summary_of(
+                doc["finalOutput"]["latexPromptContext"])
+        ]
+        self.assertTrue(self.studio.db.resumes.docs)
+        self.assertFalse(self._answer().json()["summary_kept"])
 
     def test_deleted_and_new_entries_are_named(self) -> None:
         """An entry's own id says when it was added."""

@@ -92,8 +92,9 @@ class BaseAgent(ABC):
         thinking_level: str | None = None,
         keep_alive: float | str | None = 0,
         images: Sequence[str | bytes] | None = None,
+        json_answer: bool = False,
     ) -> str:
-        """Generate response from the model."""
+        """Generate response from the model. `json_answer`: hold it to one JSON value."""
 
 
 class OllamaAgent(BaseAgent):
@@ -136,6 +137,7 @@ class OllamaAgent(BaseAgent):
         thinking_level: str | None = None,
         keep_alive: float | str | None = 0,
         images: Sequence[str | bytes] | None = None,
+        json_answer: bool = False,
     ) -> str:
         """Generate response from the local Ollama model."""
         _ = thinking_level  # Cloud Gemini granularity; Ollama uses boolean `think`.
@@ -164,6 +166,9 @@ class OllamaAgent(BaseAgent):
                 kwargs["think"] = think
             if images:
                 kwargs["images"] = list(images)
+            # A model that thinks aloud first could not write its thoughts as JSON.
+            if json_answer and not think:
+                kwargs["format"] = "json"
 
             response = self._invoke_generate(kwargs, model_name)
             cleaned = strip_thinking_blocks(str(response["response"] or ""))
@@ -303,6 +308,7 @@ class GeminiAgent(BaseAgent):
         thinking_level: str | None = None,
         keep_alive: float | str | None = 0,
         images: Sequence[str | bytes] | None = None,
+        json_answer: bool = False,
     ) -> str:
         """Generate a text response from the Gemini API."""
         _ = keep_alive  # Cloud models are stateless; parameter kept for BaseAgent parity.
@@ -312,8 +318,11 @@ class GeminiAgent(BaseAgent):
                 think, model_name, thinking_level=thinking_level
             )
             config = (
-                genai_types.GenerateContentConfig(thinking_config=thinking_cfg)
-                if thinking_cfg is not None
+                genai_types.GenerateContentConfig(
+                    thinking_config=thinking_cfg,
+                    response_mime_type="application/json" if json_answer else None,
+                )
+                if thinking_cfg is not None or json_answer
                 else None
             )
             contents = self._build_contents(prompt, images)

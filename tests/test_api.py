@@ -3,7 +3,6 @@ Automated integration tests for the FastAPI Document Studio REST and SSE endpoin
 """
 
 import base64
-import json
 import shutil
 import tempfile
 import time
@@ -31,7 +30,12 @@ from src.utils.jd_image_extractor import (
 )
 from src.utils.pdf_compiler import PDFCompiler
 from src.utils.pii_shield import EMAIL_PLACEHOLDER, PHONE_PLACEHOLDER
-from tests.shared_fixtures import LocalClient
+from tests.shared_fixtures import (
+    LocalClient,
+    choice_answer,
+    degree_under_way,
+    sse_events,
+)
 
 _SAMPLE_ONE_PAGE_TEX = (
     "\\documentclass{article}\n"
@@ -48,23 +52,6 @@ _SAMPLE_TWO_PAGE_TEX = (
     "Page 2\n"
     "\\end{document}\n"
 )
-
-
-def _parse_sse_events(raw_body: str) -> list[tuple[str, dict[str, Any]]]:
-    events: list[tuple[str, dict[str, Any]]] = []
-    for block in raw_body.strip().split("\n\n"):
-        if not block.strip():
-            continue
-        event_name = "message"
-        data_line = ""
-        for line in block.splitlines():
-            if line.startswith("event:"):
-                event_name = line[len("event:"):].strip()
-            elif line.startswith("data:"):
-                data_line = line[len("data:"):].strip()
-        if data_line:
-            events.append((event_name, json.loads(data_line)))
-    return events
 
 
 class TestDocumentStudioAPI(unittest.TestCase):
@@ -86,6 +73,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
                 "email": "contact@ada.example",
                 "phone": "+33 6 00 00 00 00",
             },
+            "education": [degree_under_way()],
         }
         self.mock_db.save_resume.return_value = "resume-id-1"
         self.mock_db.save_cover_letter.return_value = "cover-id-1"
@@ -118,9 +106,10 @@ class TestDocumentStudioAPI(unittest.TestCase):
 
         self.mock_reasoner = MagicMock()
         self.mock_reasoner.model_name = "qwen3.5:4b"
-        self.mock_reasoner.analyze_and_filter.return_value = (
-            "[TARGET MATCH] Embedded Linux Project"
+        self.mock_reasoner.analyze_and_filter.return_value = choice_answer(
+            {"edu-1": "Embedded Linux."}, "Studies engineering."
         )
+        self.mock_reasoner.translate_blueprint.return_value = '{"summary": "Étudie."}'
 
         self.mock_coder = MagicMock()
         self.mock_coder.model_name = "qwen3.5:4b"
@@ -275,7 +264,8 @@ class TestDocumentStudioAPI(unittest.TestCase):
         )
         self.assertEqual(bp_resp.status_code, 200)
         bp_body = bp_resp.json()
-        self.assertEqual(bp_body["blueprint"], "[TARGET MATCH] Embedded Linux Project")
+        self.assertIn("Studies engineering.", bp_body["blueprint"])
+        self.assertIn('**CentraleSupélec** [Why?](#why "Embedded Linux.")', bp_body["blueprint"])
         self.assertEqual(bp_body["resolved_role"], "generalist-online-resume")
         self.assertIn(
             "Full stack & embedded Linux internship.", bp_body["job_description_used"]
@@ -342,7 +332,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("text/event-stream", response.headers["content-type"])
 
-        events = _parse_sse_events(response.text)
+        events = sse_events(response.text)
         event_names = [name for name, _ in events]
         self.assertEqual(
             event_names,
@@ -496,7 +486,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
             },
         )
         self.assertEqual(stream_resp.status_code, 200)
-        events = _parse_sse_events(stream_resp.text)
+        events = sse_events(stream_resp.text)
 
         compiled_events = [data for name, data in events if name == "compiled"]
         self.assertEqual(
@@ -595,7 +585,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
             },
         )
         self.assertEqual(stream_resp.status_code, 200)
-        events = _parse_sse_events(stream_resp.text)
+        events = sse_events(stream_resp.text)
 
         compiled_events = [data for name, data in events if name == "compiled"]
         self.assertEqual(
@@ -615,8 +605,8 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self,
     ) -> None:
         """Verify Gemini mode routes research to Gemini Search and shields PII end-to-end."""
-        self.mock_reasoner.analyze_and_filter.return_value = (
-            f"[TARGET MATCH] Contact {PHONE_PLACEHOLDER} / {EMAIL_PLACEHOLDER}"
+        self.mock_reasoner.analyze_and_filter.return_value = choice_answer(
+            {"edu-1": f"Write to {EMAIL_PLACEHOLDER}."}, "Studies engineering."
         )
         self.mock_coder.generate_latex.return_value = (
             "\\documentclass{article}\n"
@@ -665,10 +655,9 @@ class TestDocumentStudioAPI(unittest.TestCase):
         self.assertNotIn("contact@ada.example", coder_input)
 
         # Streamed blueprint and compiled LaTeX restore original PII locally.
-        events = dict(_parse_sse_events(stream_resp.text))
-        self.assertIn("+33 6 00 00 00 00", events["blueprint"]["blueprint"])
+        events = dict(sse_events(stream_resp.text))
         self.assertIn("contact@ada.example", events["blueprint"]["blueprint"])
-        self.assertNotIn(PHONE_PLACEHOLDER, events["blueprint"]["blueprint"])
+        self.assertNotIn(EMAIL_PLACEHOLDER, events["blueprint"]["blueprint"])
         self.assertIn("+33 6 00 00 00 00", events["latex"]["latex_code"])
         self.assertNotIn(PHONE_PLACEHOLDER, events["latex"]["latex_code"])
         self.assertTrue(events["compiled"]["success"])
@@ -718,7 +707,7 @@ class TestDocumentStudioAPI(unittest.TestCase):
             },
         )
         self.assertEqual(resp.status_code, 200)
-        events = _parse_sse_events(resp.text)
+        events = sse_events(resp.text)
         self.assertEqual(
             [name for name, _ in events],
             ["status", "latex", "status", "compiled", "done"],

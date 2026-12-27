@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 # Standalone numbers only: "3D" or "C99" name a thing, not a quantity.
 _NUMBER_RE = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?!\w)")
@@ -47,6 +48,17 @@ _BIGGER_CLAIMS = frozenset(
 )
 # Work that was shared: "co-developed", "in a 2-person team".
 _SHARED_WORK = frozenset(("co", "team", "équipe", "equipe"))
+# What turns a sentence around, so that leaving it out says the opposite.
+_LIMITS = frozenset(
+    (
+        *("not", "no", "never", "without", "except", "nearly", "almost", "partly"),
+        *("ne", "pas", "sans", "jamais", "sauf", "presque", "não", "sem", "nunca", "quase"),
+    )
+)
+# "Brazil" is the root of "Brazilian", but "Java" is not that of "JavaScript".
+_SHORTEST_ROOT = 5
+# Shorter words ("with", "avec", "pour") join facts and state none.
+_LONGEST_JOINING_WORD = 4
 
 
 def _numbers(text: str) -> list[str]:
@@ -60,18 +72,20 @@ def _stem(word: str) -> str:
     return word.lower().removesuffix("s")
 
 
-def _names(text: str) -> list[str]:
+def named_in(text: str) -> Iterator[re.Match[str]]:
     """Words with a capital letter or a digit, but not a sentence's capital or a plain number."""
-    names = []
     for match in _WORD_RE.finditer(text):
         word = match.group()
-        before = text[: match.start()].rstrip(" \n\t\"'“‘«(")
+        before = text[: match.start()].rstrip(" \n\t\"'“‘«(*_")
         starts_sentence = not before or before.endswith(_SENTENCE_END)
         if word.isdigit() or word == "I":
             continue
         if any(ch.isupper() or ch.isdigit() for ch in (word[1:] if starts_sentence else word)):
-            names.append(word)
-    return names
+            yield match
+
+
+def _names(text: str) -> list[str]:
+    return [match.group() for match in named_in(text)]
 
 
 def _tools(text: str) -> list[str]:
@@ -91,8 +105,23 @@ def _tools(text: str) -> list[str]:
     )
 
 
-def _words_of(text: str) -> set[str]:
+def words_of(text: str) -> set[str]:
+    """Every word of a text, in one form."""
     return {_stem(word) for word in _WORD_RE.findall(text)}
+
+
+def is_named_in(name: str, words: set[str]) -> bool:
+    """Whether a name is one of these words, or built from one ("Brazilian" from "Brazil")."""
+    stem = _stem(name)
+    return stem in words or any(
+        len(word) >= _SHORTEST_ROOT and len(stem) >= _SHORTEST_ROOT and stem.startswith(word)
+        for word in words
+    )
+
+
+def bigger_claims_in(text: str) -> list[str]:
+    """The words of a text that make a role sound bigger ("led", "expert")."""
+    return [word for word in _WORD_RE.findall(text) if word.lower() in _BIGGER_CLAIMS]
 
 
 def changed_fact(original: str, edited: str) -> str:
@@ -100,7 +129,7 @@ def changed_fact(original: str, edited: str) -> str:
     What an edit of a text's wording did to its facts: "" when every number, date and
     name is still there, nothing new came in, and each result keeps its tool.
     """
-    before, after = _words_of(original), _words_of(edited)
+    before, after = words_of(original), words_of(edited)
     if _numbers(original) != _numbers(edited):
         return "changed a number"
     if any(_stem(name) not in after for name in _names(original)):
@@ -114,3 +143,54 @@ def changed_fact(original: str, edited: str) -> str:
     if _SHARED_WORK & (before - after):
         return "dropped a team"
     return ""
+
+
+def _facts_in_order(text: str, names: set[str]) -> list[str]:
+    """The numbers of a text and these names, as they follow one another."""
+    joined = _SPACED_THOUSANDS_RE.sub("", text)
+    found = [(match.start(), _digits(match.group())) for match in _NUMBER_RE.finditer(joined)]
+    found += [
+        (match.start(), stem)
+        for match in _WORD_RE.finditer(joined)
+        if (stem := _stem(match.group())) in names
+    ]
+    return [fact for _, fact in sorted(found)]
+
+
+def _numbers_in_context(text: str) -> set[tuple[str, str]]:
+    """Each number with the word before it: "to 3 ms" is not "by 3 ms"."""
+    joined = _SPACED_THOUSANDS_RE.sub("", text)
+    words = {match.end(): match.group().lower() for match in _WORD_RE.finditer(joined)}
+    found = set()
+    for number in _NUMBER_RE.finditer(joined):
+        before = max((end for end in words if end <= number.start()), default=0)
+        found.add((words.get(before, ""), _digits(number.group())))
+    return found
+
+
+def shortening_problem(original: str, shortened: str) -> str:
+    """
+    Why a shortened text cannot stand for the original: "" when it is shorter, uses only its
+    words, and gives the numbers and names it keeps in the same row, so that no result ends
+    up with another tool.
+    """
+    before, after = words_of(original), words_of(shortened)
+    names = {_stem(name) for name in (*_names(original), *_names(shortened))}
+    facts, kept = _facts_in_order(original, names), _facts_in_order(shortened, names)
+    rows = [facts[start:start + len(kept)] for start in range(len(facts) - len(kept) + 1)]
+    problems = {
+        "is not shorter": len(shortened) >= len(original),
+        "added a word": any(
+            len(word) > _LONGEST_JOINING_WORD and word not in before for word in after
+        ),
+        "added a number": bool(unsourced_numbers(shortened, original)),
+        "changed a claim": bool(
+            {_stem(word) for word in _BIGGER_CLAIMS | _LIMITS} & (after - before)
+        ),
+        "dropped a limit": bool((_SHARED_WORK | _LIMITS) & (before - after)),
+        "changed what a number says": (
+            not _numbers_in_context(shortened) <= _numbers_in_context(original)
+        ),
+        "changed the order of its facts": kept not in rows,
+    }
+    return next((problem for problem, is_there in problems.items() if is_there), "")

@@ -86,6 +86,7 @@ from src.api.schemas import (
 from src.api.sse import format_sse_event, stream_with_keepalive
 from src.config import Config, LLMProviderName
 from src.db.client import DatabaseClient
+from src.prompts.strategy_rules import is_one_page_resume
 from src.utils.cloudinary_client import CloudinaryClient
 from src.utils.company_research import (
     BASELINE_STRATEGIES,
@@ -422,7 +423,9 @@ class DocumentStudioService:
         strategy_context = format_strategy_context_block(
             resolution, document_type=target_doc
         )
-        exemplar_block = build_exemplar_for_provider(
+        exemplar_block = "" if is_one_page_resume(
+            target_doc, active_strategy
+        ) else build_exemplar_for_provider(
             active_provider,
             target_doc,
             active_language,
@@ -466,6 +469,7 @@ class DocumentStudioService:
                 language=active_language,
                 keep_alive=keep_alive,
                 asked_for=f"{req.role or ''}\n{req.job_description}",
+                cultural_standard=resolution.cultural_standard,
             ),
             shared,
         )

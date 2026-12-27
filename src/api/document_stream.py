@@ -39,6 +39,7 @@ from src.api.run_progress import RunDocument, planning
 from src.api.schemas import BlueprintResponse, CompileResponse, DocumentType
 from src.api.sse import format_sse_event
 from src.config import Config
+from src.prompts.strategy_rules import is_one_page_resume
 from src.utils.company_research import format_strategy_context_block
 from src.utils.document_corpus import CorpusQuery
 
@@ -52,7 +53,9 @@ class PageTools:
 
 
 def _exemplar_block(ctx: StreamContext, document_type: DocumentType) -> str:
-    """A saved document like this one, which shows the model the person's own wording."""
+    """A saved document like this one, for a model that writes a whole text."""
+    if is_one_page_resume(document_type, ctx.resolution.strategy):
+        return ""
     return build_exemplar_for_provider(
         Config.resolve_provider(ctx.req.provider),
         document_type,
@@ -143,7 +146,7 @@ def stream_document(  # pylint: disable=too-many-locals
     else:
         sections = [strategy_context, exemplar_block] if exemplar_block else [strategy_context]
         # No model lays a one-page resume out, so the last call of the run lets go of the model.
-        ends_here = is_last and RunDocument(document_type, language, strategy).is_one_page_resume
+        ends_here = is_last and is_one_page_resume(document_type, strategy)
         planner = replace(models, warm_keep_alive=0) if ends_here else models
         blueprint = yield from _stream_blueprint(ctx, planner, progress, document_type, sections)
 

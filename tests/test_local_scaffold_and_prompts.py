@@ -134,9 +134,9 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
         """No language asks the model to recase a skill."""
         for language in ("en", "fr", "pt-br"):
             prompt = get_blueprint_translation_prompt(
-                "## Skills", {}, "", source_language="en", target_language=language
+                "Engineer.", {}, "", source_language="en", target_language=language
             )
-            self.assertIn("skill names exactly as the blueprint writes them", prompt)
+            self.assertIn("skill names exactly as the JSON writes them", prompt)
             self.assertNotIn("Title Case skills", prompt)
             self.assertNotIn("lowercase", prompt)
 
@@ -737,37 +737,7 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
             free_compacted["education"][1]["timeline"]["endDate"], "2028-12"
         )
 
-        # Anglo-Saxon completeness floor ONLY injected when free_tier_guardrails=True
-        paid_r = get_local_reasoner_prompt(
-            "Quant Analyst Python",
-            paid_compacted,
-            strategy="targeted_resume",
-            target_language="en",
-            cloud_quality=True,
-            free_tier_guardrails=False,
-        )
-        self.assertNotIn("FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR", paid_r)
-
-        free_r = get_local_reasoner_prompt(
-            "Quant Analyst Python",
-            free_compacted,
-            strategy="targeted_resume",
-            target_language="en",
-            cloud_quality=True,
-            free_tier_guardrails=True,
-        )
-        self.assertIn("FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR", free_r)
-
-        cont_free_r = get_local_reasoner_prompt(
-            "Cultural Standard: Continental\nRole: Quant Analyst",
-            free_compacted,
-            strategy="targeted_resume",
-            target_language="en",
-            cloud_quality=True,
-            free_tier_guardrails=True,
-        )
-        self.assertNotIn("FREE-TIER ANGLO-SAXON COMPLETENESS FLOOR", cont_free_r)
-
+        # The floor of the page a model lays out is only for the free tier.
         paid_c = get_local_coder_prompt(
             "Blueprint",
             strategy="targeted_resume",

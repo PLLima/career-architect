@@ -15,6 +15,7 @@ from unittest.mock import MagicMock, patch
 
 from src.api.app import create_app
 from src.api.service import DocumentStudioService
+from src.prompts.strategy_rules import CulturalStandard
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.latex_formatting import (
     format_achievement_dates,
@@ -310,7 +311,10 @@ def _data(strategy: str, language: str) -> dict[str, Any]:
 
 
 def _page(
-    strategy: str, language: str = "en", standard: str | None = None, **choice: Any
+    strategy: str,
+    language: str = "en",
+    standard: CulturalStandard | None = None,
+    **choice: Any,
 ) -> tuple[ResumeContent, str]:
     """The content and the LaTeX body of a one-page resume of the invented profile."""
     data = _data(strategy, language)
@@ -322,7 +326,8 @@ def _page(
         "skill_ids": frozenset({"skill-1", "skill-2"}),
         **choice,
     }
-    cultural_standard = standard or ("anglo_saxon" if language == "en" else "continental")
+    default: CulturalStandard = "anglo_saxon" if language == "en" else "continental"
+    cultural_standard = standard or default
     content = build_resume_content(
         data,
         ResumeChoice(**fields),
@@ -339,7 +344,7 @@ class TestOnePageResumes(unittest.TestCase):
 
     def test_sections_follow_the_order_of_each_strategy(self) -> None:
         """A handout shows its jobs first and no achievements; interests are continental."""
-        for strategy, standard, expected in (
+        orders: tuple[tuple[str, CulturalStandard, list[str]], ...] = (
             ("targeted_resume", "anglo_saxon",
              ["summary", "education", "skills", "projects", "experiences", "achievements"]),
             ("generalist_online_resume", "continental",
@@ -349,7 +354,8 @@ class TestOnePageResumes(unittest.TestCase):
              ["summary", "education", "skills", "experiences", "projects"]),
             ("networking_resume", "continental",
              ["summary", "education", "skills", "experiences", "projects", "interests"]),
-        ):
+        )
+        for strategy, standard, expected in orders:
             content, body = _page(strategy, standard=standard)
             self.assertEqual([section.name for section in content.sections], expected)
             self.assertEqual(
@@ -380,7 +386,8 @@ class TestOnePageResumes(unittest.TestCase):
     def test_the_continental_page_has_room_for_three_details(self) -> None:
         """The Anglo-Saxon one shows them all, however many there are."""
         details = {"proj-1": tuple(f"Detail {number}." for number in range(5))}
-        for standard, shown in (("anglo_saxon", 5), ("continental", 3)):
+        shown_in: dict[CulturalStandard, int] = {"anglo_saxon": 5, "continental": 3}
+        for standard, shown in shown_in.items():
             content, _ = _page("targeted_resume", standard=standard, bullets=details)
             self.assertEqual(len(content.section("projects").entries[0].bullets), shown)
 

@@ -13,6 +13,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from src.utils.latex_formatting import nfkd_key
+from src.utils.latex_scaffold import extract_localized_str
 from src.utils.skill_sorter import is_soft_skill_category
 
 # The sections whose entries link skills.
@@ -101,3 +102,32 @@ def keep_skills(skills: Any, skill_ids: frozenset[str]) -> Any:
         for skill in skills
         if isinstance(skill, Mapping) and str(skill.get("_id")) in skill_ids
     ]
+
+
+def _skill_key(name: str) -> str:
+    return nfkd_key(name.strip(" \t*_`.-•"))
+
+
+def _hard_skill_names(skills: Any, language: str) -> dict[str, str]:
+    """Skill name key to id, for the skills a one-page resume can list."""
+    return {
+        _skill_key(name): str(skill["_id"])
+        for skill in (skills if isinstance(skills, list) else [])
+        if isinstance(skill, dict) and "_id" in skill
+        if not is_soft_skill_category(skill.get("category"))
+        for name in [extract_localized_str(skill.get("name"), language)]
+        if name
+    }
+
+
+def listed_skill_ids(text: str, skills: Any, language: str) -> frozenset[str]:
+    """Ids of the skills on the lines of a plan that are mostly a list of skills."""
+    ids_by_name = _hard_skill_names(skills, language)
+    chosen: set[str] = set()
+    for line in text.splitlines():
+        items = re.split(r"[,;|]", re.sub(r"^[^,]*?:", "", line))
+        keys = [_skill_key(item) for item in items]
+        known = [ids_by_name[key] for key in keys if key in ids_by_name]
+        if len(known) * 2 > len(items):
+            chosen.update(known)
+    return frozenset(chosen)

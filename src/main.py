@@ -31,6 +31,7 @@ from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filenam
 from src.utils.countries import check_job_country
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.document_types import read_type, stored_type
+from src.utils.entry_choice import EntryChoiceError
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.latex_scaffold import (
     assemble_local_latex_document,
@@ -405,7 +406,11 @@ def main() -> None:
         print("❌ Error: No professional data found in the database. Cannot proceed.")
         sys.exit(1)
 
-    filtered_content, latex_output = _generate_cli_outputs(professional_data, run_cfg)
+    try:
+        filtered_content, latex_output = _generate_cli_outputs(professional_data, run_cfg)
+    except EntryChoiceError as exc:
+        print(f"❌ Error: {exc}")
+        sys.exit(1)
     compiler = PDFCompiler(
         asset_hydrator=(
             (

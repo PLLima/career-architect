@@ -339,6 +339,15 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('has no known problem in the website part of an interest, with its note', async () => {
+    await renderApp('database');
+    fireEvent.click(await screen.findByRole('button', { name: /^Interests/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Add Interest/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Portfolio Website/ }));
+    expect(screen.getByRole('checkbox')).toHaveAccessibleDescription(/^Interests are not shown/);
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('has no known problem in a list that takes a new sub-category, in French', async () => {
     await renderApp('database');
     fireEvent.click(await screen.findByRole('button', { name: /^Projects/ }));

@@ -419,4 +419,42 @@ export const entryTests = {
     await app.button('Confirm Delete').click();
     await app.seesNo(app.button(`Edit ${contest}`));
   },
+  'SEC-21': async (app) => {
+    const interest = 'TEST Kite Flying';
+    const note = 'Interests are not shown on the website, so this changes nothing there.';
+    const choice = (form) => form.getByRole('checkbox', { name: 'Show on website (pllima.com)' });
+    const openWebsite = (form) => app.button(/Portfolio Website/, false, form).click();
+    const form = await app.openForm('Interests', 'Interest');
+    await named(form, 'Interest Title').fill(interest);
+    await openWebsite(form);
+    await app.sees(note, form);
+    await app.expect(
+      'What is read out with the switch',
+      () =>
+        choice(form).evaluate(
+          (node) => document.getElementById(node.getAttribute('aria-describedby'))?.textContent,
+        ),
+      note,
+    );
+    await choice(form).uncheck();
+    await create(app);
+    await form.waitFor({ state: 'hidden' });
+    const stored = async () =>
+      (await app.profile()).interests.find(({ title }) => title.en === interest)?.metadata
+        .showOnWebsite;
+    await app.expect('What is stored', stored, false);
+    await app.button(`Edit ${interest}`).click();
+    const edited = await app.entryForm();
+    await openWebsite(edited);
+    await app.expect('The switch', () => choice(edited).isChecked(), false);
+    await app.button('Cancel', true, edited).click();
+    await edited.waitFor({ state: 'hidden' });
+    await app.button(`Delete ${interest}`).click();
+    await app.button('Confirm Delete').click();
+    await app.seesNo(app.button(`Edit ${interest}`));
+    const project = await app.openForm('Projects', 'Project');
+    await openWebsite(project);
+    await app.sees(choice(project));
+    await app.expect('The sentence in a project', () => project.getByText(note).count(), 0);
+  },
 };

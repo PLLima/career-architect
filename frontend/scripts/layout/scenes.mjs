@@ -224,6 +224,12 @@ export function makeScenes(page, address) {
     projectForm: () => editFirst(/^Projects/),
     educationForm: () => editFirst(/^Education/),
     focusAreaForm: () => editFirst(/^Focus Areas/),
+    // The website switch with a note next to it.
+    interestWebsite: async () => {
+      await editFirst(/^Interests/);
+      await button(/Portfolio Website/).click();
+      await page.getByText(/^Interests are not shown on the website/).scrollIntoViewIfNeeded();
+    },
     // Left without saving, and open again with what was typed.
     entryTitle: async () => {
       await editFirst(/^Interests/);

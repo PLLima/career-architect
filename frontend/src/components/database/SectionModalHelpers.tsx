@@ -390,12 +390,16 @@ export function ShowOnWebsiteCheckbox({
   checked,
   onChange,
   alignedRow = false,
+  note,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   alignedRow?: boolean;
+  /** What to know about the choice, read out together with it. */
+  note?: string;
 }) {
-  return (
+  const noteId = useId();
+  const choice = (
     <label
       className={
         alignedRow
@@ -407,9 +411,19 @@ export function ShowOnWebsiteCheckbox({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
+        aria-describedby={note ? noteId : undefined}
       />
       Show on website (pllima.com)
     </label>
+  );
+  if (!note) return choice;
+  return (
+    <div>
+      {choice}
+      <p id={noteId} className="text-[11px] text-text-muted">
+        {note}
+      </p>
+    </div>
   );
 }
 

@@ -56,6 +56,23 @@ describe('SectionFormFields layout', () => {
     expect(checkboxLabel?.closest('.grid')).toHaveClass('items-start');
   });
 
+  it.each<[ProfileSectionName, string]>([
+    ['interests', 'Interests are not shown on the website, so this changes nothing there.'],
+    ['experiences', ''],
+    ['education', ''],
+    ['projects', ''],
+    ['volunteering', ''],
+    ['achievements', ''],
+  ])('says with the website switch of %s what it does not do', (section, note) => {
+    const { onSetNested } = renderForm(section, { metadata: { showOnWebsite: true } }, 'en');
+    fireEvent.click(screen.getByRole('button', { name: /Portfolio Website/ }));
+    const choice = screen.getByRole('checkbox', { name: 'Show on website (pllima.com)' });
+    expect(choice).toHaveAccessibleDescription(note);
+    expect(screen.queryAllByText(/not shown on the website/)).toHaveLength(note ? 1 : 0);
+    fireEvent.click(choice);
+    expect(onSetNested).toHaveBeenCalledWith('metadata', 'showOnWebsite', false);
+  });
+
   it('shows what it can of a draft with values of the wrong kind', () => {
     renderForm(
       'projects',

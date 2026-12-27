@@ -979,6 +979,20 @@ describe('MultimodalIntakeView', () => {
     }
   });
 
+  it('says that the website switch of a drafted interest changes nothing there', async () => {
+    const item = { title: { en: 'Chess' }, metadata: { showOnWebsite: true } };
+    renderIntake({
+      draftCareerIntake: vi.fn().mockResolvedValue(
+        draftResponse({ section: 'interests', item, matched_skill_ids: [], suggested_new_skills: [] }),
+      ),
+    });
+    await draftWithNotes('I play chess.');
+    fireEvent.click(screen.getByRole('button', { name: /Portfolio Website/ }));
+    expect(screen.getByRole('checkbox', { name: /Show on website/ })).toHaveAccessibleDescription(
+      'Interests are not shown on the website, so this changes nothing there.',
+    );
+  });
+
   it('offers to update a similar stored entry instead of adding a duplicate', async () => {
     const stored = {
       _id: 'proj-7',

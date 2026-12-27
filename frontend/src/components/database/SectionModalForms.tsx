@@ -565,6 +565,7 @@ export function SectionFormFields({
                 alignedRow
                 checked={Boolean(metadata.showOnWebsite)}
                 onChange={(v) => onSetNested('metadata', 'showOnWebsite', v)}
+                note="Interests are not shown on the website, so this changes nothing there."
               />
             </div>
           </WebsiteMetadataSection>

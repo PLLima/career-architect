@@ -47,6 +47,7 @@ import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { isAttachmentPending, needsProcessing, useAttachmentList } from './hooks/useAttachmentList';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { useEarlierResume } from './hooks/useEarlierResume';
+import { useStartingResumes } from './hooks/useStartingResumes';
 import { useClearableInputs } from './hooks/useClearableInputs';
 import { useKeptAttachments } from './hooks/useKeptAttachments';
 import { useKeptCopy } from './hooks/useKeptCopy';
@@ -126,6 +127,7 @@ import {
 } from './utils/documentDetails';
 import { isJobFinished, isTypedFor } from './utils/finishedInputs';
 import { canKeepEntries, keepsEntries } from './utils/earlierResume';
+import { canStartFrom } from './utils/startingResumes';
 import { errorMessage } from './utils/errorMessage';
 import { keepAttachments } from './utils/keptAttachments';
 import { saveStoredRecord } from './utils/storedRecord';
@@ -267,6 +269,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     api,
     activeView === 'studio' && canKeepEntries(form),
     isBusy,
+  );
+  const startingResumes = useStartingResumes(
+    api,
+    activeView === 'studio' && canStartFrom(form),
+    isBusy,
+    form,
   );
   // Count (not flag) of running context imports, so a Free Tier retry and the
   // sidebar's import queue never clear each other's "importing" state.
@@ -2161,6 +2169,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             className={compactPane === 'config' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}
             onChange={handleFormChange}
             earlierResume={earlierResume}
+            startingResumes={startingResumes}
             attachments={jdAttachments}
             onImportError={setErrorBanner}
             clearedBy={clearedBy}

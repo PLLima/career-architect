@@ -67,6 +67,7 @@ import type {
   ResolveStrategyRequest,
   SaveDocumentRequest,
   SaveDocumentResponse,
+  StartingResume,
   StrategyResolution,
   StreamEvent,
 } from './types';
@@ -580,6 +581,15 @@ export class StudioApiClient {
   public async fetchEarlierResume(signal?: AbortSignal): Promise<EarlierResume> {
     const response = await this.performFetch('/api/profile/earlier-resume', { signal });
     return parseJsonResponse<EarlierResume>(response);
+  }
+
+  /** The earlier resumes that one for this position can start from, the best first. */
+  public async fetchStartingResumes(
+    { role, company, country }: { role: string; company: string; country: string },
+    signal?: AbortSignal,
+  ): Promise<{ resumes: StartingResume[] }> {
+    const position = { role, company, ...(country ? { country } : {}) };
+    return this.postJson('/api/pipeline/starting-resumes', position, signal);
   }
 
   public async updateProfileCore(

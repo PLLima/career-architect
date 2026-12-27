@@ -187,6 +187,45 @@ class RoomOnThePageTest(unittest.TestCase):
             self.assertEqual(_read(said, _offer(strategy)).target_matches, frozenset())
 
 
+class KeptEntriesTest(unittest.TestCase):
+    """An answer about entries that are chosen already changes only their order."""
+
+    KEPT = ("edu-3", "proj-1", "proj-4", "exp-2", "exp-5", "award-5")
+
+    def _read_kept(self, answer: Any, standard: CulturalStandard = "anglo_saxon") -> ResumeChoice:
+        return _offer(standard=standard).read_kept(json.dumps(answer), self.KEPT)
+
+    def test_all_of_them_are_shown_in_the_order_of_the_answer(self) -> None:
+        """One it adds is not, and one it leaves out comes last."""
+        choice = self._read_kept({"entries": ["exp-5", "proj-2", "edu-1", "proj-4", "award-1"]})
+        self.assertEqual(
+            choice.refs, ("exp-5", "proj-4", "proj-1", "exp-2", "edu-3", "award-5")
+        )
+        self.assertEqual(choice.target_matches, {"exp-5"})
+
+    def test_as_many_answer_the_job_as_the_page_has_room_for(self) -> None:
+        """With their reasons; one that is not kept cannot."""
+        said = [{"ref": ref, "target": True, "why": f"{ref}!"} for ref in ("proj-5", *self.KEPT)]
+        choice = self._read_kept({"entries": said, "summary": "Engineer of careful machines."})
+        self.assertEqual(choice.target_matches, {"proj-1", "proj-4"})
+        self.assertNotIn("proj-5", choice.reasons)
+        self.assertEqual(choice.summary, "Engineer of careful machines.")
+        one = self._read_kept({"entries": said}, "continental")
+        self.assertEqual(one.target_matches, {"proj-1"})
+
+    def test_an_unreadable_answer_leaves_the_stored_order(self) -> None:
+        """And the stored summary; the entries are what the person asked for."""
+        choice = _offer().read_kept("I cannot do that.", self.KEPT)
+        self.assertEqual(choice.refs, ("proj-1", "proj-4", "exp-2", "exp-5", "edu-3", "award-5"))
+        self.assertEqual((choice.target_matches, choice.summary), ({"proj-1"}, ABOUT))
+
+    def test_interests_come_in_where_the_page_has_a_place_for_them(self) -> None:
+        """The earlier resume may have followed the other conventions."""
+        self.assertEqual(self._read_kept({}, "continental").refs[-3:], ("int-1", "int-2", "int-3"))
+        kept = _offer(standard="continental").read_kept("{}", [*self.KEPT, "int-5"])
+        self.assertEqual([ref for ref in kept.refs if "int" in ref], ["int-5"])
+
+
 class TextsOfTheAnswerTest(unittest.TestCase):
     """What the model writes is used only when it can be printed and has a source."""
 

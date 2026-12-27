@@ -16,6 +16,7 @@ from src.api.entered_values import ENTERED_VALUE_ERROR
 from src.config import Config
 from src.utils.entry_choice import EntryChoiceError
 from src.utils.github_profile import GitHubError
+from src.utils.shared_selection import EarlierResumeError
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ def describe_error(exc: BaseException) -> str:
     if (problem := _connection_problem(exc)) is not None:
         return problem
     # These errors are said in plain words already.
-    is_plain = isinstance(exc, (GitHubError, EntryChoiceError))
+    is_plain = isinstance(exc, (GitHubError, EntryChoiceError, EarlierResumeError))
     text = str(exc) if is_plain else f"{type(exc).__name__}: {exc}"
     for secret in Config.secret_values():
         text = text.replace(secret, "•••")

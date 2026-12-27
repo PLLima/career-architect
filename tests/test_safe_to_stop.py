@@ -69,6 +69,7 @@ SAVES = {
 CAN_END_ANYWHERE = {
     ("POST", "/api/strategy/resolve"),
     ("POST", "/api/pipeline/clarify"),
+    ("POST", "/api/pipeline/starting-resumes"),
     ("POST", "/api/pipeline/blueprint"),
     ("POST", "/api/pipeline/latex"),
     ("POST", "/api/pipeline/latex/stream"),

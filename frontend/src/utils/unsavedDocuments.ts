@@ -6,6 +6,7 @@ import {
   type StudioFormState,
 } from './formValidation';
 import { isRecord, loadStoredObject } from './storedRecord';
+import { readStartingResume } from './startingResumes';
 import { INITIAL_FORM } from './studioRequests';
 import { type StudioRun, documentsLeft, hasText, isPublished, readRun } from './studioRun';
 import {
@@ -50,8 +51,9 @@ const NO_DETAILS = {
   jobDescription: '',
 } satisfies Partial<StudioFormState>;
 
-/** What somebody types about a position or an event. */
-export type JobDetails = Record<keyof typeof NO_DETAILS, string>;
+/** What somebody types about a position or an event, and what its resume starts from. */
+export type JobDetails = Record<keyof typeof NO_DETAILS, string> &
+  Pick<StudioFormState, 'startFrom'>;
 
 export const jobDetailsOf = ({
   role,
@@ -59,15 +61,26 @@ export const jobDetailsOf = ({
   country,
   eventName,
   jobDescription,
-}: StudioFormState): JobDetails => ({ role, company, country, eventName, jobDescription });
+  startFrom,
+}: StudioFormState): JobDetails => ({
+  role,
+  company,
+  country,
+  eventName,
+  jobDescription,
+  startFrom,
+});
 
-/** Whether somebody described a position or an event. */
-export const hasJobDetails = (form: StudioFormState): boolean =>
-  Object.values(jobDetailsOf(form)).some((value) => value.trim() !== '');
+/** Whether somebody described a position or an event, or chose what its resume starts from. */
+export const hasJobDetails = (form: StudioFormState): boolean => {
+  const { startFrom, ...texts } = jobDetailsOf(form);
+  return startFrom !== undefined || Object.values(texts).some((text) => text.trim() !== '');
+};
 
 export const withoutJobDetails = (form: StudioFormState): StudioFormState => ({
   ...form,
   ...NO_DETAILS,
+  startFrom: undefined,
 });
 
 const entriesOf = <K extends string, V>(record: Partial<Record<K, V>>) =>
@@ -129,6 +142,7 @@ function readForm(stored: unknown): StudioFormState {
     ...form,
     baselineLanguages: [...languages],
     keepEntries: typeof values.keepEntries === 'boolean' ? values.keepEntries : undefined,
+    startFrom: readStartingResume(values.startFrom),
     application: readApplication(values.application),
   };
 }

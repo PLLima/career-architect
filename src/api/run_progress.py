@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from src.api.schemas import CompileResponse, DocumentType
 from src.api.sse import format_sse_event
@@ -17,6 +17,7 @@ from src.config import LLMProviderName
 from src.prompts.strategy_rules import is_one_page_resume
 from src.utils.company_research import BASELINE_STRATEGIES
 from src.utils.count_of import count_of
+from src.utils.shared_selection import Kept
 
 _LANGUAGE_NAMES = {"en": "English", "fr": "French", "pt-br": "Portuguese"}
 # Before the documents: the research, then the Career Database.
@@ -91,7 +92,7 @@ def reading_database() -> StepText:
 
 
 def planning(
-    document: RunDocument, *, same_entries: bool = False, kept: Literal["", "all", "entries"] = ""
+    document: RunDocument, *, same_entries: bool = False, kept: Kept = ""
 ) -> StepText:
     """
     Stage 1: what the document tells. `kept` says what it keeps of an earlier resume: its
@@ -108,6 +109,11 @@ def planning(
         detail = f"The AI model is writing the same entries in {language}."
     elif document.document_type == "cover_letter":
         detail = "The AI model is choosing what the letter tells, and in which order."
+    elif kept == "chosen":
+        detail = (
+            "The resume you chose gives the entries. The AI model is writing the summary for "
+            "this position."
+        )
     elif document.strategy == "generalist_online_resume":
         detail = "The AI model is choosing the studies, experience and projects to show."
     else:

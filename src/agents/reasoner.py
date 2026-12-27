@@ -146,11 +146,11 @@ class ReasonerAgent:
 
     def translate_blueprint(self, prompt: str, keep_alive: float | str | None = 0) -> str:
         """
-        Translate the written parts of a blueprint whose entries are already chosen.
+        Write or translate the written parts of a blueprint whose entries are already chosen.
 
         A short call without extended thinking: it selects nothing.
         """
-        print(f"🌍 Translating the blueprint's written parts with {self.model_name}...")
+        print(f"🌍 Writing parts of the blueprint with {self.model_name}...")
         return self.llm.generate(
             prompt=prompt,
             model_name=self.model_name,

@@ -71,6 +71,12 @@ CHOICE = choice_answer(
     SUMMARY,
     targets=["exp-1"],
 )
+# For the entries of an earlier resume: only its summary is new.
+NEW_SUMMARY = choice_answer(
+    {"exp-1": "Real users."},
+    "Computer engineer who tests what others build.",
+    targets=["exp-1"],
+)
 LETTER_PLAN = f"""## Opening
 
 {SUMMARY} [Why?](#why "It is what the posting asks for first.")
@@ -137,9 +143,11 @@ class ScriptedStage:
         Conditions.meet()
         return CHOICE if document_type == "resume" else LETTER_PLAN
 
-    def translate_blueprint(self, *_args: Any, **_options: Any) -> str:
-        """The texts of the plan in another language."""
+    def translate_blueprint(self, prompt: str, **_options: Any) -> str:
+        """The texts of the plan in another language, or those for the entries of another one."""
         Conditions.meet()
+        if "Its entries are chosen already" in prompt:
+            return NEW_SUMMARY
         return json.dumps({"summary": "Résumé.", "reasons": {}})
 
     def generate_latex(self, filtered_content: str, *_args: Any, **_options: Any) -> str:

@@ -777,8 +777,19 @@ describe('StudioApiClient', () => {
     await client.deleteArchivedDocument('resumes', 'res-1');
     await client.deployPortfolio();
     await client.fetchEarlierResume();
+    await client.fetchStartingResumes({ role: 'Quant', company: 'Acme', country: 'France' });
+    await client.fetchStartingResumes({ role: '', company: 'Acme', country: '' });
 
-    expect(mockFetch).toHaveBeenCalledTimes(9);
+    expect(mockFetch).toHaveBeenCalledTimes(11);
+    // A country that is not chosen yet is left out: it is none of the list.
+    const positions = mockFetch.mock.calls.slice(9).map(([address, request]) => {
+      expect(address).toBe('http://127.0.0.1:8000/api/pipeline/starting-resumes');
+      return JSON.parse(String(request?.body));
+    });
+    expect(positions).toEqual([
+      { role: 'Quant', company: 'Acme', country: 'France' },
+      { role: '', company: 'Acme' },
+    ]);
     expect(mockFetch.mock.calls[8][0]).toBe('http://127.0.0.1:8000/api/profile/earlier-resume');
     expect(mockFetch.mock.calls[0][0]).toBe('http://127.0.0.1:8000/api/profile');
     expect(mockFetch.mock.calls[1][0]).toBe('http://127.0.0.1:8000/api/profile/core');

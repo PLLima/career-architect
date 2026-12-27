@@ -9,7 +9,7 @@ What the saved documents of a person teach the next one.
 
 import re
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal
 
@@ -122,7 +122,7 @@ def _normalize_doc_language(raw_lang: Any) -> ResolvedLanguage | None:
     return normalize_explicit_language(raw_lang)
 
 
-def _resume_kind(metadata: Mapping[str, Any]) -> DocumentKind | None:
+def resume_kind(metadata: Mapping[str, Any]) -> DocumentKind | None:
     """What a saved resume was for; None for a baseline, which answers no position."""
     document_type = read_type(str(metadata.get("templateUsed") or ""))
     role = str(metadata.get("targetRole") or "").strip().lower()
@@ -182,39 +182,16 @@ def _comparable(corpus: HistoricalCorpus, kind: DocumentKind) -> Iterator[UsedDo
     is_letter = kind == COVER_LETTER
     for record in corpus.cover_letters if is_letter else corpus.resumes:
         metadata = record.get("metadata")
-        if isinstance(metadata, dict) and (is_letter or _resume_kind(metadata) == kind):
+        if isinstance(metadata, dict) and (is_letter or resume_kind(metadata) == kind):
             standing = corpus.standings.get(str(record.get("_id")), Standing.UNKNOWN)
             yield UsedDocument(record, standing, is_letter)
 
 
-def used_documents(
-    corpus: HistoricalCorpus,
-    kind: DocumentKind,
-    query: CorpusQuery,
-    *,
-    language: ResolvedLanguage | None = None,
-) -> list[UsedDocument]:
+def _best_first(documents: Iterable[UsedDocument], query: CorpusQuery) -> list[UsedDocument]:
     """
-    The earlier documents of one kind to learn from, the best first, in one language if the
-    use needs it.
-
-    Those that got further come first, then those nobody knows anything about, the unanswered
-    and the rejected, until there are `ENOUGH_DOCUMENTS`; the others are left out. Among equals,
-    the one most like the position comes first: its company, role and country, then the newest.
+    Those that got further first. Among equals, the one most like the position comes first:
+    its company, role and country, then the newest.
     """
-    groups: dict[Standing, list[UsedDocument]] = {}
-    for document in _comparable(corpus, kind):
-        written_in = _normalize_doc_language(document.metadata.get("targetLanguage"))
-        if language is None or written_in == language:
-            # However far they got, those that got further are one group.
-            group = min(document.standing, Standing.WAITING_LIST)
-            groups.setdefault(group, []).append(document)
-    used: list[UsedDocument] = []
-    for _, documents in sorted(groups.items(), reverse=True):
-        if len(used) >= ENOUGH_DOCUMENTS:
-            break
-        used.extend(documents)
-
     about_role = role_words(query.role)
 
     def rank(document: UsedDocument) -> tuple[Standing, bool, int, bool]:
@@ -229,7 +206,43 @@ def used_documents(
             _country_matches(query.country, about["targetCountry"]),
         )
 
-    return sorted(used, key=rank, reverse=True)
+    return sorted(documents, key=rank, reverse=True)
+
+
+def ranked_documents(
+    corpus: HistoricalCorpus, kind: DocumentKind, query: CorpusQuery
+) -> list[UsedDocument]:
+    """Every earlier document of one kind, the best first, for a person to choose from."""
+    return _best_first(_comparable(corpus, kind), query)
+
+
+def used_documents(
+    corpus: HistoricalCorpus,
+    kind: DocumentKind,
+    query: CorpusQuery,
+    *,
+    language: ResolvedLanguage | None = None,
+) -> list[UsedDocument]:
+    """
+    The earlier documents of one kind to learn from, the best first, in one language if the
+    use needs it.
+
+    Those that got further come first, then those nobody knows anything about, the unanswered
+    and the rejected, until there are `ENOUGH_DOCUMENTS`; the others are left out.
+    """
+    groups: dict[Standing, list[UsedDocument]] = {}
+    for document in _comparable(corpus, kind):
+        written_in = _normalize_doc_language(document.metadata.get("targetLanguage"))
+        if language is None or written_in == language:
+            # However far they got, those that got further are one group.
+            group = min(document.standing, Standing.WAITING_LIST)
+            groups.setdefault(group, []).append(document)
+    used: list[UsedDocument] = []
+    for _, documents in sorted(groups.items(), reverse=True):
+        if len(used) >= ENOUGH_DOCUMENTS:
+            break
+        used.extend(documents)
+    return _best_first(used, query)
 
 
 @dataclass(frozen=True)
@@ -305,12 +318,12 @@ def calibrate_resolution_with_corpus(
     if resolution.strategy in BASELINE_STRATEGIES:
         return resolution
 
-    resume_kind: DocumentKind = (
+    kind: DocumentKind = (
         "networking_resume" if resolution.strategy == "networking_resume" else "targeted_resume"
     )
     matched_docs, match_scope = _collect_precedent_votes(
         [
-            *used_documents(corpus, resume_kind, query),
+            *used_documents(corpus, kind, query),
             *used_documents(corpus, "cover_letter", query),
         ],
         query,

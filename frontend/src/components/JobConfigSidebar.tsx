@@ -8,7 +8,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useRef } from 'react';
-import type { LanguageCode } from '../api/types';
+import type { LanguageCode, StartingResume } from '../api/types';
 import { type AttachmentList, toAttachmentChip } from '../hooks/useAttachmentList';
 import type { ClearedBy } from '../hooks/useClearableInputs';
 import type { EarlierResumeState } from '../hooks/useEarlierResume';
@@ -36,11 +36,13 @@ import {
   isOpaquePaste,
   readDesktopClipboard,
 } from '../utils/localAttachments';
+import { canStartFrom } from '../utils/startingResumes';
 import { appendContextBlock } from '../utils/studioRequests';
 import { hasJobDetails } from '../utils/unsavedDocuments';
 import { AttachmentChips } from './AttachmentChips';
 import { ClearInputs } from './ClearInputs';
 import { KeepEntriesChoice } from './KeepEntriesChoice';
+import { StartFromChoice } from './StartFromChoice';
 import { CountrySelect } from './ui/CountrySelect';
 import { SelectMenu } from './ui/SelectMenu';
 
@@ -53,6 +55,8 @@ interface JobConfigSidebarProps {
   onChange: (patch: Partial<StudioFormState>) => void;
   /** The last Generalist Online Resume saved, whose entries the next one can keep. */
   earlierResume: EarlierResumeState;
+  /** The earlier resumes for a position that the next one can start from, the best first. */
+  startingResumes: readonly StartingResume[];
   /** Job context attachments, processed by the app when Generate is clicked. */
   attachments: AttachmentList;
   /** Report files that cannot be attached (unsupported, unreadable). */
@@ -126,6 +130,7 @@ export function JobConfigSidebar({
   className = '',
   onChange,
   earlierResume,
+  startingResumes,
   attachments,
   onImportError,
   clearedBy,
@@ -690,6 +695,14 @@ export function JobConfigSidebar({
                 </span>
               </div>
             </div>
+            {canStartFrom(form) && (
+              <StartFromChoice
+                resumes={startingResumes}
+                chosen={form.startFrom}
+                disabled={isBusy}
+                onChange={(startFrom) => onChange({ startFrom })}
+              />
+            )}
           </>
         )}
       </div>

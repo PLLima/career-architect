@@ -48,6 +48,17 @@ async function openLatex(app) {
   await code(app).waitFor();
 }
 
+/** Writes the resume for a position and publishes it. */
+async function publishResume(app, job) {
+  await app.describeJob(job);
+  await app.generate();
+  await app.button(/^Save & Publish/).first().click();
+  await app.sees(/^Saved Resume to Saved Documents/);
+}
+
+/** The list of the resumes that one for a position can start from. */
+const entries = (app) => app.button('Entries: ');
+
 /** Deletes a brace, so that the document cannot be compiled. */
 async function breakLatex(app) {
   await openLatex(app);
@@ -203,6 +214,52 @@ export const studioTests = {
     await app.page.getByLabel(/^Company/).fill('A Third Company');
     await app.button(/^Generate /).click();
     await app.expect('The answer that is still ahead', () => field.inputValue(), start);
+  },
+  'APP-12': async (app) => {
+    await publishResume(app, JOB);
+    await app.openSection(/^Projects/);
+    await app.button(`Edit ${PROJECT}`).click();
+    const form = await app.entryForm();
+    await form.getByRole('textbox', { name: /^Project Name/ }).fill(`TEST ${PROJECT}`);
+    await app.button(/^Save/, false, form).click();
+    await form.waitFor({ state: 'hidden' });
+    await app.describeJob({ role: 'Test Engineer', company: 'Another Company' });
+    await entries(app).click();
+    const list = app.page.getByRole('dialog', { name: 'Entries' });
+    await list.getByRole('combobox', { name: 'Search earlier resumes' }).fill('example rob');
+    await app.sees(/ • English • Not sent$/, list);
+    await app.page.keyboard.press('Enter');
+    await app.sees(/The new resume shows the same entries/);
+    await app.conditions({ seconds: 1 });
+    await app.button(/^Generate /).click();
+    await app.button('Skip & Generate').click();
+    await app.sees(/^The resume you chose gives the entries\./);
+    await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
+    await openLatex(app);
+    await hasPdfWith(app, `TEST ${PROJECT}`);
+    await hasPdfWith(app, EMPLOYER);
+    await hasPdfWith(app, 'who tests what others build');
+  },
+  'APP-13': async (app) => {
+    await publishResume(app, JOB);
+    await app.goTo(1);
+    await app.describeJob({ role: 'Test Engineer', company: 'Another Company' });
+    await app.choose('Entries', new RegExp(`^${JOB.role} at `));
+    await app.page.waitForTimeout(2000);
+    await app.restart();
+    await app.openSection(/^Saved Documents/);
+    await app.button(`Delete ${JOB.role}`).click();
+    await app.button('Confirm', true).click();
+    await app.sees('No saved resumes yet.');
+    await app.goTo(2);
+    await app.sees(app.button(`Entries: ${JOB.role} at ${JOB.company}`));
+    await app.button(/^Generate /).click();
+    await app.button('Skip & Generate').click();
+    await app.sees(/^The resume you chose to start from was deleted/);
+    await app.choose('Entries', 'Let AI choose the entries');
+    await app.generate();
+    await openLatex(app);
+    await hasPdfWith(app, SUMMARY);
   },
   'BAS-2': async (app) => {
     await app.chooseBaseline(ONLINE_RESUME);

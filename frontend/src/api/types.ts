@@ -110,7 +110,35 @@ export interface GenerateRequest {
   gemini_tier?: GeminiTier;
   /** Keep the entries of the last resume saved (Generalist Online Resume only). */
   keep_entries?: boolean;
+  /** The ID of an earlier resume for a position, whose entries this one shows. */
+  start_from_resume?: string;
   finished?: FinishedWork;
+}
+
+/** What became of a saved resume, by what an employer did after reading it. */
+export type ResumeOutcome =
+  | 'offer'
+  | 'interview'
+  | 'assessment'
+  | 'waiting_list'
+  | 'rejected'
+  | 'no_answer'
+  | 'waiting'
+  | 'withdrawn'
+  | 'canceled'
+  | 'not_sent'
+  | 'unknown';
+
+/** An earlier resume for a position, that a new one can start from. */
+export interface StartingResume {
+  id: string;
+  role: string;
+  company: string;
+  language: string;
+  saved_at: string;
+  outcome: ResumeOutcome;
+  /** How many of its entries were deleted since. */
+  removed: number;
 }
 
 /** What a run left when it ended early, so that the next one goes on from there. */

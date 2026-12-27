@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import type { LanguageCode } from './api/types';
+import type { LanguageCode, StartingResume } from './api/types';
 import type { AppView } from './appViews';
 import { ClarificationDialog } from './components/ClarificationDialog';
 import { CloseGuard } from './components/CloseGuard';
 import { KeepEntriesChoice } from './components/KeepEntriesChoice';
 import { RestoredWorkNotice } from './components/RestoredWorkNotice';
+import { StartFromChoice } from './components/StartFromChoice';
 import { StrategyBanner } from './components/StrategyBanner';
 import { StudioHeader } from './components/StudioHeader';
 import { RestoredDraftNote } from './components/ui/RestoredDraftNote';
@@ -196,6 +197,33 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     rerender(
       <main>
         <KeepEntriesChoice {...props} earlier={{ status: 'ready', resume }} keep={false} disabled />
+      </main>,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in the choice of a resume to start from', async () => {
+    const resume: StartingResume = {
+      id: 'r-1',
+      role: 'Data Engineer',
+      company: 'Acme',
+      language: 'en',
+      saved_at: '2026-12-01T12:00:00+00:00',
+      outcome: 'interview',
+      removed: 1,
+    };
+    const props = { resumes: [resume], disabled: false, onChange: vi.fn() };
+    const { rerender } = render(
+      <main>
+        <StartFromChoice {...props} />
+      </main>,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: /^Entries: / }));
+    expect(await accessibilityProblems()).toEqual([]);
+    rerender(
+      <main>
+        <StartFromChoice {...props} chosen={resume} disabled />
       </main>,
     );
     expect(await accessibilityProblems()).toEqual([]);

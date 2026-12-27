@@ -49,6 +49,8 @@ ProfilePhotoType = Literal["ProfilePhoto.jpg", "ProfilePhoto_light.jpg"]
 # documents, and as it was written for those that exist.
 JobText = Annotated[str, Field(max_length=200)]
 JobCountry = Annotated[str, Field(max_length=100), checked(check_job_country)]
+# The ID of a record, as the lists of saved ones give it.
+SavedId = Annotated[str, Field(max_length=64, pattern=r"^[\w-]+$")]
 WrittenCountry = Annotated[str, Field(max_length=100), AfterValidator(country_name)]
 
 
@@ -175,12 +177,21 @@ class GenerateRequest(BaseModel):
     gemini_tier: GeminiTierType | None = None
     # Shows the entries of the last saved Generalist Online Resume instead of choosing again.
     keep_entries: bool = False
+    # Shows the entries of this saved resume for another position instead of choosing them.
+    start_from_resume: SavedId | None = None
     finished: FinishedWork | None = None
 
     @model_validator(mode="after")
     def _keeps_entries_of_a_generalist_resume(self) -> Self:
         if self.keep_entries and self.strategy != "generalist_online_resume":
             raise ValueError("Only a Generalist Online Resume can keep its entries.")
+        return self
+
+    @model_validator(mode="after")
+    def _starts_a_resume_for_a_position(self) -> Self:
+        writes_resume = (self.document_mode or self.document_type) != "cover_letter"
+        if self.start_from_resume and not (writes_resume and self.strategy == "targeted_resume"):
+            raise ValueError("Only a resume for a position can start from an earlier one.")
         return self
 
 

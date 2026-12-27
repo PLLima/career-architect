@@ -266,6 +266,17 @@ class DatabaseClient:
             reverse=True,
         )
 
+    def get_resume_entries(self, resume_id: str, professional_id: Any) -> dict[str, Any] | None:
+        """What a saved resume of a person was for, and which entries it shows."""
+        if professional_id is None:
+            return None
+        query = {
+            "_id": build_professional_id_match(resume_id),
+            "professionalId": build_professional_id_match(professional_id),
+        }
+        projection = {"metadata": 1, "finalOutput.latexPromptContext": 1, **_CHOSEN_ENTRIES}
+        return self.db.resumes.find_one(query, projection)
+
     def save_cover_letter(self, cover_letter_data: dict[str, Any]) -> str:
         """
         Saves a generated cover letter record to the database (append-only per unique
@@ -295,10 +306,12 @@ class DatabaseClient:
         *,
         professional_id: Any | None = None,
         limit: int = 120,
+        with_latex: bool = True,
     ) -> list[dict[str, Any]]:
         """
         Fetch projected historical resumes or cover letters ordered newest-first
-        for post-web strategy calibration and style-exemplar retrieval.
+        for post-web strategy calibration and style-exemplar retrieval. Their LaTeX is most
+        of what they weigh, so what needs none of it reads them without.
         """
         collection = (
             self.db.resumes if collection_name == "resumes" else self.db.coverLetters
@@ -313,9 +326,9 @@ class DatabaseClient:
 
         projection = {
             "metadata": 1,
-            "finalOutput.rawLatexCode": 1,
             "finalOutput.latexPromptContext": 1,
             **_CHOSEN_ENTRIES,
+            **({"finalOutput.rawLatexCode": 1} if with_latex else {}),
         }
         docs = list(collection.find(query, projection))
         docs.sort(

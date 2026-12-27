@@ -17,3 +17,11 @@ export function localIsoDate(timestamp: string): string {
     ? localIsoTime(time).slice(0, 10)
     : timestamp.slice(0, 10);
 }
+
+const LONG_DAY = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
+
+/** "December 23, 2026", in the computer's time zone; nothing for an unknown date. */
+export function longDay(timestamp: string): string {
+  const time = new Date(timestamp);
+  return Number.isNaN(time.getTime()) ? '' : LONG_DAY.format(time);
+}

@@ -15,6 +15,7 @@ import {
   extractUrlsFromText,
   isNetworkingMode,
 } from './formValidation';
+import { startsFrom } from './startingResumes';
 import { type WorkspaceSlotKey, baselineSlotKey } from './workspaceState';
 
 export interface ExecutionOverride {
@@ -126,6 +127,7 @@ export function buildGenerateRequest(
   const parsedEventUrls = networking
     ? extractUrlsFromText(form.jobDescription)
     : [];
+  const startFrom = startsFrom(form);
   const cleanedEventName = networking ? form.eventName.trim() : '';
 
   return {
@@ -144,6 +146,7 @@ export function buildGenerateRequest(
     ...(parsedEventUrls.length > 0 ? { event_urls: parsedEventUrls } : {}),
     provider: activeProvider,
     ...freeTierPatch,
+    ...(startFrom && mode !== 'cover_letter' ? { start_from_resume: startFrom.id } : {}),
   };
 }
 

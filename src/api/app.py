@@ -51,6 +51,7 @@ from src.api.service import (
     ProfessionalNotFoundError,
 )
 from src.api.sse import EventStreamResponse
+from src.api.starting_resume_routes import register_starting_resume_routes
 from src.utils.clarification_detector import detect_clarification_questions
 from src.utils.github_profile import GitHubProfileClient
 from src.utils.networking_context import extract_text_from_uploaded_file
@@ -284,6 +285,7 @@ def create_app(
     register_profile_routes(api, studio)
     register_application_routes(api, studio)
     register_company_routes(api, studio)
+    register_starting_resume_routes(api, studio)
     register_media_manager_routes(api, studio)
     register_intake_routes(api, studio)
     register_github_routes(api, studio, github_client)

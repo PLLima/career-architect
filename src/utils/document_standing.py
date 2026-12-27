@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from enum import IntEnum
-from typing import Any, Final
+from typing import Any, Final, Literal, get_args
 
-from src.db.application_records import read_history, read_text
+from src.db.application_records import read_history, read_text, was_sent
 
 
 class Standing(IntEnum):
@@ -46,6 +46,23 @@ _REFUSALS: Final = {
 }
 
 
+# The same for people, who also want to know why nothing is known. When a document was sent to
+# several employers, the first of these says it: the best result, or else the worst.
+Outcome = Literal[
+    "offer", "interview", "assessment", "waiting_list", "rejected", "no_answer", "waiting",
+    "withdrawn", "canceled", "not_sent", "unknown",
+]  # fmt: skip
+_OUTCOMES: Final[tuple[Outcome, ...]] = get_args(Outcome)
+_OUTCOME_OF: Final[dict[Standing, Outcome]] = {
+    Standing.OFFER: "offer",
+    Standing.INTERVIEW: "interview",
+    Standing.ASSESSMENT: "assessment",
+    Standing.WAITING_LIST: "waiting_list",
+    Standing.REJECTED: "rejected",
+    Standing.NO_ANSWER: "no_answer",
+}
+
+
 def judge_document(application: Mapping[str, Any] | None, document: str) -> Standing:
     """
     How far an application got once its `document` ("resume" or "cover_letter") was sent.
@@ -71,6 +88,30 @@ def judge_document(application: Mapping[str, Any] | None, document: str) -> Stan
         return _REFUSALS[since[-1]]
     was_listed = ("documents", "waitlisted") in since
     return Standing.WAITING_LIST if was_listed else Standing.UNKNOWN
+
+
+def _outcome_of(application: Mapping[str, Any], document: str) -> Outcome:
+    """What became of a `document` that an application links."""
+    if found := _OUTCOME_OF.get(judge_document(application, document)):
+        return found
+    history, sent = read_history(application), application.get("sentDocuments")
+    if not was_sent(history):
+        return "not_sent"
+    if not sent or not isinstance(sent, list):
+        return "unknown"
+    if document not in sent:
+        return "not_sent"
+    last: dict[str, Outcome] = {"withdrawn": "withdrawn", "canceled": "canceled"}
+    return last.get(read_text(history[-1], "state"), "waiting")
+
+
+def read_outcomes(applications: Iterable[Mapping[str, Any]]) -> dict[str, Outcome]:
+    """What became of each resume that an application links, by its ID."""
+    results: dict[str, list[Outcome]] = {}
+    for application in applications:
+        if resume_id := application.get(_LINKS["resume"]):
+            results.setdefault(str(resume_id), []).append(_outcome_of(application, "resume"))
+    return {resume_id: min(found, key=_OUTCOMES.index) for resume_id, found in results.items()}
 
 
 def read_standings(applications: Iterable[Mapping[str, Any]]) -> dict[str, Standing]:

@@ -18,6 +18,8 @@ export interface SelectOption<T extends string = string> {
   label: string;
   /** Shown next to the label, and found by a search too. */
   detail?: string;
+  /** Shown below the label in the list, and found by a search too. */
+  description?: string;
   /** Other words a search finds it by. */
   keywords?: readonly string[];
   /** The language of the label, when it is not that of the app. */
@@ -56,6 +58,8 @@ const VARIANT_CLASS = {
 const TYPEAHEAD_RESET_MS = 600;
 /** Room for a search field and the longer names of a long list. */
 const SEARCHABLE_MIN_WIDTH = 280;
+/** A longer value is the ID of a record, which is nothing anybody searches for. */
+const LONGEST_CODE = 20;
 
 function nextEnabled<T extends string>(
   options: readonly SelectOption<T>[],
@@ -81,9 +85,10 @@ function searchOptions<T extends string>(
   }
   const isFirst = ({ label, keywords = [] }: SelectOption<T>) =>
     [label, ...keywords].some((name) => matchesSearch(name.slice(0, text.length), text));
-  const found = options.filter(({ value, label, detail, keywords = [] }) =>
-    matchesSearch([label, detail, value, ...keywords].join(' '), text),
-  );
+  const found = options.filter(({ value, label, detail, description, keywords = [] }) => {
+    const code = value.length <= LONGEST_CODE ? value : '';
+    return matchesSearch([label, detail, description, code, ...keywords].join(' '), text);
+  });
   return [...found.filter(isFirst), ...found.filter((option) => !isFirst(option))];
 }
 
@@ -312,8 +317,17 @@ export function SelectMenu<T extends string>({
               isSelected && !isActive ? 'font-semibold text-accent' : ''
             }`}
           >
-            <span lang={option.lang} className="min-w-0 flex-1 truncate">
-              {option.label}
+            <span className="min-w-0 flex-1">
+              <span lang={option.lang} className="block truncate">
+                {option.label}
+              </span>
+              {option.description && (
+                <span
+                  className={`block break-words text-[11px] font-normal ${isActive ? '' : 'text-text-muted'}`}
+                >
+                  {option.description}
+                </span>
+              )}
             </span>
             {option.detail && (
               <span className={`shrink-0 tabular-nums ${isActive ? '' : 'text-text-muted'}`}>

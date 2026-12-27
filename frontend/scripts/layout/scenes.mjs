@@ -5,7 +5,15 @@ const WIDE = { width: 1440, height: 900 };
 /** Where the Studio shows its settings and its results one at a time. */
 const COMPACT_BELOW = 1024;
 const RESULTS = ['generating', 'result', 'letter', 'blueprint', 'editor', 'pdf', 'recompile'];
-const SETTINGS = ['studio', 'baseline', 'baselineKept', 'network', 'stopped', 'cleared'];
+const SETTINGS = [
+  'studio',
+  'startFrom',
+  'baseline',
+  'baselineKept',
+  'network',
+  'stopped',
+  'cleared',
+];
 
 export function makeScenes(page, address) {
   const button = (name, exact) => page.getByRole('button', { name, exact });
@@ -62,6 +70,17 @@ export function makeScenes(page, address) {
       await button('Keyboard shortcuts').click();
     },
     studio: () => goTo(2),
+    // The entries of an earlier resume, the one with the longest names.
+    startFromList: async () => {
+      await goTo(2);
+      await button('Entries: ').click();
+      await page.getByRole('option', { name: /^Data Engineer/ }).waitFor();
+    },
+    startFrom: async () => {
+      await scenes.startFromList();
+      await page.getByRole('option', { name: /12 entries deleted since$/ }).click();
+      await page.getByText(/The new resume shows the same entries/).scrollIntoViewIfNeeded();
+    },
     baseline: async () => {
       await goTo(2);
       await button('Baseline CVs').click();
@@ -515,6 +534,10 @@ export function makeScenes(page, address) {
       await page.setViewportSize({ width, height });
       if (width < COMPACT_BELOW && [...RESULTS, ...SETTINGS].includes(name)) {
         await tab(RESULTS.includes(name) ? 'Workspace' : 'Configure').click();
+      }
+      // The end of the form, which a smaller window leaves out of view.
+      if (name.startsWith('startFrom')) {
+        await button('Entries: ').scrollIntoViewIfNeeded();
       }
       await page.waitForTimeout(150);
       // A PDF is drawn again for its pane's new width a moment after the resizing stops.

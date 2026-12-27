@@ -29,6 +29,7 @@ type SidebarHarnessProps = Omit<
   | 'attachments'
   | 'isProcessingAttachments'
   | 'earlierResume'
+  | 'startingResumes'
   | 'clearedBy'
   | 'onClear'
   | 'onUndoClear'
@@ -47,6 +48,7 @@ function SidebarHarness({
       {...props}
       isProcessingAttachments={isProcessingAttachments}
       earlierResume={earlierResume}
+      startingResumes={[]}
       attachments={attachments}
       clearedBy={null}
       onClear={vi.fn()}

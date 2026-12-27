@@ -35,6 +35,7 @@ describe('running work', () => {
     expect(describeWork('GET', '/api/profile')).toBeNull();
     expect(describeWork('POST', '/api/strategy/resolve')).toBeNull();
     expect(describeWork('POST', '/api/pipeline/clarify')).toBeNull();
+    expect(describeWork('POST', '/api/pipeline/starting-resumes')).toBeNull();
     expect(describeWork('POST', '/api/profile/sections/skills/similar')).toBeNull();
   });
 

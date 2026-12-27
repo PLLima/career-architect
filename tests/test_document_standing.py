@@ -16,7 +16,12 @@ from src.utils.document_corpus import (
     HistoricalCorpus,
     used_documents,
 )
-from src.utils.document_standing import Standing, judge_document, read_standings
+from src.utils.document_standing import (
+    Standing,
+    judge_document,
+    read_outcomes,
+    read_standings,
+)
 from tests.fake_mongo import FakeCollection, FakeDB
 
 QUERY = CorpusQuery(company="Acme", role="Data Platform Engineer", country="France")
@@ -97,6 +102,60 @@ class JudgeDocumentTest(unittest.TestCase):
             read_standings([unsent, refused]), {"1": Standing.REJECTED, "2": Standing.UNKNOWN}
         )
         self.assertEqual(read_standings([application("documents/rejected")]), {})
+
+
+class OutcomesTest(unittest.TestCase):
+    """What people read about an earlier resume."""
+
+    def test_what_nobody_can_judge_says_why(self) -> None:
+        """A resume that taught nothing is still waiting, was not sent, or was given up."""
+        sent = "documents/waiting"
+        for steps, expected in (
+            (("preparation/to_do", sent, "offer/declined"), "offer"),
+            ((sent, "checks/waiting"), "interview"),
+            ((sent, "assessment/rejected"), "assessment"),
+            ((sent, "documents/waitlisted"), "waiting_list"),
+            ((sent, "documents/rejected"), "rejected"),
+            ((sent, "documents/no_answer"), "no_answer"),
+            ((sent,), "waiting"),
+            ((sent, "documents/to_do"), "waiting"),
+            ((sent, "documents/withdrawn"), "withdrawn"),
+            ((sent, "documents/canceled"), "canceled"),
+            (("preparation/to_do",), "not_sent"),
+            (("preparation/withdrawn",), "not_sent"),
+            (("interview/waiting", "preparation/to_do"), "not_sent"),
+            ((), "not_sent"),
+        ):
+            with self.subTest(steps):
+                found = read_outcomes([application(*steps, resumeId="1", coverLetterId="2")])
+                self.assertEqual(found, {"1": expected})
+
+    def test_a_record_without_what_was_sent_says_nothing(self) -> None:
+        """Unless it says that only the letter went out."""
+        steps = ("documents/waiting", "interview/to_do")
+        for sent, expected in ((("cover_letter",), "not_sent"), ((), "unknown")):
+            found = read_outcomes([application(*steps, sent=sent, resumeId="1")])
+            self.assertEqual(found, {"1": expected})
+        older = application(*steps, resumeId="1") | {"sentDocuments": None}
+        self.assertEqual(read_outcomes([older, application(*steps)]), {"1": "unknown"})
+
+    def test_a_resume_sent_more_than_once_says_the_best_or_the_worst(self) -> None:
+        """As it counts for what a run learns from."""
+        invited, refused, waiting, unsent = (
+            application(*steps, resumeId="1")
+            for steps in (
+                ("documents/waiting", "interview/to_do"),
+                ("documents/rejected",),
+                ("documents/waiting",),
+                ("preparation/to_do",),
+            )
+        )
+        for sent, expected in (
+            ((refused, invited, waiting), "interview"),
+            ((waiting, refused, unsent), "rejected"),
+            ((unsent, waiting), "waiting"),
+        ):
+            self.assertEqual(read_outcomes(sent), {"1": expected})
 
 
 class UsedDocumentsTest(unittest.TestCase):

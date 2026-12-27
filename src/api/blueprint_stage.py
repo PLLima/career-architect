@@ -19,12 +19,14 @@ from src.api.pipeline_helpers import (
     StreamContext,
     build_job_description,
     prepare_llm_candidate_data,
+    takes_earlier_entries,
 )
 from src.api.schemas import DocumentType, FinishedDocument
 from src.config import Config
 from src.prompts.entry_choice_prompt import (
     ASK_AGAIN_RULE,
     get_same_entries_rule,
+    get_starting_entries_prompt,
     get_track_record_rule,
 )
 from src.prompts.local_prompts import (
@@ -32,6 +34,7 @@ from src.prompts.local_prompts import (
     get_summary_update_prompt,
 )
 from src.prompts.strategy_rules import (
+    CulturalStandard,
     is_one_page_resume,
     page_budget,
     resolve_cultural_standard,
@@ -52,6 +55,7 @@ from src.utils.resume_content import (
     ResumeChoice,
     ResumeContent,
     build_resume_content,
+    section_order,
     words_on_page,
 )
 from src.utils.resume_plan import read_plan, write_plan
@@ -138,10 +142,9 @@ def build_blueprint_job(
             strategy,
             document_type,
             cultural_standard=ctx.resolution.cultural_standard,
-            # The entries of an earlier resume are all kept, whatever the local budget.
             local_budget_jd=(
                 ctx.req.job_description
-                if provider == "ollama" and not ctx.req.keep_entries
+                if provider == "ollama" and not takes_earlier_entries(ctx.req, document_type)
                 else None
             ),
             collapse_coursework_end_date=provider == "gemini" and ctx.req.gemini_tier == "free",
@@ -172,13 +175,18 @@ def _ask_reasoner(job: BlueprintJob, extra_rule: str = "") -> str:
     return job.shield.restore_text(raw_answer)
 
 
-def _ask_for_parts(job: BlueprintJob, prompt: str) -> Mapping[str, Any]:
-    """The JSON of a short call that writes parts of a blueprint and chooses nothing."""
+def _ask_briefly(job: BlueprintJob, prompt: str) -> str:
+    """The answer to a short call that writes parts of a blueprint and chooses nothing."""
     raw_answer = job.reasoner.translate_blueprint(
         job.shield.mask_text(prompt), keep_alive=job.keep_alive
     )
+    return job.shield.restore_text(raw_answer)
+
+
+def _ask_for_parts(job: BlueprintJob, prompt: str) -> Mapping[str, Any]:
+    """The JSON of such an answer."""
     try:
-        return extract_json_object(job.shield.restore_text(raw_answer))
+        return extract_json_object(_ask_briefly(job, prompt))
     except ValueError:
         logger.warning("Unreadable blueprint parts: using the stored summary instead.")
         return {}
@@ -191,6 +199,11 @@ def _about_text(job: BlueprintJob) -> str:
     return extract_localized_str(about, job.language)
 
 
+def _standard(job: BlueprintJob) -> CulturalStandard:
+    """The conventions that the page follows."""
+    return resolve_cultural_standard(job.cultural_standard, job.strategy, job.language)
+
+
 def _content(job: BlueprintJob, choice: ResumeChoice) -> ResumeContent:
     """What the resume says, in the Career Database's own words."""
     return build_resume_content(
@@ -198,9 +211,7 @@ def _content(job: BlueprintJob, choice: ResumeChoice) -> ResumeContent:
         choice,
         language=job.language,
         strategy=job.strategy,
-        cultural_standard=resolve_cultural_standard(
-            job.cultural_standard, job.strategy, job.language
-        ),
+        cultural_standard=_standard(job),
     )
 
 
@@ -279,12 +290,9 @@ def _track_record_rule(job: BlueprintJob) -> str:
     return get_track_record_rule(job.track_record.resumes, shown)
 
 
-def _choose_entries(job: BlueprintJob, extra_rule: str = "") -> ResumeChoice:
-    """Ask for the entries and the summary, once more when the answer names no entry."""
-    if not any(entries_by_ref(job.candidate, section) for section in ENTRY_NAMES):
-        raise EntryChoiceError(NOTHING_TO_SHOW)
-    standard = resolve_cultural_standard(job.cultural_standard, job.strategy, job.language)
-    offer = EntryOffer(
+def _offer(job: BlueprintJob, standard: CulturalStandard) -> EntryOffer:
+    """What the model can answer with, and what its texts may be taken from."""
+    return EntryOffer(
         candidate=job.candidate,
         stored=with_entry_refs(job.sanitized),
         budget=page_budget(job.strategy, standard),
@@ -292,6 +300,13 @@ def _choose_entries(job: BlueprintJob, extra_rule: str = "") -> ResumeChoice:
         about=_about_text(job),
         has_headline=job.strategy == "networking_resume",
     )
+
+
+def _choose_entries(job: BlueprintJob, extra_rule: str = "") -> ResumeChoice:
+    """Ask for the entries and the summary, once more when the answer names no entry."""
+    if not any(entries_by_ref(job.candidate, section) for section in ENTRY_NAMES):
+        raise EntryChoiceError(NOTHING_TO_SHOW)
+    offer = _offer(job, _standard(job))
     choice = offer.read(_ask_reasoner(job, extra_rule))
     if choice is None:
         logger.warning("The answer names no entry of the Career Database: asking once more.")
@@ -334,6 +349,32 @@ def _keep_entries(job: BlueprintJob, earlier: EarlierResume, kept_text: str) -> 
     return _lead(job, _with_new_achievements(job, choice, keeps_entries=True))
 
 
+def _start_from(job: BlueprintJob, starting_ids: frozenset[str]) -> LeadBlueprint:
+    """
+    The blueprint of a resume that shows the entries of one for another position, as the
+    Career Database words them now. A short call writes its summary, and says which of its
+    projects and experiences answer this position most directly.
+    """
+    standard = _standard(job)
+    sections = section_order(job.strategy, standard)
+    kept = [
+        ref
+        for ref, (section, entry) in _stored_entries(job).items()
+        if section in sections and str(entry.get("_id")) in starting_ids
+    ]
+    prompt = get_starting_entries_prompt(
+        job.job_description,
+        job.candidate,
+        kept,
+        strategy=job.strategy,
+        target_language=job.language,
+        cultural_standard=standard,
+    )
+    choice = _readable(job, _offer(job, standard).read_kept(_ask_briefly(job, prompt), kept))
+    choice = _with_proven_skills(job, choice)
+    return _lead(job, _with_new_achievements(job, choice, keeps_entries=True))
+
+
 def _write_same_entries(job: BlueprintJob, lead: LeadBlueprint) -> str:
     """Translate the first blueprint's summary and reasons, and take the rest from the data."""
     about = _about_text(job)
@@ -359,16 +400,20 @@ def _choose_first(job: BlueprintJob, extra_rule: str = "") -> LeadBlueprint:
 
 def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) -> str:
     """
-    Write a blueprint. The first resume of `shared` chooses the entries, or keeps those of
-    an earlier resume, and the next ones, in other languages, keep them and their skills.
+    Write a blueprint. The first resume of `shared` chooses the entries, or takes those of an
+    earlier resume, and the next ones, in other languages, keep them and their skills.
     """
     if job.document_type != "resume":
         return _ask_reasoner(job)
     shared = shared or SharedSelection()
     kept_text = shared.kept_text(job.language)
     if shared.lead is None:
-        earlier = shared.earlier
-        shared.lead = _keep_entries(job, earlier, kept_text) if earlier else _choose_first(job)
+        if shared.earlier:
+            shared.lead = _keep_entries(job, shared.earlier, kept_text)
+        elif shared.starting_ids:
+            shared.lead = _start_from(job, shared.starting_ids)
+        else:
+            shared.lead = _choose_first(job)
         blueprint = shared.lead.text
     elif kept_text:
         kept = _kept_choice(job, kept_text, shared.lead.choice.refs)

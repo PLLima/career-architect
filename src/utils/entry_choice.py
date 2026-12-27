@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -82,6 +82,10 @@ def _ref_of(value: Any, pattern: re.Pattern[str] = _LOOSE_REF_RE) -> str:
         return ""
     prefix = match["prefix"].lower()
     return f"{'award' if prefix == 'achievement' else prefix}-{int(match['number'])}"
+
+
+def _section_of(ref: str) -> str:
+    return _SECTION_OF[ref.partition("-")[0]]
 
 
 def _mentions(value: Any) -> Iterator[tuple[str, Mapping[str, Any]]]:
@@ -215,7 +219,7 @@ class EntryOffer:
         The details of an entry that the model asked for by number, in their own order. One it
         shortened is used when it says the same, and shorter.
         """
-        section = _SECTION_OF[ref.partition("-")[0]]
+        section = _section_of(ref)
         offered = entries_by_ref(self.candidate, section)[ref]
         entry = entries_by_ref(self.stored, section)[ref]
         details = extract_localized_list(entry.get("detailedDescription"), self.sources.language)
@@ -263,8 +267,6 @@ class EntryOffer:
         if work and not work.intersection(named):
             return None
         shown = self._shown_work(named)
-        targets = [ref for ref in shown if mentions.get(ref, _Mention()).is_target] or shown[:1]
-        targets = targets[: self.budget.target_matches]
         refs = [*shown, *self._shown_studies(named)]
         for section, most in (
             ("achievements", self.budget.achievements),
@@ -272,6 +274,32 @@ class EntryOffer:
         ):
             offered = self._offered(section)
             refs += [*filter(offered.__contains__, named)][:most] or offered[:most]
+        return self._choice(refs, shown, mentions, data)
+
+    def read_kept(self, answer: str, kept: Sequence[str]) -> ResumeChoice:
+        """
+        The choice when the entries are `kept` ones, all of them: their projects and
+        experiences in the order of the answer, and those it does not name at the end.
+        """
+        mentions, data = _read(answer)
+        work = [ref for ref in kept if _section_of(ref) in _WORK]
+        shown = list(dict.fromkeys([*filter(work.__contains__, mentions), *work]))
+        refs = [*shown, *(ref for ref in kept if ref not in work)]
+        if not any(_section_of(ref) == "interests" for ref in refs):
+            # The earlier resume had no place for them, and this one may.
+            refs += self._offered("interests")[: self.budget.interests]
+        return self._choice(refs, shown, mentions, data)
+
+    def _choice(
+        self,
+        refs: list[str],
+        work: list[str],
+        mentions: Mapping[str, _Mention],
+        data: Mapping[str, Any],
+    ) -> ResumeChoice:
+        """What the answer says about `refs`; `work` are its projects and experiences."""
+        targets = [ref for ref in work if mentions.get(ref, _Mention()).is_target] or work[:1]
+        targets = targets[: self.budget.target_matches]
         known = f"{self.sources.own}\n{self.sources.asked}"
         reasons = {ref: _plain(mentions[ref].reason) for ref in refs if ref in mentions}
         bullets = {

@@ -38,7 +38,6 @@ from src.api.latex_stage import (
 )
 from src.api.pipeline_helpers import (
     NO_PROFILE_MESSAGE,
-    NOTHING_TO_KEEP_MESSAGE,
     StageModels,
     StreamContext,
     StreamProgress,
@@ -58,6 +57,7 @@ from src.api.pipeline_helpers import (
     resolve_target_documents,
     resolve_target_languages,
     start_selection,
+    takes_earlier_entries,
     to_strategy_schema,
 )
 from src.api.run_progress import (
@@ -391,6 +391,8 @@ class DocumentStudioService:
         professional_data = db_client.get_professional_data(req.professional_id)
         if not professional_data:
             raise ProfessionalNotFoundError()
+        # Before any model is asked: a resume that is gone costs nothing.
+        shared = start_selection(req, db_client, professional_data)
 
         enriched_jd = enrich_networking_context(
             job_description=req.job_description,
@@ -447,14 +449,13 @@ class DocumentStudioService:
             sanitized, active_strategy, target_doc,
             cultural_standard=resolution.cultural_standard,
             local_budget_jd=(
-                enriched_jd if active_provider == "ollama" and not req.keep_entries else None
+                enriched_jd
+                if active_provider == "ollama" and not takes_earlier_entries(req, target_doc)
+                else None
             ),
             collapse_coursework_end_date=is_free_gemini,
         )
 
-        shared = start_selection(req, db_client, professional_data)
-        if shared is None:
-            raise ValueError(NOTHING_TO_KEEP_MESSAGE)
         blueprint = write_blueprint(
             BlueprintJob(
                 reasoner=self._create_reasoner(active_provider, gemini_tier=req.gemini_tier),
@@ -728,6 +729,12 @@ class DocumentStudioService:
                 req = req.model_copy(update={"job_description": enriched_jd})
             known = known_strategy(req)
             db_client = self._db_factory()
+            professional_data = db_client.get_professional_data(req.professional_id)
+            if not professional_data:
+                yield format_sse_event("error", {"message": NO_PROFILE_MESSAGE})
+                return
+            # Before any model is asked: a resume that is gone costs nothing.
+            selection = start_selection(req, db_client, professional_data)
             position = Position.of(req, enriched_jd)
             recalled = None if known else recall_company(db_client, position)
             if recalled is not None:
@@ -735,11 +742,6 @@ class DocumentStudioService:
             found = known or recalled or self._look_up_company(db_client, position, req)
 
             yield steps.begin(reading_database())
-            professional_data = db_client.get_professional_data(req.professional_id)
-            if not professional_data:
-                yield format_sse_event("error", {"message": NO_PROFILE_MESSAGE})
-                return
-
             raw_prof_id = professional_data.get("_id")
             corpus = load_historical_corpus(db_client, raw_prof_id)
             resolution = known or calibrate_resolution_with_corpus(
@@ -774,10 +776,6 @@ class DocumentStudioService:
                 models = StageModels(
                     reasoner=reasoner, coder=coder, warm_keep_alive=warm_keep_alive
                 )
-            selection = start_selection(req, db_client, professional_data)
-            if selection is None:
-                yield format_sse_event("error", {"message": NOTHING_TO_KEEP_MESSAGE})
-                return
             progress = StreamProgress(steps, shared_selection=selection)
             tools = PageTools(self._clean_latex, self._compiler_for)
             is_multi_lang_baseline = all(

@@ -16,6 +16,10 @@ from src.utils.fact_checks import unsourced_numbers
 from src.utils.resume_content import ResumeChoice, one_line
 
 
+class EarlierResumeError(ValueError):
+    """A run cannot take its entries from a saved resume; the text is for the user."""
+
+
 @dataclass(frozen=True)
 class LeadBlueprint:
     """The first language's blueprint, and what it chose."""
@@ -50,22 +54,28 @@ class EarlierResume:
     summary_kept: bool = False
 
 
+# The entries of the last resume saved, with or without its summary, or of a chosen one.
+Kept = Literal["", "all", "entries", "chosen"]
+
+
 @dataclass
 class SharedSelection:
     """
     The choice shared by one run's languages; empty until the first one is written, unless
-    the run keeps the entries of an `earlier` resume.
+    the run keeps the entries of an `earlier` resume, or starts from those of one that was
+    for another position (`starting_ids`, by `_id`).
     """
 
     lead: LeadBlueprint | None = None
     earlier: EarlierResume | None = None
+    starting_ids: frozenset[str] = frozenset()
     # The `_id` of each entry chosen, to remember with a saved resume.
     entry_ids: tuple[str, ...] = ()
 
-    def kept_from_earlier(self, language: str) -> Literal["", "all", "entries"]:
+    def kept_from_earlier(self, language: str) -> Kept:
         """What this language keeps of an earlier resume: its entries, or its summary too."""
         if self.earlier is None:
-            return ""
+            return "chosen" if self.starting_ids else ""
         return "all" if self.kept_text(language) else "entries"
 
     def kept_text(self, language: str) -> str:

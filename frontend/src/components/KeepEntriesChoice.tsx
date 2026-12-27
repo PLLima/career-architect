@@ -3,16 +3,9 @@ import type { EarlierResume, LanguageCode } from '../api/types';
 import type { EarlierResumeState } from '../hooks/useEarlierResume';
 import { countOf } from '../utils/countOf';
 import { listOf } from '../utils/listOf';
+import { longDay } from '../utils/localTime';
 import { getSectionLabel } from './database/sectionMeta';
 import { choiceCardClass } from './ui/choiceCard';
-
-const DAY = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
-
-/** "December 23, 2026", in the computer's time zone; nothing for an unknown date. */
-function dayOf(timestamp: string): string {
-  const time = new Date(timestamp);
-  return Number.isNaN(time.getTime()) ? '' : DAY.format(time);
-}
 
 /** What happens to the professional summary of a resume that keeps its entries. */
 function summaryNote(resume: EarlierResume, languages: readonly LanguageCode[]): string {
@@ -114,7 +107,7 @@ export function KeepEntriesChoice({
   if (!resume) {
     return null;
   }
-  const day = dayOf(resume.saved_at);
+  const day = longDay(resume.saved_at);
   return (
     <fieldset className="space-y-1.5">
       <legend className="mb-1.5 cursor-text select-text text-[11px] font-semibold uppercase tracking-wider text-text-muted">

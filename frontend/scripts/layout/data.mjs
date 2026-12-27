@@ -549,6 +549,28 @@ const ANSWERS = {
     summary_languages: ['en'],
     summary_kept: true,
   },
+  // Long names, a resume without a company, and entries that were deleted since.
+  '/api/pipeline/starting-resumes': {
+    resumes: [
+      ['offer', 'Simulation Engineer', 'Acme Aerospace Research', 0],
+      [
+        'rejected',
+        'Software Engineering Intern, Distributed Low-Latency Systems',
+        'Laboratoire de Recherche en Sciences Aérospatiales',
+        12,
+      ],
+      ['waiting', 'Data Engineer', '', 1],
+      ...list(9, (index) => ['unknown', `Research Engineer ${index + 1}`, 'Example Robotics', 0]),
+    ].map(([outcome, role, company, removed], index) => ({
+      id: `starting-resume-${index}`,
+      role,
+      company,
+      language: index % 2 ? 'pt-br' : 'en',
+      saved_at: '2026-09-22T23:35:36+00:00',
+      outcome,
+      removed,
+    })),
+  },
   '/api/profile/documents': {
     resumes: list(13, savedDocument('resumes')),
     cover_letters: list(6, savedDocument('coverLetters')),
@@ -661,7 +683,8 @@ export function answerRequest(route) {
     const asked = String(request.postData()).includes('ask me');
     return json({ needs_clarification: asked, questions: asked ? QUESTIONS : [] });
   }
-  if (url.pathname.startsWith('/api/pipeline')) {
+  const answer = ANSWERS[url.pathname];
+  if (url.pathname.startsWith('/api/pipeline') && !answer) {
     return route.fulfill({ body: generationEvents(), contentType: 'text/event-stream', headers });
   }
   if (url.pathname.endsWith('/suggestions')) {
@@ -673,6 +696,5 @@ export function answerRequest(route) {
   if (url.pathname === '/api/applications' && request.method() === 'POST') {
     return json({ detail: 'You already have an open application for this position.' }, 409);
   }
-  const answer = ANSWERS[url.pathname];
   return answer ? json(answer) : json({ detail: 'Not found' }, 404);
 }

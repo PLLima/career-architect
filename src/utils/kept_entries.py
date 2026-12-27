@@ -35,14 +35,14 @@ KEEPING_STRATEGY = "generalist_online_resume"
 _LISTED_SECTIONS = frozenset({"achievements", "interests"})
 _LATEX_COMMAND_RE = re.compile(r"\\[a-zA-Z]+\*?")
 # Where the oldest resumes, saved before the app wrote them, list their entries.
-_OLDEST_LISTS = (
-    "includedEducationIds",
-    "includedProjectIds",
-    "includedExperienceIds",
-    "includedVolunteeringIds",
-    "includedAchievementIds",
-    "includedInterestIds",
-)
+_OLDEST_LISTS = {
+    "includedEducationIds": "education",
+    "includedProjectIds": "projects",
+    "includedExperienceIds": "experiences",
+    "includedVolunteeringIds": "volunteering",
+    "includedAchievementIds": "achievements",
+    "includedInterestIds": "interests",
+}
 
 
 def _entries_by_id(data: Mapping[str, Any], section: str) -> dict[str, dict[str, Any]]:
@@ -202,14 +202,35 @@ def saved_entries(record: Mapping[str, Any], profile: Mapping[str, Any]) -> list
         ]
     lists = record.get("contentRefs")
     listed = {
-        str(entry_id)
-        for name in _OLDEST_LISTS
+        str(entry_id): section
+        for name, section in _OLDEST_LISTS.items()
         for entry_id in ((lists.get(name) or []) if isinstance(lists, Mapping) else [])
     }
     if listed:
-        return _stored_entries(profile, listed)
+        stored = {entry.entry_id: entry for entry in _stored_entries(profile, set(listed))}
+        # One that was deleted since is only known by its number.
+        return [
+            stored.get(entry_id) or KeptEntry(entry_id, section, "An entry without a saved name")
+            for entry_id, section in listed.items()
+        ]
     named = shown_entries(_blueprint_of(record), profile, _language_of(record))
     return _stored_entries(profile, set(named))
+
+
+def still_stored(
+    entries: Sequence[KeptEntry], profile: Mapping[str, Any]
+) -> tuple[KeptEntry, ...]:
+    """Those of the entries that the Career Database still has."""
+    return tuple(
+        entry
+        for entry in entries
+        if entry.section in ENTRY_NAMES and entry.entry_id in _entries_by_id(profile, entry.section)
+    )
+
+
+def shows_work(entries: Sequence[KeptEntry]) -> bool:
+    """Whether a project or an experience is among them, without which a resume shows nothing."""
+    return any(entry.section in {"projects", "experiences"} for entry in entries)
 
 
 def _blueprint_of(record: Mapping[str, Any]) -> str:
@@ -273,12 +294,8 @@ def read_earlier_resume(
         return None
     shown = [saved_entries(record, profile) for record in records]
     chosen = shown[0]
-    entries = [
-        entry
-        for entry in chosen
-        if entry.section in ENTRY_NAMES and entry.entry_id in _entries_by_id(profile, entry.section)
-    ]
-    if not any(entry.section in {"projects", "experiences"} for entry in entries):
+    entries = still_stored(chosen, profile)
+    if not shows_work(entries):
         return None
     same = [
         (_language_of(record), _blueprint_of(record), record.get("resumeChoice"))
@@ -296,7 +313,7 @@ def read_earlier_resume(
     saved_at = _metadata_of(records[0], "generatedAt")
     return EarlierResume(
         saved_at=saved_at,
-        entries=tuple(entries),
+        entries=entries,
         removed=tuple(entry.title for entry in chosen if entry not in entries),
         added=tuple(_added_since(profile, saved_at, {entry.entry_id for entry in entries})),
         texts={language: text for language, text, _ in reversed(same)},

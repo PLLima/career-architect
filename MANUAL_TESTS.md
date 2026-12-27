@@ -207,6 +207,8 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-9 🤖 € | Generate a resume for another position at the company of APP-1, with a similar job title. Then select **Look Up Again** in the lines about the company, and generate the resume once more. | The second run says that it uses what was found about the company, and on which day, instead of researching it. The lines about the company show the same day. After **Look Up Again**, the next run researches the company. When the search with Gemini failed and only free encyclopedias answered, nothing is kept, and there is no **Look Up Again**. |
 | ☐ | APP-10 🤖 🌐 | Generate a resume for an internship whose start date is flexible, answer the start date, and publish it. Then change the company in the form, select **Generate Resume**, and read the questions. | The start date holds your last answer, and the line below it says for which position and on which day you gave it. It can be changed, and nothing is written before you select **Apply & Generate**. A start date that has passed is never suggested, nor is the duration of another kind of contract. For a letter, your motivation is suggested only for the same company. |
 | ☐ | APP-11 € | Do this once at least three applications for similar positions have reached a test, an interview or an offer after you sent their resumes. Generate a resume for one more position of that kind. | It answers the posting as well as before. Where two entries fit the posting equally well, it prefers the one that those resumes showed. |
+| ☐ | APP-12 🤖 € 🌐 | Publish a resume for a position. In **Projects**, change one word in the name of a project that it shows. In the **Document Studio**, fill in another job title, company and job description. Open **Entries**, type a part of the earlier company's name, choose that resume, and generate. Then change the name of the project back. | Each earlier resume says when it was saved, its language, how far it got with the employer, and how many of its entries were deleted since. The new resume shows the same entries with their current texts, and a summary for the new position. It is faster than when AI chooses the entries. |
+| ☐ | APP-13 🤖 € 🌐 | Publish a resume for a `TEST` company. For another position, choose it in **Entries**, close the app, and open it again. Delete the resume in **Saved Documents**, go back to the Document Studio, and select **Generate Resume**. Then choose **Let AI choose the entries**, and generate again. | The choice is still there after the restart. The first run stops right away and says that the resume was deleted, and everything you filled in stays. The second one writes the resume. |
 
 ### 8. Networking handout (NET)
 
@@ -416,7 +418,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | :--- | :--- |
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
-| What is kept or cleared | CLR, SAF, TRK-9, TRK-25, TRK-28 and GIT-8 |
+| What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
@@ -425,7 +427,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13, TRK-20 and TRK-26 |
 | Applications and their postings | TRK, PUB-3 and PUB-8 |
-| What is remembered for the next document | APP-9 to APP-11 |
+| What is remembered for the next document | APP-9 to APP-13 |
 | A new feature | Add its tests here, in the same change, and to the program when it can do them |
 
 ## Report

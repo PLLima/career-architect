@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -86,8 +86,7 @@ describe('CountryField', () => {
     await user.click(trigger());
     const [none, first] = screen.getAllByRole('option');
     expect(none).toHaveTextContent('Aucun pays');
-    expect(first).toHaveTextContent('Afghanistan');
-    expect(first.firstChild).toHaveAttribute('lang', 'fr');
+    expect(within(first).getByText('Afghanistan')).toHaveAttribute('lang', 'fr');
     // The names in the other languages are found as well.
     await user.keyboard('spain{Enter}');
     expect(trigger()).toHaveTextContent('Espagne');

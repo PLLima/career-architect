@@ -1,4 +1,4 @@
-import type { LanguageCode } from '../api/types';
+import type { LanguageCode, StartingResume } from '../api/types';
 import { findCountry } from './countries';
 
 export type WorkflowMode = 'application' | 'baseline';
@@ -19,6 +19,8 @@ export interface StudioFormState {
   baselineLanguages: LanguageCode[];
   /** Keep the entries of the last resume saved; not chosen yet when absent. */
   keepEntries?: boolean;
+  /** The earlier resume whose entries the next one shows; AI chooses them when absent. */
+  startFrom?: StartingResume;
   role: string;
   company: string;
   country: string;

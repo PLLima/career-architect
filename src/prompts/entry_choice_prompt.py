@@ -8,7 +8,7 @@ the page itself come from the Career Database, so its answer is a few hundred to
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from src.prompts.local_prompts import get_prose_rule
@@ -19,12 +19,16 @@ from src.prompts.strategy_rules import (
     CulturalStandard,
     page_budget,
 )
+from src.utils.entry_refs import REF_PREFIXES, entries_by_ref
 from src.utils.skill_sorter import format_target_language
 
 # What nobody needs to choose an entry: contact data and links stay in the database.
 _NOT_ASKED = frozenset({"name", "contact", "metadata"})
 _LINKS = frozenset({"url", "link", "institutionUrl", "companyUrl"})
 
+_THE_REST = (
+    "The app writes the rest from its database: titles, dates, links, descriptions and skills."
+)
 ASK_AGAIN_RULE = (
     "YOUR LAST ANSWER NAMED NO `ref`. Answer with the JSON object only, and copy each `ref` "
     "from the Candidate JSON."
@@ -46,8 +50,8 @@ _SUMMARY_RULES = {
         "that match the job in `**bold**`. NEVER a `SEEKING ...` line."
     ),
 }
+_REASON_RULE = "- `why`: for each entry, one short sentence on why it was chosen.\n"
 _WRITING_RULES = (
-    "- `why`: for each entry, one short sentence on why it was chosen.\n"
     "- What the candidate is and did: ONLY facts, names and numbers of the Candidate JSON. NEVER "
     "invent or round any: a text with a claim that is not in it is thrown away.\n"
     "- Native-level prose: no calques, false friends, passive voice, comma splices or empty words "
@@ -149,6 +153,17 @@ def _answer_form(strategy: str, cultural_standard: CulturalStandard) -> str:
     return f'{{"entries": [{first}, {{"ref": "edu-1", "why": "..."}}], {headline}"summary": "..."}}'
 
 
+def _language_rules(target_language: str) -> str:
+    return (
+        f"Target Language: {format_target_language(target_language)}\n"
+        f"Language Rule: {get_prose_rule(target_language)} NEVER mix languages."
+    )
+
+
+def _as_json(data: Mapping[str, Any]) -> str:
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str)
+
+
 def get_entry_choice_prompt(
     job_description: str,
     professional_data: Mapping[str, Any],
@@ -161,18 +176,60 @@ def get_entry_choice_prompt(
     is_general = strategy == "generalist_online_resume"
     first = "the strongest first" if is_general else "the most relevant to the job first"
     posting_rules = "" if is_general else _POSTING_RULES
-    data = json.dumps(
-        _for_choosing(professional_data), ensure_ascii=False, separators=(",", ":"), default=str
-    )
     return (
-        "You choose what a resume of strictly one page shows, and write its summary. The app "
-        "writes the rest from its database: titles, dates, links, descriptions and skills.\n"
-        f"Target Language: {format_target_language(target_language)}\n"
-        f"Language Rule: {get_prose_rule(target_language)} NEVER mix languages.\n\n"
+        f"You choose what a resume of strictly one page shows, and write its summary. {_THE_REST}\n"
+        f"{_language_rules(target_language)}\n\n"
         f"Choose entries by their `ref`, {first}:\n{_entry_rules(strategy, cultural_standard)}\n"
-        f"Write:\n{_SUMMARY_RULES[strategy]}\n{_WRITING_RULES}{posting_rules}\n\n"
+        f"Write:\n{_SUMMARY_RULES[strategy]}\n{_REASON_RULE}{_WRITING_RULES}{posting_rules}\n\n"
         "Return ONLY this JSON object, with every chosen entry in `entries`:\n"
         f"{_answer_form(strategy, cultural_standard)}\n\n"
         f"Job Description & Context:\n{job_description}\n\n"
-        f"Candidate JSON:\n{data}"
+        f"Candidate JSON:\n{_as_json(_for_choosing(professional_data))}"
+    )
+
+
+def _of_entries(data: Mapping[str, Any], refs: Collection[str]) -> dict[str, Any]:
+    """The candidate with these entries only, and with one description of each."""
+
+    def without_brief(entry: Mapping[str, Any]) -> dict[str, Any]:
+        is_told = bool(entry.get("detailedDescription"))
+        return {k: v for k, v in entry.items() if k != "briefDescription" or not is_told}
+
+    chosen = {
+        section: [without_brief(entry) for ref, entry in entries.items() if ref in refs]
+        for section in REF_PREFIXES
+        if (entries := entries_by_ref(data, section))
+    }
+    return {**data, **chosen}
+
+
+def get_starting_entries_prompt(
+    job_description: str,
+    professional_data: Mapping[str, Any],
+    refs: Collection[str],
+    *,
+    strategy: str,
+    target_language: str,
+    cultural_standard: CulturalStandard,
+) -> str:
+    """
+    Ask for the summary of a resume that shows the entries `refs` of an earlier one, and which
+    of them answer the new position most directly, as JSON.
+    """
+    most = page_budget(strategy, cultural_standard).target_matches
+    return (
+        "You write the summary of a resume of strictly one page. Its entries are chosen already: "
+        f"they are those of an earlier resume for another position. {_THE_REST}\n"
+        f"{_language_rules(target_language)}\n\n"
+        "Order its projects and experiences:\n"
+        "- Name EVERY one of them by its `ref`, the most relevant to the job first.\n"
+        '- `"target": true` for those that answer the job most directly, at most '
+        f"{most} in all: only these show their whole text.\n"
+        "- `why`: only for these, one short sentence on why.\n"
+        f"Write:\n{_SUMMARY_RULES[strategy]}\n{_WRITING_RULES}{_POSTING_RULES}\n\n"
+        "Return ONLY this JSON object:\n"
+        '{"entries": [{"ref": "proj-2", "target": true, "why": "..."}, {"ref": "exp-1"}], '
+        '"summary": "..."}\n\n'
+        f"Job Description & Context:\n{job_description}\n\n"
+        f"Candidate JSON:\n{_as_json(_for_choosing(_of_entries(professional_data, refs)))}"
     )

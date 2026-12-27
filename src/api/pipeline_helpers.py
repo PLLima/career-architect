@@ -33,6 +33,7 @@ from src.api.schemas import (
 from src.config import Config, LLMProviderName
 from src.db.client import DatabaseClient
 from src.db.professional_crud import find_earlier_resume
+from src.db.starting_resumes import find_starting_entries
 from src.prompts.strategy_rules import is_one_page_resume
 from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
 from src.utils.company_research import (
@@ -67,7 +68,7 @@ from src.utils.pdf_compiler import (
     CompileResult,
 )
 from src.utils.pii_shield import PIIShield
-from src.utils.shared_selection import SharedSelection
+from src.utils.shared_selection import EarlierResumeError, SharedSelection
 from src.utils.target_context import describe_target
 from src.utils.track_record import TrackRecord, read_track_record
 
@@ -417,12 +418,27 @@ def build_exemplar_for_provider(
     return build_exemplar_block(language, query, corpus)
 
 
+def takes_earlier_entries(req: GenerateRequest, document_type: DocumentType) -> bool:
+    """Whether a document shows the entries of an earlier resume, whatever the local budget."""
+    return document_type == "resume" and bool(req.keep_entries or req.start_from_resume)
+
+
 def start_selection(
     req: GenerateRequest, db_client: DatabaseClient, profile: dict[str, Any]
-) -> SharedSelection | None:
-    """The choice a run starts from; None when it should keep one and none is saved."""
-    earlier = find_earlier_resume(db_client, profile) if req.keep_entries else None
-    return None if req.keep_entries and earlier is None else SharedSelection(earlier=earlier)
+) -> SharedSelection:
+    """The choice a run starts from, or an `EarlierResumeError` when it has nothing to keep."""
+    if req.keep_entries:
+        earlier = find_earlier_resume(db_client, profile)
+        if earlier is None:
+            raise EarlierResumeError(NOTHING_TO_KEEP_MESSAGE)
+        return SharedSelection(earlier=earlier)
+    # A resume that an earlier run planned already keeps the entries of its plan.
+    documents = req.finished.documents if req.finished else []
+    is_planned = any(document.document_type == "resume" for document in documents)
+    if req.start_from_resume and not is_planned:
+        entries = find_starting_entries(db_client, profile, req.start_from_resume)
+        return SharedSelection(starting_ids=frozenset(entry.entry_id for entry in entries))
+    return SharedSelection()
 
 
 def load_historical_corpus(

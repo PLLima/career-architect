@@ -75,6 +75,7 @@ export function createMockApi(
   };
   vi.spyOn(api, 'fetchHealth').mockResolvedValue(health);
   vi.spyOn(api, 'fetchEarlierResume').mockResolvedValue(NO_EARLIER_RESUME);
+  vi.spyOn(api, 'fetchStartingResumes').mockResolvedValue({ resumes: [] });
   vi.spyOn(api, 'checkClarifications').mockResolvedValue({ questions: [] });
   vi.spyOn(api, 'fetchProfile').mockResolvedValue({
     profile,

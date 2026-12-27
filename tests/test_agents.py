@@ -26,6 +26,55 @@ from src.main import main as run_cli_main
 from src.utils.pdf_compiler import CompileResult
 from src.utils.pii_shield import EMAIL_PLACEHOLDER, PHONE_PLACEHOLDER
 from tests.shared_fixtures import choice_answer, degree_under_way
+from tests.test_shared_selection import REASONS, SUMMARY, profile_with_choices
+
+
+class OnePageResumeCliTest(unittest.TestCase):
+    """The command line follows the same path as the app."""
+
+    def test_main_lays_a_one_page_resume_out_without_a_second_call(self) -> None:
+        """The model only chooses, is let go at once, and the entries are saved."""
+        profile = profile_with_choices()
+        profile["_id"] = "prof-1"
+        model = MagicMock(model_name="qwen3.5:4b")
+        model.analyze_and_filter.return_value = choice_answer(REASONS, SUMMARY)
+        database, compiler, offline = MagicMock(), MagicMock(), MagicMock()
+        database.get_professional_data.return_value = profile
+        offline.is_configured.return_value = False
+        compiler.compile_detailed.side_effect = lambda tex, **_kw: CompileResult(
+            success=True,
+            pdf_path="output/resumes/en/doc.pdf",
+            tex_path="output/resumes/en/doc.tex",
+            sanitized_latex=tex,
+            log_output="",
+            diagnostics=(),
+            page_count=1,
+            page_overflow=False,
+        )
+        with (
+            patch.multiple(
+                "src.main",
+                DatabaseClient=MagicMock(return_value=database),
+                ReasonerAgent=MagicMock(return_value=model),
+                CoderAgent=MagicMock(return_value=model),
+                PDFCompiler=MagicMock(return_value=compiler),
+                CloudinaryClient=MagicMock(return_value=offline),
+                GitHubDeployClient=MagicMock(return_value=offline),
+            ),
+            patch("sys.argv", ["main.py", "resume", "en", "--provider", "ollama"]),
+        ):
+            run_cli_main()
+
+        self.assertEqual(model.analyze_and_filter.call_count, 1)
+        self.assertEqual(model.analyze_and_filter.call_args.kwargs["keep_alive"], 0)
+        model.generate_latex.assert_not_called()
+        self.assertIn("UK Energy Forecasting", compiler.compile_detailed.call_args.args[0])
+        saved = database.save_resume.call_args.args[0]
+        self.assertIn("## Professional Summary", saved["finalOutput"]["latexPromptContext"])
+        self.assertEqual(set(saved["resumeChoice"]), {"entries"})
+        self.assertLessEqual(
+            {"proj-2", "exp-1"}, {entry["id"] for entry in saved["resumeChoice"]["entries"]}
+        )
 
 
 class TestThinkingControlsAndAgents(unittest.TestCase):

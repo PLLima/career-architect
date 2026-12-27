@@ -19,6 +19,7 @@ from src.agents.reasoner import ReasonerAgent
 from src.api.application_record import record_application
 from src.api.application_schemas import ApplicationContext
 from src.api.blueprint_stage import BlueprintJob, write_blueprint
+from src.api.latex_stage import RepairTarget, Stage2RenderSpec, generate_stage2_latex
 from src.api.pipeline_helpers import (
     format_verified_header_block,
     prepare_llm_candidate_data,
@@ -27,19 +28,18 @@ from src.api.pipeline_helpers import (
 from src.api.schemas import DocumentType
 from src.config import Config
 from src.db.client import DatabaseClient
+from src.prompts.strategy_rules import is_one_page_resume
 from src.utils.cloudinary_client import CloudinaryClient, build_baseline_filename
 from src.utils.countries import check_job_country
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.document_types import read_type, stored_type
 from src.utils.entry_choice import EntryChoiceError
 from src.utils.github_deploy import GitHubDeployClient
-from src.utils.latex_scaffold import (
-    assemble_local_latex_document,
-    build_local_latex_scaffold,
-)
-from src.utils.letter_editing import finish_letter
+from src.utils.kept_entries import choice_to_store
+from src.utils.latex_scaffold import sanitize_repaired_latex_body
 from src.utils.pdf_compiler import CompileResult, PDFCompiler
 from src.utils.pii_shield import PIIShield
+from src.utils.shared_selection import SharedSelection
 from src.utils.target_context import describe_target, readable_name
 
 _STRATEGY_ALIASES: dict[str, str] = {
@@ -70,6 +70,15 @@ class _CliRunConfig:
     job_description: str
     provider: str
     gemini_tier: str
+
+
+@dataclass(frozen=True)
+class _CliDocument:
+    """What a run wrote, and the `_id` of each entry that a one-page resume shows."""
+
+    blueprint: str
+    latex: str
+    entry_ids: tuple[str, ...]
 
 
 def _build_cli_parser() -> argparse.ArgumentParser:
@@ -218,8 +227,8 @@ def _create_stage_agents(run_cfg: _CliRunConfig) -> tuple[ReasonerAgent, CoderAg
 def _generate_cli_outputs(
     professional_data: dict[str, Any],
     run_cfg: _CliRunConfig,
-) -> tuple[str, str]:
-    """Run Stage 1 Reasoner and Stage 2 Coder with PII masking and optional scaffold."""
+) -> _CliDocument:
+    """Plan the document and write its LaTeX, with contact data masked for a cloud model."""
     target = run_cfg.target
     sanitized_data = sanitize_professional_data(
         professional_data, target.strategy, target_language=target.language
@@ -235,24 +244,21 @@ def _generate_cli_outputs(
             run_cfg.job_description if run_cfg.provider == "ollama" else None
         ),
     )
-    verified_header = format_verified_header_block(
-        sanitized_data,
-        target.strategy,
-        target.language,
-        document_type=document_type,
-    )
-
     reasoner, coder = _create_stage_agents(run_cfg)
-    shared_model = (
-        run_cfg.provider == "ollama" and reasoner.model_name == coder.model_name
+    stays_loaded = all(
+        (
+            run_cfg.provider == "ollama",
+            reasoner.model_name == coder.model_name,
+            # Python lays a one-page resume out, so no other call needs the model.
+            not is_one_page_resume(document_type, target.strategy),
+        )
     )
-    reasoner_keep_alive: float | str = Config.OLLAMA_KEEP_ALIVE if shared_model else 0
-
     pii_shield = (
         PIIShield.from_professional_data(sanitized_data)
         if run_cfg.provider == "gemini"
         else PIIShield()
     )
+    shared = SharedSelection()
     blueprint = write_blueprint(
         BlueprintJob(
             reasoner=reasoner,
@@ -263,42 +269,32 @@ def _generate_cli_outputs(
             strategy=target.strategy,
             document_type=document_type,
             language=target.language,
-            keep_alive=reasoner_keep_alive,
+            keep_alive=Config.OLLAMA_KEEP_ALIVE if stays_loaded else 0,
             asked_for=run_cfg.job_description,
-        )
+        ),
+        shared,
     )
-
-    coder_input = pii_shield.mask_text(
-        f"{verified_header}\n\n{blueprint}" if verified_header else blueprint
+    verified_header = format_verified_header_block(
+        sanitized_data, target.strategy, target.language, document_type=document_type
     )
-    use_scaffold = run_cfg.provider == "ollama" or Config.USE_LATEX_SCAFFOLD
-    coder_kwargs: dict[str, Any] = {
-        "filtered_content": coder_input,
-        "document_type": target.document_type,
-        "strategy": target.strategy,
-        "profile_photo_filename": run_cfg.profile_photo,
-        "target_language": target.language,
-        "keep_alive": 0,
-    }
-    if use_scaffold:
-        coder_kwargs["use_local_scaffold"] = True
-    raw_latex = coder.generate_latex(**coder_kwargs)
-
-    latex_output = pii_shield.restore_text(raw_latex)
-    if use_scaffold:
-        scaffold = build_local_latex_scaffold(
-            sanitized_data,
-            strategy=target.strategy,
-            document_type=target.document_type,
-            target_language=target.language,
-            profile_photo_filename=run_cfg.profile_photo,
-        )
-        latex_output = assemble_local_latex_document(scaffold, latex_output)
-    if target.document_type == "cover_letter":
-        latex_output = finish_letter(
-            latex_output, coder, pii_shield, target.language, sanitized_data
-        )
-    return blueprint, latex_output
+    latex_output = generate_stage2_latex(
+        Stage2RenderSpec(
+            provider=Config.resolve_provider(run_cfg.provider),
+            coder=coder,
+            shield=pii_shield,
+            clean_fn=sanitize_repaired_latex_body,
+            target=RepairTarget(
+                document_type=document_type,
+                language=target.language,
+                strategy=target.strategy,
+                profile_photo_filename=run_cfg.profile_photo,
+            ),
+            sanitized_data=sanitized_data,
+            plan=blueprint,
+        ),
+        "\n\n".join(filter(None, [verified_header, blueprint])),
+    )
+    return _CliDocument(blueprint, latex_output, shared.entry_ids)
 
 
 def _maybe_trigger_portfolio_deploy(strategy: str, pdf_url: str) -> None:
@@ -314,8 +310,8 @@ def _maybe_trigger_portfolio_deploy(strategy: str, pdf_url: str) -> None:
 def _publish_cli_result(
     *,
     compile_result: CompileResult,
-    filtered_content: str,
-    professional_id: Any,
+    document: _CliDocument,
+    professional_data: dict[str, Any],
     run_cfg: _CliRunConfig,
     cloudinary_client: CloudinaryClient,
     db_client: DatabaseClient,
@@ -348,7 +344,8 @@ def _publish_cli_result(
         published_pdf_url = upload_res.secure_url
         print(f"☁️ Uploaded PDF to Cloudinary: {published_pdf_url}")
 
-    metadata = {
+    professional_id = professional_data.get("_id")
+    metadata: dict[str, Any] = {
         "professionalId": professional_id,
         "metadata": {
             "generatedAt": datetime.datetime.now(datetime.UTC).isoformat(),
@@ -359,11 +356,19 @@ def _publish_cli_result(
             "templateUsed": stored_type(target.document_type, target.strategy),
         },
         "finalOutput": {
-            "latexPromptContext": filtered_content,
+            "latexPromptContext": document.blueprint,
             "rawLatexCode": compile_result.sanitized_latex,
             "pdfUrl": published_pdf_url,
         },
     }
+    if is_one_page_resume(target.document_type, target.strategy):
+        metadata["resumeChoice"] = choice_to_store(
+            professional_data,
+            target.strategy,
+            document.blueprint,
+            target.language,
+            document.entry_ids,
+        )
     if target.document_type == "resume":
         inserted_id = db_client.save_resume(metadata)
         print(f"💾 Resume metadata saved to MongoDB with ID: {inserted_id}")
@@ -407,7 +412,7 @@ def main() -> None:
         sys.exit(1)
 
     try:
-        filtered_content, latex_output = _generate_cli_outputs(professional_data, run_cfg)
+        document = _generate_cli_outputs(professional_data, run_cfg)
     except EntryChoiceError as exc:
         print(f"❌ Error: {exc}")
         sys.exit(1)
@@ -424,7 +429,7 @@ def main() -> None:
     )
     target = run_cfg.target
     compile_result = compiler.compile_detailed(
-        latex_output,
+        document.latex,
         document_type=target.document_type,
         language=target.language,
         role=target.role,
@@ -434,8 +439,8 @@ def main() -> None:
     )
     _publish_cli_result(
         compile_result=compile_result,
-        filtered_content=filtered_content,
-        professional_id=professional_data.get("_id"),
+        document=document,
+        professional_data=professional_data,
         run_cfg=run_cfg,
         cloudinary_client=cloudinary_client,
         db_client=db_client,

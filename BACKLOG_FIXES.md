@@ -88,8 +88,26 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - Read by name, they have about 110 remarks: nearly all are long lines of prompts, the others the size of a function or a module (`company_research.py` has more than 1,000 lines). None is a mistake in what the app does.
 - **When it is taken up:** split `company_research.py` first, then switch the check on for all folders.
 
-### A Changed Posting Keeps Its Standard Form (Known Limitation)
-- When the text of a posting is edited, its standard form stays as it was, because it can be corrected by hand, too. **Standard Form** in the same dialog changes it. The match is worked out from the standard form.
+### A Changed Posting Does Not Say That Its Standard Form Is Out of Date (Noted December 27, 2026, Not Implemented)
+- **Today:** when the text of a posting is edited, its standard form stays as it was, and nothing says so. The match is worked out from the standard form, so it can be about a text that is no longer there. Until this is done, emptying every part of **Standard Form** in **Edit Job Posting** makes the app offer to write it again.
+- **Why it is not written again by itself:** it can be corrected by hand, and a new one would erase the corrections without asking and cost a model call for every edit.
+- **What it should do:**
+  - A text that is changed while its standard form is not leaves the form in place and marks it as out of date, in the details of the application and next to its match.
+  - **Write It Again with AI** renews it, and says first that corrections made by hand are replaced. **Stop** or a lost connection leaves the old one.
+  - Changing the form by hand together with the text, or afterwards, takes the mark away.
+- **To decide when it is built:** the posting has to remember which text its form was written from, such as a hash stored with the form in the same write (specify it in `def-database-structure.md` first). Postings without one say nothing, because nobody knows. `put_in_english` only writes a form where there is none, and needs a way to replace one that has not changed meanwhile.
+- **Not related:** what a web search found about the company is stored apart, and renewing it never changes a posting.
+- **Tests:** the mark, both ways of taking it away, a stop halfway, the match next to it, a manual test in TRK with its step in `check:app`, and the axe and layout checks.
+
+### Audit of the Manual Tests That a Program Could Do (Noted December 27, 2026, Not Started)
+- **Today:** `npm run check:app` does 153 of the 187 manual tests, and 34 are left to a person. The audit goes through those 34 one by one, automates what it can, and says for each of the others why a person has to do it.
+- **First guess, to be checked by the audit:**
+  - *Likely with what `check:app` has* (the invented account and storage, the scripted model, a browser): INS-5, NAV-8, COR-9, MED-1 to MED-4, BAS-4, EDT-5, EDT-6, PUB-2, PUB-6, PUB-7, ERR-2 and ERR-3. The part that opens a folder window or another program stays with a person.
+  - *Only on an installed app, on a clean system* (a container or a machine of GitHub, for each system): INS-1 to INS-4, INS-6, SAF-6, UPD-1 to UPD-3, and the smallest window of NAV-5, which `check:layout` measures in a browser only. `scripts/smoke_desktop_backend.py` already starts the frozen backend there.
+  - *Partly, because the point is what a real model answers:* APP-11 (that the request names the entries that worked) and EDT-10 (that titles, dates and links are the stored ones).
+  - *A person:* NAV-7 (listening to a screen reader), NET-2 and TRK-34 (judging a real answer), PUB-1 (the folder window of the system), SAF-8 (restarting the computer), ERR-4 and ERR-5 (Ollama on this computer).
+- **Also part of it:** the tests that a program does already but that are marked €, 🌐 or 💻, too. For each, note what the program does not see, so that a person repeats only that.
+- **When it is done:** the marks in [MANUAL_TESTS.md](MANUAL_TESTS.md), its share of automated tests, and "What to test after a change" follow.
 
 ### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, Released in `v2.5.0`)
 - **Status:** ⏳ PUB-3, PUB-5, PUB-8, NAV-1 and NAV-2 were done by the owner on Linux on December 24, 2026, before the second round below, and no problem was reported. TRK-9 was done on December 25, 2026: it works, and the message on the Main Menu that was missing is there now. `npm run check:app` does 132 of the 171 tests, among them TRK-1 to TRK-18, and all pass.

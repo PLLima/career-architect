@@ -29,7 +29,7 @@ Use it to try the app on another operating system, before a release, or after a 
 
 ### Let a program do it
 
-One command does every test marked 🤖, about three quarters of them all, in two to three minutes, and says which ones passed:
+One command does every test marked 🤖, about four fifths of them all, in two to three minutes, and says which ones passed:
 
 ```bash
 npm --prefix frontend run check:app

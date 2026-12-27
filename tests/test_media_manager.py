@@ -331,6 +331,20 @@ class TestMediaManagerEndpoints(unittest.TestCase):
                 Path(tmp_dir, "ProfilePhoto.jpg").read_bytes(),
             )
 
+    def test_a_sync_without_a_connection_says_so(self) -> None:
+        """It said "Nothing to download from the cloud." as if nothing were there."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            client, _, _ = self._build_client(tmp_dir)
+            with patch.object(httpx.Client, "get", side_effect=httpx.ConnectError("offline")):
+                offline = client.post("/api/media/sync")
+            self.assertEqual(offline.status_code, 502)
+            self.assertEqual(
+                offline.json()["detail"],
+                "Cloudinary could not be reached. Check your internet connection.",
+            )
+            with patch.object(CloudinaryClient, "sync_latex_assets", return_value={}):
+                self.assertEqual(client.post("/api/media/sync").json()["synced_files"], [])
+
     def test_media_validation_errors_and_unconfigured_cloudinary(self) -> None:
         """Reject invalid base64/images and handle local-only mode without Cloudinary."""
         with tempfile.TemporaryDirectory() as tmp_dir:

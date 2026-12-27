@@ -284,6 +284,11 @@ def _register_media_write_routes(api: FastAPI, studio: Any) -> None:
                 detail="Cloud storage is not set up, so there is nothing to sync.",
             )
         synced = cloud.sync_latex_assets(_assets_dir_for(studio), force=True)
+        # Nothing came: because nothing is there, or because nobody answered.
+        if not synced:
+            answered, problem = cloud.ping()
+            if not answered:
+                raise HTTPException(status_code=502, detail=problem)
         return MediaSyncResponse(
             synced_files=sorted(synced.keys()),
             assets=_serialize_managed_assets(studio),

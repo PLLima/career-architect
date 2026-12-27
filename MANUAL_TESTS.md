@@ -170,7 +170,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | MED-1 💻 | Enlarge the photo and the signature, then **Download** one, and **Download all shown**. | They open large, and are saved in the folder you choose. **Open Folder** shows them. |
 | ☐ | MED-2 🌐 | Select **Upload Profile Photo** and choose the photo from your phone. | Two versions are made, and the notice says that the camera and place data were removed. Upload your usual photo again afterwards. |
 | ☐ | MED-3 🌐 | Select **Upload Signature** with a picture of a signature. | It is turned into the format the letters use. Upload your usual one again afterwards. |
-| ☐ | MED-4 | Select **Sync from Cloud**. | It says how many files it downloaded. |
+| ☐ | MED-4 | Select **Sync from Cloud**, once without a connection to the internet. | It says how many files it downloaded, or that the cloud could not be reached. |
 
 ### 6. Career Intake (INT)
 

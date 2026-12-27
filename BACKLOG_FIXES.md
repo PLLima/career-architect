@@ -76,7 +76,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Status:** ⏳ Built and tested by programs on Linux. No real model has written a resume or judged a posting with it yet.
 - **Owner's request:** a simpler structure for postings and applications, stages that fit every employer, one-page resumes without LaTeX from a model, learning from the applications that got further, less paid for what is known already, a match score that says why, and sort orders that go with the filters.
 - **Decided on the way:**
-  - *What is true for everybody is in the posting, what is true for the person in the application.* Where an application stands is read from its history. Nothing is migrated: a record gets the new form with its next change.
+  - *What is true for everybody is in the posting, what is true for the person in the application.* Where an application stands is read from its history. Nothing is migrated: a record gets the new form with its next change. The owner wants the whole database updated later ([below](#scan-the-whole-database-and-update-it-to-the-new-structure-asked-for-december-27-2026-not-started)).
   - *What came of a document decides what is learned from it.* Rejected ones come last, and are used only while there are fewer than five others.
   - *A one-page resume is a choice, not a text.* The model names entries and writes the summary, and everything else comes from the Career Database.
   - *The match is no chance of being hired.* What they ask for counts 70% and the work itself 30%. Conditions stay out of the number, because one that does not fit can rule a job out.
@@ -110,6 +110,29 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - *A person:* NAV-7 (listening to a screen reader), NET-2 and TRK-34 (judging a real answer), PUB-1 (the folder window of the system), SAF-8 (restarting the computer), ERR-4 and ERR-5 (Ollama on this computer).
 - **Also part of it:** the tests that a program does already but that are marked €, 🌐 or 💻, too. For each, note what the program does not see, so that a person repeats only that.
 - **When it is done:** the marks in [MANUAL_TESTS.md](MANUAL_TESTS.md), its share of automated tests, and "What to test after a change" follow.
+
+### Scan the Whole Database and Update It to the New Structure (Asked for December 27, 2026, Not Started)
+- **Owner's request:** go through every collection and bring every record to the structure of `def-database-structure.md`, instead of waiting for its next change.
+- **Do it after** `v3.0.0` is tested and installed on every computer that uses the database, because `v2.5.0` can use none of the applications afterwards.
+- **What a first look found (read-only, December 27, 2026):**
+
+  | Collection | Still in an older form | To do |
+  | :--- | :--- | :--- |
+  | `applications` | All 47 store `status` and `appliedAt`, and have no `source` or `eventName` | Take the first two away and the others over from the posting. Nothing has to be guessed: the last step of every history is the stored status |
+  | `jobPostings` | All 47 store `source` and `eventName`; 25 have an empty `brief` (`null`) | Take them away once the application has them; a `brief` that is not written yet is absent |
+  | `resumes` | 46 of 53 store `metadata.generatedAt` as a date and not as text, and name their entries in `contentRefs` and not in `resumeChoice`; one targeted resume has neither | Write the same moment as text. Decide whether the entries are converted, too: `contentRefs` is a documented older form that the app reads |
+  | `coverLetters` | 18 of 19 store `metadata.generatedAt` as a date | Write the same moment as text |
+  | `professionals` | The entries of each section have the same fields as one another, but nobody compared them with the structure | Compare every field, type and choice, and check every value with the rules of the forms |
+
+  No reference leads to a missing record, and no ID is stored as text.
+- **How:**
+  - A script in `scripts/` that only reports by default: which records differ, in what, and what it would write. It writes when it is told to, after the owner has seen the report and a new copy of the database exists.
+  - What it cannot convert without guessing stays as it is and is listed for the owner.
+  - One write per record, and the application before its posting, so that stopping it leaves an extra copy and never a gap. Doing it again completes it, and changes nothing that is done.
+  - `updatedAt` stays, so that the order of the list does not change. A record that somebody changed meanwhile is read again.
+  - It uses the code that the app reads older records with (`src/db/application_records.py`), so that there is one set of rules. That code stays, for other databases that come from `v2.5.0`.
+- **Checked afterwards:** the app shows the same as before for every application, posting and document, and a second report finds nothing.
+- **Tests:** every older form, a stop between two writes, a second run, a record that changed meanwhile, and one that cannot be converted. `README.md` says how to run it, and `def-database-structure.md` which older forms are left.
 
 ### Volunteering on the Website, Interests Not (Decided December 27, 2026, Not Started)
 - **Today:** entries of both sections can be switched on for the website, but `pllima.com` has no place that shows them, and its published data leaves both sections out. The website is a repository of its own (`PLL-Portfolio`), and most of the work is there.

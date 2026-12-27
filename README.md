@@ -352,7 +352,7 @@ The badges at the top of this README mirror the automated monitoring architectur
 
 ### Manual Tests of the Installed App
 
-[MANUAL_TESTS.md](MANUAL_TESTS.md) lists what a person checks in the installed app: every feature, step by step, with what should happen. It has a quick check for a new computer or operating system, marks for the steps that cost money, change something online or depend on the system, and a table of what to test after which change. `npm --prefix frontend run check:app` does the tests marked 🤖, about three quarters of them, by itself, and CI runs it too.
+[MANUAL_TESTS.md](MANUAL_TESTS.md) lists what a person checks in the installed app: every feature, step by step, with what should happen. It has a quick check for a new computer or operating system, marks for the steps that cost money, change something online or depend on the system, and a table of what to test after which change. `npm --prefix frontend run check:app` does the tests marked 🤖, more than nine tenths of them, by itself, and CI runs it too. The guide says what is left for a person in each of them.
 
 ### Test Suite Coverage
 

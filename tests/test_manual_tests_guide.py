@@ -41,6 +41,17 @@ def _interface_source() -> str:
     return re.sub(r"\s+", " ", html.unescape("\n".join(texts)))
 
 
+def _named_in(cell: str) -> list[str]:
+    """The tests that a cell such as "INT-4, INT-8 to INT-16" names."""
+    found: list[str] = []
+    for part in cell.split(", "):
+        first, _, last = part.strip().partition(" to ")
+        area, number = first.split("-")
+        until = int((last or first).split("-")[1])
+        found += [f"{area}-{n}" for n in range(int(number), until + 1)]
+    return found
+
+
 def _tests() -> list[tuple[str, str]]:
     """The number and the row of every test, without the quick check, which repeats some."""
     full_check = GUIDE.split("\n## Full check\n")[1]
@@ -88,8 +99,27 @@ class TestManualTestsGuide(unittest.TestCase):
             )
         ]
         marked = re.findall(r"^\| ☐ \| ([A-Z]{3}-\d+) 🤖", GUIDE, re.MULTILINE)
-        self.assertGreater(len(marked), 120)
+        self.assertGreater(len(marked), 170)
         self.assertEqual(sorted(marked), sorted(done))
+
+    def test_what_a_program_does_not_see_is_said(self) -> None:
+        """A test of a program with another mark names what is left for a person."""
+        marks = {
+            test: set(found.split())
+            for test, found in re.findall(
+                r"^\| ☐ \| ([A-Z]{3}-\d+) 🤖 ([€🌐💻 ]+) \|", GUIDE, re.MULTILINE
+            )
+        }
+        table = GUIDE.split("\n### What is left for you\n")[1].split("\n**Cost.**")[0]
+        rows = re.findall(r"^\| ([€🌐💻 ]+) \| .+ \| (.+) \|$", table, re.MULTILINE)
+        self.assertGreater(len(rows), 10)
+        named: set[str] = set()
+        for row_marks, cell in rows:
+            for test in _named_in(cell):
+                with self.subTest(test, row=row_marks):
+                    self.assertTrue(marks.get(test, set()) & set(row_marks.split()))
+                named.add(test)
+        self.assertEqual(sorted(named), sorted(marks))
 
     def test_the_tests_it_refers_to_exist(self) -> None:
         """The quick check and the hints point at tests of the full check."""

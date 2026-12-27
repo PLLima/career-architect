@@ -20,7 +20,7 @@ Use it to try the app on another operating system, before a release, or after a 
 1. Copy this file, or print it, and tick each box as you go: ✅ it did what the table says, ❌ it did not. Write down the number of each ❌, such as `APP-4`.
 2. Follow the order within a section, because a test often uses what the one before it made. The sections can be done on different days.
 3. Marks next to a number:
-   - **🤖** a program can do this test for you: see [Let a program do it](#let-a-program-do-it).
+   - **🤖** a program can do this test for you, alone or up to [what is left for you](#what-is-left-for-you).
    - **€** a paid model is called.
    - **🌐** something changes online: Cloudinary, GitHub or the website.
    - **💻** it depends on the operating system, so do it again on each one.
@@ -29,7 +29,7 @@ Use it to try the app on another operating system, before a release, or after a 
 
 ### Let a program do it
 
-One command does every test marked 🤖, about four fifths of them all, in two to three minutes, and says which ones passed:
+One command does every test marked 🤖, more than nine tenths of them all, in about four minutes, and says which ones passed:
 
 ```bash
 npm --prefix frontend run check:app
@@ -37,17 +37,33 @@ npm --prefix frontend run check:app
 
 It opens the app in Chrome, Chromium or Edge, in a window that is not shown, and clicks, types and reads like a person. Behind it is the real service with an invented person, a database in memory, a model that answers from a script, and an invented GitHub account and online storage. Where the app asks the system for a folder or a browser, the program answers instead, and notes what was asked. Your database, your files, your clipboard, Cloudinary, GitHub and the website are not touched, and nothing is paid. It works in as many windows at once as the computer has room for, up to four, each with its own data. For a test that fails, it says what it expected and keeps a picture of the window. With `-- TRK` after the command it does only this area, and with `-- TRK-3,PUB-5` only these tests.
 
-It works on the source code with its development setup (see "Developer Verification Commands" in the README), not on the installed app. What is left for you:
+It works on the source code with its development setup (see "Developer Verification Commands" in the README), not on the installed app.
 
-- **🤖 alone**: nothing. Skip the test.
-- **🤖 with €**: the program checks every step, but not what a real model writes. Do the test when the model, or what it is asked, has changed.
-- **🤖 with 🌐**: the program does it with the invented account and storage, and cannot see the real ones. Do the test when publishing has changed.
-- **🤖 with 💻**: do the test once on each new system, because the installed window draws its pages with another browser: WebKit on Linux and macOS.
-- **Without 🤖**: do the test. A person has to look, listen, install, pay, or use something of the system, such as its folder window.
-
-NAV-5 has a program of its own, `npm --prefix frontend run check:layout`, which measures every view at ten window sizes.
+NAV-5 has a program of its own, `npm --prefix frontend run check:layout`, which measures every view at ten window sizes. Only the installed window at its smallest is left for you.
 
 GitHub also runs both programs after every change to the main branch, and the tests badge at the top of the README counts them.
+
+### What is left for you
+
+- **🤖 alone**: nothing. Skip the test.
+- **🤖 with another mark**: only what this table says. Look at a **€** test when the model, or what it is asked, has changed, at a **🌐** test when publishing has changed, and at a **💻** test once on each new system, because the installed window draws its pages with another browser (WebKit on Linux and macOS).
+- **Without 🤖**: the whole test. A person has to install something, restart the computer, listen, or judge what a real model wrote.
+
+| Mark | What the program does not see | Tests |
+| :---: | :--- | :--- |
+| € | That a real model reads and chooses well, writes well, and claims nothing that you did not enter | INT-4, INT-8 to INT-16, APP-1, APP-7, APP-11, BAS-2, EDT-8 to EDT-10, GIT-5, LIN-4, LIN-6, TRK-15, TRK-16, TRK-29, TRK-30, TRK-36 |
+| € | That a real search finds the right company | APP-9 |
+| 🌐 | That your own online storage has the file, shows it under its link, and deletes it | MED-2, MED-3, PUB-3, PUB-8, TRK-2 |
+| 🌐 | That GitHub runs the update, and that the website then shows the new resume | PUB-4, PUB-9 |
+| 🌐 | That only what you confirmed has changed on GitHub | GIT-4, GIT-6 |
+| 💻 | That the app starts from the menu, and finds its settings file | INS-2, INS-4 |
+| 💻 | That the system's folder window or file manager opens, and the files are there | INS-3, MED-1, PUB-1, PUB-2, PUB-7 |
+| 💻 | That your own browser or PDF program opens | NAV-8, EDT-6, PUB-2, PUB-6 |
+| 💻 | That files arrive from your file manager, and that text can be copied from and into other programs | NAV-9, SEC-2, INT-2, INT-3, EDT-5, PUB-6, GIT-3, LIN-1, LIN-6 |
+| 💻 | That the keys, the lists and the calendar work in the installed window | NAV-2, NAV-3, NAV-10, COR-7, SEC-2, SEC-11, SEC-14, EDT-3, TRK-6, TRK-25 |
+| 💻 | That the LaTeX of the system makes the PDF, that its pages are sharp, and that the colors follow the system | BAS-1, EDT-3, EDT-4, NAV-6 |
+| 💻 | That the window really closes, and that nothing is lost when the program is killed | SAF-3 to SAF-5, SAF-10, TRK-9, TRK-25, TRK-28 |
+| € 🌐 | Nothing. They cost money or change something online only because they need a document or a draft | APP-5, APP-10, APP-12, APP-13, BAS-3, BAS-4, CLR-2, CLR-3, CLR-6, CLR-7, CLR-9, CLR-10, SAF-1, SAF-2, SAF-7, TRK-1, TRK-11, TRK-13, TRK-20, TRK-26, TRK-31, TRK-32 |
 
 **Cost.** Known costs with `gemini-helium`: about €0.03 for a Career Intake request, €0.12 to €0.15 for a Generalist Online Resume in three languages, €0.26 to €0.29 for a targeted resume with its letter, and €0.05 for the LinkedIn headline and About. Added up, a full check should cost about €1 to €2; nobody has measured it as a whole. The Master CV costs nothing.
 
@@ -415,11 +431,13 @@ These are not faults:
 
 ## What to test after a change
 
-First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do what is left of these by hand:
+First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [what is left](#what-is-left-for-you) of these by hand:
 
 | Changed | Test again |
 | :--- | :--- |
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
+| The settings file, or what the app says about a problem | INS-2 to INS-5 and ERR |
+| What the app asks of the system: a folder, a file or a link | INS-3, NAV-8, MED-1, EDT-5, EDT-6, PUB-1, PUB-2, PUB-6 and PUB-7 |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |

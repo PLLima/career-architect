@@ -11,7 +11,6 @@ from pydantic import BaseModel
 from src.api.safe_to_stop import run_for_page
 from src.utils.page_reader import UnreadablePageError, read_page
 from src.utils.quoted_page import quoted_page
-from src.utils.running_work import RunStoppedError
 
 
 class ReadLinkRequest(BaseModel):
@@ -36,10 +35,8 @@ def register_link_routes(api: FastAPI) -> None:
     def read_link(req: ReadLinkRequest, request: Request) -> ReadLinkResponse:
         """Read one page of the public internet. Nothing is stored."""
         try:
-            with run_for_page(request):
+            with run_for_page(request, "The reading was stopped."):
                 page = read_page(req.url)
         except UnreadablePageError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        except RunStoppedError as exc:
-            raise HTTPException(status_code=503, detail="The reading was stopped.") from exc
         return ReadLinkResponse(url=page.url, title=page.title, quote=quoted_page(page))

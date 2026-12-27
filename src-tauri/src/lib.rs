@@ -388,7 +388,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building AI Resume Studio Tauri application");
+        .expect("error while building the Career Architect window");
 
     app.run(|app_handle, event| {
         if matches!(event, RunEvent::Exit) {

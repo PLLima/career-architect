@@ -33,7 +33,7 @@ from src.db.applications import (
     OpenApplicationError,
     PostingChangedError,
 )
-from src.utils.running_work import RunStoppedError, raise_if_stopped
+from src.utils.running_work import raise_if_stopped
 
 MATCH_STOPPED = "The check was stopped, so nothing was saved."
 ENGLISH_STOPPED = "The writing was stopped, so nothing was saved."
@@ -138,7 +138,7 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
         with _application_errors():
             repo = _repo(professional_id)
             try:
-                with run_for_page(request):
+                with run_for_page(request, ENGLISH_STOPPED):
                     return call_with_upstream_error_mapping(
                         "POST /api/applications/suggestions",
                         lambda: repo.draft_english(
@@ -150,8 +150,6 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
                     )
             except ValueError as exc:
                 raise HTTPException(status_code=502, detail=str(exc)) from exc
-            except RunStoppedError as exc:
-                raise HTTPException(status_code=503, detail=ENGLISH_STOPPED) from exc
 
     @api.put("/api/applications/{application_id}/english", response_model=ApplicationSchema)
     def put_in_english(
@@ -176,7 +174,7 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
             repo = _repo(professional_id)
             comparison = repo.comparison_of(application_id)
             try:
-                with run_for_page(request):
+                with run_for_page(request, MATCH_STOPPED):
                     match = call_with_upstream_error_mapping(
                         "POST /api/applications/match",
                         lambda: repo.check_match(
@@ -186,8 +184,6 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
                     raise_if_stopped()
             except ValueError as exc:
                 raise HTTPException(status_code=502, detail=str(exc)) from exc
-            except RunStoppedError as exc:
-                raise HTTPException(status_code=503, detail=MATCH_STOPPED) from exc
             repo.store_match(application_id, match)
             # Read again, so that a change that was saved meanwhile shows.
             return _repo(professional_id).read(application_id)

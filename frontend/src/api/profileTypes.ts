@@ -146,17 +146,6 @@ export interface InterestItem {
   metadata: { showOnWebsite: boolean; displayOrder: number };
 }
 
-export type AnySectionItem =
-  | FocusAreaItem
-  | SkillItem
-  | LanguageItem
-  | ExperienceItem
-  | EducationItem
-  | ProjectItem
-  | VolunteeringItem
-  | AchievementItem
-  | InterestItem;
-
 export interface ProfessionalProfile {
   _id: string;
   name: string;

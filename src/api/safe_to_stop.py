@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from anyio import from_thread
+from fastapi import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -21,6 +22,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from src.utils.running_work import (
     WORK,
     RunningWork,
+    RunStoppedError,
     ServiceLeavingError,
     stoppable_run,
 )
@@ -55,13 +57,17 @@ class _ClosedPage(threading.Event):
 
 
 @contextmanager
-def run_for_page(request: Request) -> Iterator[None]:
+def run_for_page(request: Request, stopped: str) -> Iterator[None]:
     """
     A run that is answered at once, without a stream. It ends before its next question to a
-    model once nobody waits for it, and `raise_if_stopped` inside ends it before a write.
+    model once nobody waits for it, and `raise_if_stopped` inside ends it before a write. The
+    answer is then `stopped`, which a page still hears when the service is what ends.
     """
-    with stoppable_run(_ClosedPage(request)):
-        yield
+    try:
+        with stoppable_run(_ClosedPage(request)):
+            yield
+    except RunStoppedError as exc:
+        raise HTTPException(status_code=503, detail=stopped) from exc
 
 
 class SafeToStopMiddleware:  # pylint: disable=too-few-public-methods

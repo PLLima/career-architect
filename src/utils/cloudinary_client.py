@@ -363,12 +363,6 @@ def published_pdf_addresses(url: str) -> list[str]:
     return addresses
 
 
-def extract_public_id_from_url(url: str) -> str | None:
-    """Extract the Cloudinary `public_id` from a raw or image PDF delivery URL."""
-    asset_info = extract_asset_info_from_url(url)
-    return asset_info[1] if asset_info is not None else None
-
-
 def sign_cloudinary_params(params: dict[str, str], api_secret: str) -> str:
     """Compute Cloudinary's SHA-1 API signature over sorted request parameters."""
     filtered = {

@@ -22,7 +22,6 @@ from src.utils.pdf_compiler import (
     find_referenced_latex_assets,
     get_pdf_page_count,
     guard_managed_images,
-    is_single_page_strategy,
     parse_pdflatex_diagnostics,
     render_pdf_page_png,
     resolve_max_pages,
@@ -200,16 +199,16 @@ class TestPDFMetadataSanitization(unittest.TestCase):
             ],
         )
 
-    def test_is_single_page_strategy_rules(self):
+    def test_only_a_master_cv_may_have_more_than_one_page(self):
         """Verify master_cv allows multiple pages while all other tiers cap at 1 page."""
-        self.assertFalse(is_single_page_strategy("master_cv", "resume"))
+        self.assertNotEqual(resolve_max_pages("master_cv", "resume"), 1)
         for strategy in (
             "targeted_resume",
             "networking_resume",
             "generalist_online_resume",
         ):
-            self.assertTrue(is_single_page_strategy(strategy, "resume"))
-        self.assertTrue(is_single_page_strategy("master_cv", "cover_letter"))
+            self.assertEqual(resolve_max_pages(strategy, "resume"), 1)
+        self.assertEqual(resolve_max_pages("master_cv", "cover_letter"), 1)
 
     def test_compile_detailed_counts_pages_and_flags_overflow_with_real_pdflatex(self):
         """Verify real pdflatex compilation reports page count and flags 1-page overflow."""

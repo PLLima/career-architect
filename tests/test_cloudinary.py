@@ -19,7 +19,6 @@ from src.utils.cloudinary_client import (
     build_cloudinary_asset_folder,
     build_cloudinary_public_id,
     extract_asset_info_from_url,
-    extract_public_id_from_url,
     optimize_cached_profile_photo,
     optimize_cached_profile_photo_file,
     parse_cloudinary_url,
@@ -81,14 +80,6 @@ class TestCloudinaryClient(unittest.TestCase):
         self.assertEqual(strip_cloudinary_version(versioned), versionless)
         self.assertEqual(strip_cloudinary_version(versionless), versionless)
         self.assertEqual(
-            extract_public_id_from_url(versioned),
-            "portfolio/resumes/en/test_resume.pdf",
-        )
-        self.assertEqual(
-            extract_public_id_from_url(versionless),
-            "portfolio/resumes/en/test_resume.pdf",
-        )
-        self.assertEqual(
             build_cloudinary_asset_folder("resume", "pt-br"),
             "portfolio/resumes/pt-br",
         )
@@ -96,10 +87,11 @@ class TestCloudinaryClient(unittest.TestCase):
             build_cloudinary_asset_folder("cover_letter", "FR"),
             "portfolio/cover-letters/fr",
         )
-        self.assertEqual(
-            extract_asset_info_from_url(versioned),
-            ("raw", "portfolio/resumes/en/test_resume.pdf"),
-        )
+        for address in (versioned, versionless):
+            self.assertEqual(
+                extract_asset_info_from_url(address),
+                ("raw", "portfolio/resumes/en/test_resume.pdf"),
+            )
         legacy_image_pdf = (
             "https://res.cloudinary.com/demo/image/upload/v1730001234/"
             "2026-12-07_19-49-03_generalist-online-resume_none_none_en_resume.pdf"
@@ -116,7 +108,7 @@ class TestCloudinaryClient(unittest.TestCase):
                 "2026-12-07_19-49-03_generalist-online-resume_none_none_en_resume",
             ),
         )
-        self.assertIsNone(extract_public_id_from_url("output/resumes/en/local.pdf"))
+        self.assertIsNone(extract_asset_info_from_url("output/resumes/en/local.pdf"))
 
     def test_sign_cloudinary_params_is_deterministic(self):
         """Verify SHA-1 signature sorts parameters alphabetically and ignores empties."""

@@ -277,15 +277,6 @@ def resolve_max_pages(
     return 2 if yoe >= SENIOR_RESUME_YOE_THRESHOLD else 1
 
 
-def is_single_page_strategy(
-    strategy: str,
-    document_type: str = "resume",
-    professional_data: dict[str, Any] | None = None,
-) -> bool:
-    """Return True if the active strategy enforces a strict 1-page ceiling."""
-    return resolve_max_pages(strategy, document_type, professional_data) == 1
-
-
 def build_auto_repair_feedback(
     diagnostics: Sequence[LatexDiagnostic],
     page_count: int | None,

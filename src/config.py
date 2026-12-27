@@ -73,9 +73,6 @@ LLMProviderName = Literal["gemini", "ollama"]
 GeminiTierName = Literal["paid", "free"]
 StageName = Literal["reasoner", "coder", "research"]
 
-SUPPORTED_LLM_PROVIDERS: frozenset[str] = frozenset({"gemini", "ollama"})
-SUPPORTED_GEMINI_TIERS: frozenset[str] = frozenset({"paid", "free"})
-
 
 def _parse_bool_env(name: str, default: bool) -> bool:
     """Parse a boolean environment variable with a fallback default."""

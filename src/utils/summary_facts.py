@@ -93,6 +93,10 @@ _NUMERIC_MONTH_RE = re.compile(
 )
 
 
+_FIRST_WORD_RE = re.compile(r"[^\W_]+[+#]*")
+_LIST_MARKS = " \t-*•–·>#"
+
+
 def _month_number(name: str) -> int:
     key = nfkd_key(name)
     return 6 if key.startswith("juin") else _MONTHS[key[:3]]
@@ -142,6 +146,16 @@ class FactSources:
                 is_wish, since = bool(turn["wish"]), until
         return places
 
+    def _asked_name_first(self, sentence: str) -> tuple[int, str] | None:
+        """
+        The first word of a sentence when the posting has it as a name. Its capital alone does
+        not tell "Rust engineer" from "Careful engineer".
+        """
+        first = _FIRST_WORD_RE.search(sentence)
+        lines = (line.lstrip(_LIST_MARKS) for line in self.asked.splitlines())
+        names = {match.group().lower() for line in lines for match in named_in(line)}
+        return (first.start(), first.group()) if first and first.group().lower() in names else None
+
     def _unsupported_in(self, sentence: str) -> Iterator[str]:
         wishes = self._wishes(sentence)
         own_words, asked_words = words_of(self.own), words_of(self.asked)
@@ -161,6 +175,8 @@ class FactSources:
             # "100+" is a number, checked above.
             if not match.group().rstrip("+").isdigit()
         ]
+        if first := self._asked_name_first(sentence):
+            claims.append((*first, self._is_own_name(first[1], own_words)))
         claims += [
             (sentence.index(word), word, is_named_in(word, own_words))
             for word in bigger_claims_in(sentence)

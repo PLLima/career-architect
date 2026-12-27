@@ -11,7 +11,9 @@ OWN = """Student building calibrated ML and C++ systems, tested on 4,000+ rows.
 Engineer at Acme Systems, Paris, 2024-01. Two years of tutoring. 2 years of experience in C++.
 Machine Learning, Python. Lives in Brazil. Degree expected in 2027-06."""
 ASKED = """Quant Analyst internship at Vexillo Capital. 5 years of experience with Rust and
-Kubernetes. Starts in September 2027, for 6 months. Context: 3 teams of 40 people."""
+Kubernetes. Starts in September 2027, for 6 months. Context: 3 teams of 40 people.
+Who we look for
+- Motivated people who know Python"""
 
 
 class SummaryFactsTest(unittest.TestCase):
@@ -29,6 +31,9 @@ class SummaryFactsTest(unittest.TestCase):
             "Seeking a 6-month Quant Analyst internship at Vexillo Capital from September 2027.",
             "ML engineer looking for a role with Rust and Kubernetes.",
             "Available for 6 months from Sept 2027, with experience in Python.",
+            # The posting opens a line with this word, which makes it no name.
+            "Motivated engineer of ML systems.",
+            "Python engineer of ML systems.",
         ):
             with self.subTest(text=text):
                 self.assertEqual(self._claim(text), "")
@@ -41,6 +46,8 @@ class SummaryFactsTest(unittest.TestCase):
             ("Built trading tools with Vexillo Capital.", "Vexillo"),
             ("Led 40 people.", "40"),
             ("Engineer with 5 years of experience.", "5"),
+            ("Rust engineer of calibrated systems.", "Rust"),
+            ("Engineer of ML systems. **Rust** specialist.", "Rust"),
         ):
             with self.subTest(text=text):
                 self.assertEqual(self._claim(text), claim)

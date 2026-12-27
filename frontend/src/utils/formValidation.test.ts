@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_BASELINE_LANGUAGES,
   type StudioFormState,
-  extractUrlsFromText,
   getMissingRequiredFields,
   isContextOptional,
   isNetworkingMode,
@@ -26,18 +25,6 @@ function makeForm(patch: Partial<StudioFormState> = {}): StudioFormState {
 }
 
 describe('formValidation', () => {
-  it('extracts explicit http/https/www URLs from unified context text without false positives', () => {
-    const raw =
-      'Booth B12 (https://www.squarepoint-capital.com/careers). ' +
-      'Also see www.forum-cs.fr/companies/squarepoint, http://example.org/jobs; ' +
-      'Stack: Node.js, Next.js, and brochure.pdf.';
-    expect(extractUrlsFromText(raw)).toEqual([
-      'https://www.squarepoint-capital.com/careers',
-      'https://www.forum-cs.fr/companies/squarepoint',
-      'http://example.org/jobs',
-    ]);
-  });
-
   it('requires only Company and Event Country in Networking Handout mode', () => {
     const networkingEmpty = makeForm({
       networkingHandout: true,
@@ -58,14 +45,7 @@ describe('formValidation', () => {
     expect(getMissingRequiredFields(networkingReady)).toEqual([]);
   });
 
-  it('validates baseline, standard application fields, empty URLs, and 5-URL cap', () => {
-    expect(extractUrlsFromText('   ')).toEqual([]);
-    expect(
-      extractUrlsFromText(
-        'https://a.com https://b.com https://c.com https://d.com https://e.com https://f.com',
-      ),
-    ).toHaveLength(5);
-
+  it('validates baseline and standard application fields', () => {
     expect(
       getMissingRequiredFields(
         makeForm({ workflowMode: 'baseline', baselineLanguages: [] }),

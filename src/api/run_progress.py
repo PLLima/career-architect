@@ -57,7 +57,7 @@ class StepText(NamedTuple):
     detail: str
 
 
-def researching(company: str, strategy: str, *, reads_links: bool = False) -> StepText:
+def researching(company: str, strategy: str) -> StepText:
     """The first step: who the documents are for."""
     if strategy in BASELINE_STRATEGIES:
         return StepText(
@@ -65,11 +65,10 @@ def researching(company: str, strategy: str, *, reads_links: bool = False) -> St
             "Choosing the layout...",
             "Each language has its own resume conventions.",
         )
-    sources = "Reading your event links and looking up" if reads_links else "Looking up"
     return StepText(
         "strategy",
         f"Researching {company.strip() or 'the company'}...",
-        f"{sources} what the company does and how it hires, to choose the layout and the tone.",
+        "Looking up what the company does and how it hires, to choose the layout and the tone.",
     )
 
 

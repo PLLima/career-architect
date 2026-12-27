@@ -85,7 +85,6 @@ export interface ResolveStrategyRequest {
   country: string;
   job_description?: string;
   event_name?: string;
-  event_urls?: string[];
   strategy?: RequestedStrategyType;
   language?: RequestedLanguageCode;
   provider?: LLMProvider;
@@ -104,7 +103,6 @@ export interface GenerateRequest {
   profile_photo?: ProfilePhotoType | null;
   job_description: string;
   event_name?: string;
-  event_urls?: string[];
   professional_id?: string | null;
   provider?: LLMProvider;
   gemini_tier?: GeminiTier;
@@ -351,7 +349,6 @@ export interface ClarificationCheckRequest {
   country: string;
   job_description: string;
   event_name?: string;
-  event_urls?: string[];
   professional_id?: string | null;
 }
 

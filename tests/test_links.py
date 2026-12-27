@@ -8,16 +8,23 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from src.api.app import create_app
 from src.api.pipeline_helpers import build_job_description
+from src.api.service import DocumentStudioService
+from src.db.client import DatabaseClient
+from src.utils.company_profile import CompanyProfile
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.intake_prompt import build_intake_prompt
 from src.utils.page_reader import GONE, ReadPage, UnreadablePageError
 from src.utils.quoted_page import PAGE_RULE, quoted_page, with_page_rule
 from src.utils.running_work import RunStoppedError
+from src.utils.strategy_resolution import StrategyResolution
+from tests.fake_mongo import FakeDB
+from tests.shared_fixtures import trilingual_profile
 
 LINK = "https://careers.example/jobs/42"
 EXAMPLES = json.loads(
@@ -77,6 +84,52 @@ class TestReadLink(unittest.TestCase):
                 )
                 self.assertEqual(answer.status_code, 403)
         self.read_page.assert_not_called()
+
+
+class TestNothingIsOpenedByItself(unittest.TestCase):
+    """A handout once opened the links in its notes."""
+
+    def test_a_run_leaves_the_links_alone(self) -> None:
+        """They reach the model as they were typed. An older app may still name them apart."""
+        research = MagicMock()
+        research.resolve_strategy.return_value = StrategyResolution(
+            strategy="networking_resume",
+            cultural_standard="continental",
+            resolved_language="en",
+            rationale="A company in France.",
+            company_profile=CompanyProfile(company_type="startup", origin_country="FR"),
+        )
+        database = DatabaseClient(db=FakeDB(professionals=[trilingual_profile()]))
+        service = DocumentStudioService(
+            db_factory=lambda: database,
+            # What follows the research needs no test here.
+            reasoner_factory=MagicMock(side_effect=RuntimeError("The end")),
+            gemini_research_client=research,
+        )
+        client = TestClient(create_app(service), base_url="http://127.0.0.1")
+        request = {
+            "strategy": "networking_resume",
+            "company": "Acme",
+            "country": "France",
+            "event_name": "Career Fair",
+            "event_urls": [LINK],
+            "job_description": f"Look: {LINK}",
+            "provider": "gemini",
+        }
+        with (
+            patch("src.utils.page_reader.find_addresses") as look_up,
+            patch.object(httpx.HTTPTransport, "handle_request") as connect,
+            self.assertLogs(level="ERROR"),
+        ):
+            for path in ("pipeline/stream", "strategy/resolve", "pipeline/clarify"):
+                with self.subTest(path=path):
+                    self.assertEqual(client.post(f"/api/{path}", json=request).status_code, 200)
+        look_up.assert_not_called()
+        connect.assert_not_called()
+        self.assertEqual(
+            [asked.kwargs["job_description"] for asked in research.resolve_strategy.call_args_list],
+            [f"[Networking Event Context]\n- Event / Occasion: Career Fair\n\nLook: {LINK}"] * 2,
+        )
 
 
 class TestQuotedPage(unittest.TestCase):

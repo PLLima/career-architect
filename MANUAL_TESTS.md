@@ -239,8 +239,9 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
 | ☐ | NET-1 🤖 | Turn on **Networking Handout (In-Person)**. | The form asks about the event. Only the company and the event's country are required, and there is no letter. |
-| ☐ | NET-2 € | Enter a real company, its country, an event name, and the address of its career page in the notes. Generate. | The page is read, and a one-page resume names roles that the company really offers. |
+| ☐ | NET-2 € | Enter a real company, its country and an event name. Paste the address of its career page into the notes, select **Read This Link**, and generate. | The title of the page appears below the notes. The one-page resume names roles that the company really offers. |
 | ☐ | NET-3 🤖 | Turn the handout off and on again. | The documents of the job application and the handout do not mix. |
+| ☐ | NET-4 € | Paste a link into the notes for a handout, do not read it, and generate. | A line above the button says that only its address is used, and the handout is written all the same. The link still says **Not read yet**: no run opens a link by itself. |
 
 ### 9. Baseline CVs (BAS)
 
@@ -448,7 +449,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How a link is read, or what is said about it | INT-17, INT-18 and APP-14 to APP-17 |
+| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-17, NET-2 and NET-4 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
 | How a match is worked out, or what it is made from | TRK-29 to TRK-36 |

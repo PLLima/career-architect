@@ -225,6 +225,35 @@ class TestGeminiCompanyResearcher(unittest.TestCase):
         self.assertIn("Gemini Google Search classified employer", res_ok.rationale)
         self.assertEqual(len(res_ok.company_profile.sources), 4)
 
+    def test_a_handout_without_a_role_asks_for_the_open_ones(self) -> None:
+        """The company of an event is searched for the roles that it offers."""
+        mock_agent = MagicMock()
+        json_payload = (
+            '{"company_type":"quant_ib","origin_country":"UK",'
+            '"resolved_language":"en","cultural_standard":"anglo_saxon",'
+            '"rationale":"Quant fund uses Anglo-Saxon standard.",'
+            '"company_summary":"Global quantitative investment manager.",'
+            '"engineering_focus":"Open Paris roles: Quant Developer Intern (C++/Python).",'
+            '"sources":["https://acme-capital.example/careers"]}'
+        )
+        mock_agent.generate_with_search.return_value = (
+            json_payload,
+            ("https://acme-capital.example/careers",),
+        )
+        gemini_researcher = GeminiCompanyResearcher(agent_factory=lambda: mock_agent)
+        res = gemini_researcher.resolve_strategy(
+            company="Acme Capital",
+            role="",
+            country="France",
+            job_description="[Networking Event Context]\n- Event / Occasion: Career Fair",
+            requested_strategy="networking_resume",
+            language="auto",
+        )
+        self.assertEqual(res.strategy, "networking_resume")
+        sent_prompt = mock_agent.generate_with_search.call_args.kwargs["prompt"]
+        self.assertIn("Networking Handout Role Discovery", sent_prompt)
+        self.assertIn("Quant Developer Intern", res.engineering_focus)
+
 
 if __name__ == "__main__":
     unittest.main()

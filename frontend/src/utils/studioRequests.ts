@@ -12,7 +12,6 @@ import { canKeepEntries } from './earlierResume';
 import {
   ALL_BASELINE_LANGUAGES,
   type StudioFormState,
-  extractUrlsFromText,
   isNetworkingMode,
 } from './formValidation';
 import { startsFrom } from './startingResumes';
@@ -124,9 +123,6 @@ export function buildGenerateRequest(
   const requestedStrategy: RequestedStrategyType =
     overrideStrategy ?? (networking ? 'networking_resume' : 'targeted_resume');
 
-  const parsedEventUrls = networking
-    ? extractUrlsFromText(form.jobDescription)
-    : [];
   const startFrom = startsFrom(form);
   const cleanedEventName = networking ? form.eventName.trim() : '';
 
@@ -143,7 +139,6 @@ export function buildGenerateRequest(
       clarificationBlock,
     ),
     ...(cleanedEventName ? { event_name: cleanedEventName } : {}),
-    ...(parsedEventUrls.length > 0 ? { event_urls: parsedEventUrls } : {}),
     provider: activeProvider,
     ...freeTierPatch,
     ...(startFrom && mode !== 'cover_letter' ? { start_from_resume: startFrom.id } : {}),

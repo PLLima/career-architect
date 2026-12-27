@@ -69,7 +69,6 @@ class ResolveStrategyRequest(BaseModel):
     language: str = Field(default="auto", min_length=2, max_length=16)
     job_description: str = ""
     event_name: JobText = ""
-    event_urls: list[str] = Field(default_factory=list, max_length=5)
     strategy: RequestedStrategyType = "auto"
     # Whose documents show what worked before.
     professional_id: str | None = None
@@ -160,7 +159,6 @@ class GenerateRequest(BaseModel):
     profile_photo: ProfilePhotoType | None = None
     job_description: str = ""
     event_name: JobText = ""
-    event_urls: list[str] = Field(default_factory=list, max_length=5)
     professional_id: str | None = None
     provider: LLMProviderType | None = None
     gemini_tier: GeminiTierType | None = None
@@ -369,7 +367,6 @@ class ClarificationCheckRequest(BaseModel):
     country: WrittenCountry = ""
     job_description: str = ""
     event_name: str = ""
-    event_urls: list[str] = Field(default_factory=list, max_length=5)
     professional_id: str | None = None
 
 

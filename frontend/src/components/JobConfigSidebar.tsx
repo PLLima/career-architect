@@ -642,7 +642,7 @@ export function JobConfigSidebar({
                     value={form.role}
                     maxLength={MAX_JOB_TEXT_CHARS}
                     onChange={(e) => onChange({ role: e.target.value })}
-                    placeholder="Leave blank to infer open roles from web & links"
+                    placeholder="Leave blank to look for open roles on the web"
                     className="w-full cursor-text rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </div>
@@ -672,7 +672,7 @@ export function JobConfigSidebar({
                 onPaste={handleJdPaste}
                 placeholder={
                   networking
-                    ? 'Optional: career page or event URLs and company notes. Paste screenshots with Ctrl+V or drop brochures here.'
+                    ? 'Optional: notes, and links to the career page or the event. Paste screenshots with Ctrl+V or drop brochures here.'
                     : 'Paste the job posting or notes. Paste screenshots with Ctrl+V or drop PDFs and files here.'
                 }
                 className="min-h-[140px] w-full cursor-text resize-y rounded-lg border border-border-subtle bg-surface-elevated p-2.5 font-sans text-xs leading-relaxed text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"

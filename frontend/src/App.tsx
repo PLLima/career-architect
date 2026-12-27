@@ -1185,7 +1185,6 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
         country: previewReq.country,
         job_description: previewReq.job_description,
         event_name: previewReq.event_name,
-        event_urls: previewReq.event_urls,
         professional_id: professionalId,
       });
       if (check.questions.length > 0) {

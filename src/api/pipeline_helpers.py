@@ -57,7 +57,6 @@ from src.utils.latex_scaffold import (
     format_localized_full_date,
     normalize_https_url,
 )
-from src.utils.networking_context import assemble_networking_job_description
 from src.utils.pdf_compiler import (
     CompileResult,
 )
@@ -187,20 +186,12 @@ def resolve_role(role: str | None, strategy: str) -> str:
     return _DEFAULT_ROLE_BY_STRATEGY.get(strategy, "software-engineer-embedded-linux")
 
 
-def enrich_networking_context(
-    *,
-    job_description: str,
-    event_name: str = "",
-    event_urls: list[str] | None = None,
-    strategy: str = "auto",
-) -> str:
-    """Enrich job description with optional Networking Handout event/URL context."""
-    return assemble_networking_job_description(
-        base_jd=job_description,
-        event_name=event_name,
-        event_urls=event_urls or (),
-        extract_embedded_urls=strategy == "networking_resume",
-    )
+def with_event(job_description: str, event_name: str) -> str:
+    """The notes for a networking handout after the name of its event, if there is one."""
+    if not event_name.strip():
+        return job_description
+    event = f"[Networking Event Context]\n- Event / Occasion: {event_name.strip()}"
+    return "\n\n".join(filter(None, [event, job_description.strip()]))
 
 
 def build_job_description(

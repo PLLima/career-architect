@@ -46,7 +46,6 @@ from src.api.pipeline_helpers import (
     build_health_response,
     build_job_description,
     build_stream_context,
-    enrich_networking_context,
     format_verified_header_block,
     load_historical_corpus,
     load_requested_corpus,
@@ -59,6 +58,7 @@ from src.api.pipeline_helpers import (
     start_selection,
     takes_earlier_entries,
     to_strategy_schema,
+    with_event,
 )
 from src.api.run_progress import (
     RunSteps,
@@ -353,12 +353,7 @@ class DocumentStudioService:
         self, req: ResolveStrategyRequest
     ) -> StrategyResolutionSchema:
         """Resolve strategy tier, language, and standard via web research + corpus calibration."""
-        enriched_jd = enrich_networking_context(
-            job_description=req.job_description,
-            event_name=req.event_name,
-            event_urls=req.event_urls,
-            strategy=req.strategy,
-        )
+        enriched_jd = with_event(req.job_description, req.event_name)
         db_client = self._db_factory()
         position = Position.of(req, enriched_jd)
         resolution = recall_company(db_client, position) or self._look_up_company(
@@ -393,12 +388,7 @@ class DocumentStudioService:
         # Before any model is asked: a resume that is gone costs nothing.
         shared = start_selection(req, db_client, professional_data)
 
-        enriched_jd = enrich_networking_context(
-            job_description=req.job_description,
-            event_name=req.event_name,
-            event_urls=req.event_urls,
-            strategy=req.strategy,
-        )
+        enriched_jd = with_event(req.job_description, req.event_name)
         position = Position.of(req, enriched_jd)
         raw_resolution = recall_company(db_client, position) or self._look_up_company(
             db_client, position, req
@@ -714,16 +704,9 @@ class DocumentStudioService:
             yield steps.begin(
                 continuing()
                 if req.finished
-                else researching(
-                    req.company, documents[0].strategy, reads_links=bool(req.event_urls)
-                )
+                else researching(req.company, documents[0].strategy)
             )
-            enriched_jd = enrich_networking_context(
-                job_description=req.job_description,
-                event_name=req.event_name,
-                event_urls=req.event_urls,
-                strategy=req.strategy,
-            )
+            enriched_jd = with_event(req.job_description, req.event_name)
             if enriched_jd != req.job_description:
                 req = req.model_copy(update={"job_description": enriched_jd})
             known = known_strategy(req)

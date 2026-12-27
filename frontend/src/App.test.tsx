@@ -2010,6 +2010,7 @@ describe('App Studio Workspace', () => {
       content_base64: expect.stringMatching(/^data:application\/pdf;base64,/),
     });
     expect(contextBox).toHaveValue('Careers page: https://squarepoint-capital.com/careers');
+    // The link goes as it is: only its button would have its page read.
     expect(streamSpy.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         job_description:
@@ -2021,7 +2022,6 @@ describe('App Studio Workspace', () => {
         company: 'Squarepoint Capital',
         country: 'France',
         event_name: 'Forum CentraleSupélec 2026',
-        event_urls: ['https://squarepoint-capital.com/careers'],
       }),
     );
   });

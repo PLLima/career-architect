@@ -81,6 +81,22 @@ describe('a link in the job description', () => {
     expect(sent()).toBe(`${NOTE}${JOB.url}\n\n${JOB.quote}`);
   });
 
+  it('works the same in the notes for a networking handout', async () => {
+    const api = apiWithPages();
+    render(<App api={api} initialView="studio" />);
+    fireEvent.click(screen.getByRole('button', { name: /Networking Handout/ }));
+    fill(/^Company/, 'Acme');
+    chooseCountry('France');
+    fill(/Context, Links & Notes/, JOB.url);
+    fireEvent.click(screen.getByRole('button', { name: /^Read This Link/ }));
+    await screen.findByRole('button', { name: /^Show Text/ });
+    fireEvent.click(screen.getByRole('button', { name: /^Generate/ }));
+    await waitFor(() => expect(api.streamPipeline).toHaveBeenCalledTimes(1));
+    const [request] = vi.mocked(api.streamPipeline).mock.calls[0];
+    expect(request.strategy).toBe('networking_resume');
+    expect(request.job_description).toBe(`${JOB.url}\n\n${JOB.quote}`);
+  });
+
   it('holds back a document while its page is being read, until that is stopped', async () => {
     const api = apiWithPages();
     vi.mocked(api.readLink).mockImplementation(

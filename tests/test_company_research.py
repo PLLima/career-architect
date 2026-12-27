@@ -422,6 +422,23 @@ class TestCompanyResearchAndStrategy(unittest.TestCase):
             )
         self.assertEqual(res.strategy, "targeted_resume")
 
+    def test_a_handout_without_a_role_asks_for_the_open_ones(self) -> None:
+        """Without Gemini, too, the search is for the roles that the company offers."""
+        captured_urls: list[str] = []
+
+        def _ddg_handler(request: httpx.Request) -> httpx.Response:
+            captured_urls.append(str(request.url))
+            return httpx.Response(200, text="<html></html>")
+
+        with httpx.Client(transport=httpx.MockTransport(_ddg_handler)) as mock_http:
+            offline = CompanyResearchClient(http_client=mock_http)
+            offline.fetch_engineering_focus(
+                "Acme Capital", "", is_networking=True, country="France"
+            )
+        self.assertTrue(
+            any("internships" in url and "careers" in url for url in captured_urls)
+        )
+
     def test_company_research_http_fallbacks_origins_and_archetype_edges(self) -> None:
         """Verify DDG Instant fallback, invalid JSON, midsize/local_corporate, and httpx."""
         # Placeholder company skips all web calls

@@ -54,37 +54,6 @@ export function isContextOptional(form: StudioFormState): boolean {
   return isNetworkingMode(form);
 }
 
-const EMBEDDED_URL_RE = /(?:https?:\/\/|www\.)[^\s<>'"()]+/gi;
-const TRAILING_URL_PUNCT_RE = /[.,;:!?)>\]}"']+$/;
-
-/**
- * Extract explicit `http://`, `https://`, and `www.` URLs pasted anywhere inside
- * the unified networking context/notes box without matching tech tokens or
- * filenames such as `Node.js` or `brochure.pdf`.
- */
-export function extractUrlsFromText(raw: string): string[] {
-  if (!raw.trim()) {
-    return [];
-  }
-  const unique: string[] = [];
-  for (const match of raw.matchAll(EMBEDDED_URL_RE)) {
-    const stripped = match[0].replace(TRAILING_URL_PUNCT_RE, '');
-    if (!stripped) {
-      continue;
-    }
-    const normalized = /^https?:\/\//i.test(stripped)
-      ? stripped
-      : `https://${stripped}`;
-    if (!unique.includes(normalized)) {
-      unique.push(normalized);
-      if (unique.length >= 5) {
-        break;
-      }
-    }
-  }
-  return unique;
-}
-
 /** What the country is called: of the position, or of the event. */
 export const getCountryLabel = (form: StudioFormState): string =>
   isNetworkingMode(form) ? 'Event Country' : 'Country';

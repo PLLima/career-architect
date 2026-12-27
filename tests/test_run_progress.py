@@ -99,7 +99,7 @@ class TestRunProgress(unittest.TestCase):
         failed = _compiled(success=False, diagnostics=[DiagnosticSchema(message="Undefined")])
         texts: list[StepText] = [
             researching("Acme", "targeted_resume"),
-            researching("", "networking_resume", reads_links=True),
+            researching("", "networking_resume"),
             researching("", "master_cv"),
             reading_database(),
             fitting(_RESUME),

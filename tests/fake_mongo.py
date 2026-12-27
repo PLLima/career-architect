@@ -120,12 +120,12 @@ class FakeCollection:
 
     def update_one(self, filt: dict[str, Any], update: dict[str, Any]) -> Any:
         """Change the first matching doc; the result says whether there was one."""
-        removed = update.get("$unset", {})
-        if both := removed.keys() & update["$set"].keys():
+        removed, changed = update.get("$unset", {}), update.get("$set", {})
+        if both := removed.keys() & changed.keys():
             raise ValueError(f"The database refuses to set and remove the same field: {both}")
         for doc in self.docs:
             if self._matches(doc, filt):
-                doc.update(copy.deepcopy(update["$set"]))
+                doc.update(copy.deepcopy(changed))
                 for name in removed:
                     doc.pop(name, None)
                 self.writes += 1
@@ -182,6 +182,15 @@ class FakeDB:
         self.jobPostings = FakeCollection()  # pylint: disable=invalid-name
         self.applications = FakeCollection()
         self.companies = FakeCollection()
+
+    def list_collection_names(self) -> list[str]:
+        """The names of the collections that hold something."""
+        return [name for name, collection in vars(self).items() if collection.docs]
+
+    def get_collection(self, name: str) -> FakeCollection:
+        """One of the collections, by its name."""
+        collection: FakeCollection = getattr(self, name)
+        return collection
 
 
 def profile_test_client(**sections: Any) -> tuple[TestClient, FakeDB]:

@@ -894,4 +894,49 @@ export const applicationTests = {
     await app.expect('With a corrected form', saysSo, [0, 0]);
     await app.sees('Write simulators in a lab.', card);
   },
+  'TRK-36': async (app) => {
+    await addMatched(app);
+    const card = app.application(ROLE);
+    const again = app.button('Write It Again with AI', true, card);
+    const isWriting = 'Writing the standard form again...';
+    const formIs = async (line, sentences) => {
+      await app.sees(line, card);
+      await app.expect('Out of date', () => card.getByText(OUTDATED_FORM[0]).count(), sentences);
+    };
+    // A correction by hand, and then another text.
+    await editPosting(app, 'What you would do', 'Write simulators in a lab.');
+    await editPosting(app, 'Original text (optional)', `${POSTING} You will work in a lab.`);
+    await again.click();
+    await app.sees('together with every correction you made to it by hand');
+    await app.confirm('Cancel');
+    await formIs('Write simulators in a lab.', 1);
+
+    await app.conditions({ seconds: 2 });
+    await again.click();
+    await app.confirm('Write It Again');
+    await app.sees(isWriting, card);
+    await app.button('Stop', true, card).click();
+    await app.seesNo(isWriting, card);
+    await app.page.waitForTimeout(3000);
+    await app.restart();
+    await app.openApplications();
+    await app.openDetails(ROLE);
+    await formIs('Write simulators in a lab.', 1);
+
+    await app.conditions({ offline: true });
+    await again.click();
+    await app.confirm('Write It Again');
+    await app.sees(card.getByRole('alert'));
+    await formIs('Write simulators in a lab.', 1);
+
+    await app.conditions({});
+    await again.click();
+    await app.confirm('Write It Again');
+    await formIs('Write simulators in Python.', 0);
+    await app.expect(
+      'The correction',
+      () => card.getByText('Write simulators in a lab.').count(),
+      0,
+    );
+  },
 };

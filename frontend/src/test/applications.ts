@@ -42,6 +42,7 @@ export const makeBrief = (patch: Partial<PostingBrief> = {}): PostingBrief => ({
 export const makeEnglishDraft = (patch: Partial<EnglishDraft> = {}): EnglishDraft => ({
   brief: makeBrief(),
   brief_basis: 'a'.repeat(64),
+  replaces: '',
   texts: [],
   left_out: [],
   model_used: 'model',

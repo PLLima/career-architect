@@ -892,6 +892,8 @@ class EnglishTest(ApplicationsTest):
             {"brief": brief, "brief_basis": basis[:-1]},
             {"brief": brief, "brief_basis": f"{basis}\n"},
             {"brief": brief, "brief_basis": 1},
+            {"brief": brief, "brief_basis": basis, "replaces": "the old one"},
+            {"replaces": basis},
         ):
             with self.subTest(wrong):
                 refused = self.client.put(f"{self.url}/english", json=wrong)

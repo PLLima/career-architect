@@ -4,6 +4,7 @@ import type {
   ApplicationModelRequest,
   EnglishDraft,
   EnglishInput,
+  EnglishRequest,
   NewApplication,
   PostingInput,
   Stage,
@@ -928,7 +929,7 @@ export class StudioApiClient {
   /** Has a model write what is not in English yet. Nothing is stored. */
   public async draftApplicationEnglish(
     id: string,
-    model: ApplicationModelRequest,
+    model: EnglishRequest,
     signal?: AbortSignal,
   ): Promise<EnglishDraft> {
     return this.postJson(`${applicationPath(id)}/suggestions`, model, signal);

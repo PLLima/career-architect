@@ -65,8 +65,8 @@ describe('from a document to its application and back', () => {
     const { api, save, write } = renderApp({
       application: { id: 'a-1', is_new: true, is_linked: true },
     });
-    const { brief, brief_basis } = makeEnglishDraft();
-    const english = { brief, brief_basis, texts: [{ original: 'Moteurs.', text: 'Engines.' }] };
+    const { brief, brief_basis, replaces } = makeEnglishDraft();
+    const english = { brief, brief_basis, replaces, texts: [{ original: 'Moteurs.', text: 'Engines.' }] };
     write.mockResolvedValue(makeEnglishDraft({ ...english, left_out: ['A line was left out.'] }));
     const store = vi
       .spyOn(api, 'putApplicationInEnglish')

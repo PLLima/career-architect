@@ -213,6 +213,8 @@ export interface EnglishInput {
   brief: PostingBrief;
   /** Which text `brief` was written from, as the service names it, or "" without one. */
   brief_basis: string;
+  /** The standard form that `brief` takes the place of, named in the same way, or "" for none. */
+  replaces: string;
   texts: { original: string; text: string }[];
 }
 
@@ -226,4 +228,9 @@ export interface EnglishDraft extends EnglishInput {
 export interface ApplicationModelRequest {
   provider?: LLMProvider;
   gemini_tier?: GeminiTier;
+}
+
+export interface EnglishRequest extends ApplicationModelRequest {
+  /** Only the standard form of the posting, once more. */
+  renews_form?: boolean;
 }

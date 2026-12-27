@@ -1,21 +1,77 @@
-import { Briefcase } from 'lucide-react';
+import { Briefcase, Loader2, RefreshCcw, Square } from 'lucide-react';
+import { useRef } from 'react';
 import type { Posting } from '../../api/applicationTypes';
+import type { EnglishRun } from '../../hooks/useEnglishTexts';
+import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
+import { secondaryButtonClass } from '../ui/dialogButtons';
 import { hasBrief } from './applicationMeta';
 import { DetailsPart } from './DetailsPart';
+import { EnglishResult } from './EnglishResult';
 import { OriginalText } from './OriginalText';
 import { OutdatedNote } from './OutdatedNote';
 import { PostingBriefView } from './PostingBriefView';
 
+interface PostingPartProps {
+  posting: Posting;
+  /** Its standard form being written again, or how that went. */
+  run: EnglishRun | undefined;
+  /** Why it cannot be written again now, such as a check of the match, or nothing. */
+  blocked: string | undefined;
+  onRenew: () => void;
+  onStop: () => void;
+}
+
 /** What the job posting says, in its standard form, and its own text on request. */
-export function PostingPart({ posting }: { posting: Posting }) {
+export function PostingPart({ posting, run, blocked, onRenew, onStop }: PostingPartProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const hasForm = hasBrief(posting.brief);
+  const isOutdated = posting.is_brief_outdated;
+  const isRunning = Boolean(run?.isRunning);
+  // The button to stop it, and then the one that started it.
+  useFocusWhenGone(isRunning, headingRef);
+  useFocusWhenGone(isOutdated, headingRef);
+
   return (
-    <DetailsPart title="Job posting" icon={Briefcase}>
-      {posting.is_brief_outdated && (
+    <DetailsPart title="Job posting" icon={Briefcase} headingRef={headingRef}>
+      {isOutdated && (
         <OutdatedNote>
           This standard form is out of date, because the text of the job posting was changed after
-          it was written. You can correct it with Edit Job Posting.
+          it was written. Have it written again, or correct it with Edit Job Posting.
         </OutdatedNote>
+      )}
+      {run && <EnglishResult run={run} />}
+      {isOutdated && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            // Not `disabled`, which would take the focus away from whoever just pressed it.
+            aria-disabled={isRunning || Boolean(blocked)}
+            title={blocked}
+            onClick={() => {
+              if (!isRunning && !blocked) {
+                onRenew();
+              }
+            }}
+            className={`${secondaryButtonClass} aria-disabled:cursor-not-allowed aria-disabled:opacity-45`}
+          >
+            <RefreshCcw aria-hidden="true" className="h-3.5 w-3.5" />
+            Write It Again with AI
+          </button>
+          <span role="status" className="text-xs text-text-muted">
+            {isRunning && (
+              <span className="inline-flex items-center gap-2">
+                <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                Writing the standard form again...
+              </span>
+            )}
+          </span>
+          {isRunning && (
+            <button type="button" onClick={onStop} className={secondaryButtonClass}>
+              <Square aria-hidden="true" className="h-3 w-3" />
+              Stop
+            </button>
+          )}
+        </div>
       )}
       {hasForm && <PostingBriefView brief={posting.brief} />}
       <OriginalText text={posting.description} subject="Job posting" />

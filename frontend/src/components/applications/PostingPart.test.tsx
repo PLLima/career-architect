@@ -1,16 +1,22 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Application } from '../../api/applicationTypes';
-import type { StudioApiClient } from '../../api/client';
+import type { Application, EnglishDraft } from '../../api/applicationTypes';
+import { ApiError, type StudioApiClient } from '../../api/client';
 import { useEnglishTexts } from '../../hooks/useEnglishTexts';
 import { useMatchChecks } from '../../hooks/useMatchChecks';
-import { makeApplication, makeBrief, makeMatch } from '../../test/applications';
+import {
+  makeApplication,
+  makeBrief,
+  makeEnglishDraft,
+  makeMatch,
+} from '../../test/applications';
 import { accessibilityProblems } from '../../test/axe';
 import { createMockApi } from '../../test/mockStudioApi';
 import { announcementRegion } from '../../utils/announce';
 import { ApplicationsView } from './ApplicationsView';
 
 const MODEL = { provider: 'gemini', geminiTier: 'free' } as const;
+const AGAIN = 'Write It Again with AI';
 const HANDLERS = { onWriteDocument: vi.fn(), onOpenStudio: vi.fn(), onCountChange: vi.fn() };
 const { posting: POSTING } = makeApplication();
 const OUTDATED = makeApplication({
@@ -33,6 +39,8 @@ function Harness({ api }: { api: StudioApiClient }) {
         englishRuns={english.runs}
         englishResult={english.stored}
         onPutInEnglish={(id) => void english.write(id, MODEL)}
+        onRenewForm={(application) => void english.renew(application, MODEL)}
+        onStopRenewal={english.stopRenewal}
         matchRuns={matches.runs}
         matchResult={matches.stored}
         onCheckMatch={(application) => void matches.check(application, MODEL)}
@@ -52,12 +60,14 @@ async function show(application: Application = OUTDATED) {
 
 const part = (title: string) =>
   within(screen.getByRole('heading', { level: 4, name: title }).closest('section')!);
-const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const button = (name: string) => screen.getByRole('button', { name });
+const press = (name: string) => fireEvent.click(button(name));
 const announced = () => screen.getAllByRole('status')[0];
 
 /** Changes some fields of the job posting, and gives back what is sent for its standard form. */
 async function edit(api: StudioApiClient, changed: Application, fields: Record<string, string>) {
   const update = vi.spyOn(api, 'updateApplicationPosting').mockResolvedValueOnce(changed);
+  button('Edit Job Posting').focus();
   press('Edit Job Posting');
   press('Standard Form');
   for (const [name, value] of Object.entries(fields)) {
@@ -93,6 +103,7 @@ describe('a standard form that is out of date', () => {
     expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
     // The match says in the usual way that something it was worked out from has changed.
     expect(part('Match').getByText(/changed after that/)).toBeInTheDocument();
+    expect(button('Edit Job Posting')).toHaveFocus();
     await waitFor(() => expect(announced()).toHaveTextContent('Saved. Sent, awaiting an answer.'));
     expect(announced()).not.toHaveTextContent('out of date');
   });
@@ -100,5 +111,162 @@ describe('a standard form that is out of date', () => {
   it('says so before a match was checked, too', async () => {
     await show({ ...OUTDATED, match: null });
     expect(part('Match').getByText(/which is out of date, because/)).toBeInTheDocument();
+  });
+});
+
+const RENEWED = makeApplication({
+  posting: { ...POSTING, brief: makeBrief({ responsibilities: ['Sell engines'] }) },
+  match: makeMatch({ outdated: 'changed' }),
+});
+
+/** Presses the button and says yes. */
+function renew() {
+  button(AGAIN).focus();
+  press(AGAIN);
+  press('Write It Again');
+}
+
+/** A model that answers when it is told to, and an answer that fails when it is stopped. */
+function holdDraft(api: StudioApiClient) {
+  let answer: (draft: EnglishDraft) => void = () => undefined;
+  const ask = vi.spyOn(api, 'draftApplicationEnglish').mockImplementation(
+    (_id, _request, signal) =>
+      new Promise((resolve, reject) => {
+        answer = resolve;
+        signal?.addEventListener('abort', () => reject(new DOMException('Stop', 'AbortError')));
+      }),
+  );
+  return { ask, answer: (draft: EnglishDraft) => answer(draft) };
+}
+
+describe('writing a standard form again', () => {
+  it('asks first, and says that corrections made by hand are replaced', async () => {
+    const api = await show();
+    const { ask, answer } = holdDraft(api);
+    const store = vi.spyOn(api, 'putApplicationInEnglish').mockResolvedValue(RENEWED);
+    press(AGAIN);
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
+      /replaces the old one, together with every correction you made to it by hand/,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
+    press('Cancel');
+    expect(ask).not.toHaveBeenCalled();
+
+    renew();
+    expect(await screen.findByText('Writing the standard form again...')).toBeInTheDocument();
+    expect(ask).toHaveBeenCalledExactlyOnceWith(
+      'a-1',
+      { provider: 'gemini', gemini_tier: 'free', renews_form: true },
+      expect.any(AbortSignal),
+    );
+    // The button keeps the focus and does nothing, and what would get in the way waits.
+    expect(button(AGAIN)).toHaveFocus();
+    press(AGAIN);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(button('Check Again')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Check Again')).toHaveAttribute(
+      'title',
+      'Available when the standard form is written',
+    );
+    expect(button('Edit Job Posting')).toBeDisabled();
+    expect(await accessibilityProblems()).toEqual([]);
+
+    const draft = makeEnglishDraft({
+      replaces: 'b'.repeat(64),
+      left_out: ['The posting does not say “9 days”, so it was left out.'],
+    });
+    answer(draft);
+    await waitFor(() => expect(screen.queryByText(/out of date/)).not.toBeInTheDocument());
+    const { brief, brief_basis, replaces, texts } = draft;
+    expect(store).toHaveBeenCalledExactlyOnceWith('a-1', { brief, brief_basis, replaces, texts });
+    expect(part('Job posting').getByText('Sell engines')).toBeInTheDocument();
+    expect(part('Job posting').getByText(/9 days/)).toBeInTheDocument();
+    expect(part('Match').getByText(/changed after that/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: 'Job posting' })).toHaveFocus();
+    await waitFor(() =>
+      expect(announced()).toHaveTextContent(
+        'The standard form of Simulation Engineer was written again.',
+      ),
+    );
+  });
+
+  it('can be stopped, and the old one stays', async () => {
+    const api = await show();
+    holdDraft(api);
+    const store = vi.spyOn(api, 'putApplicationInEnglish');
+    renew();
+    button('Stop').focus();
+    press('Stop');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
+    expect(store).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(part('Job posting').getByText('A job on engines.')).toBeInTheDocument();
+    expect(part('Job posting').getByText(/^This standard form is out of date/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: 'Job posting' })).toHaveFocus();
+    await waitFor(() => expect(announced()).toHaveTextContent('The standard form is as it was.'));
+  });
+
+  it('stays as it was without a connection, and can be repeated', async () => {
+    const api = await show();
+    const ask = vi
+      .spyOn(api, 'draftApplicationEnglish')
+      .mockRejectedValueOnce(new Error('No connection.'))
+      .mockResolvedValueOnce(makeEnglishDraft());
+    vi.spyOn(api, 'putApplicationInEnglish').mockResolvedValue(RENEWED);
+    renew();
+    expect(await part('Job posting').findByRole('alert')).toHaveTextContent('No connection.');
+    expect(part('Job posting').getByText('A job on engines.')).toBeInTheDocument();
+    renew();
+    expect(await part('Job posting').findByText('Sell engines')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows what was changed meanwhile instead of replacing it', async () => {
+    const api = await show();
+    vi.spyOn(api, 'draftApplicationEnglish').mockResolvedValue(makeEnglishDraft());
+    const reason = 'The job posting was changed meanwhile, so its form was not replaced.';
+    vi.spyOn(api, 'putApplicationInEnglish').mockRejectedValue(new ApiError(reason, 409));
+    vi.mocked(api.fetchApplications)
+      .mockRejectedValueOnce(new Error('No connection.'))
+      .mockResolvedValueOnce([RENEWED]);
+    renew();
+    expect(await part('Job posting').findByRole('alert')).toHaveTextContent(reason);
+    expect(part('Job posting').getByText('A job on engines.')).toBeInTheDocument();
+    renew();
+    expect(await part('Job posting').findByText('Sell engines')).toBeInTheDocument();
+    expect(part('Job posting').getByRole('alert')).toHaveTextContent(reason);
+  });
+
+  it('waits for the match and for the other texts, which wait for it, too', async () => {
+    const api = await show({ ...OUTDATED, needs_english: true });
+    vi.spyOn(api, 'checkApplicationMatch').mockReturnValue(new Promise(() => undefined));
+    const { ask, answer } = holdDraft(api);
+    vi.spyOn(api, 'putApplicationInEnglish').mockResolvedValue(OUTDATED);
+    press('Put in English with AI');
+    expect(button(AGAIN)).toHaveAttribute('title', 'Available when its texts are in English');
+    press(AGAIN);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    answer(makeEnglishDraft());
+    await waitFor(() => expect(button(AGAIN)).toHaveAttribute('aria-disabled', 'false'));
+    expect(ask).toHaveBeenCalledOnce();
+
+    press('Check Again');
+    expect(button(AGAIN)).toHaveAttribute('title', 'Available when the match is checked');
+    press(AGAIN);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('is not started twice', async () => {
+    const api = await show({ ...OUTDATED, needs_english: true });
+    const { ask } = holdDraft(api);
+    renew();
+    expect(button('Put in English with AI')).toBeDisabled();
+    expect(button('Put in English with AI')).toHaveAttribute(
+      'title',
+      'Available when the standard form is written',
+    );
+    expect(screen.queryByText('Putting the texts in English...')).not.toBeInTheDocument();
+    expect(ask).toHaveBeenCalledOnce();
   });
 });

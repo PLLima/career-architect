@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import unittest
+from functools import partial
 from typing import Any, ClassVar
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from bson.objectid import ObjectId
 
+from src.api.application_routes import ENGLISH_STOPPED
+from src.db.applications import FORM_NOT_REPLACED
 from src.utils.english_texts import basis_of
+from src.utils.running_work import RunningWork
 from tests.shared_fixtures import JsonStubAgent
 from tests.test_applications import POSTING, ApplicationsTest
 
 
-class OutdatedFormTest(ApplicationsTest):
-    """Whether the standard form of a posting still belongs to its text."""
+class FormTest(ApplicationsTest):
+    """An application whose posting is in its standard form."""
 
     TEXT = "Build engines.\nIn Paris."
     BRIEF: ClassVar = {"summary": ["A job on engines."]}
@@ -33,6 +37,17 @@ class OutdatedFormTest(ApplicationsTest):
         )
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["posting"]
+
+    def draft(self, agent: JsonStubAgent, **request: Any) -> Any:
+        """What the service answers while a model writes this."""
+        with patch("src.utils.structured_llm.AgentFactory.create_agent", return_value=agent):
+            return self.client.post(
+                f"{self.url}/suggestions", json={"provider": "ollama", **request}
+            )
+
+
+class OutdatedFormTest(FormTest):
+    """Whether the standard form of a posting still belongs to its text."""
 
     def test_a_new_text_leaves_the_form_and_makes_it_out_of_date(self) -> None:
         """Whether the form comes back as it was or not at all."""
@@ -85,9 +100,7 @@ class OutdatedFormTest(ApplicationsTest):
     def test_a_text_changed_while_the_model_works_shows(self) -> None:
         """The form is about the text that the model has read."""
         self.posting.update(brief=None, briefBasis=None)
-        agent = JsonStubAgent({"brief": self.BRIEF})
-        with patch("src.utils.structured_llm.AgentFactory.create_agent", return_value=agent):
-            draft = self.client.post(f"{self.url}/suggestions", json={"provider": "ollama"}).json()
+        draft = self.draft(JsonStubAgent({"brief": self.BRIEF})).json()
         self.edit("Sell engines.")
         posting = self.client.put(f"{self.url}/english", json=draft).json()["posting"]
         self.assertEqual(posting["brief"]["summary"], self.BRIEF["summary"])
@@ -114,6 +127,130 @@ class OutdatedFormTest(ApplicationsTest):
         self.save_document(context={"description": "Sell engines."})
         self.assertEqual((self.posting["brief"], self.posting["briefBasis"]), (None, None))
         self.assertEqual(len(self.db.jobPostings.docs), 2, "the same posting")
+
+
+class RenewedFormTest(FormTest):
+    """A model writes the form again, and it replaces the one it was asked for only."""
+
+    NEW: ClassVar = {"summary": ["A job in sales."], "tools": ["Excel"]}
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.edit("Sell engines.")
+        self.db.applications.docs[0]["notes"] = "Rappeler Grace au sujet de la date du stage."
+        self.before = dict(self.posting)
+
+    def renew(self, agent: JsonStubAgent | None = None) -> Any:
+        """Ask for the form once more."""
+        return self.draft(agent or JsonStubAgent({"brief": self.NEW}), renews_form=True)
+
+    def store(self, draft: dict[str, Any]) -> Any:
+        """What the page does with the answer."""
+        return self.client.put(f"{self.url}/english", json=draft)
+
+    def assert_refused(self, response: Any) -> None:
+        """The person is told, and what is stored is what was there."""
+        told = (response.status_code, response.json()["detail"])
+        self.assertEqual(told, (409, FORM_NOT_REPLACED))
+
+    def test_the_form_is_written_from_the_text_that_is_there_now(self) -> None:
+        """In one write, and everything else waits for its own button."""
+        agent = JsonStubAgent({"brief": self.NEW})
+        draft = self.renew(agent).json()
+        self.assertIn("Sell engines.", agent.prompt)
+        self.assertNotIn("Rappeler Grace", agent.prompt)
+        self.assertEqual(draft["texts"], [])
+        self.assertEqual(self.posting, self.before, "only a draft")
+
+        changed_at = self.db.applications.docs[0]["updatedAt"]
+        writes = (self.db.jobPostings.writes, self.db.applications.writes)
+        application = self.store(draft).json()
+        self.assertEqual(application["posting"]["brief"]["summary"], self.NEW["summary"])
+        self.assertFalse(application["posting"]["is_brief_outdated"])
+        self.assertTrue(application["needs_english"], "the notes")
+        self.assertEqual(self.posting["brief"], self.NEW)
+        self.assertEqual(self.posting["briefBasis"], basis_of("Sell engines."))
+        self.assertEqual(
+            (self.db.jobPostings.writes, self.db.applications.writes), (writes[0] + 1, writes[1])
+        )
+        self.assertEqual(self.db.applications.docs[0]["updatedAt"], changed_at)
+
+    def test_nothing_that_changed_meanwhile_is_overwritten(self) -> None:
+        """Neither the text nor the form, whoever changed it."""
+        mine = {"summary": ["A job of mine."]}
+        for change in ({"description": "Sell cars."}, {"brief": mine}, {"brief": None}):
+            with self.subTest(change):
+                self.posting.update(self.before)
+                draft = self.renew().json()
+                self.posting.update(change)
+                self.assert_refused(self.store(draft))
+                self.assertEqual(self.posting, {**self.before, **change})
+
+    def test_a_change_right_before_the_write_is_noticed_by_it(self) -> None:
+        """Reading and writing are two steps, and the second one compares again."""
+        draft = self.renew().json()
+        update_one = self.db.jobPostings.update_one
+        for change in ({"description": "Sell cars."}, {"brief": {"summary": ["Mine."]}}):
+            with self.subTest(change):
+                self.posting.update(self.before)
+
+                def change_first(now: dict[str, Any], *args: Any) -> Any:
+                    self.posting.update(now)
+                    return update_one(*args)
+
+                write = partial(change_first, change)
+                with patch.object(self.db.jobPostings, "update_one", side_effect=write):
+                    self.assert_refused(self.store(draft))
+                self.assertEqual(self.posting, {**self.before, **change})
+
+    def test_what_nobody_sees_is_no_change(self) -> None:
+        """An empty line at the end of the text does not cost the answer of the model."""
+        draft = self.renew().json()
+        self.posting["description"] = "Sell engines. \r\n"
+        self.assertFalse(self.store(draft).json()["posting"]["is_brief_outdated"])
+
+    def test_a_posting_that_has_no_text_any_more_is_not_asked_for(self) -> None:
+        """No model is paid for it."""
+        for change in ({"description": ""}, {"status": "none"}):
+            self.posting.update({**self.before, **change})
+            agent = JsonStubAgent({"brief": self.NEW})
+            self.assert_refused(self.renew(agent))
+            self.assertEqual(agent.calls, [])
+
+    def test_a_form_that_is_gone_is_written_like_the_first_one(self) -> None:
+        """There is nothing to replace."""
+        self.posting.update(brief=None, briefBasis=None)
+        draft = self.renew().json()
+        self.assertEqual(draft["replaces"], "")
+        self.assertEqual(self.store(draft).json()["posting"]["brief"]["tools"], ["Excel"])
+
+    def test_a_failure_leaves_the_old_form(self) -> None:
+        """A model that writes nothing, and a power cut before the only write."""
+        self.assertEqual(self.renew(JsonStubAgent({"brief": {}})).status_code, 502)
+        draft = self.renew().json()
+        with (
+            patch.object(self.db.jobPostings, "update_one", side_effect=RuntimeError("cut")),
+            self.assertRaises(RuntimeError),
+        ):
+            self.store(draft)
+        self.assertEqual(self.posting, self.before)
+        self.assertEqual(self.store(draft).status_code, 200, "it can be done again")
+
+    def test_a_stopped_run_asks_no_model(self) -> None:
+        """Stop closes the connection, and a service that leaves ends every run."""
+        gone = patch("starlette.requests.Request.is_disconnected", AsyncMock(return_value=True))
+        work = RunningWork()
+        work.leave()
+        for stopped in (gone, patch("src.utils.running_work.WORK", work)):
+            with stopped, patch("src.agents.base.ollama.Client") as ollama:
+                response = self.client.post(
+                    f"{self.url}/suggestions", json={"provider": "ollama", "renews_form": True}
+                )
+            self.assertEqual(
+                (response.status_code, response.json()["detail"]), (503, ENGLISH_STOPPED)
+            )
+            ollama.return_value.generate.assert_not_called()
+        self.assertEqual(self.posting, self.before)
 
 
 if __name__ == "__main__":

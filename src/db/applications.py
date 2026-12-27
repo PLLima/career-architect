@@ -67,7 +67,7 @@ from src.utils.countries import country_name
 from src.utils.english_texts import BRIEF_PARTS, basis_of, is_english, write_in_english
 from src.utils.latex_formatting import nfkd_key
 from src.utils.local_time import local_now, stored_now
-from src.utils.match_career import Career, read_career
+from src.utils.match_career import Career, hash_of, read_career
 from src.utils.match_check import Comparison, compare, what_to_compare
 
 NOT_FOUND = "This application is no longer there. Refresh the list."
@@ -75,6 +75,10 @@ ALREADY_OPEN = "You already have an open application for this position."
 NOTHING_TO_COMPARE = "There was no job posting, so there is nothing to compare."
 NO_POSTING_TEXT = "First add the text of the job posting."
 NO_STANDARD_FORM = "First put the job posting in its standard form."
+FORM_NOT_REPLACED = (
+    "The job posting was changed meanwhile, so its standard form was not replaced. "
+    "Look at it, and try again."
+)
 # A posting without an application this old was left by a save that was cut short.
 _ABANDONED_AFTER = datetime.timedelta(hours=1)
 # To see that a position has no application and to create one are two steps: requests that come
@@ -224,6 +228,13 @@ class OpenApplicationError(RuntimeError):
 
     def __init__(self) -> None:
         super().__init__(ALREADY_OPEN)
+
+
+class PostingChangedError(RuntimeError):
+    """Raised when a standard form is not the one, or not from the text, that was read before."""
+
+    def __init__(self) -> None:
+        super().__init__(FORM_NOT_REPLACED)
 
 
 class _WasSentError(Exception):
@@ -511,14 +522,25 @@ class ApplicationRepository:
         self,
         application_id: str,
         *,
+        renews_form: bool = False,
         provider: str | None = None,
         gemini_tier: str | None = None,
         agent: BaseAgent | None = None,
     ) -> EnglishDraft:
-        """Have a model write what is not in English yet. Nothing is stored."""
+        """
+        Have a model write what is not in English yet, or only the standard form of the posting
+        once more. Nothing is stored.
+        """
         application = self.read(application_id)
+        foreign, replaced = _foreign_texts(application), None
+        if renews_form:
+            # As if the form was not there yet, and everything else in English.
+            foreign, replaced = [], application.posting.brief.stored()
+            application.posting.brief = PostingBrief()
         posting = _posting_to_read(application)
-        texts = {f"text_{n}": text for n, text in enumerate(_foreign_texts(application), 1)}
+        if renews_form and not posting:
+            raise PostingChangedError
+        texts = {f"text_{n}": text for n, text in enumerate(foreign, 1)}
         written, model_used = write_in_english(
             posting,
             texts,
@@ -530,6 +552,7 @@ class ApplicationRepository:
         return EnglishDraft(
             brief=PostingBrief(**written.brief),
             brief_basis=basis_of(posting) if posting else "",
+            replaces=hash_of(replaced) if replaced else "",
             texts=[
                 EnglishText(original=texts[name], text=text)
                 for name, text in written.texts.items()
@@ -544,12 +567,16 @@ class ApplicationRepository:
         are only asked for again. A text that is no longer the one translated stays.
         """
         application = self._find(application_id)
-        if english.brief_basis:
-            self._db.jobPostings.update_one(
-                {"_id": application["jobPostingId"], "brief": None, **self._owner},
-                {"$set": _stored_form(english.brief, english.brief_basis)},
-            )
+        its_posting = {"_id": application["jobPostingId"], **self._owner}
+        form = _stored_form(english.brief, english.brief_basis)
+        if english.replaces:
+            self._replace_form(its_posting, form, english.replaces)
+        elif form["brief"]:
+            self._db.jobPostings.update_one({**its_posting, "brief": None}, {"$set": form})
         translations = {item.original: item.text for item in english.texts if item.text}
+        if english.replaces and not translations:
+            # Only the posting changed, in one write.
+            return self._format([application])[0]
 
         def translate(record: Mapping[str, Any], key: str, original_key: str) -> dict[str, Any]:
             text = read_text(record, key)
@@ -570,6 +597,23 @@ class ApplicationRepository:
             }
 
         return self._change(application_id, change)
+
+    def _replace_form(
+        self, its_posting: Mapping[str, Any], form: Mapping[str, Any], replaced: str
+    ) -> None:
+        """
+        Put a standard form in the place of another one, in one write, and only while the text
+        it was written from and the form that was read with it are both still there.
+        """
+        stored = self._db.jobPostings.find_one(its_posting) or {}
+        found = (basis_of(read_text(stored, "description")), hash_of(_read_brief(stored).stored()))
+        if found != (form["briefBasis"], replaced):
+            raise PostingChangedError
+        # What is changed between reading and writing it is noticed by the write.
+        as_read = {key: stored.get(key) for key in ("description", "brief")}
+        written = self._db.jobPostings.update_one({**its_posting, **as_read}, {"$set": form})
+        if not written.matched_count:
+            raise PostingChangedError
 
     def comparison_of(self, application_id: str) -> Comparison:
         """What is compared for an application; says what has to be done first."""

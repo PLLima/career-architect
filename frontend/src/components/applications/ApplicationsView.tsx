@@ -52,6 +52,9 @@ interface ApplicationsViewProps {
   /** The last one that got English texts. */
   englishResult: Application | null;
   onPutInEnglish: (id: string) => void;
+  /** Has the standard form of its job posting written again. */
+  onRenewForm: (application: Application) => void;
+  onStopRenewal: (id: string) => void;
   /** The applications whose match is being checked, by ID, or why that did not work. */
   matchRuns: Readonly<Record<string, MatchRun>>;
   /** The last one whose match was checked. */
@@ -90,6 +93,8 @@ export function ApplicationsView({
   englishRuns,
   englishResult,
   onPutInEnglish,
+  onRenewForm,
+  onStopRenewal,
   matchRuns,
   matchResult,
   onCheckMatch,
@@ -344,6 +349,7 @@ export function ApplicationsView({
                   onWriteDocument={(document) => onWriteDocument(application, document)}
                   english={englishRuns[application.id]}
                   onPutInEnglish={() => onPutInEnglish(application.id)}
+                  onStopRenewal={() => onStopRenewal(application.id)}
                   matchRun={matchRuns[application.id]}
                   onCheckMatch={() => onCheckMatch(application)}
                   onStopMatch={() => onStopMatch(application.id)}
@@ -401,6 +407,20 @@ export function ApplicationsView({
             )
           }
         />
+      )}
+      {open && dialog?.action === 'renewal' && (
+        <ConfirmDialog
+          title="Write the standard form again?"
+          confirmLabel="Write It Again"
+          onConfirm={() => {
+            closeDialog();
+            onRenewForm(open);
+          }}
+          onCancel={closeDialog}
+        >
+          The AI writes it from the text of the job posting as it is now. The new form replaces the
+          old one, together with every correction you made to it by hand.
+        </ConfirmDialog>
       )}
       {open && dialog?.action === 'details' && (
         <DetailsDialog

@@ -9,6 +9,9 @@ think of it. `tests/test_safe_to_stop.py` names every endpoint and its kind.
 from __future__ import annotations
 
 import re
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from anyio import from_thread
 from starlette.requests import Request
@@ -18,9 +21,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from src.utils.running_work import (
     WORK,
     RunningWork,
-    RunStoppedError,
     ServiceLeavingError,
-    raise_if_stopped,
+    stoppable_run,
 )
 
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -39,14 +41,26 @@ def is_save(method: str, path: str) -> bool:
     return method not in _READS and _CAN_END_ANYWHERE.fullmatch(path) is None
 
 
-def raise_if_nobody_waits(request: Request) -> None:
+class _ClosedPage(threading.Event):
+    """Set as soon as the page of a request has closed the connection, as Stop does."""
+
+    def __init__(self, request: Request) -> None:
+        super().__init__()
+        self._request = request
+
+    def is_set(self) -> bool:
+        """Asked again each time, because nothing tells the request about it."""
+        return from_thread.run(self._request.is_disconnected)
+
+
+@contextmanager
+def run_for_page(request: Request) -> Iterator[None]:
     """
-    Called by an endpoint that stores what a model answered, right before it does: end it when
-    the service is leaving or the page has closed the connection, as Stop does.
+    A run that is answered at once, without a stream. It ends before its next question to a
+    model once nobody waits for it, and `raise_if_stopped` inside ends it before a write.
     """
-    raise_if_stopped()
-    if from_thread.run(request.is_disconnected):
-        raise RunStoppedError
+    with stoppable_run(_ClosedPage(request)):
+        yield
 
 
 class SafeToStopMiddleware:  # pylint: disable=too-few-public-methods

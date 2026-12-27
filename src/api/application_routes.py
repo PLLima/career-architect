@@ -25,13 +25,18 @@ from src.api.application_schemas import (
 )
 from src.api.http_errors import call_with_upstream_error_mapping
 from src.api.profile_routes import profile_mutation_errors
-from src.api.safe_to_stop import raise_if_nobody_waits
+from src.api.safe_to_stop import run_for_page
 from src.api.schemas import GeminiTierType, LLMProviderType
 from src.api.service import DocumentStudioService
-from src.db.applications import ApplicationRepository, OpenApplicationError
-from src.utils.running_work import RunStoppedError
+from src.db.applications import (
+    ApplicationRepository,
+    OpenApplicationError,
+    PostingChangedError,
+)
+from src.utils.running_work import RunStoppedError, raise_if_stopped
 
 MATCH_STOPPED = "The check was stopped, so nothing was saved."
+ENGLISH_STOPPED = "The writing was stopped, so nothing was saved."
 
 
 class ModelChoice(BaseModel):
@@ -41,16 +46,23 @@ class ModelChoice(BaseModel):
     gemini_tier: GeminiTierType | None = None
 
 
+class EnglishRequest(ModelChoice):
+    """What a model writes in English."""
+
+    # Only the standard form of the posting, once more, instead of what is not in English yet.
+    renews_form: bool = False
+
+
 @contextmanager
 def _application_errors() -> Iterator[None]:
     """
-    Like the errors of the profile. A change that does not fit is a 422, and a position that
-    is followed already a 409.
+    Like the errors of the profile. A change that does not fit is a 422, and one that does not
+    fit what is stored by now, such as a position that is followed already, a 409.
     """
     with profile_mutation_errors():
         try:
             yield
-        except OpenApplicationError as exc:
+        except (OpenApplicationError, PostingChangedError) as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -117,20 +129,29 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
 
     @api.post("/api/applications/{application_id}/suggestions", response_model=EnglishDraft)
     def draft_english(
-        application_id: str, req: ModelChoice, professional_id: str | None = None
+        application_id: str,
+        req: EnglishRequest,
+        request: Request,
+        professional_id: str | None = None,
     ) -> EnglishDraft:
         """Write the job posting in its standard form and the other texts in English."""
         with _application_errors():
             repo = _repo(professional_id)
             try:
-                return call_with_upstream_error_mapping(
-                    "POST /api/applications/suggestions",
-                    lambda: repo.draft_english(
-                        application_id, provider=req.provider, gemini_tier=req.gemini_tier
-                    ),
-                )
+                with run_for_page(request):
+                    return call_with_upstream_error_mapping(
+                        "POST /api/applications/suggestions",
+                        lambda: repo.draft_english(
+                            application_id,
+                            renews_form=req.renews_form,
+                            provider=req.provider,
+                            gemini_tier=req.gemini_tier,
+                        ),
+                    )
             except ValueError as exc:
                 raise HTTPException(status_code=502, detail=str(exc)) from exc
+            except RunStoppedError as exc:
+                raise HTTPException(status_code=503, detail=ENGLISH_STOPPED) from exc
 
     @api.put("/api/applications/{application_id}/english", response_model=ApplicationSchema)
     def put_in_english(
@@ -155,13 +176,14 @@ def register_application_routes(api: FastAPI, studio: DocumentStudioService) -> 
             repo = _repo(professional_id)
             comparison = repo.comparison_of(application_id)
             try:
-                match = call_with_upstream_error_mapping(
-                    "POST /api/applications/match",
-                    lambda: repo.check_match(
-                        comparison, provider=req.provider, gemini_tier=req.gemini_tier
-                    ),
-                )
-                raise_if_nobody_waits(request)
+                with run_for_page(request):
+                    match = call_with_upstream_error_mapping(
+                        "POST /api/applications/match",
+                        lambda: repo.check_match(
+                            comparison, provider=req.provider, gemini_tier=req.gemini_tier
+                        ),
+                    )
+                    raise_if_stopped()
             except ValueError as exc:
                 raise HTTPException(status_code=502, detail=str(exc)) from exc
             except RunStoppedError as exc:

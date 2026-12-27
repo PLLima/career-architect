@@ -2051,6 +2051,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             onPutInEnglish={(id) =>
               void english.write(id, { provider, geminiTier: activeGeminiTier })
             }
+            onRenewForm={(application) =>
+              void english.renew(application, { provider, geminiTier: activeGeminiTier })
+            }
+            onStopRenewal={english.stopRenewal}
             matchRuns={matches.runs}
             matchResult={matches.stored}
             onCheckMatch={(application) =>

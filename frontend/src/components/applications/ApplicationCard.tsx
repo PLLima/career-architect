@@ -20,7 +20,14 @@ import { matchLabel } from './matchMeta';
 import { StatusPill } from './StatusPill';
 
 /** What a dialog of an application is for. */
-export type ApplicationAction = 'status' | 'stages' | 'posting' | 'details' | 'undo' | 'delete';
+export type ApplicationAction =
+  | 'status'
+  | 'stages'
+  | 'posting'
+  | 'renewal'
+  | 'details'
+  | 'undo'
+  | 'delete';
 
 const EDGE_CLASS: Record<Situation, string> = {
   mine: 'border-l-amber-500',
@@ -61,6 +68,8 @@ export interface ApplicationCardProps {
   /** Its texts being put in English, or how that went. */
   english: EnglishRun | undefined;
   onPutInEnglish: () => void;
+  /** Ends the writing of its standard form. */
+  onStopRenewal: () => void;
   /** Its match being checked, or why that did not work. */
   matchRun: MatchRun | undefined;
   onCheckMatch: () => void;

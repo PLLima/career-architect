@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { RefObject } from 'react';
 import type { SentDocument } from '../../api/applicationTypes';
+import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import { isOpen as isStillOpen } from '../../utils/applicationStatus';
 import { localIsoDate } from '../../utils/localTime';
 import { secondaryButtonClass } from '../ui/dialogButtons';
@@ -30,6 +31,7 @@ import {
   hasBrief,
 } from './applicationMeta';
 import { DetailsPart } from './DetailsPart';
+import { EnglishResult } from './EnglishResult';
 import { HistoryTimeline } from './HistoryTimeline';
 import { MatchPart } from './MatchPart';
 import { OriginalText } from './OriginalText';
@@ -40,13 +42,25 @@ const DOCUMENTS = Object.keys(DOCUMENT_NAMES) as SentDocument[];
 const TEXT_CLASS =
   'cursor-text select-text whitespace-pre-wrap text-xs leading-relaxed text-text-secondary wrap-anywhere';
 
+/** Why something has to wait while a model writes a part of the application, or nothing. */
+function waitsFor(english: EnglishRun | undefined): string | undefined {
+  if (!english?.isRunning) {
+    return undefined;
+  }
+  return english.isRenewal
+    ? 'Available when the standard form is written'
+    : 'Available when its texts are in English';
+}
+
 /** Offers to put the texts in English, and says how that goes. */
 function EnglishNotice({
   application,
   english,
   onPutInEnglish,
 }: Pick<ApplicationCardProps, 'application' | 'english' | 'onPutInEnglish'>) {
-  if (english?.isRunning) {
+  // How it goes with the standard form alone is said with the job posting.
+  const isRenewal = Boolean(english?.isRenewal);
+  if (english?.isRunning && !isRenewal) {
     return (
       <p role="status" className="flex items-center gap-2 text-xs text-text-muted">
         <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin" />
@@ -56,26 +70,7 @@ function EnglishNotice({
   }
   return (
     <>
-      {english && english.leftOut.length > 0 && (
-        <div
-          role="status"
-          className="cursor-text select-text rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs wrap-anywhere text-warning"
-        >
-          <ul className="space-y-1">
-            {english.leftOut.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {english?.error && (
-        <p
-          role="alert"
-          className="cursor-text select-text rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-danger"
-        >
-          {english.error}
-        </p>
-      )}
+      {english && !isRenewal && <EnglishResult run={english} />}
       {application.needs_english && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-info">
           <span className="min-w-0 flex-1 basis-56 cursor-text select-text">
@@ -85,7 +80,13 @@ function EnglishNotice({
               ? 'Some of its texts are not in English yet.'
               : 'The job posting is not in its standard English form yet.'}
           </span>
-          <button type="button" onClick={onPutInEnglish} className={secondaryButtonClass}>
+          <button
+            type="button"
+            disabled={english?.isRunning}
+            title={waitsFor(english)}
+            onClick={onPutInEnglish}
+            className={secondaryButtonClass}
+          >
             <Languages aria-hidden="true" className="h-3.5 w-3.5" />
             Put in English with AI
           </button>
@@ -104,6 +105,7 @@ export function ApplicationDetailsPanel({
   onWriteDocument,
   english,
   onPutInEnglish,
+  onStopRenewal,
   matchRun,
   matchHeadingRef,
   onCheckMatch,
@@ -115,10 +117,11 @@ export function ApplicationDetailsPanel({
   const { posting, status, history } = application;
   const written = documentsOf(application);
   const missing = DOCUMENTS.filter((name) => !written.includes(name));
+  const writing = waitsFor(english);
   // A form opened now would store the texts from before again.
   const editProps = {
-    disabled: Boolean(english?.isRunning),
-    title: english?.isRunning ? 'Available when its texts are in English' : undefined,
+    disabled: Boolean(writing),
+    title: writing,
     className: secondaryButtonClass,
   };
 
@@ -223,7 +226,8 @@ export function ApplicationDetailsPanel({
             <MatchPart
               application={application}
               run={matchRun}
-              isBlocked={Boolean(english?.isRunning) && !matchRun?.isRunning}
+              // A check that puts the texts in English first does not wait for itself.
+              blocked={matchRun?.isRunning ? undefined : writing}
               headingRef={matchHeadingRef}
               onCheck={onCheckMatch}
               onStop={onStopMatch}
@@ -238,7 +242,16 @@ export function ApplicationDetailsPanel({
               </DetailsPart>
             )
           ) : (
-            <PostingPart posting={posting} />
+            <PostingPart
+              posting={posting}
+              run={english?.isRenewal ? english : undefined}
+              blocked={
+                (matchRun?.isRunning && 'Available when the match is checked') ||
+                (english?.isRenewal ? undefined : writing)
+              }
+              onRenew={() => onAction('renewal')}
+              onStop={onStopRenewal}
+            />
           )}
         </div>
       </div>

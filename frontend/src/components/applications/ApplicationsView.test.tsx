@@ -17,6 +17,8 @@ const ENGLISH = {
   englishRuns: {},
   englishResult: null,
   onPutInEnglish: vi.fn(),
+  onRenewForm: vi.fn(),
+  onStopRenewal: vi.fn(),
   matchRuns: {},
   matchResult: null,
   onCheckMatch: vi.fn(),
@@ -649,7 +651,7 @@ describe('ApplicationsView', () => {
           {...more}
         />,
       );
-    const run = { isRunning: false, leftOut: [], error: '' };
+    const run = { isRunning: false, isRenewal: false, leftOut: [], error: '' };
     show({ englishRuns: { 'a-1': { ...run, isRunning: true } } });
     expect(card().getByText('Putting the texts in English...')).toBeInTheDocument();
     expect(card().getByRole('button', { name: 'Edit Application' })).toBeDisabled();

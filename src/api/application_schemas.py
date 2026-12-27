@@ -220,13 +220,19 @@ class EnglishInput(BaseModel):
     brief: PostingBrief = Field(default_factory=PostingBrief)
     # Which text of the posting `brief` was written from (`basis_of`); "" without one.
     brief_basis: _Basis = ""
+    # The standard form that `brief` takes the place of (`hash_of`), when there was one. "" only
+    # writes a form where there is none.
+    replaces: _Basis = ""
     texts: list[EnglishText] = Field(default_factory=list, max_length=2 * MAX_ANSWERS + 2)
 
     @model_validator(mode="after")
     def _says_what_its_form_was_written_from(self) -> Self:
+        has_form = bool(self.brief.stored())
         with entered_value():
-            if bool(self.brief.stored()) != bool(self.brief_basis):
+            if has_form != bool(self.brief_basis):
                 raise ValueError("Say which text the standard form was written from.")
+            if self.replaces and not has_form:
+                raise ValueError("A standard form is only replaced with another one.")
         return self
 
 

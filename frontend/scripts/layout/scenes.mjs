@@ -427,6 +427,24 @@ export function makeScenes(page, address) {
         .click();
       await page.getByText('This standard form is out of date').scrollIntoViewIfNeeded();
     },
+    applicationFormConfirm: async () => {
+      await scenes.applicationFormOutdated();
+      await button('Write It Again with AI').click();
+      await page.getByRole('alertdialog').waitFor();
+    },
+    // Written again without an end.
+    applicationFormAgain: async () => {
+      await page.evaluate(() => {
+        const answer = window.fetch;
+        window.fetch = (input, init) =>
+          String(input).endsWith('/suggestions')
+            ? new Promise(() => undefined)
+            : answer(input, init);
+      });
+      await scenes.applicationFormConfirm();
+      await button('Write It Again', true).click();
+      await page.getByText('Writing the standard form again...').scrollIntoViewIfNeeded();
+    },
     applicationOriginal: async () => {
       await scenes.applicationDetails();
       await button('Original text: Job posting').click();

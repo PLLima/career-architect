@@ -14,7 +14,7 @@ import {
   Square,
   UserRound,
 } from 'lucide-react';
-import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useId, useState } from 'react';
 import type {
   Application,
   Match,
@@ -22,6 +22,7 @@ import type {
   MatchPart as CountedPart,
   MatchVerdict,
 } from '../../api/applicationTypes';
+import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import type { MatchRun } from '../../hooks/useMatchChecks';
 import { countOf } from '../../utils/countOf';
 import { localIsoDate } from '../../utils/localTime';
@@ -180,8 +181,8 @@ function Reasons({ match }: { match: Match }) {
 interface MatchPartProps {
   application: Application;
   run: MatchRun | undefined;
-  /** Its texts are being put in English, which a check would do a second time. */
-  isBlocked: boolean;
+  /** Why it cannot be checked now, such as its texts being put in English, or nothing. */
+  blocked: string | undefined;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onCheck: () => void;
   onStop: () => void;
@@ -192,7 +193,7 @@ interface MatchPartProps {
 export function MatchPart({
   application,
   run,
-  isBlocked,
+  blocked,
   headingRef,
   onCheck,
   onStop,
@@ -200,19 +201,13 @@ export function MatchPart({
 }: MatchPartProps) {
   const { posting, match } = application;
   const isRunning = Boolean(run?.isRunning);
-  const wasRunning = useRef(isRunning);
   const hasForm = hasBrief(posting.brief);
   const day = match ? localIsoDate(match.checked_at) : '';
   // What another method has worked out is not shown: the two would be compared.
   const isShown = match !== null && match.outdated !== 'method';
 
-  // Stop is gone together with the focus it had, and the keyboard must not start over.
-  useEffect(() => {
-    if (wasRunning.current && !isRunning && document.activeElement === document.body) {
-      headingRef.current?.focus({ preventScroll: true });
-    }
-    wasRunning.current = isRunning;
-  }, [headingRef, isRunning]);
+  // The button to stop it.
+  useFocusWhenGone(isRunning, headingRef);
 
   return (
     <DetailsPart title="Match" icon={Scale} headingRef={headingRef}>
@@ -253,8 +248,8 @@ export function MatchPart({
       {posting.is_brief_outdated && (
         <OutdatedNote>
           The match compares the standard form of the job posting, which is out of date, because the
-          text was changed after the form was written. Renew the form first, and then check the
-          match.
+          text was changed after the form was written. Write it again or correct it first, and then
+          check the match.
         </OutdatedNote>
       )}
       {run?.error && (
@@ -270,10 +265,10 @@ export function MatchPart({
           <button
             type="button"
             // Not `disabled`, which would take the focus away from whoever just pressed it.
-            aria-disabled={isRunning || isBlocked}
-            title={isBlocked ? 'Available when its texts are in English' : undefined}
+            aria-disabled={isRunning || Boolean(blocked)}
+            title={blocked}
             onClick={() => {
-              if (!isRunning && !isBlocked) {
+              if (!isRunning && !blocked) {
                 onCheck();
               }
             }}

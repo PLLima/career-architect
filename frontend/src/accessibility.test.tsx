@@ -55,6 +55,23 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('has no known problem in a standard form that is out of date, and while it is written again', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    const { posting } = makeApplication();
+    vi.spyOn(api, 'fetchApplications').mockResolvedValue([
+      makeApplication({ match: makeMatch(), posting: { ...posting, is_brief_outdated: true } }),
+    ]);
+    vi.spyOn(api, 'draftApplicationEnglish').mockReturnValue(new Promise(() => undefined));
+    render(<App api={api} initialView="applications" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Write It Again with AI' }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Write It Again' }));
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it("has no known problem in the Studio's results header, during and after a run", async () => {
     const noop = vi.fn();
     const currentDoc = {

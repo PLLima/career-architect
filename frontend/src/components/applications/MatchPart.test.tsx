@@ -34,6 +34,8 @@ function Harness({ api, isShown = true }: { api: StudioApiClient; isShown?: bool
           englishRuns={english.runs}
           englishResult={english.stored}
           onPutInEnglish={(id) => void english.write(id, MODEL)}
+          onRenewForm={(application) => void english.renew(application, MODEL)}
+          onStopRenewal={english.stopRenewal}
           matchRuns={matches.runs}
           matchResult={matches.stored}
           onCheckMatch={(application) => void matches.check(application, MODEL)}

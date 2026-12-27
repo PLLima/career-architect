@@ -315,6 +315,30 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     }
   });
 
+  it('has no known problem in links that were read, could not be read, or are waiting', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    vi.spyOn(api, 'readLink')
+      .mockResolvedValueOnce({
+        url: 'https://a.example/1',
+        title: 'A job',
+        quote: '[Page: A job, https://a.example/1]\nRust\n[End of page]',
+        is_cut: true,
+      })
+      .mockRejectedValueOnce(new Error('This page asks for a login.'))
+      .mockReturnValueOnce(new Promise(() => undefined));
+    render(<App api={api} initialView="studio" />);
+    fireEvent.change(screen.getByLabelText(/Job Description/), {
+      target: { value: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `https://a.example/${n}`).join(' ') },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Read This Link: a.example/1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show Text: A job' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read This Link: a.example/2' }));
+    await screen.findByText('This page asks for a login.');
+    fireEvent.click(screen.getByRole('button', { name: 'Read This Link: a.example/3' }));
+    expect(screen.getByRole('button', { name: 'Stop: a.example/3' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('has no known problem in the contact details, their errors and the list of countries', async () => {
     await renderApp('database');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Profile Core' }));

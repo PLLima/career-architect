@@ -1,16 +1,24 @@
 /**
- * The files attached to unfinished work, kept on this computer until that work is saved,
+ * The files and pages attached to unfinished work, kept on this computer until that work is saved,
  * published or discarded. The browser's database holds them: they are too large for the
  * storage that keeps the texts. When it is full or disabled they last for this session only.
  */
 import type { Attachment } from '../hooks/useAttachmentList';
 import { getAttachmentCategory, getAttachmentKind } from './localAttachments';
+import { quotedPages, withoutQuotedPages } from './quotedPages';
 import { isRecord } from './storedRecord';
 
-/** Which work the files belong to. */
+/** Which work they belong to. */
 export type AttachmentOwner = 'studio' | 'intake';
 
-export type AttachedFile = Attachment & { file: File };
+/** A file, or the page of a link. */
+export type KeptAttachment = Attachment & ({ file: File } | { link: string });
+
+/** An image that only the service can read has neither. */
+export const isKept = (item: Attachment): item is KeptAttachment => Boolean(item.file ?? item.link);
+
+/** More than the service ever reads of a page, with its marks. */
+const MAX_QUOTE_CHARS = 20_000;
 
 export const ATTACHMENTS_DATABASE = 'career-architect';
 const STORE = 'attachments';
@@ -45,26 +53,23 @@ async function inStore<T>(
 /** Changes are made in the order they were asked for, so the last one stays. */
 let lastChange: Promise<unknown> = Promise.resolve();
 
-/** Keep these files for `owner`, in place of the ones kept before. */
+async function toStored({ id, link, name, file, phase, result, ...rest }: KeptAttachment) {
+  const { detail, batchId, isCut } = rest;
+  const kept = { id, name, isProcessed: phase === 'processed', result };
+  return file
+    ? { ...kept, type: file.type, bytes: await file.arrayBuffer(), detail, batchId }
+    : { ...kept, link, isCut };
+}
+
+/** Keep these for `owner`, in place of the ones kept before. */
 export function keepAttachments(
   owner: AttachmentOwner,
-  items: readonly AttachedFile[],
+  items: readonly KeptAttachment[],
 ): Promise<unknown> {
   const change = async () => {
-    const files = await Promise.all(
-      items.map(async ({ id, name, file, phase, result, detail, batchId }) => ({
-        id,
-        name,
-        type: file.type,
-        bytes: await file.arrayBuffer(),
-        isProcessed: phase === 'processed',
-        result,
-        detail,
-        batchId,
-      })),
-    );
-    if (files.length > 0) {
-      await inStore('readwrite', (store) => store.put(files, owner));
+    const stored = await Promise.all(items.map(toStored));
+    if (stored.length > 0) {
+      await inStore('readwrite', (store) => store.put(stored, owner));
     } else {
       await inStore('readwrite', (store) => store.delete(owner));
     }
@@ -80,9 +85,35 @@ const isBytes = (value: unknown): value is ArrayBuffer =>
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
+/** The page as it was read, or nothing when it is not the whole page of its link. */
+function readPage({ id, link, result, isCut, isProcessed }: Record<string, unknown>) {
+  const quote = textOf(result) ?? '';
+  const [page] = quote.length <= MAX_QUOTE_CHARS ? quotedPages(quote) : [];
+  if (typeof id !== 'string' || page?.url !== link || withoutQuotedPages(quote)) {
+    return [];
+  }
+  const kept: KeptAttachment = {
+    id,
+    name: page.title || page.url,
+    kind: 'text',
+    category: 'text',
+    phase: isProcessed === true ? 'processed' : 'attached',
+    link: page.url,
+    result: quote,
+    isCut: isCut === true,
+  };
+  return [kept];
+}
+
 /** The attachment as it was, or nothing when it cannot be read. */
-function readAttachment(stored: unknown): AttachedFile[] {
-  if (!isRecord(stored) || !isBytes(stored.bytes)) {
+function readAttachment(stored: unknown): KeptAttachment[] {
+  if (!isRecord(stored)) {
+    return [];
+  }
+  if (stored.link !== undefined) {
+    return readPage(stored);
+  }
+  if (!isBytes(stored.bytes)) {
     return [];
   }
   const { bytes, isProcessed } = stored;
@@ -109,8 +140,8 @@ function readAttachment(stored: unknown): AttachedFile[] {
   ];
 }
 
-/** The files kept for `owner` when the app ended. */
-export async function loadKeptAttachments(owner: AttachmentOwner): Promise<AttachedFile[]> {
+/** What was kept for `owner` when the app ended. */
+export async function loadKeptAttachments(owner: AttachmentOwner): Promise<KeptAttachment[]> {
   try {
     await lastChange;
     const stored = await inStore<unknown>('readonly', (store) => store.get(owner));

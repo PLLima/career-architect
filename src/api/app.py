@@ -14,6 +14,7 @@ from src.api.company_routes import register_company_routes
 from src.api.github_routes import register_github_routes
 from src.api.http_errors import call_with_upstream_error_mapping, describe_error
 from src.api.intake_routes import register_intake_routes
+from src.api.link_routes import register_link_routes
 from src.api.linkedin_routes import register_linkedin_routes
 from src.api.local_access import LOCAL_ALLOWED_ORIGINS, LocalAccessMiddleware
 from src.api.local_downloads import local_save_errors
@@ -290,6 +291,7 @@ def create_app(
     register_intake_routes(api, studio)
     register_github_routes(api, studio, github_client)
     register_linkedin_routes(api, studio)
+    register_link_routes(api)
 
     return api
 

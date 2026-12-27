@@ -22,6 +22,7 @@ from src.utils.company_profile import (
     origin_label,
 )
 from src.utils.company_research import CompanyResearchClient
+from src.utils.quoted_page import with_page_rule
 from src.utils.strategy_resolution import StrategyResolution
 from src.utils.strategy_tier import (
     BASELINE_STRATEGIES,
@@ -73,7 +74,7 @@ def _build_research_prompt(
     explicit_language: ResolvedLanguage | None,
     is_networking: bool = False,
 ) -> str:
-    jd_excerpt = job_description.strip()[:1200]
+    jd_excerpt = with_page_rule(job_description.strip()[:1200])
     language_clause = (
         f"The target language is fixed to '{explicit_language}'."
         if explicit_language is not None

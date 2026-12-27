@@ -35,6 +35,7 @@ MAX_PAGE_CHARS = MAX_EXTRACTED_CHARS
 MAX_PAGE_BYTES = MAX_UPLOAD_BYTES
 MAX_REDIRECTS = 5
 MAX_TITLE_CHARS = 200
+MAX_LINK_CHARS = 2_000
 # For all of it. A site that says nothing is given up earlier.
 MAX_SECONDS = 25.0
 _TIMEOUT = httpx.Timeout(8.0, connect=5.0)
@@ -59,6 +60,7 @@ _IPV4_AS_IPV6 = ipaddress.IPv6Network("64:ff9b::/96")
 
 _PASTE = "paste the text or a screenshot"
 NO_LINK = "This is not a complete link to a web page: check it, or paste the text instead."
+TOO_LONG = "This link is too long to be opened: paste the text of the page instead."
 NOT_PUBLIC = (
     "This address is not on the public internet, so the app does not open it: "
     f"{_PASTE} instead."
@@ -312,6 +314,10 @@ def _title_and_text(content: bytes, kind: str, charset: str | None) -> tuple[str
 
 
 def _read(link: str, find: FindAddresses, transport: httpx.BaseTransport | None) -> ReadPage:
+    if len(link) > MAX_LINK_CHARS:
+        raise UnreadablePageError(TOO_LONG)
+    if re.search(r"\s", link):
+        raise UnreadablePageError(NO_LINK)
     url = httpx.URL(link)
     ends_at = time.monotonic() + MAX_SECONDS
     for _ in range(MAX_REDIRECTS + 1):
@@ -346,7 +352,7 @@ def _read(link: str, find: FindAddresses, transport: httpx.BaseTransport | None)
 def read_page(
     link: str,
     *,
-    find: FindAddresses = find_addresses,
+    find: FindAddresses | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> ReadPage:
     """
@@ -354,7 +360,7 @@ def read_page(
     for it any more (`run_for_page`).
     """
     try:
-        return _read(link, find, transport)
+        return _read(link, find or find_addresses, transport)
     except httpx.InvalidURL as exc:
         raise UnreadablePageError(NO_LINK) from exc
     except httpx.TimeoutException as exc:

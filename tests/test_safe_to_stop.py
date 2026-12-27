@@ -80,6 +80,7 @@ CAN_END_ANYWHERE = {
     ("POST", "/api/jd/extract-file"),
     ("POST", "/api/profile/sections/{section}/similar"),
     ("POST", "/api/intake/draft"),
+    ("POST", "/api/links/read"),
     ("POST", "/api/github/repos/{owner}/{repo}/suggestions"),
     ("POST", "/api/linkedin/texts"),
     ("POST", "/api/linkedin/posts"),

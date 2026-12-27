@@ -1,0 +1,20 @@
+[
+  {
+    "url": "https://careers.example/jobs/42",
+    "title": "Embedded Engineer | Acme",
+    "text": "Embedded Engineer\n\nRust and C++, in Toulouse.",
+    "quote": "[Page: Embedded Engineer | Acme, https://careers.example/jobs/42]\nEmbedded Engineer\n\nRust and C++, in Toulouse.\n[End of page]"
+  },
+  {
+    "url": "https://careers.example/brochure.pdf",
+    "title": "",
+    "text": "A brochure",
+    "quote": "[Page: https://careers.example/brochure.pdf]\nA brochure\n[End of page]"
+  },
+  {
+    "url": "https://careers.example/a_(b)?c=[1],2#d",
+    "title": "Jobs, see https://other.example, all of them",
+    "text": "One line",
+    "quote": "[Page: Jobs, see https://other.example, all of them, https://careers.example/a_(b)?c=[1],2#d]\nOne line\n[End of page]"
+  }
+]

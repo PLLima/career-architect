@@ -663,6 +663,22 @@ const PDF = [
   'trailer<</Root 1 0 R>>',
 ].join('\n');
 
+/** The page of a link: a long one with a long title, or what a link to a login says. */
+function pageOf(url) {
+  if (url.includes('login')) {
+    return [
+      {
+        detail:
+          'This page asks for a login: open it in your browser, and paste the text or a screenshot.',
+      },
+      422,
+    ];
+  }
+  const title = `Simulation Engineer for Real-Time Orbital Mechanics (m/f/d) | ${TEXT}`;
+  const quote = `[Page: ${title}, ${url}]\n${`${TEXT}\n\n`.repeat(30)}End.\n[End of page]`;
+  return [{ url, title, quote, is_cut: true }];
+}
+
 /** Answers a request of the page; nothing ever leaves the computer. */
 export function answerRequest(route) {
   const request = route.request();
@@ -692,6 +708,9 @@ export function answerRequest(route) {
   }
   if (url.pathname.endsWith('/suggestions')) {
     return json(SUGGESTION);
+  }
+  if (url.pathname === '/api/links/read') {
+    return json(...pageOf(request.postDataJSON().url));
   }
   if (url.pathname === '/api/linkedin/texts') {
     return json(LINKEDIN_TEXT);

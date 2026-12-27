@@ -82,6 +82,7 @@ The app works on the database named in its settings file. Choose one way:
 | **Screenshot** | A picture (PNG) of the posting, with its title, company and country visible |
 | **PDF** | Any PDF with text that can be selected, such as a certificate |
 | **Notes file** | A short `.md` or `.txt` file about something you did |
+| **Job link** | The address of a job posting that everybody can open without a login |
 | **Wrong file** | A file the app does not read, such as a `.zip` or an `.mp3` |
 | **Photo** | A portrait from a phone (JPEG), which holds its place and camera data |
 
@@ -226,6 +227,10 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-11 🤖 € | Do this once at least three applications for similar positions have reached a test, an interview or an offer after you sent their resumes. Generate a resume for one more position of that kind. | It answers the posting as well as before. Where two entries fit the posting equally well, it prefers the one that those resumes showed. |
 | ☐ | APP-12 🤖 € 🌐 | Publish a resume for a position. In **Projects**, change one word in the name of a project that it shows. In the **Document Studio**, fill in another job title, company and job description. Open **Entries**, type a part of the earlier company's name, choose that resume, and generate. Then change the name of the project back. | Each earlier resume says when it was saved, its language, how far it got with the employer, and how many of its entries were deleted since. The new resume shows the same entries with their current texts, and a summary for the new position. It is faster than when AI chooses the entries. |
 | ☐ | APP-13 🤖 € 🌐 | Publish a resume for a `TEST` company. For another position, choose it in **Entries**, close the app, and open it again. Delete the resume in **Saved Documents**, go back to the Document Studio, and select **Generate Resume**. Then choose **Let AI choose the entries**, and generate again. | The choice is still there after the restart. The first run stops right away and says that the resume was deleted, and everything you filled in stays. The second one writes the resume. |
+| ☐ | APP-14 | Paste the job link into the job description, between two words of yours. Select **Read This Link**, and then **Show Text**. Generate a resume. | Nothing is read before you select it. Then the title of the page and the number of characters appear, and the text is that of the posting. The field still holds only what you typed. The resume answers the posting of the page. |
+| ☐ | APP-15 | Paste the link of a job on LinkedIn, `https://example.com/not-there` and `http://127.0.0.1/`, and select **Read This Link** for each. | Each one says in a sentence why it was not read and what to do instead. Nothing else changes, and **Try Again** is offered. |
+| ☐ | APP-16 | Paste seven links. Select **Read This Link** twice quickly on one, and then **Stop**. Look above **Generate Resume**. | Five links are offered, and a line says that two more follow. The double click starts one reading, and **Stop** leaves everything as it was. Above the button, it says how many links were not read. **Generate Resume** waits only while a page is being read. |
+| ☐ | APP-17 | Read the job link, close the app, and open it again. Go to the **Document Studio**, and select **Remove** next to the page. | The Main Menu says that the text of the link is back, too. It can still be shown. After **Remove**, the link can be read again. |
 
 ### 8. Networking handout (NET)
 
@@ -441,6 +446,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
+| How a link is read, or what is said about it | APP-14 to APP-17 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
 | How a match is worked out, or what it is made from | TRK-29 to TRK-36 |

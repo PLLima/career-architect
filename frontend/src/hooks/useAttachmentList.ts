@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReadLinkResponse } from '../api/types';
 import type { AttachmentChipItem } from '../components/AttachmentChips';
 import {
   SUPPORTED_ATTACHMENTS_HINT,
@@ -45,6 +46,10 @@ export interface Attachment {
   detail?: string;
   /** Attachments processed together; removing one re-queues the others. */
   batchId?: string;
+  /** The address of a page that was read, whose text is the `result`. It has no file. */
+  link?: string;
+  /** Whether the page goes on after what was read. */
+  isCut?: boolean;
 }
 
 export interface AttachmentLimits {
@@ -93,6 +98,7 @@ function unsupported(name: string): string {
 export function useAttachmentList(limits: AttachmentLimits = {}) {
   const [items, setItems] = useState<Attachment[]>([]);
   const itemsRef = useRef<Attachment[]>([]);
+  const [clearings, setClearings] = useState(0);
 
   const commit = useCallback((update: (prev: Attachment[]) => Attachment[]) => {
     const next = update(itemsRef.current);
@@ -112,7 +118,7 @@ export function useAttachmentList(limits: AttachmentLimits = {}) {
   /** Check type and per-list limits; returns the accepted entries and the errors. */
   const admit = useCallback(
     (candidates: { name: string; type?: string }[]) => {
-      const active = itemsRef.current.filter((item) => !item.attachFailed);
+      const active = itemsRef.current.filter((item) => !item.attachFailed && !item.link);
       let images = active.filter((item) => item.kind === 'image').length;
       let documents = active.length - images;
       const accepted: { index: number; kind: AttachmentKind; category: AttachmentCategory }[] = [];
@@ -249,6 +255,24 @@ export function useAttachmentList(limits: AttachmentLimits = {}) {
     [commit],
   );
 
+  /** Attach the text of a page. In the Studio that is all: it is `processed`. */
+  const addPage = useCallback(
+    (page: ReadLinkResponse, phase: 'attached' | 'processed') => {
+      const added: Attachment = {
+        id: newAttachmentId(),
+        name: page.title || page.url,
+        kind: 'text',
+        category: 'text',
+        phase,
+        link: page.url,
+        result: page.quote,
+        isCut: page.is_cut,
+      };
+      commit((prev) => [...prev.filter(({ link }) => link !== page.url), added]);
+    },
+    [commit],
+  );
+
   /** Put back the attachments of an earlier session, before any attached since. */
   const restore = useCallback(
     (kept: readonly Attachment[]) => {
@@ -296,6 +320,7 @@ export function useAttachmentList(limits: AttachmentLimits = {}) {
       }
       return [];
     });
+    setClearings((count) => count + 1);
   }, [commit]);
 
   /** Retry a failed attachment: re-read its file, or process it again next run. */
@@ -322,10 +347,13 @@ export function useAttachmentList(limits: AttachmentLimits = {}) {
     addFiles,
     addPaths,
     addSidecarImagePaths,
+    addPage,
     restore,
     patch,
     remove,
     clear,
+    /** How many times the list was emptied, which also ends the reading of a page for it. */
+    clearings,
     retry,
   };
 }

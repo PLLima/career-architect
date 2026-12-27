@@ -27,6 +27,7 @@ function StudioDropLayer({ children }: { children: ReactNode }) {
 type SidebarHarnessProps = Omit<
   ComponentProps<typeof JobConfigSidebar>,
   | 'attachments'
+  | 'links'
   | 'isProcessingAttachments'
   | 'earlierResume'
   | 'startingResumes'
@@ -50,6 +51,7 @@ function SidebarHarness({
       earlierResume={earlierResume}
       startingResumes={[]}
       attachments={attachments}
+      links={{ states: new Map(), read: vi.fn(), stop: vi.fn() }}
       clearedBy={null}
       onClear={vi.fn()}
       onUndoClear={vi.fn()}

@@ -320,6 +320,17 @@ export interface ExtractFileResponse {
   char_count: number;
 }
 
+/** What the page of a pasted link says. */
+export interface ReadLinkResponse {
+  /** As it was pasted. */
+  url: string;
+  title: string;
+  /** The text between the marks that say where it came from (`utils/quotedPages.ts`). */
+  quote: string;
+  /** Whether the page goes on after it. */
+  is_cut: boolean;
+}
+
 export interface ClarificationQuestion {
   id: string;
   label: string;

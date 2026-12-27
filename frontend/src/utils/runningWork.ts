@@ -19,6 +19,8 @@ type Description = Pick<RunningTask, 'kind' | 'label'>;
 /** The first match describes a request. `null`: too short to be worth a question. */
 const DESCRIPTIONS: ReadonlyArray<[RegExp, Description | null]> = [
   [/ \/api\/(strategy\/resolve|pipeline\/(clarify|starting-resumes)|profile\/.+\/similar)$/, null],
+  // The link stays in its field, and reading it again costs nothing.
+  [/ \/api\/links\/read$/, null],
   [/ \/api\/pipeline\//, { kind: 'run', label: 'Writing a document' }],
   [/ \/api\/latex\/fix$/, { kind: 'run', label: 'Repairing a document' }],
   [/ \/api\/latex\//, { kind: 'run', label: 'Creating a PDF' }],

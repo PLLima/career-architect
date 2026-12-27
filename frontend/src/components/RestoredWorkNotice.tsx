@@ -47,7 +47,7 @@ export function RestoredWorkNotice({
 }: RestoredWorkNoticeProps) {
   const [asking, setAsking] = useState(false);
   const work = isForm ? `your changes to ${listOf(parts)}` : listOf(parts);
-  const isOne = parts.length === 1 && work.startsWith('1 ');
+  const isOne = parts.length === 1 && /^(?:1|the text of) /.test(work);
   return (
     <div
       role="status"

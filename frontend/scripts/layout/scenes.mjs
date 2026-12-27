@@ -13,6 +13,7 @@ const SETTINGS = [
   'network',
   'stopped',
   'cleared',
+  'links',
 ];
 
 export function makeScenes(page, address) {
@@ -41,6 +42,29 @@ export function makeScenes(page, address) {
   const generate = async () => {
     await fillJob('Rust and C++ simulation. '.repeat(20));
     await page.getByRole('region', { name: 'PDF pages' }).waitFor();
+  };
+
+  /** Links that were read, could not be read and are being read, and more than are offered. */
+  const LINKS = [
+    'https://careers.example/en/jobs/simulation-engineer-for-real-time-orbital-mechanics-2027',
+    'https://intranet.example/login?next=/jobs/simulation-engineer',
+    'https://slow.example/jobs/7',
+    ...[1, 2, 3, 4, 5, 6].map((number) => `https://other.example/${'very-'.repeat(12)}long/${number}`),
+  ].join('\n');
+  const readLinks = async () => {
+    await page.evaluate(() => {
+      const answer = window.fetch;
+      window.fetch = (input, init) =>
+        String(init?.body).includes('slow.example') && String(input).endsWith('/api/links/read')
+          ? new Promise(() => undefined)
+          : answer(input, init);
+    });
+    await button(/^Read This Link: careers/).click();
+    await button(/^Show Text/).click();
+    await button(/^Read This Link: intranet/).click();
+    await button(/^Try Again/).waitFor();
+    await button(/^Read This Link: slow/).click();
+    await button(/^Stop: slow/).scrollIntoViewIfNeeded();
   };
 
   /** The Main Menu is there, and with it the keyboard shortcuts. */
@@ -91,6 +115,11 @@ export function makeScenes(page, address) {
       await button('Baseline CVs').click();
       await page.getByRole('radio', { name: 'Keep the same entries' }).check();
       await page.getByText('5 entries kept').click();
+    },
+    links: async () => {
+      await goTo(2);
+      await page.getByLabel(/Job Description/).first().fill(LINKS);
+      await readLinks();
     },
     network: async () => {
       await goTo(2);

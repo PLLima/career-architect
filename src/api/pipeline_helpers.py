@@ -62,6 +62,7 @@ from src.utils.pdf_compiler import (
     CompileResult,
 )
 from src.utils.pii_shield import PIIShield
+from src.utils.quoted_page import with_page_rule
 from src.utils.shared_selection import EarlierResumeError, SharedSelection
 from src.utils.strategy_context import format_strategy_context_block
 from src.utils.strategy_resolution import StrategyResolution
@@ -215,7 +216,7 @@ def build_job_description(
         sections.append(strategy_context.strip())
     cleaned_jd = raw_jd.strip()
     if cleaned_jd:
-        sections.append(cleaned_jd)
+        sections.append(with_page_rule(cleaned_jd))
     return "\n\n".join(sections)
 
 

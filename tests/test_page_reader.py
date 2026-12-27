@@ -29,6 +29,7 @@ from src.utils.page_reader import (
     NOT_REACHED,
     SITE_FAILED,
     TOO_LARGE,
+    TOO_LONG,
     TOO_SLOW,
     ReadPage,
     UnreadablePageError,
@@ -124,10 +125,12 @@ class TestWhereItConnects(unittest.TestCase):
         for link in (
             "", "careers.example", "file:///etc/passwd", "ftp://careers.example/a", "https://",
             "https:///jobs", "javascript:alert(1)", "https://user:word@careers.example/",
-            "https://careers.example/\n", "https://[::1", "http://careers.example:port/",
+            "https://careers.example/\n", "https://careers.example/a b", "https://[::1",
+            "http://careers.example:port/",
         ):  # fmt: skip
             with self.subTest(link=link):
                 self.assertEqual(self._refusal(link, [PUBLIC]), NO_LINK)
+        self.assertEqual(self._refusal(f"{LINK}?a={'a' * 2_000}", [PUBLIC]), TOO_LONG)
 
     def test_a_site_that_is_not_found(self) -> None:
         """No address, no answer of the name service, and a name that is too long for it."""

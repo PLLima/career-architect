@@ -5,10 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { StudioApiClient } from './api/client';
 import type { CompileResponse } from './api/types';
+import type { Attachment } from './hooks/useAttachmentList';
 import { createMockApi } from './test/mockStudioApi';
 import {
   ATTACHMENTS_DATABASE,
-  type AttachedFile,
+  type KeptAttachment,
   keepAttachments,
   loadKeptAttachments,
 } from './utils/keptAttachments';
@@ -18,7 +19,7 @@ const LATEX = '\\documentclass{article}';
 const PICTURE = new File(['pixels'], 'award.png', { type: 'image/png' });
 const NOTES = new File(['We use Rust.'], 'posting.md', { type: 'text/markdown' });
 
-const attached = (file: File, changes: Partial<AttachedFile> = {}): AttachedFile => ({
+const attached = (file: File, changes: Partial<Attachment> = {}): KeptAttachment => ({
   id: file.name,
   name: file.name,
   kind: 'text',
@@ -61,7 +62,7 @@ describe('the files kept for unfinished work', () => {
     ]);
     const [notes, picture] = await loadKeptAttachments('studio');
     expect(notes).toMatchObject({ phase: 'processed', result: 'We use Rust.', category: 'markdown' });
-    expect(await notes.file.text()).toBe('We use Rust.');
+    expect(await notes.file?.text()).toBe('We use Rust.');
     // What failed is read again when it is needed.
     expect(picture).toMatchObject({ phase: 'attached', kind: 'image', batchId: 'b', size: 6 });
     expect(await keptNames('intake')).toEqual([]);

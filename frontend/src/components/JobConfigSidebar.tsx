@@ -7,7 +7,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import type { LanguageCode, StartingResume } from '../api/types';
 import { type AttachmentList, toAttachmentChip } from '../hooks/useAttachmentList';
 import type { ClearedBy } from '../hooks/useClearableInputs';
@@ -36,12 +36,14 @@ import {
   isOpaquePaste,
   readDesktopClipboard,
 } from '../utils/localAttachments';
+import { type LinkReader, isReadingLink, linkRows, unreadLinksHint } from '../utils/pastedLinks';
 import { canStartFrom } from '../utils/startingResumes';
 import { appendContextBlock } from '../utils/studioRequests';
 import { hasJobDetails } from '../utils/unsavedDocuments';
 import { AttachmentChips } from './AttachmentChips';
 import { ClearInputs } from './ClearInputs';
 import { KeepEntriesChoice } from './KeepEntriesChoice';
+import { PastedLinks } from './PastedLinks';
 import { StartFromChoice } from './StartFromChoice';
 import { CountrySelect } from './ui/CountrySelect';
 import { SelectMenu } from './ui/SelectMenu';
@@ -59,6 +61,8 @@ interface JobConfigSidebarProps {
   startingResumes: readonly StartingResume[];
   /** Job context attachments, processed by the app when Generate is clicked. */
   attachments: AttachmentList;
+  /** What reads the links in the job context, once somebody asks for it. */
+  links: LinkReader;
   /** Report files that cannot be attached (unsupported, unreadable). */
   onImportError?: (message: string) => void;
   /** Why the details and attachments are empty, while they can be brought back. */
@@ -132,6 +136,7 @@ export function JobConfigSidebar({
   earlierResume,
   startingResumes,
   attachments,
+  links,
   onImportError,
   clearedBy,
   onClear,
@@ -142,6 +147,11 @@ export function JobConfigSidebar({
 }: JobConfigSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const attaching = attachments.items.some((item) => item.phase === 'attaching');
+  const readingLink = isReadingLink(links);
+  const foundLinks = useMemo(
+    () => linkRows(form.jobDescription, links.states),
+    [form.jobDescription, links.states],
+  );
 
   const selectedBaseline = BASELINE_STRATEGIES.find(
     (s) => s.value === form.baselineStrategy,
@@ -164,6 +174,7 @@ export function JobConfigSidebar({
     !isBusy &&
     (missingFields.length === 0 || fieldsFromScreenshots) &&
     !attaching &&
+    !readingLink &&
     !isProcessingAttachments &&
     // Whether the entries stay is only known, and shown, once the last resume is read.
     !(offersEntries && earlierResume.status === 'loading');
@@ -172,6 +183,7 @@ export function JobConfigSidebar({
   const generateLabel = continues
     ? `Continue (${documentsLeft} left)`
     : getGenerateButtonLabel(form);
+  const unreadHint = unreadLinksHint(foundLinks);
   const countryLabel = getCountryLabel(form);
   const jdInput = useTextHistory<HTMLTextAreaElement>({
     value: form.jobDescription,
@@ -293,7 +305,7 @@ export function JobConfigSidebar({
       clearedBy={clearedBy}
       what={`${networking ? 'event' : 'job'} details and attachments`}
       doneNote="Cleared after publishing."
-      disabled={isBusy || isProcessingAttachments || attaching}
+      disabled={isBusy || isProcessingAttachments || attaching || readingLink}
       onClear={onClear}
       onUndo={onUndoClear}
     />
@@ -665,10 +677,16 @@ export function JobConfigSidebar({
                 }
                 className="min-h-[140px] w-full cursor-text resize-y rounded-lg border border-border-subtle bg-surface-elevated p-2.5 font-sans text-xs leading-relaxed text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
+              <PastedLinks
+                found={foundLinks}
+                links={links}
+                field={jdInput.ref}
+                disabled={isBusy || isProcessingAttachments}
+              />
               <AttachmentChips
                 label="Attachments"
                 processingLabel="Extracting…"
-                items={attachments.items.map(toAttachmentChip)}
+                items={attachments.items.filter(({ link }) => !link).map(toAttachmentChip)}
                 onRemove={attachments.remove}
                 onRetry={attachments.retry}
               />
@@ -718,12 +736,24 @@ export function JobConfigSidebar({
               : `Fill in the required fields: ${missingFields.join(', ')}.`}
           </p>
         )}
-        {!isBusy && (attaching || isProcessingAttachments) && (
+        {!isBusy && (attaching || readingLink || isProcessingAttachments) && (
           <p
             data-testid="imports-pending-hint"
             className="cursor-text select-text text-[11px] leading-snug text-text-muted"
           >
-            {attaching ? 'Waiting for attachments to finish attaching…' : 'Reading attachments…'}
+            {attaching
+              ? 'Waiting for attachments to finish attaching…'
+              : readingLink
+                ? 'Waiting for the page of a link…'
+                : 'Reading attachments…'}
+          </p>
+        )}
+        {!isBusy && !isBaseline && unreadHint && (
+          <p
+            data-testid="unread-links-hint"
+            className="cursor-text select-text text-[11px] leading-snug text-text-muted"
+          >
+            {unreadHint}
           </p>
         )}
         {/* What is under way is stopped where its progress is shown. */}

@@ -180,6 +180,28 @@ describe('StudioApiClient', () => {
     vi.unstubAllGlobals();
   });
 
+  it('has one link read, which can be stopped', async () => {
+    const page = { url: 'https://a.example', title: 'A', quote: '[Page: ...', is_cut: false };
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(page), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: 'This page asks for a login.' }), { status: 422 }),
+      );
+    vi.stubGlobal('fetch', mockFetch);
+    const client = new StudioApiClient('http://127.0.0.1:8000');
+    const { signal } = new AbortController();
+    expect(await client.readLink('https://a.example', signal)).toEqual(page);
+    expect(mockFetch).toHaveBeenCalledWith(
+      'http://127.0.0.1:8000/api/links/read',
+      expect.objectContaining({ body: '{"url":"https://a.example"}', signal }),
+    );
+    await expect(client.readLink('https://a.example')).rejects.toThrow(
+      /^This page asks for a login\.$/,
+    );
+    vi.unstubAllGlobals();
+  });
+
   it('shows what is wrong with a typed value without the name of its field', async () => {
     const detail = [
       { type: 'entered_value', loc: ['body', 'contact', 'email'], msg: 'Enter a complete email.' },

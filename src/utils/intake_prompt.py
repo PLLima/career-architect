@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from src.api.profile_schemas import ProfileSectionName
+from src.utils.quoted_page import with_page_rule
 
 MAX_COMBINED_CONTEXT_CHARS = 18_000
 MAX_STAR_GAPS = 4
@@ -330,5 +331,5 @@ def build_intake_prompt(
         "    }\n"
         "  ]\n"
         "}\n\n"
-        f"CANDIDATE INPUT:\n{context_text[:MAX_COMBINED_CONTEXT_CHARS]}"
+        f"CANDIDATE INPUT:\n{with_page_rule(context_text[:MAX_COMBINED_CONTEXT_CHARS])}"
     )

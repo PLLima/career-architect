@@ -63,6 +63,7 @@ import type {
   GenerateLatexRequest,
   GenerateRequest,
   HealthResponse,
+  ReadLinkResponse,
   LatexGenerationResponse,
   LLMProvider,
   ResolveStrategyRequest,
@@ -461,6 +462,11 @@ export class StudioApiClient {
       signal,
     });
     return parseJsonResponse<ExtractFileResponse>(response);
+  }
+
+  /** Reads the page of one link. Nothing asks for it without a click on **Read This Link**. */
+  public async readLink(url: string, signal?: AbortSignal): Promise<ReadLinkResponse> {
+    return this.postJson('/api/links/read', { url }, signal);
   }
 
   public async generateLatex(

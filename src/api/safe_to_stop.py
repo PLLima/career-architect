@@ -26,11 +26,12 @@ from src.utils.running_work import (
 )
 
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
-# These only ask a model or build a PDF to look at: nothing lasts until it is saved. A match is
-# stored by the last step, which is one write.
+# These only ask a model, read a page or build a PDF to look at: nothing lasts until it is
+# saved. A match is stored by the last step, which is one write.
 _CAN_END_ANYWHERE = re.compile(
     r"/api/(strategy|pipeline|latex|jd|linkedin)/.+"
     r"|/api/intake/draft"
+    r"|/api/links/read"
     r"|/api/.+/(similar|suggestions)"
     r"|/api/applications/[^/]+/match"
 )

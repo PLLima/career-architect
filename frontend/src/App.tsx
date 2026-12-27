@@ -50,6 +50,7 @@ import { useEarlierResume } from './hooks/useEarlierResume';
 import { useStartingResumes } from './hooks/useStartingResumes';
 import { useClearableInputs } from './hooks/useClearableInputs';
 import { useKeptAttachments } from './hooks/useKeptAttachments';
+import { useAttachedLinks } from './hooks/useLinkReader';
 import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useEnglishTexts } from './hooks/useEnglishTexts';
@@ -130,6 +131,7 @@ import { canKeepEntries, keepsEntries } from './utils/earlierResume';
 import { canStartFrom } from './utils/startingResumes';
 import { errorMessage } from './utils/errorMessage';
 import { keepAttachments } from './utils/keptAttachments';
+import { isReadingLink } from './utils/pastedLinks';
 import { saveStoredRecord } from './utils/storedRecord';
 import type { UnsavedForms } from './utils/unsavedForms';
 import { handleTabListKeys } from './utils/tabListKeys';
@@ -282,6 +284,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const isProcessingAttachments = activeImportCount > 0;
   // Job Description & Context attachments, read when Generate is clicked.
   const jdAttachments = useAttachmentList();
+  // The links in it, read when somebody asks for it.
+  const jdLinks = useAttachedLinks(
+    jdAttachments,
+    (url, signal) => api.readLink(url, signal),
+    'processed',
+  );
   const { clearedBy, isWanted, clearInputs, clearFinished, undoClear, forgetCleared } =
     useClearableInputs([form, setForm], [workspaces, setWorkspaces], jdAttachments);
   const beginContextImport = () => setActiveImportCount((count) => count + 1);
@@ -651,9 +659,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     );
 
   // What the form and the attachments that were read ask for, without the model.
-  const hasUnreadAttachments = jdAttachments.items.some(
-    (item) => needsProcessing(item) || isAttachmentPending(item),
-  );
+  const hasUnreadAttachments =
+    isReadingLink(jdLinks) ||
+    jdAttachments.items.some((item) => needsProcessing(item) || isAttachmentPending(item));
   const requestKeyOf = (workflowMode: StudioFormState['workflowMode']) =>
     runKey(
       buildGenerateRequest({
@@ -678,12 +686,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       [form, workspaces, isFinished],
     ),
   );
-  const restoredFiles = useKeptAttachments('studio', jdAttachments, isFinished);
+  const attachmentsBack = useKeptAttachments('studio', jdAttachments, isFinished);
   const studioBack = isStudioBack
     ? [
         ...(restored.count > 0 ? [countOf(restored.count, 'unpublished document')] : []),
         ...(hasJobDetails(restored.form) && !clearedBy ? ['the job details'] : []),
-        ...(restoredFiles > 0 && !clearedBy ? [countOf(restoredFiles, 'attachment')] : []),
+        ...(clearedBy ? [] : attachmentsBack),
       ]
     : [];
 
@@ -863,6 +871,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
     if (jdAttachments.getItems().some((item) => item.phase === 'attaching')) {
       setErrorBanner('Wait for the attachments to finish attaching, then generate again.');
+      return null;
+    }
+    if (isReadingLink(jdLinks)) {
+      setErrorBanner('Wait for the page of the link, or stop reading it, then generate again.');
       return null;
     }
     let prepared = form;
@@ -2175,6 +2187,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             earlierResume={earlierResume}
             startingResumes={startingResumes}
             attachments={jdAttachments}
+            links={jdLinks}
             onImportError={setErrorBanner}
             clearedBy={clearedBy}
             onClear={clearInputs}

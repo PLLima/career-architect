@@ -139,15 +139,15 @@ export function MultimodalIntakeView({
     targetSections: IntakeTarget[];
     attachments: Attachment[];
   } | null>(null);
-  const restoredFiles = useKeptAttachments('intake', attachmentList);
+  const attachmentsBack = useKeptAttachments('intake', attachmentList);
   useEffect(() => {
     const drafts = unsaved.draftRound?.drafts.length ?? 0;
     onRestored?.([
       ...(unsaved.notes.trim() ? ['your notes'] : []),
-      ...(restoredFiles > 0 ? [countOf(restoredFiles, 'attachment')] : []),
+      ...attachmentsBack,
       ...(drafts > 0 ? [countOf(drafts, 'draft')] : []),
     ]);
-  }, [unsaved, restoredFiles, onRestored]);
+  }, [unsaved, attachmentsBack, onRestored]);
   const [drafting, setDrafting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [failedGeminiTier, setFailedGeminiTier] = useState<GeminiTier | null>(

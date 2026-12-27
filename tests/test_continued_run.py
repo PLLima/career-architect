@@ -28,6 +28,7 @@ RESEARCH = {
     "rationale": "A French start-up.",
     "company_summary": "Acme builds analytical engines.",
     "sources": ["https://acme.example"],
+    "researched_on": "2026-12-01",
 }
 APPLICATION = {
     "document_mode": "both",

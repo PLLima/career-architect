@@ -53,6 +53,7 @@ def known_strategy(req: GenerateRequest) -> StrategyResolution | None:
             sources=tuple(known.sources),
         ),
         corpus_precedent=known.corpus_precedent,
+        researched_on=known.researched_on,
     )
 
 

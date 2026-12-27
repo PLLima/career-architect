@@ -72,15 +72,15 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ⏳ Manual Follow-Up — Applications in Any Order, One-Page Resumes and the Match (`96268e3` to `dff8535`, Not Released Yet)
+### ⏳ Manual Follow-Up — Applications in Any Order, One-Page Resumes and the Match (`96268e3` to `30e72a4`, Not Released Yet)
 - **Status:** ⏳ Built and tested by programs on Linux. No real model has written a resume or judged a posting with it yet.
-- **Owner's request:** a simpler structure for postings and applications, stages that fit every employer, one-page resumes without LaTeX from a model, less paid for what is known already, a match score that says why, and sort orders that go with the filters.
+- **Owner's request:** a simpler structure for postings and applications, stages that fit every employer, one-page resumes without LaTeX from a model, learning from the applications that got further, less paid for what is known already, a match score that says why, and sort orders that go with the filters.
 - **Decided on the way:**
   - *What is true for everybody is in the posting, what is true for the person in the application.* Where an application stands is read from its history. Nothing is migrated: a record gets the new form with its next change.
   - *What came of a document decides what is learned from it.* Rejected ones come last, and are used only while there are fewer than five others.
   - *A one-page resume is a choice, not a text.* The model names entries and writes the summary, and everything else comes from the Career Database.
   - *The match is no chance of being hired.* What they ask for counts 70% and the work itself 30%. Conditions stay out of the number, because one that does not fit can rule a job out.
-- **To do by hand**, in the installed app: TRK-8, TRK-21, TRK-24, TRK-25 and TRK-28 (stages and forms that come back), TRK-29 to TRK-32 once with a real model, TRK-34 (a posting you know well), APP-9 with a real search, APP-10, EDT-2, EDT-9, EDT-10 and EDT-11, and [Read the documents](MANUAL_TESTS.md#read-the-documents) for a resume and a letter.
+- **To do by hand**, in the installed app: TRK-8, TRK-21, TRK-24, TRK-25 and TRK-28 (stages and forms that come back), TRK-29 to TRK-32 once with a real model, TRK-34 (a posting you know well), APP-9 with a real search, APP-10, APP-11 (once three applications for similar positions got further), APP-12 and APP-13, EDT-2, EDT-9, EDT-10 and EDT-11, and [Read the documents](MANUAL_TESTS.md#read-the-documents) for a resume and a letter.
 - **Do not go back to `v2.5.0`** on the same database, and update every computer that uses it: `v2.5.0` does not know the stage for checks, the waiting list, or where the source of a position is stored now.
 
 ### Pylint Reads Only Two of Six Folders (Noted, Not Implemented)
@@ -512,6 +512,9 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **How Well a Position Matches** | Nothing said how much of a job posting the Career Database proves, or why. A model compares line by line and names its proof; Python checks that proof and counts. | `9553615`, `7674482`, `881db46` | `test_match_score.py`, `test_named_tools.py`, `test_application_match.py`, `MatchPart.test.tsx`, axe tests, layout views `applicationMatch` and `applicationMatchAgain`, TRK-29 to TRK-33 |
 | **A Window That Could Be Scrolled Away** | Hidden texts in Applications let the whole window scroll. | `7674482` | `check:layout` |
 | **Technical Words in an Error** | "The model's answer could not be read" showed the message of the parser. | `9553615` | `test_match_score.py` |
+| **Entries That No Employer Saw** | A saved resume remembered every entry of its plan, also those that a repair had taken off the page. Saving compares the plan with the page now. The entries of the oldest generalist resumes were never read, because the query left them out and the test database did not show it. | `5e8bcc0`, `ff13221` | `test_kept_entries.py` |
+| **What Worked Before** | Which entries were on the resumes that got further was not known to the model. It hears it from three comparable resumes on, for a tie only, and a resume can start from the entries of an earlier one. | `08a7d39`, `5e7017c` | `test_track_record.py`, `test_starting_resumes.py`, `startingResumes.test.tsx`, layout views `startFrom` and `startFromList`, APP-12, APP-13 |
+| **A Skill Only the Posting Had** | The first word of a summary was never checked, so "Rust engineer with..." passed for somebody without Rust. | `bd47487` | `test_summary_facts.py` |
 | **Filters Without Their Order** | Saved Documents could be filtered by **Application status** but not sorted by it, and 13 other lists missed at least one such order. One test compares both menus of every list. | `dff8535` | `browseMenus.test.ts`, SEC-7, PUB-10 |
 
 ---

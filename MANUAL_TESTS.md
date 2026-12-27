@@ -238,7 +238,7 @@ Use the documents of the last section.
 | ☐ | EDT-2 🤖 | Open the plan of the resume and select **Edit Raw**. Change a word of a bullet, remove an entry with all its lines, and select **Generate LaTeX from Blueprint**. | The new document is ready after a moment, because its page is laid out **without an AI model**. It says exactly what the plan says, and nothing you removed comes back. |
 | ☐ | EDT-3 🤖 💻 | Open **2. LaTeX & PDF**, change a word, and press `Ctrl`+`Enter` (`⌘`+`Enter`). | The PDF is built again with the new word. |
 | ☐ | EDT-4 🤖 💻 | Zoom in and out, change pages, and switch between **Editor only**, **Split view** and **Preview only**. | Pages stay sharp, and nothing overlaps. |
-| ☐ | EDT-5 💻 | Select text in the preview, copy it, and paste it elsewhere. | The copied text is what you selected, accents included. |
+| ☐ | EDT-5 💻 | Select text in the preview, also the text of a link, copy it, and paste it elsewhere. | The copied text is what you selected, accents included, and the link does not open. |
 | ☐ | EDT-6 💻 | Select a link in the preview. | It opens in your browser. |
 | ☐ | EDT-7 🤖 | Break the LaTeX (delete a `}`), and select **Recompile**. | The error is named with its line, and selecting it goes to that line. Undo brings the good text back. |
 | ☐ | EDT-8 🤖 € | Break it again, and select **Fix with AI & Recompile**. | The document compiles, with only that change. When several documents need a repair, one button repairs them all. |

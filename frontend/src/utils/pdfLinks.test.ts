@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildPopplerPageUrl,
   extractSafePdfLinks,
+  followLinksUnderText,
   isSafePdfLinkUrl,
   openViaTauriIfAvailable,
 } from './pdfLinks';
@@ -169,5 +171,54 @@ describe('pdfLinks', () => {
     ).toBe('http://127.0.0.1:8000/api/artifacts/abc/pages/2.png?dpi=300');
     expect(buildPopplerPageUrl('http://127.0.0.1:8000/api/health', 1, 150)).toBeNull();
     expect(buildPopplerPageUrl('http://[invalid', 1, 150)).toBeNull();
+  });
+});
+
+describe('followLinksUnderText', () => {
+  afterEach(() => {
+    window.getSelection()?.removeAllRanges();
+    document.body.replaceChildren();
+  });
+
+  /** A page with a text, and a link that lies under it when `isUnder`. */
+  function page(isUnder: boolean) {
+    document.body.innerHTML =
+      '<div><span>Example School</span><a href="https://school.example" title="https://school.example"></a></div>';
+    const [host, text, link] = Array.from(document.querySelectorAll<HTMLElement>('div, span, a'));
+    const followed = vi.fn((event: Event) => event.preventDefault());
+    link.addEventListener('click', followed);
+    document.elementsFromPoint = () => (isUnder ? [text, link, host] : [text, host]);
+    followLinksUnderText(host);
+    return { host, text, link, followed };
+  }
+
+  it('opens the link under a text that is clicked, and only once when the link itself is', () => {
+    const { text, link, followed } = page(true);
+    fireEvent.click(text);
+    expect(followed).toHaveBeenCalledTimes(1);
+    fireEvent.click(link);
+    expect(followed).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens nothing when the click ends a selection, or when no link is there', () => {
+    const selected = page(true);
+    window.getSelection()?.selectAllChildren(selected.text);
+    fireEvent.click(selected.text);
+    expect(selected.followed).not.toHaveBeenCalled();
+
+    window.getSelection()?.removeAllRanges();
+    const without = page(false);
+    fireEvent.click(without.text);
+    expect(without.followed).not.toHaveBeenCalled();
+  });
+
+  it('marks the link under the mouse and says where it leads', () => {
+    const { host, text, link } = page(true);
+    fireEvent.mouseMove(text);
+    expect(link).toHaveAttribute('data-pointed');
+    expect(host).toHaveAttribute('title', 'https://school.example');
+    fireEvent.mouseLeave(host);
+    expect(link).not.toHaveAttribute('data-pointed');
+    expect(host).toHaveAttribute('title', '');
   });
 });

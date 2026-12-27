@@ -168,14 +168,16 @@ describe('PdfPreview', () => {
         'https://github.com/PLLima',
       );
       expect(mockRender).not.toHaveBeenCalled();
-      // The page's text can be selected, under the links so they stay clickable.
+      // The page's text can be selected, and a click on it reaches the link below.
       const text = screen.getByTestId('pdf-text-layer');
       expect(text).toHaveTextContent('Quant Research Analyst');
       expect(text.style.getPropertyValue('--total-scale-factor')).toBe('1.15');
-      expect(
-        text.compareDocumentPosition(screen.getByTestId('pdf-link-overlay')) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      const link = screen.getByTestId('pdf-link-overlay');
+      const followed = vi.fn((event: Event) => event.preventDefault());
+      link.addEventListener('click', followed);
+      document.elementsFromPoint = () => [text, link];
+      fireEvent.click(text);
+      expect(followed).toHaveBeenCalledOnce();
 
       unmount();
       expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:mock-page-1');

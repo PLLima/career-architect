@@ -12,6 +12,7 @@ import { PageButtons } from './PaginationControls';
 import {
   buildPopplerPageUrl,
   extractSafePdfLinks,
+  followLinksUnderText,
 } from '../utils/pdfLinks';
 import { errorMessage } from '../utils/errorMessage';
 import { addPdfTextLayer, openPdf } from '../utils/pdfText';
@@ -242,8 +243,8 @@ export function PdfPreview({
               pageWrapper.appendChild(canvas);
             }
 
-            // Selectable text over the picture, under the links. Without it the
-            // page still shows; only its text cannot be selected.
+            // Selectable text over the picture and its links. Without it the page
+            // still shows; only its text cannot be selected.
             try {
               await addPdfTextLayer(page, pageWrapper, renderScale).done;
             } catch {
@@ -269,9 +270,10 @@ export function PdfPreview({
                 anchor.style.width = `${link.width}px`;
                 anchor.style.height = `${link.height}px`;
                 anchor.className =
-                  'cursor-pointer rounded-[2px] transition-colors hover:bg-accent/10 hover:ring-1 hover:ring-accent/40';
+                  'cursor-pointer rounded-[2px] transition-colors data-pointed:bg-accent/10 data-pointed:ring-1 data-pointed:ring-accent/40';
                 pageWrapper.appendChild(anchor);
               }
+              followLinksUnderText(pageWrapper);
             }
 
             if (!cancelled) {

@@ -214,6 +214,8 @@ select,
   text-size-adjust: none;
   forced-color-adjust: none;
   transform-origin: 0 0;
+  /* Above the links of the page, which work through it (followLinksUnderText). */
+  z-index: 1;
   --min-font-size: 1;
   --text-scale-factor: calc(var(--total-scale-factor, 1) * var(--min-font-size));
   --min-font-size-inv: calc(1 / var(--min-font-size));
@@ -225,6 +227,9 @@ select,
   cursor: text;
   transform-origin: 0% 0%;
   user-select: text;
+}
+:has(> a[data-pointed]) > .pdf-text-layer :is(span, br) {
+  cursor: pointer;
 }
 .pdf-text-layer > :not(.markedContent),
 .pdf-text-layer .markedContent span:not(.markedContent) {

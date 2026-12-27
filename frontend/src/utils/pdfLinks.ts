@@ -117,6 +117,34 @@ export function extractSafePdfLinks(
 }
 
 /**
+ * Makes the links of a page work through the selectable text above them: a click that selects
+ * nothing is for the link below it. Were the links above, a text that is a link could not be
+ * selected, because the mouse would drag the link away instead.
+ */
+export function followLinksUnderText(page: HTMLElement): void {
+  const linkUnder = ({ clientX, clientY }: MouseEvent) =>
+    document
+      .elementsFromPoint(clientX, clientY)
+      .find((element) => element instanceof HTMLAnchorElement);
+
+  let pointed: HTMLAnchorElement | undefined;
+  const point = (link?: HTMLAnchorElement) => {
+    pointed?.removeAttribute('data-pointed');
+    link?.setAttribute('data-pointed', '');
+    page.title = link?.title ?? '';
+    pointed = link;
+  };
+  page.addEventListener('mousemove', (event) => point(linkUnder(event)));
+  page.addEventListener('mouseleave', () => point());
+  page.addEventListener('click', (event) => {
+    const hasSelected = window.getSelection()?.isCollapsed === false;
+    if (!hasSelected && !(event.target instanceof HTMLAnchorElement)) {
+      linkUnder(event)?.click();
+    }
+  });
+}
+
+/**
  * Open a validated external URL via the native Tauri host command when running
  * inside the desktop WebView (returning `true` so callers can prevent default
  * WebKitGTK link handling), or return `false` in a regular browser tab.

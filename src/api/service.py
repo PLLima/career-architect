@@ -266,7 +266,8 @@ class DocumentStudioService:
                 company=company,
                 role=role,
                 country=country,
-                job_description=job_description,
+                # The search is a cloud model, too, and is asked with the start of this text.
+                job_description=self._build_pii_shield(provider).mask_text(job_description),
                 requested_strategy=requested_strategy,
                 language=language,
                 gemini_tier=gemini_tier,

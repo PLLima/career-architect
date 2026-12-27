@@ -629,13 +629,26 @@ class TestDocumentStudioAPI(unittest.TestCase):
                 "role": "Embedded Engineer",
                 "company": "Stripe",
                 "country": "France",
-                "job_description": "Build distributed systems.",
+                # What somebody typed, and a page that was read for it.
+                "job_description": (
+                    "Build distributed systems. Call me: +33 6 00 00 00 00.\n\n"
+                    "[Page: Jobs, https://careers.example]\nReferred by contact@ada.example.\n"
+                    "[End of page]"
+                ),
                 "provider": "gemini",
             },
         )
         self.assertEqual(stream_resp.status_code, 200)
-        self.extra_mocks["gemini_research"].resolve_strategy.assert_called_once()
+        research = self.extra_mocks["gemini_research"].resolve_strategy
+        research.assert_called_once()
         self.extra_mocks["company_research"].resolve_strategy.assert_not_called()
+
+        # Neither the search nor the choice of entries is asked with a real phone or email.
+        for asked in (research, self.mock_reasoner.analyze_and_filter):
+            job_description = asked.call_args.kwargs["job_description"]
+            self.assertIn(f"Call me: {PHONE_PLACEHOLDER}", job_description)
+            self.assertIn(f"Referred by {EMAIL_PLACEHOLDER}", job_description)
+            self.assertNotIn("contact@ada.example", job_description)
 
         # Reasoner receives masked tokens instead of real phone/email.
         reasoner_prof = self.mock_reasoner.analyze_and_filter.call_args.kwargs[

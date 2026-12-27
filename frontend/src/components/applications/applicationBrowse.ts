@@ -17,6 +17,7 @@ import {
   distinctOptions,
 } from '../../utils/browse';
 import { CHANNEL_LABELS, POSTING_STATUS_LABELS, SOURCE_LABELS, optionsOf } from './applicationMeta';
+import { MATCH_LEVEL_LABELS } from './matchMeta';
 
 /** The filter that `SituationFilter` shows, instead of a list. */
 export const SITUATION_FILTER = 'situation';
@@ -34,6 +35,20 @@ export const applicationText = ({ posting, notes, ...application }: Application)
     currentLabel(application),
     notes,
   ].join(' ');
+
+const MATCH_FILTER_LABELS = {
+  ...MATCH_LEVEL_LABELS,
+  no_number: 'Checked, but without a number',
+  unchecked: 'Not checked',
+} as const;
+
+/** How well an application matches; empty for an event, which has no posting to compare. */
+const matchKey = ({ match, posting }: Application): keyof typeof MATCH_FILTER_LABELS | '' => {
+  if (posting.status === 'none') {
+    return '';
+  }
+  return match && match.outdated !== 'method' ? (match.level ?? 'no_number') : 'unchecked';
+};
 
 /** A filter by one of the names an application has. */
 const byName = (
@@ -96,6 +111,13 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
     },
     byName('event', 'Event', 'All events', ({ event_name: event }) => event),
     {
+      key: 'match',
+      label: 'Match',
+      allLabel: 'All matches',
+      options: () => optionsOf(MATCH_FILTER_LABELS),
+      matches: (item, value) => matchKey(item) === value,
+    },
+    {
       key: 'stage',
       label: 'Stage reached',
       allLabel: 'All stages',
@@ -134,6 +156,8 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
       value: ({ updated_at: updated }) => updated || null,
       defaultDir: 'desc',
     },
+    // Those without a number come last, whichever way the list is turned.
+    { key: 'match', label: 'Match', value: ({ match }) => match?.score ?? null, defaultDir: 'desc' },
     {
       key: 'step',
       label: 'Day of the last step',

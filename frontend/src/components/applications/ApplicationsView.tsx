@@ -1,11 +1,19 @@
 import { Loader2, Plus } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Application, NewApplication, SentDocument } from '../../api/applicationTypes';
 import { ApiError, type StudioApiClient } from '../../api/client';
 import type { ArchivedDocumentsResponse } from '../../api/profileTypes';
 import { useBrowse } from '../../hooks/useBrowse';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import { forgetDraft, keptDraftOf } from '../../hooks/useKeptDraft';
+import type { MatchRun } from '../../hooks/useMatchChecks';
 import { announce } from '../../utils/announce';
 import { currentLabel, stepLabel } from '../../utils/applicationStatus';
 import { errorMessage } from '../../utils/errorMessage';
@@ -44,6 +52,12 @@ interface ApplicationsViewProps {
   /** The last one that got English texts. */
   englishResult: Application | null;
   onPutInEnglish: (id: string) => void;
+  /** The applications whose match is being checked, by ID, or why that did not work. */
+  matchRuns: Readonly<Record<string, MatchRun>>;
+  /** The last one whose match was checked. */
+  matchResult: Application | null;
+  onCheckMatch: (application: Application) => void;
+  onStopMatch: (id: string) => void;
 }
 
 /** The form that was open when the app ended, if there is one. */
@@ -51,6 +65,18 @@ function keptDialog(): OpenDialog | null {
   const kept = keptDraftOf(APPLICATION_DRAFT_KEY);
   const action = APPLICATION_FORMS.find((form) => form === kept?.kind);
   return kept && action ? { action, id: kept.id } : null;
+}
+
+/** Shows what the service answered to a request that goes on when this view is left. */
+function showResult(
+  result: Application | null,
+  setApplications: Dispatch<SetStateAction<Application[] | null>>,
+) {
+  if (result) {
+    setApplications((shown) =>
+      shown && shown.map((other) => (other.id === result.id ? result : other)),
+    );
+  }
 }
 
 /** Every application: where it stands, what is next, and everything that belongs to it. */
@@ -64,6 +90,10 @@ export function ApplicationsView({
   englishRuns,
   englishResult,
   onPutInEnglish,
+  matchRuns,
+  matchResult,
+  onCheckMatch,
+  onStopMatch,
 }: ApplicationsViewProps) {
   const [applications, setApplications] = useState<Application[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -105,13 +135,9 @@ export function ApplicationsView({
     return () => controller.abort();
   }, [load]);
 
-  useEffect(() => {
-    if (englishResult) {
-      setApplications((shown) =>
-        shown && shown.map((other) => (other.id === englishResult.id ? englishResult : other)),
-      );
-    }
-  }, [englishResult]);
+  // Each on its own: a later result of one must not bring back an older one of the other.
+  useEffect(() => showResult(englishResult, setApplications), [englishResult]);
+  useEffect(() => showResult(matchResult, setApplications), [matchResult]);
 
   // Asked again the next time the form opens, when it did not work.
   const needsDocuments = dialog?.action === 'details' && !documents;
@@ -218,7 +244,8 @@ export function ApplicationsView({
     <main
       data-testid="applications-view"
       aria-label="Applications"
-      className="flex-1 overflow-y-auto bg-surface-base px-4 py-5 sm:px-6"
+      // `relative` keeps hidden texts inside, which would let the whole window be scrolled.
+      className="relative flex-1 overflow-y-auto bg-surface-base px-4 py-5 sm:px-6"
     >
       <div className="mx-auto max-w-5xl space-y-4">
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-3">
@@ -313,6 +340,9 @@ export function ApplicationsView({
                   onWriteDocument={(document) => onWriteDocument(application, document)}
                   english={englishRuns[application.id]}
                   onPutInEnglish={() => onPutInEnglish(application.id)}
+                  matchRun={matchRuns[application.id]}
+                  onCheckMatch={() => onCheckMatch(application)}
+                  onStopMatch={() => onStopMatch(application.id)}
                 />
               ))}
               {visible.length === 0 && (

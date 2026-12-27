@@ -1,13 +1,22 @@
-import { CalendarDays, ChevronDown, type LucideIcon, MapPin, RefreshCcw } from 'lucide-react';
-import { useId } from 'react';
+import {
+  CalendarDays,
+  ChevronDown,
+  type LucideIcon,
+  MapPin,
+  RefreshCcw,
+  Scale,
+} from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Application, SentDocument } from '../../api/applicationTypes';
 import type { DocumentArchiveCollection } from '../../api/profileTypes';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
+import type { MatchRun } from '../../hooks/useMatchChecks';
 import { type Situation, canHaveSent, situationOf } from '../../utils/applicationStatus';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { ApplicationDetailsPanel } from './ApplicationDetailsPanel';
 import { DOCUMENT_NAMES, documentsOf } from './applicationMeta';
+import { matchLabel } from './matchMeta';
 import { StatusPill } from './StatusPill';
 
 /** What a dialog of an application is for. */
@@ -52,6 +61,10 @@ export interface ApplicationCardProps {
   /** Its texts being put in English, or how that went. */
   english: EnglishRun | undefined;
   onPutInEnglish: () => void;
+  /** Its match being checked, or why that did not work. */
+  matchRun: MatchRun | undefined;
+  onCheckMatch: () => void;
+  onStopMatch: () => void;
 }
 
 /** One application: where it stands, what was sent, and on request everything else. */
@@ -62,6 +75,24 @@ export function ApplicationCard(props: ApplicationCardProps) {
   const detailsId = useId();
   const showsSent = canHaveSent([...history, status]);
   const written = documentsOf(application);
+  const matchText = application.match ? matchLabel(application.match) : '';
+  const matchHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [matchAskedFor, setMatchAskedFor] = useState(0);
+
+  // The details are there once this runs.
+  useEffect(() => {
+    if (matchAskedFor > 0) {
+      matchHeadingRef.current?.focus({ preventScroll: true });
+      matchHeadingRef.current?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [matchAskedFor]);
+
+  const showMatch = () => {
+    if (!isExpanded) {
+      onToggle();
+    }
+    setMatchAskedFor((times) => times + 1);
+  };
 
   return (
     <article
@@ -90,6 +121,20 @@ export function ApplicationCard(props: ApplicationCardProps) {
               {posting.country && <Fact icon={MapPin}>{posting.country}</Fact>}
               {application.applied_at && (
                 <Fact icon={CalendarDays}>{`Applied ${application.applied_at}`}</Fact>
+              )}
+              {matchText && (
+                <button
+                  type="button"
+                  aria-describedby={titleId}
+                  onClick={showMatch}
+                  className="inline-flex cursor-pointer items-center gap-1 text-left underline decoration-border-subtle underline-offset-2 transition-colors hover:text-text-primary hover:decoration-current"
+                >
+                  <Scale aria-hidden="true" className="h-3 w-3 shrink-0" />
+                  <span>
+                    {matchText}
+                    <span className="sr-only"> (show why)</span>
+                  </span>
+                </button>
               )}
             </p>
             <StatusPill status={status} before={history.slice(0, -1)} />
@@ -145,7 +190,9 @@ export function ApplicationCard(props: ApplicationCardProps) {
         </ul>
       )}
 
-      {isExpanded && <ApplicationDetailsPanel id={detailsId} {...props} />}
+      {isExpanded && (
+        <ApplicationDetailsPanel id={detailsId} matchHeadingRef={matchHeadingRef} {...props} />
+      )}
     </article>
   );
 }

@@ -13,7 +13,15 @@ import { NO_BRIEF } from './applicationMeta';
 import { ApplicationsView } from './ApplicationsView';
 import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 
-const ENGLISH = { englishRuns: {}, englishResult: null, onPutInEnglish: vi.fn() };
+const ENGLISH = {
+  englishRuns: {},
+  englishResult: null,
+  onPutInEnglish: vi.fn(),
+  matchRuns: {},
+  matchResult: null,
+  onCheckMatch: vi.fn(),
+  onStopMatch: vi.fn(),
+};
 
 const SECOND = makeApplication({
   id: 'a-2',

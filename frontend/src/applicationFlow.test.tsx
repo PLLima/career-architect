@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { CompileResponse, SaveDocumentResponse } from './api/types';
-import { makeApplication, makeBrief } from './test/applications';
+import { makeApplication, makeBrief, makeMatch } from './test/applications';
 import { createMockApi } from './test/mockStudioApi';
 import { chooseCountry } from './test/selectMenu';
 
@@ -87,7 +87,7 @@ describe('from a document to its application and back', () => {
       'true',
     );
     // A new application gets its English texts right away.
-    expect(write).toHaveBeenCalledExactlyOnceWith('a-1', { provider: 'gemini' });
+    expect(write).toHaveBeenCalledExactlyOnceWith('a-1', { provider: 'gemini' }, undefined);
     await waitFor(() => expect(store).toHaveBeenCalledExactlyOnceWith('a-1', english));
     expect(await within(card).findByText('A line was left out.')).toBeInTheDocument();
 
@@ -160,6 +160,24 @@ describe('from a document to its application and back', () => {
     await press('Put in English with AI');
     expect(await screen.findByText(/returned an empty answer/)).toBeInTheDocument();
     expect(store).not.toHaveBeenCalled();
+  });
+
+  it('checks a match with the model that is chosen, and closing the app would ask', async () => {
+    const { api } = renderApp();
+    const check = vi
+      .spyOn(api, 'checkApplicationMatch')
+      .mockResolvedValue(makeApplication({ match: makeMatch() }));
+    fireEvent.click(screen.getByRole('button', { name: 'Applications' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    await press('Check the Match with AI');
+    expect(await screen.findByRole('button', { name: /^Good match · 72%/ })).toBeInTheDocument();
+    expect(check).toHaveBeenCalledExactlyOnceWith(
+      'a-1',
+      { provider: 'gemini' },
+      expect.any(AbortSignal),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Check Again' }));
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(2));
   });
 
   it('asks before another position replaces the one in the Studio', async () => {

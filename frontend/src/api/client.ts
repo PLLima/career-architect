@@ -1,9 +1,9 @@
 import type {
   Application,
   ApplicationDetails,
+  ApplicationModelRequest,
   EnglishDraft,
   EnglishInput,
-  EnglishRequest,
   NewApplication,
   PostingInput,
   Stage,
@@ -916,8 +916,21 @@ export class StudioApiClient {
   }
 
   /** Has a model write what is not in English yet. Nothing is stored. */
-  public async draftApplicationEnglish(id: string, model: EnglishRequest): Promise<EnglishDraft> {
-    return this.sendJson('POST', `${applicationPath(id)}/suggestions`, model);
+  public async draftApplicationEnglish(
+    id: string,
+    model: ApplicationModelRequest,
+    signal?: AbortSignal,
+  ): Promise<EnglishDraft> {
+    return this.postJson(`${applicationPath(id)}/suggestions`, model, signal);
+  }
+
+  /** Compares the posting with the Career Database and stores the result, unless stopped. */
+  public async checkApplicationMatch(
+    id: string,
+    model: ApplicationModelRequest,
+    signal?: AbortSignal,
+  ): Promise<Application> {
+    return this.postJson(`${applicationPath(id)}/match`, model, signal);
   }
 
   /** Stores English texts next to the original ones. */

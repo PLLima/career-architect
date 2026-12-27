@@ -29,6 +29,10 @@ const DESCRIPTIONS: ReadonlyArray<[RegExp, Description | null]> = [
     / \/api\/applications\/.+\/suggestions$/,
     { kind: 'run', label: 'Putting an application in English' },
   ],
+  [
+    / \/api\/applications\/.+\/match$/,
+    { kind: 'run', label: 'Checking how well a position matches' },
+  ],
   [/ \/api\/github\/.+\/suggestions$/, { kind: 'run', label: 'Writing repository suggestions' }],
   [/ \/api\/documents\/save$/, { kind: 'save', label: 'Saving a document' }],
   [/\/(save|export)-local$/, { kind: 'save', label: 'Saving files to a folder' }],

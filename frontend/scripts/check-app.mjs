@@ -89,6 +89,16 @@ async function startSide(number) {
         '/api': {
           target: `http://127.0.0.1:${servicePort}`,
           headers: { origin: 'http://127.0.0.1:5173' },
+          // The app talks to its service directly, which then sees a page that is gone.
+          configure: (proxy) => {
+            proxy.on('proxyReq', (request, _asked, answer) => {
+              answer.on('close', () => {
+                if (!answer.writableFinished) {
+                  request.destroy();
+                }
+              });
+            });
+          },
         },
       },
     },

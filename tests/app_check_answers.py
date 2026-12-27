@@ -25,6 +25,15 @@ BRIEF = {
     # No posting says this, so the service has to leave it out.
     "other": ["A bonus of 9999 euros."],
 }
+# How the lines of that posting compare: the verdict, what proves it, and why.
+COMPARED = {
+    "A master's degree in progress.": (
+        "met", "edu-1", "You are studying for one at CentraleSupélec."
+    ),
+    "Write simulators in Python.": ("met", "focus-1", "Simulation is one of your focus areas."),
+    "Toulouse, 1500 euros a month.": ("missing", "place", "You live near Paris."),
+}  # fmt: skip
+_POSTING_LINE_RE = re.compile(r"^(\d+)\. (.+)$", re.MULTILINE)
 _NAMED_TEXT_RE = re.compile(r"<([\w.-]+)>\n(.*?)\n</\1>", re.DOTALL)
 
 SCREENSHOT = {
@@ -269,9 +278,20 @@ def _english_texts(prompt: str) -> dict[str, Any]:
     return answer
 
 
+def _match(prompt: str) -> dict[str, Any]:
+    listed = prompt.partition("<posting_lines>")[2]
+    lines = []
+    for number, text in _POSTING_LINE_RE.findall(listed):
+        verdict, ref, note = COMPARED.get(text, ("missing", "", ""))
+        lines.append({"line": int(number), "verdict": verdict, "refs": [ref], "note": note})
+    return {"lines": lines}
+
+
 def answer_to(prompt: str) -> str:
     """The scripted answer to a request that is not a stage of a document."""
     asked = next((answer for words, answer in _FIXED if words in prompt), None)
     if asked is None and "Career Intake assistant" in prompt:
         asked = _drafts(prompt.partition("CANDIDATE INPUT:\n")[2])
+    if asked is None and "You compare a job posting" in prompt:
+        asked = _match(prompt)
     return json.dumps(asked if asked is not None else _english_texts(prompt))

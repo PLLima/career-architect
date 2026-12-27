@@ -8,14 +8,13 @@ import {
   Info,
   Languages,
   Loader2,
-  type LucideIcon,
   MessageCircleQuestion,
   Pencil,
   StickyNote,
   Trash2,
   Undo2,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { RefObject } from 'react';
 import type { SentDocument } from '../../api/applicationTypes';
 import { isOpen as isStillOpen } from '../../utils/applicationStatus';
 import { localIsoDate } from '../../utils/localTime';
@@ -30,7 +29,9 @@ import {
   documentsOf,
   hasBrief,
 } from './applicationMeta';
+import { DetailsPart } from './DetailsPart';
 import { HistoryTimeline } from './HistoryTimeline';
+import { MatchPart } from './MatchPart';
 import { OriginalText } from './OriginalText';
 import { PostingBriefView } from './PostingBriefView';
 import { StageTrack } from './StageTrack';
@@ -38,26 +39,6 @@ import { StageTrack } from './StageTrack';
 const DOCUMENTS = Object.keys(DOCUMENT_NAMES) as SentDocument[];
 const TEXT_CLASS =
   'cursor-text select-text whitespace-pre-wrap text-xs leading-relaxed text-text-secondary wrap-anywhere';
-
-function Part({
-  title,
-  icon: Icon,
-  children,
-}: {
-  title: string;
-  icon: LucideIcon;
-  children: ReactNode;
-}) {
-  return (
-    <section className="space-y-2">
-      <h4 className="flex cursor-text select-text items-center gap-1.5 text-xs font-semibold text-text-primary">
-        <Icon aria-hidden="true" className="h-3.5 w-3.5 text-accent" />
-        {title}
-      </h4>
-      {children}
-    </section>
-  );
-}
 
 /** Offers to put the texts in English, and says how that goes. */
 function EnglishNotice({
@@ -123,7 +104,14 @@ export function ApplicationDetailsPanel({
   onWriteDocument,
   english,
   onPutInEnglish,
-}: ApplicationCardProps & { id: string }) {
+  matchRun,
+  matchHeadingRef,
+  onCheckMatch,
+  onStopMatch,
+}: ApplicationCardProps & {
+  id: string;
+  matchHeadingRef: RefObject<HTMLHeadingElement | null>;
+}) {
   const { posting, status, history } = application;
   const written = documentsOf(application);
   const missing = DOCUMENTS.filter((name) => !written.includes(name));
@@ -167,7 +155,7 @@ export function ApplicationDetailsPanel({
 
       <div className="grid gap-x-6 gap-y-4 @3xl:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="space-y-4 @3xl:border-r @3xl:border-border-subtle @3xl:pr-5">
-          <Part title="At a glance" icon={Info}>
+          <DetailsPart title="At a glance" icon={Info}>
             <dl className="grid gap-x-4 gap-y-2 text-xs @sm:grid-cols-2 @3xl:grid-cols-1">
               {facts.map(([name, value]) => (
                 <div key={name} className="min-w-0">
@@ -178,22 +166,22 @@ export function ApplicationDetailsPanel({
                 </div>
               ))}
             </dl>
-          </Part>
-          <Part title="History" icon={History}>
+          </DetailsPart>
+          <DetailsPart title="History" icon={History}>
             <HistoryTimeline history={history} />
-          </Part>
+          </DetailsPart>
         </div>
 
         <div className="min-w-0 space-y-4">
           {application.notes && (
-            <Part title="Notes" icon={StickyNote}>
+            <DetailsPart title="Notes" icon={StickyNote}>
               <p className={TEXT_CLASS}>{application.notes}</p>
               <OriginalText text={application.notes_original} subject="Notes" />
-            </Part>
+            </DetailsPart>
           )}
 
           {application.answered_questions.length > 0 && (
-            <Part title="Questions and answers" icon={MessageCircleQuestion}>
+            <DetailsPart title="Questions and answers" icon={MessageCircleQuestion}>
               <dl className="space-y-2">
                 {application.answered_questions.map((item, index) => (
                   <div
@@ -218,27 +206,39 @@ export function ApplicationDetailsPanel({
                   </div>
                 ))}
               </dl>
-            </Part>
+            </DetailsPart>
           )}
 
           {application.company_research && (
-            <Part title="About the company" icon={Building2}>
+            <DetailsPart title="About the company" icon={Building2}>
               <p className={TEXT_CLASS}>{application.company_research}</p>
               <OriginalText
                 text={application.company_research_original}
                 subject="About the company"
               />
-            </Part>
+            </DetailsPart>
+          )}
+
+          {posting.status !== 'none' && (
+            <MatchPart
+              application={application}
+              run={matchRun}
+              isBlocked={Boolean(english?.isRunning) && !matchRun?.isRunning}
+              headingRef={matchHeadingRef}
+              onCheck={onCheckMatch}
+              onStop={onStopMatch}
+              onEditPosting={() => onAction('posting')}
+            />
           )}
 
           {posting.status === 'none' ? (
             posting.description && (
-              <Part title="Context" icon={Briefcase}>
+              <DetailsPart title="Context" icon={Briefcase}>
                 <p className={TEXT_CLASS}>{posting.description}</p>
-              </Part>
+              </DetailsPart>
             )
           ) : (
-            <Part title="Job posting" icon={Briefcase}>
+            <DetailsPart title="Job posting" icon={Briefcase}>
               {hasBrief(posting.brief) && <PostingBriefView brief={posting.brief} />}
               <OriginalText text={posting.description} subject="Job posting" />
               {!hasBrief(posting.brief) && !posting.description && (
@@ -246,7 +246,7 @@ export function ApplicationDetailsPanel({
                   Its text was not kept. You can add it by editing the job posting.
                 </p>
               )}
-            </Part>
+            </DetailsPart>
           )}
         </div>
       </div>

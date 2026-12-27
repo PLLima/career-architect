@@ -342,6 +342,110 @@ const BRIEF = {
   conditions: ['Toulouse, France', 'From March 2027, for six months'],
   process: ['Online form, then a technical interview'],
 };
+const LONG_LINE =
+  'A final-year engineering degree or a gap year, with experience in embedded C++, real-time ' +
+  'operating systems and https://example.com/a-long-link/that-has-no/place-to-break-anywhere-at-all';
+const line = (kind, verdict, more = {}) => ({
+  text: LONG_LINE,
+  kind,
+  verdict,
+  proof: ['met', 'partly'].includes(verdict)
+    ? [
+        {
+          section: 'education',
+          id: 'ed0',
+          title: 'University of London, Master of Science in Computer Science and Applied Mathematics',
+        },
+        { section: 'skills', id: 's0', title: 'Rust' },
+      ]
+    : [],
+  note: 'You are in the second year of it, and your courses cover a part of what they name here.',
+  ...more,
+});
+const numbered = (lines) =>
+  lines.map((item, index) => ({ ...item, text: `${index + 1}. ${item.text}` }));
+
+/** How a position matches: with every kind of line, without a condition that does not fit, or old. */
+const matchOf = (index) =>
+  [
+    {
+      score: 72,
+      level: 'good',
+      parts: [
+        {
+          name: 'asked',
+          points: 17.5,
+          max_points: 24,
+          percent: 73,
+          share: 70,
+          reason: '',
+          lines: numbered([
+            line('required', 'met'),
+            line('required', 'partly'),
+            line('required', 'missing'),
+            line('preferred', 'only_you'),
+            line('preferred', 'not_compared'),
+            line('tool', 'missing', { text: 'Simulink', note: '' }),
+            line('tool', 'met', { text: 'Rust' }),
+          ]),
+        },
+        {
+          name: 'work',
+          points: 2,
+          max_points: 3,
+          percent: 67,
+          share: 30,
+          reason: '',
+          lines: numbered([
+            line('duty', 'met', {
+              proof: [{ section: 'focusAreas', id: 'f0', title: 'Simulation & Embedded Systems' }],
+            }),
+            line('team', 'missing'),
+            line('team', 'not_about_the_work', { text: '20,000 employees' }),
+          ]),
+        },
+      ],
+      conditions: numbered([
+        line('condition', 'missing', {
+          proof: [{ section: 'answers', id: '', title: 'Preferred Start Date: March 2027' }],
+        }),
+        line('condition', 'missing', {
+          proof: [{ section: 'location', id: '', title: 'London, UK' }],
+        }),
+        line('condition', 'only_you'),
+      ]),
+      checked_at: '2026-12-02T10:00:00+00:00',
+      outdated: '',
+    },
+    {
+      score: null,
+      level: null,
+      parts: [
+        {
+          name: 'asked',
+          points: 2,
+          max_points: 2,
+          percent: null,
+          share: 0,
+          reason: 'too_few',
+          lines: [line('required', 'met')],
+        },
+        {
+          name: 'work',
+          points: 0,
+          max_points: 0,
+          percent: null,
+          share: 0,
+          reason: 'no_focus_areas',
+          lines: [],
+        },
+      ],
+      conditions: [],
+      checked_at: '2026-12-02T10:00:00+00:00',
+      outdated: 'changed',
+    },
+  ][index] ?? null;
+
 const application = (index) => {
   // Not in step with the paths, so that a list of one kind has several days to filter by.
   const date = `2026-12-0${1 + (index % 5)}`;
@@ -391,6 +495,7 @@ const application = (index) => {
     company_research_original: 'Construit des simulateurs.',
     notes_original: '',
     needs_english: index % 4 === 3,
+    match: matchOf(index),
     notes: 'Met at the forum: https://example.com/a-long-link/that-has-no/place-to-break-anywhere-at-all',
     created_at: '2026-11-30T09:00:00+00:00',
     updated_at: '2026-12-01T10:00:00+00:00',

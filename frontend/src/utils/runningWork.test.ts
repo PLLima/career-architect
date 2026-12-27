@@ -11,6 +11,8 @@ describe('running work', () => {
     ['POST', '/api/intake/draft', 'run', 'Drafting entries from your notes'],
     ['POST', '/api/jd/extract-file', 'run', 'Reading a job posting'],
     ['POST', '/api/github/repos/ada/engine/suggestions', 'run', 'Writing repository suggestions'],
+    ['POST', '/api/applications/a-1/suggestions', 'run', 'Putting an application in English'],
+    ['POST', '/api/applications/a-1/match', 'run', 'Checking how well a position matches'],
     ['POST', '/api/documents/save', 'save', 'Saving a document'],
     ['POST', '/api/artifacts/export-local', 'save', 'Saving files to a folder'],
     ['POST', '/api/profile/documents/save-local', 'save', 'Saving files to a folder'],

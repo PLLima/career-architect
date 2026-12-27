@@ -6,6 +6,9 @@ const COMPANY = 'TEST Example Robotics';
 const FRENCH_NOTE = 'Rappeler Grace au sujet de la date du stage.';
 const ENGLISH_NOTE = 'Call Grace about the date of the internship.';
 
+/** What the scripted model makes of the invented posting and person. */
+const MATCH = 'Good match · 75%, but 1 condition does not fit';
+
 const seesStatus = (app, status, title) =>
   app.sees(app.application(title).getByText(status, { exact: true }));
 
@@ -18,7 +21,8 @@ async function publishResume(app, posting) {
 }
 
 async function openDialog(app, name) {
-  await app.button(name).click();
+  // The match of a posting without a text also leads to the form of the posting.
+  await app.button(name).first().click();
   const dialog = app.page.getByRole('dialog', { name });
   await dialog.waitFor();
   return dialog;
@@ -77,6 +81,20 @@ async function describePosition(app, { status, posting } = {}) {
     await app.field('Text of the job posting (optional)', dialog).fill(posting);
   }
   return dialog;
+}
+
+/** A position with its posting, added by hand and shown with its details. */
+async function addPosition(app) {
+  await app.openApplications();
+  await save(app, await describePosition(app, { posting: POSTING }), 'Save Application');
+  await app.sees(app.button('Check the Match with AI', true, app.application(ROLE)));
+}
+
+/** The same, compared with the invented person. */
+async function addMatched(app) {
+  await addPosition(app);
+  await app.button('Check the Match with AI').click();
+  await app.sees(app.button(MATCH, false, app.application(ROLE)));
 }
 
 export const applicationTests = {
@@ -711,5 +729,133 @@ export const applicationTests = {
     await app.expect('The company', () => app.field('Company', dialog).inputValue(), COMPANY);
     await save(app, dialog, 'Save Application');
     await seesStatus(app, 'Not applied yet', ROLE);
+  },
+  'TRK-29': async (app) => {
+    await addPosition(app);
+    const card = app.application(ROLE);
+    await app.sees('This is not your chance of being hired.', card);
+    await app.sees('The job posting is not in its standard English form yet.', card);
+    await app.button('Check the Match with AI').click();
+    await app.sees(app.button(MATCH, false, card));
+    await app.sees('In short', card);
+    await app.button('Details', true, card).click();
+    await app.button(MATCH, false, card).click();
+    await app.expectFocus(
+      'The title of the match',
+      card.getByRole('heading', { name: 'Match', exact: true }),
+    );
+    for (const text of [
+      `Checked on ${dayFromToday(0)}.`,
+      '75% · counts 100% · 3 of 4 points',
+      'You are studying for one at CentraleSupélec.',
+      'Your Career Database does not name it.',
+      'Python (Skills)',
+      'has no active focus area to compare it with',
+      'You live near Paris.',
+      'Paris Area, France (where you live)',
+    ]) {
+      await app.sees(text, card);
+    }
+    await app.expect('What does not fit', () => card.getByText('Does not fit', { exact: true }).count(), 1);
+  },
+  'TRK-30': async (app) => {
+    await addMatched(app);
+    const area = await app.openForm('Focus Areas', 'Focus Area');
+    await area.getByRole('textbox', { name: /^Title/ }).first().fill('TEST Simulation');
+    await app.button('Create Entry').click();
+    await area.waitFor({ state: 'hidden' });
+    await app.openApplications();
+    const card = app.application(ROLE);
+    await app.button(MATCH, false, card).click();
+    await app.sees('your Career Database changed after that', card);
+    await app.button('Check Again', true, card).click();
+    await app.sees(app.button('Strong match · 83%, but 1 condition does not fit', false, card));
+    await app.sees('75% · counts 70% · 3 of 4 points', card);
+    await app.sees('100% · counts 30% · 2 of 2 points', card);
+    await app.sees('In your focus areas', card);
+    await app.sees('TEST Simulation (Focus Areas)', card);
+    await app.expect(
+      'Out of date',
+      () => card.getByText('changed after that').count(),
+      0,
+    );
+  },
+  'TRK-31': async (app) => {
+    await addPosition(app);
+    const card = app.application(ROLE);
+    const check = app.button('Check the Match with AI', true, card);
+    // The standard form is there, so only the match is asked for.
+    await app.button('Put in English with AI', true, card).click();
+    await app.sees('In short', card);
+    await app.conditions({ seconds: 2 });
+    await check.click();
+    await app.sees('Checking the match...', card);
+    await app.button('Stop', true, card).click();
+    await app.seesNo('Checking the match...', card);
+    await app.page.waitForTimeout(3000);
+    await app.restart();
+    await app.openApplications();
+    await app.openDetails(ROLE);
+    await app.sees('This is not your chance of being hired.', card);
+    await app.expect('A result', () => app.button(/match · \d+%/).count(), 0);
+    // It goes on in another view.
+    await check.click();
+    await app.sees('Checking the match...', card);
+    await app.goTo(1);
+    await app.page.waitForTimeout(3000);
+    await app.openApplications();
+    await app.sees(app.button(MATCH, false, card));
+  },
+  'TRK-32': async (app) => {
+    // Written for an event, which has no posting to compare.
+    await app.addApplication({
+      documents: ['resume'],
+      strategy: 'networking_resume',
+      role: 'Forum',
+      company: 'TEST Beta',
+    });
+    await app.openApplications();
+    await save(app, await describePosition(app), 'Save Application');
+    const card = app.application(ROLE);
+    await app.sees('The match can be checked once the job posting has a text.', card);
+    await app.expect('The check', () => app.button('Check the Match with AI').count(), 0);
+    await app.button('Edit Job Posting', true, card).first().click();
+    const dialog = app.page.getByRole('dialog', { name: 'Edit Job Posting' });
+    await app.field('Original text (optional)', dialog).fill(POSTING);
+    await save(app, dialog, 'Save Job Posting');
+    await app.sees(app.button('Check the Match with AI', true, card));
+    await app.conditions({ offline: true });
+    await app.button('Check the Match with AI', true, card).click();
+    await app.sees('The match was not checked, because the job posting could not be put in', card);
+    await app.conditions({});
+    await app.button('Check the Match with AI', true, card).click();
+    await app.sees(app.button(MATCH, false, card));
+    const event = app.application('Forum');
+    await app.openDetails('Forum');
+    await app.sees('There was no posting', event);
+    await app.expect(
+      'The match of an event',
+      () => event.getByRole('heading', { name: 'Match' }).count(),
+      0,
+    );
+  },
+  'TRK-33': async (app) => {
+    await app.addApplication({ role: 'Unchecked One', company: 'TEST Alpha' });
+    await addMatched(app);
+    const titles = () => titlesOf(app);
+    await app.choose('Sort by', 'Match');
+    await app.expect('The best first', titles, [ROLE, 'Unchecked One']);
+    await app.button('Sort descending').click();
+    await app.expect('The other way', titles, [ROLE, 'Unchecked One']);
+    if ((await app.field('Match').count()) === 0) {
+      await app.button('More filters').click();
+    }
+    for (const [value, expected] of [
+      ['Not checked', ['Unchecked One']],
+      ['Good match', [ROLE]],
+    ]) {
+      await app.choose('Match', value);
+      await app.expect(value, titles, expected);
+    }
   },
 };

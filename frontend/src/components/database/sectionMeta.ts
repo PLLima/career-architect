@@ -84,7 +84,7 @@ export const PROFILE_SECTIONS: SectionConfig[] = [
     label: 'Focus Areas',
     singular: 'Focus Area',
     description:
-      'Specialty pillars shown on your portfolio website, each with an icon.',
+      'The work you look for: shown on your portfolio website and compared with job postings.',
   },
   {
     key: 'volunteering',

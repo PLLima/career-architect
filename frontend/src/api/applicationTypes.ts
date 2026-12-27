@@ -127,6 +127,61 @@ export interface ApplicationDetails extends FoundThrough {
   notes: string;
 }
 
+export type MatchLineKind = 'required' | 'preferred' | 'tool' | 'duty' | 'team' | 'condition';
+export type MatchVerdict =
+  | 'met'
+  | 'partly'
+  | 'missing'
+  | 'only_you'
+  | 'not_about_the_work'
+  | 'not_compared';
+export type MatchPartName = 'asked' | 'work';
+export type MatchLevel = 'strong' | 'good' | 'partial' | 'weak';
+
+/** What proves a line: an entry with its title at that time, an answer or the place. */
+export interface MatchProof {
+  section: string;
+  /** Empty for what is no entry of the Career Database. */
+  id: string;
+  title: string;
+}
+
+/** One thing a posting says, how it compares and why. */
+export interface MatchLine {
+  text: string;
+  kind: MatchLineKind;
+  verdict: MatchVerdict;
+  proof: MatchProof[];
+  note: string;
+}
+
+/** One part of the number and the lines it is made of. */
+export interface MatchPart {
+  name: MatchPartName;
+  points: number;
+  max_points: number;
+  /** `null` when it does not count. */
+  percent: number | null;
+  /** How much of the number it makes, in percent. */
+  share: number;
+  /** Why it does not count, or "". */
+  reason: '' | 'too_few' | 'no_focus_areas' | 'nothing_said' | 'nothing_counts';
+  lines: MatchLine[];
+}
+
+/** How much of what a posting asks for the Career Database proves. */
+export interface Match {
+  /** `null` when too few lines count for a number. */
+  score: number | null;
+  level: MatchLevel | null;
+  parts: MatchPart[];
+  /** They do not change the number. */
+  conditions: MatchLine[];
+  checked_at: string;
+  /** Whether what was compared changed since, or the way it is compared: then nothing is shown. */
+  outdated: '' | 'changed' | 'method';
+}
+
 export interface Application extends ApplicationDetails {
   id: string;
   posting: Posting;
@@ -144,6 +199,8 @@ export interface Application extends ApplicationDetails {
   notes_original: string;
   /** Whether something is not in English yet, or the posting not in its standard form. */
   needs_english: boolean;
+  /** `null` when it was not checked yet. */
+  match: Match | null;
   created_at: string;
   updated_at: string;
 }
@@ -160,7 +217,8 @@ export interface EnglishDraft extends EnglishInput {
   model_used: string;
 }
 
-export interface EnglishRequest {
+/** Which model works on an application. */
+export interface ApplicationModelRequest {
   provider?: LLMProvider;
   gemini_tier?: GeminiTier;
 }

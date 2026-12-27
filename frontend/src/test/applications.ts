@@ -1,4 +1,10 @@
-import type { Application, PostingBrief, StatusStep } from '../api/applicationTypes';
+import type {
+  Application,
+  Match,
+  MatchLine,
+  PostingBrief,
+  StatusStep,
+} from '../api/applicationTypes';
 import type { ArchivedDocument } from '../api/profileTypes';
 import { type StatusKey, statusOf } from '../utils/applicationStatus';
 
@@ -28,6 +34,78 @@ export const makeBrief = (patch: Partial<PostingBrief> = {}): PostingBrief => ({
   process: [],
   team: [],
   other: [],
+  ...patch,
+});
+
+/** One compared line of a posting. */
+export const makeLine = (patch: Partial<MatchLine> = {}): MatchLine => ({
+  text: 'Python',
+  kind: 'required',
+  verdict: 'met',
+  proof: [{ section: 'skills', id: 'sk-1', title: 'Python' }],
+  note: '',
+  ...patch,
+});
+
+/** A match whose parts add up to its number, with one condition that does not fit. */
+export const makeMatch = (patch: Partial<Match> = {}): Match => ({
+  score: 72,
+  level: 'good',
+  parts: [
+    {
+      name: 'asked',
+      points: 5.5,
+      max_points: 7,
+      percent: 79,
+      share: 70,
+      reason: '',
+      lines: [
+        makeLine({ note: 'You used it in two projects.' }),
+        makeLine({
+          text: 'A master’s degree',
+          proof: [{ section: 'education', id: 'e-1', title: 'MIT, Master of Science' }],
+        }),
+        makeLine({ text: 'Rust', verdict: 'missing', proof: [], note: 'You name no work with it.' }),
+        makeLine({ text: 'Sailing', kind: 'preferred', verdict: 'partly' }),
+        makeLine({ text: 'Travels often', verdict: 'only_you', proof: [] }),
+        makeLine({ text: 'MATLAB', kind: 'tool' }),
+        makeLine({ text: 'Speaks well', verdict: 'not_compared', proof: [] }),
+      ],
+    },
+    {
+      name: 'work',
+      points: 1.5,
+      max_points: 3,
+      percent: 50,
+      share: 30,
+      reason: '',
+      lines: [
+        makeLine({
+          text: 'Build engines',
+          kind: 'duty',
+          verdict: 'partly',
+          proof: [{ section: 'focusAreas', id: 'f-1', title: 'Simulation' }],
+        }),
+        makeLine({ text: 'Join the meeting', kind: 'duty', verdict: 'not_about_the_work', proof: [] }),
+        makeLine({ text: 'A sales team', kind: 'team', verdict: 'partly', proof: [] }),
+      ],
+    },
+  ],
+  conditions: [
+    makeLine({ text: 'In Paris', kind: 'condition', proof: [
+      { section: 'location', id: '', title: 'Paris Area, France' },
+    ] }),
+    makeLine({
+      text: 'Starts in September 2027',
+      kind: 'condition',
+      verdict: 'missing',
+      proof: [{ section: 'answers', id: '', title: 'Start date: July 2027' }],
+      note: 'You said that you can start in July 2027.',
+    }),
+    makeLine({ text: 'A salary', kind: 'condition', verdict: 'only_you', proof: [] }),
+  ],
+  checked_at: '2026-12-20T10:00:00+00:00',
+  outdated: '',
   ...patch,
 });
 
@@ -87,6 +165,7 @@ export function makeApplication({
     company_research_original: '',
     notes_original: '',
     needs_english: false,
+    match: null,
     created_at: '2026-11-30T09:00:00+00:00',
     updated_at: '2026-12-01T10:00:00+00:00',
     ...patch,

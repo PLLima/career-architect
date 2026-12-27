@@ -11,6 +11,7 @@ import { StrategyBanner } from './components/StrategyBanner';
 import { StudioHeader } from './components/StudioHeader';
 import { RestoredDraftNote } from './components/ui/RestoredDraftNote';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
+import { makeApplication, makeMatch } from './test/applications';
 import { accessibilityProblems } from './test/axe';
 import { EXPORT_PROFILE } from './test/exportProfile';
 import { createMockApi } from './test/mockStudioApi';
@@ -33,6 +34,21 @@ const sectionButtons = () =>
 describe('accessibility (WCAG 2.1 A and AA)', () => {
   it.each(['home', 'studio', 'intake', 'database', 'applications'] as const)('%s has no known problem', async (view) => {
     await renderApp(view);
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in a match with every reason shown, and in one that failed', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    vi.spyOn(api, 'fetchApplications').mockResolvedValue([
+      makeApplication({ match: makeMatch({ outdated: 'changed' }) }),
+    ]);
+    vi.spyOn(api, 'checkApplicationMatch').mockRejectedValue(new Error('No connection.'));
+    render(<App api={api} initialView="applications" />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Good match/ }));
+    fireEvent.click(screen.getByRole('button', { name: /more lines: What they ask for$/ }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Check Again' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No connection.');
     expect(await accessibilityProblems()).toEqual([]);
   });
 

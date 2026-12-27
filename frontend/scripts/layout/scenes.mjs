@@ -363,6 +363,29 @@ export function makeScenes(page, address) {
         .click();
       await page.getByRole('list', { name: 'Stages' }).scrollIntoViewIfNeeded();
     },
+    // Every kind of line with its reason, two conditions that do not fit included.
+    applicationMatch: async () => {
+      await goTo(5);
+      await button(/^Good match · 72%, but 2 conditions do not fit/).click();
+      await button('2 more lines: What they ask for').click();
+      await page.getByText('17.5 of 24 points').waitFor();
+    },
+    // Without a number, out of date, and checked again without an end.
+    applicationMatchAgain: async () => {
+      await page.evaluate(() => {
+        const answer = window.fetch;
+        window.fetch = (input, init) =>
+          String(input).endsWith('/match') ? new Promise(() => undefined) : answer(input, init);
+      });
+      await goTo(5);
+      await page
+        .getByRole('article', { name: 'Quant Intern' })
+        .first()
+        .getByRole('button', { name: 'Details', exact: true })
+        .click();
+      await button('Check Again').click();
+      await page.getByText('Checking the match...').scrollIntoViewIfNeeded();
+    },
     applicationOriginal: async () => {
       await scenes.applicationDetails();
       await button('Original text: Job posting').click();

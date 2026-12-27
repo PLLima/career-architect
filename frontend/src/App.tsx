@@ -52,6 +52,7 @@ import { useKeptAttachments } from './hooks/useKeptAttachments';
 import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useEnglishTexts } from './hooks/useEnglishTexts';
+import { useMatchChecks } from './hooks/useMatchChecks';
 import { useExternalLinks } from './hooks/useExternalLinks';
 import { useSystemTheme } from './hooks/useSystemTheme';
 import { followFieldEdits } from './utils/fieldHistory';
@@ -181,6 +182,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   };
 
   const english = useEnglishTexts(api);
+  const matches = useMatchChecks(api, english.write);
   const handleApplicationCount = useCallback((applications: number) => {
     setProfileCounts((counts) => counts && { ...counts, applications });
   }, []);
@@ -2041,6 +2043,12 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             onPutInEnglish={(id) =>
               void english.write(id, { provider, geminiTier: activeGeminiTier })
             }
+            matchRuns={matches.runs}
+            matchResult={matches.stored}
+            onCheckMatch={(application) =>
+              void matches.check(application, { provider, geminiTier: activeGeminiTier })
+            }
+            onStopMatch={matches.stop}
           />
         )}
 

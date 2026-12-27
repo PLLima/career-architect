@@ -906,6 +906,7 @@ describe('StudioApiClient', () => {
     await client.suggestGitHubRepository('PLLima', 'x', { provider: 'gemini' });
     await client.draftLinkedInText({ section: 'profileCore' });
     await client.draftLinkedInPost({ section: 'projects', item_id: 'p1', locales: ['en'], notes: '' });
+    await client.checkApplicationMatch('a/1', { provider: 'gemini' });
 
     expect(mockFetch.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([
       ['http://127.0.0.1:8000/api/github/status', 'GET'],
@@ -917,6 +918,7 @@ describe('StudioApiClient', () => {
       ['http://127.0.0.1:8000/api/github/repos/PLLima/x/suggestions', 'POST'],
       ['http://127.0.0.1:8000/api/linkedin/texts', 'POST'],
       ['http://127.0.0.1:8000/api/linkedin/posts', 'POST'],
+      ['http://127.0.0.1:8000/api/applications/a%2F1/match', 'POST'],
     ]);
     expect(JSON.parse(String(mockFetch.mock.calls[4][1]?.body))).toEqual({ content: '# Hi' });
     expect(JSON.parse(String(mockFetch.mock.calls[5][1]?.body))).toEqual({ description: 'New' });

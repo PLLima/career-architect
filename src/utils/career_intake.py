@@ -29,6 +29,7 @@ from src.api.profile_schemas import (
 from src.config import Config
 from src.db.entry_similarity import entry_label, find_similar_entries
 from src.db.professional_crud import ProfessionalRepository
+from src.utils.attached_files import extract_text_from_uploaded_file
 from src.utils.entry_checks import LANGUAGES, read_language, read_month
 from src.utils.intake_changes import (
     PROFILE_CHARS,
@@ -56,7 +57,6 @@ from src.utils.jd_image_extractor import (
     extract_text_with_tesseract,
 )
 from src.utils.link_sources import KnownLinks, with_known_link
-from src.utils.networking_context import extract_text_from_uploaded_file
 from src.utils.skill_sorter import is_soft_skill_category
 from src.utils.structured_llm import ask_for_json, extract_json_object
 

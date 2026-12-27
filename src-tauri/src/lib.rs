@@ -74,7 +74,7 @@ pub fn validate_local_folder_path(raw: &str) -> Result<PathBuf, String> {
 pub const MAX_LOCAL_ATTACHMENT_BYTES: u64 = 10 * 1024 * 1024;
 
 /// File extensions Career Intake and the job sidebar accept as attachments: images,
-/// PDFs, and the text/code types the sidecar decodes (`networking_context.py`).
+/// PDFs, and the text/code types the sidecar decodes (`attached_files.py`).
 pub const LOCAL_ATTACHMENT_EXTENSIONS: &[&str] = &[
     "png", "jpg", "jpeg", "webp", "pdf", "txt", "md", "markdown", "rst", "csv", "log", "json",
     "yaml", "yml", "toml", "xml", "html", "css", "tex", "py", "js", "jsx", "ts", "tsx", "java",

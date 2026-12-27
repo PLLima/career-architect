@@ -52,9 +52,9 @@ from src.api.service import (
 )
 from src.api.sse import EventStreamResponse
 from src.api.starting_resume_routes import register_starting_resume_routes
+from src.utils.attached_files import extract_text_from_uploaded_file
 from src.utils.clarification_detector import detect_clarification_questions
 from src.utils.github_profile import GitHubProfileClient
-from src.utils.networking_context import extract_text_from_uploaded_file
 from src.utils.pdf_compiler import render_pdf_page_png
 
 logger = logging.getLogger(__name__)

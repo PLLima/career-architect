@@ -11,13 +11,13 @@ import { chooseCountry } from './test/selectMenu';
 import { type KeptAttachment, keepAttachments, loadKeptAttachments } from './utils/keptAttachments';
 
 const [JOB] = pages;
+const LONG = pages[pages.length - 1];
 const NOTE = 'They want Rust: ';
 
 const answerFor = ({ url, title, quote }: (typeof pages)[number]): ReadLinkResponse => ({
   url,
   title,
   quote,
-  is_cut: false,
 });
 
 function apiWithPages(): StudioApiClient {
@@ -172,10 +172,10 @@ describe('a link in the job description', () => {
       kept({ result: JOB.quote.replace(JOB.text, 'x'.repeat(30_000)) }),
       kept({ result: undefined }),
       kept({ id: 7 as never }),
-      kept({ isCut: true }),
+      kept({ link: LONG.url, result: LONG.quote }),
     ]);
     expect(await loadKeptAttachments('studio')).toEqual([
-      kept({ name: JOB.title, isCut: true }),
+      kept({ name: LONG.title, link: LONG.url, result: LONG.quote }),
     ]);
   });
 

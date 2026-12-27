@@ -8,16 +8,19 @@ export interface QuotedPage {
   url: string;
   title: string;
   text: string;
+  /** Whether the page goes on after `text`. */
+  isCut: boolean;
 }
 
-const PAGE_RE = /^\[Page: (?:(.*), )?(https?:\/\/\S+)\]\n([\s\S]*?)\n\[End of page\]$/gm;
+const PAGE_RE = /^\[Page: (?:(.*), )?(https?:\/\/\S+)\]\n([\s\S]*?)(\n\[The page goes on\])?\n\[End of page\]$/gm;
 
 /** The pages quoted in `text`, in their order. */
 export function quotedPages(text: string): QuotedPage[] {
-  return [...text.matchAll(PAGE_RE)].map(([, title = '', url, quoted]) => ({
+  return [...text.matchAll(PAGE_RE)].map(([, title = '', url, quoted, cut]) => ({
     url,
     title,
     text: quoted,
+    isCut: Boolean(cut),
   }));
 }
 

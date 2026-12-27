@@ -68,7 +68,8 @@ describe('the links in a text', () => {
 
 describe('the links that are offered', () => {
   const link = (number: number) => `https://a.example/${number}`;
-  const read: LinkState = { phase: 'read', title: 'A job', text: 'Rust', isCut: false };
+  const page = { url: link(1), title: 'A job', text: 'Rust', isCut: false };
+  const read: LinkState = { phase: 'read', page };
   const urls = (found: ReturnType<typeof linkRows>) => found.rows.map(({ url }) => url);
 
   it('are at most five at a time, next to those that were read', () => {
@@ -95,9 +96,10 @@ describe('the links that are offered', () => {
   });
 
   it('are not read twice when the field quotes their page', () => {
-    const [{ url, title, quote }] = pages;
+    const [{ quote, ...page }] = pages;
+    const { url } = page;
     expect(linkRows(`${url}\n\n${quote}`, new Map()).rows).toEqual([
-      { url, state: { phase: 'inText', title }, isTyped: true, repository: undefined },
+      { url, state: { phase: 'inText', page }, isTyped: true, repository: undefined },
     ]);
     // Without the link itself, there is nothing to offer.
     expect(linkRows(quote, new Map()).rows).toEqual([]);

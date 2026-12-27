@@ -57,8 +57,10 @@ class TestReadLink(unittest.TestCase):
             {
                 "url": LINK,
                 "title": "Engineer",
-                "quote": f"[Page: Engineer, {LINK}]\nRust, in Toulouse.\n[End of page]",
-                "is_cut": True,
+                "quote": (
+                    f"[Page: Engineer, {LINK}]\nRust, in Toulouse.\n"
+                    "[The page goes on]\n[End of page]"
+                ),
             },
         )
         self.read_page.assert_called_once_with(LINK)
@@ -139,7 +141,10 @@ class TestQuotedPage(unittest.TestCase):
         """Both sides are tested with the same examples."""
         for example in EXAMPLES:
             with self.subTest(url=example["url"]):
-                quote = quoted_page(ReadPage(example["url"], example["title"], example["text"]))
+                page = ReadPage(
+                    example["url"], example["title"], example["text"], is_cut=example["isCut"]
+                )
+                quote = quoted_page(page)
                 self.assertEqual(quote, example["quote"])
                 self.assertTrue(with_page_rule(f"Notes\n\n{quote}").startswith(PAGE_RULE))
 

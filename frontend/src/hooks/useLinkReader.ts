@@ -74,11 +74,9 @@ export function useAttachedLinks(
   const { items } = list;
   const reader = useLinkReader(readLink, (page) => list.addPage(page, phase), list.clearings);
   const states = useMemo(() => {
-    const attached = items.flatMap(({ link, name, result, isCut = false }) => {
-      const [page] = link && result ? quotedPages(result) : [];
-      const state: LinkState = { phase: 'read', title: name, text: page?.text ?? '', isCut };
-      return page ? [[page.url, state] as const] : [];
-    });
+    const attached = items
+      .flatMap(({ link, result = '' }) => (link ? quotedPages(result) : []))
+      .map((page): [string, LinkState] => [page.url, { phase: 'read', page }]);
     return new Map([...reader.states, ...attached]);
   }, [items, reader.states]);
 

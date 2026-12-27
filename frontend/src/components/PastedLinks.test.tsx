@@ -14,7 +14,8 @@ const OTHER = 'https://other.example/jobs/7';
 const pageOf = (url: string, text = 'Rust, in Toulouse.', isCut = false): ReadLinkResponse => {
   const title = url === JOB ? 'Embedded Engineer' : '';
   const heading = title ? `${title}, ${url}` : url;
-  return { url, title, quote: `[Page: ${heading}]\n${text}\n[End of page]`, is_cut: isCut };
+  const end = isCut ? '[The page goes on]\n[End of page]' : '[End of page]';
+  return { url, title, quote: `[Page: ${heading}]\n${text}\n${end}` };
 };
 
 /** Answers each request when the test says so, and ends with the request like the client. */

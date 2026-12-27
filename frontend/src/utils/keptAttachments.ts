@@ -54,11 +54,11 @@ async function inStore<T>(
 let lastChange: Promise<unknown> = Promise.resolve();
 
 async function toStored({ id, link, name, file, phase, result, ...rest }: KeptAttachment) {
-  const { detail, batchId, isCut } = rest;
+  const { detail, batchId } = rest;
   const kept = { id, name, isProcessed: phase === 'processed', result };
   return file
     ? { ...kept, type: file.type, bytes: await file.arrayBuffer(), detail, batchId }
-    : { ...kept, link, isCut };
+    : { ...kept, link };
 }
 
 /** Keep these for `owner`, in place of the ones kept before. */
@@ -86,7 +86,7 @@ const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
 /** The page as it was read, or nothing when it is not the whole page of its link. */
-function readPage({ id, link, result, isCut, isProcessed }: Record<string, unknown>) {
+function readPage({ id, link, result, isProcessed }: Record<string, unknown>) {
   const quote = textOf(result) ?? '';
   const [page] = quote.length <= MAX_QUOTE_CHARS ? quotedPages(quote) : [];
   if (typeof id !== 'string' || page?.url !== link || withoutQuotedPages(quote)) {
@@ -100,7 +100,6 @@ function readPage({ id, link, result, isCut, isProcessed }: Record<string, unkno
     phase: isProcessed === true ? 'processed' : 'attached',
     link: page.url,
     result: quote,
-    isCut: isCut === true,
   };
   return [kept];
 }

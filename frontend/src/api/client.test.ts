@@ -181,7 +181,7 @@ describe('StudioApiClient', () => {
   });
 
   it('has one link read, which can be stopped', async () => {
-    const page = { url: 'https://a.example', title: 'A', quote: '[Page: ...', is_cut: false };
+    const page = { url: 'https://a.example', title: 'A', quote: '[Page: ...' };
     const mockFetch = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify(page), { status: 200 }))

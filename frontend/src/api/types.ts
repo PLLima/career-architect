@@ -323,10 +323,8 @@ export interface ReadLinkResponse {
   /** As it was pasted. */
   url: string;
   title: string;
-  /** The text between the marks that say where it came from (`utils/quotedPages.ts`). */
+  /** The text between its marks, which also say when it was cut (`utils/quotedPages.ts`). */
   quote: string;
-  /** Whether the page goes on after it. */
-  is_cut: boolean;
 }
 
 export interface ClarificationQuestion {

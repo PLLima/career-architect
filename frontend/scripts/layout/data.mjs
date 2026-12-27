@@ -675,8 +675,8 @@ function pageOf(url) {
     ];
   }
   const title = `Simulation Engineer for Real-Time Orbital Mechanics (m/f/d) | ${TEXT}`;
-  const quote = `[Page: ${title}, ${url}]\n${`${TEXT}\n\n`.repeat(30)}End.\n[End of page]`;
-  return [{ url, title, quote, is_cut: true }];
+  const quote = `[Page: ${title}, ${url}]\n${`${TEXT}\n\n`.repeat(30)}End.\n[The page goes on]\n[End of page]`;
+  return [{ url, title, quote }];
 }
 
 /** Answers a request of the page; nothing ever leaves the computer. */

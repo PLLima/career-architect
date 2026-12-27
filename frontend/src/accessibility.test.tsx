@@ -321,8 +321,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
       .mockResolvedValueOnce({
         url: 'https://a.example/1',
         title: 'A job',
-        quote: '[Page: A job, https://a.example/1]\nRust\n[End of page]',
-        is_cut: true,
+        quote: '[Page: A job, https://a.example/1]\nRust\n[The page goes on]\n[End of page]',
       })
       .mockRejectedValueOnce(new Error('This page asks for a login.'))
       .mockReturnValueOnce(new Promise(() => undefined));

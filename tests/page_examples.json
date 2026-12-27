@@ -3,18 +3,28 @@
     "url": "https://careers.example/jobs/42",
     "title": "Embedded Engineer | Acme",
     "text": "Embedded Engineer\n\nRust and C++, in Toulouse.",
-    "quote": "[Page: Embedded Engineer | Acme, https://careers.example/jobs/42]\nEmbedded Engineer\n\nRust and C++, in Toulouse.\n[End of page]"
+    "quote": "[Page: Embedded Engineer | Acme, https://careers.example/jobs/42]\nEmbedded Engineer\n\nRust and C++, in Toulouse.\n[End of page]",
+    "isCut": false
   },
   {
     "url": "https://careers.example/brochure.pdf",
     "title": "",
     "text": "A brochure",
-    "quote": "[Page: https://careers.example/brochure.pdf]\nA brochure\n[End of page]"
+    "quote": "[Page: https://careers.example/brochure.pdf]\nA brochure\n[End of page]",
+    "isCut": false
   },
   {
     "url": "https://careers.example/a_(b)?c=[1],2#d",
     "title": "Jobs, see https://other.example, all of them",
     "text": "One line",
-    "quote": "[Page: Jobs, see https://other.example, all of them, https://careers.example/a_(b)?c=[1],2#d]\nOne line\n[End of page]"
+    "quote": "[Page: Jobs, see https://other.example, all of them, https://careers.example/a_(b)?c=[1],2#d]\nOne line\n[End of page]",
+    "isCut": false
+  },
+  {
+    "url": "https://careers.example/jobs/long",
+    "title": "Embedded Engineer",
+    "text": "The first of many lines",
+    "isCut": true,
+    "quote": "[Page: Embedded Engineer, https://careers.example/jobs/long]\nThe first of many lines\n[The page goes on]\n[End of page]"
   }
 ]

@@ -25,10 +25,8 @@ class ReadLinkResponse(BaseModel):
 
     url: str
     title: str
-    # The text between the marks that say where it came from.
+    # The text between the marks that say where it came from, and whether it is all of it.
     quote: str
-    # Whether the page goes on after it.
-    is_cut: bool
 
 
 def register_link_routes(api: FastAPI) -> None:
@@ -44,6 +42,4 @@ def register_link_routes(api: FastAPI) -> None:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except RunStoppedError as exc:
             raise HTTPException(status_code=503, detail="The reading was stopped.") from exc
-        return ReadLinkResponse(
-            url=page.url, title=page.title, quote=quoted_page(page), is_cut=page.is_cut
-        )
+        return ReadLinkResponse(url=page.url, title=page.title, quote=quoted_page(page))

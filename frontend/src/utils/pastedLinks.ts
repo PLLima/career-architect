@@ -1,14 +1,14 @@
 /** The links in a text that somebody typed or pasted, and what became of each. */
-import { quotedPages, withoutQuotedPages } from './quotedPages';
+import { type QuotedPage, quotedPages, withoutQuotedPages } from './quotedPages';
 
 /** So many links are offered at a time. */
 export const MAX_OFFERED_LINKS = 5;
 
 export type LinkState =
   | { phase: 'reading' }
-  | { phase: 'read'; title: string; text: string; isCut: boolean }
+  | { phase: 'read'; page: QuotedPage }
   /** The page is quoted in the field itself. */
-  | { phase: 'inText'; title: string }
+  | { phase: 'inText'; page: QuotedPage }
   /** A repository that was imported from GitHub. */
   | { phase: 'imported' }
   | { phase: 'failed'; problem: string };
@@ -95,7 +95,7 @@ export function linkRows(
   const typed = linksIn(text);
   // Such as the posting of an application, which was read when its first document was written.
   const inText = new Map<string, LinkState>(
-    quotedPages(text).map(({ url, title }) => [url, { phase: 'inText', title }]),
+    quotedPages(text).map((page) => [page.url, { phase: 'inText', page }]),
   );
   const rows = [
     ...typed.map((url) => ({ url, state: inText.get(url) ?? states.get(url), isTyped: true })),

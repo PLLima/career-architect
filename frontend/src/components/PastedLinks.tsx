@@ -23,11 +23,16 @@ function describe({ state, repository }: LinkRow): string {
     case 'reading':
       return 'Reading the page...';
     case 'read':
-      return state.isCut
-        ? `The page is long: only its first ${countCharacters(state.text)} were read. Paste what is missing.`
-        : `${countCharacters(state.text)} read`;
-    case 'inText':
-      return 'The text of the page is in the field.';
+    case 'inText': {
+      const { text, isCut } = state.page;
+      const isRead = state.phase === 'read';
+      if (isCut) {
+        return `The page is long: only its first ${countCharacters(text)} ${
+          isRead ? 'were read' : 'are in the field'
+        }. Paste what is missing.`;
+      }
+      return isRead ? `${countCharacters(text)} read` : 'The text of the page is in the field.';
+    }
     case 'imported':
       return 'Imported from GitHub';
     case 'failed':
@@ -70,7 +75,7 @@ function Row({
   const textId = useId();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const label = compactLinkLabel(url);
-  const title = state && 'title' in state && state.title !== url ? state.title : '';
+  const title = state && 'page' in state ? state.page.title : '';
   const { icon: Icon, look } = ICONS[state?.phase ?? ''] ?? {
     icon: repository ? FolderGit2 : Link2,
     look: 'text-text-muted',
@@ -171,7 +176,7 @@ function Row({
           tabIndex={0}
           className="max-h-56 cursor-text select-text overflow-y-auto whitespace-pre-wrap rounded-lg border border-border-subtle bg-surface-base p-2.5 text-[11px] leading-relaxed text-text-secondary wrap-anywhere"
         >
-          {state.text}
+          {state.page.text}
         </div>
       )}
     </li>

@@ -615,7 +615,7 @@ describe('MultimodalIntakeView', () => {
   describe('with links in the notes', () => {
     const PAGE = 'https://rocket.example/about';
     const QUOTE = `[Page: My rocket, ${PAGE}]\nIt flew.\n[End of page]`;
-    const page = { url: PAGE, title: 'My rocket', quote: QUOTE, is_cut: false };
+    const page = { url: PAGE, title: 'My rocket', quote: QUOTE };
     const type = (notes: string) =>
       fireEvent.change(screen.getByLabelText(/Career Update Notes/i), { target: { value: notes } });
     const draftEntry = () => screen.getByRole('button', { name: /Draft Entry/i });

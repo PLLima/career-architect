@@ -48,8 +48,6 @@ export interface Attachment {
   batchId?: string;
   /** The address of a page that was read, whose text is the `result`. It has no file. */
   link?: string;
-  /** Whether the page goes on after what was read. */
-  isCut?: boolean;
 }
 
 export interface AttachmentLimits {
@@ -266,7 +264,6 @@ export function useAttachmentList(limits: AttachmentLimits = {}) {
         phase,
         link: page.url,
         result: page.quote,
-        isCut: page.is_cut,
       };
       commit((prev) => [...prev.filter(({ link }) => link !== page.url), added]);
     },

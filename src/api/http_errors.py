@@ -7,13 +7,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-import httpx
 from fastapi import HTTPException
 from pydantic import ValidationError
 from pymongo.errors import ConnectionFailure
 
 from src.api.entered_values import ENTERED_VALUE_ERROR
 from src.config import Config
+from src.utils.connection_errors import CONNECT_TIMEOUTS, TIMEOUTS, TRANSPORT_ERRORS
 from src.utils.entry_choice import EntryChoiceError
 from src.utils.github_profile import GitHubError
 from src.utils.shared_selection import EarlierResumeError
@@ -30,9 +30,9 @@ def _connection_problem(exc: BaseException) -> str | None:
     """What a lost connection means for the person, without the address that did not answer."""
     if isinstance(exc, ConnectionFailure):
         return f"Your Career Database {_CHECK_CONNECTION}"
-    if isinstance(exc, httpx.TimeoutException) and not isinstance(exc, httpx.ConnectTimeout):
+    if isinstance(exc, TIMEOUTS) and not isinstance(exc, CONNECT_TIMEOUTS):
         return "The AI model or online service did not answer in time. Try again in a moment."
-    if isinstance(exc, httpx.TransportError):
+    if isinstance(exc, TRANSPORT_ERRORS):
         return f"The AI model or online service {_CHECK_CONNECTION}"
     return None
 

@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import httpx
+import httpx2
 from fastapi import HTTPException
 from pymongo.errors import ServerSelectionTimeoutError
 
@@ -57,6 +58,10 @@ class ErrorTextTest(unittest.TestCase):
             (httpx.ConnectError(technical), "AI model or online service could not be reached"),
             (httpx.ConnectTimeout(technical), "AI model or online service could not be reached"),
             (httpx.ReadTimeout(technical), "did not answer in time"),
+            # Google's client has errors of its own.
+            (httpx2.ConnectError(technical), "AI model or online service could not be reached"),
+            (httpx2.ConnectTimeout(technical), "AI model or online service could not be reached"),
+            (httpx2.ReadTimeout(technical), "did not answer in time"),
             (ServerSelectionTimeoutError(technical), "Career Database could not be reached"),
         ):
             with self.subTest(type(error).__name__):

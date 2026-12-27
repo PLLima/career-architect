@@ -22,6 +22,7 @@ from pymongo import MongoClient
 
 from src.config import Config, switched_off_settings
 from src.utils.cloudinary_client import CloudinaryClient
+from src.utils.connection_errors import CONNECT_ERRORS, TRANSPORT_ERRORS
 from src.utils.count_of import count_of
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.jd_image_extractor import is_tesseract_available
@@ -105,8 +106,8 @@ def _gemini_problem(api_key: str, model: str) -> str | None:
         try:
             client.models.get(model=model)
             return None
-        except httpx.TransportError as exc:
-            if not isinstance(exc, httpx.ConnectError):
+        except TRANSPORT_ERRORS as exc:
+            if not isinstance(exc, CONNECT_ERRORS):
                 break
             if attempt == 0:
                 time.sleep(0.15)

@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import httpx
+import httpx2
 
 from src.config import (
     SETTINGS_FILE_ENV,
@@ -160,7 +161,7 @@ class TestHealthProbes(unittest.TestCase):
         mock_mongo_cls.return_value = mock_mongo
 
         first_client = MagicMock()
-        first_client.models.get.side_effect = httpx.ConnectError("transient dns blip")
+        first_client.models.get.side_effect = httpx2.ConnectError("transient dns blip")
         second_client = MagicMock()
         second_client.models.get.return_value = MagicMock()
         mock_genai_cls.side_effect = [first_client, second_client]
@@ -444,7 +445,7 @@ class TestHealthProbes(unittest.TestCase):
                 offline[service], "Gemini could not be reached. Check your internet connection."
             )
         self.assertIn("could not be reached", offline["ollama"])
-        slow = details(True, httpx.ReadTimeout("too slow"), 200)
+        slow = details(True, httpx2.ReadTimeout("too slow"), 200)
         self.assertEqual(slow["gemini"], offline["gemini"])
         refused = details(True, RuntimeError("401 API key not valid: paid-key"), 401)
         self.assertIn("Gemini refused the request. Check the API key", refused["gemini"])

@@ -218,6 +218,21 @@ The installers on the [Releases page](https://github.com/PLLima/career-architect
 
 Updating the app keeps the settings file and your documents. If a backend from a source checkout is already running on port 8000, the installed app still creates its settings file but uses that backend, with that backend's settings, instead of starting its own: stop it before trying new settings.
 
+### Before You Update to `v3.0.0`
+
+`v3.0.0` is being tested and not released yet. **Once it has saved to a database, `v2.5.0` and older versions must not use that database any more.** The same goes for a build of the current source code, whose header still shows the version before.
+
+1. **Copy the database first**, for example with `mongodump` or the backup of your provider.
+2. **Update every computer that uses this database**, and close the older version on all of them before the first start of the new one.
+3. **Do not go back.** The only safe way is to restore the copy first, which loses what was added since.
+
+There is nothing to convert: `v3.0.0` reads what `v2.5.0` stored, and gives each application its new form when it changes for the first time. `v2.5.0` still opens such an application, without a warning, but no longer handles it correctly:
+
+- It shows an unknown status, and neither the day the documents were sent nor how the position was found.
+- It creates a second application when another document is saved for the same position.
+- It refuses to save the details of an application with a status that it does not know, such as checks or a waiting list.
+- `v3.0.0` ignores what `v2.5.0` changes about how the position was found.
+
 ## Quick Start
 
 ### Prerequisites
@@ -352,7 +367,7 @@ Write into the real files: a tool that replaces one (`sed -i`, `mv`) breaks its 
 
 | Part | Goes up when | Commits since the last tag |
 | :---: | :--- | :--- |
-| **MAJOR** | People must act after updating, or lose something: saved data that needs a migration, a removed feature, or a setup or `.env` change that stops an existing installation from working | Any with `!` after the type, or a `BREAKING CHANGE:` footer |
+| **MAJOR** | People must act after updating, or lose something: saved data that needs a migration or that the version before can no longer use, a removed feature, or a setup or `.env` change that stops an existing installation from working | Any with `!` after the type, or a `BREAKING CHANGE:` footer |
 | **MINOR** | There is something new, and everything that worked still works | `feat` |
 | **PATCH** | Something that already existed works better: bugs, security, privacy, accessibility, speed | `fix`, `perf` |
 | *No release* | Nothing changes for the people who use the app | `docs`, `test`, `refactor`, `chore` |
@@ -363,9 +378,9 @@ To release a version:
 
 1. Change the version in `frontend/package.json`, `frontend/package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src/api/app.py`, update the docs that name it, and commit it alone as `chore(release): vX.Y.Z`. `tests/test_tauri_config.py` fails if any of them differs.
 2. Merge into `main` and wait for CI to pass. To check that the three installers still build before tagging, run **Release Desktop App** by hand (`workflow_dispatch`) with **draft** on, then delete the draft release.
-3. Tag that commit on `main` and push the tag: `git tag -a vX.Y.Z && git push origin vX.Y.Z`. The tag's message starts with `Release vX.Y.Z` and lists what changed.
+3. Tag that commit on `main` and push the tag: `git tag -a vX.Y.Z && git push origin vX.Y.Z`. The tag's message starts with `Release vX.Y.Z` and lists what changed. For a MAJOR version, what to do before updating comes first, also on its page under [Releases](https://github.com/PLLima/career-architect/releases).
 
-A pushed tag is never moved, deleted or reused: a faulty release is fixed by the next PATCH.
+A pushed tag is never moved, deleted or reused: a faulty release is fixed by the next PATCH, and a change that is not compatible gets the next MAJOR number. The tags before it stay as they are, because each still names a version that works with its own data.
 
 - **Automated Multi-OS Releases (`.github/workflows/release.yml`):** Pushing a version tag prepares a single draft GitHub Release, builds native installers on Linux (`ubuntu-24.04`), macOS (`macos-latest`), and Windows (`windows-latest`), and automatically publishes the release once all 3 platform builds succeed (leaving it in draft if any OS build fails).
 - **Bundled Backend:** Each installer carries the backend frozen by PyInstaller in folder mode (`scripts/build_desktop_backend.py`), shipped as the resource folder `career-architect-backend/` through `src-tauri/tauri.bundle.conf.json`. Folder mode unpacks nothing at each start, so the backend answers in about 2 seconds and leaves no temporary files behind when stopped. The release workflow builds it on each system and starts it once (`scripts/smoke_desktop_backend.py`) before building the installers. The desktop shell starts it with the user's settings file and data folder; a development build keeps running the checkout's Python sources.

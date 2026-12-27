@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from src.prompts.coder_prompts import get_coder_prompt, get_coder_retry_prompt
+from src.prompts.entry_choice_prompt import get_entry_choice_prompt
 from src.prompts.local_prompts import get_local_coder_prompt, get_local_reasoner_prompt
 from src.prompts.reasoner_prompts import get_reasoner_prompt
 from src.prompts.strategy_rules import (
@@ -208,7 +209,7 @@ class TestStrategyRules(unittest.TestCase):
         self.assertIn("excluding any award whose event a selected entry already names", rules)
         self.assertNotIn("BRAFITEC", rules)
 
-    def test_compact_one_page_plans_say_what_a_redundant_achievement_is(self):
+    def test_compact_one_page_layouts_say_what_a_redundant_achievement_is(self):
         """The resumes that list achievements say so; the Master CV keeps them all."""
         rule = "Achievements: NEVER one whose event a selected entry already names"
         results_first = "Achievements with a result (a prize, medal, ranking or competitive"
@@ -219,7 +220,7 @@ class TestStrategyRules(unittest.TestCase):
             ("networking_resume", False),
         ):
             with self.subTest(strategy=strategy):
-                prompt = get_local_reasoner_prompt("JD", {}, strategy)
+                prompt = get_local_coder_prompt("PLAN", strategy=strategy)
                 self.assertIs(rule in prompt, expected)
                 self.assertIs(results_first in prompt, expected)
                 self.assertIs(results_first in get_strategy_rules(strategy), expected)
@@ -273,13 +274,13 @@ class TestStrategyRules(unittest.TestCase):
         rendered_reasoner = get_reasoner_prompt(
             job_description="JD_TEXT",
             professional_data=sample_prof,
-            strategy="targeted_resume",
+            strategy="master_cv",
             target_language="pt-br",
         )
         expected_reasoner = (
             reasoner_template.replace("{job_description}", "JD_TEXT")
             .replace("{target_language}", "Brazilian Portuguese (pt-br)")
-            .replace("{strategy_rules}", TARGETED_RESUME_STRATEGY.strip(), 1)
+            .replace("{strategy_rules}", MASTER_CV_STRATEGY.strip(), 1)
             .replace(
                 "{professional_data}",
                 json.dumps(sample_prof, ensure_ascii=False, default=str),
@@ -371,23 +372,21 @@ class TestPromptGenerators(unittest.TestCase):
         )
         self.assertIn(expected_photo_line, prompt)
 
-    def test_reasoner_prompt_cardinality(self):
-        """Verify reasoner prompt contains blueprint directives including cardinality."""
+    def test_the_plan_of_a_master_cv_holds_everything(self):
+        """No budget of a one-page resume, which has a prompt of its own."""
         prompt = get_reasoner_prompt(
             job_description="Senior Linux Engineer",
             professional_data={"name": "Test User"},
-            strategy="targeted_resume",
         )
         self.assertIn("Senior Linux Engineer", prompt)
         self.assertIn("Target Language: English (en)", prompt)
         self.assertIn('{"name": "Test User"}', prompt)
-        self.assertIn(
-            "STRICTLY obey any `[TARGET MATCH]` cardinality caps",
-            prompt,
-        )
+        self.assertIn("STRICTLY obey the canonical section ordering", prompt)
+        self.assertIn("with nothing left out", prompt)
         self.assertIn("[TARGET MATCH]", prompt)
         self.assertIn("[SECONDARY ENTRY]", prompt)
-        self.assertIn("ONLY the candidate's latest/highest education level", prompt)
+        for one_page_text in ("latest/highest education level", "1-page", "{strategy_rules}"):
+            self.assertNotIn(one_page_text, prompt)
         self.assertIn("[Why?](#why", prompt)
 
     def test_one_page_strategies_restrict_education_to_latest_level(self):
@@ -521,7 +520,7 @@ class TestPromptGenerators(unittest.TestCase):
         self.assertIn("[Why?](#why", prompt)
         self.assertIn("NEVER output resume sections", prompt)
         self.assertIn("NEVER emit `[TARGET MATCH]` or `[SECONDARY ENTRY]` tags", prompt)
-        self.assertNotIn("Which `educations`, `experiences`, `projects`", prompt)
+        self.assertNotIn("EVERY `educations`, `experiences`, `projects`", prompt)
 
     def test_prompts_align_with_gold_standard_resume_and_cover_letter_rules(self):
         """Verify canonical section order, mailto header, bold rules, and dates."""
@@ -554,7 +553,6 @@ class TestPromptGenerators(unittest.TestCase):
         reasoner_resume = get_reasoner_prompt(
             job_description="Quant Analyst",
             professional_data={"name": "Ada"},
-            strategy="targeted_resume",
         )
         self.assertIn("NEVER condense, truncate, or strip `**bold**` markers", reasoner_resume)
         self.assertIn("Expected: Jun 2027", reasoner_resume)
@@ -630,8 +628,6 @@ class TestPromptGenerators(unittest.TestCase):
         resume_reasoner = get_reasoner_prompt(
             job_description="Role\n\n[Candidate Clarifications]\n- Duration: 5-6 monghts",
             professional_data={"name": "Ada"},
-            strategy="targeted_resume",
-            document_type="resume",
             target_language="en",
         )
         self.assertIn("Candidate Clarification Normalization", resume_reasoner)
@@ -781,22 +777,30 @@ class TestRulesForReadingAPosting(unittest.TestCase):
 
     rules = (POSTING_IS_NOT_PROOF, START_DATE_IS_NOT_A_PERIOD)
 
+    @staticmethod
+    def _choice(strategy: str) -> str:
+        return get_entry_choice_prompt(
+            "JD", {}, strategy=strategy, target_language="en", cultural_standard="anglo_saxon"
+        )
+
     def test_every_prompt_that_reads_a_posting_carries_the_rules(self) -> None:
-        """Targeted and networking resumes and cover letters, full and compact prompts."""
-        data = {"name": "Ada Lovelace"}
-        for strategy, document_type in (
-            ("targeted_resume", "resume"),
-            ("networking_resume", "resume"),
-            ("targeted_resume", "cover_letter"),
-        ):
-            for name, prompt in {
-                "full": get_reasoner_prompt("JD", data, strategy, document_type),
-                "compact": get_local_reasoner_prompt("JD", data, strategy, document_type),
-            }.items():
-                with self.subTest(strategy=strategy, document=document_type, prompt=name):
-                    for rule in self.rules:
-                        self.assertEqual(prompt.count(rule), 1)
-                    self.assertNotIn("availability window", prompt)
+        """The choice and the layout of targeted and networking resumes, and a letter's plan."""
+        letter = ("JD", {"name": "Ada Lovelace"}, "targeted_resume", "cover_letter")
+        prompts = {
+            "letter, full": get_reasoner_prompt(*letter),
+            "letter, compact": get_local_reasoner_prompt(*letter),
+        }
+        for strategy in ("targeted_resume", "networking_resume"):
+            prompts[f"{strategy}, choice"] = self._choice(strategy)
+            prompts[f"{strategy}, full layout"] = get_coder_prompt("PLAN", "resume", strategy)
+            prompts[f"{strategy}, compact layout"] = get_local_coder_prompt(
+                "PLAN", strategy=strategy
+            )
+        for name, prompt in prompts.items():
+            with self.subTest(prompt=name):
+                for rule in self.rules:
+                    self.assertEqual(prompt.count(rule), 1)
+                self.assertNotIn("availability window", prompt)
 
     def test_a_start_date_is_never_a_period(self) -> None:
         """Two months are a choice of when to start."""
@@ -809,9 +813,11 @@ class TestRulesForReadingAPosting(unittest.TestCase):
 
     def test_resumes_without_a_posting_do_not_carry_them(self) -> None:
         """The Master CV and the public resume answer no posting."""
-        for strategy in ("master_cv", "generalist_online_resume"):
-            with self.subTest(strategy=strategy):
-                prompt = get_local_reasoner_prompt("JD", {}, strategy)
+        for name, prompt in {
+            "master_cv": get_local_reasoner_prompt("JD", {}),
+            "generalist_online_resume": self._choice("generalist_online_resume"),
+        }.items():
+            with self.subTest(strategy=name):
                 for rule in self.rules:
                     self.assertNotIn(rule, prompt)
 

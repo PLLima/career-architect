@@ -62,17 +62,6 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
             "generalist_online_resume",
             "master_cv",
         ):
-            cloud_r = get_reasoner_prompt(
-                "Systems Engineer role", _SAMPLE_CANDIDATE, strategy=strat
-            )
-            local_r = get_local_reasoner_prompt(
-                "Systems Engineer role", _SAMPLE_CANDIDATE, strategy=strat
-            )
-            self.assertLess(len(local_r), len(cloud_r) * 0.25)
-            self.assertIn("Target Language: English (en)", local_r)
-            self.assertNotIn("Profil professionnel", local_r)
-            self.assertNotIn("Resumo Profissional", local_r)
-
             cloud_c = get_coder_prompt(
                 "Blueprint", document_type="resume", strategy=strat
             )
@@ -86,11 +75,15 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
             self.assertIn("SCAFFOLD ACTIVE", local_c)
             self.assertNotIn("Profil professionnel", local_c)
 
+        cloud_r = get_reasoner_prompt("Systems Engineer role", _SAMPLE_CANDIDATE)
+        local_r = get_local_reasoner_prompt("Systems Engineer role", _SAMPLE_CANDIDATE)
+        self.assertLess(len(local_r), len(cloud_r) * 0.25)
+        self.assertIn("Target Language: English (en)", local_r)
+        self.assertNotIn("Profil professionnel", local_r)
+        self.assertNotIn("Resumo Profissional", local_r)
+
         fr_reasoner = get_local_reasoner_prompt(
-            "Stage Ingénieur",
-            _SAMPLE_CANDIDATE,
-            strategy="targeted_resume",
-            target_language="fr",
+            "Stage Ingénieur", _SAMPLE_CANDIDATE, target_language="fr"
         )
         self.assertIn("Profil professionnel", fr_reasoner)
         self.assertIn("Action Nouns", fr_reasoner)
@@ -421,11 +414,11 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
         self.assertEqual(salvaged.count(r"\documentclass"), 1)
 
         # Continental targeted_resume prompt + cover letter retry with unknown page_count
-        cont_prompt = get_local_reasoner_prompt(
-            "Cultural Standard: Continental\nRole: Embedded",
-            _SAMPLE_CANDIDATE,
+        cont_prompt = get_local_coder_prompt(
+            "PLAN",
             strategy="targeted_resume",
             target_language="en",
+            cultural_standard="continental",
             cloud_quality=True,
         )
         self.assertIn("Continental 1-page budget", cont_prompt)
@@ -584,9 +577,7 @@ class TestLocalPromptsAndScaffold(unittest.TestCase):
         self.assertEqual(len(comp_cl["experiences"]), 5)
         self.assertEqual(len(comp_cl["achievements"]), 4)
 
-        en_prompt = get_local_reasoner_prompt(
-            jd, comp_res, strategy="targeted_resume", target_language="en"
-        )
+        en_prompt = get_local_reasoner_prompt(jd, comp_res, target_language="en")
         self.assertIn("NEVER append .00", en_prompt)
         self.assertIn("courseworkEndDate", en_prompt)
         self.assertIn("reverse-chronologically", en_prompt)

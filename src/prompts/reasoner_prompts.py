@@ -12,12 +12,13 @@ from src.utils.skill_sorter import format_target_language
 def get_reasoner_prompt(
     job_description: str,
     professional_data: dict[str, Any],
-    strategy: str = "targeted_resume",
+    strategy: str = "master_cv",
     document_type: str = "resume",
     target_language: str = "en",
 ) -> str:
     """
-    Returns the prompt used for the Reasoner agent.
+    Returns the prompt that asks for the plan of a Master CV or a cover letter. A one-page
+    resume has its own, in `entry_choice_prompt.py`.
     """
     strategy_text = get_strategy_rules(strategy, document_type)
     target_language_label = format_target_language(target_language)
@@ -54,11 +55,11 @@ Here is the candidate's professional data (JSON format):
 {serialized_data}
 
 Analyze the data against the job description and produce the structured blueprint strictly in {target_language_label}. Output a structured Markdown blueprint detailing:
-1. Which `educations`, `experiences`, `projects`, `volunteering`, and `achievements` entries to include. For all 1-page resumes (`targeted_resume`, `networking_resume`, `generalist_online_resume`), include ONLY the candidate's latest/highest education level — specifically the ongoing university/higher-education degree(s) (max 2 entries) — and OMIT earlier secondary/high-school or technical-high-school diplomas to preserve vertical space. Include all education entries ONLY for `master_cv`.
+1. EVERY `educations`, `experiences`, `projects`, `volunteering`, and `achievements` entry of the candidate's data, with nothing left out.
 2. For EACH included entry, you MUST explicitly tag it with either:
  - [TARGET MATCH]: If the entry directly addresses core technical/business requirements of the job description.
  - [SECONDARY ENTRY]: If the entry is included for background, timeline continuity, or supplementary soft skills.
-3. STRICTLY obey any `[TARGET MATCH]` cardinality caps, canonical section ordering (`Professional Summary` across ALL resume tiers including `master_cv` — NEVER bare `Summary` or `Professional Objective`, NEVER prepend `SEEKING ...` headlines outside `networking_resume`, and NEVER emit `focusAreas` blocks), tailored skills filtering (select role-relevant hard skills rather than dumping every unrelated skill on targeted/networking resumes), and total entry limits specified in `{{strategy_rules}}` (for example, Continental Standard `targeted_resume` allows AT MOST 1 `[TARGET MATCH]` entry across all projects and experiences to guarantee a strict 1-page fit).
-4. **Verbatim Descriptions, Emphasis, Verified URLs & Abbreviated Dates (CRITICAL):** Copy the COMPLETE, unabridged wording, every standard Markdown `**bold**` / `*italic*` marker (`resumeDescription`, `briefDescription`, `detailedDescription`, `highlights`, `i18n_strings.about`), and every verified entry URL (`institutionUrl`, `companyUrl`, `url`, `organizationUrl`, `link`) from the candidate JSON into the blueprint across ALL resume tiers and languages (`en`, `fr`, `pt-br`) — NEVER condense, truncate, or strip `**bold**` markers or verified URLs. Always format resume dates using abbreviated months (`Jan`, `Feb`, `Mar`, `Apr`, `May`, `Jun`, `Jul`, `Aug`, `Sep`, `Oct`, `Nov`, `Dec` in EN; localized abbreviations in FR/PT-BR) with en-dashes (`--` / `–`), e.g., `Expected: Jun 2027`, `Oct 2024 – Jan 2025`; NEVER include `startDate` on `Education` entries (even on `master_cv`), and format multi-date achievements strictly as year-only `YYYY & YYYY` (e.g., `2018 & 2019`, NEVER `Nov 2018 – Nov 2019`).
-5. For EACH included resume/CV entry across ALL strategies (including `master_cv`, where the tooltip explains the entry's core positioning or archival ordering significance) — and for EACH planned cover-letter paragraph or framing choice — you MUST attach a concise hover-tooltip rationale directly after the item title using standard Markdown link-title syntax: `[Why?](#why "1-2 concise sentences explaining why this entry or wording angle was chosen over alternatives")`. Write clean Markdown without raw LaTeX math symbols like `$\\rightarrow$` (use `->` or Unicode `→`), and avoid repeating the rationale as a separate sub-bullet when the tooltip already states it.
+3. STRICTLY obey the canonical section ordering of the strategy rules (`Professional Summary` — NEVER bare `Summary` or `Professional Objective`, NEVER prepend `SEEKING ...` headlines, and NEVER emit `focusAreas` blocks).
+4. **Verbatim Descriptions, Emphasis, Verified URLs & Abbreviated Dates (CRITICAL):** Copy the COMPLETE, unabridged wording, every standard Markdown `**bold**` / `*italic*` marker (`resumeDescription`, `briefDescription`, `detailedDescription`, `highlights`, `i18n_strings.about`), and every verified entry URL (`institutionUrl`, `companyUrl`, `url`, `organizationUrl`, `link`) from the candidate JSON into the blueprint in every language (`en`, `fr`, `pt-br`) — NEVER condense, truncate, or strip `**bold**` markers or verified URLs. Always format resume dates using abbreviated months (`Jan`, `Feb`, `Mar`, `Apr`, `May`, `Jun`, `Jul`, `Aug`, `Sep`, `Oct`, `Nov`, `Dec` in EN; localized abbreviations in FR/PT-BR) with en-dashes (`--` / `–`), e.g., `Expected: Jun 2027`, `Oct 2024 – Jan 2025`; NEVER include `startDate` on `Education` entries, and format multi-date achievements strictly as year-only `YYYY & YYYY` (e.g., `2018 & 2019`, NEVER `Nov 2018 – Nov 2019`).
+5. For EACH included entry, you MUST attach a concise hover-tooltip rationale directly after the item title using standard Markdown link-title syntax: `[Why?](#why "1-2 concise sentences explaining the entry's core positioning or its place in the archive")`. Write clean Markdown without raw LaTeX math symbols like `$\\rightarrow$` (use `->` or Unicode `→`), and avoid repeating the rationale as a separate sub-bullet when the tooltip already states it.
 6. **Candidate Clarification Normalization:** Whenever `[Candidate Clarifications]` is present in the job description or context, treat it as informal candidate input: silently correct any typos, misspellings, incomplete words, or shorthand (e.g., `"5-6 monghts"` → `"5–6 months"`) into native, idiomatic {target_language_label} prose, using the closest unambiguous interpretation without ever copying typos verbatim."""

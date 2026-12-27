@@ -317,14 +317,15 @@ _FREE_TIER_ANGLO_CODER_FLOOR = (
 def get_local_reasoner_prompt(
     job_description: str,
     professional_data: dict[str, Any],
-    strategy: str = "targeted_resume",
+    strategy: str = "master_cv",
     document_type: str = "resume",
     target_language: str = "en",
     *,
     cloud_quality: bool = False,
 ) -> str:
     """
-    Return a compact, single-language Stage 1 Reasoner prompt.
+    Return the compact, single-language prompt that asks for the plan of a Master CV or a
+    cover letter. A one-page resume has its own, in `entry_choice_prompt.py`.
 
     Used by Local Ollama (to stay comfortably inside 8K context) and by Cloud
     Gemini when `COMPACT_CLOUD_PROMPTS=True` (cutting Stage 1 input tokens by
@@ -335,15 +336,7 @@ def get_local_reasoner_prompt(
     serialized_data = json.dumps(
         professional_data, ensure_ascii=False, separators=(",", ":"), default=str
     )
-    jd_lower = job_description.lower()
-    inferred_standard = (
-        "continental"
-        if "cultural standard: continental" in jd_lower or strategy == "master_cv"
-        else "anglo_saxon"
-    )
-    rules_brief = _compact_strategy_brief(
-        strategy, document_type, locale, inferred_standard
-    )
+    rules_brief = _compact_strategy_brief(strategy, document_type, locale)
     rigor_block = _CLOUD_LINGUISTIC_RIGOR if cloud_quality else ""
 
     if document_type == "cover_letter":

@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from src.api.app import create_app
+from src.api.blueprint_stage import shorter_plans, write_blueprint
 from src.api.run_progress import shortened
 from src.api.schemas import CompileResponse
 from src.api.service import DocumentStudioService
@@ -18,7 +19,9 @@ from src.utils.content_fit import shorter_choices, what_changed
 from src.utils.data_sanitizer import sanitize_professional_data
 from src.utils.pdf_compiler import PDFCompiler
 from src.utils.resume_content import ResumeChoice, ResumeContent, build_resume_content
+from src.utils.shared_selection import EarlierResume, SharedSelection
 from tests.shared_fixtures import LocalClient, choice_answer, rich_profile, sse_events
+from tests.test_shared_selection import job_for, stub_reasoner
 
 REFS = (
     *("exp-1", "proj-1", "proj-3", "exp-2", "exp-3", "proj-2", "edu-1"),
@@ -111,6 +114,22 @@ class ShorterChoicesTest(unittest.TestCase):
             "shows now.",
         )
         self.assertTrue(shortened(2, "leaves out Chess").startswith("To fit on 2 pages, the"))
+
+
+class KeptResumeTest(unittest.TestCase):
+    """The user asked for exactly the entries of the last resume."""
+
+    def test_its_entries_are_never_left_out(self) -> None:
+        """The same run without an earlier resume has shorter plans to offer."""
+        chosen = choice_answer(dict.fromkeys(REFS, "Fits."), "Engineer.", targets=["exp-1"])
+        job = job_for(
+            stub_reasoner(chosen), "en", strategy="targeted_resume", profile=rich_profile()
+        )
+        shared = SharedSelection()
+        write_blueprint(job, shared)
+        self.assertTrue(list(shorter_plans(job, shared)))
+        shared.earlier = EarlierResume(saved_at="", entries=())
+        self.assertEqual(list(shorter_plans(job, shared)), [])
 
 
 class ShorterPageTest(unittest.TestCase):

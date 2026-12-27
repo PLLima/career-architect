@@ -432,66 +432,26 @@ def format_black_link(label: str, url: str, *, language: str = "en") -> str:
     return rf"\href{{{escape_latex_url(url)}}}{{\textcolor{{black}}{{{styled}}}}}"
 
 
-def _group_skills_from_dict(
-    raw_skills: dict[str, Any], *, include_soft_skills: bool
-) -> dict[str, list[str]]:
+def collect_grouped_skills(
+    raw_skills: Any, language: str, *, include_soft_skills: bool
+) -> list[tuple[str, list[str]]]:
+    """The names of the stored skills by group: the known groups first, each by name."""
     grouped: dict[str, list[str]] = {}
-    for sub, values in raw_skills.items():
-        if not include_soft_skills and is_soft_skill_category(str(sub)):
-            continue
-        if isinstance(values, list):
-            names = [str(v).strip() for v in values if str(v).strip()]
-            if names:
-                grouped[str(sub)] = sorted(dict.fromkeys(names), key=nfkd_key)
-    return grouped
-
-
-def _group_skills_from_list(
-    raw_skills: list[Any], language: str, *, include_soft_skills: bool
-) -> dict[str, list[str]]:
-    grouped: dict[str, list[str]] = {}
-    for entry in raw_skills:
+    for entry in raw_skills if isinstance(raw_skills, list) else []:
         if not isinstance(entry, dict):
             continue
         is_soft = is_soft_skill_category(entry.get("category"))
         if is_soft and not include_soft_skills:
             continue
-        sub = (
-            "Soft Skills"
-            if is_soft
-            else (str(entry.get("subCategory") or "").strip() or "Core Competencies")
-        )
+        stored_group = str(entry.get("subCategory") or "").strip() or "Core Competencies"
         name = extract_localized_str(entry.get("name"), language)
         if name:
-            bucket = grouped.setdefault(sub, [])
-            if name not in bucket:
-                bucket.append(name)
-    return {sub: sorted(items, key=nfkd_key) for sub, items in grouped.items()}
-
-
-def collect_grouped_skills(
-    raw_skills: Any,
-    language: str,
-    *,
-    include_soft_skills: bool,
-) -> list[tuple[str, list[str]]]:
-    """Group and NFKD-sort skills from either raw MongoDB objects or compacted dicts."""
-    if isinstance(raw_skills, dict):
-        grouped = _group_skills_from_dict(
-            raw_skills, include_soft_skills=include_soft_skills
-        )
-    elif isinstance(raw_skills, list):
-        grouped = _group_skills_from_list(
-            raw_skills, language, include_soft_skills=include_soft_skills
-        )
-    else:
-        grouped = {}
-
-    ordered = [(k, grouped[k]) for k in SKILL_GROUPS if k in grouped]
-    for key, items in grouped.items():
-        if key not in SKILL_GROUPS:
-            ordered.append((key, items))
-    return ordered
+            grouped.setdefault("Soft Skills" if is_soft else stored_group, []).append(name)
+    known = [group for group in SKILL_GROUPS if group in grouped]
+    others = [group for group in grouped if group not in SKILL_GROUPS]
+    return [
+        (group, sorted(dict.fromkeys(grouped[group]), key=nfkd_key)) for group in (*known, *others)
+    ]
 
 
 def format_spoken_languages(raw_langs: Any, language: str) -> str:

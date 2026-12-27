@@ -345,7 +345,7 @@ def is_one_page_resume(document_type: str, strategy: str) -> bool:
 
 
 @dataclass(frozen=True)
-class PageBudget:
+class PageBudget:  # pylint: disable=too-many-instance-attributes
     """How much one page has room for."""
 
     # Projects and experiences: the most of each, and of both together.

@@ -32,7 +32,6 @@ from src.utils.skill_sorter import normalize_language_code
 
 # The summary's first line steps in, but for the networking handout, which opens flush left.
 _SUMMARY_INDENT = r"\noindent\hspace*{1.2em}"
-_WORK_SECTIONS = frozenset({"projects", "experiences"})
 _FOOTNOTE_STRATEGIES = frozenset({"targeted_resume", "generalist_online_resume"})
 
 

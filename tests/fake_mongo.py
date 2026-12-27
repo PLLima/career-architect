@@ -36,6 +36,22 @@ def matches_value(actual: Any, expected: Any) -> bool:
     return actual == expected
 
 
+def _only_fields(value: Any, paths: list[list[str]]) -> Any:
+    """The part of a value that these paths name, in each item of a list."""
+    if isinstance(value, list):
+        return [_only_fields(item, paths) for item in value if isinstance(item, dict)]
+    if not isinstance(value, dict):
+        return None
+    wanted: dict[str, Any] = {}
+    for name in dict.fromkeys(path[0] for path in paths):
+        below = [path[1:] for path in paths if path[0] == name]
+        if name in value:
+            part = value[name] if [] in below else _only_fields(value[name], below)
+            if part is not None:
+                wanted[name] = part
+    return wanted
+
+
 class FakeCollection:
     """Minimal in-memory MongoDB collection supporting CRUD operators used by tests."""
 
@@ -81,10 +97,11 @@ class FakeCollection:
         filt: dict[str, Any] | None = None,
         projection: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        """Return all matching document copies (recording the requested projection)."""
+        """Return the requested fields of all matching documents (and record the request)."""
         self.find_projections.append(projection)
+        fields = [name.split(".") for name in {"_id": 1, **(projection or {})}]
         return [
-            copy.deepcopy(d)
+            copy.deepcopy(_only_fields(d, fields) if projection else d)
             for d in self.docs
             if not filt or self._matches(d, filt)
         ]

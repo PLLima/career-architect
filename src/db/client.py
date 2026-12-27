@@ -29,6 +29,9 @@ _BASELINE_ROLE_ALIASES: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# Which entries a saved resume shows; the oldest ones list them in another form.
+_CHOSEN_ENTRIES = {"resumeChoice": 1, "contentRefs": 1}
+
 _LEGACY_ROLE_TO_TIER: dict[str, str] = {
     alias.lower(): tier
     for tier, aliases in _BASELINE_ROLE_ALIASES.items()
@@ -255,7 +258,7 @@ class DatabaseClient:
 
     def get_baseline_resumes(self, tier: str, professional_id: Any) -> list[dict[str, Any]]:
         """The saved records of a baseline resume, one per language, the latest first."""
-        projection = {"metadata": 1, "finalOutput.latexPromptContext": 1, "resumeChoice": 1}
+        projection = {"metadata": 1, "finalOutput.latexPromptContext": 1, **_CHOSEN_ENTRIES}
         docs = list(self.db.resumes.find(_baseline_filter(tier, professional_id), projection))
         return sorted(
             docs,

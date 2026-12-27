@@ -562,6 +562,21 @@ class EarlierResumeTest(unittest.TestCase):
         )
         self.assertFalse(earlier.summary_kept)
 
+    def test_the_lists_of_the_oldest_resumes_are_read_from_the_database(self) -> None:
+        """Their last Generalist Online Resume can be made again with the same entries."""
+        studio = Studio(_profile())
+        studio.client.save_resume(
+            {
+                "professionalId": PROFILE_ID,
+                "metadata": {"templateUsed": KEEPING_STRATEGY, "targetLanguage": "en"},
+                "contentRefs": {"includedProjectIds": ["proj-2"]},
+                "finalOutput": {"latexPromptContext": "Target Company: none."},
+            }
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            answer = studio.http(folder).get("/api/profile/earlier-resume").json()
+        self.assertEqual([entry["title"] for entry in answer["entries"]], ["UK Energy Forecasting"])
+
     def test_no_resume_or_no_entry_left_means_nothing_to_keep(self) -> None:
         """Without a project or an experience there is no resume to follow."""
         profile = self.studio.profile

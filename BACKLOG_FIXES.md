@@ -109,6 +109,18 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Also part of it:** the tests that a program does already but that are marked €, 🌐 or 💻, too. For each, note what the program does not see, so that a person repeats only that.
 - **When it is done:** the marks in [MANUAL_TESTS.md](MANUAL_TESTS.md), its share of automated tests, and "What to test after a change" follow.
 
+### Volunteering on the Website, Interests Not (Decided December 27, 2026, Not Started)
+- **Today:** entries of both sections can be switched on for the website, but `pllima.com` has no place that shows them. The website is a repository of its own (`PLL-Portfolio`), and most of the work is there.
+- **Decided by the owner:** a small **Volunteering** block at the end of the experience section. Interests stay off the website, and on the resumes in the Continental style, where such a line is common.
+- **Do it after** the website finds the profile by its ID and publishes only an allowlist of fields, because that change drops both sections from the published data.
+- **On the website:**
+  - The block shows the entries that are switched on, the latest first, in the look of the experiences but smaller. Without any, neither its title nor its space is there.
+  - The allowlist gets only what the block shows: `_id`, `roleTitle`, `organization`, `organizationUrl`, `location`, `timeline` (`startDate`, `endDate`), `briefDescription` and `metadata.showOnWebsite`. Its test gets the same fields.
+  - Its title is in English, French and Portuguese. It works with the keyboard and a screen reader, from the narrowest phone to a wide screen, in the light and the dark theme.
+  - The `README.md` of the website names the block and its fields.
+- **In the Career Database, by the owner:** switch off the mathematics tutoring of 2019 for the website, because the experiences already show three more recent tutoring jobs, and leave the solidarity volunteering of 2026 on.
+- **In this app, to decide then:** the website switch of an interest does nothing. Either it goes, or the form says so.
+
 ### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, Released in `v2.5.0`)
 - **Status:** ⏳ PUB-3, PUB-5, PUB-8, NAV-1 and NAV-2 were done by the owner on Linux on December 24, 2026, before the second round below, and no problem was reported. TRK-9 was done on December 25, 2026: it works, and the message on the Main Menu that was missing is there now. `npm run check:app` does 132 of the 171 tests, among them TRK-1 to TRK-18, and all pass.
 - **Owner's request:** keep what each document was written for, and follow every application from the first document to the answer.

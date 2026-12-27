@@ -74,8 +74,9 @@ MAX_WRONG_DATE_CHARS = 40
 _INLINE_CODE_RE = re.compile(r"`+([^`]*)`+")
 
 
+# A record: each field is one part of a draft that the review shows.
 @dataclass(frozen=True)
-class IntakeEntryDraft:
+class IntakeEntryDraft:  # pylint: disable=too-many-instance-attributes
     """
     One schema-validated entry drafted by the Career Intake assistant; section
     `profileCore` holds the profile's `tagline` and `about`.

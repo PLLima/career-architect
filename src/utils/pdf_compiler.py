@@ -106,7 +106,7 @@ def slugify_filename_segment(
         ch for ch in normalized if not unicodedata.combining(ch)
     ).lower()
     slug = _NON_SLUG_CHARS_RE.sub("-", ascii_only).strip("-")
-    if max_length > 0 and len(slug) > max_length:
+    if 0 < max_length < len(slug):
         slug = slug[:max_length].rstrip("-")
     return slug or fallback
 
@@ -120,8 +120,9 @@ class LatexDiagnostic:
     severity: str = "error"
 
 
+# A record: everything one run of the compiler tells.
 @dataclass(frozen=True)
-class CompileResult:
+class CompileResult:  # pylint: disable=too-many-instance-attributes
     """Structured outcome of a LaTeX compilation attempt."""
 
     success: bool

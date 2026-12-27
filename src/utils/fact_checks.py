@@ -129,6 +129,8 @@ def changed_fact(original: str, edited: str) -> str:
     What an edit of a text's wording did to its facts: "" when every number, date and
     name is still there, nothing new came in, and each result keeps its tool.
     """
+    # One check after another, and the first that fails gives the answer.
+    # pylint: disable=too-many-return-statements
     before, after = words_of(original), words_of(edited)
     if _numbers(original) != _numbers(edited):
         return "changed a number"

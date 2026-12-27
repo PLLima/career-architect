@@ -27,8 +27,9 @@ from src.utils.latex_formatting import get_locale_bundle
 from src.utils.skill_sorter import format_target_language, normalize_language_code
 
 
+# A record: each field is one wording of a language.
 @dataclass(frozen=True)
-class _LocaleProfile:
+class _LocaleProfile:  # pylint: disable=too-many-instance-attributes
     summary_title: str
     education_title: str
     skills_title: str

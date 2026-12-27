@@ -124,6 +124,8 @@ def _infer_target_language(
     profile: CompanyProfile,
     job_description: str,
 ) -> tuple[ResolvedLanguage, str]:
+    # The first rule that applies decides, and says why.
+    # pylint: disable=too-many-return-statements
     if explicit_lang is not None:
         return (explicit_lang, "")
 
@@ -178,6 +180,8 @@ def _classify_cultural_standard(
     profile: CompanyProfile,
     resolved_language: ResolvedLanguage,
 ) -> tuple[CulturalStandard, str]:
+    # The first rule that applies decides, and says why.
+    # pylint: disable=too-many-return-statements
     company_lower = company.strip().lower()
     country_lower = country.strip().lower()
     company_label = company.strip() or "the target firm"

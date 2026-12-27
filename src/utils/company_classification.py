@@ -311,6 +311,8 @@ def _detect_origin_country(company_lower: str, summary: str) -> str:
 def _detect_company_type(
     company_lower: str, combined: str, summary: str, origin_country: str
 ) -> CompanyType:
+    # From the most particular type to the most general one, and the first that fits is taken.
+    # pylint: disable=too-many-return-statements
     if _matches_any(company_lower, _QUANT_IB_COMPANIES) or bool(
         _QUANT_IB_RE.search(combined)
     ):

@@ -4,7 +4,7 @@ Privacy and data minimization helpers applied before LLM invocation.
 
 import copy
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from src.utils.entry_checks import SKILL_GROUPS
@@ -651,6 +651,53 @@ def _compact_entries_with_local_budget(
     return compacted
 
 
+_WORK_SECTIONS = ("projects", "experiences", "volunteering")
+
+
+def _change_sections(
+    data: dict[str, Any], sections: Iterable[str], change: Callable[[Any], Any]
+) -> None:
+    """Replace each of these sections that the data has with what `change` makes of it."""
+    for section in sections:
+        if section in data:
+            data[section] = change(data[section])
+
+
+def _drop_sections(data: dict[str, Any], *sections: str) -> None:
+    for section in sections:
+        data.pop(section, None)
+
+
+def _drop_tagline(compacted: dict[str, Any]) -> None:
+    """Leave out the tagline, and `i18n_strings` with it when that holds nothing else."""
+    if isinstance(compacted.get("i18n_strings"), dict):
+        i18n_copy = dict(compacted["i18n_strings"])
+        i18n_copy.pop("tagline", None)
+        if i18n_copy:
+            compacted["i18n_strings"] = i18n_copy
+        else:
+            compacted.pop("i18n_strings", None)
+
+
+def _keep_to_local_budget(
+    compacted: dict[str, Any], jd_text: str, *, is_cover_letter: bool
+) -> None:
+    """Keep as many entries as fit the small context of a local model, the closest to the job."""
+    # For each section, how many entries keep their whole text, and how many stay in all.
+    budgets = (
+        {"projects": (2, 6), "experiences": (2, 5)}
+        if is_cover_letter
+        else {"projects": (3, 8), "experiences": (2, 6)}
+    )
+    for section, (max_detailed, max_entries) in budgets.items():
+        if section in compacted:
+            compacted[section] = _compact_entries_with_local_budget(
+                compacted[section], jd_text, max_detailed=max_detailed, max_entries=max_entries
+            )
+    if is_cover_letter and isinstance(compacted.get("achievements"), list):
+        compacted["achievements"] = compacted["achievements"][:4]
+
+
 def compact_professional_data_for_llm(
     sanitized_data: dict[str, Any],
     strategy: str,
@@ -672,108 +719,99 @@ def compact_professional_data_for_llm(
     working: dict[str, Any] = copy.deepcopy(sanitized_data)
     is_cover_letter = document_type == "cover_letter"
     is_master = not is_cover_letter and strategy == "master_cv"
-    is_one_page_resume = not is_cover_letter and not is_master
-    omit_soft = is_one_page_resume or is_cover_letter
-
-    skill_lookup = _build_skill_id_lookup(working.get("skills"))
-    for section in ("projects", "experiences", "volunteering"):
-        if section in working:
-            working[section] = _resolve_tech_stack_refs(
-                working[section], skill_lookup, omit_soft_skills=omit_soft
-            )
-
-    compacted: dict[str, Any] = _strip_internal_keys(working)
-    compacted.pop("focusAreas", None)
-
-    if isinstance(compacted.get("i18n_strings"), dict):
-        i18n_copy = dict(compacted["i18n_strings"])
-        i18n_copy.pop("tagline", None)
-        if i18n_copy:
-            compacted["i18n_strings"] = i18n_copy
-        else:
-            compacted.pop("i18n_strings", None)
-
-    if "skills" in compacted:
-        compacted["skills"] = _compact_skills(
-            compacted["skills"], omit_soft_skills=omit_soft
-        )
-
-    if "education" in compacted:
-        compacted["education"] = _compact_education(
-            compacted["education"],
-            one_page_scope=is_one_page_resume or is_cover_letter,
-            drop_resume_summary=is_master,
-            collapse_coursework_end_date=collapse_coursework_end_date,
-        )
-
-    if is_master:
-        for section in ("projects", "experiences", "volunteering"):
-            if section in compacted:
-                compacted[section] = _compact_entries(
-                    compacted[section], drop_brief_when_detailed=True
-                )
-
-    drop_detailed = not is_cover_letter and strategy in {
+    # Resumes that tell each entry in one sentence.
+    is_brief = not is_cover_letter and strategy in {
         "generalist_online_resume",
         "networking_resume",
     }
-    if drop_detailed:
-        if "projects" in compacted:
-            compacted["projects"] = _compact_entries(
-                compacted["projects"], drop_detailed=True
-            )
-        if "experiences" in compacted:
-            compacted["experiences"] = _compact_entries(
-                compacted["experiences"], drop_detailed=True
-            )
-        compacted.pop("volunteering", None)
-        if strategy == "networking_resume":
-            compacted.pop("achievements", None)
-    elif is_one_page_resume:
-        for section in ("projects", "experiences"):
-            if section in compacted:
-                compacted[section] = _compact_entries(compacted[section])
-        compacted.pop("volunteering", None)
-    elif is_cover_letter:
-        for section in ("projects", "experiences"):
-            if section in compacted:
-                compacted[section] = _compact_entries(compacted[section])
 
-    if is_one_page_resume and cultural_standard == "anglo_saxon":
-        compacted.pop("interests", None)
+    skill_lookup = _build_skill_id_lookup(working.get("skills"))
+    _change_sections(
+        working,
+        _WORK_SECTIONS,
+        lambda entries: _resolve_tech_stack_refs(
+            entries, skill_lookup, omit_soft_skills=not is_master
+        ),
+    )
 
-    if local_budget_jd is not None and not is_master and not drop_detailed:
-        max_proj_det = 2 if is_cover_letter else 3
-        max_proj_all = 6 if is_cover_letter else 8
-        max_exp_det = 2
-        max_exp_all = 5 if is_cover_letter else 6
-        if "projects" in compacted:
-            compacted["projects"] = _compact_entries_with_local_budget(
-                compacted["projects"],
-                local_budget_jd,
-                max_detailed=max_proj_det,
-                max_entries=max_proj_all,
-            )
-        if "experiences" in compacted:
-            compacted["experiences"] = _compact_entries_with_local_budget(
-                compacted["experiences"],
-                local_budget_jd,
-                max_detailed=max_exp_det,
-                max_entries=max_exp_all,
-            )
-
-    if "achievements" in compacted:
-        achievements = _compact_achievements(compacted["achievements"])
-        if local_budget_jd is not None and is_cover_letter and isinstance(achievements, list):
-            achievements = achievements[:4]
-        compacted["achievements"] = achievements
+    compacted: dict[str, Any] = _strip_internal_keys(working)
+    _drop_sections(compacted, "focusAreas")
+    _drop_tagline(compacted)
+    _change_sections(
+        compacted,
+        ("skills",),
+        lambda skills: _compact_skills(skills, omit_soft_skills=not is_master),
+    )
+    _change_sections(
+        compacted,
+        ("education",),
+        lambda entries: _compact_education(
+            entries,
+            one_page_scope=not is_master,
+            drop_resume_summary=is_master,
+            collapse_coursework_end_date=collapse_coursework_end_date,
+        ),
+    )
+    if is_master:
+        _change_sections(
+            compacted,
+            _WORK_SECTIONS,
+            lambda entries: _compact_entries(entries, drop_brief_when_detailed=True),
+        )
+    else:
+        _change_sections(
+            compacted,
+            ("projects", "experiences"),
+            lambda entries: _compact_entries(entries, drop_detailed=is_brief),
+        )
+        _drop_sections(compacted, "volunteering")
 
     if is_cover_letter:
-        compacted.pop("volunteering", None)
-        compacted.pop("interests", None)
-        compacted.pop("i18n_strings", None)
+        _drop_sections(compacted, "interests", "i18n_strings")
+    elif strategy == "networking_resume":
+        _drop_sections(compacted, "achievements")
+    if not is_master and cultural_standard == "anglo_saxon":
+        _drop_sections(compacted, "interests")
+    _change_sections(compacted, ("achievements",), _compact_achievements)
+
+    if local_budget_jd is not None and not is_master and not is_brief:
+        _keep_to_local_budget(compacted, local_budget_jd, is_cover_letter=is_cover_letter)
 
     return _unwrap_single_locale_dicts(compacted)
+
+
+def _generalize_public_details(sanitized: dict[str, Any]) -> None:
+    """Keep the phone number and exact places out of a resume that anyone can download."""
+    contact = sanitized.get("contact")
+    if isinstance(contact, dict):
+        contact.pop("phone", None)
+
+    if "location" in sanitized:
+        sanitized["location"] = _sanitize_localized_value(
+            sanitized["location"], _generalize_header_location
+        )
+
+    for edu in sanitized.get("education", []):
+        if not isinstance(edu, dict):
+            continue
+        if "country" in edu:
+            edu["country"] = _sanitize_localized_value(
+                edu["country"], _generalize_institution_location
+            )
+        if "location" in edu:
+            if isinstance(edu.get("country"), dict):
+                edu["location"] = copy.deepcopy(edu["country"])
+            else:
+                edu["location"] = _sanitize_localized_value(
+                    edu["location"], _generalize_institution_location
+                )
+
+    for section in ("experiences", "volunteering"):
+        for entry in sanitized.get(section, []):
+            if isinstance(entry, dict) and "location" in entry:
+                entry["location"] = _sanitize_localized_value(
+                    entry["location"], _generalize_institution_location
+                )
 
 
 def sanitize_professional_data(
@@ -816,36 +854,7 @@ def sanitize_professional_data(
     sanitized = order_dated_entries(sanitized)
 
     if strategy == "generalist_online_resume":
-        contact = sanitized.get("contact")
-        if isinstance(contact, dict):
-            contact.pop("phone", None)
-
-        if "location" in sanitized:
-            sanitized["location"] = _sanitize_localized_value(
-                sanitized["location"], _generalize_header_location
-            )
-
-        for edu in sanitized.get("education", []):
-            if not isinstance(edu, dict):
-                continue
-            if "country" in edu:
-                edu["country"] = _sanitize_localized_value(
-                    edu["country"], _generalize_institution_location
-                )
-            if "location" in edu:
-                if isinstance(edu.get("country"), dict):
-                    edu["location"] = copy.deepcopy(edu["country"])
-                else:
-                    edu["location"] = _sanitize_localized_value(
-                        edu["location"], _generalize_institution_location
-                    )
-
-        for section in ("experiences", "volunteering"):
-            for entry in sanitized.get(section, []):
-                if isinstance(entry, dict) and "location" in entry:
-                    entry["location"] = _sanitize_localized_value(
-                        entry["location"], _generalize_institution_location
-                    )
+        _generalize_public_details(sanitized)
 
     if target_language and prune_other_languages:
         sanitized = prune_non_target_languages(sanitized, target_language)

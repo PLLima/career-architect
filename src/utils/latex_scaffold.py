@@ -197,8 +197,9 @@ def escape_latex_url(url: str) -> str:
     return url.replace("%", r"\%").replace("#", r"\#")
 
 
+# A record: the frame of a document and what it was built for.
 @dataclass(frozen=True)
-class LocalLatexScaffold:
+class LocalLatexScaffold:  # pylint: disable=too-many-instance-attributes
     """Deterministic gold-standard LaTeX document wrapper for Local Mode Coder output."""
 
     prefix: str
@@ -385,8 +386,9 @@ def _build_photo_header(
     )
 
 
+# A record: each field is one measure of the page.
 @dataclass(frozen=True)
-class _ResumeLayoutSpec:
+class _ResumeLayoutSpec:  # pylint: disable=too-many-instance-attributes
     """Premade geometry, spacing, and typography profile for a resume tier."""
 
     geometry_opts: str

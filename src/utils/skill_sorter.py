@@ -4,7 +4,7 @@ Target-language alphabetical sorting helpers for skills, techStackRefs, and spok
 
 import copy
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -231,6 +231,24 @@ class SkillAuditReport:
     dangling_tech_stack_refs: tuple[tuple[str, str], ...]
 
 
+def _entries_with_skills(
+    professional_data: dict[str, Any],
+) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every entry that lists its skills, with its section."""
+    for section in ("experiences", "projects", "volunteering"):
+        entries = professional_data.get(section)
+        for entry in entries if isinstance(entries, list) else []:
+            if isinstance(entry, dict) and isinstance(entry.get("techStackRefs"), list):
+                yield section, entry
+
+
+def _entry_label(entry: dict[str, Any], target_language: str) -> str:
+    """What an entry is called in a report: its first name or title, else its ID."""
+    fields = ("title", "name", "company", "organization")
+    name = next((entry[field] for field in fields if entry.get(field)), None)
+    return get_localized_text(name, target_language) or str(entry.get("_id") or "unknown")
+
+
 def audit_professional_skills(
     professional_data: dict[str, Any],
     target_language: str = "en",
@@ -258,32 +276,13 @@ def audit_professional_skills(
 
     referenced_ids: set[str] = set()
     dangling: list[tuple[str, str]] = []
-    for section in ("experiences", "projects", "volunteering"):
-        entries = professional_data.get(section)
-        if not isinstance(entries, list):
-            continue
-        for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            refs = entry.get("techStackRefs")
-            if not isinstance(refs, list):
-                continue
-            raw_label = next(
-                (
-                    entry.get(field)
-                    for field in ("title", "name", "company", "organization")
-                    if entry.get(field)
-                ),
-                None,
-            )
-            localized = get_localized_text(raw_label, target_language)
-            label = localized if localized else str(entry.get("_id") or "unknown")
-            for ref in refs:
-                ref_id = str(ref)
-                if ref_id in skills_by_id:
-                    referenced_ids.add(ref_id)
-                else:
-                    dangling.append((f"{section}:{label}", ref_id))
+    for section, entry in _entries_with_skills(professional_data):
+        label = _entry_label(entry, target_language)
+        for ref_id in map(str, entry["techStackRefs"]):
+            if ref_id in skills_by_id:
+                referenced_ids.add(ref_id)
+            else:
+                dangling.append((f"{section}:{label}", ref_id))
 
     unreferenced = tuple(
         sorted(

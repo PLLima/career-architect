@@ -113,6 +113,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ### Scan the Whole Database and Update It to the New Structure (Asked for December 27, 2026, Not Started)
 - **Owner's request:** go through every collection and bring every record to the structure of `def-database-structure.md`, instead of waiting for its next change.
+- **Decided by the owner (December 27, 2026):** everything is converted, the old lists of entries of the resumes, too. Afterwards every record has the one standard form, and none is left in an older one because the app can read it.
 - **Do it after** `v3.0.0` is tested and installed on every computer that uses the database, because `v2.5.0` can use none of the applications afterwards.
 - **What a first look found (read-only, December 27, 2026):**
 
@@ -120,19 +121,23 @@ This document separates **active open work** (top) from **cost telemetry** and t
   | :--- | :--- | :--- |
   | `applications` | All 47 store `status` and `appliedAt`, and have no `source` or `eventName` | Take the first two away and the others over from the posting. Nothing has to be guessed: the last step of every history is the stored status |
   | `jobPostings` | All 47 store `source` and `eventName`; 25 have an empty `brief` (`null`) | Take them away once the application has them; a `brief` that is not written yet is absent |
-  | `resumes` | 46 of 53 store `metadata.generatedAt` as a date and not as text, and name their entries in `contentRefs` and not in `resumeChoice`; one targeted resume has neither | Write the same moment as text. Decide whether the entries are converted, too: `contentRefs` is a documented older form that the app reads |
+  | `resumes` | 46 of 53 store `metadata.generatedAt` as a date and not as text, and name their entries in `contentRefs` and not in `resumeChoice`; one targeted resume has neither | Write the same moment as text. Turn `contentRefs` into `resumeChoice`, and find the entries of the one without a list in its text (11 are found) |
   | `coverLetters` | 18 of 19 store `metadata.generatedAt` as a date | Write the same moment as text |
   | `professionals` | The entries of each section have the same fields as one another, but nobody compared them with the structure | Compare every field, type and choice, and check every value with the rules of the forms |
 
-  No reference leads to a missing record, and no ID is stored as text.
+  Every application leads to its posting and its documents, and no ID is stored as text.
+- **The old lists of entries of the 46 resumes, compared with their pages (read-only, the same day):**
+  - Every education, project, experience, achievement and interest that they name is still stored, so each gets its title. 12 skills that they name were deleted since. The new form stores no skills, and the app does not read that list.
+  - The lists are not exactly what was printed. 30 name an experience whose title is not on the page, most likely because it was renamed later. 68 achievements and 11 experiences are on a page and not in its list.
+  - `resumeChoice` is what the page shows, so the page decides: the report names each difference, and the owner confirms the ones that the page does not settle.
 - **How:**
   - A script in `scripts/` that only reports by default: which records differ, in what, and what it would write. It writes when it is told to, after the owner has seen the report and a new copy of the database exists.
-  - What it cannot convert without guessing stays as it is and is listed for the owner.
+  - It never guesses. What it cannot convert by itself is listed with a question for the owner, and converted with the answer. The work is done when nothing is left on that list.
   - One write per record, and the application before its posting, so that stopping it leaves an extra copy and never a gap. Doing it again completes it, and changes nothing that is done.
   - `updatedAt` stays, so that the order of the list does not change. A record that somebody changed meanwhile is read again.
   - It uses the code that the app reads older records with (`src/db/application_records.py`), so that there is one set of rules. That code stays, for other databases that come from `v2.5.0`.
 - **Checked afterwards:** the app shows the same as before for every application, posting and document, and a second report finds nothing.
-- **Tests:** every older form, a stop between two writes, a second run, a record that changed meanwhile, and one that cannot be converted. `README.md` says how to run it, and `def-database-structure.md` which older forms are left.
+- **Tests:** every older form, a stop between two writes, a second run, a record that changed meanwhile, and one that needs an answer first. `README.md` says how to run it, and `def-database-structure.md` names the older forms, `contentRefs` among them, only as what other databases can still hold.
 
 ### Volunteering on the Website, Interests Not (Decided December 27, 2026, Not Started)
 - **Today:** entries of both sections can be switched on for the website, but `pllima.com` has no place that shows them, and its published data leaves both sections out. The website is a repository of its own (`PLL-Portfolio`), and most of the work is there.

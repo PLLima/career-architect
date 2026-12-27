@@ -36,7 +36,7 @@ _ROLE_FIXED_TERM_RE = re.compile(
     r"\b("
     r"intern(?:ship)?|off[- ]?cycle|c[ée]sure|stage|stagiaire|alternance|"
     r"apprentice(?:ship)?|co[- ]?op|est[áa]gio|estagi[áa]ri[oa]|"
-    r"summer\s+analyst|fixed[- ]?term|cdd|vie\b|v\.i\.e\."
+    r"summer\s+analyst|fixed[- ]?term|cdd|vie|v\.i\.e"
     r")\b",
     re.IGNORECASE,
 )
@@ -47,7 +47,7 @@ _JD_FIXED_TERM_RE = re.compile(
     r"("
     r"\b(?:internship|off[- ]?cycle|c[ée]sure|stagiaire|alternance|"
     r"apprentice(?:ship)?|co[- ]?op|est[áa]gio|estagi[áa]ri[oa]|"
-    r"summer\s+analyst|fixed[- ]?term|cdd|v\.i\.e\.)\b"
+    r"summer\s+analyst|fixed[- ]?term|cdd|v\.i\.e)\b"
     r"|\b(?:offre\s+de\s+stage|en\s+stage|un\s+stage|stage\s+(?:de\s+|d['’]|"
     r"ing[ée]nieur|c[ée]sure|h/f|\(h/f\)|\d)|dur[ée]e\s+du\s+stage|"
     r"convention\s+de\s+stage)\b"

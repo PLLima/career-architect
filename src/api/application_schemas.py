@@ -82,6 +82,8 @@ def _stage_order(raw: object) -> list[str]:
 _LongText = Annotated[str, _text(check_text, 5_000)]
 _Day = Annotated[str, checked(check_day)]
 _Lines = Annotated[list[str], BeforeValidator(_lines)]
+# A SHA-256, or "" for none.
+_Basis = Annotated[str, Field(pattern=r"^([0-9a-f]{64})?$")]
 
 
 class AnsweredQuestion(BaseModel):
@@ -135,7 +137,9 @@ class PostingInput(BaseModel):
     description: Annotated[str, _text(check_text, MAX_DESCRIPTION_CHARS)] = ""
     external_id: Annotated[str, _text(check_line, MAX_REFERENCE_CHARS)] = ""
     status: PostingStatus = "unknown"
-    brief: PostingBrief = Field(default_factory=PostingBrief)
+    # A form that is new here was written or corrected for this text. `None` leaves the one
+    # that is there, and a text that is new then makes it out of date.
+    brief: PostingBrief | None = None
 
 
 class HistoryStep(BaseModel):
@@ -214,7 +218,16 @@ class EnglishInput(BaseModel):
     """What an application gets in English. A text that changed meanwhile keeps its change."""
 
     brief: PostingBrief = Field(default_factory=PostingBrief)
+    # Which text of the posting `brief` was written from (`basis_of`); "" without one.
+    brief_basis: _Basis = ""
     texts: list[EnglishText] = Field(default_factory=list, max_length=2 * MAX_ANSWERS + 2)
+
+    @model_validator(mode="after")
+    def _says_what_its_form_was_written_from(self) -> Self:
+        with entered_value():
+            if bool(self.brief.stored()) != bool(self.brief_basis):
+                raise ValueError("Say which text the standard form was written from.")
+        return self
 
 
 class EnglishDraft(EnglishInput):
@@ -267,6 +280,8 @@ class PostingSchema(BaseModel):
     external_id: str = ""
     status: str = "unknown"
     brief: PostingBrief = Field(default_factory=PostingBrief)
+    # The text was changed after `brief` was written from it. `False` when nobody knows.
+    is_brief_outdated: bool = False
     fetched_at: str = ""
 
 

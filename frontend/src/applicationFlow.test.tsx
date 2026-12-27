@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { CompileResponse, SaveDocumentResponse } from './api/types';
-import { makeApplication, makeBrief, makeMatch } from './test/applications';
+import { makeApplication, makeEnglishDraft, makeMatch } from './test/applications';
 import { createMockApi } from './test/mockStudioApi';
 import { chooseCountry } from './test/selectMenu';
 
@@ -65,8 +65,9 @@ describe('from a document to its application and back', () => {
     const { api, save, write } = renderApp({
       application: { id: 'a-1', is_new: true, is_linked: true },
     });
-    const english = { brief: makeBrief(), texts: [{ original: 'Moteurs.', text: 'Engines.' }] };
-    write.mockResolvedValue({ ...english, left_out: ['A line was left out.'], model_used: 'm' });
+    const { brief, brief_basis } = makeEnglishDraft();
+    const english = { brief, brief_basis, texts: [{ original: 'Moteurs.', text: 'Engines.' }] };
+    write.mockResolvedValue(makeEnglishDraft({ ...english, left_out: ['A line was left out.'] }));
     const store = vi
       .spyOn(api, 'putApplicationInEnglish')
       .mockResolvedValue(makeApplication({ notes: 'Now in English.' }));

@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
-from src.utils.english_texts import EnglishTexts, is_english, write_in_english
+from src.utils.english_texts import EnglishTexts, basis_of, is_english, write_in_english
 from tests.shared_fixtures import JsonStubAgent
 
 PROFILE = {"name": "Ada Lovelace", "contact": {"email": "ada@example.com"}}
@@ -48,6 +48,25 @@ class IsEnglishTest(unittest.TestCase):
         ):
             with self.subTest(text):
                 self.assertTrue(is_english(text))
+
+
+class BasisTest(unittest.TestCase):
+    """Which changes of a posting make its standard form out of date."""
+
+    def test_only_what_can_be_seen_counts(self) -> None:
+        """Not how lines end, nor white space at the ends of the text and of its lines."""
+        text = "Build engines.\n\n  In Paris."
+        for same in (
+            f"\n {text}\t\n\n",
+            text.replace("\n", "\r\n"),
+            text.replace("\n", "\r"),
+            text.replace(".\n", ". \u00a0\n"),
+        ):
+            with self.subTest(same):
+                self.assertEqual(basis_of(same), basis_of(text))
+        for other in ("Build engines. In Paris.", text.lower(), text.replace("\n\n", "\n"), ""):
+            with self.subTest(other):
+                self.assertNotEqual(basis_of(other), basis_of(text))
 
 
 class StandardFormTest(unittest.TestCase):

@@ -33,7 +33,7 @@ import { DetailsPart } from './DetailsPart';
 import { HistoryTimeline } from './HistoryTimeline';
 import { MatchPart } from './MatchPart';
 import { OriginalText } from './OriginalText';
-import { PostingBriefView } from './PostingBriefView';
+import { PostingPart } from './PostingPart';
 import { StageTrack } from './StageTrack';
 
 const DOCUMENTS = Object.keys(DOCUMENT_NAMES) as SentDocument[];
@@ -238,15 +238,7 @@ export function ApplicationDetailsPanel({
               </DetailsPart>
             )
           ) : (
-            <DetailsPart title="Job posting" icon={Briefcase}>
-              {hasBrief(posting.brief) && <PostingBriefView brief={posting.brief} />}
-              <OriginalText text={posting.description} subject="Job posting" />
-              {!hasBrief(posting.brief) && !posting.description && (
-                <p className="cursor-text select-text text-xs text-text-muted">
-                  Its text was not kept. You can add it by editing the job posting.
-                </p>
-              )}
-            </DetailsPart>
+            <PostingPart posting={posting} />
           )}
         </div>
       </div>

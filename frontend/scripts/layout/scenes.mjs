@@ -417,6 +417,16 @@ export function makeScenes(page, address) {
       await button('Check Again').click();
       await page.getByText('Checking the match...').scrollIntoViewIfNeeded();
     },
+    // Out of date together with its match.
+    applicationFormOutdated: async () => {
+      await goTo(5);
+      await page
+        .getByRole('article', { name: 'Quant Intern' })
+        .first()
+        .getByRole('button', { name: 'Details', exact: true })
+        .click();
+      await page.getByText('This standard form is out of date').scrollIntoViewIfNeeded();
+    },
     applicationOriginal: async () => {
       await scenes.applicationDetails();
       await button('Original text: Job posting').click();

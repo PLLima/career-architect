@@ -381,6 +381,7 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-32 🤖 € | Add a `TEST` position without the text of its posting, and look at **Match** in its details. Add the text with **Edit Job Posting**, turn off the network, and check the match. Turn the network on, and check it again. Then look at the details of an event. | Without a text, there is nothing to check, and the part leads to the form. Without the network, a plain sentence says that the match was not checked and why, and the second time it works. An event has no part **Match**. |
 | ☐ | TRK-33 🤖 | With a position whose match was checked and one whose match was not, sort the list by **Match**, turn the order around, and choose **Not checked** in the filter **Match**. | The best match comes first, and what was not checked comes last in both directions. The filter shows only the position without a match. |
 | ☐ | TRK-34 € | Check the match of a posting that you know well, once in Cloud Mode and once in Local Mode, and read every line. | No line is met by something you have not done, and none of your work is overlooked. A focus area never proves what they ask for. A work permit, the pay, the hours and remote work are **Only you can tell**, unless an answer of yours settles the first one. The reasons are correct English and say nothing that your Career Database does not. In Local Mode, a long posting can be refused with a sentence that says what to do. |
+| ☐ | TRK-35 🤖 | In an application whose match was checked, select **Edit Job Posting**, add a sentence to the original text, and save. Look at **Job posting** and **Match** in its details, and close the app and open it again. Then open **Standard Form** in **Edit Job Posting**, correct a line, and save. | The standard form and the match stay as they were. A sentence with each of them says that the form is out of date, because the text was changed after it was written, also after the restart. Both sentences are gone once the line is corrected. An empty line at the end of the text changes nothing. |
 
 ---
 
@@ -423,7 +424,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do wh
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
-| How a match is worked out, or what it is made from | TRK-29 to TRK-34 |
+| How a match is worked out, or what it is made from | TRK-29 to TRK-35 |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13, TRK-20 and TRK-26 |

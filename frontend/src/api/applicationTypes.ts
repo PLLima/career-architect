@@ -70,11 +70,14 @@ export interface PostingInput {
   description: string;
   external_id: string;
   status: PostingStatus;
-  /** What the posting says, in English and always in the same parts. */
-  brief: PostingBrief;
+  /** What the posting says, in English and always in the same parts; `null` leaves it as it is. */
+  brief: PostingBrief | null;
 }
 
 export interface Posting extends PostingInput {
+  brief: PostingBrief;
+  /** Its text was changed after `brief` was written from it. */
+  is_brief_outdated: boolean;
   fetched_at: string;
 }
 
@@ -208,6 +211,8 @@ export interface Application extends ApplicationDetails {
 /** What an application gets in English. */
 export interface EnglishInput {
   brief: PostingBrief;
+  /** Which text `brief` was written from, as the service names it, or "" without one. */
+  brief_basis: string;
   texts: { original: string; text: string }[];
 }
 

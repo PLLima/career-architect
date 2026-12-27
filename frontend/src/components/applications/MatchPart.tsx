@@ -36,6 +36,7 @@ import {
   sortedLines,
   verdictLabel,
 } from './matchMeta';
+import { OutdatedNote } from './OutdatedNote';
 
 const TEXT_CLASS = 'cursor-text select-text text-xs leading-relaxed wrap-anywhere';
 
@@ -242,12 +243,19 @@ export function MatchPart({
             </p>
           </div>
           {match.outdated === 'changed' && (
-            <p className="cursor-text select-text rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-warning">
+            <OutdatedNote>
               The job posting, your answers or your Career Database changed after that. Check the
               match again to see what it is now.
-            </p>
+            </OutdatedNote>
           )}
         </>
+      )}
+      {posting.is_brief_outdated && (
+        <OutdatedNote>
+          The match compares the standard form of the job posting, which is out of date, because the
+          text was changed after the form was written. Renew the form first, and then check the
+          match.
+        </OutdatedNote>
       )}
       {run?.error && (
         <p

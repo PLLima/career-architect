@@ -38,12 +38,9 @@ export function useEnglishTexts(api: StudioApiClient) {
         }));
       report({ isRunning: true });
       try {
-        const { brief, texts, left_out: leftOut } = await api.draftApplicationEnglish(
-          id,
-          modelChoiceFields(model),
-          signal,
-        );
-        const written = await api.putApplicationInEnglish(id, { brief, texts });
+        const { left_out: leftOut, brief, brief_basis, texts } =
+          await api.draftApplicationEnglish(id, modelChoiceFields(model), signal);
+        const written = await api.putApplicationInEnglish(id, { brief, brief_basis, texts });
         setStored(written);
         report({ leftOut });
         return written;

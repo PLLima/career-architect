@@ -57,6 +57,22 @@ const stagesOf = (app) =>
 const titlesOf = (app) =>
   app.page.getByRole('article').getByRole('heading', { level: 3 }).allInnerTexts();
 
+/** What says that the standard form of a posting is out of date: with it, and with its match. */
+const OUTDATED_FORM = [
+  'This standard form is out of date, because the text of the job posting was changed',
+  'The match compares the standard form of the job posting, which is out of date',
+];
+
+/** Changes one field of the job posting that is shown, one of its standard form included. */
+async function editPosting(app, name, value) {
+  const dialog = await openDialog(app, 'Edit Job Posting');
+  if (name !== 'Original text (optional)') {
+    await app.button('Standard Form').click();
+  }
+  await app.field(name, dialog).fill(value);
+  await save(app, dialog, 'Save Job Posting');
+}
+
 /** Says what happened to one of several applications, on a day. */
 async function takeStep(app, title, what, { day } = {}) {
   await app.button('Update Status', true, app.application(title)).click();
@@ -857,5 +873,25 @@ export const applicationTests = {
       await app.choose('Match', value);
       await app.expect(value, titles, expected);
     }
+  },
+  'TRK-35': async (app) => {
+    await addMatched(app);
+    const card = app.application(ROLE);
+    const saysSo = () =>
+      Promise.all(OUTDATED_FORM.map((sentence) => card.getByText(sentence).count()));
+    // What nobody sees makes no difference.
+    await editPosting(app, 'Original text (optional)', `${POSTING}\n\n`);
+    await app.expect('With the same text', saysSo, [0, 0]);
+    await editPosting(app, 'Original text (optional)', `${POSTING} You will work in a lab.`);
+    await app.expect('With a new text', saysSo, [1, 1]);
+    await app.sees('Write simulators in Python.', card);
+    await app.sees(app.button(MATCH, false, card));
+    await app.restart();
+    await app.openApplications();
+    await app.openDetails(ROLE);
+    await app.expect('After a restart', saysSo, [1, 1]);
+    await editPosting(app, 'What you would do', 'Write simulators in a lab.');
+    await app.expect('With a corrected form', saysSo, [0, 0]);
+    await app.sees('Write simulators in a lab.', card);
   },
 };

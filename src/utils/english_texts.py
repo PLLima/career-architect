@@ -19,6 +19,7 @@ from typing import Any, Final
 from src.agents.base import BaseAgent
 from src.utils.entry_checks import MONTHS
 from src.utils.fact_checks import unsourced_numbers
+from src.utils.match_career import hash_of
 from src.utils.structured_llm import ask_for_json
 
 # The parts of a posting, in the order they are shown, and what belongs in each.
@@ -134,6 +135,15 @@ def is_english(text: str) -> bool:
         return False
     other = sum(word in _OTHER_WORDS for word in words)
     return other < 2 or other <= sum(word in _ENGLISH_WORDS for word in words)
+
+
+def basis_of(posting: str) -> str:
+    """
+    Tells one text of a posting from another, for the standard form that is written from it.
+    White space at the ends of the text and of its lines, and how a line ends, make no
+    difference, because nobody sees them.
+    """
+    return hash_of([line.rstrip() for line in posting.strip().splitlines()])
 
 
 def _with_digits(text: str) -> str:

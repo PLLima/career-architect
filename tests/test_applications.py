@@ -41,7 +41,7 @@ from src.utils.application_status import (
     check_order,
     check_stage_order,
 )
-from src.utils.english_texts import BRIEF_PARTS
+from src.utils.english_texts import BRIEF_PARTS, basis_of
 from tests.fake_mongo import FakeCollection, FakeDB
 from tests.shared_fixtures import JsonStubAgent, LocalClient
 
@@ -612,7 +612,10 @@ class ChangingTest(ApplicationsTest):
                 self.assertEqual(refused.status_code, 422)
                 self.assertIn(expected, str(refused.json()["detail"]))
         self.client.put(url, json=POSTING)
+        self.assertEqual(self.db.jobPostings.docs[0]["brief"], {"summary": ["An internship."]})
+        self.client.put(url, json={**POSTING, "brief": {}})
         self.assertIsNone(self.db.jobPostings.docs[0]["brief"])
+        self.assertIsNone(self.db.jobPostings.docs[0]["briefBasis"])
         self.db.jobPostings.docs[0]["brief"] = {"tools": "?", "summary": [1, "Kept."], "x": ["y"]}
         self.assertEqual(self.listed()[0]["posting"]["brief"]["summary"], ["Kept."])
 
@@ -834,6 +837,7 @@ class EnglishTest(ApplicationsTest):
         self.db.jobPostings.docs[0]["brief"] = {"summary": ["Mine."]}
         english = {
             "brief": {"summary": ["Another."]},
+            "brief_basis": basis_of(self.POSTING_TEXT),
             "texts": [{"original": self.ANSWER, "text": "I build engines."}],
         }
         saved = self.client.put(f"{self.url}/english", json=english).json()
@@ -844,6 +848,7 @@ class EnglishTest(ApplicationsTest):
         """The posting is there, and only the texts are asked for again."""
         english = {
             "brief": {"summary": ["An internship."]},
+            "brief_basis": basis_of(self.POSTING_TEXT),
             "texts": [{"original": self.QUESTION, "text": "Why?"}],
         }
         with (
@@ -877,6 +882,21 @@ class EnglishTest(ApplicationsTest):
             response = self.client.post(f"{self.url}/suggestions", json={"provider": "ollama"})
         self.assertEqual(response.status_code, 502)
         self.assertIn("empty answer", response.json()["detail"])
+
+    def test_a_form_without_the_text_it_was_written_from_is_refused(self) -> None:
+        """Nobody could say later whether it is out of date."""
+        brief, basis = {"summary": ["An internship."]}, basis_of(self.POSTING_TEXT)
+        for wrong in (
+            {"brief": brief},
+            {"brief_basis": basis},
+            {"brief": brief, "brief_basis": basis[:-1]},
+            {"brief": brief, "brief_basis": f"{basis}\n"},
+            {"brief": brief, "brief_basis": 1},
+        ):
+            with self.subTest(wrong):
+                refused = self.client.put(f"{self.url}/english", json=wrong)
+                self.assertEqual(refused.status_code, 422)
+        self.assertIsNone(self.db.jobPostings.docs[0]["brief"])
 
 
 if __name__ == "__main__":

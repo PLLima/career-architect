@@ -64,7 +64,7 @@ from src.db.professional_crud import (
 )
 from src.utils.application_status import check_order, is_open
 from src.utils.countries import country_name
-from src.utils.english_texts import BRIEF_PARTS, is_english, write_in_english
+from src.utils.english_texts import BRIEF_PARTS, basis_of, is_english, write_in_english
 from src.utils.latex_formatting import nfkd_key
 from src.utils.local_time import local_now, stored_now
 from src.utils.match_career import Career, read_career
@@ -176,6 +176,22 @@ def _is_open(application: Mapping[str, Any]) -> bool:
     return bool(history) and is_open(read_text(history[-1], "state"))
 
 
+def _stored_form(brief: PostingBrief | None, basis: str) -> dict[str, Any]:
+    """A standard form and which text it was written from: only ever stored together."""
+    lines = brief.stored() if brief else None
+    return {"brief": lines, "briefBasis": basis if lines else None}
+
+
+def _is_form_outdated(posting: Mapping[str, Any]) -> bool:
+    """
+    Whether the text says something else than the one its standard form was written from. Not
+    known for an older form, and without a text there is nothing that it could differ from.
+    """
+    text, basis = read_text(posting, "description"), read_text(posting, "briefBasis")
+    is_shown = posting.get("status") != "none" and _read_brief(posting).stored()
+    return bool(is_shown and text and basis) and basis != basis_of(text)
+
+
 def stored_posting(posting: PostingInput) -> dict[str, Any]:
     """The fields of a posting that can be edited, as they are stored."""
     return {
@@ -185,7 +201,7 @@ def stored_posting(posting: PostingInput) -> dict[str, Any]:
         "description": posting.description,
         "externalId": posting.external_id,
         "status": posting.status,
-        "brief": posting.brief.stored(),
+        **_stored_form(posting.brief, basis_of(posting.description)),
     }
 
 
@@ -198,6 +214,7 @@ def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
         external_id=read_text(record, "externalId"),
         status=read_text(record, "status") or "unknown",
         brief=_read_brief(record),
+        is_brief_outdated=_is_form_outdated(record),
         fetched_at=read_moment(record.get("fetchedAt")),
     )
 
@@ -385,11 +402,17 @@ class ApplicationRepository:
         raise ProfileBusyError
 
     def update_posting(self, application_id: str, posting: PostingInput) -> ApplicationSchema:
-        """Correct what is stored about the job."""
+        """
+        Correct what is stored about the job. A standard form that was not corrected with it
+        is not written, and still belongs to the text it was written from.
+        """
         application = self._find(application_id)
-        self._db.jobPostings.update_one(
-            {"_id": application["jobPostingId"], **self._owner}, {"$set": stored_posting(posting)}
-        )
+        its_posting = {"_id": application["jobPostingId"], **self._owner}
+        stored = self._db.jobPostings.find_one(its_posting) or {}
+        fields = stored_posting(posting)
+        if posting.brief is None or posting.brief.stored() == _read_brief(stored).stored():
+            del fields["brief"], fields["briefBasis"]
+        self._db.jobPostings.update_one(its_posting, {"$set": fields})
         return self._format([application])[0]
 
     def _document_id(self, name: str, chosen: str | None, current: Any) -> Any:
@@ -494,9 +517,10 @@ class ApplicationRepository:
     ) -> EnglishDraft:
         """Have a model write what is not in English yet. Nothing is stored."""
         application = self.read(application_id)
+        posting = _posting_to_read(application)
         texts = {f"text_{n}": text for n, text in enumerate(_foreign_texts(application), 1)}
         written, model_used = write_in_english(
-            _posting_to_read(application),
+            posting,
             texts,
             professional_data=self._profile,
             provider=provider,
@@ -505,6 +529,7 @@ class ApplicationRepository:
         )
         return EnglishDraft(
             brief=PostingBrief(**written.brief),
+            brief_basis=basis_of(posting) if posting else "",
             texts=[
                 EnglishText(original=texts[name], text=text)
                 for name, text in written.texts.items()
@@ -519,11 +544,10 @@ class ApplicationRepository:
         are only asked for again. A text that is no longer the one translated stays.
         """
         application = self._find(application_id)
-        brief = english.brief.stored()
-        if brief:
+        if english.brief_basis:
             self._db.jobPostings.update_one(
                 {"_id": application["jobPostingId"], "brief": None, **self._owner},
-                {"$set": {"brief": brief}},
+                {"$set": _stored_form(english.brief, english.brief_basis)},
             )
         translations = {item.original: item.text for item in english.texts if item.text}
 

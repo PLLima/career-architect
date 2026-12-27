@@ -1,5 +1,6 @@
 import type {
   Application,
+  EnglishDraft,
   Match,
   MatchLine,
   PostingBrief,
@@ -34,6 +35,16 @@ export const makeBrief = (patch: Partial<PostingBrief> = {}): PostingBrief => ({
   process: [],
   team: [],
   other: [],
+  ...patch,
+});
+
+/** What a model writes for a posting. */
+export const makeEnglishDraft = (patch: Partial<EnglishDraft> = {}): EnglishDraft => ({
+  brief: makeBrief(),
+  brief_basis: 'a'.repeat(64),
+  texts: [],
+  left_out: [],
+  model_used: 'model',
   ...patch,
 });
 
@@ -137,6 +148,7 @@ export function makeApplication({
       external_id: 'REQ-1234',
       status: 'open',
       brief: makeBrief(),
+      is_brief_outdated: false,
       fetched_at: '2026-11-30T09:00:00+00:00',
     },
     source: 'company_site',

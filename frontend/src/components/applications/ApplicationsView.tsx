@@ -192,7 +192,11 @@ export function ApplicationsView({
     }
   };
 
-  const change = (id: string, work: () => Promise<Application>) =>
+  const change = (
+    id: string,
+    work: () => Promise<Application>,
+    more: (changed: Application) => string = () => '',
+  ) =>
     save(
       async () => {
         const changed = await work();
@@ -200,7 +204,7 @@ export function ApplicationsView({
       },
       (now) => {
         const changed = now.find((other) => other.id === id);
-        return changed ? `Saved. ${currentLabel(changed)}.` : 'Saved.';
+        return changed ? `Saved. ${currentLabel(changed)}.${more(changed)}` : 'Saved.';
       },
     );
 
@@ -388,7 +392,13 @@ export function ApplicationsView({
           {...formProps}
           application={open}
           onSave={(posting) =>
-            void change(open.id, () => api.updateApplicationPosting(open.id, posting))
+            void change(
+              open.id,
+              () => api.updateApplicationPosting(open.id, posting),
+              // Shown far from the button that has the focus now.
+              ({ posting: { is_brief_outdated: isOutdated } }) =>
+                isOutdated ? ' The standard form of the job posting is out of date.' : '',
+            )
           }
         />
       )}

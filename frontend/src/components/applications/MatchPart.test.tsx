@@ -4,7 +4,7 @@ import type { Application, EnglishDraft, Match } from '../../api/applicationType
 import { ApiError, type StudioApiClient } from '../../api/client';
 import { useEnglishTexts } from '../../hooks/useEnglishTexts';
 import { useMatchChecks } from '../../hooks/useMatchChecks';
-import { makeApplication, makeBrief, makeLine, makeMatch } from '../../test/applications';
+import { makeApplication, makeEnglishDraft, makeLine, makeMatch } from '../../test/applications';
 import { accessibilityProblems } from '../../test/axe';
 import { createMockApi } from '../../test/mockStudioApi';
 import { chooseOption } from '../../test/selectMenu';
@@ -211,7 +211,6 @@ describe('the match of an application', () => {
       posting: { ...POSTING, brief: NO_BRIEF }, needs_english: true,
     });
     const { api } = await show(plain);
-    const draft: EnglishDraft = { brief: makeBrief(), texts: [], left_out: [], model_used: 'm' };
     const { request, answer } = pending<EnglishDraft>();
     const write = vi
       .spyOn(api, 'draftApplicationEnglish')
@@ -230,7 +229,7 @@ describe('the match of an application', () => {
     expect(check).not.toHaveBeenCalled();
 
     press(CHECK);
-    answer(draft);
+    answer(makeEnglishDraft());
     expect(await card().findByRole('button', { name: /^Good match/ })).toBeInTheDocument();
     expect(write).toHaveBeenCalledTimes(2);
     expect(check).toHaveBeenCalledOnce();

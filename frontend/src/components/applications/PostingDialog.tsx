@@ -31,6 +31,9 @@ const MAX_BRIEF_LINE_CHARS = 500;
 /** The form shows a part of the posting as a text with one line for each item. */
 type PostingDraft = Omit<PostingInput, 'brief'> & { brief: Record<BriefPart, string> };
 
+const sameForm = (one: PostingBrief, other: PostingBrief): boolean =>
+  BRIEF_PARTS.every((part) => one[part].join('\n') === other[part].join('\n'));
+
 const eachPart = <T,>(read: (part: BriefPart) => T) =>
   Object.fromEntries(BRIEF_PARTS.map((part) => [part, read(part)])) as Record<BriefPart, T>;
 
@@ -93,7 +96,8 @@ export function PostingDialog({
       isChanged={isChanged}
       onSave={() => {
         const brief: PostingBrief = eachPart((part) => linesOf(draft.brief[part]));
-        onSave({ ...draft, brief });
+        // One that was not corrected still belongs to the text it was written from.
+        onSave({ ...draft, brief: sameForm(brief, application.posting.brief) ? null : brief });
       }}
       onClose={() => {
         forget();

@@ -468,6 +468,7 @@ const application = (index) => {
       external_id: '!X_TEST_AB_EXAMPLE27-WITH-A-VERY-LONG-REFERENCE-WITHOUT-A-BREAK',
       status: ['open', 'closed', 'none'][index % 3],
       brief: index % 4 === 3 ? NO_BRIEF : BRIEF,
+      is_brief_outdated: index === 1,
       fetched_at: '2026-11-30T09:00:00+00:00',
     },
     source: index % 2 ? 'company_site' : 'event',

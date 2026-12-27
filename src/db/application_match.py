@@ -11,7 +11,12 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from src.api.application_schemas import MatchLine, MatchPart, MatchSchema
+from src.api.application_schemas import (
+    MatchLine,
+    MatchPart,
+    MatchSchema,
+    NotCountedReason,
+)
 from src.db.application_records import read_moment
 from src.utils.local_time import stored_now
 from src.utils.match_check import ComparedLine, Comparison
@@ -46,7 +51,7 @@ def stored_match(lines: Iterable[ComparedLine], basis: str) -> dict[str, Any]:
 
 def _reason_of(
     part: CountedPart, lines: Sequence[MatchLine], current: Comparison | None
-) -> Any:
+) -> NotCountedReason:
     """Why a part does not count. `current` is what was compared, unless that has changed."""
     if part.percent is not None:
         return ""

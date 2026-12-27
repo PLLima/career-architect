@@ -270,6 +270,11 @@ class PostingSchema(BaseModel):
     fetched_at: str = ""
 
 
+# Why a part of a match does not count: fewer lines than a number needs, no focus area, nothing
+# about the work in the posting, or no line with an answer that counts.
+NotCountedReason = Literal["", "too_few", "no_focus_areas", "nothing_said", "nothing_counts"]
+
+
 class MatchProof(BaseModel):
     """What proves a line, with its title at that time: an entry, an answer or the place."""
 
@@ -300,9 +305,7 @@ class MatchPart(BaseModel):
     percent: int | None = None
     # How much of the number it makes, in percent.
     share: int
-    # Why it does not count: fewer lines than a number needs, no focus area, nothing about the
-    # work in the posting, or no line with an answer that counts.
-    reason: Literal["", "too_few", "no_focus_areas", "nothing_said", "nothing_counts"] = ""
+    reason: NotCountedReason = ""
     lines: list[MatchLine] = Field(default_factory=list)
 
 

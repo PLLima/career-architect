@@ -256,9 +256,15 @@ export interface CardBadge {
   tone?: 'default' | 'hard-skill' | 'soft-skill';
 }
 
+/** What the website setting of an interest does, said wherever it is shown. */
+export const INTEREST_WEBSITE_NOTE =
+  'Interests are not shown on the website, so this changes nothing there.';
+
 interface WebsiteMetadataEntry {
   label: string;
   value: string;
+  /** A sentence about the value, read as part of it. */
+  note?: string;
 }
 
 export interface ItemCardSummary {
@@ -527,6 +533,7 @@ export function summarizeSectionItem(
           {
             label: 'Website Visibility',
             value: yesNo(it.metadata?.showOnWebsite),
+            note: INTEREST_WEBSITE_NOTE,
           },
           {
             label: 'Display Order',

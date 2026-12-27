@@ -424,6 +424,12 @@ export const entryTests = {
     const note = 'Interests are not shown on the website, so this changes nothing there.';
     const choice = (form) => form.getByRole('checkbox', { name: 'Show on website (pllima.com)' });
     const openWebsite = (form) => app.button(/Portfolio Website/, false, form).click();
+    /** What the first card with these words says about the website. */
+    const onCard = async (words) => {
+      const card = app.page.getByRole('article').filter({ hasText: words }).first();
+      await app.button('Website settings', false, card).click();
+      return card.getByText('Website Visibility:').locator('..').innerText();
+    };
     const form = await app.openForm('Interests', 'Interest');
     await named(form, 'Interest Title').fill(interest);
     await openWebsite(form);
@@ -443,6 +449,8 @@ export const entryTests = {
       (await app.profile()).interests.find(({ title }) => title.en === interest)?.metadata
         .showOnWebsite;
     await app.expect('What is stored', stored, false);
+    const onInterest = await onCard(interest);
+    await app.expect('The card of the interest', async () => onInterest, `Website Visibility: Hidden. ${note}`);
     await app.button(`Edit ${interest}`).click();
     const edited = await app.entryForm();
     await openWebsite(edited);
@@ -456,5 +464,9 @@ export const entryTests = {
     await openWebsite(project);
     await app.sees(choice(project));
     await app.expect('The sentence in a project', () => project.getByText(note).count(), 0);
+    await app.button('Cancel', true, project).click();
+    await project.waitFor({ state: 'hidden' });
+    const onProject = await onCard('UK Energy Forecasting');
+    await app.expect('The card of a project', async () => /^Website Visibility: (Visible|Hidden)$/.test(onProject), true);
   },
 };

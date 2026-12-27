@@ -230,6 +230,12 @@ export function makeScenes(page, address) {
       await button(/Portfolio Website/).click();
       await page.getByText(/^Interests are not shown on the website/).scrollIntoViewIfNeeded();
     },
+    // The same note in the card.
+    interestCard: async () => {
+      await openSection(/^Interests/);
+      await button('Website settings').click();
+      await page.getByText(/Interests are not shown on the website/).scrollIntoViewIfNeeded();
+    },
     // Left without saving, and open again with what was typed.
     entryTitle: async () => {
       await editFirst(/^Interests/);

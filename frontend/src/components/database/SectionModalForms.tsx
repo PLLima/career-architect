@@ -32,6 +32,7 @@ import {
   TimelineFields,
   WebsiteMetadataSection,
 } from './SectionModalHelpers';
+import { INTEREST_WEBSITE_NOTE } from './sectionMeta';
 
 /** The web address of an entry, e.g. of its company or its code. */
 function EntryLinkField(props: {
@@ -565,7 +566,7 @@ export function SectionFormFields({
                 alignedRow
                 checked={Boolean(metadata.showOnWebsite)}
                 onChange={(v) => onSetNested('metadata', 'showOnWebsite', v)}
-                note="Interests are not shown on the website, so this changes nothing there."
+                note={INTEREST_WEBSITE_NOTE}
               />
             </div>
           </WebsiteMetadataSection>

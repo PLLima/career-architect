@@ -211,6 +211,7 @@ export function SectionItemCard({
                     {entry.label}:
                   </span>{' '}
                   {entry.value}
+                  {entry.note && <span className="text-text-muted">. {entry.note}</span>}
                 </span>
               ))}
             </div>

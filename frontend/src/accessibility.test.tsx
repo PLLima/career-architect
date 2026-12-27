@@ -5,6 +5,8 @@ import type { LanguageCode, StartingResume } from './api/types';
 import type { AppView } from './appViews';
 import { ClarificationDialog } from './components/ClarificationDialog';
 import { CloseGuard } from './components/CloseGuard';
+import { SectionItemCard } from './components/database/SectionItemCard';
+import { createEmptySectionItem, summarizeSectionItem } from './components/database/sectionMeta';
 import { KeepEntriesChoice } from './components/KeepEntriesChoice';
 import { RestoredWorkNotice } from './components/RestoredWorkNotice';
 import { StartFromChoice } from './components/StartFromChoice';
@@ -345,6 +347,31 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Add Interest/ }));
     fireEvent.click(screen.getByRole('button', { name: /Portfolio Website/ }));
     expect(screen.getByRole('checkbox')).toHaveAccessibleDescription(/^Interests are not shown/);
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in the card of an interest with its website settings open', async () => {
+    const noop = vi.fn();
+    render(
+      <main>
+        <SectionItemCard
+          id="interest-1"
+          summary={summarizeSectionItem('interests', createEmptySectionItem('interests'), 'en')}
+          locale="en"
+          skillById={new Map()}
+          skillNameById={new Map()}
+          skillUsageCount={null}
+          websiteOpen
+          isConfirmingDelete={false}
+          onToggleWebsite={noop}
+          onEdit={noop}
+          onRequestDelete={noop}
+          onConfirmDelete={noop}
+          onCancelDelete={noop}
+        />
+      </main>,
+    );
+    expect(screen.getByText(/Interests are not shown on the website/)).toBeInTheDocument();
     expect(await accessibilityProblems()).toEqual([]);
   });
 

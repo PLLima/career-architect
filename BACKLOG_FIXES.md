@@ -154,6 +154,31 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - What is stored, the filter by website and the sort order stay as they are.
   - With it come a component test, the axe and layout checks, and a manual test in SEC with its step in `check:app`.
 
+### Pasted Links Are Not Opened (Asked for December 27, 2026, Not Started)
+- **Owner's finding:** a link pasted into the job description, Career Intake or the context field is not opened, so nothing on its page is used.
+- **What the code does today:**
+
+  | Field | A link in it |
+  | :--- | :--- |
+  | **Job Description & Context** of a job application | Stays plain text. Nobody opens it, and nothing says so |
+  | Notes of Career Intake | Stays plain text. Only **Import from GitHub** reads something online |
+  | **Context, Links & Notes** of a networking handout | Opened when the document is written: at most 5 links, the first 2,400 characters of each. A link that cannot be read is skipped without a word |
+  | Posting of a position added in Applications | To be checked |
+
+- **What it should do:** a link in any of these fields can be read, and its text is used like that of an attached file.
+  - **It shows up like an attachment**, with its address and what came of it: being read, read (with the title of the page), or why not. The text that was read can be looked at and removed before anything is written.
+  - **Never silent:** a page that asks for a login (LinkedIn is the usual one), is empty without JavaScript, was taken down or is too long says so, and says what to do instead: paste the text or a screenshot.
+  - **The whole posting counts:** 2,400 characters cut most postings short. The limit has to fit a posting, and a cut is said.
+  - **A link to a repository on GitHub** in Career Intake leads to **Import from GitHub**, which reads it better than its page.
+  - **The link stays** where it belongs: the posting keeps the address it came from, and a drafted entry can use it, character by character.
+- **To decide by the owner:** whether a pasted link is read at once or after a click on it. The rule is that nothing leaves the computer without an explicit action, so a click (**Read This Link**) is proposed. Links that a page itself contains are not followed.
+- **Security and privacy:**
+  - Build on `fetch_event_urls_context` in `src/utils/networking_context.py`, which refuses addresses of this computer and its network, checks every redirect, and limits size and time. One piece of code then serves all fields.
+  - It looks the name of a site up twice, once to check it and once to connect. Connect to the address that was checked.
+  - What a page says is data and never an instruction to the model. Nothing about the person is sent to the site, and `PIIShield` still comes before a cloud model.
+- **Safe to stop:** **Stop** and a lost connection end the reading and leave the field as it was. A text that was read comes back after a restart, like attachments do.
+- **Tests:** a posting, a PDF, a login page, an empty page, a redirect to this computer, a page that is too long, a link that is no link, a stop halfway, two links at once, the axe and layout checks, and manual tests in INT, APP and NET with their steps in `check:app`, which uses an invented site.
+
 ### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, Released in `v2.5.0`)
 - **Status:** ⏳ PUB-3, PUB-5, PUB-8, NAV-1 and NAV-2 were done by the owner on Linux on December 24, 2026, before the second round below, and no problem was reported. TRK-9 was done on December 25, 2026: it works, and the message on the Main Menu that was missing is there now. `npm run check:app` does 132 of the 171 tests, among them TRK-1 to TRK-18, and all pass.
 - **Owner's request:** keep what each document was written for, and follow every application from the first document to the answer.

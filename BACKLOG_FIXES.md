@@ -76,7 +76,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Status:** ⏳ Built and tested by programs on Linux. No real model has written a resume or judged a posting with it yet.
 - **Owner's request:** a simpler structure for postings and applications, stages that fit every employer, one-page resumes without LaTeX from a model, learning from the applications that got further, less paid for what is known already, a match score that says why, and sort orders that go with the filters.
 - **Decided on the way:**
-  - *What is true for everybody is in the posting, what is true for the person in the application.* Where an application stands is read from its history. Nothing is migrated: a record gets the new form with its next change. The owner wants the whole database updated later ([below](#scan-the-whole-database-and-update-it-to-the-new-structure-asked-for-december-27-2026-not-started)).
+  - *What is true for everybody is in the posting, what is true for the person in the application.* Where an application stands is read from its history. The app migrates nothing: a record gets the new form with its next change. The owner's database was converted as a whole on December 27, 2026 (below).
   - *What came of a document decides what is learned from it.* Rejected ones come last, and are used only while there are fewer than five others.
   - *A one-page resume is a choice, not a text.* The model names entries and writes the summary, and everything else comes from the Career Database.
   - *The match is no chance of being hired.* What they ask for counts 70% and the work itself 30%. Conditions stay out of the number, because one that does not fit can rule a job out.
@@ -85,21 +85,16 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Tried with the code of `v2.5.0` (December 27, 2026, in a test database in memory):** it shows an unknown status, creates a second application when a letter is saved for a position that has one, refuses the details of an application with checks, and what it changes about how a position was found is ignored afterwards. It gives no warning.
 - **The owner tests a local build first**, and the release waits for that. Do not open the installed `v2.5.0` with the same database after the first change made by the new build. The copy of the database from before these tests is the way back.
 
-### Pylint Reads Only Two of Six Folders (Noted, Not Implemented)
-- `src/db`, `src/utils`, `src/agents` and `src/prompts` have no `__init__.py`, so `pylint src tests scripts` leaves them out without a word, here and in CI. `ruff`, `flake8`, `mypy` and `pyright` do read them.
-- Read by name, they have about 110 remarks: nearly all are long lines of prompts, the others the size of a function or a module (`company_research.py` has more than 1,000 lines). None is a mistake in what the app does.
-- **When it is taken up:** split `company_research.py` first, then switch the check on for all folders.
+### ✅ Pylint Reads Every Folder (`56ecdea` to `560e298`, Done December 27, 2026)
+- Four folders of `src` had no `__init__.py`, so `pylint src tests scripts` left them out without a word, here and in CI. All of them are packages now, and `test_python_packages.py` fails when a new folder is not.
+- The roughly 110 remarks are dealt with, and `company_research.py` is split into seven modules. No prompt changed by a character.
 
-### A Changed Posting Does Not Say That Its Standard Form Is Out of Date (Noted December 27, 2026, Not Implemented)
-- **Today:** when the text of a posting is edited, its standard form stays as it was, and nothing says so. The match is worked out from the standard form, so it can be about a text that is no longer there. Until this is done, emptying every part of **Standard Form** in **Edit Job Posting** makes the app offer to write it again.
-- **Why it is not written again by itself:** it can be corrected by hand, and a new one would erase the corrections without asking and cost a model call for every edit.
-- **What it should do:**
-  - A text that is changed while its standard form is not leaves the form in place and marks it as out of date, in the details of the application and next to its match.
-  - **Write It Again with AI** renews it, and says first that corrections made by hand are replaced. **Stop** or a lost connection leaves the old one.
-  - Changing the form by hand together with the text, or afterwards, takes the mark away.
-- **To decide when it is built:** the posting has to remember which text its form was written from, such as a hash stored with the form in the same write (specify it in `def-database-structure.md` first). Postings without one say nothing, because nobody knows. `put_in_english` only writes a form where there is none, and needs a way to replace one that has not changed meanwhile.
-- **Not related:** what a web search found about the company is stored apart, and renewing it never changes a posting.
-- **Tests:** the mark, both ways of taking it away, a stop halfway, the match next to it, a manual test in TRK with its step in `check:app`, and the axe and layout checks.
+### ⏳ Manual Follow-Up — A Changed Posting Says That Its Standard Form Is Out of Date (`aeb88f6`, `0578528`, `b71501d`, `68bf1ae`, Not Released Yet)
+- **Status:** ⏳ Built, and tested by programs on Linux. No real model has written a form again yet.
+- **What it does:** a posting remembers which text its standard form was written from. When that text is changed and the form is not, the details of the application and the match say so.
+- **Three ways to take the mark away:** **Write It Again with AI** (it says first that corrections made by hand are replaced), **It Still Fits** (for a typo, free), and changing the form by hand.
+- **Decided on the way:** a posting that was saved before this says nothing, because nobody knows which text its form came from. A new form replaces the old one only while the text and the form are the ones that were read, so **Stop**, a lost connection or a change meanwhile leaves the old one.
+- **To do by hand:** TRK-36 once with a real model.
 
 ### Audit of the Manual Tests That a Program Could Do (Noted December 27, 2026, Not Started)
 - **Today:** `npm run check:app` does 153 of the 187 manual tests, and 34 are left to a person. The audit goes through those 34 one by one, automates what it can, and says for each of the others why a person has to do it.
@@ -111,48 +106,20 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Also part of it:** the tests that a program does already but that are marked €, 🌐 or 💻, too. For each, note what the program does not see, so that a person repeats only that.
 - **When it is done:** the marks in [MANUAL_TESTS.md](MANUAL_TESTS.md), its share of automated tests, and "What to test after a change" follow.
 
-### Scan the Whole Database and Update It to the New Structure (Asked for December 27, 2026, Not Started)
-- **Owner's request:** go through every collection and bring every record to the structure of `def-database-structure.md`, instead of waiting for its next change.
-- **Decided by the owner (December 27, 2026):** everything is converted, the old lists of entries of the resumes, too. Afterwards every record has the one standard form, and none is left in an older one because the app can read it.
-- **Do it after** `v3.0.0` is tested and installed on every computer that uses the database, because `v2.5.0` can use none of the applications afterwards.
-- **What a first look found (read-only, December 27, 2026):**
+### ✅ Every Record of the Database Has the New Structure (`34e5345`, `73b109b`, Done December 27, 2026)
+- **Owner's request:** bring every record to the structure of `def-database-structure.md`, the old lists of entries of the resumes, too, instead of waiting for its next change.
+- **Done in the owner's database (December 27, 2026, after a copy):** all 47 applications, their 47 postings, 47 resumes, 18 letters and the Career Database were converted. The other records were already in form. A last report finds nothing to do.
+- **Asked first:** 30 resumes show one experience under two names that it no longer has. The owner said which entry it is.
+- **Checked:** the app shows the same as before for every application, posting and document. A second comparison, written apart from the script, found only the expected fields changed, and the website's own code gives the same content and resumes.
+- **`v2.5.0` must not use this database any more**, because it can use none of the applications.
+- **Corrected on the way:** the first look counted 68 achievements and 11 experiences that are on a page and not in its list. They are only mentioned inside other entries: apart from the renamed experience, every page has the entries of its list.
+- **For other databases:** `README.md` says [how to do it](README.md#give-every-record-the-new-form-optional). The app still reads the older forms.
+- **To do by hand:** open a few applications and saved documents in the app once.
 
-  | Collection | Still in an older form | To do |
-  | :--- | :--- | :--- |
-  | `applications` | All 47 store `status` and `appliedAt`, and have no `source` or `eventName` | Take the first two away and the others over from the posting. Nothing has to be guessed: the last step of every history is the stored status |
-  | `jobPostings` | All 47 store `source` and `eventName`; 25 have an empty `brief` (`null`) | Take them away once the application has them; a `brief` that is not written yet is absent |
-  | `resumes` | 46 of 53 store `metadata.generatedAt` as a date and not as text, and name their entries in `contentRefs` and not in `resumeChoice`; one targeted resume has neither | Write the same moment as text. Turn `contentRefs` into `resumeChoice`, and find the entries of the one without a list in its text (11 are found) |
-  | `coverLetters` | 18 of 19 store `metadata.generatedAt` as a date | Write the same moment as text |
-  | `professionals` | The entries of each section have the same fields as one another, but nobody compared them with the structure | Compare every field, type and choice, and check every value with the rules of the forms |
-
-  Every application leads to its posting and its documents, and no ID is stored as text.
-- **The old lists of entries of the 46 resumes, compared with their pages (read-only, the same day):**
-  - Every education, project, experience, achievement and interest that they name is still stored, so each gets its title. 12 skills that they name were deleted since. The new form stores no skills, and the app does not read that list.
-  - The lists are not exactly what was printed. 30 name an experience whose title is not on the page, most likely because it was renamed later. 68 achievements and 11 experiences are on a page and not in its list.
-  - `resumeChoice` is what the page shows, so the page decides: the report names each difference, and the owner confirms the ones that the page does not settle.
-- **How:**
-  - A script in `scripts/` that only reports by default: which records differ, in what, and what it would write. It writes when it is told to, after the owner has seen the report and a new copy of the database exists.
-  - It never guesses. What it cannot convert by itself is listed with a question for the owner, and converted with the answer. The work is done when nothing is left on that list.
-  - One write per record, and the application before its posting, so that stopping it leaves an extra copy and never a gap. Doing it again completes it, and changes nothing that is done.
-  - `updatedAt` stays, so that the order of the list does not change. A record that somebody changed meanwhile is read again.
-  - It uses the code that the app reads older records with (`src/db/application_records.py`), so that there is one set of rules. That code stays, for other databases that come from `v2.5.0`.
-- **Checked afterwards:** the app shows the same as before for every application, posting and document, and a second report finds nothing.
-- **Tests:** every older form, a stop between two writes, a second run, a record that changed meanwhile, and one that needs an answer first. `README.md` says how to run it, and `def-database-structure.md` names the older forms, `contentRefs` among them, only as what other databases can still hold.
-
-### Volunteering on the Website, Interests Not (Decided December 27, 2026, Not Started)
-- **Today:** entries of both sections can be switched on for the website, but `pllima.com` has no place that shows them, and its published data leaves both sections out. The website is a repository of its own (`PLL-Portfolio`), and most of the work is there.
-- **Decided by the owner:** a small **Volunteering** block at the end of the experience section. Interests stay off the website, and on the resumes in the Continental style, where such a line is common.
-- **Nothing is in the way:** since December 27, 2026 the website finds the profile by its ID and publishes only an allowlist of fields (`7e94173`, `be2384d` and `75a71c0` there). The owner wants this block later.
-- **On the website:**
-  - The block shows the entries that are switched on, the latest first, in the look of the experiences but smaller. Without any, neither its title nor its space is there.
-  - The allowlist gets only what the block shows: `_id`, `roleTitle`, `organization`, `organizationUrl`, `location`, `timeline` (`startDate`, `endDate`), `briefDescription` and `metadata.showOnWebsite`. Its test gets the same fields.
-  - Its title is in English, French and Portuguese. It works with the keyboard and a screen reader, from the narrowest phone to a wide screen, in the light and the dark theme.
-  - The `README.md` of the website names the block and its fields.
-- **In the Career Database, by the owner, also later:** switch off the mathematics tutoring of 2019 for the website, because the experiences already show three more recent tutoring jobs, and leave the solidarity volunteering of 2026 on.
-- **In this app, decided by the owner:** the website switch of an interest does nothing. The field stays, and the form says that it changes nothing on the website. This does not have to wait for the block.
-  - One sentence next to **Show on website (pllima.com)** in the form of an interest, read out together with the switch (`aria-describedby`), such as "Interests are not shown on the website, so this changes nothing there."
-  - What is stored, the filter by website and the sort order stay as they are.
-  - With it come a component test, the axe and layout checks, and a manual test in SEC with its step in `check:app`.
+### ✅ Volunteering on the Website, Interests Not (Done December 27, 2026)
+- **On the website** (a repository of its own, `PLL-Portfolio`): the entries that are switched on stand on the timeline of the experiences, in the look of the site and in its three languages. Its published data got only the fields that this shows.
+- **In the Career Database:** the mathematics tutoring of 2019 is switched off for the website, because the experiences show three more recent tutoring jobs.
+- **In this app** (`82d4aeb`, `b208bdb`): the website switch of an interest stays, and the form and the card say that it changes nothing on the website.
 
 ### Pasted Links Are Not Opened (Asked for December 27, 2026, Not Started)
 - **Owner's finding:** a link pasted into the job description, Career Intake or the context field is not opened, so nothing on its page is used.
@@ -604,6 +571,18 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **What Worked Before** | Which entries were on the resumes that got further was not known to the model. It hears it from three comparable resumes on, for a tie only, and a resume can start from the entries of an earlier one. | `08a7d39`, `5e7017c` | `test_track_record.py`, `test_starting_resumes.py`, `startingResumes.test.tsx`, layout views `startFrom` and `startFromList`, APP-12, APP-13 |
 | **A Skill Only the Posting Had** | The first word of a summary was never checked, so "Rust engineer with..." passed for somebody without Rust. | `bd47487` | `test_summary_facts.py` |
 | **Filters Without Their Order** | Saved Documents could be filtered by **Application status** but not sorted by it, and 13 other lists missed at least one such order. One test compares both menus of every list. | `dff8535` | `browseMenus.test.ts`, SEC-7, PUB-10 |
+
+### Summary Index (December 27, 2026 Second Batch: Noted Improvements)
+
+| Area | Issue Resolved | Commit(s) | Automated Regression Guard |
+| :--- | :--- | :---: | :--- |
+| **A Switch That Changes Nothing** | The website setting of an interest looked as if it did something, although the website shows no interests. The form, the drafts of Career Intake and the card of an interest now say so with one sentence, which is read out with the switch and stands in the same field on the card. | `82d4aeb`, `b208bdb` | `SectionModalForms.test.tsx`, `SectionItemCard.test.tsx`, `MultimodalIntakeView.test.tsx`, `accessibility.test.tsx`, layout views `interestWebsite` and `interestCard`, SEC-21 |
+| **Folders That Pylint Skipped** | Four of the five folders of `src` had no `__init__.py`, so Pylint left them out and still gave full marks, here and in CI. They are packages now, and their remarks are dealt with, without changing a character of a prompt. | `291b8ce`, `ad0cffe`, `3647fea`, `560e298` | `test_python_packages.py` |
+| **One Module About Seven Things** | `company_research.py` had 1,207 lines. Each of its parts has a module of its own, with the same texts and results. | `56ecdea` | `test_company_research.py`, `test_gemini_research.py`, `test_companies.py` |
+| **A Standard Form About an Older Text** | When the text of a posting was edited, its standard form and the match made from it stayed without a word, and an edit window left open could put an older form back. The form remembers now which text it was written from, and both say when that text was changed. | `aeb88f6` | `test_outdated_form.py`, `PostingPart.test.tsx`, TRK-35 |
+| **An Outdated Form Could Only Be Emptied** | **Write It Again with AI** replaces it after asking. Stop, a lost connection or a change meanwhile leaves the old one. A stopped check of a match, or writing in English, asks no model any more. | `0578528` | `test_outdated_form.py`, `MatchPart.test.tsx`, `ApplicationsView.test.tsx`, TRK-36 |
+| **A Typo Made the Form Out of Date** | A corrected typo in the text of a posting marked its standard form, and only a paid renewal or a change of the form took that away. **It Still Fits** keeps the form for the text as it is now, unless one of them changed meanwhile. | `68bf1ae` | `test_outdated_form.py`, `PostingPart.test.tsx`, layout view `applicationFormFits`, TRK-35 |
+| **Records in Older Forms** | Records kept the form of the version that stored them until their next change, and nothing said which ones differ. `scripts/update_database.py` reports every difference, asks what only a person can know, and converts each record in one write; a copy is needed first, and can be brought back. | `34e5345`, `73b109b` | `test_database_update.py`, `test_database_update_records.py`, `test_database_update_pages.py`, `test_database_update_files.py` |
 
 ---
 

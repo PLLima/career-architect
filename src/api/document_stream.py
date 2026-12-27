@@ -62,8 +62,6 @@ class PageTools:
 
 def _exemplar_block(ctx: StreamContext, document_type: DocumentType) -> str:
     """A saved document like this one, for a model that writes a whole text."""
-    if is_one_page_resume(document_type, ctx.resolution.strategy):
-        return ""
     return build_exemplar_for_provider(
         Config.resolve_provider(ctx.req.provider),
         document_type,

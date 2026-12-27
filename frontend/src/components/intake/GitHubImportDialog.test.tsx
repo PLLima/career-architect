@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { StudioApiClient } from '../../api/client';
 import type { GitHubRepository } from '../../api/githubTypes';
@@ -30,13 +30,18 @@ const REPOS = [
   repo('dotfiles', { fork: true, archived: true, language: '' }),
 ];
 
-function renderDialog(api: Partial<Record<keyof StudioApiClient, unknown>>, slots = 5) {
+function renderDialog(
+  api: Partial<Record<keyof StudioApiClient, unknown>>,
+  slots = 5,
+  linked?: string,
+) {
   const onAttach = vi.fn();
   const onClose = vi.fn();
   render(
     <GitHubImportDialog
       api={api as unknown as StudioApiClient}
       slots={slots}
+      linked={linked}
       onAttach={onAttach}
       onClose={onClose}
     />,
@@ -132,6 +137,43 @@ describe('GitHubImportDialog', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: /orderbook/ }));
     expect(screen.getByRole('checkbox', { name: /career-architect/ })).toBeDisabled();
     expect(screen.getByText('1 of up to 1 selected')).toBeInTheDocument();
+  });
+
+  it('starts with the repository of a link, also one of somebody else or a hidden fork', async () => {
+    const api = listApi();
+    const { onAttach } = renderDialog(api, 5, 'Ada/DotFiles');
+    const boxes = await screen.findAllByRole('checkbox', { name: /description|From the link/ });
+    expect(boxes).toHaveLength(3);
+    expect(boxes[0]).toBe(screen.getByRole('checkbox', { name: /^dotfiles/ }));
+    expect(boxes[0]).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Attach repository' }));
+    await waitFor(() => expect(onAttach).toHaveBeenCalled());
+    expect(api.fetchGitHubRepositoryBrief).toHaveBeenCalledWith('ada', 'dotfiles');
+  });
+
+  it('can attach the repository of a link that is not in the list, or without a list', async () => {
+    const api = listApi();
+    renderDialog(api, 5, 'grace/engine');
+    const own = await screen.findByRole('checkbox', { name: /orderbook/ });
+    const box = screen.getByRole('checkbox', { name: /^grace\/engine From the link in your notes/ });
+    expect(box).toBeChecked();
+    expect(own).not.toBeChecked();
+    cleanup();
+
+    const failing = {
+      ...listApi(),
+      fetchGitHubRepositories: vi.fn().mockRejectedValue(new Error('No account.')),
+    };
+    const { onClose } = renderDialog(failing, 5, 'grace/engine');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No account.');
+    expect(screen.getByRole('checkbox', { name: /^grace\/engine/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Attach repository' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(failing.fetchGitHubRepositoryBrief).toHaveBeenCalledWith('grace', 'engine');
+    cleanup();
+
+    renderDialog(listApi(), 0, 'grace/engine');
+    expect(await screen.findByRole('checkbox', { name: /^grace\/engine/ })).not.toBeChecked();
   });
 
   it('explains when no document slot is free', async () => {

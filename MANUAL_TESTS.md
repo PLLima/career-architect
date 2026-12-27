@@ -209,6 +209,8 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | INT-14 🤖 € | Describe a `TEST` project without a link, and add: "Fill in the link of its repository, too." Select **Draft Entry**. Then discard the draft. | The link is empty. If the assistant made one up, the card shows it apart and says so: **Open Link** opens it in your browser, and **Use This Link** puts it into the field. |
 | ☐ | INT-15 🤖 € | Describe two `TEST` projects at once and select **Draft Entry**. In the second card, click the words **Project Name**, not the field below them. Then discard both drafts. | The cursor goes to the field of the second card, not to that of the first. |
 | ☐ | INT-16 🤖 € | Write: "TEST: in 2025 I built a small rocket simulator." Select **Draft Entry**, and then **Commit to Career Database**. Then discard the draft. | The card does not make up a month: **Start Date** shows `2025`, says right away what it needs, and nothing is saved until you choose the month. An end that the notes leave open is asked for, too. |
+| ☐ | INT-17 € | Start the notes with `TEST`, paste the address of a page about something you did, and select **Read This Link**. Then select **Draft Entry**, and discard the draft. | The title of the page and its length appear below the notes, and the notes stay as you typed them. The draft uses facts of the page, and its link is the one you pasted. |
+| ☐ | INT-18 € | Paste the address of a repository on GitHub that is not yours. Select the **Import from GitHub** next to the link, attach the repository, and select **Draft Entry**. Then discard the draft. | The repository is the first one of the list and already chosen. Once it is attached, the link says **Imported from GitHub**, and the cursor is in the notes. The draft holds facts from the README only. |
 
 ### 7. Job application (APP)
 
@@ -446,7 +448,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How a link is read, or what is said about it | APP-14 to APP-17 |
+| How a link is read, or what is said about it | INT-17, INT-18 and APP-14 to APP-17 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
 | How a match is worked out, or what it is made from | TRK-29 to TRK-36 |

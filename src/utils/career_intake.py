@@ -40,6 +40,7 @@ from src.utils.intake_changes import (
     split_change_requests,
 )
 from src.utils.intake_prompt import (
+    CONTEXT_CHARS,
     CORE_FIELDS,
     CORE_TARGET,
     IMPLIED_TARGETS,
@@ -722,8 +723,9 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         combined_context,
         max_chars=PROFILE_CHARS.get(active_provider, PROFILE_CHARS["ollama"]),
     )
+    limit = CONTEXT_CHARS.get(active_provider, CONTEXT_CHARS["ollama"])
     prompt = build_intake_prompt(
-        context_text=combined_context,
+        context_text=combined_context[:limit],
         existing_skills=existing_skills,
         existing_entries=existing_entries,
         target_sections=target_sections,
@@ -745,9 +747,15 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         profile=professional_data,
         source_text=combined_context,
     )
+    messages = [_answer_text(answer.data) or ("" if entries else NOTHING_DRAFTED_MESSAGE)]
+    if len(combined_context) > limit:
+        messages.append(
+            "Your notes and what you added to them are too long to be read at once: only the "
+            f"first {limit:,} characters were used. Draft the rest separately."
+        )
     return IntakeDraftResult(
         entries=entries,
-        message=_answer_text(answer.data) or ("" if entries else NOTHING_DRAFTED_MESSAGE),
+        message="\n\n".join(filter(None, messages)),
         provider_used=answer.provider_used,
         model_used=answer.model_used,
         extracted_attachments_count=attachments_count,

@@ -568,6 +568,22 @@ export function makeScenes(page, address) {
       await page.getByRole('alertdialog').waitFor();
     },
     intake: () => goTo(4),
+    intakeLinks: async () => {
+      await goTo(4);
+      await page
+        .getByPlaceholder(/^Example:/)
+        .fill(`https://github.com/ada/analytical-engine-simulator-1\n${LINKS}`);
+      await readLinks();
+    },
+    // A repository of somebody else, from a link in the notes.
+    githubLink: async () => {
+      await goTo(4);
+      await page
+        .getByPlaceholder(/^Example:/)
+        .fill('https://github.com/grace-hopper-research/compiler-for-real-time-simulation');
+      await button(/^Import from GitHub: /).click();
+      await page.getByText('From the link in your notes').waitFor();
+    },
     intakeCleared: async () => {
       await goTo(4);
       await page.getByPlaceholder(/^Example:/).fill('Built a simulator');

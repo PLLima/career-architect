@@ -22,6 +22,14 @@ import type {
 import type { GeminiTier, HealthResponse, LLMProvider } from '../../api/types';
 import { countOf } from '../../utils/countOf';
 import { fileToDataUrl } from '../../utils/fileEncoding';
+import {
+  type LinkState,
+  isReadingLink,
+  linkRows,
+  linksIn,
+  repositoryOf,
+  unreadLinksHint,
+} from '../../utils/pastedLinks';
 import { appendStarAnswerTemplate } from '../../utils/starFollowUps';
 import { resolveProfileLocale } from '../../utils/translationReference';
 import {
@@ -33,9 +41,12 @@ import {
 import { AttachmentChips } from '../AttachmentChips';
 import { ClearInputs } from '../ClearInputs';
 import { ErrorAlertBanner } from '../ErrorAlertBanner';
+import { PastedLinks } from '../PastedLinks';
 import { useKeptAttachments } from '../../hooks/useKeptAttachments';
 import { useKeptCopy } from '../../hooks/useKeptCopy';
 import { useFileDropTarget } from '../../hooks/useFileDropTarget';
+import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
+import { useAttachedLinks } from '../../hooks/useLinkReader';
 import { submitShortcutLabel, useTextHistory } from '../../hooks/useTextHistory';
 import {
   type Attachment,
@@ -133,6 +144,23 @@ export function MultimodalIntakeView({
     maxDocuments: MAX_INTAKE_DOCUMENTS,
   });
   const attachments = attachmentList.items;
+  const links = useAttachedLinks(
+    attachmentList,
+    (url, signal) => api.readLink(url, signal),
+    'attached',
+  );
+  const readingLink = isReadingLink(links);
+  const foundLinks = useMemo(() => {
+    const names = new Set(attachments.map(({ name }) => name.toLowerCase()));
+    const imported = linksIn(notes).flatMap((url) => {
+      const name = repositoryOf(url)?.split('/')[1].toLowerCase();
+      return name && names.has(`github-${name}.md`)
+        ? [[url, { phase: 'imported' }] as [string, LinkState]]
+        : [];
+    });
+    return linkRows(notes, new Map([...links.states, ...imported]), { importsRepositories: true });
+  }, [notes, attachments, links.states]);
+  const unreadHint = unreadLinksHint(foundLinks);
   const [cleared, setCleared] = useState<{
     by: ClearedBy;
     notes: string;
@@ -195,12 +223,13 @@ export function MultimodalIntakeView({
   };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [githubOpen, setGithubOpen] = useState(false);
+  // The import is open: "" for the list, or the repository of a link in the notes.
+  const [githubImport, setGithubImport] = useState<string | null>(null);
 
   const attaching = attachments.some((item) => item.phase === 'attaching');
   const documentSlots =
     MAX_INTAKE_DOCUMENTS -
-    attachments.filter((item) => item.kind !== 'image' && !item.attachFailed).length;
+    attachments.filter((item) => item.kind !== 'image' && !item.attachFailed && !item.link).length;
 
   const reportAttachErrors = (errors: string[]) => {
     setErrorMessage(errors.length > 0 ? errors.join(' ') : null);
@@ -252,10 +281,16 @@ export function MultimodalIntakeView({
       setErrorMessage('Wait for the attachments to finish attaching.');
       return;
     }
+    if (readingLink) {
+      setErrorMessage('Wait for the page of the link, or stop reading it.');
+      return;
+    }
     const toSend = attachmentList
       .getItems()
       .filter((item): item is typeof item & { file: File } => Boolean(item.file));
-    if (!notes.trim() && toSend.length === 0) {
+    // What was read already goes with the notes.
+    const pages = attachmentList.getItems().filter(({ link }) => link);
+    if (!notes.trim() && toSend.length === 0 && pages.length === 0) {
       setErrorMessage(
         'Enter career notes or attach at least one screenshot, certificate, or document.',
       );
@@ -267,7 +302,7 @@ export function MultimodalIntakeView({
     setErrorMessage(null);
     setSavedChanges([]);
     setAssistantReply('');
-    const sendingIds = toSend.map((item) => item.id);
+    const sendingIds = [...toSend, ...pages].map((item) => item.id);
     // Files are only read now, when the draft is requested.
     attachmentList.patch(sendingIds, { phase: 'processing', error: undefined });
     try {
@@ -289,7 +324,9 @@ export function MultimodalIntakeView({
           attachmentList.patch([item.id], { phase: 'error', attachFailed: false, error });
         }
         attachmentList.patch(
-          encoded.filter((entry) => !entry.error).map(({ item }) => item.id),
+          [...encoded.filter((entry) => !entry.error).map(({ item }) => item), ...pages].map(
+            ({ id }) => id,
+          ),
           { phase: 'attached' },
         );
         setErrorMessage(
@@ -304,7 +341,7 @@ export function MultimodalIntakeView({
         .filter(({ item }) => item.kind !== 'image')
         .map(({ item, dataUrl }) => ({ filename: item.name, content_base64: dataUrl ?? '' }));
       const response = await api.draftCareerIntake({
-        notes,
+        notes: [notes, ...pages.map(({ result }) => result)].filter(Boolean).join('\n\n'),
         target_sections: targetSections,
         images,
         files,
@@ -340,7 +377,11 @@ export function MultimodalIntakeView({
   };
 
   const canDraft =
-    !drafting && !attaching && !committingAll && (notes.trim() !== '' || attachments.some((item) => item.file));
+    !drafting &&
+    !attaching &&
+    !readingLink &&
+    !committingAll &&
+    (notes.trim() !== '' || attachments.some((item) => item.file ?? item.link));
   const notesInput = useTextHistory<HTMLTextAreaElement>({
     value: notes,
     onChange: setNotes,
@@ -350,6 +391,9 @@ export function MultimodalIntakeView({
       }
     },
   });
+
+  // The button of a link is gone once its repository is attached.
+  useFocusWhenGone(githubImport !== null, notesInput.ref);
 
   /** Add the draft's STAR questions to the notes and focus the first answer. */
   const handleAnswerStarGaps = (questions: readonly string[]) => {
@@ -402,6 +446,7 @@ export function MultimodalIntakeView({
     setDraftRound(remaining.length > 0 ? { ...round, hasSaved, drafts: remaining } : null);
     const isAllUsed =
       latestNotes.current === round.notes &&
+      !readingLink &&
       attachmentList.getItems().every(({ phase }) => phase === 'processed');
     if (remaining.length === 0 && hasSaved && isAllUsed) {
       clearInputs('saving');
@@ -530,7 +575,7 @@ export function MultimodalIntakeView({
                 clearedBy={hasInputs ? null : (cleared?.by ?? null)}
                 what="notes and attachments"
                 doneNote="Cleared after saving."
-                disabled={drafting || attaching || committingAll}
+                disabled={drafting || attaching || readingLink || committingAll}
                 onClear={() => clearInputs('request')}
                 onUndo={undoClear}
               />
@@ -577,14 +622,29 @@ export function MultimodalIntakeView({
               className="w-full resize-y rounded-xl border border-border-subtle bg-surface-base px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
 
+            <PastedLinks
+              found={foundLinks}
+              links={links}
+              field={notesInput.ref}
+              disabled={drafting}
+              onImport={setGithubImport}
+            />
             <AttachmentChips
               label="Attachments"
               processingLabel="Reading…"
               onRemove={attachmentList.remove}
               onRetry={attachmentList.retry}
-              items={attachments.map(toAttachmentChip)}
+              items={attachments.filter(({ link }) => !link).map(toAttachmentChip)}
             />
 
+            {unreadHint && !drafting && (
+              <p
+                data-testid="intake-unread-links-hint"
+                className="mt-3 cursor-text select-text text-[11px] text-text-muted"
+              >
+                {unreadHint}
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -612,7 +672,7 @@ export function MultimodalIntakeView({
                   type="button"
                   disabled={drafting}
                   title="Attach public repositories (README and metadata) to draft projects from"
-                  onClick={() => setGithubOpen(true)}
+                  onClick={() => setGithubImport('')}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary disabled:opacity-50"
                 >
                   <FolderGit2 className="h-3.5 w-3.5" />
@@ -629,6 +689,8 @@ export function MultimodalIntakeView({
                 title={
                   attaching
                     ? 'Waiting for attachments to finish attaching…'
+                    : readingLink
+                      ? 'Waiting for the page of a link…'
                     : `Draft Entry (${submitShortcutLabel()})`
                 }
                 onClick={() => void executeDraft()}
@@ -649,12 +711,13 @@ export function MultimodalIntakeView({
             </div>
           </section>
 
-          {githubOpen && (
+          {githubImport !== null && (
             <GitHubImportDialog
               api={api}
               slots={documentSlots}
               onAttach={(files) => reportAttachErrors(attachmentList.addFiles(files))}
-              onClose={() => setGithubOpen(false)}
+              linked={githubImport}
+              onClose={() => setGithubImport(null)}
             />
           )}
 

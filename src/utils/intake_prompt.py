@@ -12,7 +12,9 @@ from typing import Any, Literal
 from src.api.profile_schemas import ProfileSectionName
 from src.utils.quoted_page import with_page_rule
 
-MAX_COMBINED_CONTEXT_CHARS = 18_000
+# What a model reads of the notes, pages and documents together. The longest single text the app
+# reads is 16,000 characters, so a cloud model takes several of them.
+CONTEXT_CHARS = {"gemini": 60_000, "ollama": 18_000}
 MAX_STAR_GAPS = 4
 # Most entries one auto-detected intake request may draft.
 MAX_INTAKE_DRAFTS = 6
@@ -331,5 +333,5 @@ def build_intake_prompt(
         "    }\n"
         "  ]\n"
         "}\n\n"
-        f"CANDIDATE INPUT:\n{with_page_rule(context_text[:MAX_COMBINED_CONTEXT_CHARS])}"
+        f"CANDIDATE INPUT:\n{with_page_rule(context_text)}"
     )

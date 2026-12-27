@@ -11,6 +11,8 @@ interface GitHubImportDialogProps {
   api: StudioApiClient;
   /** How many more documents the notes can take. */
   slots: number;
+  /** The `owner/name` of a link in the notes, which can be somebody else's. */
+  linked?: string;
   /** Attach the chosen repositories' briefs as Markdown files. */
   onAttach: (files: File[]) => void;
   onClose: () => void;
@@ -27,18 +29,44 @@ function repositoryMatches(repo: GitHubRepository, query: string): boolean {
   );
 }
 
+const isSame = (left: string, right: string): boolean => left.toLowerCase() === right.toLowerCase();
+
+/** What is known of a repository that is not in the list of the account. */
+const repositoryFromLink = (fullName: string): GitHubRepository => ({
+  name: fullName,
+  full_name: fullName,
+  description: 'From the link in your notes',
+  html_url: `https://github.com/${fullName}`,
+  homepage: '',
+  language: '',
+  topics: [],
+  stars: 0,
+  fork: false,
+  archived: false,
+  created_at: '',
+  pushed_at: '',
+  project_id: null,
+  project_label: '',
+});
+
 /**
  * Picks public GitHub repositories to attach to the Career Intake notes: each
  * becomes a Markdown file (metadata + README) the assistant drafts a project
  * from, going through the usual review, masking and duplicate checks.
  */
-export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImportDialogProps) {
+export function GitHubImportDialog({
+  api,
+  slots,
+  linked = '',
+  onAttach,
+  onClose,
+}: GitHubImportDialogProps) {
   const [repositories, setRepositories] = useState<GitHubRepository[] | null>(null);
   const [username, setUsername] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showForks, setShowForks] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(linked && slots > 0 ? [linked] : []);
   const [attaching, setAttaching] = useState(false);
   const [attachErrors, setAttachErrors] = useState<string[]>([]);
 
@@ -48,23 +76,40 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
       .fetchGitHubRepositories(controller.signal)
       .then((res) => {
         setUsername(res.username);
-        setRepositories(res.repositories);
+        const own = res.repositories.find((repo) => isSame(repo.full_name, linked));
+        setRepositories(
+          linked
+            ? // First, so that it is seen without a search.
+              [
+                own ?? repositoryFromLink(linked),
+                ...res.repositories.filter((repo) => repo !== own),
+              ]
+            : res.repositories,
+        );
+        if (own) {
+          setSelected((prev) =>
+            prev.map((name) => (isSame(name, own.full_name) ? own.full_name : name)),
+          );
+        }
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
           setLoadError(errorMessage(err, 'Could not load your GitHub repositories.'));
+          setRepositories(linked ? [repositoryFromLink(linked)] : []);
         }
       });
     return () => controller.abort();
-  }, [api]);
+  }, [api, linked]);
 
   const forkCount = repositories?.filter((repo) => repo.fork).length ?? 0;
   const visible = useMemo(
     () =>
       (repositories ?? []).filter(
-        (repo) => (showForks || !repo.fork) && repositoryMatches(repo, query),
+        (repo) =>
+          (showForks || !repo.fork || isSame(repo.full_name, linked)) &&
+          repositoryMatches(repo, query),
       ),
-    [repositories, showForks, query],
+    [repositories, showForks, query, linked],
   );
   const full = selected.length >= slots;
 
@@ -135,7 +180,7 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
         </>
       }
     >
-      {repositories && repositories.length > 0 && (
+      {!loadError && repositories && repositories.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-5 py-2.5">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search repositories</span>
@@ -163,21 +208,24 @@ export function GitHubImportDialog({ api, slots, onAttach, onClose }: GitHubImpo
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
-        {loadError ? (
-          <p role="alert" className="cursor-text select-text text-xs text-danger">
+        {loadError && (
+          <p role="alert" className="mb-3 cursor-text select-text text-xs text-danger">
             {loadError}
           </p>
-        ) : !repositories ? (
+        )}
+        {!repositories ? (
           <p className="inline-flex items-center gap-1.5 text-xs text-text-muted">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Loading repositories…
           </p>
         ) : visible.length === 0 ? (
-          <p className="cursor-text select-text text-xs text-text-muted">
-            {repositories.length === 0
-              ? 'This account has no public repositories.'
-              : 'No repository matches the search.'}
-          </p>
+          !loadError && (
+            <p className="cursor-text select-text text-xs text-text-muted">
+              {repositories.length === 0
+                ? 'This account has no public repositories.'
+                : 'No repository matches the search.'}
+            </p>
+          )
         ) : (
           <fieldset className="space-y-1.5">
             <legend className="sr-only">Repositories</legend>

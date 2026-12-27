@@ -122,6 +122,22 @@ describe('a link in the job description', () => {
     expect(api.readLink).not.toHaveBeenCalled();
   });
 
+  it('comes back in the notes of the Career Intake, too', async () => {
+    render(<App api={apiWithPages()} initialView="intake" />);
+    fireEvent.change(screen.getByLabelText(/Career Update Notes/), { target: { value: JOB.url } });
+    fireEvent.click(screen.getByRole('button', { name: /^Read This Link/ }));
+    await waitFor(async () => expect(await keptPages('intake')).toEqual([JOB.url]));
+    window.dispatchEvent(new Event('pagehide'));
+    cleanup();
+    render(<App api={apiWithPages()} initialView="home" />);
+    const notice = await screen.findByTestId('restored-intake');
+    await waitFor(() =>
+      expect(notice).toHaveTextContent(
+        'Your notes and the text of 1 link from your last session are back in Career Intake.',
+      ),
+    );
+  });
+
   it('comes back without a page that is not whole, or not of this link', async () => {
     const kept = (changes: Partial<KeptAttachment>): KeptAttachment => ({
       id: String(changes.result?.length ?? 0),

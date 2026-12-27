@@ -612,6 +612,99 @@ describe('MultimodalIntakeView', () => {
     ]);
   });
 
+  describe('with links in the notes', () => {
+    const PAGE = 'https://rocket.example/about';
+    const QUOTE = `[Page: My rocket, ${PAGE}]\nIt flew.\n[End of page]`;
+    const page = { url: PAGE, title: 'My rocket', quote: QUOTE, is_cut: false };
+    const type = (notes: string) =>
+      fireEvent.change(screen.getByLabelText(/Career Update Notes/i), { target: { value: notes } });
+    const draftEntry = () => screen.getByRole('button', { name: /Draft Entry/i });
+
+    it('sends the pages that somebody had read, and says which links were not', async () => {
+      const draftCareerIntake = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('No connection.'))
+        .mockResolvedValue(SAMPLE_DRAFT);
+      const readLink = vi.fn().mockResolvedValue(page);
+      renderIntake({ draftCareerIntake, readLink });
+      type(`Look: ${PAGE} and https://other.example`);
+      expect(screen.getByTestId('intake-unread-links-hint')).toHaveTextContent(
+        '2 links were not read, so only their addresses are used.',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Read This Link: rocket.example/about' }));
+      expect(draftEntry()).toBeDisabled();
+      expect(await screen.findByRole('button', { name: 'Show Text: My rocket' })).toBeVisible();
+      expect(screen.getByTestId('intake-unread-links-hint')).toHaveTextContent('1 link was not');
+      expect(screen.queryByRole('list', { name: 'Attachments' })).toBeNull();
+
+      // A draft that fails keeps the page for the next one.
+      fireEvent.click(draftEntry());
+      expect(await screen.findByText('No connection.')).toBeInTheDocument();
+      fireEvent.click(draftEntry());
+      await screen.findByTestId('intake-draft-review');
+      for (const [request] of draftCareerIntake.mock.calls) {
+        expect(request).toMatchObject({
+          notes: `Look: ${PAGE} and https://other.example\n\n${QUOTE}`,
+          files: [],
+        });
+      }
+      expect(readLink).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Show Text: My rocket' })).toBeVisible();
+    });
+
+    it('drafts from a page alone, and lets go of it once it was used', async () => {
+      const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
+      const commitCareerIntake = vi.fn().mockResolvedValue({
+        profile: BASE_PROFILE,
+        counts: BASE_COUNTS,
+        section: 'projects',
+        item: SAMPLE_ENTRY.item,
+        updated: false,
+        created_skill_ids: [],
+      });
+      renderIntake({
+        draftCareerIntake,
+        commitCareerIntake,
+        readLink: vi.fn().mockResolvedValue(page),
+      });
+      type(PAGE);
+      fireEvent.click(screen.getByRole('button', { name: /^Read This Link/ }));
+      await screen.findByRole('button', { name: /^Show Text/ });
+      type('');
+      fireEvent.click(draftEntry());
+      await waitFor(() => expect(draftCareerIntake.mock.calls[0][0].notes).toBe(QUOTE));
+      fireEvent.click(await screen.findByRole('button', { name: /Commit to Career Database/ }));
+      expect(await screen.findByText('Cleared after saving.')).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Links in the text' })).toBeNull();
+    });
+
+    it('leads a repository to the import from GitHub', async () => {
+      const readLink = vi.fn();
+      renderIntake({
+        readLink,
+        fetchGitHubRepositories: vi.fn().mockResolvedValue({ username: 'ada', repositories: [] }),
+        fetchGitHubRepositoryBrief: vi
+          .fn()
+          .mockResolvedValue({ filename: 'github-Engine.md', markdown: '# grace/Engine' }),
+      });
+      type('We built https://github.com/grace/engine together.');
+      const opener = screen.getByRole('button', {
+        name: 'Import from GitHub: github.com/grace/engine',
+      });
+      opener.focus();
+      fireEvent.click(opener);
+      const dialog = await screen.findByTestId('github-import-dialog');
+      expect(await within(dialog).findByRole('checkbox', { name: /grace\/engine/ })).toBeChecked();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Attach repository' }));
+      expect(await screen.findByText('Imported from GitHub')).toBeVisible();
+      await waitFor(() => expect(screen.queryByTestId('github-import-dialog')).toBeNull());
+      expect(screen.getByLabelText(/Career Update Notes/i)).toHaveFocus();
+      expect(screen.queryByTestId('intake-unread-links-hint')).toBeNull();
+      expect(readLink).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Remove github-Engine.md' })).toBeVisible();
+    });
+  });
+
   it('reads attachments only at draft time, enforces per-draft limits, and offers Retry', async () => {
     const draftCareerIntake = vi.fn().mockResolvedValue(SAMPLE_DRAFT);
     const { container } = renderIntake({ draftCareerIntake });

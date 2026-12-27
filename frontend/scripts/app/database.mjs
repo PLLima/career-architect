@@ -142,6 +142,29 @@ export const databaseTests = {
     await phone.fill('11 9612');
     await app.sees(app.button(/^Country of the phone number: Brazil/));
   },
+  'COR-9': async (app) => {
+    const number = '+33 7 98 76 54 32';
+    await editCore(app);
+    const phone = app.field('Phone (Optional)');
+    await phone.fill('');
+    await app.button(/^Country of the phone number/).click();
+    await app.page.keyboard.type('france');
+    await app.page.keyboard.press('Enter');
+    await phone.fill('0798765432');
+    // The invented one is a file name, which could not be saved.
+    await app.field('Profile Picture Path').fill('');
+    await app.button('Save Core Profile').click();
+    await app.sees(number, app.page.getByTestId('profile-core-readonly'));
+    await app.expect('The stored number', async () => (await app.profile()).contact.phone, number);
+    await app.chooseBaseline('Master Reference CV');
+    await app.generate();
+    const pages = app.page.getByRole('region', { name: 'PDF pages' });
+    await app.expect(
+      'The number in the document',
+      async () => (await pages.innerText()).replace(/\s+/g, ' ').includes(number),
+      true,
+    );
+  },
   'COR-10': async (app) => {
     await editCore(app);
     const count = app.field('Projects Shown on Website (max)');

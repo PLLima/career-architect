@@ -1,5 +1,5 @@
 /** Sections 7, 9, 10 and 14 of MANUAL_TESTS.md: writing documents, and what gets in the way. */
-import { FRENCH_POSTING } from './driver.mjs';
+import { FRENCH_POSTING, POSTING } from './driver.mjs';
 import { NOTES_FILE, PDF_FILE, SCREENSHOT } from './files.mjs';
 
 /** What the scripted plan names, and what the resumes say. */
@@ -8,6 +8,7 @@ const PROJECT = 'UK Energy Forecasting';
 const EMPLOYER = 'Acme Systems';
 const SUMMARY = 'who builds simulators';
 const ONLINE_RESUME = 'Generalist Online Resume';
+const LANGUAGES = ['EN', 'FR', 'PT-BR'];
 const JOB = { role: 'Rocket Engineer', company: 'TEST Example Robotics' };
 const pages = (app) => app.page.getByRole('region', { name: 'PDF pages' });
 const pdfText = async (app) => (await pages(app).innerText()).replace(/\s+/g, ' ');
@@ -48,12 +49,37 @@ async function openLatex(app) {
   await code(app).waitFor();
 }
 
+/** The plan of the open document, as the text that can be edited. */
+async function planText(app) {
+  await app.button(/^1\. Blueprint/).click();
+  await app.button('Edit Raw').click();
+  return app.page.getByRole('textbox', { name: /blueprint/i }).inputValue();
+}
+
 /** Writes the resume for a position and publishes it. */
 async function publishResume(app, job) {
   await app.describeJob(job);
   await app.generate();
   await app.button(/^Save & Publish/).first().click();
   await app.sees(/^Saved Resume to Saved Documents/);
+}
+
+/**
+ * Publishes the resume of the website, corrects a word of an entry on it, and opens the form
+ * to make that resume again.
+ */
+async function correctAndRecreate(app, beforePublishing = async () => {}) {
+  await app.chooseBaseline(ONLINE_RESUME);
+  await app.generate();
+  await beforePublishing();
+  await app.button('Save & Publish All (3)').click();
+  await app.sees('Saved EN, FR, and PT-BR to Saved Documents.');
+  await app.openSection(/^Projects/);
+  await app.button(`Edit ${PROJECT}`).click();
+  const form = await app.entryForm();
+  await form.getByRole('textbox', { name: /^Project Name/ }).fill(`TEST ${PROJECT}`);
+  await app.button(/^Save/, false, form).click();
+  await app.button('Recreate Generalist Resume').click();
 }
 
 /** The list of the resumes that one for a position can start from. */
@@ -69,10 +95,8 @@ async function breakLatex(app) {
 
 /** Changes the plan as text, and has the document made from it. */
 async function editPlan(app, change, whileWriting = async () => {}) {
-  await app.button(/^1\. Blueprint/).click();
-  await app.button('Edit Raw').click();
-  const plan = app.page.getByRole('textbox', { name: /blueprint/i });
-  await plan.fill(change(await plan.inputValue()));
+  const plan = await planText(app);
+  await app.page.getByRole('textbox', { name: /blueprint/i }).fill(change(plan));
   await app.button('Generate LaTeX from Blueprint').click();
   await whileWriting();
   await stop(app).waitFor({ state: 'hidden', timeout: 40_000 });
@@ -215,6 +239,36 @@ export const studioTests = {
     await app.button(/^Generate /).click();
     await app.expect('The answer that is still ahead', () => field.inputValue(), start);
   },
+  'APP-11': async (app) => {
+    const { save, ask } = app.service;
+    const position = { document_type: 'resume', role: 'Rocket Software Engineer' };
+    const happened = (id, step) => ask(`/api/applications/${id}/status`, step);
+    const interviewed = (id) => happened(id, { stage: 'interview', state: 'to_do' });
+    const ids = [];
+    for (const [index, entry_ids] of [['proj-2', 'exp-1'], ['proj-2'], ['proj-2']].entries()) {
+      const { application } = await save({ ...position, company: `TEST ${index}`, entry_ids });
+      ids.push(application.id);
+      await happened(application.id, {
+        stage: 'documents',
+        state: 'waiting',
+        sent_documents: ['resume'],
+      });
+    }
+    /** What the model is told about the earlier resumes, next to the posting. */
+    const toldAbout = async (company) => {
+      await app.describeJob({ ...JOB, company });
+      await app.generate();
+      const { text } = (await ask('/api/check/asked')).findLast((asked) => asked.text.startsWith('Write a resume.'));
+      await app.expect('The posting', async () => text.includes(`at ${company}`) && text.includes(POSTING), true);
+      return /TRACK RECORD: (\d+) .* showed each entry: ([^.]*)\..*NEVER against the posting/.exec(text)?.slice(1) ?? null;
+    };
+    await interviewed(ids[0]);
+    await interviewed(ids[1]);
+    await app.expect('After two interviews', () => toldAbout('TEST Two'), null);
+    await interviewed(ids[2]);
+    const three = await toldAbout('TEST Three');
+    await app.expect('After three interviews', async () => three, ['3', 'proj-2 (3), exp-1 (1)']);
+  },
   'APP-12': async (app) => {
     await publishResume(app, JOB);
     await app.openSection(/^Projects/);
@@ -265,7 +319,7 @@ export const studioTests = {
     await app.chooseBaseline(ONLINE_RESUME);
     await app.generate();
     await app.sees(app.button('Save & Publish All (3)'));
-    for (const language of ['EN', 'FR', 'PT-BR']) {
+    for (const language of LANGUAGES) {
       await openDocument(app, language);
       await openLatex(app);
       await app.expect(`The pages in ${language}`, () => app.page.getByTestId('pdf-page-container').count(), 1);
@@ -274,22 +328,41 @@ export const studioTests = {
     }
   },
   'BAS-3': async (app) => {
-    await app.chooseBaseline(ONLINE_RESUME);
-    await app.generate();
-    await app.button('Save & Publish All (3)').click();
-    await app.sees('Saved EN, FR, and PT-BR to Saved Documents.');
-    await app.openSection(/^Projects/);
-    await app.button(`Edit ${PROJECT}`).click();
-    const form = await app.entryForm();
-    await form.getByRole('textbox', { name: /^Project Name/ }).fill(`TEST ${PROJECT}`);
-    await app.button(/^Save/, false, form).click();
-    await app.button('Recreate Generalist Resume').click();
+    await correctAndRecreate(app);
     const keep = app.page.getByRole('radio', { name: 'Keep the same entries' });
     await keep.waitFor();
     await app.expect('Keep the same entries', () => keep.isChecked(), true);
     await app.sees(/^Those of the resume saved on /);
     await app.page.getByText(/ kept$/).click();
     await app.sees(PROJECT, app.page.locator('details'));
+  },
+  'BAS-4': async (app) => {
+    const plans = async () => {
+      const found = [];
+      for (const language of LANGUAGES) {
+        await openDocument(app, language);
+        found.push(await planText(app));
+      }
+      await app.button(/^2\. LaTeX & PDF/).click();
+      return found;
+    };
+    let before;
+    await correctAndRecreate(app, async () => {
+      before = await plans();
+    });
+    // A model would be asked in vain.
+    await app.conditions({ offline: true });
+    await app.generate();
+    const after = await plans();
+    // An entry is known by its name, so the reason that stood next to the old one is left out.
+    const texts = (plans) => plans.map((plan) => plan.replaceAll(/ \[Why\?\]\(.*\)$/gm, ''));
+    const corrected = texts(before).map((plan) => plan.replaceAll(PROJECT, `TEST ${PROJECT}`));
+    await app.expect(
+      'The plans with the new name',
+      async () => corrected.filter((plan) => plan.includes(`TEST ${PROJECT}`)).length,
+      LANGUAGES.length,
+    );
+    await app.expect('The plans', async () => texts(after), corrected);
   },
   'EDT-1': async (app) => {
     await app.describeJob(JOB);
@@ -356,6 +429,36 @@ export const studioTests = {
     await app.sees(code(app));
     await app.expect('The preview', () => pages(app).count(), 0);
   },
+  'EDT-5': async (app) => {
+    await app.describeJob(JOB);
+    await app.generate();
+    await openLatex(app);
+    await hasPdfWith(app, SCHOOL);
+    await app.copyFromPdf(pages(app).getByTestId('pdf-text-layer').first(), SCHOOL, async () => {
+      const field = app.page.getByLabel(/Job Title/);
+      await field.fill('');
+      return field;
+    });
+  },
+  'EDT-6': async (app) => {
+    await app.openInWindow();
+    await app.describeJob(JOB);
+    await app.generate();
+    await openLatex(app);
+    const { contact } = await app.profile();
+    for (const address of [`https://${contact.github}`, `mailto:${contact.email}`]) {
+      // The text above the link gets the click, and hands it on.
+      const link = pages(app).getByRole('link', { name: `Open ${address}`, exact: true }).first();
+      await link.click({ force: true });
+      await app.expect(
+        'What opens in the browser',
+        async () => (await app.askedOfSystem('open_external_url')).at(-1),
+        { url: address },
+      );
+    }
+    await app.sees(pages(app));
+    await app.expect('The windows', async () => app.page.context().pages().length, 1);
+  },
   'EDT-7': async (app) => {
     await app.describeJob(JOB);
     await app.generate();
@@ -389,6 +492,28 @@ export const studioTests = {
     });
     await openLatex(app);
     await hasPdfWith(app, 'A document of the automatic check.');
+  },
+  'EDT-10': async (app) => {
+    // A title, a year, an address, a number and an employer that nobody entered.
+    await app.conditions({ invents_facts: true });
+    await app.describeJob(JOB);
+    await app.generate();
+    const plan = await planText(app);
+    for (const text of [
+      '### [**CentraleSupélec**](https://centralesupelec.fr)',
+      '**Role:** Master of Engineering | **Location:** France | **Date:** Expected: Jun 2027',
+      '- Awarded **BRAFITEC** scholarship (100% merit).',
+      '### [**UK Energy Forecasting**](https://github.com/ada/energy)',
+      '**Date:** Nov 2025 -- Jan 2026',
+      '- Forecasting across 4,000+ rows.',
+      '### [**Acme Systems**](https://acme.test)',
+      '**Role:** Software Engineer | **Location:** Paris, France | **Date:** Jan 2024 -- Present',
+      '- Architected **Next.js** portal serving 120+ cases.',
+    ]) {
+      await app.expect(`"${text}" in the plan`, async () => plan.includes(text), true);
+    }
+    const invented = /made-up|1999|\b25\b|\b300\b/i.exec(plan)?.[0] ?? null;
+    await app.expect('What the model made up', async () => invented, null);
   },
   'EDT-11': async (app) => {
     await app.conditions({ long_texts: true });

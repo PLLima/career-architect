@@ -30,6 +30,8 @@ RESULTS_COME_FIRST = (
     "that one only fills a place that would stay empty."
 )
 
+# One line for each rule, as in the document these texts mirror, so they are not wrapped.
+# pylint: disable=line-too-long
 MASTER_CV_STRATEGY = r"""Strategy Rules for Master CV:
 1. Length Constraint: There is NO page limit. This document serves as a comprehensive reference containing everything about the professional.
 2. Section Ordering & Titling: The order MUST be: `Professional Summary` (NEVER bare `Summary` or `Professional Objective`; localized: `Professional Summary` [EN] | `Profil professionnel` [FR] | `Resumo Profissional` [PT-BR]) -> `Skills & Languages` -> `Education` -> `Projects` -> `Experience` -> `Volunteering` -> `Achievements` -> `Interests`. Standardize the skills title to 'Skills & Languages' (localized). Begin the `Professional Summary` paragraph with a subtle first-line indentation tab (`\noindent\hspace*{1.2em}`), NEVER prepend `SEEKING ...` availability headlines (strictly reserved for `networking_resume`), and NEVER render `focusAreas` / focus-area lists or lead-in `tagline` lines anywhere in the CV.
@@ -203,6 +205,7 @@ LINGUISTIC & FORMATTING DIRECTIVES:
 - Macros, Projects & Achievements: Bypass the \resumeItem tabular macro entirely for projects and achievements. Format projects as `\par\vspace{1mm}\noindent\href{<url>}{\textcolor{black}{\textbf{Project Name}}} \hfill \textcolor{darkgray}{\mbox{Formatted Date}}` and format achievements outside `itemize` strictly as `\par\vspace{0.8mm}\noindent\href{<link>}{\textcolor{black}{\textbf{event}}} \textbar{} \textit{eventType / awardOrRole} \hfill \textcolor{darkgray}{\mbox{Formatted Date}}\par` (omitting `\href` only when no URL exists; multi-date achievements strictly as year-only `YYYY \& YYYY`).
 
 8. Markdown to LaTeX Emphasis: Translate standard Markdown emphasis into LaTeX: use '**word**' for bold ('\textbf{word}') and '*word*' for italic ('\textit{word}'). Preserve every bold span from Education, Projects, Experience, and Summary verbatim as '\textbf{...}'. Never print raw asterisks."""
+# pylint: enable=line-too-long
 
 # More bold than this and nothing in a paragraph stands out.
 LETTER_BOLD_PER_PARAGRAPH = 3
@@ -259,8 +262,8 @@ COVER_LETTER_FOCUS_RULES = (
     "it belongs to, never make one fact the purpose, cause or means of another unless the JSON "
     "does (when a game `renders 10,000 polygons` and has `a search for paths`, never `a search "
     "for paths to render 10,000 polygons`), and give two results of different selections as "
-    "two facts, never as one ranking. Call each entry what the JSON calls it: a hackathon or a laboratory is never "
-    "`coursework`.\n"
+    "two facts, never as one ranking. Call each entry what the JSON calls it: a hackathon or a "
+    "laboratory is never `coursework`.\n"
     "- NO TOUR OF THE RESUME (MANDATORY): NEVER say what the resume contains (`My attached "
     "resume details my coursework`). The reader has it, and a list written from memory names "
     "things it does not have.\n"
@@ -279,6 +282,7 @@ COVER_LETTER_FOCUS_RULES = (
     f"{LETTER_PROSE_RULES}"
 )
 
+# pylint: disable=line-too-long
 COVER_LETTER_STRATEGY = r"""Strategy Rules for Cover Letters:
 1. Narrative Architecture (Strict 1-Page Prose, 5 Paragraphs): Write a cohesive, persuasive business letter — NEVER a bulleted resume, skills catalog, or tagged CV entry list. Do NOT use `[TARGET MATCH]` or `[SECONDARY ENTRY]` tags. Keep paragraphs balanced and scannable (4 substantive paragraphs + 1 crisp 2-sentence closing paragraph), applying selective **bold** (`\textbf{...}`) to anchor the target role, start date, flagship project names, key technologies, and leadership titles.
 2. Header, Date & Recipient Block (CRITICAL):
@@ -302,6 +306,7 @@ LINGUISTIC & FORMATTING DIRECTIVES:
 7. Markdown to LaTeX Emphasis: Translate standard Markdown emphasis into LaTeX: use '**word**' for bold ('\textbf{word}') and '*word*' for italic ('\textit{word}'). Preserve every selective bold anchor across body paragraphs as '\textbf{...}'. Never print raw asterisks.
 8. Focus & Fidelity:
 """ + COVER_LETTER_FOCUS_RULES
+# pylint: enable=line-too-long
 
 
 def get_default_profile_photo(

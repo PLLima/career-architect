@@ -24,6 +24,8 @@ def get_reasoner_prompt(
     target_language_label = format_target_language(target_language)
     serialized_data = json.dumps(professional_data, ensure_ascii=False, default=str)
 
+    # One line for each rule, as in the document these texts mirror, so they are not wrapped.
+    # pylint: disable=line-too-long
     if document_type == "cover_letter":
         return f"""You are an Executive Career Strategist and Hiring Specialist designing a tailored Cover Letter.
 Target Document Type: Cover Letter (strictly 1-page narrative business letter — NEVER a resume)

@@ -299,7 +299,8 @@ def build_intake_prompt(
         "the input says how well the candidate knows the skill.\n"
         f"{_star_rules(target_sections or INTAKE_TARGETS)}"
         "8. To change or remove an entry that is already stored, ONLY when the input asks "
-        "for it or rules 10-11 apply (e.g. 'update my Acme internship\'s end date', 'delete my chess interest'), "
+        "for it or rules 10-11 apply (e.g. 'update my Acme internship\'s end date', 'delete my "
+        "chess interest'), "
         'answer with "action": "update" or "delete" and that entry\'s "item_id" from '
         "EXISTING ENTRIES. For an update, `item` holds ONLY the fields to change, each "
         "complete (all three locales); for a delete, omit `item`. Every other entry is "

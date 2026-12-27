@@ -73,12 +73,28 @@ OTHER TEXTS, as "texts"
 
 # Words that make up most sentences of a language and seldom stand in one of another.
 _ENGLISH_WORDS = frozenset(
-    ["the", "and", "of", "is", "are", "was", "were", "for", "with", "by", "from", "this", "that", "it", "be", "my", "your", "our", "their", "they", "we", "have", "has", "had", "not", "will", "would", "can", "which", "who", "what", "when", "how", "why", "about", "into", "more", "than", "you", "its"]
+    [
+        "the", "and", "of", "is", "are", "was", "were", "for", "with", "by", "from", "this", "that",
+        "it", "be", "my", "your", "our", "their", "they", "we", "have", "has", "had", "not", "will",
+        "would", "can", "which", "who", "what", "when", "how", "why", "about", "into", "more",
+        "than", "you", "its",
+    ]
 )
 _OTHER_WORDS = frozenset(
     # French, Portuguese, Spanish, German, Italian and Dutch, without the words they share with
     # English, such as "a", "on", "me" or "die".
-    ["de", "à", "en", "le", "la", "les", "des", "du", "un", "une", "et", "est", "sont", "dans", "pour", "avec", "sur", "par", "je", "vous", "nous", "ils", "elle", "que", "qui", "ne", "pas", "au", "aux", "ce", "cette", "ces", "mon", "ma", "mes", "votre", "vos", "notre", "nos", "leur", "ou", "plus", "quel", "quelle", "quels", "quelles", "comment", "pourquoi", "os", "um", "uma", "e", "em", "na", "nas", "da", "dos", "das", "para", "com", "por", "que", "não", "se", "eu", "você", "seu", "sua", "meu", "minha", "mais", "como", "ao", "el", "los", "las", "una", "y", "del", "con", "porque", "su", "más", "al", "der", "das", "und", "ist", "sind", "für", "mit", "auf", "von", "zu", "den", "dem", "ein", "eine", "ich", "sie", "wir", "nicht", "oder", "bei", "il", "gli", "è", "sono", "nel", "della", "di", "per", "che", "non", "het", "een", "van", "zijn", "voor", "niet"]
+    [
+        "de", "à", "en", "le", "la", "les", "des", "du", "un", "une", "et", "est", "sont", "dans",
+        "pour", "avec", "sur", "par", "je", "vous", "nous", "ils", "elle", "que", "qui", "ne",
+        "pas", "au", "aux", "ce", "cette", "ces", "mon", "ma", "mes", "votre", "vos", "notre",
+        "nos", "leur", "ou", "plus", "quel", "quelle", "quels", "quelles", "comment", "pourquoi",
+        "os", "um", "uma", "e", "em", "na", "nas", "da", "dos", "das", "para", "com", "por", "que",
+        "não", "se", "eu", "você", "seu", "sua", "meu", "minha", "mais", "como", "ao", "el", "los",
+        "las", "una", "y", "del", "con", "porque", "su", "más", "al", "der", "das", "und", "ist",
+        "sind", "für", "mit", "auf", "von", "zu", "den", "dem", "ein", "eine", "ich", "sie", "wir",
+        "nicht", "oder", "bei", "il", "gli", "è", "sono", "nel", "della", "di", "per", "che", "non",
+        "het", "een", "van", "zijn", "voor", "niet",
+    ]
 )
 _WORD_RE = re.compile(r"[^\W\d_]+")
 _LATIN_RE = re.compile(r"[A-Za-z\u00c0-\u024f]")

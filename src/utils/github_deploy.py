@@ -61,7 +61,10 @@ class GitHubDeployClient:
                 return (True, f"Verified workflow '{self.workflow}' on {self.repo}.")
             return (
                 False,
-                f"GitHub workflow check failed (HTTP {response.status_code}). Check PAT/permissions.",
+                (
+                    f"GitHub workflow check failed (HTTP {response.status_code}). "
+                    "Check PAT/permissions."
+                ),
             )
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             return (False, f"GitHub API unreachable: {type(exc).__name__}.")

@@ -3,8 +3,9 @@ The last step of a cover letter: a model corrects its wording, and free checks k
 what it says.
 
 A letter that proofreads itself while it is written keeps slips, so the finished text
-goes to an editor that sees only it and the stored entries it may tell of. The edit of a paragraph is used only when no
-fact changed in it; otherwise the paragraph stays as it was written.
+goes to an editor that sees only it and the stored entries it may tell of. The edit of a
+paragraph is used only when no fact changed in it; otherwise the paragraph stays as it was
+written.
 """
 
 from __future__ import annotations
@@ -207,7 +208,9 @@ def _records(candidate: Mapping[str, Any] | None, language: str) -> str:
     for section in _TOLD_SECTIONS:
         entries = (candidate or {}).get(section)
         for entry in entries if isinstance(entries, list) else []:
-            names = [extract_localized_str(entry.get(key), language) for key in ENTRY_NAMES[section]]
+            names = [
+                extract_localized_str(entry.get(key), language) for key in ENTRY_NAMES[section]
+            ]
             told = prose_of(entry.get("detailedDescription") or entry.get("briefDescription"))
             if told:
                 title = ", ".join(filter(None, names))

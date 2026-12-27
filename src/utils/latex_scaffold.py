@@ -535,7 +535,10 @@ def build_local_latex_scaffold(
                 r"\pdfinfoomitdate=1",
                 r"\pdfsuppressptexinfo=-1",
                 r"\ifdefined\pdftrailerid\pdftrailerid{}\fi",
-                rf"\hypersetup{{pdftitle={{{doc_title}}}, pdfauthor={{{safe_author}}}, pdfcreator={{}}, pdfproducer={{}}}}",
+                (
+                    rf"\hypersetup{{pdftitle={{{doc_title}}}, pdfauthor={{{safe_author}}}, "
+                    r"pdfcreator={}, pdfproducer={}}"
+                ),
                 r"\setlength{\parindent}{0pt}",
                 r"\setlength{\parskip}{0.92em}",
                 r"\setlength{\emergencystretch}{1.5em}",
@@ -607,7 +610,10 @@ def build_local_latex_scaffold(
             r"\pdfinfoomitdate=1",
             r"\pdfsuppressptexinfo=-1",
             r"\ifdefined\pdftrailerid\pdftrailerid{}\fi",
-            rf"\hypersetup{{pdftitle={{{doc_title}}}, pdfauthor={{{safe_author}}}, pdfcreator={{}}, pdfproducer={{}}}}",
+            (
+                rf"\hypersetup{{pdftitle={{{doc_title}}}, pdfauthor={{{safe_author}}}, "
+                r"pdfcreator={}, pdfproducer={}}"
+            ),
             r"\setlength{\parindent}{0pt}",
             rf"\setlength{{\emergencystretch}}{{{layout.emergency_stretch}}}",
             (
@@ -615,7 +621,10 @@ def build_local_latex_scaffold(
                 rf"topsep={layout.item_topsep}, partopsep=0pt, "
                 rf"itemsep={layout.item_sep}, parsep=0pt}}"
             ),
-            r"\titleformat{\section}{\large\bfseries\color{primary}}{}{0em}{\MakeUppercase}[\color{primary}\titlerule]",
+            (
+                r"\titleformat{\section}{\large\bfseries\color{primary}}{}{0em}{\MakeUppercase}"
+                r"[\color{primary}\titlerule]"
+            ),
             layout.section_spacing,
             # A line with its date or place at the right edge; a long text wraps, and the date
             # moves to a line of its own when it no longer fits next to it.

@@ -260,7 +260,8 @@ class CompanyResearchClient:
             rationale = (
                 "Generalist Online Resume defaults to Anglo-Saxon Standard for English."
                 if standard == "anglo_saxon"
-                else "Generalist Online Resume defaults to Continental Standard for French/Portuguese."
+                else "Generalist Online Resume defaults to Continental Standard for "
+                "French/Portuguese."
             )
             return StrategyResolution(
                 strategy="generalist_online_resume",

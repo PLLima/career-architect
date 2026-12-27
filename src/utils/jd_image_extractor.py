@@ -36,7 +36,8 @@ _PREFERRED_TESSERACT_LANGS: tuple[str, ...] = ("eng", "fra", "por")
 _DATA_URL_PREFIX_RE = re.compile(r"^data:image/[a-zA-Z0-9.+-]+;base64,", re.IGNORECASE)
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 
-_EXTRACTION_PROMPT = """You are reading one or more screenshots or images relevant to a job application.
+_EXTRACTION_PROMPT = """\
+You are reading one or more screenshots or images relevant to a job application.
 The images may contain a job posting, a recruiter message or email, a company product/about/engineering
 page, a career fair flyer, team tech-stack notes, or a mix of these.
 

@@ -168,7 +168,9 @@ def summarize_documents(
     The summaries of saved documents by ID. Their LaTeX stays in the database, which only
     says whether there is any.
     """
-    with_latex = {str(doc_id) for doc_id in collection.distinct("_id", {**query, **_HAS_LATEX_FILTER})}
+    with_latex = {
+        str(doc_id) for doc_id in collection.distinct("_id", {**query, **_HAS_LATEX_FILTER})
+    }
     return {
         str(doc["_id"]): _format_archived_doc(doc, name, has_latex=str(doc["_id"]) in with_latex)
         for doc in collection.find(query, _ARCHIVE_SUMMARY_PROJECTION)

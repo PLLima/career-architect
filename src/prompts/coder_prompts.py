@@ -39,6 +39,8 @@ def get_coder_prompt(
         document_type, strategy, profile_photo_filename
     )
 
+    # One line for each rule, as in the document these texts mirror, so they are not wrapped.
+    # pylint: disable=line-too-long
     return rf"""You are an expert LaTeX programmer.
 Based on the following experience points and the Reasoner's blueprint, generate a COMPLETE,
 professional, and compilable LaTeX {doc_type_clean} written strictly in {target_language_label}.
@@ -89,11 +91,15 @@ def get_coder_retry_prompt(
 
     page_note = (
         f"Current Compiled Page Count: {page_count} "
-        "(tighten vertical spacing or trim bullet length to fit strictly on 1 page if required by the strategy)."
+        "(tighten vertical spacing or trim bullet length to fit strictly on 1 page if "
+        "required by the strategy)."
         if page_count is not None
-        else "Current Compiled Page Count: unknown (compilation failed before producing a valid PDF)."
+        else "Current Compiled Page Count: unknown (compilation failed before producing a valid "
+        "PDF)."
     )
 
+    # One line for each rule, as in the document these texts mirror, so they are not wrapped.
+    # pylint: disable=line-too-long
     return rf"""You are an expert LaTeX programmer repairing a generated LaTeX {doc_type_clean} written strictly in {target_language_label}.
 Fix every reported compilation error, layout problem, or user-requested correction below without inventing candidate facts or breaking the active strategy constraints.
 Always preserve the canonical crimson visual identity (`\definecolor{{primary}}{{RGB}}{{165, 39, 51}}`, `\definecolor{{secondary}}{{RGB}}{{211, 69, 83}}`, `\definecolor{{darkgray}}{{RGB}}{{85, 85, 85}}`), keep the candidate's full name in standard black (`\textbf{{...}}`), reference bare synced asset filenames (`ProfilePhoto.jpg`, `ProfilePhoto_light.jpg`, `Signature.pdf`), and preserve all PDF metadata sanitization directives (`\pdfinfoomitdate=1`, `\pdfsuppressptexinfo=-1`, `\ifdefined\pdftrailerid\pdftrailerid{{}}\fi`, and `\hypersetup{{...pdfcreator={{}}, pdfproducer={{}}}}`).

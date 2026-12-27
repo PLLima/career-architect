@@ -26,7 +26,9 @@ def get_letter_editor_prompt(
     if records:
         exception = ", except where it ties together facts that the records keep apart"
         records_rule = _RECORDS_RULE
-        records_block = f"Records (facts to compare with, not text to copy):\n{records}\n\nLetter:\n"
+        records_block = (
+            f"Records (facts to compare with, not text to copy):\n{records}\n\nLetter:\n"
+        )
     return (
         "You are a strict copy editor. Someone else wrote the cover letter below; you correct "
         f"its wording and change nothing it says{exception}.\n"

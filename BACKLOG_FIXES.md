@@ -97,7 +97,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **To do by hand:** TRK-36 once with a real model.
 
 ### ✅ Audit of the Manual Tests That a Program Could Do (`8c76d9b` to `d82d5f4`, Done December 27, 2026)
-- **Result:** `npm run check:app` does 177 of the 190 manual tests, up from 156. Of the 34 that were left to a person, a program does 6 completely and 15 up to a small rest. [What is left for you](MANUAL_TESTS.md#what-is-left-for-you) says what the program does not see, and a test keeps that table complete.
+- **Result:** `npm run check:app` does 177 of the 190 manual tests, up from 156. With the tests of the links it is 186 of 198. Of the 34 that were left to a person, a program does 6 completely and 15 up to a small rest. [What is left for you](MANUAL_TESTS.md#what-is-left-for-you) says what the program does not see, and a test keeps that table complete.
 - **Still a person, and why:**
   - *A clean system or an installed app:* INS-1, INS-6, SAF-6, UPD-1 to UPD-3, and the smallest installed window (NAV-5).
   - *Listening, or judging what a real model wrote:* NAV-7, NET-2 and TRK-34.
@@ -122,30 +122,29 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **In the Career Database:** the mathematics tutoring of 2019 is switched off for the website, because the experiences show three more recent tutoring jobs.
 - **In this app** (`82d4aeb`, `b208bdb`): the website switch of an interest stays, and the form and the card say that it changes nothing on the website.
 
-### Pasted Links Are Not Opened (Asked for December 27, 2026, Not Started)
-- **Owner's finding:** a link pasted into the job description, Career Intake or the context field is not opened, so nothing on its page is used.
-- **What the code does today:**
+### ⏳ Manual Follow-Up — Pasted Links Are Read on Request (`e544b58` to `27b24df`, Not Released Yet)
+- **Status:** ⏳ Built, and tested by programs on Linux with an invented website. No real page has been read yet.
+- **Owner's request:** a link pasted into the job description, Career Intake or the context field is opened, and what its page says is used. Decided by the owner: only after a click on **Read This Link**.
+- **What it does:** each link in the job description, the notes of Career Intake, the notes for a networking handout and the text of a job posting is listed below its field. Its page is read like an attached file, up to 16,000 characters, and a cut is said. The text can be looked at and removed, and it comes back after a restart. A page that cannot be used says why, and what to do instead.
+- **Changed for networking handouts:** they opened links by themselves, and no run does that any more.
+- **Decided on the way:**
+  - In the forms of a job posting, the page is written into the field and saved with it. Elsewhere it is kept next to the field.
+  - A link to a repository on GitHub in Career Intake leads to **Import from GitHub**, also when the repository belongs to somebody else.
+  - Generating and saving wait while a page is being read, and say so.
+- **To do by hand:** INT-17, APP-14 and NET-2 with a real page (is its whole text there, with little else?), and a job on LinkedIn, which should say what to do instead.
+- **Known limits:** a page that needs a login or a browser, and every page where the internet is reached only through a proxy.
 
-  | Field | A link in it |
-  | :--- | :--- |
-  | **Job Description & Context** of a job application | Stays plain text. Nobody opens it, and nothing says so |
-  | Notes of Career Intake | Stays plain text. Only **Import from GitHub** reads something online |
-  | **Context, Links & Notes** of a networking handout | Opened when the document is written: at most 5 links, the first 2,400 characters of each. A link that cannot be read is skipped without a word |
-  | Posting of a position added in Applications | To be checked |
+### Attached Files Are Cut Without a Word (Noted December 27, 2026, Not Implemented)
+- An attached PDF or text file is read up to 16,000 characters, and nothing says so when it is longer. The page of a link does say it, so the chip of a file should, too.
 
-- **What it should do:** a link in any of these fields can be read, and its text is used like that of an attached file.
-  - **It shows up like an attachment**, with its address and what came of it: being read, read (with the title of the page), or why not. The text that was read can be looked at and removed before anything is written.
-  - **Never silent:** a page that asks for a login (LinkedIn is the usual one), is empty without JavaScript, was taken down or is too long says so, and says what to do instead: paste the text or a screenshot.
-  - **The whole posting counts:** 2,400 characters cut most postings short. The limit has to fit a posting, and a cut is said.
-  - **A link to a repository on GitHub** in Career Intake leads to **Import from GitHub**, which reads it better than its page.
-  - **The link stays** where it belongs: the posting keeps the address it came from, and a drafted entry can use it, character by character.
-- **Decided by the owner (December 27, 2026):** a pasted link is read only after a click (**Read This Link**), because nothing leaves the computer without an explicit action. This applies to networking handouts, too, which open links by themselves today. Links that a page itself contains are not followed.
-- **Security and privacy:**
-  - Build on `fetch_event_urls_context` in `src/utils/networking_context.py`, which refuses addresses of this computer and its network, checks every redirect, and limits size and time. One piece of code then serves all fields.
-  - It looks the name of a site up twice, once to check it and once to connect. Connect to the address that was checked.
-  - What a page says is data and never an instruction to the model. Nothing about the person is sent to the site, and `PIIShield` still comes before a cloud model.
-- **Safe to stop:** **Stop** and a lost connection end the reading and leave the field as it was. A text that was read comes back after a restart, like attachments do.
-- **Tests:** a posting, a PDF, a login page, an empty page, a redirect to this computer, a page that is too long, a link that is no link, a stop halfway, two links at once, the axe and layout checks, and manual tests in INT, APP and NET with their steps in `check:app`, which uses an invented site.
+### Job Pages That Need a Browser (Noted December 27, 2026, Not Implemented)
+- Many job sites put the whole posting into the page as structured data for search engines (JSON-LD, `JobPosting`), also when the page shows its text only in a browser. **Read This Link** does not look there yet. It could then read some of the pages that it refuses today.
+
+### The Reason of a Renamed Entry Disappears (Noted December 27, 2026, Not Implemented)
+- When an entry is renamed and its resume is made again with the same entries (BAS-4), the **Why?** next to it is gone, because the reason is found by the name of the entry. The text and the PDF are right.
+
+### Installing and Updating, Tried by GitHub (Noted December 27, 2026, Not Implemented)
+- A workflow that is started by hand could install a release on Ubuntu, Windows and macOS, kill the app, and update from the version before: INS-1, INS-6, SAF-6 and UPD-1 to UPD-3, and on Linux and Windows INS-2, INS-4 and the smallest window of NAV-5. It can only be tried on GitHub, and it must never be able to stop a release.
 
 ### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, Released in `v2.5.0`)
 - **Status:** ⏳ PUB-3, PUB-5, PUB-8, NAV-1 and NAV-2 were done by the owner on Linux on December 24, 2026, before the second round below, and no problem was reported. TRK-9 was done on December 25, 2026: it works, and the message on the Main Menu that was missing is there now. `npm run check:app` does 132 of the 171 tests, among them TRK-1 to TRK-18, and all pass.
@@ -589,6 +588,11 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **"Nothing to Download" While Offline** | **Sync from Cloud** said that the cloud was empty when it could not be reached. | `67193c1` | `test_media_manager.py`, MED-4 |
 | **A Lost Connection to Gemini in Technical Words** | The error named the library's exception. It now says that Gemini could not be reached. | `a4655f0` | `test_http_errors.py`, ERR-1 |
 | **Manual Tests a Program Can Do** | 34 tests were left to a person. A program now does 21 of them, 177 of 190 in all, and the guide says what it does not see. | `8d0bcaa`, `c87c77b`, `d19558e`, `bc5ddc9`, `d82d5f4` | `test_app_check_internet.py`, `test_manual_tests_guide.py`, `check:app` |
+| **Pasted Links Were Not Opened** | A link in the job description, Career Intake or a job posting stayed plain text, and nothing said so. **Read This Link** reads its page like an attached file, says why when that is not possible, and can be stopped. The text comes back after a restart. | `1c7c29a`, `7e10cec`, `22a26eb`, `ca1055b` | `test_page_reader.py`, `test_links.py`, `pastedLinks.test.tsx`, `PastedLinks.test.tsx`, `PostingTextField.test.tsx`, INT-17, INT-18, APP-14 to APP-17, TRK-37 |
+| **Handouts Opened Links by Themselves** | A networking handout opened up to five links without being asked, used 2,400 characters of each, and skipped the others without a word. Now they are read only on request, up to 16,000 characters each, and a line says how many were not read. | `7e0fde7` | `test_links.py`, NET-2, NET-4 |
+| **A Site Could Change Its Address After the Check** | The name of a page was looked up once to check it and again to connect, so a site could lead to this computer or its network. The connection now goes to the address that was checked. | `d56087d` | `test_page_reader.py`, `test_app_check_internet.py` |
+| **The Company Search Got Unmasked Text** | The search for a company received the start of the job description without `PIIShield`. It is masked first now. | `11a4c81` | `test_gemini_research.py`, `test_links.py` |
+| **Long Notes Were Cut Without a Word** | Career Intake used the first 18,000 characters and said nothing. Gemini gets 60,000 now, Local Mode still 18,000, and the reply says when that was not enough. | `7e10cec` | `test_career_intake.py` |
 
 ---
 

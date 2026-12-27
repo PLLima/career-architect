@@ -199,7 +199,7 @@ describe('App Studio Workspace', () => {
 
     // It is about the company of the document, whatever the form says now.
     const lookUpAgain = vi.spyOn(api, 'lookUpCompanyAgain').mockResolvedValue(undefined);
-    await user.type(screen.getByLabelText(/^Company/i), ' Brazil');
+    fireEvent.change(screen.getByLabelText(/^Company/i), { target: { value: 'Another' } });
     await user.click(within(banner).getByRole('button', { name: 'Look Up Again' }));
     await screen.findByText('The next document will look this company up again.');
     expect(lookUpAgain).toHaveBeenCalledWith('Stripe');

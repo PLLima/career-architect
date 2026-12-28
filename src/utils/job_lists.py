@@ -15,10 +15,11 @@ from bisect import bisect_right
 from collections import Counter
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
-from itertools import islice
+from itertools import chain, islice
 from statistics import median
 from urllib.parse import SplitResult, parse_qsl, urlsplit
 
+from src.utils.job_sites import is_job_page, site_of
 from src.utils.page_tree import Element, address_of, text_of
 
 # The words for a job in the addresses of its pages, in the languages of the app and a few more.
@@ -58,7 +59,9 @@ _ACTIONS = re.compile(
     r"(?:apply|postuler|candidatar|bewerben|save|saved|sauvegarder|enregistrer|share|partager|view|"
     r"see|read|learn|voir|en savoir|d[ée]couvrir|details?|ver|actively hiring|"
     r"be an early applicant|easy apply|candidature simplifi[ée]e|submit|copy link|email a friend|"
-    r"envoyer|enviar|enviando)\b.{0,32}|actions|new|nouveau|novo|neu",
+    r"envoyer|enviar|enviando)\b.{0,32}|actions|new|nouveau|novo|neu"
+    # The label of a job, and how many of them a part of the list has.
+    r"|job|\d+ (?:jobs?|positions?|openings?|offres?|postes?|stellen?|vagas?)",
     re.IGNORECASE,
 )
 # Of use to somebody who applies for the job, and to nobody who looks for one.
@@ -68,6 +71,8 @@ _REFERENCE = re.compile(
     re.IGNORECASE,
 )
 MIN_JOBS = 3
+# In place of what the addresses of jobs have in common, when their form is that of a job system.
+_KNOWN_FORM = "a job at a job system"
 _MIN_TITLE_CHARS = 10
 # A page with more links to jobs is read up to here.
 _MAX_LINKS = 3_000
@@ -95,9 +100,12 @@ class JobList:
     """The jobs of a page, and the elements that hold them."""
 
     jobs: tuple[ListedJob, ...]
+    # More than there are jobs when some are there several times, such as once for each place.
     cards: frozenset[Element]
     # What the addresses of these jobs have in common, to know one of them again.
     kind: tuple[str, ...]
+    # Whether this is a job system with its own jobs, so that nothing else is listed there.
+    is_certain: bool = False
 
 
 def _words(part: str) -> set[str]:
@@ -116,11 +124,17 @@ def _is_word_for_all(part: str) -> bool:
 
 def _kind_of(address: SplitResult) -> tuple[str, ...] | None:
     """What the address of a job has in common with those of the others; None for no job."""
+    if is_job_page(address):
+        return (site_of(address), _KNOWN_FORM, "1")
     # One like `/offers/list:sort/DATE` does something with the list.
-    if address.scheme not in {"http", "https"} or ":" in address.path:
-        return None
+    is_page = address.scheme in {"http", "https"} and ":" not in address.path
+    return _kind_by_words(address) if is_page else None
+
+
+def _kind_by_words(address: SplitResult) -> tuple[str, ...] | None:
+    """The kind of an address that says in a word that it is about jobs."""
+    site = site_of(address)
     parts = [part for part in address.path.split("/") if part]
-    site = ".".join((address.hostname or "").split(".")[-2:])
     named = [at for at, part in enumerate(parts) if _is_word_for_all(part)]
     if any(_DEED_WORDS & _words(parts[at]) for at in named):
         return None
@@ -158,14 +172,17 @@ def _is_content(link: Element) -> bool:
     return not any(element.is_skipped or element.tag == "header" for element in link.around())
 
 
-def _cards_of(links_to: _Links) -> dict[str, Element]:
-    """The largest element around the links to each job that holds no link to another one."""
+def _cards_of(links_to: _Links) -> dict[str, list[Element]]:
+    """
+    The largest elements around the links to each job that hold no link to another one. The
+    first one says the most.
+    """
     jobs_in: dict[Element, set[str]] = {}
     for page, links in links_to.items():
         for link in links:
             for element in (link, *link.around()):
                 jobs_in.setdefault(element, set()).add(page)
-    cards: dict[str, Element] = {}
+    cards: dict[str, list[Element]] = {}
     for page, links in links_to.items():
         around = {}
         for link in links:
@@ -175,8 +192,8 @@ def _cards_of(links_to: _Links) -> dict[str, Element]:
                     break
                 card = element
             around[card] = len(text_of(card))
-        # A job that is there twice, such as below a picture, has the card that says more.
-        cards[page] = max(around, key=around.__getitem__)
+        # A job can be there twice, such as below a picture.
+        cards[page] = sorted(around, key=around.__getitem__, reverse=True)
     return cards
 
 
@@ -184,13 +201,20 @@ def _headings_in(card: Element) -> list[str]:
     return [text_of(heading) for heading in card.every(*_HEADINGS)]
 
 
+def _titles_in(part: Element) -> list[str]:
+    """What a part of a page marks as a title."""
+    named = (e for e in part.every() if "title" in e.attributes.get("class", "").lower())
+    return [*_headings_in(part), *map(text_of, named)]
+
+
 def _title_in(card: Element, links: Sequence[Element], labels: Collection[str]) -> str:
     """The title of the job of a card. A heading that every card has is none, but a label."""
     named = [
-        *(heading for heading in _headings_in(card) if heading not in labels),
-        *(text_of(e) for e in card.every() if "title" in e.attributes.get("class", "").lower()),
+        *(title for link in links for title in _titles_in(link)),
         # What stands next to a title in the same link is no part of it.
         *sorted((text_of(link, apart="\n") for link in links), key=len, reverse=True),
+        # The heading of a part of the list is here, too, when the job is the only one there.
+        *(title for title in _titles_in(card) if title not in labels),
         text_of(card),
     ]
     firsts = (next(filter(None, text.splitlines()), "") for text in named)
@@ -279,23 +303,26 @@ def _lists_in(root: Element, url: str, like: tuple[str, ...]) -> Iterator[JobLis
     for link, address, kind in islice(_links_to_jobs(root, url), _MAX_LINKS):
         groups.setdefault(kind, {}).setdefault(_page_of(address, kind), []).append(link)
     for kind, links_to in groups.items():
+        # The page of a company can name a few of its jobs, and be about something else.
+        is_certain = kind[:2] == (site_of(urlsplit(url)), _KNOWN_FORM)
         # The categories of a site have short names (`/jobs/marketing`), or say that they are
         # some (`/jobs/marketing-jobs-lyon`).
-        named = [page for page in links_to if _names_one(page)]
-        fewest = 1 if kind == like else MIN_JOBS
+        named = [page for page in links_to if _KNOWN_FORM in kind or _names_one(page)]
+        fewest = 1 if kind == like or is_certain else MIN_JOBS
         cards = _cards_of(links_to) if len(named) >= max(fewest, 0.6 * len(links_to)) else {}
-        held, heads = frozenset(cards.values()), dict[Element, str]()
-        labels = frozenset.intersection(*(frozenset(_headings_in(c)) for c in held or [root]))
+        held, heads = frozenset(chain(*cards.values())), dict[Element, str]()
+        firsts = [card for card, *_ in cards.values()] or [root]
+        labels = frozenset.intersection(*(frozenset(_headings_in(card)) for card in firsts))
         jobs = [
             _job_in(card, page, links_to[page], _part_of(card, held, heads), labels)
-            for page, card in cards.items()
+            for page, (card, *_) in cards.items()
         ]
         titled = [job for job in jobs if re.search(r"[^\W\d]{3}", job.title)]
         length = median(len(job.title) for job in titled) if titled else 0
         # The facts of one job are links, too ("Contract", "Brand"), and shorter than titles.
-        is_list = kind == like or length >= _MIN_TITLE_CHARS
+        is_list = kind == like or is_certain or length >= _MIN_TITLE_CHARS
         if is_list and len(titled) >= max(fewest, 0.6 * len(jobs)):
-            yield JobList(tuple(_with_few_details(titled)), held, kind)
+            yield JobList(tuple(_with_few_details(titled)), held, kind, is_certain)
 
 
 def _weight(found: JobList) -> float:
@@ -306,8 +333,9 @@ def _weight(found: JobList) -> float:
 
 def find_jobs(root: Element, url: str, like: tuple[str, ...] = ()) -> JobList | None:
     """
-    The jobs that a page lists, or None when it lists fewer than three. A later part of a list
-    can have fewer: its jobs are of the kind `like`, as those of the first part.
+    The jobs that a page lists, or None when it lists fewer than three. A job system can list
+    fewer, and so can a later part of a list: its jobs are of the kind `like`, as those of the
+    first part.
     """
     found = list(_lists_in(root, url, like))
     same = (jobs for jobs in found if jobs.kind == like)
@@ -317,7 +345,8 @@ def find_jobs(root: Element, url: str, like: tuple[str, ...] = ()) -> JobList | 
 def is_of_kind(url: str, kind: tuple[str, ...]) -> bool:
     """Whether an address is that of one of the jobs in a list, and not that of the list."""
     address = urlsplit(url)
-    return _kind_of(address) == kind and _names_one(_page_of(address, kind))
+    is_one = _KNOWN_FORM in kind or _names_one(_page_of(address, kind))
+    return _kind_of(address) == kind and is_one
 
 
 def _shared(jobs: Sequence[ListedJob]) -> tuple[str, ...]:

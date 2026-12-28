@@ -209,6 +209,59 @@ class TestListsOfJobs(unittest.TestCase):
             ),
         )
 
+    def test_a_job_that_is_alone_in_its_part_of_the_list(self) -> None:
+        """Its title is what its link says, and not the heading of the part or its count."""
+        places = ["Lyon", "Paris", "Nantes"]
+        parts = "".join(
+            f"<section><header><h2>{place}</h2><span class=title>1 job</span></header>"
+            f"<a href='/jobs/{n}'><p>{title}</p><p>Remote</p></a></section>"
+            for n, (place, title) in enumerate(zip(places, TITLES, strict=True))
+        )
+        page = _read(parts)
+        self.assertEqual(_titles(page), list(TITLES))
+        self.assertEqual([job.details[0] for job in _jobs(page)], places)
+
+    def test_a_job_that_a_list_shows_once_for_each_of_its_places(self) -> None:
+        """The site counts it several times, and it is one job. The rest says nothing of it."""
+        sites = "".join(
+            f"<section><h2>{place}</h2>{''.join(map(_card, range(3), TITLES))}</section>"
+            for place in ("Lyon", "Paris")
+        )
+        listed = _list_in(f"<h1>6 jobs</h1>{sites}")
+        self.assertEqual((len(listed.jobs), listed.said, listed.goes_on), (3, 3, False))
+        more = _list_in(f"<h1>6 jobs</h1>{sites}<button>Load more</button>")
+        self.assertEqual((more.said, more.goes_on), (6, True))
+
+    def test_the_jobs_of_a_job_system(self) -> None:
+        """Known by the form of their addresses, however few and however short their names."""
+        number = "0a1b2c3d-0a1b-4c5d-8e9f-0a1b2c3d4e5f"
+        for host, page, job in (
+            ("acme.recruitee.com", "/", "/o/buyer"),
+            ("acme.recruitee.com", "/fr", "/fr/o/buyer"),
+            ("acme.breezy.hr", "/", "/p/0a1b2c3d4e5f-buyer"),
+            ("job-boards.greenhouse.io", "/acme", "/acme/jobs/4200"),
+            ("boards.eu.greenhouse.io", "/acme", "/acme/jobs/4200"),
+            ("jobs.lever.co", "/acme", f"/acme/{number}"),
+            ("jobs.ashbyhq.com", "/acme", f"/acme/{number}"),
+            ("acme.teamtailor.com", "/jobs", "/jobs/4200-buyer"),
+            ("acme.na.teamtailor.com", "/de/jobs", "/de/jobs/4200-buyer"),
+            ("acme.jobs.personio.de", "/", "/job/4200"),
+            ("careers.smartrecruiters.com", "/Acme", "https://jobs.smartrecruiters.com/Acme/42-a"),
+            ("acme.applytojob.com", "/apply", "/apply/a1B2c3/Buyer"),
+            ("jobs.jobvite.com", "/acme/jobs", "/acme/job/oA1b2cfwX"),
+        ):
+            with self.subTest(host=host, page=page):
+                body = f"<script></script><h2>Sales</h2><a href='{job}'>Buyer</a>"
+                found = _read(body, f"https://{host}{page}")
+                self.assertEqual(_titles(found), ["Buyer"])
+                # The page of the job itself is none.
+                url = job if job.startswith("https") else f"https://{host}{job}"
+                self.assertIsNone(_read(f"{body}<p>{PROSE * 9}</p>", url).listed)
+        # Elsewhere, two of them are part of a page about something else.
+        job = f"https://jobs.lever.co/acme/{number[:-1]}"
+        links = "".join(f"<a href='{job}{n}'>Buyer</a>" for n in "12")
+        self.assertIsNone(_read(f"{links}<p>{PROSE * 9}</p>", f"{SITE}/about").listed)
+
     def test_what_all_jobs_share_takes_no_place(self) -> None:
         """Five facts of its own are kept of each job, next to those that every job has."""
         cards = "".join(

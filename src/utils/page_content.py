@@ -134,18 +134,20 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     jobs = max(shown, tuple(posting.job for posting in postings), data.jobs, key=len)
     rest = _sentences(text_of(part, without=found.cards if found else ()))
     is_list = len(jobs) >= _FEW_JOBS or (len(jobs) >= MIN_JOBS and len(rest) <= _MUCH_TEXT)
-    if not (is_list or (first and jobs)):
+    if not (is_list or (jobs and (first or (found and found.is_certain)))):
         return page
     following = next_part(root, url)
+    goes_on = following is None and shows_more(root)
+    said = count_said(title) or count_said(_labels(text_of(root)))
+    if found and jobs == shown and not (following or goes_on) and said <= len(found.cards):
+        # The site counts a job once for each of its places, and shows all of them.
+        said = min(said, len(jobs))
     listed = ListPart(
         jobs,
         kind=found.kind if found and jobs == shown else (),
         following=following,
         others=() if following else other_parts(root, url),
-        said=max(
-            count_said(title) or count_said(_labels(text_of(root))),
-            data.total if len(data.jobs) == len(jobs) else 0,
-        ),
-        goes_on=following is None and shows_more(root),
+        said=max(said, data.total if len(data.jobs) == len(jobs) else 0),
+        goes_on=goes_on,
     )
     return PageContent(title, rest, listed)

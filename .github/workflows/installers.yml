@@ -1,0 +1,132 @@
+name: Try the Installers
+
+# Started by hand, once a release is published. It installs, kills, updates and removes the app
+# on computers that are thrown away afterwards. It only reads releases, and no other workflow
+# waits for it, so it can neither change a release nor stop one.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to try, such as v3.0.0 (empty: the latest one)"
+        required: false
+        type: string
+      former:
+        description: "Older release to update from (empty: the one before)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ inputs.version }}
+  cancel-in-progress: true
+
+jobs:
+  releases:
+    name: Find the Releases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+      over: ${{ steps.find.outputs.over }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Find the release and the ones to update from
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          FORMER: ${{ inputs.former }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/find-releases.sh "$VERSION" "$FORMER" | tee -a "$GITHUB_OUTPUT"
+
+  try:
+    name: ${{ matrix.system.name }}, ${{ matrix.over && format('over {0}', matrix.over) || 'new' }}
+    needs: releases
+    strategy:
+      fail-fast: false
+      matrix:
+        system:
+          - { name: "Ubuntu .deb", runner: ubuntu-24.04, file: "*_amd64.deb" }
+          - { name: "Windows .exe", runner: windows-latest, file: "*_x64-setup.exe" }
+          - { name: "Windows .msi", runner: windows-latest, file: "*_x64_en-US.msi" }
+          - { name: "macOS .dmg", runner: macos-latest, file: "*_aarch64.dmg" }
+        over: ${{ fromJSON(needs.releases.outputs.over) }}
+    runs-on: ${{ matrix.system.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      # A new installation is looked at in its window, too, where the system has a driver for it.
+      IN_WINDOW: ${{ matrix.over == '' && matrix.system.runner != 'macos-latest' && 'yes' || '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Download the installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.releases.outputs.version }}
+          OVER: ${{ matrix.over }}
+          FILE: ${{ matrix.system.file }}
+        run: |
+          gh release download "$VERSION" --pattern "$FILE" --dir installers/new
+          if [ -n "$OVER" ]; then
+            gh release download "$OVER" --pattern "$FILE" --dir installers/old
+          fi
+
+      - name: Install a screen, a window manager and the driver of its windows (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: bash .github/scripts/apt-install.sh xvfb xauth openbox webkit2gtk-driver
+
+      - name: Install the driver of the app's window
+        if: env.IN_WINDOW
+        run: cargo install tauri-driver --version 2.2.0 --locked
+
+      - name: Start an empty database (Linux)
+        if: env.IN_WINDOW && runner.os == 'Linux'
+        run: docker run --detach --publish 127.0.0.1:27017:27017 mongo:8
+
+      - name: Start an empty database (Windows)
+        if: env.IN_WINDOW && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Service MongoDB -StartupType Manual
+          Start-Service MongoDB
+
+      - name: Install, kill, update and remove the app
+        run: |
+          set -euo pipefail
+          TRY=(python -m scripts.check_installers installers/new/*)
+          if [ -d installers/old ]; then
+            TRY+=(--over installers/old/*)
+          fi
+          if [ -n "$IN_WINDOW" ]; then
+            TRY+=(--driver tauri-driver --database mongodb://127.0.0.1:27017)
+          fi
+          if [ -n "$IN_WINDOW" ] && [ "$RUNNER_OS" = "Windows" ]; then
+            TRY+=(--native-driver "${EDGEWEBDRIVER}/msedgedriver.exe")
+          fi
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            # Without a window manager, nothing keeps a window at its smallest size.
+            xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
+              bash -c 'openbox & "$@"' try "${TRY[@]}"
+          else
+            "${TRY[@]}"
+          fi

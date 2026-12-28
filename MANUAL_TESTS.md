@@ -43,6 +43,22 @@ NAV-5 has a program of its own, `npm --prefix frontend run check:layout`, which 
 
 GitHub also runs both programs after every change to the main branch, and the tests badge at the top of the README counts them.
 
+### Let GitHub try the installers
+
+Once a release is published, start **Try the Installers** by hand under **Actions** on GitHub (**Run workflow**). On new computers with Ubuntu, Windows (`.exe` and `.msi`) and macOS, it installs the release, starts it from the menu, kills it, and updates to it from the release before and from version 2.3.0. The page of the run has a table with the number of each test and what went wrong. It costs nothing, takes no key, and cannot change or stop a release.
+
+| Test | Where | What is still left for you |
+| :--- | :--- | :--- |
+| INS-1 | All three | Installing by hand, with the warnings of Windows and macOS, and the PDF programs on these two |
+| INS-6, SAF-6 | All three; INS-6 not on Windows, which has no such permissions | Nothing |
+| UPD-1 | All three | Your unpublished work and your applications: it only checks the version, the settings file and the documents |
+| UPD-2 | All three; macOS has no uninstaller, so there the app is only deleted | What the uninstaller asks |
+| UPD-3 | All three | An icon that was pinned |
+| INS-2, INS-4 | Ubuntu and Windows, with an invented person in a database of its own | Your own settings file, and all of macOS |
+| NAV-5 | Ubuntu and Windows, at the smallest size | The largest screen, and all of macOS |
+
+Fedora (`.rpm`) and the `.AppImage` are not tried.
+
 ### What is left for you
 
 - **🤖 alone**: nothing. Skip the test.

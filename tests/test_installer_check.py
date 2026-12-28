@@ -1,0 +1,630 @@
+"""
+The program that tries the installers on GitHub's computers (`scripts/check_installers.py`),
+with systems, windows and services that exist only here.
+"""
+
+import io
+import json
+import os
+import plistlib
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+import httpx
+
+from scripts import check_installers
+from scripts.installer_check import checks
+from scripts.installer_check import window as windows
+from scripts.installer_check.checks import (
+    NewInstallation,
+    Plan,
+    Release,
+    Result,
+    Step,
+    Update,
+    fill_database,
+    fill_settings,
+    try_all,
+)
+from scripts.installer_check.systems import (
+    CheckError,
+    Entry,
+    Linux,
+    MacOS,
+    System,
+    Windows,
+    run_command,
+    this_system,
+)
+from scripts.installer_check.window import (
+    Window,
+    gemini_stand_in,
+    wait_for,
+    windows_through,
+)
+from scripts.smoke_desktop_backend import TEMPLATE
+
+ROOT = Path(__file__).resolve().parent.parent
+PROBLEM = checks._PROBLEM  # pylint: disable=protected-access
+
+
+class _Folder(unittest.TestCase):
+    """Every test has a folder of its own."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def write(self, name: str, text: str = "") -> Path:
+        """A file in the folder."""
+        file = self.folder / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+        return file
+
+
+class _Commands:
+    """Remembers what a system was asked to run, and answers with what a test gives it."""
+
+    def __init__(self, *answers: str) -> None:
+        self.asked: list[list[str]] = []
+        self.answers = list(answers)
+
+    def __call__(self, command: Sequence[str]) -> str:
+        self.asked.append(list(command))
+        return self.answers.pop(0) if self.answers else ""
+
+
+class TestSystems(_Folder):
+    """How each system installs, finds and removes the app."""
+
+    def test_commands_have_to_succeed(self) -> None:
+        """Windows also ends with 3010 when it wants to start again some time."""
+        self.assertEqual(run_command(["python3", "-c", "print('hello')"]).strip(), "hello")
+        with self.assertRaisesRegex(CheckError, r"^python3 ended with 3: no such package$"):
+            run_command(["python3", "-c", "print('no such'); print('package'); exit(3)"])
+
+    def test_ubuntu(self) -> None:
+        """The package manager installs a file by its whole path, and the menu has its name."""
+        run = _Commands("", "", "3.0.0\n")
+        system = Linux(self.folder / "home", run, self.folder)
+        self.assertEqual(system.menu(), [])
+        self.write("usr/share/applications/other.desktop", "[Desktop Entry]\nName=Other\n")
+        named = "[Desktop Entry]\nExec=career-architect %U\nName=Career Architect\n"
+        self.write("usr/share/applications/Career Architect.desktop", f"{named}[Other]\nName=X\n")
+        program = self.folder / "usr/bin/career-architect"
+        self.assertEqual(system.menu(), [Entry((str(program),), program)])
+        system.install(Path("app.deb"))
+        system.uninstall()
+        self.assertEqual(system.version(), "3.0.0")
+        self.assertEqual(run.asked[0][:3], ["sudo", "apt-get", "install"])
+        self.assertEqual(run.asked[0][-1], str(Path("app.deb").resolve()))
+        self.assertEqual(run.asked[1], ["sudo", "apt-get", "remove", "-y", "career-architect"])
+        settings = ".config/com.pllima.career-architect/.env"
+        self.assertEqual(system.settings, self.folder / "home" / settings)
+        if sys.platform == "linux":
+            here = Path("/proc/self/exe").readlink()
+            self.assertEqual(system.running().get(os.getpid()), here)
+
+    def test_macos(self) -> None:
+        """The app is a folder that takes the place of the older one."""
+        disk = self.write("disk/Career Architect.app/Contents/new").parent.parent
+        apps = self.folder / "Applications"
+        self.write("Applications/Career Architect.app/Contents/old")
+
+        def run(command: Sequence[str]) -> str:
+            asked.append(command[0])
+            if command[:2] == ["hdiutil", "attach"]:
+                Path(command[-2], disk.name).mkdir()
+            if command[0] == "ditto":
+                facts = {
+                    "CFBundleName": "Career Architect",
+                    "CFBundleExecutable": "career-architect",
+                    "CFBundleShortVersionString": "3.0.0",
+                }
+                place = Path(command[2], "Contents")
+                place.mkdir(parents=True)
+                (place / "Info.plist").write_bytes(plistlib.dumps(facts))
+            if command[:2] == ["hdiutil", "detach"]:
+                Path(command[-1], disk.name).rmdir()
+            return "  7 /Applications/Career Architect.app/Contents/MacOS/career-architect\n 8 \n"
+
+        asked: list[str] = []
+        system = MacOS(self.folder, run, apps)
+        system.install(Path("app.dmg"))
+        self.assertEqual(asked, ["hdiutil", "ditto", "hdiutil"])
+        app = apps / "Career Architect.app"
+        self.assertFalse((app / "Contents/old").exists())
+        program = app / "Contents/MacOS/career-architect"
+        self.assertEqual(system.menu(), [Entry(("open", "-a", str(app)), program)])
+        self.assertEqual(system.version(), "3.0.0")
+        self.assertEqual([path.name for path in system.running().values()], ["career-architect"])
+        system.uninstall()
+        self.assertEqual((system.menu(), app.exists()), ([], False))
+
+    def test_windows(self) -> None:
+        """Both installers, and what Windows says about them."""
+        app = {"PSChildName": "Career Architect", "DisplayVersion": "3.0.0"}
+        uninstall = {"UninstallString": '"C:\\App\\uninstall.exe"'}
+        link = {"Link": "C:\\Menu\\Career Architect.lnk", "Program": "career-architect.exe"}
+        run = _Commands(
+            "",
+            "",
+            json.dumps([{**app, **uninstall}, {**app, "PSChildName": "{4-2}"}]),
+            "",
+            "",
+            json.dumps([link]),
+            json.dumps([app]),
+            json.dumps([{"ProcessId": 7, "ExecutablePath": "career-architect.exe"}]),
+        )
+        places = {"APPDATA": str(self.folder), "LOCALAPPDATA": str(self.folder / "local")}
+        system = Windows(places, run)
+        system.install(Path("setup.exe"))
+        system.install(Path("app.msi"))
+        system.uninstall()
+        start = ("cmd", "/c", "start", "", link["Link"])
+        self.assertEqual(system.menu(), [Entry(start, Path(link["Program"]))])
+        self.assertEqual(system.version(), "3.0.0")
+        self.assertEqual(system.running(), {7: Path("career-architect.exe")})
+        resize = MagicMock()
+        system.make_smallest(resize)
+        resize.assert_not_called()
+        self.assertEqual(run.asked[0], [str(Path("setup.exe").resolve()), "/S"])
+        self.assertEqual(run.asked[1][:2], ["msiexec", "/i"])
+        self.assertEqual(run.asked[3], ["C:\\App\\uninstall.exe", "/S"])
+        self.assertEqual(run.asked[4], ["msiexec", "/x", "{4-2}", "/qn", "/norestart"])
+        self.assertIn("SetWindowPos", run.asked[-1][-1])
+
+    def test_the_system_of_this_computer(self) -> None:
+        """By the name that Python has for it."""
+        with patch.dict(os.environ, {"APPDATA": "a", "LOCALAPPDATA": "b"}):
+            for name, kind in (("win32", Windows), ("darwin", MacOS), ("linux", Linux)):
+                self.assertIsInstance(this_system(name, self.folder), kind)
+
+
+class _Driver(httpx.BaseTransport):
+    """The driver of a window that shows the pages of the app."""
+
+    def __init__(self) -> None:
+        self.texts = {
+            "header": "v3.0.0",
+            PROBLEM: "1 issue: MongoDB",
+            '[role="dialog"]': (
+                "The database connection is not set up. Not set up (Cloud Mode needs it)."
+            ),
+            '[data-testid="main-menu-home"]': "Ada Lovelace\nProjects\n2\n",
+        }
+        self.title = "Main Menu · Career Architect"
+        self.size = [1440, 900, 1440]
+        self.smallest = 480
+        self.refuses = ""
+        self.asked: list[str] = []
+
+    def _said_by(self, script: str, values: list[str]) -> Any:
+        if "KeyboardEvent" in script:
+            view = checks._VIEWS[int(values[0]) - 1]  # pylint: disable=protected-access
+            self.title = f"{view} · Career Architect"
+            return None
+        if "innerWidth" in script:
+            return self.size
+        return self.texts.get(values[0], "") if values else self.title
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path.removeprefix("/session/one")
+        self.asked.append(f"{request.method} {path}")
+        said = json.loads(request.read() or b"{}")
+        if self.refuses and path == self.refuses:
+            return httpx.Response(500, json={"value": {"error": "no such thing"}})
+        value: Any = {"sessionId": "one"} if path == "/session" else {"element-1": "e"}
+        if path == "/execute/sync":
+            value = self._said_by(said["script"], said["args"])
+        if path == "/window/rect":
+            self.size = [max(said["width"], self.smallest)] * 3
+        return httpx.Response(200, json={"value": value})
+
+
+class TestWindow(unittest.TestCase):
+    """The window is asked through its driver."""
+
+    def test_waiting_ends(self) -> None:
+        """With what was not there, and for how long."""
+        found = iter([False, True])
+        wait_for(lambda: next(found), "Nothing", 5, 0)
+        with self.assertRaisesRegex(CheckError, r"^No light \(waited for 0 seconds\)$"):
+            wait_for(lambda: False, "No light", 0, 0)
+
+    def test_a_window_that_does_not_open_or_refuses(self) -> None:
+        """It is said in a sentence, and the session is closed."""
+        driver = _Driver()
+        client = httpx.Client(transport=driver, base_url="http://driver.example")
+        opener = windows.Windows(client)
+        with opener.open(Path("app")) as window:
+            window.click(PROBLEM)
+            driver.refuses = "/element"
+            with self.assertRaisesRegex(CheckError, "^The window refused /element: no such thing$"):
+                window.click(PROBLEM)
+        self.assertEqual(driver.asked[-1], "DELETE ")
+        driver.refuses = "/session"
+        with self.assertRaisesRegex(CheckError, "^The window did not open"), opener.open(Path("x")):
+            self.fail("There is no window.")
+
+    def test_the_driver_runs_until_the_end(self) -> None:
+        """It is asked to stop, and not killed: then it ends the driver that it uses, too."""
+        process = MagicMock()
+        process.__enter__.return_value = process
+        answers = [httpx.ConnectError("not yet"), httpx.Response(200)]
+        with (
+            patch.object(windows.subprocess, "Popen", return_value=process) as popen,
+            patch.object(httpx.Client, "get", side_effect=answers),
+            windows_through(["driver"], {"PLACE": "here"}) as opener,
+        ):
+            self.assertIsInstance(opener, windows.Windows)
+            process.terminate.assert_not_called()
+        self.assertEqual(popen.call_args.kwargs["env"]["PLACE"], "here")
+        process.terminate.assert_called_once_with()
+        process.kill.assert_not_called()
+
+    def test_the_stand_in_of_gemini(self) -> None:
+        """It knows every model, and only this computer reaches it."""
+        with gemini_stand_in() as address:
+            self.assertTrue(address.startswith("http://127.0.0.1:"))
+            self.assertIn("name", httpx.get(f"{address}/v1/models/any").json())
+
+
+class _FakeSystem(System):
+    """A computer with one app at a time. What goes wrong on it is up to the test."""
+
+    brings_tools = True
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(folder / "settings", folder / "data")
+        self.folder = folder
+        self.installed: list[str] = []
+        self.processes: dict[int, Path] = {}
+        self.wrong = ""
+
+    def _program(self) -> Path:
+        old = self.installed[-1] < "2.3.1" or self.wrong == "name"
+        return self.folder / ("ai-resume-studio" if old else "career-architect")
+
+    def install(self, installer: Path) -> None:
+        if self.wrong == "install":
+            raise CheckError("apt-get ended with 100: no room")
+        if self.wrong == "settings" and self.installed:
+            self.settings.write_text("", encoding="utf-8")
+        self.installed = [installer.read_text(encoding="utf-8")]
+        self._program().touch()
+        if self.wrong != "left":
+            (self.folder / "ai-resume-studio").unlink(missing_ok=self._program().stem[0] == "c")
+            self._program().touch()
+
+    def uninstall(self) -> None:
+        self.installed = []
+        if self.wrong == "uninstall":
+            self.settings.unlink()
+
+    def menu(self) -> list[Entry]:
+        times = 2 if self.wrong == "menu" else 1
+        return [Entry(("start",), self._program())] * times if self.installed else []
+
+    def version(self) -> str:
+        return "" if self.wrong == "version" else self.installed[-1]
+
+    def running(self) -> dict[int, Path]:
+        return dict(self.processes)
+
+    def start(self, *_: Any, **__: Any) -> None:
+        """What the entry of the menu does."""
+        self.processes = {1: self._program(), 2: Path("career-architect-backend")}
+        for file in (self.settings, self.data / "output"):
+            file.parent.mkdir(parents=True, exist_ok=True)
+        if not self.settings.exists():
+            self.settings.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+            self.settings.chmod(0o644 if self.wrong == "mode" else 0o600)
+
+    def kill(self, number: int, _signal: int) -> None:
+        """The service goes with the app, unless something is wrong with it."""
+        if self.wrong == "service" and number == 1:
+            del self.processes[1]
+        elif number == 1:
+            self.processes = {}
+        else:
+            del self.processes[number]
+
+    def answer(self, address: str, **_: Any) -> httpx.Response:
+        """What the service says."""
+        if self.wrong == "slow":
+            self.wrong = ""
+            raise httpx.ConnectError("not yet")
+        parts = [{"id": "gemini", "name": "Gemini API", "status": "ok", "detail": "It works."}]
+        if self.wrong == "gemini":
+            parts[0] |= {"status": "unconfigured", "detail": "Not set up."}
+        parts.append({"id": "pdflatex", "name": "pdflatex", "status": "error", "detail": "Gone."})
+        version = "2.5.0" if self.wrong == "old service" else self.installed[-1]
+        said = {"components": parts[: 1 if self.tex else 2], "info": {"version": version}}
+        return httpx.Response(200, json=said, request=httpx.Request("GET", address))
+
+    tex = True
+
+
+class TestPlans(_Folder):
+    """What is tried on a computer, and what is said when something is wrong."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.system = _FakeSystem(self.folder)
+        self.driver = _Driver()
+        self.release = Release("3.0.0", self.write("new", "3.0.0"))
+        self.people: list[Any] = []
+        client = httpx.Client(transport=self.driver, base_url="http://driver.example")
+        self.windows = windows.Windows(client)
+
+    @contextmanager
+    def _here(self) -> Iterator[None]:
+        """The invented computer in the place of this one, where nothing takes time."""
+
+        def wait(look: Callable[[], object], missing: str, *_: float) -> None:
+            if not (look() or look()):
+                raise CheckError(missing)
+
+        people = MagicMock()
+        people.find_one.side_effect = lambda: self.people
+        people.insert_one.side_effect = self.people.append
+        mongo = MagicMock()
+        mongo.return_value.__getitem__.return_value.__getitem__.return_value = people
+        with (
+            patch.object(checks, "wait_for", wait),
+            patch.object(windows, "wait_for", wait),
+            patch.object(checks, "MongoClient", mongo),
+            patch.object(checks.subprocess, "Popen", self.system.start),
+            patch.object(checks.os, "kill", self.system.kill),
+            patch.object(checks.httpx, "get", self.system.answer),
+            patch.object(checks.shutil, "which", lambda _: "tex" if self.system.tex else None),
+        ):
+            yield
+
+    def _problems(self, plan: Plan) -> dict[str, str]:
+        """The tests that were tried, with what went wrong in each."""
+        with self._here():
+            return {result.number: result.problem for result in try_all(plan.steps())}
+
+    def _new(self, database: str = "mongodb://127.0.0.1:27017") -> NewInstallation:
+        return NewInstallation(self.system, self.release, self.windows, database)
+
+    def _over(self, version: str = "2.3.0") -> Update:
+        return Update(self.system, self.release, Release(version, self.write("old", version)))
+
+    def test_a_new_installation(self) -> None:
+        """Every test passes, under the number that it has in `MANUAL_TESTS.md`."""
+        self.system.wrong = "slow"
+        opened = self.driver.texts
+        real = self.driver.handle_request
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            # With its settings filled in, the header names no problem.
+            opened[PROBLEM] = "" if self.people else "1 issue: MongoDB"
+            return real(request)
+
+        with patch.object(self.driver, "handle_request", answer):
+            problems = self._problems(self._new())
+        numbers = ["INS-1", "INS-6", "SAF-6", "INS-2", "NAV-5", "INS-4", "UPD-2"]
+        self.assertEqual(problems, dict.fromkeys(numbers, ""))
+        settings = self.system.settings.read_text(encoding="utf-8")
+        self.assertIn("\nMONGODB_URI=mongodb://127.0.0.1:27017\n", settings)
+        guide = (ROOT / "MANUAL_TESTS.md").read_text(encoding="utf-8")
+        for number in (*numbers, "UPD-1", "UPD-3"):
+            self.assertRegex(guide, rf"(?m)^\| ☐ \| {number} ")
+
+    def test_a_computer_without_tex(self) -> None:
+        """The app says that it is missing, and nothing else is."""
+        self.system.tex = False
+        self.system.brings_tools = False
+        self.driver.texts[PROBLEM] = "1 issue: pdflatex"
+        problems = self._problems(self._new())
+        self.assertEqual(problems["INS-4"], "")
+        self.assertIn("MongoDB", problems["INS-2"])
+
+    def test_without_a_window_or_modes(self) -> None:
+        """What a system cannot do is not tried."""
+        self.system.has_modes = False
+        plan = NewInstallation(self.system, self.release)
+        self.assertEqual(list(self._problems(plan)), ["INS-1", "SAF-6", "UPD-2"])
+
+    def test_what_is_wrong_with_a_new_installation(self) -> None:
+        """One sentence names it, and the tests that need the failed one are not tried."""
+        for wrong, number, said in (
+            ("install", "INS-1", "apt-get ended with 100: no room"),
+            ("menu", "INS-1", "The menu has 2 entries"),
+            ("version", "INS-1", "The system says that version none is installed."),
+            ("mode", "INS-6", "Others can open the settings file: its mode is 644."),
+            ("service", "SAF-6", "The background service is left"),
+            ("gemini", "INS-4", "Gemini API does not work: Not set up."),
+            ("uninstall", "UPD-2", "The settings file went with the app."),
+        ):
+            with self.subTest(wrong=wrong):
+                self.setUp()
+                self.system.wrong = wrong
+                self.driver.texts[PROBLEM] = "" if number == "INS-4" else "1 issue: MongoDB"
+                self.assertIn(said, self._problems(self._new())[number])
+        self.setUp()
+        self.system.wrong = "install"
+        self.assertEqual(self._problems(self._new())["UPD-2"], "Not tried, because INS-1 failed.")
+
+    def test_what_is_wrong_with_the_window(self) -> None:
+        """It opens elsewhere, stays large, is too small, or scrolls sideways."""
+        for change, number, said in (
+            ({"title": "Applications · Career Architect"}, "INS-2", "does not open on the Main"),
+            ({"smallest": 900}, "NAV-5", "does not become 480 pixels small"),
+            ({"smallest": 300}, "NAV-5", "The window became 300 × 300 pixels small."),
+        ):
+            with self.subTest(said=said):
+                self.setUp()
+                vars(self.driver).update(change)
+                self.assertIn(said, self._problems(self._new())[number])
+        self.setUp()
+        window = MagicMock(spec=Window)
+        window.run.side_effect = lambda script, *_: [480, 480, 512] if "inner" in script else None
+        with self._here(), self.assertRaisesRegex(CheckError, "Main Menu needs 512 of 480 pixels"):
+            checks.fits_when_smallest(window)
+
+    def test_an_update(self) -> None:
+        """From a version whose program had another name, and whose service can stay."""
+        for version in ("2.3.0", "2.5.0"):
+            with self.subTest(version=version):
+                self.setUp()
+                numbers = ["INS-1", "UPD-1", "UPD-3", "SAF-6"]
+                self.assertEqual(self._problems(self._over(version)), dict.fromkeys(numbers, ""))
+                settings = self.system.settings.read_text(encoding="utf-8")
+                self.assertTrue(settings.endswith("# Written before the update.\n"))
+
+    def test_what_is_wrong_with_an_update(self) -> None:
+        """Lost settings, an older service, an older name, and an older program."""
+        for wrong, number, said in (
+            ("settings", "UPD-1", "The update changed .env."),
+            ("old service", "UPD-1", "The background service is still that of version 2.5.0."),
+            ("name", "UPD-3", "The menu starts a program that is called ai-resume-studio."),
+            ("left", "UPD-3", "The program of the older version is left: ai-resume-studio."),
+            ("service", "SAF-6", "The background service is left"),
+        ):
+            with self.subTest(wrong=wrong):
+                self.setUp()
+                self.system.wrong = wrong
+                self.assertIn(said, self._problems(self._over())[number])
+
+    def test_a_computer_where_the_app_is_used(self) -> None:
+        """Nothing is installed over the app or the settings of somebody."""
+        self.system.settings.parent.mkdir(parents=True)
+        self.system.settings.write_text("MINE=1", encoding="utf-8")
+        for plan in (self._new(), self._over()):
+            self.assertIn("is used on this computer already", self._problems(plan)["INS-1"])
+        self.assertEqual(self.system.installed, [])
+        self.assertEqual(self.system.settings.read_text(encoding="utf-8"), "MINE=1")
+
+    def test_only_an_empty_database_of_this_computer_is_filled(self) -> None:
+        """Never one of somebody, and never one elsewhere."""
+        with self._here():
+            for address in ("mongodb+srv://a.example", "mongodb://127.0.0.1.example/", ""):
+                with self.assertRaisesRegex(CheckError, "Only a database of this computer"):
+                    fill_database(address)
+            fill_database("mongodb://localhost:27017")
+            with self.assertRaisesRegex(CheckError, "The database is not empty."):
+                fill_database("mongodb://localhost:27017")
+        settings = self.write(".env", "GEMINI_API_KEY=\n")
+        with self.assertRaisesRegex(CheckError, "0 lines for MONGODB_URI"):
+            fill_settings(settings, "mongodb://localhost:27017")
+
+    def test_a_command_that_never_ends(self) -> None:
+        """It fails its test, and the next one goes on."""
+
+        def wait() -> None:
+            raise subprocess.TimeoutExpired("apt-get", 1)
+
+        steps = [Step("A", "Waits", wait), Step("B", "Goes on", lambda: None)]
+        first, second = list(try_all(steps))
+        self.assertIn("did not end in time", first.problem)
+        self.assertEqual(second.problem, "")
+        with self.assertRaises(NotImplementedError):
+            Plan(self.system, self.release).steps()
+
+
+class TestCommand(_Folder):
+    """The command that the workflow runs."""
+
+    def _run(self, *arguments: str, results: Sequence[Result] = ()) -> tuple[int, str]:
+        said = io.StringIO()
+        with (
+            redirect_stdout(said),
+            redirect_stderr(said),
+            patch.object(check_installers, "try_all", lambda _: iter(results)),
+            patch.dict(os.environ, {check_installers.SUMMARY_ENV: str(self.folder / "page.md")}),
+        ):
+            code = check_installers.main(arguments, _FakeSystem(self.folder))
+        return code, said.getvalue()
+
+    def test_the_results_are_shown(self) -> None:
+        """In the log, and as a table on the page of the job."""
+        new = self.write("Career.Architect_3.1.0_x64-setup.exe")
+        old = self.write("Career.Architect_3.0.0-rc.1_x64-setup.exe")
+        results = [Result("INS-1", "It starts."), Result("SAF-6", "It is gone.", "One | is\nleft")]
+        code, said = self._run(str(new), "--over", str(old), results=results)
+        self.assertEqual(code, 1)
+        self.assertIn("INS-1: It starts. ✅\nSAF-6: It is gone. ❌ One | is\nleft\n", said)
+        page = (self.folder / "page.md").read_text(encoding="utf-8")
+        self.assertIn(f"### {new.name} over {old.name}\n", page)
+        self.assertIn("| SAF-6 | It is gone. | ❌ One \\| is left |\n", page)
+        self.assertEqual(self._run(str(new), results=results[:1])[0], 0)
+
+    def test_the_driver_is_started_when_it_is_named(self) -> None:
+        """With the stand-in of Gemini in the place of the real one."""
+        new = self.write("Career.Architect_3.1.0_amd64.deb")
+        with patch.object(check_installers, "windows_through") as through:
+            self.assertEqual(self._run(str(new), "--driver", "a", "--native-driver", "b")[0], 0)
+        command, places = through.call_args.args
+        self.assertEqual(command, ["a", "--native-driver", "b"])
+        self.assertTrue(places["GOOGLE_GEMINI_BASE_URL"].startswith("http://127.0.0.1:"))
+
+    def test_what_is_no_installer(self) -> None:
+        """A file with another name, and one that is not there."""
+        for name in (str(self.write("notes.txt")), "Career.Architect_3.1.0_amd64.deb"):
+            code, said = self._run(name)
+            self.assertEqual(code, 1)
+            self.assertIn("is not an installer of the app.", said)
+
+
+class TestWorkflow(_Folder):
+    """The workflow cannot change a release, or stop one."""
+
+    def _text(self, name: str) -> str:
+        return (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+
+    def test_it_only_reads_and_is_only_started_by_hand(self) -> None:
+        """No other workflow knows it."""
+        text = self._text("installers.yml")
+        starts = re.search(r"(?m)^on:\n((?:  .*\n)+)", text)
+        by = re.findall(r"(?m)^  (\w+):", starts[1] if starts else "")
+        self.assertEqual(by, ["workflow_dispatch"])
+        self.assertIn("\npermissions:\n  contents: read\n\n", text)
+        self.assertEqual((text.count("permissions:"), text.count("secrets.")), (1, 0))
+        for other in ("ci.yml", "release.yml"):
+            self.assertNotRegex(self._text(other), "installers.yml|Try the Installers|workflow_run")
+
+    def test_which_releases_are_tried(self) -> None:
+        """The latest one by its number, over the one before it and over v2.3.0."""
+        tags = "v3.0.0\\nv2.10.0\\nv2.5.0\\nv2.3.0\\nv2.2.0\\n"
+        self.write("gh", f"#!/bin/sh\nprintf '{tags}'\n").chmod(0o755)
+        script = ROOT / ".github" / "scripts" / "find-releases.sh"
+        for arguments, version, over in (
+            ([], "v3.0.0", ["", "v2.10.0", "v2.3.0"]),
+            (["", ""], "v3.0.0", ["", "v2.10.0", "v2.3.0"]),
+            (["v2.5.0"], "v2.5.0", ["", "v2.3.0"]),
+            (["v3.0.0", "v2.5.0"], "v3.0.0", ["", "v2.3.0", "v2.5.0"]),
+            (["v9.9.9"], "", []),
+            (["v2.2.0"], "", []),
+            (["v3.0.0", "$(id)"], "", []),
+        ):
+            with self.subTest(arguments=arguments):
+                done = subprocess.run(
+                    ["bash", str(script), *arguments],
+                    capture_output=True, text=True, check=False,
+                    env={**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}",
+                         "GITHUB_REPOSITORY": "somebody/app"},
+                )  # fmt: skip
+                self.assertEqual(done.returncode, 0 if version else 1)
+                if version:
+                    said = dict(line.split("=", 1) for line in done.stdout.splitlines())
+                    self.assertEqual((said["version"], json.loads(said["over"])), (version, over))
+                else:
+                    self.assertIn("There is no published release", done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

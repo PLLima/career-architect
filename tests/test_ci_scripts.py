@@ -99,15 +99,16 @@ class TestAptInstall(unittest.TestCase):
         """An empty list is a mistake in the workflow."""
         self.assertEqual(self._run(), (2, []))
 
-    def test_both_workflows_install_through_it_within_a_time_limit(self) -> None:
+    def test_every_workflow_installs_through_it_within_a_time_limit(self) -> None:
         """No workflow calls apt-get by itself."""
-        for name in ("ci.yml", "release.yml"):
+        for name in ("ci.yml", "installers.yml", "release.yml"):
             with self.subTest(workflow=name):
                 text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
                 self.assertNotIn("apt-get", text)
                 self.assertRegex(
                     text,
-                    r"timeout-minutes: 15\n\s+run: \|\n\s+bash \.github/scripts/apt-install\.sh ",
+                    r"timeout-minutes: 15\n\s+run: (?:\|\n\s+)?"
+                    r"bash \.github/scripts/apt-install\.sh ",
                 )
 
 

@@ -162,7 +162,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **To do by hand:** nothing. `npm run check:app` compares the plans in three languages, with their reasons (BAS-4).
 
 ### Links to Job Sites That Are Read Wrongly (Noted December 28, 2026, Not Implemented)
-- **Owner's request:** go through the common kinds of links to postings and to lists of jobs, and read each of them properly, in a release after `v3.0.0`. The Daily Digest needs the same. The owner tried links to six sites, and one of them was read well.
+- **Owner's request:** go through the common kinds of links to postings and to lists of jobs, and read each of them properly. The owner tried links to six sites, and one of them was read well.
+- **Priority (decided by the owner, December 28, 2026):** the Daily Digest is the very next feature, and it depends on this. As many links as possible have to be readable, checked as thoroughly as possible, for job descriptions, for the context of Career Intake and above all for the digest.
 - **What was found, with its cause:**
   - *A list whose links have the number of the job in the middle* (`/details/<number>/<title>`) is not seen as a list. Only links that end alike are grouped, and these differ before their end. The page is then used as the posting of one job, with its filters, and cut at 16,000 characters.
   - *A page that presents internships and has its list filled in by a program* is read without the list. It has enough sentences of its own, so the app takes it for a complete page, and an application uses it as a posting.
@@ -172,8 +173,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Ideas:**
   - Leave numbers out when the addresses of links are compared, and do not count links to categories (`...-jobs`, and a card that says nothing but its name) as jobs.
   - Say when a page is neither a posting nor a list, such as a page about working at a company, instead of using it without a word. The person decides.
-  - Read a page that needs a browser in a window of the app: it opens after a click, the person passes the check or logs in there, and a second click reads what the window shows. It costs nothing, because no model is asked. The window must not reach anything else in the app, and what it stores needs a decision first.
-  - Ask the official interfaces of the large job systems, as planned for the Daily Digest.
+  - Ask the official interfaces of the large job systems. The digest has to get the jobs of sites that check for a browser or draw their lists with a program by itself, so it needs another source for them than the page.
+- **Decided against (by the owner, December 28, 2026):** a window of the app in which the person passes the check or logs in, and whose text the app then reads. Copying the text from the browser and pasting it is less trouble.
 - **Not an idea:** pretending to be a browser. It breaks with every change of the check, and it goes against what the site asks for.
 - **Tests:** an invented page of each kind in `tests/page_examples.json`, and a list of real sites to try by hand before a release. APP-20 has to say that the address of a job system needs the name of a company behind it: alone, it leads to no page.
 

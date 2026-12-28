@@ -13,6 +13,9 @@ ADDRESS: Final = "3ffe::1"
 # The app knows how this site shows a job next to a list. Here it is as invented as the other.
 LINKEDIN: Final = "www.linkedin.com"
 LINKEDIN_ADDRESS: Final = "3ffe::2"
+# An invented employer at a job system whose pages show nothing without a browser.
+JOB_SYSTEM: Final = "test-robotics.bamboohr.com"
+JOB_SYSTEM_ADDRESS: Final = "3ffe::3"
 
 
 def _page(title: str, text: str) -> str:
@@ -69,6 +72,33 @@ _LISTED: Final = tuple(
 _JOBS_IN_A_PART: Final = 3
 # Only members see it.
 _MEMBERS: Final = "/jobs/for-members"
+
+
+_OPENINGS: Final = {
+    str(number): {
+        "jobOpeningName": f"TEST {kind} Trainee",
+        "departmentLabel": "Invented Research",
+        "location": {"city": "Toulouse"},
+    }
+    for number, kind in ((41, "Gripper"), (42, "Balance"))
+}
+
+
+def answer_for_employer(request: httpx.Request) -> httpx.Response:
+    """What the job system says: nothing in its pages, and everything to who asks it."""
+    path = request.url.path
+    visits.append({"path": request.url.raw_path.decode(), "headers": dict(request.headers)})
+    if path == "/robots.txt":
+        return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+    if path == "/careers/list":
+        found = [{"id": number, **opening} for number, opening in _OPENINGS.items()]
+        return httpx.Response(200, json={"meta": {"totalCount": len(found)}, "result": found})
+    opening = _OPENINGS.get(path.removeprefix("/careers/").removesuffix("/detail"))
+    if opening and path.endswith("/detail"):
+        text = "<p>You will teach a robot to hold an egg that exists only here.</p>" * 9
+        job = {**opening, "description": text}
+        return httpx.Response(200, json={"result": {"jobOpening": job}})
+    return httpx.Response(200, html="<html><body><script>start()</script></body></html>")
 
 
 # Which pages the app asked for, and what it said about itself.

@@ -14,7 +14,7 @@ import ipaddress
 import re
 import socket
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -36,9 +36,12 @@ _TIMEOUT = httpx.Timeout(8.0, connect=5.0)
 _HEADERS = {
     # Says nothing about who is looking the page up.
     "User-Agent": "Mozilla/5.0 (compatible; CareerArchitect)",
-    "Accept": "text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5",
     "Accept-Encoding": "gzip, deflate",
 }
+# What a site can be asked for, in the words of a request.
+PAGE = "text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5"
+DATA = "application/json,text/plain;q=0.9,*/*;q=0.5"
+PLAIN_TEXT = "text/plain,*/*;q=0.5"
 _WEB_PORTS = frozenset({None, 80, 443})
 _LOCAL_NAMES = (".localhost", ".local", ".internal")
 # IPv6 addresses outside of the first range are not on the public internet, except for those of
@@ -82,6 +85,7 @@ _LOGIN_ADDRESS_RE = re.compile(
 )
 HTML_TYPES = frozenset({"", "text/html", "application/xhtml+xml"})
 PDF_TYPES = frozenset({"application/pdf", "application/x-pdf", "application/octet-stream"})
+_DATA_TYPES = frozenset({"application/json", "application/problem+json", "application/xml"})
 _CHARSET_RE = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?\s*([\w-]+)", re.IGNORECASE)
 
 type FindAddresses = Callable[[str], Sequence[str]]
@@ -89,6 +93,11 @@ type FindAddresses = Callable[[str], Sequence[str]]
 
 class UnreadablePageError(ValueError):
     """Why a page could not be read and what to do instead, in words for the person."""
+
+    def __init__(self, reason: str, status: int = 0) -> None:
+        super().__init__(reason)
+        # What the site answered, such as 404; 0 when it did not come to that.
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -124,6 +133,14 @@ def find_addresses(host: str) -> list[str]:
     """Look the name of a site up."""
     found = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     return list(dict.fromkeys(str(address[0]) for *_, address in found))
+
+
+@dataclass(frozen=True)
+class Network:
+    """How a site is found and reached. A test puts invented sites in the place of real ones."""
+
+    find: FindAddresses | None = None
+    transport: httpx.BaseTransport | None = None
 
 
 def is_public_address(raw: str) -> bool:
@@ -166,22 +183,24 @@ def _public_addresses(url: httpx.URL, find: FindAddresses) -> Sequence[str]:
 
 @contextmanager
 def _answer_of(
-    url: httpx.URL, *, find: FindAddresses, transport: httpx.BaseTransport | None
+    url: httpx.URL, network: Network, headers: Mapping[str, str], sends: str
 ) -> Iterator[httpx.Response]:
     """
     What the site answers, asked for at an address that was checked. The site still hears its
     own name, and has to prove that it is the one of that name.
     """
+    find = network.find or find_addresses
     problem: Exception = UnreadablePageError(NOT_REACHED)
     # A new client each time, so that no cookie or connection goes from one site to the next. It
     # connects by itself: a proxy would look the name up again.
-    with httpx.Client(transport=transport, timeout=_TIMEOUT, trust_env=False) as client:
+    with httpx.Client(transport=network.transport, timeout=_TIMEOUT, trust_env=False) as client:
         for address in _public_addresses(url, find):
             raise_if_stopped()
             request = client.build_request(
-                "GET",
+                "POST" if sends else "GET",
                 url.copy_with(host=address),
-                headers={**_HEADERS, "Host": url.netloc.decode("ascii")},
+                content=sends or None,
+                headers={**_HEADERS, **headers, "Host": url.netloc.decode("ascii")},
                 extensions={"sni_hostname": url.raw_host.decode("ascii")},
             )
             try:
@@ -211,21 +230,29 @@ def _content_of(response: httpx.Response, ends_at: float) -> bytes:
 
 
 def _follow(
-    url: httpx.URL, ends_at: float, *, find: FindAddresses, transport: httpx.BaseTransport | None
+    url: httpx.URL, ends_at: float, network: Network, wanted: str, sends: str
 ) -> Answer:
+    headers = {"Accept": wanted}
+    if sends:
+        headers["Content-Type"] = "application/json"
+    kinds = HTML_TYPES | PDF_TYPES | (_DATA_TYPES if wanted == DATA else frozenset())
     for _ in range(MAX_REDIRECTS + 1):
         if time.monotonic() > ends_at:
             raise UnreadablePageError(TOO_SLOW)
-        with _answer_of(url, find=find, transport=transport) as answer:
+        with _answer_of(url, network, headers, sends) as answer:
             if answer.has_redirect_location:
+                if wanted == DATA:
+                    # Data is where it was asked for. Anywhere else is a page that says no.
+                    raise UnreadablePageError(SITE_FAILED, answer.status_code)
                 url = url.join(answer.headers["location"])
                 if _LOGIN_ADDRESS_RE.search(f"{url.host}{url.path}"):
                     raise UnreadablePageError(LOGIN)
                 continue
             if not answer.is_success:
-                raise UnreadablePageError(_STATUS_PROBLEMS.get(answer.status_code, SITE_FAILED))
+                status = answer.status_code
+                raise UnreadablePageError(_STATUS_PROBLEMS.get(status, SITE_FAILED), status)
             kind = answer.headers.get("content-type", "").partition(";")[0].strip().lower()
-            if not (kind.startswith("text/") or kind in HTML_TYPES | PDF_TYPES):
+            if not (kind.startswith("text/") or kind in kinds):
                 raise UnreadablePageError(NO_PAGE)
             content = _content_of(answer, ends_at)
         return Answer(str(url), kind, content, answer.charset_encoding)
@@ -233,20 +260,15 @@ def _follow(
 
 
 def ask_site(
-    address: str,
-    ends_at: float,
-    *,
-    find: FindAddresses | None = None,
-    transport: httpx.BaseTransport | None = None,
+    address: str, ends_at: float, network: Network, *, wanted: str = PAGE, sends: str = ""
 ) -> Answer:
     """
     What is at `address`, or an `UnreadablePageError` that says why there is nothing to use.
-    `ends_at` is the moment on the monotonic clock when it takes too long.
+    `ends_at` is the moment on the monotonic clock when it takes too long. `DATA` can be asked
+    for with a question, which `sends` holds as JSON.
     """
     try:
-        return _follow(
-            httpx.URL(address), ends_at, find=find or find_addresses, transport=transport
-        )
+        return _follow(httpx.URL(address), ends_at, network, wanted, sends)
     except httpx.InvalidURL as exc:
         raise UnreadablePageError(NO_LINK) from exc
     except TIMEOUTS as exc:

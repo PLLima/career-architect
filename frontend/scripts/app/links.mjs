@@ -11,6 +11,8 @@ const LIST_LINK = `${SITE}/jobs`;
 const WHOLE_LIST = ['/jobs', '/jobs?page=2', '/jobs?page=3'];
 const NO_POSTING = /^This page is a list of 9 jobs, not the posting of one, so it is not used\. /;
 const WAITING = 'Waiting for the page of a link…';
+/** An invented employer at a job system whose pages show nothing without a browser. */
+const JOB_SYSTEM = 'https://test-robotics.bamboohr.com/careers';
 
 const links = (app) => app.page.getByRole('list', { name: 'Links in the text' });
 const readFirst = (app) => app.button(/^Read This Link/).first().click();
@@ -188,6 +190,24 @@ export const linkTests = {
     await app.sees(/You will keep a robot upright that exists only here\./, text);
     await app.sees(/Company: TEST Example Robotics\s+Place: Toulouse/, text);
     await expectOpened(app, ['/jobs/in-a-browser']);
+  },
+  'APP-22': async (app) => {
+    await openHandout(app, `${JOB_SYSTEM}\n${JOB_SYSTEM}?team=5\n${JOB_SYSTEM}/42`);
+    await readFirst(app);
+    await app.sees('List of 2 jobs, all read', links(app));
+    await readFirst(app);
+    await app.sees('List of 2 jobs, all read. The app cannot use the filters of this link.', links(app));
+    await app.button(/^Show Text/).first().click();
+    const list = links(app).getByRole('region');
+    await app.sees(/TEST Gripper Trainee\n- TEST Balance Trainee/, list);
+    await readFirst(app);
+    await app.sees('TEST Balance Trainee', links(app));
+    await app.button('Show Text: TEST Balance Trainee').click();
+    const job = app.page.getByRole('region', { name: 'Text of TEST Balance Trainee' });
+    await app.sees(/You will teach a robot to hold an egg that exists only here\./, job);
+    // The rules of the site are asked for first, and its pages, which show nothing, are not.
+    const [rules, all] = ['/robots.txt', '/careers/list'];
+    await expectOpened(app, [rules, all, rules, all, rules, '/careers/42/detail']);
   },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);

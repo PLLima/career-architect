@@ -3,7 +3,10 @@ Reads the page of the public internet that somebody asked for, such as a job pos
 jobs that a company offers. How a site is asked, and what it does not learn, is in
 `site_answers.py`.
 
-No link of a page is followed, except for the next part of a list of jobs at the same site.
+No link of a page is followed, except for the next part of a list of jobs at the same site. When
+the jobs are those of a job system, it is asked for them instead of the page, or after it, as
+the page itself does in a browser (`job_systems.py`), and only if the site allows programs to
+ask (`site_rules.py`).
 """
 
 from __future__ import annotations
@@ -12,26 +15,34 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from urllib.parse import SplitResult, urlsplit
 
 import httpx
 
 from src.utils.attached_files import MAX_EXTRACTED_CHARS, read_pdf_text
 from src.utils.entry_checks import check_line, check_text
 from src.utils.job_lists import ListedJob, list_text, that_fit
-from src.utils.page_content import ListPart, PageContent, read_html
+from src.utils.job_sites import is_job_page, site_of
+from src.utils.job_systems import Question, data_beside, question_for
+from src.utils.page_content import ListPart, PageContent, read_data, read_html
 from src.utils.site_answers import (
     BROWSER_ONLY,
+    DATA,
+    GONE,
     HTML_TYPES,
     LOGIN,
     NO_LINK,
     NO_PAGE,
+    PAGE,
     PASTE,
     PDF_TYPES,
     Answer,
     FindAddresses,
+    Network,
     UnreadablePageError,
     ask_site,
 )
+from src.utils.site_rules import may_ask
 
 # As much of a page as of an attached file: a whole posting with what surrounds it.
 MAX_PAGE_CHARS = MAX_EXTRACTED_CHARS
@@ -43,12 +54,19 @@ MAX_SECONDS = 25.0
 MAX_LIST_SECONDS = 45.0
 MAX_LIST_PARTS = 60
 
+# What a job system answers that says more than its page, which shows nothing: that the job is
+# gone, or that it wants a pause.
+_SAID_BY_SYSTEM = frozenset({404, 410, 429})
 # A page that asks for a password and says no more than this is nothing but a login.
 _LOGIN_TEXT = 1_000
 
 TOO_LONG = "This link is too long to be opened: paste the text of the page instead."
 NO_TEXT = f"The app finds no text on this page: open it in your browser, and {PASTE}."
 NO_PDF_TEXT = f"The app finds no text in this PDF: open it in your browser, and {PASTE}."
+NO_JOBS = (
+    "This list has no open job at the moment: check the filters of the link, or try again "
+    "another day."
+)
 
 
 @dataclass(frozen=True)
@@ -60,6 +78,8 @@ class ReadJobs:
     total: int
     # Whether these are all of them, as far as the site says.
     is_whole: bool
+    # Whether the link has filters that were not used.
+    is_unfiltered: bool = False
 
 
 @dataclass(frozen=True)
@@ -95,9 +115,77 @@ def _read_answer(answer: Answer, first: ListPart | None = None) -> PageContent:
     page = read_html(answer.text, answer.url, first)
     if page.asks_password and len(page.text) < _LOGIN_TEXT:
         raise UnreadablePageError(LOGIN)
-    if page.needs_browser:
-        raise UnreadablePageError(BROWSER_ONLY)
     return page
+
+
+def _is_gone(asked: SplitResult, led_to: SplitResult) -> bool:
+    """
+    Whether a job system has no such job or employer any more, because it shows its list of
+    jobs or its own site instead. An employer can also have its own page for a job there.
+    """
+    if site_of(asked) != site_of(led_to):
+        return False
+    was_job, was_known = is_job_page(asked), question_for(asked.geturl())
+    is_known = is_job_page(led_to) if was_job else question_for(led_to.geturl())
+    return bool(was_job or was_known) and not is_known
+
+
+@dataclass(frozen=True)
+class _Reading:
+    """One link that is read: since when, and how sites are reached."""
+
+    started: float
+    network: Network
+
+    def _ask(self, address: str, wanted: str = PAGE) -> Answer:
+        return ask_site(address, self.started + MAX_SECONDS, self.network, wanted=wanted)
+
+    def _answer_to(self, asked: Question, url: str) -> PageContent | None:
+        """What a job system says about the page at `url`; None when that is nothing to use."""
+        ends_at = self.started + (MAX_LIST_SECONDS if asked.start else MAX_SECONDS)
+        answer = ask_site(asked.asked_at, ends_at, self.network, wanted=DATA, sends=asked.sent)
+        return read_data(answer.text, url, asked)
+
+    def content_at(self, url: str) -> PageContent:
+        """
+        What the page at `url` is about. Its job system is asked first when the address is that
+        of one, and after the page when only the page says which one it is.
+        """
+        problems: list[UnreadablePageError] = []
+
+        def told(asked: Question | None, about: str) -> PageContent | None:
+            try:
+                if asked and may_ask(asked.asked_at, self._ask):
+                    return self._answer_to(asked, about)
+            except UnreadablePageError as exc:
+                problems.append(exc)
+            return None
+
+        if content := told(question_for(url), url):
+            return content
+        answer = self._ask(url)
+        if _is_gone(urlsplit(url), urlsplit(answer.url)):
+            raise UnreadablePageError(GONE)
+        page = _read_answer(answer)
+        # A short address can lead to that of a job system.
+        moved = question_for(answer.url) if answer.url != url else None
+        if content := told(moved or page.asks, answer.url):
+            return content
+        if not page.needs_browser:
+            return page
+        # The job system knows that there is no such job, or asks for a pause.
+        known = [problem for problem in problems if problem.status in _SAID_BY_SYSTEM]
+        if content := told(data_beside(answer.url), answer.url):
+            return content
+        raise next(iter(known), UnreadablePageError(BROWSER_ONLY))
+
+    def next_part(self, following: str | Question, first: ListPart, url: str) -> ListPart | None:
+        """The part of the list at `url` that comes after others."""
+        if isinstance(following, Question):
+            content = self._answer_to(following, url)
+            return content.listed if content else None
+        part = ask_site(following, self.started + MAX_LIST_SECONDS, self.network)
+        return _read_answer(part, first).listed
 
 
 def _by_page(part: ListPart | None) -> dict[str, ListedJob]:
@@ -105,14 +193,16 @@ def _by_page(part: ListPart | None) -> dict[str, ListedJob]:
     return {job.url or str(job): job for job in part.jobs} if part else {}
 
 
-def _all_jobs(first: ListPart, read_part: Callable[[str], ListPart | None]) -> ReadJobs:
+def _all_jobs(
+    first: ListPart, read_part: Callable[[str | Question], ListPart | None]
+) -> ReadJobs:
     """
     The jobs of a list with those of its next parts, until there are no more or the text is
     full. A part that cannot be read ends it, and what was read until then is used.
     """
     jobs, is_new = _by_page(first), True
     others = iter(first.others)
-    following, seen = first.following or next(others, None), set[str]()
+    following, seen = first.following or next(others, None), set[str | Question]()
     while following and following not in seen and len(seen) < MAX_LIST_PARTS:
         if len(list_text(tuple(jobs.values()))) > MAX_PAGE_CHARS:
             break
@@ -131,7 +221,8 @@ def _all_jobs(first: ListPart, read_part: Callable[[str], ListPart | None]) -> R
     # Without a word of the site, their number is known at the end of the list.
     total = max(first.said, len(jobs) if following is None else 0)
     is_whole = following is None and len(listed) == total and not first.goes_on
-    return ReadJobs(listed, total if total > len(listed) else 0, is_whole)
+    known = total if total > len(listed) else 0
+    return ReadJobs(listed, known, is_whole, first.is_unfiltered)
 
 
 # LinkedIn shows a job on a page of its own, or next to the list that it was found in. The rest
@@ -169,19 +260,13 @@ def read_page(
     except httpx.InvalidURL as exc:
         raise UnreadablePageError(NO_LINK) from exc
     url = _page_meant(asked)
-    started = time.monotonic()
-    answer = ask_site(str(url), started + MAX_SECONDS, find=find, transport=transport)
-    content = _read_answer(answer)
+    reading = _Reading(time.monotonic(), Network(find, transport))
+    content = reading.content_at(str(url))
     jobs, text = None, content.text
-    first = content.listed
-    if first:
-        ends_at = started + MAX_LIST_SECONDS
-
-        def read_part(address: str) -> ListPart | None:
-            part = ask_site(address, ends_at, find=find, transport=transport)
-            return _read_answer(part, first).listed
-
-        jobs = _all_jobs(first, read_part)
+    if first := content.listed:
+        if not first.jobs:
+            raise UnreadablePageError(NO_JOBS)
+        jobs = _all_jobs(first, lambda following: reading.next_part(following, first, str(url)))
         text = f"{list_text(jobs.listed)}\n\n{text}"
     # Without characters that the database cannot store.
     text = check_text(text, len(text)).strip()

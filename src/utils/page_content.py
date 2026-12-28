@@ -6,10 +6,13 @@ far as the page tells it apart.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from src.utils.job_data import JobPosting, jobs_in, posting_in
+from src.utils.job_data import JobPosting, has_no_jobs, jobs_in, posting_in
 from src.utils.job_lists import MIN_JOBS, JobList, ListedJob, find_jobs, is_of_kind
+from src.utils.job_systems import Question, question_on
 from src.utils.list_pages import count_said, next_part, other_parts, shows_more
 from src.utils.page_data import named_postings, postings_in
 from src.utils.page_tree import Element, follow_base, read_tree, text_of
@@ -39,13 +42,16 @@ class ListPart:
     jobs: tuple[ListedJob, ...]
     # What the addresses of these jobs have in common; empty when they come from data.
     kind: tuple[str, ...] = ()
-    following: str | None = None
+    # The address of the next part, or what a job system is asked for it.
+    following: str | Question | None = None
     # The addresses of its other parts, when the first one names them all.
     others: tuple[str, ...] = ()
     # How many jobs the page says that there are; 0 when it does not say.
     said: int = 0
     # Whether there are more of them that only a browser can ask for.
     goes_on: bool = False
+    # Whether the link has filters that were not used.
+    is_unfiltered: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,6 +64,8 @@ class PageContent:
     asks_password: bool = False
     # Whether the page shows what it is about only once a browser has run its programs.
     needs_browser: bool = False
+    # What the job system behind the page can be asked for the same.
+    asks: Question | None = None
 
 
 def _sentences(text: str) -> str:
@@ -94,13 +102,16 @@ def _shows(text: str, posting: JobPosting) -> bool:
     return sum(line in text for line in lines) > len(lines) / 2
 
 
+def _name_of(posting: JobPosting) -> str:
+    return " | ".join(filter(None, [posting.job.title, posting.company]))
+
+
 def _posting_page(root: Element, url: str, title: str, posting: JobPosting) -> PageContent:
     """The page of a job that its data describes."""
     text = posting.text
     if posting.described < _WHOLE_DESCRIPTION:
         text = f"{text}\n\n{_without_other_jobs(_main_part(root), find_jobs(root, url))}".strip()
-    named = " | ".join(filter(None, [posting.job.title, posting.company]))
-    return PageContent(title or named, text)
+    return PageContent(title or _name_of(posting), text)
 
 
 def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent:
@@ -125,6 +136,7 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
         whole,
         asks_password=any(e.attributes.get("type") == "password" for e in root.every("input")),
         needs_browser=_needs_browser(root, whole),
+        asks=question_on(root, url),
     )
     found = find_jobs(root, url, first.kind if first else ())
     if found and is_of_kind(url, found.kind):
@@ -150,4 +162,29 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
         said=max(said, data.total if len(data.jobs) == len(jobs) else 0),
         goes_on=goes_on,
     )
-    return PageContent(title, rest, listed)
+    return PageContent(title, rest, listed, asks=page.asks)
+
+
+def read_data(source: str, url: str, asked: Question) -> PageContent | None:
+    """
+    What the answer of a job system says about the page at `url`, or None when it is nothing
+    to use. A list can be empty.
+    """
+    try:
+        data = json.loads(source)
+    except (ValueError, RecursionError):
+        return None
+    if asked.is_job:
+        posting = posting_in([data], url, is_answer=True)
+        return PageContent(_name_of(posting), posting.text) if posting else None
+    found = jobs_in([data], url, fewest=1, page=asked.page)
+    if not (found.jobs or asked.start or has_no_jobs(data)):
+        return None
+    company = data.get("name") if isinstance(data, Mapping) else None
+    listed = ListPart(
+        found.jobs,
+        following=asked.after(found.held, found.total),
+        said=found.total,
+        is_unfiltered=bool(asked.left_out - found.chosen_by),
+    )
+    return PageContent(company if isinstance(company, str) else "", "", listed)

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
@@ -55,11 +55,15 @@ _WHOLE = re.compile(
 _TOTAL = re.compile(
     r"(?:total)?(?:count|found|hits|results?|records|jobs|jobscount|elements)|total|numfound"
 )
+# How a job system calls the list of its jobs.
+_LIST = re.compile(r"jobs|jobpostings|postings|positions|requisitionlist|results?|data")
 _MIN_PROSE_CHARS = 200
 # A shorter number in an address can be anything.
 _MIN_NUMBER = 4
 # Parts of a posting are not deeper in its data than this.
 _MAX_DEPTH = 4
+# As many facts about a job of a list say what it is. Some are listed for each place of a country.
+_MAX_DETAILS = 6
 
 
 @dataclass(frozen=True)
@@ -80,6 +84,10 @@ class DataJobs:
     jobs: tuple[ListedJob, ...] = ()
     # How many there are, when the data says so; 0 when it does not.
     total: int = 0
+    # How many entries the list has, also those that are no job.
+    held: int = 0
+    # What the link asks for and the entries were chosen by, such as `departmentId`.
+    chosen_by: frozenset[str] = frozenset()
 
 
 def _part(entry: Mapping[str, Any], form: re.Pattern[str]) -> str:
@@ -119,12 +127,29 @@ def _listed_in(entry: Any, url: str, page: str) -> ListedJob | None:
     )
 
 
-def _asked_for(entries: Sequence[Any], url: str) -> Sequence[Any]:
-    """The entries that a link asks for, such as `?departmentId=42`: the program filters them."""
+def _once(jobs: Iterable[ListedJob | None]) -> tuple[ListedJob, ...]:
+    """Each job once, with every place that it is listed for."""
+    known: dict[str, ListedJob] = {}
+    for job in filter(None, jobs):
+        same = known.get(job.url or str(job))
+        details = dict.fromkeys([*(same.details if same else ()), *job.details])
+        known[job.url or str(job)] = replace(job, details=tuple(details)[:_MAX_DETAILS])
+    return tuple(known.values())
+
+
+def _asked_for(entries: Sequence[Any], url: str) -> tuple[Sequence[Any], frozenset[str]]:
+    """
+    The entries that a link asks for, such as `?departmentId=42`, because a program filters
+    them, and the parts that they were chosen by.
+    """
+    chosen_by = []
     for key, wanted in parse_qs(urlsplit(url).query).items():
         if all(isinstance(entry, Mapping) and key in entry for entry in entries):
-            entries = [entry for entry in entries if str(entry[key]) in wanted] or entries
-    return entries
+            chosen = [e for e in entries if {str(e[key]), name_in(e[key])} & {*wanted}]
+            if chosen:
+                entries = chosen
+                chosen_by.append(key)
+    return entries, frozenset(chosen_by)
 
 
 def _total_next_to(entries: Sequence[Any], holder: Any) -> int:
@@ -158,14 +183,24 @@ def jobs_in(
     for entries, total in _lists_in(values):
         if len(entries) < max(fewest, len(longest.jobs)):
             continue
-        jobs = tuple(job for entry in entries if (job := _listed_in(entry, url, page)))
-        is_longer = (len(jobs), total) > (len(longest.jobs), longest.total)
+        jobs = [job for entry in entries if (job := _listed_in(entry, url, page))]
+        found = DataJobs(_once(jobs), total, len(entries))
+        is_longer = (len(found.jobs), total) > (len(longest.jobs), longest.total)
         if is_longer and len(jobs) >= 0.8 * len(entries):
-            longest, of = DataJobs(jobs, total), entries
-    kept = _asked_for(of, url)
+            longest, of = found, entries
+    kept, chosen_by = _asked_for(of, url)
     if len(kept) < len(of):
-        return DataJobs(tuple(job for entry in kept if (job := _listed_in(entry, url, page))))
-    return longest
+        chosen = _once(_listed_in(entry, url, page) for entry in kept)
+        longest = replace(longest, jobs=chosen, total=0)
+    return replace(longest, chosen_by=chosen_by)
+
+
+def has_no_jobs(answer: Any) -> bool:
+    """Whether a job system answers with an empty list of jobs, and not with something else."""
+    held = (part.items() for part in parts_of(answer) if isinstance(part, Mapping))
+    named = (value for parts in held for key, value in parts if _LIST.fullmatch(plain(key)))
+    lists = [value for value in named if isinstance(value, list)]
+    return answer == [] or (bool(lists) and not any(lists))
 
 
 def _heading(key: str) -> str:

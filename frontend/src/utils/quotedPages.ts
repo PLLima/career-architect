@@ -22,13 +22,16 @@ export interface ListedJobs {
   total?: number;
   /** Whether every one was read. */
   isWhole: boolean;
+  /** Set when the link has filters that the site did not use for this list. */
+  isUnfiltered?: true;
 }
 
 const PAGE_RE = new RegExp(
   [
     /^\[Page: (?:(.*), )?(https?:\/\/\S+)\]\n/,
     /(?:\[Read at: (https?:\/\/\S+)\]\n)?/,
-    /(?:\[List of (?:([\d,]+) )?jobs, (?:all|the first ([\d,]+)) read\]\n)?/,
+    /(?:\[List of (?:([\d,]+) )?jobs?, (?:all|the first ([\d,]+)) read\]\n)?/,
+    /(\[The filters of the link were not used\]\n)?/,
     /([\s\S]*?)(\n\[The page goes on\])?\n\[End of page\]$/,
   ]
     .map(({ source }) => source)
@@ -40,23 +43,34 @@ const toNumber = (text?: string): number | undefined =>
   text === undefined ? undefined : Number(text.replaceAll(',', ''));
 
 /** What the mark of a list says; a page that is no list has neither number. */
-function listedJobs(total?: number, first?: number): ListedJobs | undefined {
+function listedJobs(
+  total: number | undefined,
+  first: number | undefined,
+  isUnfiltered: boolean,
+): ListedJobs | undefined {
   const read = first ?? total;
   return read === undefined
     ? undefined
-    : { read, ...(total !== undefined && { total }), isWhole: first === undefined };
+    : {
+        read,
+        ...(total !== undefined && { total }),
+        isWhole: first === undefined,
+        ...(isUnfiltered && { isUnfiltered }),
+      };
 }
 
 /** The pages quoted in `text`, in their order. */
 export function quotedPages(text: string): QuotedPage[] {
   return [...text.matchAll(PAGE_RE)].map(
-    ([, title = '', url, readAt, total, first, quoted, cut]) => ({
+    ([, title = '', url, readAt, total, first, unfiltered, quoted, cut]) => ({
       url,
       title,
       text: quoted,
       isCut: Boolean(cut),
       ...(readAt && { readAt }),
-      ...((total || first) && { jobs: listedJobs(toNumber(total), toNumber(first)) }),
+      ...((total || first) && {
+        jobs: listedJobs(toNumber(total), toNumber(first), Boolean(unfiltered)),
+      }),
     }),
   );
 }

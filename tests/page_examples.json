@@ -69,5 +69,30 @@
       "isWhole": false
     },
     "quote": "[Page: https://careers.example/jobs?all=2]\n[List of jobs, the first 2 read]\n- Embedded Engineer\n- Data Engineer\n[End of page]"
+  },
+  {
+    "url": "https://apply.workable.com/acme/?contract=full",
+    "title": "Acme",
+    "text": "- Embedded Engineer\n- Data Engineer",
+    "isCut": false,
+    "jobs": {
+      "read": 2,
+      "total": 2,
+      "isWhole": true,
+      "isUnfiltered": true
+    },
+    "quote": "[Page: Acme, https://apply.workable.com/acme/?contract=full]\n[List of 2 jobs, all read]\n[The filters of the link were not used]\n- Embedded Engineer\n- Data Engineer\n[End of page]"
+  },
+  {
+    "url": "https://acme.bamboohr.com/careers",
+    "title": "",
+    "text": "- Buyer | Lyon",
+    "isCut": false,
+    "jobs": {
+      "read": 1,
+      "total": 1,
+      "isWhole": true
+    },
+    "quote": "[Page: https://acme.bamboohr.com/careers]\n[List of 1 job, all read]\n- Buyer | Lyon\n[End of page]"
   }
 ]

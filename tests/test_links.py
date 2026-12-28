@@ -154,6 +154,7 @@ class TestQuotedPage(unittest.TestCase):
                     (ListedJob("A job", ""),) * listed["read"],
                     listed.get("total", 0),
                     listed["isWhole"],
+                    listed.get("isUnfiltered", False),
                 )
                 page = ReadPage(
                     example["url"],

@@ -114,16 +114,20 @@ describe('the links under a field', () => {
   });
 
   it('say how many jobs of a list were read', async () => {
-    const list = (mark: string) => ({
+    const list = (mark: string, filters = '') => ({
       url: JOB,
       title: 'Jobs',
-      quote: `[Page: Jobs, ${JOB}]\n[List of ${mark} read]\n- One\n- Two\n[End of page]`,
+      quote: `[Page: Jobs, ${JOB}]\n[List of ${mark} read]\n${filters}- One\n- Two\n[End of page]`,
     });
     const readLink = vi
       .fn<ReadLink>()
       .mockResolvedValueOnce(list('1,234 jobs, all'))
       .mockResolvedValueOnce(list('3,432 jobs, the first 380'))
-      .mockResolvedValueOnce(list('jobs, the first 380'));
+      .mockResolvedValueOnce(list('jobs, the first 380'))
+      .mockResolvedValueOnce(list('1 job, all', '[The filters of the link were not used]\n'))
+      .mockResolvedValueOnce(
+        list('426 jobs, the first 253', '[The filters of the link were not used]\n'),
+      );
     const user = userEvent.setup();
     render(<Harness readLink={readLink} startsWith={JOB} />);
     for (const said of [
@@ -132,6 +136,9 @@ describe('the links under a field', () => {
         'and paste the new address here.',
       'Only the first 380 jobs of this list were read. Filter the list on its site, ' +
         'and paste the new address here.',
+      'List of 1 job, all read. The app cannot use the filters of this link.',
+      'Only the first 253 of 426 jobs of this list were read. The app cannot use the filters ' +
+        'of this link.',
     ]) {
       await user.click(button(/^Read This Link/));
       expect(await screen.findByText(said)).toBeVisible();

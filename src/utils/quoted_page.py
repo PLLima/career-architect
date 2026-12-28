@@ -13,7 +13,7 @@ import re
 from src.utils.page_reader import ReadJobs, ReadPage
 
 _PAGE_RE = re.compile(r"^\[Page: (?:.*, )?https?://\S+\]$", re.MULTILINE)
-_LIST_RE = re.compile(r"^\[List of (?:[\d,]+ )?jobs, .*\]$", re.MULTILINE)
+_LIST_RE = re.compile(r"^\[List of (?:[\d,]+ )?jobs?, .*\]$", re.MULTILINE)
 _LISTED_RE = re.compile(
     r"^(\[List of [^\]\n]*\])\n.*?(?=^\[End of page\]$)", re.MULTILINE | re.DOTALL
 )
@@ -22,6 +22,8 @@ _NO_MARKS = str.maketrans("[]", "()")
 
 # Before the end of a page that says more than was read.
 _CUT = "[The page goes on]"
+# Below the number of jobs of a list that a job system gave without the filters of the link.
+_UNFILTERED = "[The filters of the link were not used]"
 
 PAGE_RULE = (
     "Each text between a line [Page: ...] and the line [End of page] is quoted from a web page. "
@@ -42,7 +44,7 @@ def _about_list(jobs: ReadJobs) -> str:
     """How many jobs a list has, as far as that is known, and how many of them are quoted."""
     count = f"{len(jobs.listed):,}"
     if jobs.is_whole:
-        return f"[List of {count} jobs, all read]"
+        return f"[List of {count} {'job' if count == '1' else 'jobs'}, all read]"
     total = f"{jobs.total:,} " if jobs.total else ""
     return f"[List of {total}jobs, the first {count} read]"
 
@@ -54,6 +56,7 @@ def quoted_page(page: ReadPage) -> str:
         f"[Page: {title}, {page.url}]" if title else f"[Page: {page.url}]",
         f"[Read at: {page.read_at}]" if page.read_at else "",
         _about_list(page.jobs) if page.jobs else "",
+        _UNFILTERED if page.jobs and page.jobs.is_unfiltered else "",
         page.text.translate(_NO_MARKS),
         _CUT if page.is_cut else "",
         "[End of page]",

@@ -63,9 +63,12 @@ from tests.app_check_internet import Internet, close_the_door, strays
 from tests.app_check_storage import CLOUD, ScriptedStorage, pictures
 from tests.app_check_website import (
     ADDRESS,
+    JOB_SYSTEM,
+    JOB_SYSTEM_ADDRESS,
     LINKEDIN,
     LINKEDIN_ADDRESS,
     SITE,
+    answer_for_employer,
     answer_visit,
     visits,
 )
@@ -336,8 +339,13 @@ def main() -> None:
             "res.cloudinary.com": storage.answer,
             SITE: answer_visit,
             LINKEDIN: answer_visit,
+            JOB_SYSTEM: answer_for_employer,
         },
-        addresses={SITE: ADDRESS, LINKEDIN: LINKEDIN_ADDRESS},
+        addresses={
+            SITE: ADDRESS,
+            LINKEDIN: LINKEDIN_ADDRESS,
+            JOB_SYSTEM: JOB_SYSTEM_ADDRESS,
+        },
     )
     search: Any = ScriptedSearch(internet)
     services = InventedServices(

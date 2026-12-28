@@ -111,9 +111,12 @@ export function linkRows(
   return { rows: shown, waiting: rows.length - shown.length };
 }
 
+export const countOfJobs = (count: number): string =>
+  `${count.toLocaleString('en-US')} ${count === 1 ? 'job' : 'jobs'}`;
+
 /** Said where the posting of one job is needed and the page is a list of them. */
 export const listInsteadOfPosting = ({ read, total = read }: ListedJobs): string =>
-  `This page is a list of ${total.toLocaleString('en-US')} jobs, not the posting of one, ` +
+  `This page is a list of ${countOfJobs(total)}, not the posting of one, ` +
   'so it is not used. Paste the link of the job itself.';
 
 /** What a document or a form waits for while a page is being read. */

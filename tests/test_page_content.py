@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from src.utils.job_lists import ListedJob, list_text, that_fit
+from src.utils.job_systems import Question
 from src.utils.list_pages import count_said
 from src.utils.page_content import ListPart, PageContent, read_html
 from src.utils.page_tree import read_tree, text_of
@@ -319,7 +320,7 @@ class TestListsOfJobs(unittest.TestCase):
 class TestNextPart(unittest.TestCase):
     """Where a list goes on."""
 
-    def _following(self, links: str, url: str = LIST) -> str | None:
+    def _following(self, links: str, url: str = LIST) -> str | Question | None:
         cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
         return _list_in(f"{cards}{links}", url).following
 

@@ -15,6 +15,7 @@ import {
   type LinkReader,
   type LinkRow,
   type linkRows,
+  countOfJobs,
   listInsteadOfPosting,
 } from '../utils/pastedLinks';
 import type { ListedJobs } from '../utils/quotedPages';
@@ -24,12 +25,17 @@ const countCharacters = (text: string): string =>
   `${text.length.toLocaleString('en-US')} ${text.length === 1 ? 'character' : 'characters'}`;
 
 /** How much of a list was read, and how to get the part that matters when it is not all. */
-function describeList({ read, total, isWhole }: ListedJobs): string {
-  const count = read.toLocaleString('en-US');
+function describeList({ read, total, isWhole, isUnfiltered }: ListedJobs): string {
+  const count = `${read.toLocaleString('en-US')}${total ? ` of ${total.toLocaleString('en-US')}` : ''}`;
+  const said = isWhole
+    ? `List of ${countOfJobs(read)}, all read`
+    : `Only the first ${count} jobs of this list were read`;
+  if (isUnfiltered) {
+    return `${said}. The app cannot use the filters of this link.`;
+  }
   return isWhole
-    ? `List of ${count} jobs, all read`
-    : `Only the first ${count}${total ? ` of ${total.toLocaleString('en-US')}` : ''} jobs of ` +
-        'this list were read. Filter the list on its site, and paste the new address here.';
+    ? said
+    : `${said}. Filter the list on its site, and paste the new address here.`;
 }
 
 /** What came of a link, in a sentence. */

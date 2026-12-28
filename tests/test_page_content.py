@@ -49,8 +49,13 @@ def _read(body: str, url: str = LIST, **parts: str) -> PageContent:
     return read_html(_page(body, **parts), url)
 
 
+def _jobs(page: PageContent) -> tuple[ListedJob, ...]:
+    """The jobs of a page; none when it is no list."""
+    return page.jobs
+
+
 def _titles(page: PageContent) -> list[str]:
-    return [job.title for job in page.jobs]
+    return [job.title for job in _jobs(page)]
 
 
 class TestTree(unittest.TestCase):
@@ -92,7 +97,7 @@ class TestListsOfJobs(unittest.TestCase):
             f"<ul>{filters}</ul><p>{PROSE}</p><main><h1>3 jobs</h1>{cards}</main>"
         )
         self.assertEqual(
-            page.jobs,
+            _jobs(page),
             tuple(
                 ListedJob(title, f"{SITE}/jobs/{n}", ("Internship", "Lyon"))
                 for n, title in enumerate(TITLES)
@@ -111,14 +116,14 @@ class TestListsOfJobs(unittest.TestCase):
         )
         table = _read(f"<table><tr><th>Job</th><th>Place</th></tr>{rows}</table>")
         self.assertEqual(_titles(table), list(TITLES))
-        self.assertEqual({job.details for job in table.jobs}, {("Paris",)})
+        self.assertEqual({job.details for job in _jobs(table)}, {("Paris",)})
         sections = ""
         for place in ("Toulouse", "Nantes"):
             items = "".join(
                 f"<li><a href='/jobs/{place}-{n}'>{t}</a></li>" for n, t in enumerate(TITLES)
             )
             sections += f"<section><h2>{place}</h2><ul>{items}</ul></section>"
-        found = _read(f"<h1>All our jobs</h1>{sections}").jobs
+        found = _jobs(_read(f"<h1>All our jobs</h1>{sections}"))
         self.assertEqual([job.details for job in found], [("Toulouse",)] * 3 + [("Nantes",)] * 3)
 
     def test_addresses_that_name_a_job_in_other_ways(self) -> None:
@@ -130,6 +135,83 @@ class TestListsOfJobs(unittest.TestCase):
                     for n, t in enumerate(TITLES)
                 )
                 self.assertEqual(_titles(_read(f"<ul>{links}</ul>")), list(TITLES))
+
+    def test_a_number_in_the_middle_of_an_address(self) -> None:
+        """What names a job starts there, whatever its title says, and also after `/jobs/`."""
+        titles = (*TITLES, "Internship in Machine Learning", "Marketing Internships")
+        for site, folder in (("https://jobs.example", "/en/details"), (SITE, "/en/jobs")):
+            links = "".join(
+                f"<li><a href='{folder}/{n}00-{n}/{t.lower().replace(' ', '-')}?team=A{n}'>{t}</a>"
+                f"</li>"
+                for n, t in enumerate(titles)
+            )
+            with self.subTest(site=site):
+                page = _read(f"<ul>{links}</ul>", f"{site}/en/search?team=A")
+                self.assertEqual(_titles(page), list(titles))
+                self.assertEqual(
+                    _jobs(page)[1].url, f"{site}{folder}/100-1/data-engineer-intern"
+                )
+
+    def test_links_to_several_jobs_at_once(self) -> None:
+        """Fields of work are no jobs, even when their addresses look like titles."""
+        fields = ("engineering", "customer-service", "human-resources", "marketing")
+        for form in ("/jobs/{}-jobs-lyon", "/offres-emploi/{}-emplois", "/jobs/list:sort/{}-1-a"):
+            links = "".join(
+                f"<li><a href='{form.format(field)}'>{field.title()} in Lyon</a></li>"
+                for field in fields
+            )
+            with self.subTest(form=form):
+                self.assertEqual(_jobs(_read(f"<ul>{links}</ul>")), ())
+
+    def test_links_that_do_something_with_the_list(self) -> None:
+        """Its filters lead to its own page, and an advertisement of a job is none."""
+        cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        filters = "".join(f"<a href='/jobs/open?field={n}'>Field number {n}</a>" for n in range(9))
+        posts = "".join(f"<a href='/post-a-job?code={n}'>Post a job now {n}</a>" for n in range(9))
+        page = _read(f"{filters}{posts}{cards}", f"{LIST}/open")
+        self.assertEqual(_titles(page), list(TITLES))
+
+    def test_a_page_whose_links_start_from_another_address(self) -> None:
+        """As a browser follows them."""
+        cards = "".join(
+            f"<li><a href='results/{n}-job'>{title}</a></li>" for n, title in enumerate(TITLES)
+        )
+        for base, start in (("/about/jobs/", f"{SITE}/about/jobs/"), ("https://[no", f"{SITE}/")):
+            with self.subTest(base=base):
+                page = _read(f"<ul>{cards}</ul>", f"{SITE}/jobs", head=f"<base href='{base}'>")
+                urls = [job.url for job in _jobs(page)]
+                self.assertEqual(urls[0], f"{start}results/0-job")
+
+    def test_what_a_card_says_about_its_job(self) -> None:
+        """Without the names of icons, buttons and references, and nothing twice."""
+        cards = "".join(
+            f"<li><a href='/jobs/e-{n}-x'><span>{title}</span><span>New York</span></a>"
+            f"<div><i class='material-icons'>bar_chart</i><span>Level</span><b>Intern {n}</b></div>"
+            f"<h4>Minimum qualifications</h4><p>Remote</p><p>Remote, two days a week</p>"
+            f"<p>Reference: 2026-0{n}123</p><p>Closing date:</p><p>e-{n}-x</p>"
+            f"<a href='/jobs/e-{n}-x'>Share {title}</a><a href='/apply/{n}'>Apply now</a>"
+            f"<button>Copy the address</button></li>"
+            for n, title in enumerate(TITLES)
+        )
+        self.assertEqual(
+            _jobs(_read(f"<ul>{cards}</ul>"))[1],
+            ListedJob(
+                "Data Engineer Intern",
+                f"{SITE}/jobs/e-1-x",
+                ("New York", "Level Intern 1", "Remote, two days a week"),
+            ),
+        )
+
+    def test_what_all_jobs_share_takes_no_place(self) -> None:
+        """Five facts of its own are kept of each job, next to those that every job has."""
+        cards = "".join(
+            _card(n, title, "Internship", "Full time", *(f"Fact {f} of {n}" for f in "abcdefg"))
+            for n, title in enumerate(TITLES)
+        )
+        self.assertEqual(
+            _jobs(_read(cards))[0].details,
+            ("Internship", "Full time", *(f"Fact {f} of 0" for f in "abcde")),
+        )
 
     def test_a_link_without_a_title(self) -> None:
         """A picture, or a word such as “Apply”: the title is what the card calls so."""
@@ -163,14 +245,14 @@ class TestListsOfJobs(unittest.TestCase):
             menu.replace("/jobs/", f"/jobs/{'x' * 2_000}"),
         ):
             with self.subTest(body=body[:60]):
-                self.assertEqual(_read(f"<p>{PROSE}</p>{body}").jobs, ())
+                self.assertEqual(_jobs(_read(f"<p>{PROSE}</p>{body}")), ())
 
     def test_a_page_about_something_else_that_names_some_jobs(self) -> None:
         """The page of a company with three jobs is read as what it is."""
         cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
         body = f"{f'<p>{PROSE}</p>' * 20}{cards}"
         page = _read(body, f"{SITE}/about")
-        self.assertEqual(page.jobs, ())
+        self.assertEqual(_jobs(page), ())
         self.assertIn("Embedded Engineer", page.text)
 
 
@@ -335,9 +417,9 @@ class TestJobsInData(unittest.TestCase):
         ]
         page = _read("", head=_data(postings) + _data(postings[0]) + _data({"@type": "JobPosting"}))
         self.assertEqual(
-            page.jobs[0], ListedJob("Embedded Engineer", f"{SITE}/jobs/0", ("Lyon", "Intern"))
+            _jobs(page)[0], ListedJob("Embedded Engineer", f"{SITE}/jobs/0", ("Lyon", "Intern"))
         )
-        self.assertEqual(len(page.jobs), 3)
+        self.assertEqual(len(_jobs(page)), 3)
 
     def test_a_list_for_the_programs_of_the_page(self) -> None:
         """Told by what its parts are called, whatever the site calls the list."""
@@ -357,19 +439,19 @@ class TestJobsInData(unittest.TestCase):
         broken = f"let a = [{'x' * 300}]; b = {{}};"
         page = _read(f"<script>{broken}{source}</script>")
         self.assertEqual(
-            page.jobs[1],
+            _jobs(page)[1],
             ListedJob("Data Engineer Intern", f"{SITE}/jobs/1", ("Lyon", "FullTime", "Engines")),
         )
-        self.assertEqual(len(page.jobs), 3)
+        self.assertEqual(len(_jobs(page)), 3)
         for job in jobs:
             job["absolute_url"] = "https://[broken"
         page = _read(f"<script>x({json.dumps(jobs)})</script>")
-        self.assertEqual([job.url for job in page.jobs], [""] * 3)
-        self.assertEqual(_read(f"<script>x({json.dumps(teams * 4)})</script>").jobs, ())
+        self.assertEqual([job.url for job in _jobs(page)], [""] * 3)
+        self.assertEqual(_jobs(_read(f"<script>x({json.dumps(teams * 4)})</script>")), ())
 
     def test_a_program_that_is_all_brackets(self) -> None:
         """Its starts are tried up to a limit, so that no page keeps the app busy."""
-        self.assertEqual(_read(f"<script>{'=[[' * 5_000}</script>").jobs, ())
+        self.assertEqual(_jobs(_read(f"<script>{'=[[' * 5_000}</script>")), ())
 
 
 class TestOtherPages(unittest.TestCase):
@@ -379,7 +461,7 @@ class TestOtherPages(unittest.TestCase):
         """They are not about it. A card that holds the job itself stays."""
         similar = "".join(_card(n, title) for n, title in enumerate(TITLES))
         page = _read(f"<h1>Rocket Engineer</h1><p>{PROSE * 9}</p>{similar}", f"{SITE}/jobs/99")
-        self.assertEqual(page.jobs, ())
+        self.assertEqual(_jobs(page), ())
         self.assertEqual(page.text.split("\n\n"), ["Rocket Engineer", (PROSE * 9).strip()])
 
     def test_the_main_part_of_a_page(self) -> None:

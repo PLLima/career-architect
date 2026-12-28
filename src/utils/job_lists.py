@@ -1,10 +1,11 @@
 """
 Finds the jobs that a page lists, however the site builds its list.
 
-The links to the jobs of a site look alike (`/jobs/42`, `/offre-emploi/data-engineer`), and what
-a site says about a job stands around its link. So the links that look alike are one list, and
-the largest part of the page around each that holds no other job is what the page says about it.
-Filters, menus and the categories of a site are no links to a job, and stay out.
+The links to the jobs of a site look alike (`/jobs/42`, `/offre-emploi/data-engineer`,
+`/details/42/data-engineer`), and what a site says about a job stands around its link. So the
+links that look alike are one list, and the largest part of the page around each that holds no
+other job is what the page says about it. Filters, menus and the categories of a site are no
+links to a job, and stay out.
 """
 
 from __future__ import annotations
@@ -12,8 +13,8 @@ from __future__ import annotations
 import re
 from bisect import bisect_right
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from itertools import islice
 from statistics import median
 from urllib.parse import SplitResult, parse_qsl, urlsplit
@@ -36,16 +37,34 @@ _JOB_WORDS = frozenset(
 _OTHER_WORDS = frozenset(
     [
         "news", "blog", "blogs", "article", "articles", "story", "stories", "event", "events",
-        "press", "people", "actualites", "evenements", "noticias", "eventos",
+        "press", "people", "actualites", "evenements", "noticias", "eventos", "apply", "postuler",
     ]
 )
-# The end of an address that names one job: with a number, or with a title of three words.
-_NAMES_ONE = re.compile(r"/[^/]*\d[^/]*(?:/[^/\d]*)?$|(?:[^/\W_]+[-_+]){2}[^/]*$|\?.*\d")
+# Words of an address for several jobs at once, such as those of a field or a place.
+_SEVERAL_WORDS = frozenset(
+    [
+        "jobs", "offers", "offres", "emplois", "careers", "carrieres", "positions", "vacancies",
+        "openings", "opportunities", "postes", "roles", "vagas", "empregos", "empleos", "ofertas",
+        "stellen", "stellenangebote", "stages", "internships",
+    ]
+)
+# What people do at a site for jobs besides reading one: `/post-a-job`, `/job-alerts`.
+_DEED_WORDS = frozenset(["post", "alert", "alerts", "advertise", "saved"])
+# A part of an address that names one job: with a number, or with a title of three words.
+_NAME_PART = r"[^/]*\d[^/]*|(?:[^/\W_]+[-_+]){2}[^/]*"
+_NAMES_ONE = re.compile(rf"/(?:[^/]*\d[^/]*/[^/\d]*|{_NAME_PART})$|\?.*\d")
 # What a card says to act on it, not about its job.
 _ACTIONS = re.compile(
     r"(?:apply|postuler|candidatar|bewerben|save|saved|sauvegarder|enregistrer|share|partager|view|"
-    r"see|read|learn|voir|en savoir|d[ée]couvrir|details?|ver|new|nouveau|novo|actively hiring|"
-    r"be an early applicant|easy apply|candidature simplifi[ée]e)\b.{0,24}",
+    r"see|read|learn|voir|en savoir|d[ée]couvrir|details?|ver|actively hiring|"
+    r"be an early applicant|easy apply|candidature simplifi[ée]e|submit|copy link|email a friend|"
+    r"envoyer|enviar|enviando)\b.{0,32}|actions|new|nouveau|novo|neu",
+    re.IGNORECASE,
+)
+# Of use to somebody who applies for the job, and to nobody who looks for one.
+_REFERENCE = re.compile(
+    r"(?:(?:job|role|req(?:uisition)?|position)\W+)?(?:r[ée]f(?:[ée]rence)?|id|number|n[°º])\b"
+    r".{0,24}\d{3}",
     re.IGNORECASE,
 )
 MIN_JOBS = 3
@@ -85,23 +104,39 @@ def _words(part: str) -> set[str]:
     return set(re.split(r"[^a-zà-ÿ]+", part.lower()))
 
 
+def _is_word_for_all(part: str) -> bool:
+    """Whether a part of an address says that jobs follow, and does not name one of them."""
+    words = _words(part)
+    # `/stage-ingenieur-logiciel` is the title of one, `/nos-offres-d-emploi` is not.
+    is_name = re.fullmatch(_NAME_PART, part) and (
+        re.search(r"\d", part) or not _SEVERAL_WORDS & words
+    )
+    return bool(_JOB_WORDS & words) and not is_name
+
+
 def _kind_of(address: SplitResult) -> tuple[str, ...] | None:
     """What the address of a job has in common with those of the others; None for no job."""
-    if address.scheme not in {"http", "https"}:
+    # One like `/offers/list:sort/DATE` does something with the list.
+    if address.scheme not in {"http", "https"} or ":" in address.path:
         return None
     parts = [part for part in address.path.split("/") if part]
     site = ".".join((address.hostname or "").split(".")[-2:])
-    named = [at for at, part in enumerate(parts) if _JOB_WORDS & _words(part)]
+    named = [at for at, part in enumerate(parts) if _is_word_for_all(part)]
+    if any(_DEED_WORDS & _words(parts[at]) for at in named):
+        return None
     # `/jobs/42`: what names one job stands behind the word for all of them.
     before = [at for at in named if at < len(parts) - 1]
     if before:
         return (site, *parts[: before[-1] + 1], str(len(parts) - before[-1] - 1))
-    if named and address.query:
+    has_number = any(re.search(r"\d", part) for part in parts)
+    if named and re.search(r"\d", address.query) and not has_number:
         return (site, *parts, *sorted(key for key, _ in parse_qsl(address.query)))
-    # `jobs.example.com/acme/42`
+    # `jobs.example.com/acme/42`, `jobs.example.com/details/42/data-engineer`
     is_other = any(_OTHER_WORDS & _words(part) for part in parts)
     if len(parts) > 1 and _JOB_WORDS & _words(address.hostname or "") and not is_other:
-        return (site, *parts[:-1], "1")
+        names = (at for at, part in enumerate(parts) if at and re.fullmatch(_NAME_PART, part))
+        first = next(names, len(parts) - 1)
+        return (site, *parts[:first], str(len(parts) - first))
     return None
 
 
@@ -109,6 +144,14 @@ def _page_of(address: SplitResult, kind: tuple[str, ...]) -> str:
     """The address without what follows the visitor, which differs from link to link."""
     has_id_in_path = kind[-1].isdigit()
     return address._replace(fragment="", query="" if has_id_in_path else address.query).geturl()
+
+
+def _names_one(page: str) -> bool:
+    """Whether an address is that of one job, and not of those of a field or a place."""
+    page = page.removesuffix("/")
+    before, last = ["", *re.split(r"[/?]", page)][-2:]
+    is_several = _SEVERAL_WORDS & _words(last) and not re.search(r"\d", before + last)
+    return bool(_NAMES_ONE.search(page)) and not is_several
 
 
 def _is_content(link: Element) -> bool:
@@ -137,18 +180,23 @@ def _cards_of(links_to: _Links) -> dict[str, Element]:
     return cards
 
 
-def _title_in(card: Element, links: Sequence[Element]) -> str:
+def _headings_in(card: Element) -> list[str]:
+    return [text_of(heading) for heading in card.every(*_HEADINGS)]
+
+
+def _title_in(card: Element, links: Sequence[Element], labels: Collection[str]) -> str:
+    """The title of the job of a card. A heading that every card has is none, but a label."""
     named = [
-        *card.every(*_HEADINGS),
-        *(e for e in card.every() if "title" in e.attributes.get("class", "").lower()),
-        *sorted(links, key=lambda link: -len(text_of(link))),
-        card,
+        *(heading for heading in _headings_in(card) if heading not in labels),
+        *(text_of(e) for e in card.every() if "title" in e.attributes.get("class", "").lower()),
+        # What stands next to a title in the same link is no part of it.
+        *sorted((text_of(link, apart="\n") for link in links), key=len, reverse=True),
+        text_of(card),
     ]
-    for element in named:
-        lines = [line for line in text_of(element).splitlines() if line]
-        if lines and not _ACTIONS.fullmatch(lines[0]):
-            return lines[0]
-    return next((link.attributes.get("aria-label", "").strip() for link in links), "")
+    firsts = (next(filter(None, text.splitlines()), "") for text in named)
+    titles = (line for line in firsts if line and not _ACTIONS.fullmatch(line))
+    hidden = (link.attributes.get("aria-label", "").strip() for link in links)
+    return next(titles, next(hidden, ""))
 
 
 def _part_of(card: Element, cards: frozenset[Element], heads: dict[Element, str]) -> str:
@@ -167,29 +215,58 @@ def _part_of(card: Element, cards: frozenset[Element], heads: dict[Element, str]
     return ""
 
 
-def _job_in(card: Element, page: str, links: Sequence[Element], part: str) -> ListedJob:
-    title = _title_in(card, links)[:MAX_JOB_LINE_CHARS]
-    buttons = frozenset(card.every("button"))
-    said = text_of(card, without=buttons).splitlines()
+def _says_something(line: str, title: str, page: str) -> bool:
+    """Whether a line of a card is about its job, and not its title again or a button."""
+    is_button = _ACTIONS.fullmatch(line) or (title in line and _ACTIONS.match(line))
+    is_label = line.endswith(":")
+    is_known = line == title or page.endswith(f"/{line}") or _REFERENCE.match(line)
+    return 1 < len(line) <= MAX_JOB_LINE_CHARS and not (is_button or is_label or is_known)
+
+
+def _is_said_in(line: str, lines: Sequence[str]) -> bool:
+    """Whether another line says all that this one does, such as “Acme, Lyon” for “Lyon”."""
+    longer = (other for other in lines if line in other and line != other)
+    return any(re.search(rf"(?<!\w){re.escape(line)}(?!\w)", other) for other in longer)
+
+
+def _job_in(
+    card: Element, page: str, links: Sequence[Element], part: str, labels: Collection[str]
+) -> ListedJob:
+    """The job of a card, with every line that says something about it."""
+    title = _title_in(card, links, labels)[:MAX_JOB_LINE_CHARS]
+    buttons = {e for e in card.every("button", "a") if _ACTIONS.fullmatch(text_of(e))}
+    said = text_of(card, without=buttons | set(card.every("button"))).splitlines()
     # In a table, a job is one line.
     said = [line.removeprefix(f"{title} ") for line in said]
-    lines = dict.fromkeys([*part.splitlines(), *said])
-    details = [
+    lines = [
         line
-        for line in lines
-        if 1 < len(line) <= MAX_JOB_LINE_CHARS and line != title and not _ACTIONS.fullmatch(line)
+        for line in dict.fromkeys([*part.splitlines(), *said])
+        if _says_something(line, title, page) and line not in labels
     ]
-    return ListedJob(title, page, tuple(details[:_MAX_DETAILS]))
+    return ListedJob(title, page, tuple(x for x in lines if not _is_said_in(x, lines)))
+
+
+def _with_few_details(jobs: Sequence[ListedJob]) -> Iterator[ListedJob]:
+    """The first details of each job. What all of them have in common does not count."""
+    shared = frozenset(_shared(jobs))
+    for job in jobs:
+        own = [detail for detail in job.details if detail not in shared][:_MAX_DETAILS]
+        kept = (detail for detail in job.details if detail in shared or detail in own)
+        yield replace(job, details=tuple(kept))
 
 
 def _links_to_jobs(
     root: Element, url: str
 ) -> Iterator[tuple[Element, SplitResult, tuple[str, ...]]]:
     """The links of a page that could lead to a job, with the kind of their address."""
+    here = urlsplit(url)
     for link in root.every("a"):
         address = address_of(link.attributes.get("href", ""), url)
         kind = _kind_of(address) if address else None
-        if address and kind and _is_content(link):
+        if not address or not kind or not _is_content(link):
+            continue
+        # The filters of a list lead to the same page again.
+        if address.path != here.path or not kind[-1].isdigit():
             yield link, address, kind
 
 
@@ -199,19 +276,21 @@ def _lists_in(root: Element, url: str) -> Iterator[JobList]:
     for link, address, kind in islice(_links_to_jobs(root, url), _MAX_LINKS):
         groups.setdefault(kind, {}).setdefault(_page_of(address, kind), []).append(link)
     for kind, links_to in groups.items():
-        named = [page for page in links_to if _NAMES_ONE.search(page.removesuffix("/"))]
-        # The categories of a site have short names (`/jobs/marketing`).
+        # The categories of a site have short names (`/jobs/marketing`), or say that they are
+        # some (`/jobs/marketing-jobs-lyon`).
+        named = [page for page in links_to if _names_one(page)]
         cards = _cards_of(links_to) if len(named) >= max(MIN_JOBS, 0.6 * len(links_to)) else {}
         held, heads = frozenset(cards.values()), dict[Element, str]()
+        labels = frozenset.intersection(*(frozenset(_headings_in(c)) for c in held or [root]))
         jobs = [
-            _job_in(card, page, links_to[page], _part_of(card, held, heads))
+            _job_in(card, page, links_to[page], _part_of(card, held, heads), labels)
             for page, card in cards.items()
         ]
         titled = [job for job in jobs if re.search(r"[^\W\d]{3}", job.title)]
         length = median(len(job.title) for job in titled) if titled else 0
         # The facts of one job are links, too ("Contract", "Brand"), and shorter than titles.
         if len(titled) >= max(MIN_JOBS, 0.6 * len(jobs)) and length >= _MIN_TITLE_CHARS:
-            yield JobList(tuple(titled), held, kind)
+            yield JobList(tuple(_with_few_details(titled)), held, kind)
 
 
 def _weight(found: JobList) -> float:
@@ -227,7 +306,8 @@ def find_jobs(root: Element, url: str) -> JobList | None:
 
 def is_of_kind(url: str, kind: tuple[str, ...]) -> bool:
     """Whether an address is that of one of the jobs in a list, and not that of the list."""
-    return _kind_of(urlsplit(url)) == kind
+    address = urlsplit(url)
+    return _kind_of(address) == kind and _names_one(_page_of(address, kind))
 
 
 def _shared(jobs: Sequence[ListedJob]) -> tuple[str, ...]:

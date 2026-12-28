@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from src.utils.job_lists import MIN_JOBS, JobList, ListedJob, find_jobs, is_of_kind
 from src.utils.list_pages import count_said, next_part
 from src.utils.page_data import jobs_in_data, postings_in_data
-from src.utils.page_tree import Element, read_tree, text_of
+from src.utils.page_tree import Element, follow_base, read_tree, text_of
 
 # A description as long as this is that of the whole job, and not its first lines.
 _WHOLE_DESCRIPTION = 1_000
@@ -76,6 +76,7 @@ def _needs_browser(root: Element, text: str) -> bool:
 def read_html(html: str, url: str) -> PageContent:
     """What the page at `url` is about."""
     root = read_tree(html)
+    follow_base(root, url)
     title = " ".join(next((e.source for e in root.every("title")), "").split())
     postings = postings_in_data(root, url)
     found = find_jobs(root, url)

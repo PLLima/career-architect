@@ -6,7 +6,7 @@ of a job, which one is a filter next to the list, and where the list goes on.
 from __future__ import annotations
 
 import re
-from collections.abc import Container, Iterator, Mapping
+from collections.abc import Container, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import SplitResult, urljoin, urlsplit
@@ -39,6 +39,10 @@ _SKIPPED = frozenset(
     ]
 )
 _SKIPPED_ROLES = frozenset({"navigation", "dialog", "alertdialog"})
+# A font draws these as pictures: their text is the name of an icon, such as `bar_chart`.
+_ICON_CLASS = re.compile(
+    r"(?:^|[\s_-])(?:material-(?:icon|symbol)s?|google-symbols|mat-icon)(?:[\s_-]|$)"
+)
 # What stands on a line of its own, and what stands next to something else.
 _LINES = frozenset(
     [
@@ -84,7 +88,9 @@ class Element:
     @property
     def is_skipped(self) -> bool:
         """Whether nobody reads this element as a text of the page."""
-        return self.tag in _SKIPPED or self.attributes.get("role", "").lower() in _SKIPPED_ROLES
+        if self.tag in _SKIPPED or self.attributes.get("role", "").lower() in _SKIPPED_ROLES:
+            return True
+        return _ICON_CLASS.search(self.attributes.get("class", "").lower()) is not None
 
 
 class _TreeBuilder(HTMLParser):
@@ -120,10 +126,32 @@ def read_tree(html: str) -> Element:
     return builder.root
 
 
-def text_of(element: Element, without: Container[Element] = ()) -> str:
+def follow_base(root: Element, url: str) -> None:
+    """Complete the links of the page at `url` that names another address they start from."""
+    named = next((e.attributes["href"] for e in root.every("base") if "href" in e.attributes), "")
+    base = address_of(named, url) if named else None
+    for element in root.every("a", "link") if base else ():
+        target = address_of(element.attributes.get("href", ""), base.geturl()) if base else None
+        if target:
+            element.attributes = {**element.attributes, "href": target.geturl()}
+
+
+def _with_gaps(children: Sequence[Element | str], apart: str) -> Iterator[Element | str]:
+    """What is in an element, with `apart` between two elements that have nothing between them."""
+    before: Element | str = ""
+    for child in children:
+        if isinstance(child, Element) and isinstance(before, Element):
+            yield apart
+        # Where the source breaks a line, the page does not.
+        yield re.sub(r"\s+", " ", child) if isinstance(child, str) else child
+        before = child
+
+
+def text_of(element: Element, without: Container[Element] = (), apart: str = " ") -> str:
     """
     The readable text in an element: a line where the page has one, at most one empty line
-    between two others, and nothing of the elements in `without`.
+    between two others, and nothing of the elements in `without`. Two elements side by side,
+    which only the look of the page keeps `apart`, do not become one word.
     """
     parts: list[str] = []
     waiting: list[Element | str] = [element]
@@ -133,12 +161,7 @@ def text_of(element: Element, without: Container[Element] = ()) -> str:
             parts.append(part)
         elif not (part.is_skipped or part.tag == "title" or part in without):
             gap = "\n" if part.tag in _LINES else " " if part.tag in _CELLS else ""
-            # Where the source breaks a line, the page does not.
-            inside = (
-                re.sub(r"\s+", " ", child) if isinstance(child, str) else child
-                for child in part.children[::-1]
-            )
-            waiting += [gap, *inside, gap]
+            waiting += [gap, *list(_with_gaps(part.children, apart))[::-1], gap]
     lines = (" ".join(line.split()) for line in "".join(parts).split("\n"))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 

@@ -353,7 +353,7 @@ describe('ApplicationsView', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(update).toHaveBeenCalledExactlyOnceWith('a-1', order);
     expect(names()).toEqual(['Preparation (passed)', 'Documents', 'Interview', 'Test', 'Offer']);
-    expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it('offers every other status too, and asks before dropping a choice', async () => {

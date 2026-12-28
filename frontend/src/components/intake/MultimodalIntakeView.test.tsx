@@ -698,7 +698,7 @@ describe('MultimodalIntakeView', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Attach repository' }));
       expect(await screen.findByText('Imported from GitHub')).toBeVisible();
       await waitFor(() => expect(screen.queryByTestId('github-import-dialog')).toBeNull());
-      expect(screen.getByLabelText(/Career Update Notes/i)).toHaveFocus();
+      await waitFor(() => expect(screen.getByLabelText(/Career Update Notes/i)).toHaveFocus());
       expect(screen.queryByTestId('intake-unread-links-hint')).toBeNull();
       expect(readLink).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Remove github-Engine.md' })).toBeVisible();

@@ -135,7 +135,8 @@ describe('a standard form that is out of date', () => {
     expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
     // The match says in the usual way that something it was worked out from has changed.
     expect(part('Match').getByText(/changed after that/)).toBeInTheDocument();
-    expect(button('Edit Job Posting')).toHaveFocus();
+    // A dialog gives the focus back right after it is gone.
+    await waitFor(() => expect(button('Edit Job Posting')).toHaveFocus());
     await waitFor(() => expect(announced()).toHaveTextContent('Saved. Sent, awaiting an answer.'));
     expect(announced()).not.toHaveTextContent('out of date');
   });
@@ -214,7 +215,9 @@ describe('writing a standard form again', () => {
     expect(part('Job posting').getByText('Sell engines')).toBeInTheDocument();
     expect(part('Job posting').getByText(/9 days/)).toBeInTheDocument();
     expect(part('Match').getByText(/changed after that/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: 'Job posting' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 4, name: 'Job posting' })).toHaveFocus(),
+    );
     await waitFor(() =>
       expect(announced()).toHaveTextContent(
         'The standard form of Simulation Engineer was written again.',

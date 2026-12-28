@@ -375,6 +375,19 @@ class TestListsOfJobs(unittest.TestCase):
         self.assertEqual(lines[-1], POSTING.strip())
         self.assertEqual((page.url, page.is_cut), ("https://careers.example/list/1", False))
 
+    def test_the_last_part_of_a_list_can_have_one_job(self) -> None:
+        """It is known by its address, although one job alone is no list."""
+        page, _ = self._read_list(self._part(1, 2, 3, following=2), self._part(4))
+        assert page.jobs is not None
+        self.assertEqual((len(page.jobs.listed), page.jobs.is_whole), (4, True))
+
+    def test_a_list_that_only_a_browser_shows_whole(self) -> None:
+        """The app does not say that it has read all of it."""
+        first = self._part(1, 2, 3, about="<button>Load more</button>")
+        page, asked = self._read_list(first)
+        assert page.jobs is not None
+        self.assertEqual((asked, page.jobs.is_whole, page.jobs.total), (1, False, 0))
+
     def test_a_part_that_cannot_be_read_ends_the_list(self) -> None:
         """What was read until then is used, and it is said that there is more."""
         for problem in (

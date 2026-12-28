@@ -10,7 +10,7 @@ from typing import Any
 
 from src.utils.job_lists import ListedJob, list_text, that_fit
 from src.utils.list_pages import count_said
-from src.utils.page_content import PageContent, read_html
+from src.utils.page_content import ListPart, PageContent, read_html
 from src.utils.page_tree import read_tree, text_of
 
 SITE = "https://careers.example"
@@ -51,11 +51,17 @@ def _read(body: str, url: str = LIST, **parts: str) -> PageContent:
 
 def _jobs(page: PageContent) -> tuple[ListedJob, ...]:
     """The jobs of a page; none when it is no list."""
-    return page.jobs
+    return page.listed.jobs if page.listed else ()
 
 
 def _titles(page: PageContent) -> list[str]:
     return [job.title for job in _jobs(page)]
+
+
+def _list_in(body: str, url: str = LIST, **parts: str) -> ListPart:
+    listed = _read(body, url, **parts).listed
+    assert listed is not None
+    return listed
 
 
 class TestTree(unittest.TestCase):
@@ -105,7 +111,8 @@ class TestListsOfJobs(unittest.TestCase):
         )
         # Of the rest, only sentences count.
         self.assertEqual(page.text, PROSE.strip())
-        self.assertEqual((page.said, page.following), (3, None))
+        assert page.listed is not None
+        self.assertEqual((page.listed.said, page.listed.following), (3, None))
 
     def test_a_table_and_a_list_in_sections(self) -> None:
         """A place that stands once above its jobs belongs to each of them."""
@@ -261,7 +268,7 @@ class TestNextPart(unittest.TestCase):
 
     def _following(self, links: str, url: str = LIST) -> str | None:
         cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
-        return _read(f"{cards}{links}", url).following
+        return _list_in(f"{cards}{links}", url).following
 
     def test_the_ways_to_go_on(self) -> None:
         """Said by the page, with the next number, or with nothing but a button."""
@@ -289,24 +296,54 @@ class TestNextPart(unittest.TestCase):
             ("<a href='/news?page=2'>2</a><a href='?field=a&page=2'>2</a>", LIST, None),
             ("<a rel=next href='https://other.example/jobs?page=2'>Next</a>", LIST, None),
             ("<a rel=next href='https://[broken'>Next</a>", LIST, None),
+            # Nothing but its text says where it leads, and the number is that of a job.
+            ("<a href='?size=25&startIndex=26'>Next »</a>", LIST, f"{LIST}?size=25&startIndex=26"),
+            ("<a href='/list?page=2' aria-label='Next page'></a>", LIST, f"{SITE}/list?page=2"),
+            ("<a href='/news/next-rocket'>Next</a><a href='#'>Next</a>", LIST, None),
+            # The site forgot what comes before the number.
+            ("<a class=next href='/jobs&p=2'>Next</a>", LIST, f"{LIST}?p=2"),
+            ("<link rel=next href='/jobsq=a&page=2'>", f"{LIST}?q=a", f"{LIST}?q=a&page=2"),
+            # It adds something to the address of each page, also to that of the first one.
+            (
+                "<a href='?site=7&page=1'>1</a><a href='?site=7&page=2'>2</a>",
+                LIST,
+                f"{LIST}?site=7&page=2",
+            ),
             ("", LIST, None),
         ):
             with self.subTest(links=links[:50], url=url):
                 self.assertEqual(self._following(links, url), following)
+
+    def test_more_jobs_that_only_a_browser_gets(self) -> None:
+        """A list with a button for more of them is not all there."""
+        for more, goes_on in (
+            ("<button>Load more</button>", True),
+            ("<a href='#'>View more jobs</a>", True),
+            ("<button title='Page suivante'></button>", True),
+            ("<button>1</button><button>2</button><button>3</button>", True),
+            ("<button disabled>Load more</button>", False),
+            ("<button>Show more filters</button><button>2</button>", False),
+            ("<a href='/stories'>More jobs</a>", False),
+            ("<button>Load more</button><a rel='next' href='?page=2'>Next</a>", False),
+        ):
+            with self.subTest(more=more):
+                cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
+                self.assertEqual(_list_in(f"{cards}{more}").goes_on, goes_on)
 
     def test_how_many_jobs_a_page_says_that_it_has(self) -> None:
         """In the forms of several languages; the numbers of a sentence are about something else."""
         for text, count in (
             ("234 offres d'emploi", 234), ("Showing 1-10 of 3,432 open jobs", 3_432),
             ("2 000+ postes", 2_000), ("1.234 vagas abertas", 1_234), ("12 results", 12),
-            ("Founded in 2015", 0), ("", 0), ("9" * 9_000 + " jobs", 0),
+            ("Founded in 2015", 0), ("Weekly hours: 40\n\nRole 7", 0), ("", 0),
+            ("9" * 9_000 + " jobs", 0),
         ):  # fmt: skip
             with self.subTest(text=text[:40]):
                 self.assertEqual(count_said(text), count)
         cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
         sentence = f"<p>{PROSE}We filled 9,000 jobs last year.</p>"
-        self.assertEqual(_read(f"{sentence}<h2>25 jobs</h2>{cards}").said, 25)
-        self.assertEqual(_read(f"<h2>25 jobs</h2>{cards}", title="40 jobs at Acme").said, 40)
+        self.assertEqual(_list_in(f"{sentence}<h2>25 jobs</h2>{cards}").said, 25)
+        self.assertEqual(_list_in(f"<h2>25 jobs</h2>{cards}", title="40 jobs at Acme").said, 40)
 
 
 class TestListText(unittest.TestCase):

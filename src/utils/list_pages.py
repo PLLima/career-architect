@@ -19,6 +19,20 @@ _PAGE_IN_QUERY = re.compile(
 )
 _START_IN_QUERY = re.compile(r"from|offset|skip|start(?:[_-]?(?:row|at|index))?", re.IGNORECASE)
 _PAGE_IN_LABEL = re.compile(r"\bp[aá]g(?:e|ina)\s+(\d{1,4})\b", re.IGNORECASE)
+# What a link to the next page of a list says, and what a button for more jobs says.
+_NEXT = re.compile(
+    r"(?:(?:page )?suivante?|next|weiter|n[äa]chste|(?:p[aá]gina )?(?:seguinte|siguiente)"
+    r"|pr[oó]xim[ao])(?: (?:page|p[aá]gina|seite|results?))?[ »›>→]*",
+    re.IGNORECASE,
+)
+_MORE = re.compile(
+    r"(?:(?:load|show|view|see) )?more (?:[^\W\d]+ )?"
+    r"(?:jobs|roles|results|offers|positions|openings|vacancies)|load more|next page"
+    r"|(?:(?:voir|afficher|charger) )?plus d['’e] ?(?:offres|postes|r[ée]sultats)|charger plus"
+    r"|page suivante|mehr (?:jobs|stellen|ergebnisse|laden)|n[äa]chste seite"
+    r"|(?:(?:ver|mostrar|carregar) )?mais (?:vagas|resultados)|carregar mais|pr[oó]xima p[aá]gina",
+    re.IGNORECASE,
+)
 
 
 def _numbered(address: SplitResult) -> tuple[tuple[object, ...], int]:
@@ -48,6 +62,50 @@ def _on_page(address: SplitResult, number: int) -> str:
     return address._replace(path=path, query=urlencode(query)).geturl()
 
 
+def _address_in(element: Element, url: str) -> SplitResult | None:
+    """Where a link leads. Some sites forget the `?` in front of the number: `/search&p=2`."""
+    found = address_of(element.attributes.get("href", ""), url)
+    if found is None:
+        return None
+    address, here = found._replace(fragment=""), urlsplit(url).path
+    behind = address.path.removeprefix(here)
+    if address.query or behind == address.path or "/" in behind or "=" not in behind:
+        return address
+    return address._replace(path=here, query=behind.lstrip("&"))
+
+
+def _says(element: Element, form: re.Pattern[str]) -> bool:
+    said = (text_of(element), *(element.attributes.get(key, "") for key in ("aria-label", "title")))
+    return any(form.fullmatch(" ".join(text.split())) for text in said)
+
+
+def _numbered_links(root: Element, url: str) -> tuple[int, SplitResult] | None:
+    """The link with the next number, or with the nearest one after it, and that number."""
+    here = urlsplit(url)._replace(fragment="")
+    form, number = _numbered(here)
+    pagers: dict[tuple[object, ...], dict[int, SplitResult]] = {}
+    for element in root.every("a"):
+        address = _address_in(element, url)
+        if address and address.netloc == here.netloc and address != here:
+            found_form, found = _numbered(address)
+            # The first page is this one, whose address has no number yet.
+            is_first = not number and found == 1 and text_of(element) == "1"
+            pagers.setdefault(found_form, {}).setdefault(0 if is_first else found, address)
+    own = pagers.get(form, {})
+    # A site can write more into these addresses than somebody asked for. Then this page is one
+    # of those that are numbered, which tells them from the link of a filter.
+    longer = (
+        links
+        for other, links in pagers.items()
+        if other[:3] == form[:3] and set(other) > set(form) and number in links
+    )
+    for links in (own, *longer):
+        later = {at: address for at, address in links.items() if at > number}
+        if later:
+            return min(later), later[min(later)]
+    return None
+
+
 def next_part(root: Element, url: str) -> str | None:
     """
     The address of the page on which a list goes on, or None at its end: the one that the page
@@ -55,24 +113,18 @@ def next_part(root: Element, url: str) -> str | None:
     leave some of them out ("1 2 3 … 15").
     """
     here = urlsplit(url)._replace(fragment="")
-    form, number = _numbered(here)
+    number = _numbered(here)[1]
     following = max(number, 1) + 1
-    later: dict[int, SplitResult] = {}
     for element in root.every("link", "a"):
-        found_at = address_of(element.attributes.get("href", ""), url)
-        address = found_at._replace(fragment="") if found_at else here
-        if address.netloc != here.netloc or address == here:
+        address = _address_in(element, url)
+        if address is None or address.netloc != here.netloc or address == here:
             continue
-        if "next" in element.attributes.get("rel", "").lower().split():
+        is_named = "next" in element.attributes.get("rel", "").lower().split()
+        if is_named or (_says(element, _NEXT) and _numbered(address)[1] > number):
             return address.geturl()
-        found = _numbered(address)
-        # The first page is this one, whose address has no number yet.
-        is_first = not number and found[1] == 1 and text_of(element) == "1"
-        if element.tag == "a" and found[0] == form and found[1] > number and not is_first:
-            later.setdefault(found[1], address)
-    if later:
-        nearest = min(later)
-        return _on_page(later[nearest], min(nearest, following))
+    if numbered := _numbered_links(root, url):
+        nearest, address = numbered
+        return _on_page(address, min(nearest, following))
     labels = (button.attributes.get("aria-label", "") for button in root.every("button"))
     if any(int(shown) >= following for text in labels for shown in _PAGE_IN_LABEL.findall(text)):
         rest = [(key, value) for key, value in parse_qsl(here.query) if key != "page"]
@@ -80,9 +132,22 @@ def next_part(root: Element, url: str) -> str | None:
     return None
 
 
+def shows_more(root: Element) -> bool:
+    """Whether a page has a button for more jobs, which only a browser can use."""
+    buttons = [
+        button
+        for button in root.every("button", "a")
+        if button.tag == "button" or button.attributes.get("href", "#").startswith("#")
+        if not {"disabled", "aria-disabled"} & button.attributes.keys()
+    ]
+    numbers = {text_of(button) for button in buttons}
+    return {"2", "3"} <= numbers or any(_says(button, _MORE) for button in buttons)
+
+
 # "234 offres", "Showing 1-10 of 1,234 open jobs", "2 000+ postes"
 _COUNT_RE = re.compile(
-    r"(?<![\d.,])(\d{1,3}(?:[ \u00a0\u202f.,]\d{3}){1,2}|\d{1,7})\+?\s+(?:[^\W\d]+\s+){0,2}"
+    r"(?<![\d.,])(\d{1,3}(?:[ \u00a0\u202f.,]\d{3}){1,2}|\d{1,7})\+?[^\S\n]+"
+    r"(?:[^\W\d]+[^\S\n]+){0,2}"
     r"(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies)|results?|offres?|postes?|emplois?"
     r"|r[ée]sultats?|vagas?|resultados?|ofertas?)\b",
     re.IGNORECASE,

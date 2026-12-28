@@ -270,8 +270,11 @@ def _links_to_jobs(
             yield link, address, kind
 
 
-def _lists_in(root: Element, url: str) -> Iterator[JobList]:
-    """Every group of links that look alike and could be a list of jobs."""
+def _lists_in(root: Element, url: str, like: tuple[str, ...]) -> Iterator[JobList]:
+    """
+    Every group of links that look alike and could be a list of jobs. Those that look `like` the
+    ones of its first page are one, however few they are.
+    """
     groups: dict[tuple[str, ...], dict[str, list[Element]]] = {}
     for link, address, kind in islice(_links_to_jobs(root, url), _MAX_LINKS):
         groups.setdefault(kind, {}).setdefault(_page_of(address, kind), []).append(link)
@@ -279,7 +282,8 @@ def _lists_in(root: Element, url: str) -> Iterator[JobList]:
         # The categories of a site have short names (`/jobs/marketing`), or say that they are
         # some (`/jobs/marketing-jobs-lyon`).
         named = [page for page in links_to if _names_one(page)]
-        cards = _cards_of(links_to) if len(named) >= max(MIN_JOBS, 0.6 * len(links_to)) else {}
+        fewest = 1 if kind == like else MIN_JOBS
+        cards = _cards_of(links_to) if len(named) >= max(fewest, 0.6 * len(links_to)) else {}
         held, heads = frozenset(cards.values()), dict[Element, str]()
         labels = frozenset.intersection(*(frozenset(_headings_in(c)) for c in held or [root]))
         jobs = [
@@ -289,7 +293,8 @@ def _lists_in(root: Element, url: str) -> Iterator[JobList]:
         titled = [job for job in jobs if re.search(r"[^\W\d]{3}", job.title)]
         length = median(len(job.title) for job in titled) if titled else 0
         # The facts of one job are links, too ("Contract", "Brand"), and shorter than titles.
-        if len(titled) >= max(MIN_JOBS, 0.6 * len(jobs)) and length >= _MIN_TITLE_CHARS:
+        is_list = kind == like or length >= _MIN_TITLE_CHARS
+        if is_list and len(titled) >= max(fewest, 0.6 * len(jobs)):
             yield JobList(tuple(_with_few_details(titled)), held, kind)
 
 
@@ -299,9 +304,14 @@ def _weight(found: JobList) -> float:
     return (len(found.jobs) + said) * min(median(len(job.title) for job in found.jobs), 30)
 
 
-def find_jobs(root: Element, url: str) -> JobList | None:
-    """The jobs that a page lists, or None when it lists fewer than three."""
-    return max(_lists_in(root, url), key=_weight, default=None)
+def find_jobs(root: Element, url: str, like: tuple[str, ...] = ()) -> JobList | None:
+    """
+    The jobs that a page lists, or None when it lists fewer than three. A later part of a list
+    can have fewer: its jobs are of the kind `like`, as those of the first part.
+    """
+    found = list(_lists_in(root, url, like))
+    same = (jobs for jobs in found if jobs.kind == like)
+    return next(same, None) or max(found, key=_weight, default=None)
 
 
 def is_of_kind(url: str, kind: tuple[str, ...]) -> bool:

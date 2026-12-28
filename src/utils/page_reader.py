@@ -35,7 +35,7 @@ from src.utils.connection_errors import (
 )
 from src.utils.entry_checks import check_line, check_text
 from src.utils.job_lists import ListedJob, list_text, that_fit
-from src.utils.page_content import PageContent, read_html
+from src.utils.page_content import ListPart, PageContent, read_html
 from src.utils.running_work import raise_if_stopped
 
 # As much of a page as of an attached file: a whole posting with what surrounds it.
@@ -250,9 +250,17 @@ def _decoded(content: bytes, charset: str | None) -> str:
 
 
 def _content_at(
-    url: httpx.URL, ends_at: float, *, find: FindAddresses, transport: httpx.BaseTransport | None
+    url: httpx.URL,
+    ends_at: float,
+    first: ListPart | None = None,
+    *,
+    find: FindAddresses,
+    transport: httpx.BaseTransport | None,
 ) -> PageContent:
-    """What the page at `url` says, or why there is nothing to use."""
+    """
+    What the page at `url` says, or why there is nothing to use. `first` is the first part of
+    the list that goes on there.
+    """
     for _ in range(MAX_REDIRECTS + 1):
         if time.monotonic() > ends_at:
             raise UnreadablePageError(TOO_SLOW)
@@ -268,11 +276,13 @@ def _content_at(
             if not (kind.startswith("text/") or kind in _HTML_TYPES | _PDF_TYPES):
                 raise UnreadablePageError(NO_PAGE)
             content = _content_of(answer, ends_at)
-        return _read_content(content, kind, answer.charset_encoding, str(url))
+        return _read_content(content, kind, answer.charset_encoding, str(url), first)
     raise UnreadablePageError(SITE_FAILED)
 
 
-def _read_content(content: bytes, kind: str, charset: str | None, url: str) -> PageContent:
+def _read_content(
+    content: bytes, kind: str, charset: str | None, url: str, first: ListPart | None
+) -> PageContent:
     """What a page or a PDF says, or why there is nothing to use."""
     if content.startswith(b"%PDF-") or kind == "application/pdf":
         try:
@@ -283,7 +293,7 @@ def _read_content(content: bytes, kind: str, charset: str | None, url: str) -> P
         raise UnreadablePageError(NO_PAGE)
     if kind not in _HTML_TYPES:
         return PageContent("", _decoded(content, charset))
-    page = read_html(_decoded(content, charset), url)
+    page = read_html(_decoded(content, charset), url, first)
     if page.asks_password and len(page.text) < _LOGIN_TEXT:
         raise UnreadablePageError(LOGIN)
     if page.needs_browser:
@@ -291,18 +301,18 @@ def _read_content(content: bytes, kind: str, charset: str | None, url: str) -> P
     return page
 
 
-def _by_page(content: PageContent) -> dict[str, ListedJob]:
+def _by_page(part: ListPart | None) -> dict[str, ListedJob]:
     """The jobs of a list by their pages, because a site shows some in several parts."""
-    return {job.url or str(job): job for job in content.jobs}
+    return {job.url or str(job): job for job in part.jobs} if part else {}
 
 
-def _all_jobs(page: PageContent, read_part: Callable[[str], PageContent]) -> ReadJobs:
+def _all_jobs(first: ListPart, read_part: Callable[[str], ListPart | None]) -> ReadJobs:
     """
     The jobs of a list with those of its next parts, until there are no more or the text is
     full. A part that cannot be read ends it, and what was read until then is used.
     """
-    jobs, is_new = _by_page(page), True
-    following, seen = page.following, set[str]()
+    jobs, is_new = _by_page(first), True
+    following, seen = first.following, set[str]()
     while following and following not in seen and len(seen) < MAX_LIST_PARTS:
         if len(list_text(tuple(jobs.values()))) > MAX_PAGE_CHARS:
             break
@@ -315,11 +325,11 @@ def _all_jobs(page: PageContent, read_part: Callable[[str], PageContent]) -> Rea
         jobs |= _by_page(part)
         is_new = len(jobs) > known
         # A site can show the same part under two numbers, and count on after the last one.
-        following = part.following if is_new or was_new else None
+        following = part.following if part and (is_new or was_new) else None
     listed = tuple(that_fit(tuple(jobs.values()), MAX_PAGE_CHARS))
     # Without a word of the site, their number is known at the end of the list.
-    total = max(page.said, len(jobs) if following is None else 0)
-    is_whole = following is None and len(listed) == total
+    total = max(first.said, len(jobs) if following is None else 0)
+    is_whole = following is None and len(listed) == total and not first.goes_on
     return ReadJobs(listed, total if total > len(listed) else 0, is_whole)
 
 
@@ -349,13 +359,15 @@ def _read(link: str, find: FindAddresses, transport: httpx.BaseTransport | None)
     started = time.monotonic()
     content = _content_at(url, started + MAX_SECONDS, find=find, transport=transport)
     jobs, text = None, content.text
-    if content.jobs:
+    first = content.listed
+    if first:
         ends_at = started + MAX_LIST_SECONDS
 
-        def read_part(address: str) -> PageContent:
-            return _content_at(httpx.URL(address), ends_at, find=find, transport=transport)
+        def read_part(address: str) -> ListPart | None:
+            part = _content_at(httpx.URL(address), ends_at, first, find=find, transport=transport)
+            return part.listed
 
-        jobs = _all_jobs(content, read_part)
+        jobs = _all_jobs(first, read_part)
         text = f"{list_text(jobs.listed)}\n\n{text}"
     # Without characters that the database cannot store.
     text = check_text(text, len(text)).strip()

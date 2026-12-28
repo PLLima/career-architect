@@ -11,7 +11,7 @@ import { AddApplicationDialog } from './AddApplicationDialog';
 import { PostingDialog } from './PostingDialog';
 
 const [JOB] = pages;
-const LONG = pages[pages.length - 1];
+const LONG = pages.find(({ isCut }) => isCut) ?? JOB;
 const props = { isSaving: false, error: null, onClose: vi.fn() };
 
 function editPosting(description: string, readLink: ReadLink, onSave = vi.fn()) {

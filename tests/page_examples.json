@@ -26,5 +26,13 @@
     "text": "The first of many lines",
     "isCut": true,
     "quote": "[Page: Embedded Engineer, https://careers.example/jobs/long]\nThe first of many lines\n[The page goes on]\n[End of page]"
+  },
+  {
+    "url": "https://www.linkedin.com/jobs/search/?currentJobId=42&start=25",
+    "title": "Embedded Engineer | Acme",
+    "text": "Rust, in Toulouse.",
+    "isCut": false,
+    "readAt": "https://www.linkedin.com/jobs/view/42/",
+    "quote": "[Page: Embedded Engineer | Acme, https://www.linkedin.com/jobs/search/?currentJobId=42&start=25]\n[Read at: https://www.linkedin.com/jobs/view/42/]\nRust, in Toulouse.\n[End of page]"
   }
 ]

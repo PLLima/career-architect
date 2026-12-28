@@ -75,7 +75,8 @@ function Row({
   const textId = useId();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const label = compactLinkLabel(url);
-  const title = state && 'page' in state ? state.page.title : '';
+  const page = state && 'page' in state ? state.page : undefined;
+  const title = page?.title ?? '';
   const { icon: Icon, look } = ICONS[state?.phase ?? ''] ?? {
     icon: repository ? FolderGit2 : Link2,
     look: 'text-text-muted',
@@ -115,6 +116,19 @@ function Row({
             >
               {label}
             </a>
+            {page?.readAt && (
+              <p className="cursor-text select-text text-text-muted">
+                Read on the page of the job itself:{' '}
+                <a
+                  href={page.readAt}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded text-accent underline underline-offset-2 hover:opacity-80"
+                >
+                  {compactLinkLabel(page.readAt)}
+                </a>
+              </p>
+            )}
             {/* It is there from the start, so that each change is read out. */}
             <p
               role="status"

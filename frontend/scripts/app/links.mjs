@@ -143,6 +143,21 @@ export const linkTests = {
     await app.seesNo(JOB_TEXT);
     await expectOpened(app, ['/jobs/simulation-intern']);
   },
+  'APP-18': async (app) => {
+    const search = 'https://www.linkedin.com/jobs/search/?currentJobId=42&keywords=test';
+    await app.describeJob({ ...JOB, posting: search });
+    await readFirst(app);
+    await app.sees(JOB_TITLE, links(app));
+    const own = links(app).getByRole('link', { name: 'linkedin.com/jobs/view/42' });
+    await app.expect(
+      'The address that was read',
+      () => own.getAttribute('href'),
+      'https://www.linkedin.com/jobs/view/42/',
+    );
+    await app.generate();
+    await expectModelRead(app, 'This is the page of the job itself');
+    await expectOpened(app, ['/jobs/view/42/']);
+  },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);
     await readFirst(app);

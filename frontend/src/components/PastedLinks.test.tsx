@@ -113,6 +113,19 @@ describe('the links under a field', () => {
     expect(await screen.findByText('1 character read')).toBeVisible();
   });
 
+  it('say which page was read when it is another one than the link', async () => {
+    const link = 'https://www.linkedin.com/jobs/search/?currentJobId=42';
+    const readAt = 'https://www.linkedin.com/jobs/view/42/';
+    const quote = `[Page: Engineer, ${link}]\n[Read at: ${readAt}]\nRust\n[End of page]`;
+    const readLink = vi.fn<ReadLink>().mockResolvedValue({ url: link, title: 'Engineer', quote });
+    render(<Harness readLink={readLink} startsWith={link} />);
+    fireEvent.click(button(/^Read This Link/));
+    const own = await screen.findByRole('link', { name: 'linkedin.com/jobs/view/42' });
+    expect(own).toHaveAttribute('href', readAt);
+    expect(own.parentElement).toHaveTextContent('Read on the page of the job itself:');
+    expect(within(rows()[0]).getByRole('status')).toHaveTextContent('4 characters read');
+  });
+
   it('say why a page could not be read, and leave everything as it was', async () => {
     const { readLink, answers } = slowReader();
     render(<Harness readLink={readLink} startsWith={JOB} />);

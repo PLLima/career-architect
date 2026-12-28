@@ -9,6 +9,9 @@ import httpx
 SITE: Final = "pages.invalid"
 # An address of the public internet that belongs to nobody, so that the app accepts it.
 ADDRESS: Final = "3ffe::1"
+# The app knows how this site shows a job next to a list. Here it is as invented as the other.
+LINKEDIN: Final = "www.linkedin.com"
+LINKEDIN_ADDRESS: Final = "3ffe::2"
 
 
 def _page(title: str, text: str) -> str:
@@ -35,6 +38,13 @@ _PAGES: Final = {
         "rocket on a field.",
     ),
     "/login": _page("Sign in", '<input type="password">'),
+    "/jobs/view/42/": _page(
+        "TEST Simulation Intern",
+        "You will build simulators in Python and C++ at a company that exists only here. "
+        "This is the page of the job itself, without the list that it was found in. The team is "
+        "small, everybody works on the same simulator, and the internship lasts 6 months. You "
+        "are studying computer science or mathematics.",
+    ),
 }
 # Only members see it.
 _MEMBERS: Final = "/jobs/for-members"

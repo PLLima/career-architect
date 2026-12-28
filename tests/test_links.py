@@ -142,7 +142,11 @@ class TestQuotedPage(unittest.TestCase):
         for example in EXAMPLES:
             with self.subTest(url=example["url"]):
                 page = ReadPage(
-                    example["url"], example["title"], example["text"], is_cut=example["isCut"]
+                    example["url"],
+                    example["title"],
+                    example["text"],
+                    is_cut=example["isCut"],
+                    read_at=example.get("readAt", ""),
                 )
                 quote = quoted_page(page)
                 self.assertEqual(quote, example["quote"])

@@ -47,6 +47,7 @@ GitHub also runs both programs after every change to the main branch, and the te
 
 - **🤖 alone**: nothing. Skip the test.
 - **🤖 with another mark**: only what this table says. Look at a **€** test when the model, or what it is asked, has changed, at a **🌐** test when publishing has changed, and at a **💻** test once on each new system, because the installed window draws its pages with another browser (WebKit on Linux and macOS).
+- **APP-18**: a program does it with an invented page. LinkedIn changes without notice, so do it by hand before a release, too. It costs nothing.
 - **Without 🤖**: the whole test. A person has to install something, restart the computer, listen, or judge what a real model wrote.
 
 | Mark | What the program does not see | Tests |
@@ -234,6 +235,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-15 🤖 | Paste the link of a page that asks for a login, `https://example.com/not-there` and `http://127.0.0.1/`, and select **Read This Link** for each. | Each one says in a sentence why it was not read and what to do instead. Nothing else changes, and **Try Again** is offered. |
 | ☐ | APP-16 🤖 | Paste seven links. Select **Read This Link** twice quickly on one, and then **Stop**. Look above **Generate Resume**. | Five links are offered, and a line says that two more follow. The double click starts one reading, and **Stop** leaves everything as it was. Above the button, it says how many links were not read. **Generate Resume** waits only while a page is being read. |
 | ☐ | APP-17 🤖 | Read the job link, close the app, and open it again. Go to the **Document Studio**, and select **Remove** next to the page. | The Main Menu says that the text of the link is back, too. It can still be shown. After **Remove**, the link can be read again. |
+| ☐ | APP-18 🤖 | Search for jobs on LinkedIn, select one in the list, and copy the address of the browser, which has `currentJobId` in it. Paste it into the job description, and select **Read This Link** and **Show Text**. | The title and the text are those of the job you selected, not of the list. The row names the page of the job itself, which was read, and its link opens it. |
 
 ### 8. Networking handout (NET)
 
@@ -451,7 +453,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-17, NET-2, NET-4 and TRK-37 |
+| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-18, NET-2, NET-4 and TRK-37 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
 | How a match is worked out, or what it is made from | TRK-29 to TRK-36 |

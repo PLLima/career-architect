@@ -10,18 +10,32 @@ export interface QuotedPage {
   text: string;
   /** Whether the page goes on after `text`. */
   isCut: boolean;
+  /** Where `text` was read, when that is not `url` but the page that it is about. */
+  readAt?: string;
 }
 
-const PAGE_RE = /^\[Page: (?:(.*), )?(https?:\/\/\S+)\]\n([\s\S]*?)(\n\[The page goes on\])?\n\[End of page\]$/gm;
+const PAGE_RE = new RegExp(
+  [
+    /^\[Page: (?:(.*), )?(https?:\/\/\S+)\]\n/,
+    /(?:\[Read at: (https?:\/\/\S+)\]\n)?/,
+    /([\s\S]*?)(\n\[The page goes on\])?\n\[End of page\]$/,
+  ]
+    .map(({ source }) => source)
+    .join(''),
+  'gm',
+);
 
 /** The pages quoted in `text`, in their order. */
 export function quotedPages(text: string): QuotedPage[] {
-  return [...text.matchAll(PAGE_RE)].map(([, title = '', url, quoted, cut]) => ({
-    url,
-    title,
-    text: quoted,
-    isCut: Boolean(cut),
-  }));
+  return [...text.matchAll(PAGE_RE)].map(
+    ([, title = '', url, readAt, quoted, cut]) => ({
+      url,
+      title,
+      text: quoted,
+      isCut: Boolean(cut),
+      ...(readAt && { readAt }),
+    }),
+  );
 }
 
 /** What somebody wrote around the pages quoted in `text`. */

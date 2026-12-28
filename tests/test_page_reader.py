@@ -30,6 +30,7 @@ from src.utils.page_reader import (
     SITE_FAILED,
     TOO_LARGE,
     TOO_LONG,
+    TOO_OFTEN,
     TOO_SLOW,
     ReadPage,
     UnreadablePageError,
@@ -338,6 +339,50 @@ class TestWhatIsRead(unittest.TestCase):
                 self.assertEqual(_read(answer), ReadPage(LINK, "", "A brochure"))
 
 
+class TestLinkedIn(unittest.TestCase):
+    """A job that is shown next to a list has a page of its own."""
+
+    def _read(self, link: str) -> tuple[str, ReadPage]:
+        """Which address was asked for, and what was read."""
+        asked: list[str] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            asked.append(f"https://{request.headers['host']}{request.url.raw_path.decode()}")
+            return _page(POSTING)
+
+        page = read_page(
+            link, find=lambda _host: [PUBLIC], transport=httpx.MockTransport(answer)
+        )
+        return asked[0], page
+
+    def test_the_page_of_the_job_is_read(self) -> None:
+        """What the address says about the way to it is not sent, and the page read is said."""
+        own = "https://www.linkedin.com/jobs/view/42/"
+        for link, read_at in (
+            ("https://www.linkedin.com/jobs/search/?keywords=a&currentJobId=42&start=2", own),
+            ("https://www.linkedin.com/jobs/collections/recommended/?currentJobId=42", own),
+            ("https://www.linkedin.com/comm/jobs/view/42/?trackingId=abc", own),
+            ("https://fr.linkedin.com/jobs/view/engineer-at-acme-42?refId=abc", own),
+            ("https://www.linkedin.com/jobs/view/42?refId=abc&trackingId=abc", ""),
+        ):
+            with self.subTest(link=link):
+                asked, page = self._read(link)
+                self.assertEqual((asked, page.url, page.read_at), (own, link, read_at))
+
+    def test_any_other_address_stays_as_it_is(self) -> None:
+        """A search without a selected job, another part of the site, and another site."""
+        for link in (
+            "https://www.linkedin.com/jobs/search/?keywords=a",
+            "https://www.linkedin.com/jobs/search/?myCurrentJobId=42",
+            "https://www.linkedin.com/company/acme/?currentJobId=42",
+            "https://linkedin.com.example/jobs/search/?currentJobId=42",
+            "https://notlinkedin.com/jobs/view/42?refId=abc",
+        ):
+            with self.subTest(link=link):
+                asked, page = self._read(link)
+                self.assertEqual((asked, page.read_at), (link, ""))
+
+
 class TestWhatIsSaid(unittest.TestCase):
     """A page that cannot be read says why, and what to do instead."""
 
@@ -349,7 +394,7 @@ class TestWhatIsSaid(unittest.TestCase):
     def test_each_answer_of_a_site(self) -> None:
         """What the site answered is said in words, without its number."""
         for status, problem in (
-            (401, LOGIN), (403, BROWSER_ONLY), (429, BROWSER_ONLY), (999, BROWSER_ONLY),
+            (401, LOGIN), (403, BROWSER_ONLY), (429, TOO_OFTEN), (999, BROWSER_ONLY),
             (404, GONE), (410, GONE), (500, SITE_FAILED), (503, SITE_FAILED), (304, SITE_FAILED),
         ):  # fmt: skip
             with self.subTest(status=status):

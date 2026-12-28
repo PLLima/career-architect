@@ -88,11 +88,13 @@ NO_PAGE = (
     "This link leads to a file that is not a page, such as a picture: attach the file, "
     "or paste its text."
 )
+TOO_OFTEN = f"The site asks for a pause: try again in a few minutes, or {_PASTE}."
 
 _STATUS_PROBLEMS = {
     **dict.fromkeys((401, 407), LOGIN),
     # The last one is what LinkedIn answers to anything but a browser.
-    **dict.fromkeys((403, 429, 451, 999), BROWSER_ONLY),
+    **dict.fromkeys((403, 451, 999), BROWSER_ONLY),
+    429: TOO_OFTEN,
     **dict.fromkeys((404, 410), GONE),
 }
 _LOGIN_ADDRESS_RE = re.compile(
@@ -120,6 +122,8 @@ class ReadPage:
     text: str
     # Whether the page goes on after `text`.
     is_cut: bool = False
+    # Where the text is from, when that is not the page asked for but the one that it is about.
+    read_at: str = ""
 
 
 class _PageText(HTMLParser):
@@ -319,12 +323,31 @@ def _title_and_text(content: bytes, kind: str, charset: str | None) -> tuple[str
     return page.title, text
 
 
+# LinkedIn shows a job on a page of its own, or next to the list that it was found in. The rest
+# of such an address tells LinkedIn where and by whom it was found.
+_LINKEDIN_JOB_RE = re.compile(
+    r"^/(?:comm/)?jobs/"
+    r"(?:view/(?:[^/?]*-)?(\d+)/?(?:\?|$)|[^?]*\?(?:.*&)?currentJobId=(\d+)(?:&|$))"
+)
+
+
+def _page_meant(url: httpx.URL) -> httpx.URL:
+    """The page of the job that a link to LinkedIn shows; any other address stays as it is."""
+    found = _LINKEDIN_JOB_RE.search(url.raw_path.decode("ascii"))
+    if not found or not re.search(r"(?:^|\.)linkedin\.com$", url.host):
+        return url
+    return httpx.URL(f"https://www.linkedin.com/jobs/view/{found[1] or found[2]}/")
+
+
 def _read(link: str, find: FindAddresses, transport: httpx.BaseTransport | None) -> ReadPage:
     if len(link) > MAX_LINK_CHARS:
         raise UnreadablePageError(TOO_LONG)
     if re.search(r"\s", link):
         raise UnreadablePageError(NO_LINK)
-    url = httpx.URL(link)
+    asked = httpx.URL(link)
+    url = _page_meant(asked)
+    is_meant = url.path.strip("/") == asked.path.strip("/")
+    read_at = "" if is_meant else str(url)
     ends_at = time.monotonic() + MAX_SECONDS
     for _ in range(MAX_REDIRECTS + 1):
         if time.monotonic() > ends_at:
@@ -351,6 +374,7 @@ def _read(link: str, find: FindAddresses, transport: httpx.BaseTransport | None)
             title=check_line(title, len(title))[:MAX_TITLE_CHARS].strip(),
             text=text[:MAX_PAGE_CHARS].strip(),
             is_cut=len(text) > MAX_PAGE_CHARS,
+            read_at=read_at,
         )
     raise UnreadablePageError(SITE_FAILED)
 

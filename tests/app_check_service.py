@@ -61,7 +61,14 @@ from tests.app_check_github import ScriptedGitHub
 from tests.app_check_google import InventedGoogle
 from tests.app_check_internet import Internet, close_the_door, strays
 from tests.app_check_storage import CLOUD, ScriptedStorage, pictures
-from tests.app_check_website import ADDRESS, SITE, answer_visit, visits
+from tests.app_check_website import (
+    ADDRESS,
+    LINKEDIN,
+    LINKEDIN_ADDRESS,
+    SITE,
+    answer_visit,
+    visits,
+)
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import choice_answer, trilingual_profile
 
@@ -328,8 +335,9 @@ def main() -> None:
             "api.cloudinary.com": storage.answer,
             "res.cloudinary.com": storage.answer,
             SITE: answer_visit,
+            LINKEDIN: answer_visit,
         },
-        addresses={SITE: ADDRESS},
+        addresses={SITE: ADDRESS, LINKEDIN: LINKEDIN_ADDRESS},
     )
     search: Any = ScriptedSearch(internet)
     services = InventedServices(

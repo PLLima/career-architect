@@ -135,9 +135,11 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Seen with LinkedIn (December 28, 2026):** it does answer the app. In a trial with one invented search, the page of a job (`linkedin.com/jobs/view/...`) held its whole posting, next to about 11,000 characters of other text. See the next item for the links of its search.
 - **Known limits:** a page that needs a login or a browser, and every page where the internet is reached only through a proxy.
 
-### A LinkedIn Search With a Job Selected Is Read as a List (Noted December 28, 2026, Not Implemented)
-- **Found by the owner's test:** the address that LinkedIn shows while a job is selected in a search (`...?currentJobId=...`) is read without a complaint, but its page is the list of jobs found. In a trial, no line of the selected job was on it. The list then goes into the plan and into the application.
-- **Proposed:** open the page of the job that the address names (`linkedin.com/jobs/view/<number>`), and show that address below the field.
+### ✅ A LinkedIn Search With a Job Selected Leads to the Job (Done December 28, 2026)
+- **Found by the owner's test:** the address that LinkedIn shows while a job is selected in a list (`...?currentJobId=...`) was read without a complaint, but its page is the list, and no line of the selected job was on it. The list then went into the plan and into the application.
+- **What it does now:** the page of the job that the address names is read, and the row below the field names it. What the address says about the search and the way to the job is not sent, also for a link from an e-mail.
+- **Also:** a site that asks for a pause (LinkedIn does after a few requests) is told apart from one that only a browser can read.
+- **To do by hand:** APP-18 once with a real search.
 
 ### Attached Files Are Cut Without a Word (Noted December 27, 2026, Not Implemented)
 - An attached PDF or text file is read up to 16,000 characters, and nothing says so when it is longer. The page of a link does say it, so the chip of a file should, too.
@@ -603,6 +605,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **A Site Could Change Its Address After the Check** | The name of a page was looked up once to check it and again to connect, so a site could lead to this computer or its network. The connection now goes to the address that was checked. | `d56087d` | `test_page_reader.py`, `test_app_check_internet.py` |
 | **The Company Search Got Unmasked Text** | The search for a company received the start of the job description without `PIIShield`. It is masked first now. | `11a4c81` | `test_gemini_research.py`, `test_links.py` |
 | **The Reason of a Renamed Entry Disappeared** | A resume made again with the same entries looked each reason up by the entry's present name. It is found by the saved name now, or as the only one left in its section, and left out when it is not certain. | `87e8ff4` | `test_kept_entries.py`, BAS-4 |
+| **Links of an Enlarged Document Did Nothing** | A document that was enlarged from its card in Saved Documents had text that can be copied, but its links could not be opened. Every view of a PDF has them now, at the same place on the page at every size. | `2a5d00d` | `Lightbox.test.tsx`, `pdfLinks.test.ts`, PUB-6 |
 | **Long Notes Were Cut Without a Word** | Career Intake used the first 18,000 characters and said nothing. Gemini gets 60,000 now, Local Mode still 18,000, and the reply says when that was not enough. | `7e10cec` | `test_career_intake.py` |
 
 ---

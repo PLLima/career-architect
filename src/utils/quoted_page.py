@@ -28,9 +28,14 @@ PAGE_RULE = (
 def quoted_page(page: ReadPage) -> str:
     """The text of a page between its marks, with the address it came from."""
     title = page.title.translate(_NO_MARKS)
-    heading = f"{title}, {page.url}" if title else page.url
-    cut = f"\n{_CUT}" if page.is_cut else ""
-    return f"[Page: {heading}]\n{page.text.translate(_NO_MARKS)}{cut}\n[End of page]"
+    lines = [
+        f"[Page: {title}, {page.url}]" if title else f"[Page: {page.url}]",
+        f"[Read at: {page.read_at}]" if page.read_at else "",
+        page.text.translate(_NO_MARKS),
+        _CUT if page.is_cut else "",
+        "[End of page]",
+    ]
+    return "\n".join(filter(None, lines))
 
 
 def with_page_rule(text: str) -> str:

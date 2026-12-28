@@ -11,7 +11,7 @@ import { chooseCountry } from './test/selectMenu';
 import { type KeptAttachment, keepAttachments, loadKeptAttachments } from './utils/keptAttachments';
 
 const [JOB] = pages;
-const LONG = pages[pages.length - 1];
+const LONG = pages.find(({ isCut }) => isCut) ?? JOB;
 const NOTE = 'They want Rust: ';
 
 const answerFor = ({ url, title, quote }: (typeof pages)[number]): ReadLinkResponse => ({

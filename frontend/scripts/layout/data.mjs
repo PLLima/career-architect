@@ -687,7 +687,8 @@ function pageOf(url) {
   const about = url.includes('currentJobId')
     ? '[Read at: https://www.linkedin.com/jobs/view/4242424242/]\n'
     : url.includes('/search')
-      ? '[List of 3,432 jobs, the first 1,380 read]\n'
+      ? '[Read at: https://job-boards.eu.greenhouse.io/invented-company-with-a-long-name]\n' +
+        '[List of 3,432 jobs, the first 1,380 read]\n'
       : url.includes('/students')
         ? '[No job posting was recognized]\n'
         : '';

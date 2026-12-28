@@ -223,6 +223,21 @@ export const linkTests = {
     await app.seesNo(hint);
     await expectOpened(app, ['/students']);
   },
+  'APP-24': async (app) => {
+    await openHandout(app, `${SITE}/careers`);
+    await readFirst(app);
+    await app.sees('TEST Careers at Example Robotics', links(app));
+    await app.sees('List of 2 jobs, all read', links(app));
+    await app.sees(/^The jobs were read at: /, links(app));
+    const own = links(app).getByRole('link', { name: 'test-robotics.bamboohr.com/careers' });
+    await app.expect('Where the jobs are', () => own.getAttribute('href'), JOB_SYSTEM);
+    await app.button(/^Show Text/).click();
+    const text = links(app).getByRole('region');
+    await app.sees(/TEST Gripper Trainee\n- TEST Balance Trainee/, text);
+    await app.sees(/You will work with people who build robots/, text);
+    const rules = '/robots.txt';
+    await expectOpened(app, ['/careers', rules, rules, '/careers/list']);
+  },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);
     await readFirst(app);

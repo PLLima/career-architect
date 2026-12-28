@@ -58,6 +58,13 @@ _PAGES: Final = {
         "get a mentor, and present their work at the end of the summer. Many of them come back "
         "after their studies. Our recruiters visit several schools and answer every question.",
     ),
+    "/careers": _page(
+        "TEST Careers at Example Robotics",
+        "You will work with people who build robots that exist only here. We are a small team "
+        "with a large workshop, and everybody can try an idea on a Friday afternoon. The first "
+        "week is for looking around, and the second one for your first robot. "
+        f"<a href='https://{JOB_SYSTEM}/careers'>Our open positions</a>",
+    ),
     "/login": _page("Sign in", '<input type="password">'),
     # Its text is only there for search engines, and in a browser.
     "/jobs/in-a-browser": (

@@ -349,6 +349,12 @@ def is_of_kind(url: str, kind: tuple[str, ...]) -> bool:
     return _kind_of(address) == kind and is_one
 
 
+def is_about_jobs(url: str, title: str) -> bool:
+    """Whether a page says in its address or its title that it is about jobs."""
+    address = urlsplit(url)
+    return bool(_JOB_WORDS & _words(f"{address.hostname} {address.path} {title}"))
+
+
 def names_a_job(url: str) -> bool:
     """Whether an address looks like that of the page of one job."""
     kind = _kind_of(urlsplit(url))

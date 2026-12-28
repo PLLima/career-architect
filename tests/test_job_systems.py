@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 
+from src.utils.job_sites import board_on
 from src.utils.job_systems import Question, question_for
 from src.utils.page_content import read_data
 from src.utils.page_reader import NO_JOBS, ReadPage, read_page
@@ -454,6 +455,156 @@ class TestPagesThatNameTheirSystem(unittest.TestCase):
         self.assertEqual(str(caught.exception), BROWSER_ONLY)
         _, asked = _read(f"https://{at}", {at: EMPTY.replace("<body>", f"<body>{PROSE * 3}")})
         self.assertEqual(asked, [f"GET {at}"])
+
+
+class TestPagesThatNameABoard(unittest.TestCase):
+    """The careers page of an employer leads to the job system where its jobs are."""
+
+    LINK = "https://acme.example/careers"
+    BOARD = "job-boards.greenhouse.io/acme"
+    # The page is about working there. Its menu and its button are no sentences.
+    SENTENCE = "You build engines for small rockets with a small team. "
+    ABOUT = f"<h1>Work with us</h1><p>{SENTENCE * 9}</p>"
+    LISTED = "".join(f"<a href='/acme/jobs/420{n}'>Test Engineer {n}</a><br>" for n in range(6))
+
+    def _page(self, names: str) -> str:
+        return EMPTY.replace("<body>", f"<body>{self.ABOUT}{names}")
+
+    def test_the_ways_to_name_a_board(self) -> None:
+        """In a link, a frame, a program, or data, also with its marks masked."""
+        oracle = "acme.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1"
+        for named, board in (
+            ("boards.greenhouse.io/acme", self.BOARD),
+            ("boards.greenhouse.io/acme/jobs/42", self.BOARD),
+            ("boards.greenhouse.io/embed/job_board/js?for=acme", self.BOARD),
+            ("boards.greenhouse.io/embed/job_board?b=x&amp;for=acme", self.BOARD),
+            ("boards-api.greenhouse.io\\/v1\\/boards\\/acme\\/jobs", self.BOARD),
+            ("job-boards.eu.greenhouse.io/acme", "job-boards.eu.greenhouse.io/acme"),
+            ("jobs.lever.co/acme?location=Paris", "jobs.lever.co/acme?location=Paris"),
+            ("api.eu.lever.co/v0/postings/acme", "jobs.eu.lever.co/acme"),
+            ("jobs.ashbyhq.com/acme/embed", "jobs.ashbyhq.com/acme"),
+            ("api.ashbyhq.com/posting-api/job-board/acme", "jobs.ashbyhq.com/acme"),
+            ("apply.workable.com/acme/j/0A1B/", "apply.workable.com/acme/"),
+            ("apply.workable.com/api/v1/widget/accounts/acme", "apply.workable.com/acme/"),
+            ("ats.rippling.com/en-GB/acme/jobs", "ats.rippling.com/acme/jobs"),
+            ("jobs.smartrecruiters.com/Acme/42-buyer", "careers.smartrecruiters.com/Acme"),
+            ("acme.wd3.myworkdayjobs.com/en-US/Jobs", "acme.wd3.myworkdayjobs.com/Jobs"),
+            (f"{oracle}/", f"{oracle}/jobs"),
+            ("acme.recruitee.com/o/buyer", "acme.recruitee.com/"),
+            ("acme.breezy.hr", "acme.breezy.hr/"),
+            ("acme.pinpointhq.com/en", "acme.pinpointhq.com/"),
+            ("acme.na.teamtailor.com/", "acme.na.teamtailor.com/jobs"),
+            ("acme.bamboohr.com/js/embed.js", "acme.bamboohr.com/careers"),
+            ("acme.applytojob.com/apply", "acme.applytojob.com/apply"),
+            ("acme.jobs.personio.com/?language=en", "acme.jobs.personio.com/?language=en"),
+        ):
+            with self.subTest(named=named):
+                self.assertEqual(
+                    board_on(f'<a href="https://{named}">Jobs</a>', self.LINK), f"https://{board}"
+                )
+
+    def test_pages_that_name_none(self) -> None:
+        """Or several, the system itself, or their own."""
+        for named in (
+            ("jobs.lever.co/acme", "jobs.lever.co/other"),
+            ("www.bamboohr.com/careers", "help.workable.com/x"),
+            ("apply.workable.com/", "boards.greenhouse.io/embed"),
+            ("acme.example/jobs.lever.co", "acme.example/careers"),
+        ):
+            with self.subTest(named=named):
+                links = "".join(f"<a href='https://{address}'>Jobs</a>" for address in named)
+                self.assertEqual(board_on(links, self.LINK), "")
+        own = "<a href='https://jobs.lever.co/acme'></a>"
+        self.assertEqual(board_on(own, "https://jobs.lever.co/acme/42"), "")
+
+    def test_the_jobs_come_from_the_board(self) -> None:
+        """With what the page says about working there, and where they were read."""
+        names = "<a href='https://boards.greenhouse.io/acme'>Open positions</a>"
+        replies = {"acme.example/careers": self._page(names), self.BOARD: self.LISTED}
+        page, asked = _read(self.LINK, replies)
+        self.assertEqual(_listed(page)[0], ("Test Engineer 0", f"https://{self.BOARD}/jobs/4200"))
+        self.assertEqual((page.title, page.read_at), ("Jobs", f"https://{self.BOARD}"))
+        self.assertIn("You build engines", page.text)
+        self.assertNotIn("Open positions", page.text)
+        self.assertEqual(asked, ["GET acme.example/careers", f"GET {self.BOARD}"])
+
+    def test_a_page_with_some_of_the_jobs(self) -> None:
+        """Those of the board are used when the page itself says that there are more."""
+        for named, title, count in (
+            ("View all jobs", "Test Engineer", 6),
+            ("Visit us", "Test Engineer", 4),
+            # The board is that of one of the employers whose jobs the site shows.
+            ("View all jobs", "Welding Engineer", 4),
+        ):
+            with self.subTest(named=named, title=title):
+                some = "".join(f"<a href='/jobs/{n}'>{title} {n}</a><br>" for n in range(4))
+                page = f"{some}<a href='https://{self.BOARD}'>{named}</a>"
+                replies = {"acme.example/careers": page, self.BOARD: self.LISTED}
+                self.assertEqual(len(_listed(_read(self.LINK, replies)[0])), count)
+
+    def test_the_job_that_a_page_shows_out_of_its_system(self) -> None:
+        """Its number is in the address, and its text only in the frame."""
+        frame = "<iframe src='https://boards.greenhouse.io/embed/job_app?for=acme'></iframe>"
+        replies = {
+            "acme.example/careers": f"<script></script>{frame}",
+            f"{self.BOARD}/jobs/42": f"<title>Buyer</title><h1>Buyer</h1>{PROSE * 3}",
+        }
+        page, _ = _read(f"{self.LINK}?gh_jid=42", replies)
+        self.assertEqual((page.title, page.read_at), ("Buyer", f"https://{self.BOARD}/jobs/42"))
+        self.assertIsNone(page.jobs)
+        ashby = "<script src='https://jobs.ashbyhq.com/acme/embed'></script>"
+        self.assertEqual(
+            board_on(ashby, f"{self.LINK}?ashby_jid={NUMBER}"),
+            f"https://jobs.ashbyhq.com/acme/{NUMBER}",
+        )
+        self.assertEqual(
+            board_on(ashby, f"{self.LINK}?ashby_jid=../x&gh_jid=42"),
+            "https://jobs.ashbyhq.com/acme",
+        )
+
+    def test_a_board_that_says_nothing_to_use(self) -> None:
+        """The page is read as it is: the board is closed, empty, not allowed, or leads on."""
+        names = "<a href='https://boards.greenhouse.io/acme'>Open positions</a>"
+        third = EMPTY.replace("<body>", "<body><a href='https://jobs.lever.co/acme'>Jobs</a>")
+        for board in (404, EMPTY, third):
+            with self.subTest(board=board):
+                page, asked = _read(
+                    self.LINK, {"acme.example/careers": self._page(names), self.BOARD: board}
+                )
+                self.assertIn("You build engines", page.text)
+                self.assertEqual((page.jobs, page.read_at, len(asked)), (None, "", 2))
+        closed = httpx.Response(200, text="User-agent: *\nDisallow: /acme")
+        _, asked = _read(
+            self.LINK,
+            {
+                "acme.example/careers": self._page(names),
+                "job-boards.greenhouse.io/robots.txt": closed,
+                self.BOARD: self.LISTED,
+            },
+        )
+        self.assertEqual(asked, ["GET acme.example/careers"])
+
+    def test_a_board_that_leads_to_the_page(self) -> None:
+        """It is not asked a second time for what it just led to."""
+        names = "<a href='https://acme.recruitee.com/o/buyer'>Buyer</a>"
+        there = httpx.Response(302, headers={"location": self.LINK})
+        replies = {"acme.recruitee.com/": there, "acme.example/careers": self._page(names)}
+        page, asked = _read("https://acme.recruitee.com/", replies)
+        self.assertEqual((page.read_at, len(asked)), ("", 2))
+
+    def test_pages_that_are_about_something_else(self) -> None:
+        """A posting that is read well, and an article that is not about jobs, stay as they are."""
+        names = "<a href='https://boards.greenhouse.io/acme'>Our jobs</a>"
+        article = self._page(names).replace("Jobs</title>", "Rockets</title>")
+        posting = self._page(f"<p>Contract type: Internship</p>{names}")
+        for link, body in (
+            ("https://acme.example/blog/rockets", article),
+            ("https://acme.example/careers/buyer", posting),
+        ):
+            with self.subTest(link=link):
+                replies = {link.removeprefix("https://"): body, self.BOARD: self.LISTED}
+                page, asked = _read(link, replies)
+                self.assertEqual((page.jobs, len(asked)), (None, 1))
 
 
 class TestWhatAnInterfaceDoesNotSay(unittest.TestCase):

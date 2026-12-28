@@ -159,6 +159,18 @@ describe('the links under a field', () => {
     expect(within(rows()[0]).getByRole('status')).toHaveTextContent('4 characters read');
   });
 
+  it('say in which job system the jobs of an employer were read', async () => {
+    const link = 'https://acme.example/careers';
+    const readAt = 'https://jobs.lever.co/acme';
+    const quote = `[Page: Careers, ${link}]\n[Read at: ${readAt}]\n[List of 1 job, all read]\n- Buyer\n[End of page]`;
+    const readLink = vi.fn<ReadLink>().mockResolvedValue({ url: link, title: 'Careers', quote });
+    render(<Harness readLink={readLink} startsWith={link} />);
+    fireEvent.click(button(/^Read This Link/));
+    expect(await screen.findByRole('link', { name: 'jobs.lever.co/acme' })).toHaveAttribute('href', readAt);
+    expect(screen.getByText(/^The jobs were read at:/)).toBeVisible();
+    expect(screen.getByText('List of 1 job, all read')).toBeVisible();
+  });
+
   it('say why a page could not be read, and leave everything as it was', async () => {
     const { readLink, answers } = slowReader();
     render(<Harness readLink={readLink} startsWith={JOB} />);

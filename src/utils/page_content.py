@@ -9,15 +9,25 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from urllib.parse import urlsplit
 
 from src.utils.job_data import JobPosting, has_no_jobs, jobs_in, posting_in
-from src.utils.job_lists import MIN_JOBS, JobList, ListedJob, find_jobs, is_of_kind
+from src.utils.job_lists import (
+    MIN_JOBS,
+    JobList,
+    ListedJob,
+    find_jobs,
+    is_about_jobs,
+    is_of_kind,
+)
+from src.utils.job_sites import board_on, is_job_page
 from src.utils.job_systems import Question, question_on
 from src.utils.list_pages import count_said, next_part, other_parts, shows_more
 from src.utils.page_data import named_postings, postings_in
 from src.utils.page_tree import Element, follow_base, read_tree, text_of
 from src.utils.page_values import values_in
 from src.utils.posting_signs import looks_like_posting
+from src.utils.site_answers import BROWSER_ONLY, LOGIN
 
 # A description as long as this is that of the whole job, and not its first lines.
 _WHOLE_DESCRIPTION = 1_000
@@ -29,7 +39,8 @@ _SENTENCE = 80
 # What a page has around its main part, such as a question about cookies, does not count when
 # that part says at least this.
 _MAIN_TEXT = 500
-# A page that programs fill has less text than the first, and fewer sentences than the second.
+# A page that is nothing but a login, or that programs fill, has less text than the first; and
+# the latter has fewer sentences than the second.
 _LITTLE_TEXT = 1_000
 _FEW_SENTENCES = 250
 # The card of a job in a list says less than this; one that says more holds the page itself.
@@ -56,6 +67,16 @@ class ListPart:
 
 
 @dataclass(frozen=True)
+class Elsewhere:
+    """Where a job system has the same as a page, or more of it."""
+
+    # What it can be asked for the same.
+    asks: Question | None = None
+    # Its page with all jobs of the employer, or with the one that the page is about.
+    board: str = ""
+
+
+@dataclass(frozen=True)
 class PageContent:
     """What a page is called and says, and its jobs when it lists some."""
 
@@ -64,14 +85,20 @@ class PageContent:
     listed: ListPart | None = None
     # Whether it looks like the posting of a job.
     is_posting: bool = True
-    asks_password: bool = False
-    # Whether the page shows what it is about only once a browser has run its programs.
-    needs_browser: bool = False
-    # What the job system behind the page can be asked for the same.
-    asks: Question | None = None
+    # Why the page does not show what it is about: `LOGIN` or `BROWSER_ONLY`.
+    problem: str = ""
+    elsewhere: Elsewhere = Elsewhere()
+    # Where this was read, when that is another page than the one that was asked for.
+    read_at: str = ""
+
+    @property
+    def needs_browser(self) -> bool:
+        """Whether the page shows what it is about only once a browser has run its programs."""
+        return self.problem == BROWSER_ONLY
 
 
-def _sentences(text: str) -> str:
+def sentences_of(text: str) -> str:
+    """The sentences of a text, without the names of filters, buttons and jobs around them."""
     return "\n\n".join(line for line in text.splitlines() if len(line) >= _SENTENCE)
 
 
@@ -93,15 +120,19 @@ def _without_other_jobs(part: Element, found: JobList | None) -> str:
     return text_of(part, without={card for card in cards if len(text_of(card)) < _CARD_CHARS})
 
 
-def _needs_browser(root: Element, text: str) -> bool:
+def _problem_of(root: Element, text: str) -> str:
+    """Why a page does not show what it is about, or nothing."""
+    if len(text) >= _LITTLE_TEXT:
+        return ""
+    if any(e.attributes.get("type") == "password" for e in root.every("input")):
+        return LOGIN
     has_programs = next(root.every("script"), None) is not None
-    is_short = len(text) < _LITTLE_TEXT and len(_sentences(text)) < _FEW_SENTENCES
-    return has_programs and is_short
+    return BROWSER_ONLY if has_programs and len(sentences_of(text)) < _FEW_SENTENCES else ""
 
 
 def _shows(text: str, posting: JobPosting) -> bool:
     """Whether the text of a page has what its data says about the job."""
-    lines = _sentences(posting.text).split("\n\n")
+    lines = sentences_of(posting.text).split("\n\n")
     return sum(line in text for line in lines) > len(lines) / 2
 
 
@@ -125,6 +156,7 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     root = read_tree(html)
     follow_base(root, url)
     title = " ".join(next((e.source for e in root.every("title")), "").split())
+    board = board_on(html, url) if not first and is_about_jobs(url, title) else ""
     values = tuple(values_in(root))
     postings = postings_in(values, url) or postings_in(named_postings(root), url)
     if len(postings) == 1 and not first:
@@ -138,17 +170,18 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
         title,
         whole,
         is_posting=looks_like_posting(whole, url),
-        asks_password=any(e.attributes.get("type") == "password" for e in root.every("input")),
-        needs_browser=_needs_browser(root, whole),
-        asks=question_on(root, url),
+        problem=_problem_of(root, whole),
+        elsewhere=Elsewhere(question_on(root, url), board),
     )
+    if page.is_posting and not is_job_page(urlsplit(board)):
+        page = replace(page, elsewhere=replace(page.elsewhere, board=""))
     found = find_jobs(root, url, first.kind if first else ())
     if found and is_of_kind(url, found.kind):
         return replace(page, text=_without_other_jobs(part, found))
     data = jobs_in(values, url)
     shown = found.jobs if found else ()
     jobs = max(shown, tuple(posting.job for posting in postings), data.jobs, key=len)
-    rest = _sentences(text_of(part, without=found.cards if found else ()))
+    rest = sentences_of(text_of(part, without=found.cards if found else ()))
     is_list = len(jobs) >= _FEW_JOBS or (len(jobs) >= MIN_JOBS and len(rest) <= _MUCH_TEXT)
     if not (is_list or (jobs and (first or (found and found.is_certain)))):
         return page
@@ -166,7 +199,9 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
         said=max(said, data.total if len(data.jobs) == len(jobs) else 0),
         goes_on=goes_on,
     )
-    return PageContent(title, rest, listed, asks=page.asks)
+    is_partial = goes_on or (following is None and listed.said > len(jobs))
+    elsewhere = replace(page.elsewhere, board=board if is_partial else "")
+    return PageContent(title, rest, listed, elsewhere=elsewhere)
 
 
 def read_data(source: str, url: str, asked: Question) -> PageContent | None:

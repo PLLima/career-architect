@@ -102,5 +102,18 @@
     "isCut": false,
     "hasNoPosting": true,
     "quote": "[Page: Internships at Acme, https://careers.example/students]\n[No job posting was recognized]\nWe look for people who like rockets.\n[End of page]"
+  },
+  {
+    "url": "https://acme.example/careers",
+    "title": "Careers at Acme",
+    "text": "- Buyer | Lyon\n- Test Engineer | Paris\n\nWe build engines for small rockets.",
+    "isCut": false,
+    "readAt": "https://jobs.lever.co/acme",
+    "jobs": {
+      "read": 2,
+      "total": 2,
+      "isWhole": true
+    },
+    "quote": "[Page: Careers at Acme, https://acme.example/careers]\n[Read at: https://jobs.lever.co/acme]\n[List of 2 jobs, all read]\n- Buyer | Lyon\n- Test Engineer | Paris\n\nWe build engines for small rockets.\n[End of page]"
   }
 ]

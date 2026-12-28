@@ -3,10 +3,11 @@ Reads the page of the public internet that somebody asked for, such as a job pos
 jobs that a company offers. How a site is asked, and what it does not learn, is in
 `site_answers.py`.
 
-No link of a page is followed, except for the next part of a list of jobs at the same site. When
-the jobs are those of a job system, it is asked for them instead of the page, or after it, as
-the page itself does in a browser (`job_systems.py`), and only if the site allows programs to
-ask (`site_rules.py`).
+No link of a page is followed, with two exceptions: the next part of a list of jobs at the same
+site, and the one job system where the page of an employer says that its jobs are. A job system
+is asked for them instead of the page, or after it, as the page itself does in a browser
+(`job_systems.py`). Whatever the person did not ask for by its address is only read when its
+site allows programs to do so (`site_rules.py`).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import SplitResult, urlsplit
 
 import httpx
@@ -24,7 +25,13 @@ from src.utils.entry_checks import check_line, check_text
 from src.utils.job_lists import ListedJob, list_text, that_fit
 from src.utils.job_sites import is_job_page, site_of
 from src.utils.job_systems import Question, data_beside, question_for
-from src.utils.page_content import ListPart, PageContent, read_data, read_html
+from src.utils.page_content import (
+    ListPart,
+    PageContent,
+    read_data,
+    read_html,
+    sentences_of,
+)
 from src.utils.site_answers import (
     BROWSER_ONLY,
     DATA,
@@ -57,8 +64,6 @@ MAX_LIST_PARTS = 60
 # What a job system answers that says more than its page, which shows nothing: that the job is
 # gone, or that it wants a pause.
 _SAID_BY_SYSTEM = frozenset({404, 410, 429})
-# A page that asks for a password and says no more than this is nothing but a login.
-_LOGIN_TEXT = 1_000
 
 TOO_LONG = "This link is too long to be opened: paste the text of the page instead."
 NO_TEXT = f"The app finds no text on this page: open it in your browser, and {PASTE}."
@@ -115,7 +120,7 @@ def _read_answer(answer: Answer, first: ListPart | None = None) -> PageContent:
     if answer.kind not in HTML_TYPES:
         return PageContent("", answer.text)
     page = read_html(answer.text, answer.url, first)
-    if page.asks_password and len(page.text) < _LOGIN_TEXT:
+    if page.problem == LOGIN:
         raise UnreadablePageError(LOGIN)
     return page
 
@@ -148,10 +153,35 @@ class _Reading:
         answer = ask_site(asked.asked_at, ends_at, self.network, wanted=DATA, sends=asked.sent)
         return read_data(answer.text, url, asked)
 
-    def content_at(self, url: str) -> PageContent:
+    def _at_board(self, page: PageContent, url: str) -> PageContent | None:
+        """
+        What a job system has of the employer whose page names it: all jobs, or the one that the
+        page is about. None when it says nothing to use, does not allow programs to ask, or is
+        what led from `url` to this page.
+        """
+        board = page.elsewhere.board
+        if not board or urlsplit(board).netloc == urlsplit(url).netloc:
+            return None
+        try:
+            if not may_ask(board, self._ask):
+                return None
+            found = self.content_at(board, is_named=True)
+        except UnreadablePageError:
+            return None
+        if not found.listed:
+            return replace(found, read_at=board) if is_job_page(urlsplit(board)) else None
+        # A site with the jobs of many employers can name the job system of one of them.
+        shown = {job.title for job in page.listed.jobs} if page.listed else set()
+        titles = {job.title for job in found.listed.jobs}
+        if not titles or (shown and not shown & titles):
+            return None
+        return replace(found, title=page.title, text=sentences_of(page.text), read_at=board)
+
+    def content_at(self, url: str, is_named: bool = False) -> PageContent:
         """
         What the page at `url` is about. Its job system is asked first when the address is that
-        of one, and after the page when only the page says which one it is.
+        of one, and after the page when only the page says which one it is. A page that is named
+        by another one (`is_named`) leads to no third.
         """
         problems: list[UnreadablePageError] = []
 
@@ -171,8 +201,10 @@ class _Reading:
         page = _read_answer(answer)
         # A short address can lead to that of a job system.
         moved = question_for(answer.url) if answer.url != url else None
-        if content := told(moved or page.asks, answer.url):
+        if content := told(moved or page.elsewhere.asks, answer.url):
             return content
+        if not is_named and (at_board := self._at_board(page, url)):
+            return at_board
         if not page.needs_browser:
             return page
         # The job system knows that there is no such job, or asks for a pause.
@@ -268,8 +300,10 @@ def read_page(
     if first := content.listed:
         if not first.jobs:
             raise UnreadablePageError(NO_JOBS)
-        jobs = _all_jobs(first, lambda following: reading.next_part(following, first, str(url)))
+        at = content.read_at or str(url)
+        jobs = _all_jobs(first, lambda following: reading.next_part(following, first, at))
         text = f"{list_text(jobs.listed)}\n\n{text}"
+    is_other = url.path.strip("/") != asked.path.strip("/")
     # Without characters that the database cannot store.
     text = check_text(text, len(text)).strip()
     if not text:
@@ -280,7 +314,7 @@ def read_page(
         text=text[:MAX_PAGE_CHARS].strip(),
         # A list says itself how much of it is there.
         is_cut=len(text) > MAX_PAGE_CHARS and jobs is None,
-        read_at="" if url.path.strip("/") == asked.path.strip("/") else str(url),
+        read_at=content.read_at or (str(url) if is_other else ""),
         jobs=jobs,
         has_no_posting=jobs is None and not content.is_posting,
     )

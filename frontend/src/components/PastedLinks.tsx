@@ -157,7 +157,7 @@ function Row({
             </a>
             {page?.readAt && (
               <p className="cursor-text select-text text-text-muted">
-                Read on the page of the job itself:{' '}
+                {page.jobs ? 'The jobs were read at:' : 'Read on the page of the job itself:'}{' '}
                 <a
                   href={page.readAt}
                   target="_blank"

@@ -47,7 +47,7 @@ GitHub also runs both programs after every change to the main branch, and the te
 
 - **🤖 alone**: nothing. Skip the test.
 - **🤖 with another mark**: only what this table says. Look at a **€** test when the model, or what it is asked, has changed, at a **🌐** test when publishing has changed, and at a **💻** test once on each new system, because the installed window draws its pages with another browser (WebKit on Linux and macOS).
-- **APP-18, APP-20 and APP-22**: a program does them with invented sites. LinkedIn, job systems and the sites of companies change without notice, so do these three by hand before a release, too. They cost nothing.
+- **APP-18, APP-20, APP-22 and APP-24**: a program does them with invented sites. LinkedIn, job systems and the sites of companies change without notice, so do these four by hand before a release, too. They cost nothing.
 - **Without 🤖**: the whole test. A person has to install something, restart the computer, listen, or judge what a real model wrote.
 
 | Mark | What the program does not see | Tests |
@@ -242,6 +242,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-21 🤖 € | Attach a short file and a PDF of about six full pages to the job description, and generate a resume. Close the app and open it again. | Once the files are read, a line below them names the long one and says how many of its characters are used. It is still there after the restart. |
 | ☐ | APP-22 🤖 | Turn on **Networking Handout (In-Person)**. Paste the address of a company's jobs at a job system that shows nothing without a browser, such as `https://apply.workable.com/` with the name of a company behind it, or one at `myworkdayjobs.com`, `bamboohr.com` or `ats.rippling.com`. Select **Read This Link**. Do the same with the link of one of these jobs. | The first row says how many jobs were read, and **Show Text** lists them with their places. The second one shows the whole posting. When the app cannot use the filters of an address, the row says so. |
 | ☐ | APP-23 🤖 | Paste the address of a page about internships or about working at a company, which describes no job and lists none, and select **Read This Link**. Generate a resume, or turn **Networking Handout (In-Person)** on. | The row says that the page does not look like the posting of a job, that it is used as it is, and that the link of the job itself is better. **Show Text** and **Generate Resume** work as with any page. For a handout, nothing is said. |
+| ☐ | APP-24 🤖 | Turn on **Networking Handout (In-Person)**. Paste the address of the page on which a company talks about working there, and whose button for open positions leads to a job system such as Greenhouse, Lever or Ashby. Select **Read This Link** and **Show Text**. | The row has the title of the page, says how many jobs were read, and names the address of the job system where they were read. The text has these jobs, and then what the page says about working there. |
 
 ### 8. Networking handout (NET)
 
@@ -460,7 +461,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, APP-22, APP-23, NET-2, NET-4, NET-5 and TRK-37 |
+| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, APP-22 to APP-24, NET-2, NET-4, NET-5 and TRK-37 |
 | How an attached file is read | INT-2 to INT-4, INT-19, APP-6 and APP-21 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |

@@ -108,7 +108,7 @@ class Internet:
     def is_the_only_one(self) -> Iterator[None]:
         """Until this is left, every connection and every lookup of the app ends here."""
         with (
-            patch("src.utils.page_reader.find_addresses", self.find_addresses),
+            patch("src.utils.site_answers.find_addresses", self.find_addresses),
             patch.object(
                 httpx.HTTPTransport, "handle_request", lambda _, request: self.answer(request)
             ),

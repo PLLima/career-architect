@@ -20,7 +20,7 @@ from src.utils.company_profile import CompanyProfile
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.intake_prompt import build_intake_prompt
 from src.utils.job_lists import ListedJob
-from src.utils.page_reader import GONE, ReadJobs, ReadPage, UnreadablePageError
+from src.utils.page_reader import ReadJobs, ReadPage
 from src.utils.quoted_page import (
     LIST_RULE,
     PAGE_RULE,
@@ -29,6 +29,7 @@ from src.utils.quoted_page import (
     without_listed_jobs,
 )
 from src.utils.running_work import RunStoppedError
+from src.utils.site_answers import GONE, UnreadablePageError
 from src.utils.strategy_resolution import StrategyResolution
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import trilingual_profile
@@ -126,7 +127,7 @@ class TestNothingIsOpenedByItself(unittest.TestCase):
             "provider": "gemini",
         }
         with (
-            patch("src.utils.page_reader.find_addresses") as look_up,
+            patch("src.utils.site_answers.find_addresses") as look_up,
             patch.object(httpx.HTTPTransport, "handle_request") as connect,
             self.assertLogs(level="ERROR"),
         ):

@@ -13,31 +13,33 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 
-from src.utils import page_reader
+from src.utils import page_reader, site_answers
 from src.utils.page_reader import (
+    MAX_PAGE_CHARS,
+    NO_PDF_TEXT,
+    NO_TEXT,
+    TOO_LONG,
+    ReadPage,
+    read_page,
+)
+from src.utils.running_work import RunStoppedError, stoppable_run
+from src.utils.site_answers import (
     BROWSER_ONLY,
     GONE,
     LOGIN,
-    MAX_PAGE_CHARS,
     MAX_REDIRECTS,
     NO_LINK,
     NO_PAGE,
-    NO_PDF_TEXT,
-    NO_TEXT,
     NOT_FOUND,
     NOT_PUBLIC,
     NOT_REACHED,
     SITE_FAILED,
     TOO_LARGE,
-    TOO_LONG,
     TOO_OFTEN,
     TOO_SLOW,
-    ReadPage,
     UnreadablePageError,
     is_public_address,
-    read_page,
 )
-from src.utils.running_work import RunStoppedError, stoppable_run
 
 PUBLIC = "93.184.216.34"
 LINK = "https://careers.example/jobs/42"
@@ -163,7 +165,7 @@ class TestWhereItConnects(unittest.TestCase):
             for address in (PUBLIC, "127.0.0.1", "127.0.0.1")
         ]
         with (
-            patch("src.utils.page_reader.socket.getaddrinfo", side_effect=answers) as looked_up,
+            patch("src.utils.site_answers.socket.getaddrinfo", side_effect=answers) as looked_up,
             patch("socket.create_connection", side_effect=ConnectionRefusedError) as connected,
             self.assertRaises(UnreadablePageError) as caught,
         ):
@@ -261,8 +263,8 @@ class TestWhereItConnects(unittest.TestCase):
             thread = threading.Thread(target=server.handle_request)
             thread.start()
             with (
-                patch.object(page_reader, "is_public_address", return_value=True),
-                patch.object(page_reader, "_WEB_PORTS", {port}),
+                patch.object(site_answers, "is_public_address", return_value=True),
+                patch.object(site_answers, "_WEB_PORTS", {port}),
                 # A proxy would look the name up again.
                 patch.dict("os.environ", {"HTTP_PROXY": "http://127.0.0.1:9"}),
             ):
@@ -579,9 +581,9 @@ class TestWhatIsSaid(unittest.TestCase):
         self.assertEqual(
             self._problem(httpx.Response(200, headers=HTML, content=endless())), TOO_LARGE
         )
-        with patch("src.utils.page_reader.time.monotonic", side_effect=[0.0, 1.0, 26.0]):
+        with patch("src.utils.site_answers.time.monotonic", side_effect=[0.0, 1.0, 26.0]):
             self.assertEqual(self._problem(_page(POSTING)), TOO_SLOW)
-        with patch("src.utils.page_reader.time.monotonic", side_effect=[0.0, 26.0]):
+        with patch("src.utils.site_answers.time.monotonic", side_effect=[0.0, 26.0]):
             self.assertEqual(self._problem(_page(POSTING)), TOO_SLOW)
 
     def test_a_connection_that_fails(self) -> None:

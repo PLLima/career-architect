@@ -1,0 +1,257 @@
+"""
+Asks a site of the public internet for one thing: a page, a PDF, or data.
+
+An address can lead anywhere, also to this computer or its network, so:
+- the name of a site is looked up once, and the connection goes to the address that was checked;
+- a redirect is checked like the address itself, before it is followed;
+- size and time are limited, and the site learns nothing about the person: a request has no
+  cookies, no referrer and no name.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import re
+import socket
+import time
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+
+import httpx
+
+from src.utils.attached_files import MAX_UPLOAD_BYTES
+from src.utils.connection_errors import (
+    CONNECT_ERRORS,
+    CONNECT_TIMEOUTS,
+    NETWORK_ERRORS,
+    TIMEOUTS,
+)
+from src.utils.running_work import raise_if_stopped
+
+MAX_PAGE_BYTES = MAX_UPLOAD_BYTES
+MAX_REDIRECTS = 5
+_TIMEOUT = httpx.Timeout(8.0, connect=5.0)
+
+_HEADERS = {
+    # Says nothing about who is looking the page up.
+    "User-Agent": "Mozilla/5.0 (compatible; CareerArchitect)",
+    "Accept": "text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5",
+    "Accept-Encoding": "gzip, deflate",
+}
+_WEB_PORTS = frozenset({None, 80, 443})
+_LOCAL_NAMES = (".localhost", ".local", ".internal")
+# IPv6 addresses outside of the first range are not on the public internet, except for those of
+# the second, which stand for an IPv4 address.
+_PUBLIC_IPV6 = ipaddress.IPv6Network("2000::/3")
+_IPV4_AS_IPV6 = ipaddress.IPv6Network("64:ff9b::/96")
+
+PASTE = "paste the text or a screenshot"
+NO_LINK = "This is not a complete link to a web page: check it, or paste the text instead."
+NOT_PUBLIC = (
+    "This address is not on the public internet, so the app does not open it: "
+    f"{PASTE} instead."
+)
+NOT_FOUND = (
+    "No site was found at this address: check the link and your internet connection, "
+    "or paste the text instead."
+)
+NOT_REACHED = f"The site could not be reached: try again later, or {PASTE}."
+TOO_SLOW = f"The site takes too long to answer: try again later, or {PASTE}."
+SITE_FAILED = f"The site could not show this page: try again later, or {PASTE}."
+LOGIN = f"This page asks for a login: open it in your browser, and {PASTE}."
+BROWSER_ONLY = f"The site shows this page only in a browser: open it there, and {PASTE}."
+GONE = "This page no longer exists: if you still have its text or a screenshot, paste that instead."
+TOO_LARGE = "This page is larger than 10 MB, so it was not read: paste the part you need."
+NO_PAGE = (
+    "This link leads to a file that is not a page, such as a picture: attach the file, "
+    "or paste its text."
+)
+TOO_OFTEN = f"The site asks for a pause: try again in a few minutes, or {PASTE}."
+
+_STATUS_PROBLEMS = {
+    **dict.fromkeys((401, 407), LOGIN),
+    # The last one is what LinkedIn answers to anything but a browser.
+    **dict.fromkeys((403, 451, 999), BROWSER_ONLY),
+    429: TOO_OFTEN,
+    **dict.fromkeys((404, 410), GONE),
+}
+_LOGIN_ADDRESS_RE = re.compile(
+    r"^(?:accounts?|auth|idp|login|signin|sso)\.|/(?:authwall|log-?in|sign-?in|sso|uas)(?:[/.]|$)",
+    re.IGNORECASE,
+)
+HTML_TYPES = frozenset({"", "text/html", "application/xhtml+xml"})
+PDF_TYPES = frozenset({"application/pdf", "application/x-pdf", "application/octet-stream"})
+_CHARSET_RE = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?\s*([\w-]+)", re.IGNORECASE)
+
+type FindAddresses = Callable[[str], Sequence[str]]
+
+
+class UnreadablePageError(ValueError):
+    """Why a page could not be read and what to do instead, in words for the person."""
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What a site answered."""
+
+    # Where the redirects led.
+    url: str
+    # Such as `text/html`, in small letters; empty when the site does not say.
+    kind: str
+    content: bytes
+    charset: str | None = None
+
+    @property
+    def text(self) -> str:
+        """The content in the character set that the site or the page names."""
+        named = _CHARSET_RE.search(self.content[:2_048])
+        for encoding in (self.charset, named and named[1].decode("ascii")):
+            try:
+                if encoding:
+                    # Browsers read the first as the second, which has more characters.
+                    is_latin = encoding.lower() in {"iso-8859-1", "latin-1", "latin1"}
+                    return self.content.decode("cp1252" if is_latin else encoding, "replace")
+            except (LookupError, UnicodeError):
+                continue
+        try:
+            return self.content.decode("utf-8")
+        except UnicodeDecodeError:
+            return self.content.decode("cp1252", "replace")
+
+
+def find_addresses(host: str) -> list[str]:
+    """Look the name of a site up."""
+    found = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(str(address[0]) for *_, address in found))
+
+
+def is_public_address(raw: str) -> bool:
+    """Whether an address is on the public internet, whichever way it is written."""
+    try:
+        address = ipaddress.ip_address(raw)
+    except ValueError:
+        return False
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped is not None:
+            address = address.ipv4_mapped
+        elif address in _IPV4_AS_IPV6:
+            address = ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
+        elif address not in _PUBLIC_IPV6:
+            return False
+    return address.is_global and not address.is_multicast
+
+
+def _public_addresses(url: httpx.URL, find: FindAddresses) -> Sequence[str]:
+    """The addresses of a site. One that is not public is enough to refuse them all."""
+    if url.scheme not in {"http", "https"} or not url.host or url.userinfo:
+        raise UnreadablePageError(NO_LINK)
+    host = url.host.lower().rstrip(".")
+    if url.port not in _WEB_PORTS or f".{host}".endswith(_LOCAL_NAMES):
+        raise UnreadablePageError(NOT_PUBLIC)
+    try:
+        addresses = [str(ipaddress.ip_address(host))]
+    except ValueError:
+        try:
+            addresses = list(find(url.raw_host.decode("ascii")))
+        # A name can be too long to be looked up, too.
+        except (OSError, UnicodeError) as exc:
+            raise UnreadablePageError(NOT_FOUND) from exc
+    if not addresses:
+        raise UnreadablePageError(NOT_FOUND)
+    if not all(map(is_public_address, addresses)):
+        raise UnreadablePageError(NOT_PUBLIC)
+    return addresses
+
+
+@contextmanager
+def _answer_of(
+    url: httpx.URL, *, find: FindAddresses, transport: httpx.BaseTransport | None
+) -> Iterator[httpx.Response]:
+    """
+    What the site answers, asked for at an address that was checked. The site still hears its
+    own name, and has to prove that it is the one of that name.
+    """
+    problem: Exception = UnreadablePageError(NOT_REACHED)
+    # A new client each time, so that no cookie or connection goes from one site to the next. It
+    # connects by itself: a proxy would look the name up again.
+    with httpx.Client(transport=transport, timeout=_TIMEOUT, trust_env=False) as client:
+        for address in _public_addresses(url, find):
+            raise_if_stopped()
+            request = client.build_request(
+                "GET",
+                url.copy_with(host=address),
+                headers={**_HEADERS, "Host": url.netloc.decode("ascii")},
+                extensions={"sni_hostname": url.raw_host.decode("ascii")},
+            )
+            try:
+                response = client.send(request, stream=True)
+            except (*CONNECT_ERRORS, *CONNECT_TIMEOUTS) as exc:
+                problem = exc
+                continue
+            try:
+                yield response
+            finally:
+                response.close()
+            return
+    raise problem
+
+
+def _content_of(response: httpx.Response, ends_at: float) -> bytes:
+    """All of an answer, unless it is too much or takes too long."""
+    content = bytearray()
+    for chunk in response.iter_bytes():
+        raise_if_stopped()
+        content += chunk
+        if len(content) > MAX_PAGE_BYTES:
+            raise UnreadablePageError(TOO_LARGE)
+        if time.monotonic() > ends_at:
+            raise UnreadablePageError(TOO_SLOW)
+    return bytes(content)
+
+
+def _follow(
+    url: httpx.URL, ends_at: float, *, find: FindAddresses, transport: httpx.BaseTransport | None
+) -> Answer:
+    for _ in range(MAX_REDIRECTS + 1):
+        if time.monotonic() > ends_at:
+            raise UnreadablePageError(TOO_SLOW)
+        with _answer_of(url, find=find, transport=transport) as answer:
+            if answer.has_redirect_location:
+                url = url.join(answer.headers["location"])
+                if _LOGIN_ADDRESS_RE.search(f"{url.host}{url.path}"):
+                    raise UnreadablePageError(LOGIN)
+                continue
+            if not answer.is_success:
+                raise UnreadablePageError(_STATUS_PROBLEMS.get(answer.status_code, SITE_FAILED))
+            kind = answer.headers.get("content-type", "").partition(";")[0].strip().lower()
+            if not (kind.startswith("text/") or kind in HTML_TYPES | PDF_TYPES):
+                raise UnreadablePageError(NO_PAGE)
+            content = _content_of(answer, ends_at)
+        return Answer(str(url), kind, content, answer.charset_encoding)
+    raise UnreadablePageError(SITE_FAILED)
+
+
+def ask_site(
+    address: str,
+    ends_at: float,
+    *,
+    find: FindAddresses | None = None,
+    transport: httpx.BaseTransport | None = None,
+) -> Answer:
+    """
+    What is at `address`, or an `UnreadablePageError` that says why there is nothing to use.
+    `ends_at` is the moment on the monotonic clock when it takes too long.
+    """
+    try:
+        return _follow(
+            httpx.URL(address), ends_at, find=find or find_addresses, transport=transport
+        )
+    except httpx.InvalidURL as exc:
+        raise UnreadablePageError(NO_LINK) from exc
+    except TIMEOUTS as exc:
+        raise UnreadablePageError(TOO_SLOW) from exc
+    except NETWORK_ERRORS as exc:
+        raise UnreadablePageError(NOT_REACHED) from exc
+    except httpx.HTTPError as exc:
+        raise UnreadablePageError(SITE_FAILED) from exc

@@ -7,7 +7,8 @@ import unittest
 import httpx
 import httpx2
 
-from src.utils.page_reader import UnreadablePageError, read_page
+from src.utils.page_reader import read_page
+from src.utils.site_answers import UnreadablePageError
 from tests import app_check_internet
 from tests.app_check_internet import Internet
 

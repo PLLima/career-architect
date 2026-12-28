@@ -9,8 +9,9 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from src.api.safe_to_stop import run_for_page
-from src.utils.page_reader import UnreadablePageError, read_page
+from src.utils.page_reader import read_page
 from src.utils.quoted_page import quoted_page
+from src.utils.site_answers import UnreadablePageError
 
 
 class ReadLinkRequest(BaseModel):

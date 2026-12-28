@@ -12,6 +12,7 @@ import { PostingDialog } from './PostingDialog';
 
 const [JOB] = pages;
 const LONG = pages.find(({ isCut }) => isCut) ?? JOB;
+const LIST = pages.find(({ jobs }) => jobs?.isWhole) ?? JOB;
 const props = { isSaving: false, error: null, onClose: vi.fn() };
 
 function editPosting(description: string, readLink: ReadLink, onSave = vi.fn()) {
@@ -80,6 +81,14 @@ describe('a link in the text of a job posting', () => {
     await act(async () => answer(JOB));
     expect(text()).toHaveValue(`${JOB.url}\nMine\n\n${JOB.quote}`);
     expect(save).toBeEnabled();
+  });
+
+  it('does not take a list of jobs for a posting', async () => {
+    editPosting(LIST.url, vi.fn<ReadLink>().mockResolvedValue(LIST));
+    press(/^Read This Link/);
+    expect(await screen.findByText(/^This page is a list of 3 jobs/)).toBeVisible();
+    expect(text()).toHaveValue(LIST.url);
+    expect(screen.getByRole('button', { name: /^Try Again/ })).toBeVisible();
   });
 
   it('leaves the field as it was when the reading fails or is stopped', async () => {

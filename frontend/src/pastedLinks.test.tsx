@@ -12,6 +12,7 @@ import { type KeptAttachment, keepAttachments, loadKeptAttachments } from './uti
 
 const [JOB] = pages;
 const LONG = pages.find(({ isCut }) => isCut) ?? JOB;
+const LIST = pages.find(({ jobs }) => jobs?.isWhole) ?? JOB;
 const NOTE = 'They want Rust: ';
 
 const answerFor = ({ url, title, quote }: (typeof pages)[number]): ReadLinkResponse => ({
@@ -95,6 +96,35 @@ describe('a link in the job description', () => {
     const [request] = vi.mocked(api.streamPipeline).mock.calls[0];
     expect(request.strategy).toBe('networking_resume');
     expect(request.job_description).toBe(`${JOB.url}\n\n${JOB.quote}`);
+  });
+
+  it('to a list of jobs is used for a handout, and not taken for the posting of a job', async () => {
+    const api = apiWithPages();
+    vi.mocked(api.readLink).mockResolvedValue(answerFor(LIST));
+    render(<App api={api} initialView="studio" />);
+    describePosition();
+    fill(/Job Description/, LIST.url);
+    fireEvent.click(screen.getByRole('button', { name: /^Read This Link/ }));
+    expect(await screen.findByText(/^This page is a list/)).toHaveTextContent(
+      'This page is a list of 3 jobs, not the posting of one, so it is not used. ' +
+        'Paste the link of the job itself.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Resume' }));
+    await waitFor(() => expect(api.streamPipeline).toHaveBeenCalledTimes(1));
+    const sent = () => vi.mocked(api.streamPipeline).mock.lastCall?.[0].job_description;
+    expect(sent()).toBe(LIST.url);
+    // Nothing else counts as a description once the link is gone.
+    const generate = screen.getByRole('button', { name: 'Generate Resume' });
+    await waitFor(() => expect(generate).toBeEnabled());
+    fill(/Job Description/, '');
+    expect(generate).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Networking Handout/ }));
+    expect(screen.getByText('List of 3 jobs, all read')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /^Generate/ }));
+    await waitFor(() => expect(api.streamPipeline).toHaveBeenCalledTimes(2));
+    expect(sent()).toBe(LIST.quote);
+    expect(api.readLink).toHaveBeenCalledTimes(1);
   });
 
   it('holds back a document while its page is being read, until that is stopped', async () => {

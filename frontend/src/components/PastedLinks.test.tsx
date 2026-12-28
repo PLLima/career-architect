@@ -113,6 +113,32 @@ describe('the links under a field', () => {
     expect(await screen.findByText('1 character read')).toBeVisible();
   });
 
+  it('say how many jobs of a list were read', async () => {
+    const list = (mark: string) => ({
+      url: JOB,
+      title: 'Jobs',
+      quote: `[Page: Jobs, ${JOB}]\n[List of ${mark} read]\n- One\n- Two\n[End of page]`,
+    });
+    const readLink = vi
+      .fn<ReadLink>()
+      .mockResolvedValueOnce(list('1,234 jobs, all'))
+      .mockResolvedValueOnce(list('3,432 jobs, the first 380'))
+      .mockResolvedValueOnce(list('jobs, the first 380'));
+    const user = userEvent.setup();
+    render(<Harness readLink={readLink} startsWith={JOB} />);
+    for (const said of [
+      'List of 1,234 jobs, all read',
+      'Only the first 380 of 3,432 jobs of this list were read. Filter the list on its site, ' +
+        'and paste the new address here.',
+      'Only the first 380 jobs of this list were read. Filter the list on its site, ' +
+        'and paste the new address here.',
+    ]) {
+      await user.click(button(/^Read This Link/));
+      expect(await screen.findByText(said)).toBeVisible();
+      await user.click(button(/^Remove/));
+    }
+  });
+
   it('say which page was read when it is another one than the link', async () => {
     const link = 'https://www.linkedin.com/jobs/search/?currentJobId=42';
     const readAt = 'https://www.linkedin.com/jobs/view/42/';

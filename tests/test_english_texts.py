@@ -109,6 +109,14 @@ class StandardFormTest(unittest.TestCase):
         self.assertEqual(len(written.left_out), 1)
         self.assertIn("“3 years of experience”", written.left_out[0])
 
+    def test_a_list_of_jobs_is_named_and_not_copied(self) -> None:
+        """The notes of a handout can hold hundreds of jobs that nobody applied for."""
+        quote = "[Page: https://a.example/jobs]\n[List of 3 jobs, all read]\n- Buyer\n[End of page]"
+        _, agent = _write({"brief": {"summary": ["Notes."]}}, f"My notes\n\n{quote}")
+        self.assertIn("My notes\n\n[Page: https://a.example/jobs]", agent.prompt)
+        self.assertIn("[List of 3 jobs, all read]\n[End of page]", agent.prompt)
+        self.assertNotIn("Buyer", agent.prompt)
+
     def test_an_answer_without_the_posting_is_an_error(self) -> None:
         """It would look finished otherwise."""
         answers: list[dict[str, Any]] = [{}, {"brief": []}, {"brief": {"summary": ["99 people"]}}]

@@ -11,6 +11,7 @@ import {
   processJobContextAttachments,
   screenshotsMayFillFields,
 } from './jobContextAttachments';
+import type { StudioFormState } from './formValidation';
 import { INITIAL_FORM } from './studioRequests';
 
 const textFile = (name: string, text: string, type = 'text/markdown') =>
@@ -23,6 +24,11 @@ const extracted = (overrides: Partial<ExtractJdImageResponse> = {}): ExtractJdIm
   company: '',
   country: '',
   ...overrides,
+});
+
+const formWith = (changes: Partial<StudioFormState> = {}): StudioFormState => ({
+  ...INITIAL_FORM,
+  ...changes,
 });
 
 function setup(files: File[]) {
@@ -72,7 +78,7 @@ describe('processJobContextAttachments', () => {
     expect(items[4]).toMatchObject({ batchId: items[0].id, result: '' });
     expect(items[5]).toMatchObject({ batchId: undefined, result: 'Remote friendly.' });
 
-    expect(composeJobContext('  Typed notes ', items)).toBe(
+    expect(composeJobContext(formWith({ jobDescription: '  Typed notes ' }), items)).toBe(
       [
         'Typed notes',
         '[Company Info]\nBuild data pipelines.',
@@ -117,7 +123,7 @@ describe('processJobContextAttachments', () => {
     expect(items.map((item) => item.phase)).toEqual(['error', 'error', 'error']);
     expect(items[0]).toMatchObject({ attachFailed: false, error: 'Quota exceeded' });
     expect(screenshotsMayFillFields(items)).toBe(true);
-    expect(composeJobContext('', items)).toBe('');
+    expect(composeJobContext(formWith(), items)).toBe('');
 
     extractPdfText.mockRejectedValueOnce({ unexpected: true });
     await act(async () => {
@@ -159,6 +165,27 @@ describe('job context helpers', () => {
     ).toBe(form);
   });
 
+  it('uses a list of jobs for a handout only, whenever that is switched on or off', () => {
+    const link = 'https://a.example/jobs';
+    const list: Attachment = {
+      id: 'a',
+      name: 'Jobs',
+      kind: 'text',
+      category: 'text',
+      phase: 'processed',
+      link,
+      result: `[Page: ${link}]\n[List of 3 jobs, all read]\n- One\n- Two\n- Three\n[End of page]`,
+    };
+    const application = formWith({ jobDescription: 'Mine' });
+    const handout = { ...application, networkingHandout: true };
+    expect(composeJobContext(application, [list])).toBe('Mine');
+    expect(composeJobContext(handout, [list])).toBe(`Mine\n\n${list.result}`);
+    expect(hasContextAttachments(application, [list])).toBe(false);
+    expect(hasContextAttachments(handout, [list])).toBe(true);
+    // A file that only looks like one is what somebody attached.
+    expect(hasContextAttachments(application, [{ ...list, link: undefined }])).toBe(true);
+  });
+
   it('reports which attachments count as context', () => {
     const item = (overrides: Partial<Attachment>): Attachment => ({
       id: 'a',
@@ -169,9 +196,11 @@ describe('job context helpers', () => {
       phase: 'attached',
       ...overrides,
     });
-    expect(hasContextAttachments([])).toBe(false);
-    expect(hasContextAttachments([item({ phase: 'error', attachFailed: true })])).toBe(false);
-    expect(hasContextAttachments([item({ phase: 'attaching' })])).toBe(true);
+    expect(hasContextAttachments(formWith(), [])).toBe(false);
+    expect(
+      hasContextAttachments(formWith(), [item({ phase: 'error', attachFailed: true })]),
+    ).toBe(false);
+    expect(hasContextAttachments(formWith(), [item({ phase: 'attaching' })])).toBe(true);
     expect(screenshotsMayFillFields([item({ phase: 'processed' })])).toBe(false);
     expect(screenshotsMayFillFields([item({ kind: 'pdf', category: 'pdf' })])).toBe(false);
   });

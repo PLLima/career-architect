@@ -339,6 +339,132 @@ class TestWhatIsRead(unittest.TestCase):
                 self.assertEqual(_read(answer), ReadPage(LINK, "", "A brochure"))
 
 
+class TestListsOfJobs(unittest.TestCase):
+    """A list is read with its next parts, one after the other."""
+
+    @staticmethod
+    def _part(*numbers: int, following: int | None = None, about: str = "") -> httpx.Response:
+        jobs = "".join(
+            f"<li><a href='/jobs/{n}'>Embedded Engineer {n}</a> <p>Lyon {n}</p></li>"
+            for n in numbers
+        )
+        more = f"<a rel='next' href='/list/{following}'>Next</a>" if following else ""
+        return _page(f"<ul>{jobs}</ul>{more}{about}", title="Jobs")
+
+    def _read_list(self, *parts: httpx.Response | Exception) -> tuple[ReadPage, int]:
+        """The list that starts with the first part, and how many parts were asked for."""
+        sites = _Sites({f"careers.example/list/{n}": part for n, part in enumerate(parts, 1)})
+        page = read_page(
+            "https://careers.example/list/1", find=lambda _host: [PUBLIC], transport=sites
+        )
+        return page, len(sites.asked)
+
+    def test_every_part_of_a_list(self) -> None:
+        """With what else the page says after the jobs, and each job once."""
+        page, asked = self._read_list(
+            self._part(1, 2, 3, following=2, about=f"<h2>7 jobs</h2><p>{POSTING}</p>"),
+            self._part(3, 4, 5, following=3),
+            self._part(6, 7, 8),
+        )
+        self.assertEqual(asked, 3)
+        assert page.jobs is not None
+        self.assertEqual([job.url[-1] for job in page.jobs.listed], list("12345678"))
+        self.assertTrue(page.jobs.is_whole)
+        lines = page.text.splitlines()
+        self.assertEqual(lines[0], "- Embedded Engineer 1 | Lyon 1")
+        self.assertEqual(lines[-1], POSTING.strip())
+        self.assertEqual((page.url, page.is_cut), ("https://careers.example/list/1", False))
+
+    def test_a_part_that_cannot_be_read_ends_the_list(self) -> None:
+        """What was read until then is used, and it is said that there is more."""
+        for problem in (
+            httpx.Response(429),
+            httpx.ConnectError("gone"),
+            httpx.RemoteProtocolError("nonsense"),
+            _page("<p>Nothing here.</p>"),
+        ):
+            with self.subTest(problem=problem):
+                page, _ = self._read_list(self._part(1, 2, 3, following=2), problem)
+                assert page.jobs is not None
+                self.assertEqual(len(page.jobs.listed), 3)
+                is_end = isinstance(problem, httpx.Response) and problem.is_success
+                self.assertEqual((page.jobs.is_whole, page.jobs.total), (is_end, 0))
+
+    def test_a_list_that_goes_round_in_circles(self) -> None:
+        """One part without a new job can be a mistake of the site; after two, it ends."""
+        page, asked = self._read_list(
+            self._part(1, 2, 3, following=2),
+            self._part(1, 2, 3, following=3),
+            self._part(4, 5, 6, following=4),
+            self._part(4, 5, 6, following=5),
+            self._part(4, 5, 6, following=6),
+        )
+        assert page.jobs is not None
+        self.assertEqual((asked, len(page.jobs.listed), page.jobs.is_whole), (5, 6, True))
+        page, asked = self._read_list(
+            self._part(1, 2, 3, following=2), self._part(4, 5, 6, following=2)
+        )
+        self.assertEqual(asked, 2)
+
+    def test_a_list_that_is_too_long(self) -> None:
+        """No more parts than fit are asked for, and the text ends with a whole job."""
+        parts = [
+            self._part(*range(n * 200, n * 200 + 200), following=n + 2, about="<h2>9,000 jobs</h2>")
+            for n in range(5)
+        ]
+        page, asked = self._read_list(*parts)
+        assert page.jobs is not None
+        self.assertLess(asked, 5)
+        self.assertLessEqual(len(page.text), MAX_PAGE_CHARS)
+        last = len(page.jobs.listed) - 1
+        self.assertTrue(page.text.endswith(f"- Embedded Engineer {last} | Lyon {last}"))
+        self.assertEqual((page.jobs.total, page.jobs.is_whole, page.is_cut), (9_000, False, False))
+
+    def test_a_list_that_takes_too_long_or_has_too_many_parts(self) -> None:
+        """The first parts are used."""
+        parts = [self._part(n * 3, n * 3 + 1, n * 3 + 2, following=n + 2) for n in range(5)]
+        with patch.object(page_reader, "MAX_LIST_PARTS", 2):
+            page, asked = self._read_list(*parts)
+        self.assertEqual(asked, 3)
+        with patch.object(page_reader, "MAX_LIST_SECONDS", -1.0):
+            page, asked = self._read_list(*parts)
+        self.assertEqual(asked, 1)
+        assert page.jobs is not None
+        self.assertEqual((len(page.jobs.listed), page.jobs.is_whole), (3, False))
+
+    def test_reading_a_list_can_be_stopped(self) -> None:
+        """Before its next part is asked for."""
+        stop = threading.Event()
+        first = self._part(1, 2, 3, following=2)
+
+        def answer(_request: httpx.Request) -> httpx.Response:
+            stop.set()
+            return first
+
+        with stoppable_run(stop), self.assertRaises(RunStoppedError):
+            read_page(
+                "https://careers.example/list/1",
+                find=lambda _host: [PUBLIC],
+                transport=httpx.MockTransport(answer),
+            )
+
+    def test_a_next_part_inside_this_network(self) -> None:
+        """Its address is checked like that of a link."""
+        sites = _Sites(
+            {
+                "careers.example/list/1": self._part(1, 2, 3, following=2),
+                "careers.example/list/2": httpx.Response(
+                    302, headers={"location": "http://127.0.0.1:8000/api/profile"}
+                ),
+            }
+        )
+        page = read_page(
+            "https://careers.example/list/1", find=lambda _host: [PUBLIC], transport=sites
+        )
+        assert page.jobs is not None
+        self.assertEqual((len(sites.asked), page.jobs.is_whole), (2, False))
+
+
 class TestLinkedIn(unittest.TestCase):
     """A job that is shown next to a list has a page of its own."""
 
@@ -410,7 +536,7 @@ class TestWhatIsSaid(unittest.TestCase):
         """No text, or next to none on a page that is built by scripts."""
         script = "<noscript>You need JavaScript.</noscript><script src='/app.js'></script>"
         self.assertEqual(self._problem(_page("<div id='root'></div>")), NO_TEXT)
-        self.assertEqual(self._problem(_page(f"<p>Loading</p>{script}")), NO_TEXT)
+        self.assertEqual(self._problem(_page(f"<p>Loading</p>{script}")), BROWSER_ONLY)
         self.assertEqual(self._problem(httpx.Response(204)), NO_TEXT)
         # A short page without scripts says all it has to say.
         self.assertEqual(_read(_page("<p>We hire.</p>")).text, "We hire.")

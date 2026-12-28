@@ -663,7 +663,10 @@ const PDF = [
   'trailer<</Root 1 0 R>>',
 ].join('\n');
 
-/** The page of a link: a long one with a long title, or what a link to a login says. */
+/**
+ * The page of a link: a long one with a long title, a list of jobs, the page of a job that was
+ * selected in a list, or what a link to a login says.
+ */
 function pageOf(url) {
   if (url.includes('login')) {
     return [
@@ -675,7 +678,12 @@ function pageOf(url) {
     ];
   }
   const title = `Simulation Engineer for Real-Time Orbital Mechanics (m/f/d) | ${TEXT}`;
-  const quote = `[Page: ${title}, ${url}]\n${`${TEXT}\n\n`.repeat(30)}End.\n[The page goes on]\n[End of page]`;
+  const about = url.includes('currentJobId')
+    ? '[Read at: https://www.linkedin.com/jobs/view/4242424242/]\n'
+    : url.includes('/search')
+      ? '[List of 3,432 jobs, the first 1,380 read]\n'
+      : '';
+  const quote = `[Page: ${title}, ${url}]\n${about}${`${TEXT}\n\n`.repeat(30)}End.\n[The page goes on]\n[End of page]`;
   return [{ url, title, quote }];
 }
 

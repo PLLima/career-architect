@@ -51,6 +51,10 @@ export function makeScenes(page, address) {
     'https://slow.example/jobs/7',
     ...[1, 2, 3, 4, 5, 6].map((number) => `https://other.example/${'very-'.repeat(12)}long/${number}`),
   ].join('\n');
+  const LISTS = [
+    'https://careers.example/en/jobs/search?field=engineering&contract=internship&country=france',
+    'https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4242424242&discover=true',
+  ].join('\n');
   const readLinks = async (onceRead = () => button(/^Show Text/).click()) => {
     await page.evaluate(() => {
       const answer = window.fetch;
@@ -121,9 +125,23 @@ export function makeScenes(page, address) {
       await page.getByLabel(/Job Description/).first().fill(LINKS);
       await readLinks();
     },
+    // The list of a search, read for one job and for a handout, and a job on its own page.
+    listLinks: async () => {
+      await goTo(2);
+      await page.getByLabel(/Job Description/).first().fill(LISTS);
+      await button(/^Read This Link: linkedin/).click();
+      await page.getByText(/^Read on the page of the job itself/).waitFor();
+      await button(/^Read This Link: careers/).click();
+      await page.getByText(/^This page is a list of/).scrollIntoViewIfNeeded();
+    },
     network: async () => {
       await goTo(2);
       await button(/Networking Handout/).click();
+    },
+    networkLinks: async () => {
+      await scenes.listLinks();
+      await button(/Networking Handout/).click();
+      await page.getByText(/^Only the first/).scrollIntoViewIfNeeded();
     },
     clarifications: async () => {
       await fillJob('ask me');

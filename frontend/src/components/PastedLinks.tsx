@@ -11,20 +11,38 @@ import { type RefObject, useId, useRef, useState } from 'react';
 import { useFocusWhenGone } from '../hooks/useFocusWhenGone';
 import { countOf } from '../utils/countOf';
 import { compactLinkLabel } from '../utils/displayLinks';
-import type { LinkReader, LinkRow, linkRows } from '../utils/pastedLinks';
+import {
+  type LinkReader,
+  type LinkRow,
+  type linkRows,
+  listInsteadOfPosting,
+} from '../utils/pastedLinks';
+import type { ListedJobs } from '../utils/quotedPages';
 import { smallButtonClass } from './ui/dialogButtons';
 
 const countCharacters = (text: string): string =>
   `${text.length.toLocaleString('en-US')} ${text.length === 1 ? 'character' : 'characters'}`;
 
+/** How much of a list was read, and how to get the part that matters when it is not all. */
+function describeList({ read, total, isWhole }: ListedJobs): string {
+  const count = read.toLocaleString('en-US');
+  return isWhole
+    ? `List of ${count} jobs, all read`
+    : `Only the first ${count}${total ? ` of ${total.toLocaleString('en-US')}` : ''} jobs of ` +
+        'this list were read. Filter the list on its site, and paste the new address here.';
+}
+
 /** What came of a link, in a sentence. */
-function describe({ state, repository }: LinkRow): string {
+function describe({ state, repository }: LinkRow, needsPosting?: boolean): string {
   switch (state?.phase) {
     case 'reading':
       return 'Reading the page...';
     case 'read':
     case 'inText': {
-      const { text, isCut } = state.page;
+      const { text, isCut, jobs } = state.page;
+      if (jobs) {
+        return needsPosting ? listInsteadOfPosting(jobs) : describeList(jobs);
+      }
       const isRead = state.phase === 'read';
       if (isCut) {
         return `The page is long: only its first ${countCharacters(text)} ${
@@ -61,6 +79,8 @@ interface PastedLinksProps {
   disabled?: boolean;
   /** Imports a repository on GitHub, which is not read as a page. */
   onImport?: (repository: string) => void;
+  /** Whether the field is about one job, so that a list of jobs is of no use. */
+  needsPosting?: boolean;
 }
 
 function Row({
@@ -69,6 +89,7 @@ function Row({
   field,
   disabled,
   onImport,
+  needsPosting,
 }: { row: LinkRow } & Omit<PastedLinksProps, 'found'>) {
   const { url, state, repository, isTyped } = row;
   const [isOpen, setOpen] = useState(false);
@@ -77,10 +98,13 @@ function Row({
   const label = compactLinkLabel(url);
   const page = state && 'page' in state ? state.page : undefined;
   const title = page?.title ?? '';
-  const { icon: Icon, look } = ICONS[state?.phase ?? ''] ?? {
-    icon: repository ? FolderGit2 : Link2,
-    look: 'text-text-muted',
-  };
+  const isUnused = needsPosting && page?.jobs !== undefined;
+  const { icon: Icon, look } = isUnused
+    ? { icon: AlertCircle, look: 'text-warning' }
+    : (ICONS[state?.phase ?? ''] ?? {
+        icon: repository ? FolderGit2 : Link2,
+        look: 'text-text-muted',
+      });
   const isShown = state?.phase === 'read' && isOpen;
 
   // One button that says what comes next, so that it keeps the focus while the page is read.
@@ -136,7 +160,7 @@ function Row({
                 state?.phase === 'failed' ? 'text-danger' : 'text-text-muted'
               }`}
             >
-              {describe(row)}
+              {describe(row, needsPosting)}
             </p>
           </div>
         </div>

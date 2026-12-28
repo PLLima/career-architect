@@ -6,6 +6,7 @@ import {
   type LinkState,
   READING_A_LINK,
   isReadingLink,
+  listInsteadOfPosting,
 } from '../utils/pastedLinks';
 import { quotedPages } from '../utils/quotedPages';
 import { appendContextBlock } from '../utils/studioRequests';
@@ -15,7 +16,7 @@ export type ReadLink = (url: string, signal: AbortSignal) => Promise<ReadLinkRes
 
 /**
  * Reads the links that somebody asks for, also several at once, and hands each page to
- * `onRead`. A reading that is stopped, or whose view closes, changes nothing. A new value of
+ * `onRead`, which throws an error that says why when it has no use for a page. A reading that is stopped, or whose view closes, changes nothing. A new value of
  * `work`, what the pages are read for, ends every reading as well.
  */
 export function useLinkReader(
@@ -100,15 +101,20 @@ export function useAttachedLinks(
 }
 
 /**
- * The same for a form with the text of a job posting: each page is written below that text.
+ * The same for a form with the text of a job posting: each page is written below that text,
+ * except for one that lists several jobs.
  * The form waits while one is read, and says so.
  */
 export function usePostingLinks(
   readLink: ReadLink,
   edit: (change: (now: { description: string }) => { description: string }) => void,
 ): { links: LinkReader; waitsFor?: string } {
-  const links = useLinkReader(readLink, ({ quote }) =>
-    edit(({ description }) => ({ description: appendContextBlock(description, quote) })),
-  );
+  const links = useLinkReader(readLink, ({ quote }) => {
+    const [page] = quotedPages(quote);
+    if (page?.jobs) {
+      throw new Error(listInsteadOfPosting(page.jobs));
+    }
+    edit(({ description }) => ({ description: appendContextBlock(description, quote) }));
+  });
   return { links, waitsFor: isReadingLink(links) ? READING_A_LINK : undefined };
 }

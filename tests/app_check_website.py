@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Final
 
 import httpx
@@ -22,6 +23,13 @@ def _page(title: str, text: str) -> str:
     )
 
 
+_POSTING: Final = {
+    "@type": "JobPosting",
+    "title": "TEST Control Intern",
+    "hiringOrganization": {"name": "TEST Example Robotics"},
+    "jobLocation": {"address": {"addressLocality": "Toulouse"}},
+    "description": "<p>You will keep a robot upright that exists only here.</p>" * 20,
+}
 _PAGES: Final = {
     "/jobs/simulation-intern": _page(
         "TEST Simulation Intern",
@@ -38,6 +46,11 @@ _PAGES: Final = {
         "rocket on a field.",
     ),
     "/login": _page("Sign in", '<input type="password">'),
+    # Its text is only there for search engines, and in a browser.
+    "/jobs/in-a-browser": (
+        f"<html><head><title>{_POSTING['title']}</title><script type='application/ld+json'>"
+        f"{json.dumps(_POSTING)}</script></head><body><div id='app'></div></body></html>"
+    ),
     "/jobs/view/42/": _page(
         "TEST Simulation Intern",
         "You will build simulators in Python and C++ at a company that exists only here. "
@@ -46,6 +59,14 @@ _PAGES: Final = {
         "are studying computer science or mathematics.",
     ),
 }
+# A list with a filter, in three parts.
+_LIST: Final = "/jobs"
+_LISTED: Final = tuple(
+    f"TEST {kind} Intern {number}"
+    for number in range(1, 4)
+    for kind in ("Simulation", "Control Software", "Test Automation")
+)
+_JOBS_IN_A_PART: Final = 3
 # Only members see it.
 _MEMBERS: Final = "/jobs/for-members"
 
@@ -54,10 +75,33 @@ _MEMBERS: Final = "/jobs/for-members"
 visits: list[dict[str, object]] = []
 
 
+def _part_of_list(number: int) -> str:
+    """Three jobs of the list, with the filters around them and links to the other parts."""
+    first = (number - 1) * _JOBS_IN_A_PART
+    jobs = "".join(
+        f"<article><h3><a href='{_LIST}/listed-{at + 1}'>{_LISTED[at]}</a></h3>"
+        f"<p>Internship</p><p>Lyon</p><button>Save</button></article>"
+        for at in range(first, first + _JOBS_IN_A_PART)
+    )
+    fields = "".join(
+        f"<li><a href='{_LIST}?field={at}'>{name}</a></li>"
+        for at, name in enumerate(("Invented Finance", "Invented Marketing", "Invented Law"))
+    )
+    parts = "".join(
+        f"<a href='?page={at}'>{at}</a>" for at in range(1, len(_LISTED) // _JOBS_IN_A_PART + 1)
+    )
+    return (
+        "<html><head><title>TEST Jobs at Example Robotics</title></head><body>"
+        f"<h1>{len(_LISTED)} jobs</h1><ul>{fields}</ul>{jobs}<p>{parts}</p></body></html>"
+    )
+
+
 def answer_visit(request: httpx.Request) -> httpx.Response:
     """What the site says to one request. It would like to know its visitor again."""
     path = request.url.path
-    visits.append({"path": path, "headers": dict(request.headers)})
+    visits.append({"path": request.url.raw_path.decode(), "headers": dict(request.headers)})
+    if path == _LIST:
+        return httpx.Response(200, html=_part_of_list(int(request.url.params.get("page", "1"))))
     if path == _MEMBERS:
         return httpx.Response(302, headers={"Location": "/login"})
     if path not in _PAGES:

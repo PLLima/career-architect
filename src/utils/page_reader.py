@@ -1,12 +1,13 @@
 """
-Reads one page of the public internet that somebody asked for, such as a job posting.
+Reads the page of the public internet that somebody asked for, such as a job posting or the
+jobs that a company offers.
 
 A link can lead anywhere, also to this computer or its network, so:
 - the name of a site is looked up once, and the connection goes to the address that was checked;
 - a redirect is checked like the link itself, before it is followed;
 - size and time are limited, and the site learns nothing about the person: a request has no
   cookies, no referrer and no name.
-Links that a page contains are not followed.
+No link of a page is followed, except for the next part of a list of jobs at the same site.
 """
 
 from __future__ import annotations
@@ -18,7 +19,6 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from html.parser import HTMLParser
 
 import httpx
 
@@ -34,6 +34,8 @@ from src.utils.connection_errors import (
     TIMEOUTS,
 )
 from src.utils.entry_checks import check_line, check_text
+from src.utils.job_lists import ListedJob, list_text, that_fit
+from src.utils.page_content import PageContent, read_html
 from src.utils.running_work import raise_if_stopped
 
 # As much of a page as of an attached file: a whole posting with what surrounds it.
@@ -45,9 +47,10 @@ MAX_LINK_CHARS = 2_000
 # For all of it. A site that says nothing is given up earlier.
 MAX_SECONDS = 25.0
 _TIMEOUT = httpx.Timeout(8.0, connect=5.0)
+# For a list of jobs with all its parts. What was read by then is used.
+MAX_LIST_SECONDS = 45.0
+MAX_LIST_PARTS = 60
 
-# A page with scripts and less text than this shows the rest only once a browser has run them.
-_LITTLE_TEXT = 200
 # A page that asks for a password and says no more than this is nothing but a login.
 _LOGIN_TEXT = 1_000
 
@@ -113,6 +116,17 @@ class UnreadablePageError(ValueError):
 
 
 @dataclass(frozen=True)
+class ReadJobs:
+    """The jobs of a list that were read."""
+
+    listed: tuple[ListedJob, ...]
+    # How many the site has, when it says so.
+    total: int
+    # Whether these are all of them, as far as the site says.
+    is_whole: bool
+
+
+@dataclass(frozen=True)
 class ReadPage:
     """What a page says."""
 
@@ -124,76 +138,8 @@ class ReadPage:
     is_cut: bool = False
     # Where the text is from, when that is not the page asked for but the one that it is about.
     read_at: str = ""
-
-
-class _PageText(HTMLParser):
-    """The title and the readable text of a page, without its scripts, drawings and menus."""
-
-    _SKIPPED = frozenset({"script", "style", "noscript", "svg", "template", "nav", "footer"})
-    # What stands on a line of its own, and what stands next to something else.
-    _LINES = frozenset(
-        {
-            "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt", "fieldset",
-            "figure", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main",
-            "ol", "p", "pre", "section", "table", "tr", "ul",
-        }
-    )  # fmt: skip
-    _CELLS = frozenset({"td", "th", "option"})
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self._skip_depth = 0
-        self._is_title = False
-        self._title: list[str] = []
-        self._parts: list[str] = []
-        self.has_scripts = False
-        self.asks_password = False
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.has_scripts |= tag == "script"
-        self.asks_password |= tag == "input" and ("type", "password") in attrs
-        if tag in self._SKIPPED:
-            self._skip_depth += 1
-        elif self._skip_depth == 0:
-            self._is_title = tag == "title"
-            self._separate(tag)
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in self._SKIPPED:
-            self._skip_depth = max(0, self._skip_depth - 1)
-        elif self._skip_depth == 0:
-            self._is_title = False
-            self._separate(tag)
-
-    def _separate(self, tag: str) -> None:
-        if tag in self._LINES:
-            self._parts.append("\n")
-        elif tag in self._CELLS:
-            self._parts.append(" ")
-
-    def handle_data(self, data: str) -> None:
-        if self._skip_depth == 0:
-            # Where the source breaks a line, the page does not.
-            (self._title if self._is_title else self._parts).append(re.sub(r"\s+", " ", data))
-
-    @property
-    def title(self) -> str:
-        """What the page is called."""
-        return "".join(self._title)
-
-    @property
-    def text(self) -> str:
-        """The text, with at most one empty line between two others."""
-        lines = (" ".join(line.split()) for line in "".join(self._parts).split("\n"))
-        return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
-
-
-def read_html(html: str) -> _PageText:
-    """What a page is called and says."""
-    page = _PageText()
-    page.feed(html)
-    page.close()
-    return page
+    # Set for a list of jobs, which is the first part of `text` then.
+    jobs: ReadJobs | None = None
 
 
 def find_addresses(host: str) -> list[str]:
@@ -303,24 +249,78 @@ def _decoded(content: bytes, charset: str | None) -> str:
         return content.decode("cp1252", errors="replace")
 
 
-def _title_and_text(content: bytes, kind: str, charset: str | None) -> tuple[str, str]:
-    """What a page or a PDF is called and says, or why there is nothing to use."""
+def _content_at(
+    url: httpx.URL, ends_at: float, *, find: FindAddresses, transport: httpx.BaseTransport | None
+) -> PageContent:
+    """What the page at `url` says, or why there is nothing to use."""
+    for _ in range(MAX_REDIRECTS + 1):
+        if time.monotonic() > ends_at:
+            raise UnreadablePageError(TOO_SLOW)
+        with _answer_of(url, find=find, transport=transport) as answer:
+            if answer.has_redirect_location:
+                url = url.join(answer.headers["location"])
+                if _LOGIN_ADDRESS_RE.search(f"{url.host}{url.path}"):
+                    raise UnreadablePageError(LOGIN)
+                continue
+            if not answer.is_success:
+                raise UnreadablePageError(_STATUS_PROBLEMS.get(answer.status_code, SITE_FAILED))
+            kind = answer.headers.get("content-type", "").partition(";")[0].strip().lower()
+            if not (kind.startswith("text/") or kind in _HTML_TYPES | _PDF_TYPES):
+                raise UnreadablePageError(NO_PAGE)
+            content = _content_of(answer, ends_at)
+        return _read_content(content, kind, answer.charset_encoding, str(url))
+    raise UnreadablePageError(SITE_FAILED)
+
+
+def _read_content(content: bytes, kind: str, charset: str | None, url: str) -> PageContent:
+    """What a page or a PDF says, or why there is nothing to use."""
     if content.startswith(b"%PDF-") or kind == "application/pdf":
         try:
-            return "", read_pdf_text(content)
+            return PageContent("", read_pdf_text(content))
         except ValueError as exc:
             raise UnreadablePageError(NO_PDF_TEXT) from exc
     if b"\0" in content[:1_024] or kind in _PDF_TYPES:
         raise UnreadablePageError(NO_PAGE)
     if kind not in _HTML_TYPES:
-        return "", _decoded(content, charset)
-    page = read_html(_decoded(content, charset))
-    text = page.text
-    if page.asks_password and len(text) < _LOGIN_TEXT:
+        return PageContent("", _decoded(content, charset))
+    page = read_html(_decoded(content, charset), url)
+    if page.asks_password and len(page.text) < _LOGIN_TEXT:
         raise UnreadablePageError(LOGIN)
-    if page.has_scripts and len(text) < _LITTLE_TEXT:
-        raise UnreadablePageError(NO_TEXT)
-    return page.title, text
+    if page.needs_browser:
+        raise UnreadablePageError(BROWSER_ONLY)
+    return page
+
+
+def _by_page(content: PageContent) -> dict[str, ListedJob]:
+    """The jobs of a list by their pages, because a site shows some in several parts."""
+    return {job.url or str(job): job for job in content.jobs}
+
+
+def _all_jobs(page: PageContent, read_part: Callable[[str], PageContent]) -> ReadJobs:
+    """
+    The jobs of a list with those of its next parts, until there are no more or the text is
+    full. A part that cannot be read ends it, and what was read until then is used.
+    """
+    jobs, is_new = _by_page(page), True
+    following, seen = page.following, set[str]()
+    while following and following not in seen and len(seen) < MAX_LIST_PARTS:
+        if len(list_text(tuple(jobs.values()))) > MAX_PAGE_CHARS:
+            break
+        seen.add(following)
+        try:
+            part = read_part(following)
+        except (UnreadablePageError, httpx.HTTPError, httpx.InvalidURL):
+            break
+        known, was_new = len(jobs), is_new
+        jobs |= _by_page(part)
+        is_new = len(jobs) > known
+        # A site can show the same part under two numbers, and count on after the last one.
+        following = part.following if is_new or was_new else None
+    listed = tuple(that_fit(tuple(jobs.values()), MAX_PAGE_CHARS))
+    # Without a word of the site, their number is known at the end of the list.
+    total = max(page.said, len(jobs) if following is None else 0)
+    is_whole = following is None and len(listed) == total
+    return ReadJobs(listed, total if total > len(listed) else 0, is_whole)
 
 
 # LinkedIn shows a job on a page of its own, or next to the list that it was found in. The rest
@@ -346,37 +346,30 @@ def _read(link: str, find: FindAddresses, transport: httpx.BaseTransport | None)
         raise UnreadablePageError(NO_LINK)
     asked = httpx.URL(link)
     url = _page_meant(asked)
-    is_meant = url.path.strip("/") == asked.path.strip("/")
-    read_at = "" if is_meant else str(url)
-    ends_at = time.monotonic() + MAX_SECONDS
-    for _ in range(MAX_REDIRECTS + 1):
-        if time.monotonic() > ends_at:
-            raise UnreadablePageError(TOO_SLOW)
-        with _answer_of(url, find=find, transport=transport) as answer:
-            if answer.has_redirect_location:
-                url = url.join(answer.headers["location"])
-                if _LOGIN_ADDRESS_RE.search(f"{url.host}{url.path}"):
-                    raise UnreadablePageError(LOGIN)
-                continue
-            if not answer.is_success:
-                raise UnreadablePageError(_STATUS_PROBLEMS.get(answer.status_code, SITE_FAILED))
-            kind = answer.headers.get("content-type", "").partition(";")[0].strip().lower()
-            if not (kind.startswith("text/") or kind in _HTML_TYPES | _PDF_TYPES):
-                raise UnreadablePageError(NO_PAGE)
-            content = _content_of(answer, ends_at)
-        title, text = _title_and_text(content, kind, answer.charset_encoding)
-        # Without characters that the database cannot store.
-        text = check_text(text, len(text))
-        if not text:
-            raise UnreadablePageError(NO_TEXT)
-        return ReadPage(
-            url=link,
-            title=check_line(title, len(title))[:MAX_TITLE_CHARS].strip(),
-            text=text[:MAX_PAGE_CHARS].strip(),
-            is_cut=len(text) > MAX_PAGE_CHARS,
-            read_at=read_at,
-        )
-    raise UnreadablePageError(SITE_FAILED)
+    started = time.monotonic()
+    content = _content_at(url, started + MAX_SECONDS, find=find, transport=transport)
+    jobs, text = None, content.text
+    if content.jobs:
+        ends_at = started + MAX_LIST_SECONDS
+
+        def read_part(address: str) -> PageContent:
+            return _content_at(httpx.URL(address), ends_at, find=find, transport=transport)
+
+        jobs = _all_jobs(content, read_part)
+        text = f"{list_text(jobs.listed)}\n\n{text}"
+    # Without characters that the database cannot store.
+    text = check_text(text, len(text)).strip()
+    if not text:
+        raise UnreadablePageError(NO_TEXT)
+    return ReadPage(
+        url=link,
+        title=check_line(content.title, len(content.title))[:MAX_TITLE_CHARS].strip(),
+        text=text[:MAX_PAGE_CHARS].strip(),
+        # A list says itself how much of it is there.
+        is_cut=len(text) > MAX_PAGE_CHARS and jobs is None,
+        read_at="" if url.path.strip("/") == asked.path.strip("/") else str(url),
+        jobs=jobs,
+    )
 
 
 def read_page(

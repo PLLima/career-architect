@@ -47,14 +47,14 @@ GitHub also runs both programs after every change to the main branch, and the te
 
 - **🤖 alone**: nothing. Skip the test.
 - **🤖 with another mark**: only what this table says. Look at a **€** test when the model, or what it is asked, has changed, at a **🌐** test when publishing has changed, and at a **💻** test once on each new system, because the installed window draws its pages with another browser (WebKit on Linux and macOS).
-- **APP-18**: a program does it with an invented page. LinkedIn changes without notice, so do it by hand before a release, too. It costs nothing.
+- **APP-18 and APP-20**: a program does them with invented sites. LinkedIn and the sites of companies change without notice, so do these two by hand before a release, too. They cost nothing.
 - **Without 🤖**: the whole test. A person has to install something, restart the computer, listen, or judge what a real model wrote.
 
 | Mark | What the program does not see | Tests |
 | :---: | :--- | :--- |
-| € | That a real model reads and chooses well, writes well, and claims nothing that you did not enter | INT-4, INT-8 to INT-18, APP-1, APP-7, APP-11, APP-14, NET-2, BAS-2, EDT-8 to EDT-10, GIT-5, LIN-4, LIN-6, TRK-15, TRK-16, TRK-29, TRK-30, TRK-36 |
+| € | That a real model reads and chooses well, writes well, and claims nothing that you did not enter | INT-4, INT-8 to INT-18, APP-1, APP-7, APP-11, APP-14, NET-2, NET-5, BAS-2, EDT-8 to EDT-10, GIT-5, LIN-4, LIN-6, TRK-15, TRK-16, TRK-29, TRK-30, TRK-36 |
 | € | That a real search finds the right company | APP-9 |
-| € | That the page of a real site is read with its whole text and little else, and that one that refuses says what to do instead | INT-17, APP-14, NET-2 |
+| € | That the page of a real site is read with its whole text and little else, that a list is read to its end, and that a page that refuses says what to do instead | INT-17, APP-14, NET-2, NET-5 |
 | 🌐 | That your own online storage has the file, shows it under its link, and deletes it | MED-2, MED-3, PUB-3, PUB-8, TRK-2 |
 | 🌐 | That GitHub runs the update, and that the website then shows the new resume | PUB-4, PUB-9 |
 | 🌐 | That only what you confirmed has changed on GitHub | GIT-4, GIT-6 |
@@ -236,6 +236,8 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-16 🤖 | Paste seven links. Select **Read This Link** twice quickly on one, and then **Stop**. Look above **Generate Resume**. | Five links are offered, and a line says that two more follow. The double click starts one reading, and **Stop** leaves everything as it was. Above the button, it says how many links were not read. **Generate Resume** waits only while a page is being read. |
 | ☐ | APP-17 🤖 | Read the job link, close the app, and open it again. Go to the **Document Studio**, and select **Remove** next to the page. | The Main Menu says that the text of the link is back, too. It can still be shown. After **Remove**, the link can be read again. |
 | ☐ | APP-18 🤖 | Search for jobs on LinkedIn, select one in the list, and copy the address of the browser, which has `currentJobId` in it. Paste it into the job description, and select **Read This Link** and **Show Text**. | The title and the text are those of the job you selected, not of the list. The row names the page of the job itself, which was read, and its link opens it. |
+| ☐ | APP-19 🤖 | Paste the address of a company's job search into the job description, and select **Read This Link**. Turn **Networking Handout (In-Person)** on, and off again. | For an application, the row says that the page is a list of so many jobs, that it is not used, and that the link of the job itself is needed. For a handout, the same row says how many jobs were read. Nothing is read a second time. |
+| ☐ | APP-20 🤖 | Read the link of a job on a site that shows nothing without a browser, such as one of `jobs.ashbyhq.com`. Then read the link of its list of jobs. | The text of the job is there from its first to its last line, with the company and the place. The list says how many jobs were read. A site that hides its jobs from everything but a browser is named as one, and asks for the text or a screenshot. |
 
 ### 8. Networking handout (NET)
 
@@ -245,6 +247,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | NET-2 🤖 € | Enter a real company, its country and an event name. Paste the address of its career page into the notes, select **Read This Link**, and generate. | The title of the page appears below the notes. The one-page resume names roles that the company really offers. |
 | ☐ | NET-3 🤖 | Turn the handout off and on again. | The documents of the job application and the handout do not mix. |
 | ☐ | NET-4 🤖 € | Paste a link into the notes for a handout, do not read it, and generate. | A line above the button says that only its address is used, and the handout is written all the same. The link still says **Not read yet**: no run opens a link by itself. |
+| ☐ | NET-5 🤖 € | On the site of a real company, search for jobs so that the results fill several pages, and copy the address. Paste it into the notes for a handout, select **Read This Link** and **Show Text**, and generate. | The row says how many jobs were read, and the number is that of the site. If the list is too long, it says how many of them were read, and how to get the others. The text names jobs and places, and no filters. The roles on the handout are of kinds that this list really has and that fit you, never a category of the site. |
 
 ### 9. Baseline CVs (BAS)
 
@@ -410,7 +413,7 @@ An application is created when the first document for a position or an event is 
 | ☐ | TRK-34 € | Check the match of a posting that you know well, once in Cloud Mode and once in Local Mode, and read every line. | No line is met by something you have not done, and none of your work is overlooked. A focus area never proves what they ask for. A work permit, the pay, the hours and remote work are **Only you can tell**, unless an answer of yours settles the first one. The reasons are correct English and say nothing that your Career Database does not. In Local Mode, a long posting can be refused with a sentence that says what to do. |
 | ☐ | TRK-35 🤖 | In an application whose match was checked, select **Edit Job Posting**, add a sentence to the original text, and save. Look at **Job posting** and **Match** in its details, and close the app and open it again. Select **It Still Fits** and confirm. Add another sentence to the text, open **Standard Form** in **Edit Job Posting**, correct a line, and save. | The standard form and the match stay as they were. A sentence with each of them says that the form is out of date, because the text was changed after it was written, also after the restart. Both sentences are gone after **It Still Fits**, which leaves the form as it is. They come back with the next change of the text, and are gone once the line is corrected. An empty line at the end of the text changes nothing. |
 | ☐ | TRK-36 🤖 € | Correct a line of a standard form by hand, and then change the original text. Under **Job posting**, select **Write It Again with AI** and **Cancel**. Select it again, confirm, and select **Stop** while it runs. Do it once more without the network, and once more with it until it is done. | It asks first, and says that corrections made by hand are replaced. After **Cancel**, after **Stop** and without the network, the old form with your correction is still there, and so is the sentence that it is out of date. At the end, the form is about the new text, your correction is gone, and so are the sentences. If what is compared is different now, **Match** says that something changed after the check. |
-| ☐ | TRK-37 🤖 | In an application, select **Edit Job Posting**, paste the job link below the original text, and select **Read This Link**. Press `Ctrl+Z` (`Cmd+Z` on macOS) in the field, and then `Ctrl+Y` (`Cmd+Shift+Z`). Kill the app two seconds later, open the form again, and save. Then paste a link in **Add Application**, select **Read This Link**, and **Stop**. | The text of the page is added below yours, and the cursor is in the field. Undo takes it away again, and redo brings it back. It is still there after the restart, without another reading, and it is saved. **Save Job Posting** waits while the page is read, and says so. After **Stop**, the field is as it was. |
+| ☐ | TRK-37 🤖 | In an application, select **Edit Job Posting**, paste the job link below the original text, and select **Read This Link**. Press `Ctrl+Z` (`Cmd+Z` on macOS) in the field, and then `Ctrl+Y` (`Cmd+Shift+Z`). Kill the app two seconds later, open the form again, and save. Then paste a link in **Add Application**, select **Read This Link**, and **Stop**. Paste the address of a list of jobs there, and read it. | The text of the page is added below yours, and the cursor is in the field. Undo takes it away again, and redo brings it back. It is still there after the restart, without another reading, and it is saved. **Save Job Posting** waits while the page is read, and says so. After **Stop**, the field is as it was. A list is refused, because the form is about one job, and the field stays as it was. |
 
 ---
 
@@ -453,7 +456,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-18, NET-2, NET-4 and TRK-37 |
+| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, NET-2, NET-4, NET-5 and TRK-37 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
 | How a match is worked out, or what it is made from | TRK-29 to TRK-36 |

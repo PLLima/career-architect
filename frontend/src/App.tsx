@@ -667,7 +667,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
       buildGenerateRequest({
         ...form,
         workflowMode,
-        jobDescription: composeJobContext(form.jobDescription, jdAttachments.items),
+        jobDescription: composeJobContext(form, jdAttachments.items),
       }),
     );
   // What is typed and attached is needed until everything it asked for is published.
@@ -921,7 +921,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
     }
     return {
       ...prepared,
-      jobDescription: composeJobContext(prepared.jobDescription, jdAttachments.getItems()),
+      jobDescription: composeJobContext(prepared, jdAttachments.getItems()),
     };
   };
 

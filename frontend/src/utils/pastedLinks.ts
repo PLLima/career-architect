@@ -1,5 +1,5 @@
 /** The links in a text that somebody typed or pasted, and what became of each. */
-import { type QuotedPage, quotedPages, withoutQuotedPages } from './quotedPages';
+import { type ListedJobs, type QuotedPage, quotedPages, withoutQuotedPages } from './quotedPages';
 
 /** So many links are offered at a time. */
 export const MAX_OFFERED_LINKS = 5;
@@ -110,6 +110,11 @@ export function linkRows(
   const shown = rows.filter((row) => row.state || offered.includes(row));
   return { rows: shown, waiting: rows.length - shown.length };
 }
+
+/** Said where the posting of one job is needed and the page is a list of them. */
+export const listInsteadOfPosting = ({ read, total = read }: ListedJobs): string =>
+  `This page is a list of ${total.toLocaleString('en-US')} jobs, not the posting of one, ` +
+  'so it is not used. Paste the link of the job itself.';
 
 /** What a document or a form waits for while a page is being read. */
 export const READING_A_LINK = 'Waiting for the page of a link…';

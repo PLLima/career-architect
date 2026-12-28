@@ -1,0 +1,408 @@
+"""
+Tests for what a web page is about: the jobs of a list, however a site builds it, one job, or
+something else. Every page here is invented.
+"""
+
+import json
+import unittest
+from collections.abc import Sequence
+from typing import Any
+
+from src.utils.job_lists import ListedJob, count_said, list_text, that_fit
+from src.utils.page_content import PageContent, read_html
+from src.utils.page_tree import read_tree, text_of
+
+SITE = "https://careers.example"
+LIST = f"{SITE}/jobs"
+TITLES = ("Embedded Engineer", "Data Engineer Intern", "Test Engineer")
+PROSE = "We build engines for small rockets, and we look for people who like to measure things. "
+
+
+def _page(body: str, title: str = "Jobs at Acme", head: str = "") -> str:
+    return f"<html><head><title>{title}</title>{head}</head><body>{body}</body></html>"
+
+
+def _card(number: int, title: str, *facts: str) -> str:
+    said = "".join(f"<span>{fact}</span><br>" for fact in facts)
+    return (
+        f"<article><h3><a href='/jobs/{number}'>{title}</a></h3>{said}"
+        f"<a href='/jobs/{number}?from=list'>Apply now</a><button>Save</button></article>"
+    )
+
+
+def _data(value: Any) -> str:
+    return f'<script type="application/ld+json">{json.dumps(value)}</script>'
+
+
+def _posting(**parts: Any) -> dict[str, Any]:
+    return {
+        "@context": "https://schema.org/",
+        "@type": "JobPosting",
+        "title": "Embedded Engineer",
+        "description": f"<p>{PROSE * 20}</p><ul><li>Rust &amp; C++</li></ul>",
+        **parts,
+    }
+
+
+def _read(body: str, url: str = LIST, **parts: str) -> PageContent:
+    return read_html(_page(body, **parts), url)
+
+
+def _titles(page: PageContent) -> list[str]:
+    return [job.title for job in page.jobs]
+
+
+class TestTree(unittest.TestCase):
+    """A page as a tree, however well it is written."""
+
+    def test_the_text_of_an_element(self) -> None:
+        """Without what is no text of the page, and without what is asked to be left out."""
+        root = read_tree(
+            "<title>No</title><nav>Menu</nav><div role=dialog>Cookies</div>"
+            "<main><h1>One\n line</h1><p>Two</p><select><option>Filter</select><hr>"
+            "<ul><li>A<li>B</ul></li><table><tr><td>x<td>y<tr><td>z</table></main>"
+        )
+        self.assertEqual(text_of(root).split(), ["One", "line", "Two", "A", "B", "x", "y", "z"])
+        self.assertIn("\nx y\n", text_of(root))
+        titles = frozenset(root.every("h1"))
+        self.assertEqual(text_of(root, without=titles).split()[0], "Two")
+        item, other = list(root.every("li"))
+        self.assertIs(item.parent, other.parent)
+
+    def test_a_page_that_never_ends_going_deeper(self) -> None:
+        """What is deeper than any page that people read stays on one level."""
+        root = read_tree("<div>" * 5_000 + "deep")
+        self.assertEqual(text_of(root), "deep")
+        self.assertLess(max(len(list(e.around())) for e in root.every()), 500)
+
+
+class TestListsOfJobs(unittest.TestCase):
+    """The jobs, with what the site says about each, and none of its filters."""
+
+    def test_cards_with_filters_around_them(self) -> None:
+        """The names of filters and categories are no jobs, and buttons say nothing about one."""
+        filters = "".join(
+            f"<li><a href='/jobs?field={n}'>{name} (12)</a></li>"
+            for n, name in enumerate(("Finance and Accounting", "Human Resources", "Marketing"))
+        )
+        cards = "".join(_card(n, title, "Internship", "Lyon") for n, title in enumerate(TITLES))
+        page = _read(
+            f"<header><a href='/jobs/about-our-careers'>Our jobs in short</a></header>"
+            f"<ul>{filters}</ul><p>{PROSE}</p><main><h1>3 jobs</h1>{cards}</main>"
+        )
+        self.assertEqual(
+            page.jobs,
+            tuple(
+                ListedJob(title, f"{SITE}/jobs/{n}", ("Internship", "Lyon"))
+                for n, title in enumerate(TITLES)
+            ),
+        )
+        # Of the rest, only sentences count.
+        self.assertEqual(page.text, PROSE.strip())
+        self.assertEqual((page.said, page.following), (3, None))
+
+    def test_a_table_and_a_list_in_sections(self) -> None:
+        """A place that stands once above its jobs belongs to each of them."""
+        rows = "".join(
+            f"<tr><td><a href='/en/offers/{title.replace(' ', '-')}-{n}'>{title}</a></td>"
+            f"<td>Paris</td></tr>"
+            for n, title in enumerate(TITLES)
+        )
+        table = _read(f"<table><tr><th>Job</th><th>Place</th></tr>{rows}</table>")
+        self.assertEqual(_titles(table), list(TITLES))
+        self.assertEqual({job.details for job in table.jobs}, {("Paris",)})
+        sections = ""
+        for place in ("Toulouse", "Nantes"):
+            items = "".join(
+                f"<li><a href='/jobs/{place}-{n}'>{t}</a></li>" for n, t in enumerate(TITLES)
+            )
+            sections += f"<section><h2>{place}</h2><ul>{items}</ul></section>"
+        found = _read(f"<h1>All our jobs</h1>{sections}").jobs
+        self.assertEqual([job.details for job in found], [("Toulouse",)] * 3 + [("Nantes",)] * 3)
+
+    def test_addresses_that_name_a_job_in_other_ways(self) -> None:
+        """In the query, or at a site that is for jobs only."""
+        for form in ("/viewjob?id={}", "https://jobs.example/acme/{}", "/emploi/offre/{}/apply"):
+            with self.subTest(form=form):
+                links = "".join(
+                    f"<li><a href='{form.format(n + 100)}'>{t}</a></li>"
+                    for n, t in enumerate(TITLES)
+                )
+                self.assertEqual(_titles(_read(f"<ul>{links}</ul>")), list(TITLES))
+
+    def test_a_link_without_a_title(self) -> None:
+        """A picture, or a word such as “Apply”: the title is what the card calls so."""
+        cards = "".join(
+            f"<li><p class='card-title'>{title}</p><a href='/jobs/{n}'>Apply</a></li>"
+            for n, title in enumerate(TITLES)
+        )
+        self.assertEqual(_titles(_read(f"<ul>{cards}</ul>")), list(TITLES))
+        pictures = "".join(
+            f"<li><a href='/jobs/{n}' aria-label='{title}'><img src='a.png'></a></li>"
+            for n, title in enumerate(TITLES)
+        )
+        self.assertEqual(_titles(_read(f"<ul>{pictures}</ul>")), list(TITLES))
+
+    def test_what_is_no_list_of_jobs(self) -> None:
+        """Too few, the facts of one job, categories, a menu, and links that lead nowhere."""
+        two = "".join(_card(n, title) for n, title in enumerate(TITLES[:2]))
+        facts = "".join(
+            f"<a href='/jobs/by-{name.lower()}-{n}'>{name}</a>"
+            for n, name in enumerate(("Contract", "Brand", "Field"))
+        )
+        menu = "".join(f"<a href='/jobs/{n}'>{title}</a>" for n, title in enumerate(TITLES))
+        for body in (
+            two,
+            facts,
+            menu.replace("/jobs/0", "/jobs/a").replace("/jobs/1", "/jobs/b"),
+            f"<nav>{menu}</nav>",
+            menu.replace("/jobs", "https://[broken/jobs"),
+            menu.replace("/jobs", "mailto:jobs"),
+            menu.replace("/jobs", "/news"),
+            menu.replace("/jobs/", f"/jobs/{'x' * 2_000}"),
+        ):
+            with self.subTest(body=body[:60]):
+                self.assertEqual(_read(f"<p>{PROSE}</p>{body}").jobs, ())
+
+    def test_a_page_about_something_else_that_names_some_jobs(self) -> None:
+        """The page of a company with three jobs is read as what it is."""
+        cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        body = f"{f'<p>{PROSE}</p>' * 20}{cards}"
+        page = _read(body, f"{SITE}/about")
+        self.assertEqual(page.jobs, ())
+        self.assertIn("Embedded Engineer", page.text)
+
+
+class TestNextPart(unittest.TestCase):
+    """Where a list goes on."""
+
+    def _following(self, links: str, url: str = LIST) -> str | None:
+        cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        return _read(f"{cards}{links}", url).following
+
+    def test_the_ways_to_go_on(self) -> None:
+        """Said by the page, with the next number, or with nothing but a button."""
+        numbers = "".join(f"<a href='?page={n}'>{n}</a>" for n in (3, 1, 2, 9))
+        for links, url, following in (
+            ("<a rel='nofollow next' href='?from=10'>Next</a>", LIST, f"{LIST}?from=10"),
+            (numbers, LIST, f"{LIST}?page=2"),
+            (numbers, f"{LIST}?page=2", f"{LIST}?page=3"),
+            (numbers, f"{LIST}?page=9", None),
+            ("<a href='/jobs/page/2/'>2</a>", LIST, f"{LIST}/page/2/"),
+            ("<a href='/jobs/page/2'>2</a>", f"{LIST}/page/2", None),
+            ("<button aria-label='Go to page 2'>2</button>", LIST, f"{LIST}?page=2"),
+            (
+                "<button aria-label='Page 4'>4</button>",
+                f"{LIST}?q=rust&page=3",
+                f"{LIST}?q=rust&page=4",
+            ),
+            ("<button aria-label='Page 4'>4</button>", f"{LIST}?page=4", None),
+            # Some pages are left out between those that are shown.
+            ("<button aria-label='Page 15'>15</button>", f"{LIST}?page=4", f"{LIST}?page=5"),
+            ("<a href='/jobs?q=a&page=15'>15</a>", f"{LIST}?page=4&q=a", f"{LIST}?q=a&page=5"),
+            ("<a href='/jobs/page/15'>15</a>", f"{LIST}/page/4", f"{LIST}/page/5"),
+            ("<a href='/jobs?from=50'>Last</a>", f"{LIST}?from=20", f"{LIST}?from=50"),
+            # Another list, another site, and no address.
+            ("<a href='/news?page=2'>2</a><a href='?field=a&page=2'>2</a>", LIST, None),
+            ("<a rel=next href='https://other.example/jobs?page=2'>Next</a>", LIST, None),
+            ("<a rel=next href='https://[broken'>Next</a>", LIST, None),
+            ("", LIST, None),
+        ):
+            with self.subTest(links=links[:50], url=url):
+                self.assertEqual(self._following(links, url), following)
+
+    def test_how_many_jobs_a_page_says_that_it_has(self) -> None:
+        """In the forms of several languages; the numbers of a sentence are about something else."""
+        for text, count in (
+            ("234 offres d'emploi", 234), ("Showing 1-10 of 3,432 open jobs", 3_432),
+            ("2 000+ postes", 2_000), ("1.234 vagas abertas", 1_234), ("12 results", 12),
+            ("Founded in 2015", 0), ("", 0), ("9" * 9_000 + " jobs", 0),
+        ):  # fmt: skip
+            with self.subTest(text=text[:40]):
+                self.assertEqual(count_said(text), count)
+        cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        sentence = f"<p>{PROSE}We filled 9,000 jobs last year.</p>"
+        self.assertEqual(_read(f"{sentence}<h2>25 jobs</h2>{cards}").said, 25)
+        self.assertEqual(_read(f"<h2>25 jobs</h2>{cards}", title="40 jobs at Acme").said, 40)
+
+
+class TestListText(unittest.TestCase):
+    """A list for a model: every job, in as few characters as possible."""
+
+    def test_what_jobs_have_in_common_is_said_once(self) -> None:
+        """For all of them, for some of them, and for jobs that are there several times."""
+        jobs = [
+            ListedJob("Embedded Engineer", "a", ("Internship", "Lyon")),
+            ListedJob("Data Engineer", "b", ("Internship", "Paris")),
+            ListedJob("Test Engineer", "c", ("Internship", "Paris")),
+            ListedJob("Test Engineer", "d", ("Internship", "Paris")),
+            ListedJob("Buyer", "e", ("Internship",)),
+        ]
+        self.assertEqual(
+            list_text(jobs),
+            "Every job: Internship\n\n"
+            "Paris:\n- Data Engineer\n- Test Engineer (2 times)\n\n"
+            "- Embedded Engineer | Lyon\n- Buyer",
+        )
+        self.assertEqual(list_text(jobs[:1]), "- Embedded Engineer | Internship | Lyon")
+        self.assertEqual(list_text(()), "")
+
+    def test_a_long_list_ends_with_a_whole_job(self) -> None:
+        """As many jobs as fit, never a part of one."""
+        jobs = [ListedJob(f"Engineer number {n}", str(n)) for n in range(100)]
+        some = that_fit(jobs, 1_000)
+        self.assertLessEqual(len(list_text(some)), 1_000)
+        self.assertGreater(len(list_text(jobs[: len(some) + 1])), 1_000)
+        self.assertEqual(that_fit(jobs, 100_000), jobs)
+
+
+class TestJobsInData(unittest.TestCase):
+    """What a page holds for search engines and for its own programs."""
+
+    def test_a_posting_that_only_its_data_has(self) -> None:
+        """With its facts by name, and each of its parts."""
+        facts = {
+            "hiringOrganization": {"@type": "Organization", "name": "Acme"},
+            "jobLocation": [
+                {"address": {"addressLocality": "Lyon", "addressCountry": {"name": "France"}}},
+                {"address": "Nantes"},
+            ],
+            "jobLocationType": "TELECOMMUTE",
+            "employmentType": ["FULL_TIME", "INTERN"],
+            "baseSalary": {
+                "currency": "EUR",
+                "value": {"minValue": 1000, "maxValue": 1200, "unitText": "MONTH"},
+            },
+            "datePosted": "2026-12-01T08:00:00Z",
+            "validThrough": "2027-02-01",
+            "qualifications": "You study physics.",
+            "skills": ["Rust", "Python"],
+            "jobBenefits": "Rust & C++",
+        }
+        script = _data({"@graph": [{"@type": "Organization"}, _posting(**facts)]})
+        page = _read("<div id='root'></div>", title="", head=script)
+        self.assertEqual(page.title, "Embedded Engineer | Acme")
+        self.assertEqual(
+            page.text.split("\n\n")[0].splitlines(),
+            [
+                "Embedded Engineer", "Company: Acme", "Place: Lyon, France; Nantes; Remote",
+                "Contract: Full time, Intern", "Salary: EUR 1000 to 1200 per month",
+                "Posted: 2026-12-01", "Open until: 2027-02-01",
+            ],
+        )  # fmt: skip
+        self.assertIn("Rust & C++", page.text)
+        self.assertEqual(
+            page.text.split("\n\n")[-2:],
+            ["Qualifications:\nYou study physics.", "Skills:\nRust\nPython"],
+        )
+        self.assertFalse(page.needs_browser)
+
+    def test_a_posting_with_a_short_description(self) -> None:
+        """The text of the page completes it, without the similar jobs next to it."""
+        similar = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        body = f"<main><h1>Embedded Engineer</h1><p>{PROSE * 10}</p>{similar}</main>"
+        first = "Build engines. " * 20
+        for description in (first, f"&lt;p&gt;{first}&lt;/p&gt;", None):
+            with self.subTest(description=description):
+                page = _read(
+                    body, f"{SITE}/jobs/42", head=_data(_posting(description=description))
+                )
+                self.assertIn(PROSE.strip(), page.text)
+                self.assertEqual("Build engines." in page.text, bool(description))
+                self.assertNotIn("Test Engineer", page.text)
+
+    def test_salaries_and_places_in_other_forms(self) -> None:
+        """What says nothing is left out, and nothing is made up."""
+        for parts, line in (
+            ({"baseSalary": {"value": 900, "currency": "EUR"}}, "Salary: EUR 900"),
+            ({"baseSalary": {"currency": "EUR", "value": {}}}, None),
+            ({"baseSalary": "By agreement"}, "Salary: By agreement"),
+            ({"jobLocation": "Lyon"}, "Place: Lyon"),
+            ({"jobLocation": [None, 3]}, None),
+            ({"employmentType": 7, "datePosted": None}, None),
+        ):
+            with self.subTest(parts=parts):
+                page = _read("", f"{SITE}/jobs/42", head=_data([_posting(**parts)]))
+                head = page.text.split("\n\n")[0].splitlines()
+                self.assertEqual(head, ["Embedded Engineer", *([line] if line else [])])
+
+    def test_several_postings_are_a_list(self) -> None:
+        """Each with its page; one that is there twice counts once."""
+        postings = [
+            _posting(title=title, url=f"/jobs/{n}", jobLocation="Lyon", employmentType="INTERN")
+            for n, title in enumerate(TITLES)
+        ]
+        page = _read("", head=_data(postings) + _data(postings[0]) + _data({"@type": "JobPosting"}))
+        self.assertEqual(
+            page.jobs[0], ListedJob("Embedded Engineer", f"{SITE}/jobs/0", ("Lyon", "Intern"))
+        )
+        self.assertEqual(len(page.jobs), 3)
+
+    def test_a_list_for_the_programs_of_the_page(self) -> None:
+        """Told by what its parts are called, whatever the site calls the list."""
+        jobs = [
+            {
+                "id": n,
+                "title": title,
+                "location": {"name": "Lyon"},
+                "department": [{"name": "Engines"}],
+                "employmentType": "FullTime",
+                "absolute_url": f"{SITE}/jobs/{n}",
+            }
+            for n, title in enumerate(TITLES)
+        ]
+        teams = [{"name": name, "location": "Lyon"} for name in ("One", "Two", "Three", "Four")]
+        source = f"window.state = {json.dumps({'teams': teams, 'jobBoard': {'open': jobs}})}; run()"
+        broken = f"let a = [{'x' * 300}]; b = {{}};"
+        page = _read(f"<script>{broken}{source}</script>")
+        self.assertEqual(
+            page.jobs[1],
+            ListedJob("Data Engineer Intern", f"{SITE}/jobs/1", ("Lyon", "FullTime", "Engines")),
+        )
+        self.assertEqual(len(page.jobs), 3)
+        for job in jobs:
+            job["absolute_url"] = "https://[broken"
+        page = _read(f"<script>x({json.dumps(jobs)})</script>")
+        self.assertEqual([job.url for job in page.jobs], [""] * 3)
+        self.assertEqual(_read(f"<script>x({json.dumps(teams * 4)})</script>").jobs, ())
+
+    def test_a_program_that_is_all_brackets(self) -> None:
+        """Its starts are tried up to a limit, so that no page keeps the app busy."""
+        self.assertEqual(_read(f"<script>{'=[[' * 5_000}</script>").jobs, ())
+
+
+class TestOtherPages(unittest.TestCase):
+    """What is no list is read as a text."""
+
+    def test_a_job_with_similar_ones_below_it(self) -> None:
+        """They are not about it. A card that holds the job itself stays."""
+        similar = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        page = _read(f"<h1>Rocket Engineer</h1><p>{PROSE * 9}</p>{similar}", f"{SITE}/jobs/99")
+        self.assertEqual(page.jobs, ())
+        self.assertEqual(page.text.split("\n\n"), ["Rocket Engineer", (PROSE * 9).strip()])
+
+    def test_the_main_part_of_a_page(self) -> None:
+        """What is around it does not count, unless the page says little there."""
+        notice = "<div>We and our partners use cookies.</div>"
+        main = f"<main><p>{PROSE * 9}</p></main>"
+        self.assertEqual(_read(notice + main, f"{SITE}/a").text, (PROSE * 9).strip())
+        self.assertIn("cookies", _read(f"{notice}<main>We hire.</main>", f"{SITE}/a").text)
+        self.assertIn("cookies", _read(notice + main * 2, f"{SITE}/a").text)
+
+    def test_a_page_that_only_a_browser_shows(self) -> None:
+        """Its menus are no content. A short page without programs says all that it has to say."""
+        menus = "".join(f"<div>Choose a field {n}</div>" for n in range(20))
+        script = "<script src='/app.js'></script>"
+        cases: Sequence[tuple[str, bool]] = (
+            (f"{menus}{script}", True),
+            (menus, False),
+            (f"<p>{PROSE * 3}</p>{script}", False),
+            (f"{menus * 4}{script}", False),
+        )
+        for body, needs_browser in cases:
+            with self.subTest(body=body[:40], needs_browser=needs_browser):
+                self.assertEqual(_read(body, f"{SITE}/a").needs_browser, needs_browser)
+
+
+if __name__ == "__main__":
+    unittest.main()

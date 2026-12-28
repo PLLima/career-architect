@@ -19,8 +19,15 @@ from src.db.client import DatabaseClient
 from src.utils.company_profile import CompanyProfile
 from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.intake_prompt import build_intake_prompt
-from src.utils.page_reader import GONE, ReadPage, UnreadablePageError
-from src.utils.quoted_page import PAGE_RULE, quoted_page, with_page_rule
+from src.utils.job_lists import ListedJob
+from src.utils.page_reader import GONE, ReadJobs, ReadPage, UnreadablePageError
+from src.utils.quoted_page import (
+    LIST_RULE,
+    PAGE_RULE,
+    quoted_page,
+    with_page_rule,
+    without_listed_jobs,
+)
 from src.utils.running_work import RunStoppedError
 from src.utils.strategy_resolution import StrategyResolution
 from tests.fake_mongo import FakeDB
@@ -141,16 +148,36 @@ class TestQuotedPage(unittest.TestCase):
         """Both sides are tested with the same examples."""
         for example in EXAMPLES:
             with self.subTest(url=example["url"]):
+                listed = example.get("jobs")
+                jobs = listed and ReadJobs(
+                    (ListedJob("A job", ""),) * listed["read"],
+                    listed.get("total", 0),
+                    listed["isWhole"],
+                )
                 page = ReadPage(
                     example["url"],
                     example["title"],
                     example["text"],
                     is_cut=example["isCut"],
                     read_at=example.get("readAt", ""),
+                    jobs=jobs,
                 )
                 quote = quoted_page(page)
                 self.assertEqual(quote, example["quote"])
-                self.assertTrue(with_page_rule(f"Notes\n\n{quote}").startswith(PAGE_RULE))
+                ruled = with_page_rule(f"Notes\n\n{quote}")
+                rules = f"{PAGE_RULE}\n\n{LIST_RULE}" if jobs else PAGE_RULE
+                self.assertEqual(ruled, f"{rules}\n\nNotes\n\n{quote}")
+                self.assertEqual(without_listed_jobs(quote) == quote, not jobs)
+
+    def test_a_list_can_be_named_without_its_jobs(self) -> None:
+        """For what is written about an application, which is about none of them."""
+        page = EXAMPLES[0]["quote"]
+        listed = next(example["quote"] for example in EXAMPLES if "jobs" in example)
+        self.assertEqual(
+            without_listed_jobs(f"Mine\n\n{listed}\n\n{page}"),
+            "Mine\n\n[Page: Jobs at Acme, https://careers.example/jobs]\n"
+            f"[List of 3 jobs, all read]\n[End of page]\n\n{page}",
+        )
 
     def test_a_page_cannot_end_its_quote(self) -> None:
         """It can write none of the marks that the app uses, neither as text nor as title."""

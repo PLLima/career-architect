@@ -34,5 +34,40 @@
     "isCut": false,
     "readAt": "https://www.linkedin.com/jobs/view/42/",
     "quote": "[Page: Embedded Engineer | Acme, https://www.linkedin.com/jobs/search/?currentJobId=42&start=25]\n[Read at: https://www.linkedin.com/jobs/view/42/]\nRust, in Toulouse.\n[End of page]"
+  },
+  {
+    "url": "https://careers.example/jobs",
+    "title": "Jobs at Acme",
+    "text": "- Embedded Engineer | Toulouse\n- Data Engineer | Paris\n- Test Engineer | Lyon",
+    "isCut": false,
+    "jobs": {
+      "read": 3,
+      "total": 3,
+      "isWhole": true
+    },
+    "quote": "[Page: Jobs at Acme, https://careers.example/jobs]\n[List of 3 jobs, all read]\n- Embedded Engineer | Toulouse\n- Data Engineer | Paris\n- Test Engineer | Lyon\n[End of page]"
+  },
+  {
+    "url": "https://careers.example/jobs?all=1",
+    "title": "",
+    "text": "- Embedded Engineer\n- Data Engineer",
+    "isCut": false,
+    "jobs": {
+      "read": 2,
+      "total": 3432,
+      "isWhole": false
+    },
+    "quote": "[Page: https://careers.example/jobs?all=1]\n[List of 3,432 jobs, the first 2 read]\n- Embedded Engineer\n- Data Engineer\n[End of page]"
+  },
+  {
+    "url": "https://careers.example/jobs?all=2",
+    "title": "",
+    "text": "- Embedded Engineer\n- Data Engineer",
+    "isCut": false,
+    "jobs": {
+      "read": 2,
+      "isWhole": false
+    },
+    "quote": "[Page: https://careers.example/jobs?all=2]\n[List of jobs, the first 2 read]\n- Embedded Engineer\n- Data Engineer\n[End of page]"
   }
 ]

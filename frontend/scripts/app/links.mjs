@@ -6,6 +6,10 @@ const JOB_LINK = `${SITE}/jobs/simulation-intern`;
 const JOB_TITLE = 'TEST Simulation Intern';
 const JOB_TEXT = 'You will build simulators in Python and C++ at a company that exists only here.';
 const JOB = { role: 'Simulation Intern', company: 'TEST Example Robotics' };
+/** Nine jobs in three parts, next to the fields that a visitor can filter by. */
+const LIST_LINK = `${SITE}/jobs`;
+const WHOLE_LIST = ['/jobs', '/jobs?page=2', '/jobs?page=3'];
+const NO_POSTING = /^This page is a list of 9 jobs, not the posting of one, so it is not used\. /;
 const WAITING = 'Waiting for the page of a link…';
 
 const links = (app) => app.page.getByRole('list', { name: 'Links in the text' });
@@ -158,6 +162,33 @@ export const linkTests = {
     await expectModelRead(app, 'This is the page of the job itself');
     await expectOpened(app, ['/jobs/view/42/']);
   },
+  'APP-19': async (app) => {
+    await app.describeJob({ ...JOB, posting: LIST_LINK });
+    await readFirst(app);
+    await app.sees(NO_POSTING, links(app));
+    await app.button(/^Networking Handout/).click();
+    await app.sees('List of 9 jobs, all read', links(app));
+    await app.button(/^Networking Handout/).click();
+    await app.sees(NO_POSTING, links(app));
+    await app.generate();
+    const asked = (await app.service.ask('/api/check/asked')).map(({ text }) => text);
+    await app.expect(
+      'What the model was told of the list',
+      async () => asked.some((text) => text.includes('TEST Control Software Intern')),
+      false,
+    );
+    await expectOpened(app, WHOLE_LIST);
+  },
+  'APP-20': async (app) => {
+    await app.describeJob({ ...JOB, posting: `${SITE}/jobs/in-a-browser` });
+    await readFirst(app);
+    await app.sees('TEST Control Intern', links(app));
+    await app.button(/^Show Text/).click();
+    const text = app.page.getByRole('region', { name: 'Text of TEST Control Intern' });
+    await app.sees(/You will keep a robot upright that exists only here\./, text);
+    await app.sees(/Company: TEST Example Robotics\s+Place: Toulouse/, text);
+    await expectOpened(app, ['/jobs/in-a-browser']);
+  },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);
     await readFirst(app);
@@ -172,6 +203,22 @@ export const linkTests = {
     await app.generate();
     await app.sees('Not read yet', links(app));
     await expectOpened(app, []);
+  },
+  'NET-5': async (app) => {
+    await openHandout(app, LIST_LINK);
+    await readFirst(app);
+    await app.sees('List of 9 jobs, all read', links(app));
+    await app.button(/^Show Text/).click();
+    const text = links(app).getByRole('region');
+    await app.expect(
+      'The jobs and the fields in the text',
+      async () => ((await text.textContent()).match(/TEST [\w ]+ Intern \d|Invented \w+/g) ?? []).length,
+      9,
+    );
+    await app.generate();
+    await expectModelRead(app, '[List of 9 jobs, all read]');
+    await expectModelRead(app, 'Never name a kind of role that no job of the list has');
+    await expectOpened(app, WHOLE_LIST);
   },
   'TRK-37': async (app) => {
     const { service, page, button, field } = app;
@@ -218,5 +265,10 @@ export const linkTests = {
     await app.expect('Save afterwards', () => save.isEnabled(), true);
     await app.expect('The field', () => posting.inputValue(), JOB_LINK);
     await expectOpened(app, ['/jobs/simulation-intern', '/jobs/simulation-intern']);
+    await app.conditions({});
+    await posting.fill(LIST_LINK);
+    await readFirst(app);
+    await app.sees(NO_POSTING, form);
+    await app.expect('The field after a list', () => posting.inputValue(), LIST_LINK);
   },
 };

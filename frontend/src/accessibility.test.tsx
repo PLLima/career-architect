@@ -324,6 +324,13 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
         quote: '[Page: A job, https://a.example/1]\nRust\n[The page goes on]\n[End of page]',
       })
       .mockRejectedValueOnce(new Error('This page asks for a login.'))
+      .mockResolvedValueOnce({
+        url: 'https://a.example/4',
+        title: 'Jobs',
+        quote:
+          '[Page: Jobs, https://a.example/4]\n[Read at: https://a.example/jobs/4]\n' +
+          '[List of 9 jobs, the first 2 read]\n- One\n- Two\n[End of page]',
+      })
       .mockReturnValueOnce(new Promise(() => undefined));
     render(<App api={api} initialView="studio" />);
     fireEvent.change(screen.getByLabelText(/Job Description/), {
@@ -333,6 +340,9 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Show Text: A job' }));
     fireEvent.click(screen.getByRole('button', { name: 'Read This Link: a.example/2' }));
     await screen.findByText('This page asks for a login.');
+    // A list of jobs where a posting is needed.
+    fireEvent.click(screen.getByRole('button', { name: 'Read This Link: a.example/4' }));
+    await screen.findByText(/^This page is a list of 9 jobs/);
     fireEvent.click(screen.getByRole('button', { name: 'Read This Link: a.example/3' }));
     expect(screen.getByRole('button', { name: 'Stop: a.example/3' })).toBeInTheDocument();
     expect(await accessibilityProblems()).toEqual([]);

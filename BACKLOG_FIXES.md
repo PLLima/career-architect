@@ -144,8 +144,16 @@ This document separates **active open work** (top) from **cost telemetry** and t
 ### Attached Files Are Cut Without a Word (Noted December 27, 2026, Not Implemented)
 - An attached PDF or text file is read up to 16,000 characters, and nothing says so when it is longer. The page of a link does say it, so the chip of a file should, too.
 
-### Job Pages That Need a Browser (Noted December 27, 2026, Not Implemented)
-- Many job sites put the whole posting into the page as structured data for search engines (JSON-LD, `JobPosting`), also when the page shows its text only in a browser. **Read This Link** does not look there yet. It could then read some of the pages that it refuses today.
+### ✅ Lists of Jobs, and Jobs That Only a Browser Shows (Done December 28, 2026)
+- **Found by the owner's test (NET-2):** the job search of a company was read as one text. Only the first of its pages was there, and the names of the filters stood next to the jobs, so the handout named a category of the site as the role looked for.
+- **What it does now:**
+  - *A list is a list.* The links to jobs look alike, and what a site says about a job stands around its link. Filters, categories and menus are left out, and the next pages are read until the end of the list, 16,000 characters, 60 pages or 45 seconds. Each job stands on one line, and what several have in common is said once.
+  - *What was read is said:* "List of 234 jobs, all read", or how many of how many, with the advice to filter the list on its site.
+  - *A list is no posting.* An application does not use it, and the forms of a job posting refuse it. A handout uses it, and the model has to choose kinds of roles that the list really has and that fit the person.
+  - *Pages without text* are read from their data, when they have it: the job for search engines (`JobPosting`), or the list for the page's own programs.
+- **Tried with real pages (December 28, 2026):** the lists of seven sites in 1 to 13 seconds, one of them with 234 jobs from 24 pages to its end, and the longest up to the limit (278 of 738 jobs, and 367 of 876); and six single jobs with their whole text, two of them only from their data.
+- **Known limits:** some sites draw their jobs only in a browser and hold no data, and others refuse everything but a browser. The app names both and asks for the text or a screenshot. The official interfaces of the large job systems are the way to read them, with the Daily Digest (`ROADMAP.md`).
+- **To do by hand:** NET-5 once with a real model (are the roles on the handout really in the list?), and APP-19 and APP-20 with real sites.
 
 ### ✅ The Reason of a Renamed Entry Stays (Done December 28, 2026)
 - **What was wrong:** when an entry was renamed and its resume was made again with the same entries (BAS-4), the **Why?** next to it was gone, because the reason was looked up by the entry's present name. The text and the PDF were right. A run that went on after **Stop** lost it in the same way.
@@ -606,6 +614,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **The Company Search Got Unmasked Text** | The search for a company received the start of the job description without `PIIShield`. It is masked first now. | `11a4c81` | `test_gemini_research.py`, `test_links.py` |
 | **The Reason of a Renamed Entry Disappeared** | A resume made again with the same entries looked each reason up by the entry's present name. It is found by the saved name now, or as the only one left in its section, and left out when it is not certain. | `87e8ff4` | `test_kept_entries.py`, BAS-4 |
 | **Links of an Enlarged Document Did Nothing** | A document that was enlarged from its card in Saved Documents had text that can be copied, but its links could not be opened. Every view of a PDF has them now, at the same place on the page at every size. | `2a5d00d` | `Lightbox.test.tsx`, `pdfLinks.test.ts`, PUB-6 |
+| **The List Instead of the Job** | The address that LinkedIn shows while a job is selected in a list was read as that list. The page of the job itself is read now, and the row names it. A site that asks for a pause is told apart from one that only a browser can read. | `7cc7fd7` | `test_page_reader.py`, `PastedLinks.test.tsx`, APP-18 |
 | **Long Notes Were Cut Without a Word** | Career Intake used the first 18,000 characters and said nothing. Gemini gets 60,000 now, Local Mode still 18,000, and the reply says when that was not enough. | `7e10cec` | `test_career_intake.py` |
 
 ---

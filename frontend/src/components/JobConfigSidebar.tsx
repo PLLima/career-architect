@@ -170,7 +170,7 @@ export function JobConfigSidebar({
     attachments.items.length > 0 ||
     hasJobDetails(networking ? form : { ...form, eventName: '' });
   const missingFields = getMissingRequiredFields(form, {
-    contextAttached: hasContextAttachments(attachments.items),
+    contextAttached: hasContextAttachments(form, attachments.items),
   });
   // Unread screenshots may still fill Job Title / Company / Country.
   const fieldsFromScreenshots =
@@ -688,6 +688,7 @@ export function JobConfigSidebar({
                 links={links}
                 field={jdInput.ref}
                 disabled={isBusy || isProcessingAttachments}
+                needsPosting={!networking}
               />
               <AttachmentChips
                 label="Attachments"

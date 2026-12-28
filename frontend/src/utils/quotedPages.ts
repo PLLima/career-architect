@@ -12,12 +12,23 @@ export interface QuotedPage {
   isCut: boolean;
   /** Where `text` was read, when that is not `url` but the page that it is about. */
   readAt?: string;
+  /** Set for a list of jobs, one on each line of `text`. */
+  jobs?: ListedJobs;
+}
+
+export interface ListedJobs {
+  read: number;
+  /** How many the site has; missing when it does not say. */
+  total?: number;
+  /** Whether every one was read. */
+  isWhole: boolean;
 }
 
 const PAGE_RE = new RegExp(
   [
     /^\[Page: (?:(.*), )?(https?:\/\/\S+)\]\n/,
     /(?:\[Read at: (https?:\/\/\S+)\]\n)?/,
+    /(?:\[List of (?:([\d,]+) )?jobs, (?:all|the first ([\d,]+)) read\]\n)?/,
     /([\s\S]*?)(\n\[The page goes on\])?\n\[End of page\]$/,
   ]
     .map(({ source }) => source)
@@ -25,15 +36,27 @@ const PAGE_RE = new RegExp(
   'gm',
 );
 
+const toNumber = (text?: string): number | undefined =>
+  text === undefined ? undefined : Number(text.replaceAll(',', ''));
+
+/** What the mark of a list says; a page that is no list has neither number. */
+function listedJobs(total?: number, first?: number): ListedJobs | undefined {
+  const read = first ?? total;
+  return read === undefined
+    ? undefined
+    : { read, ...(total !== undefined && { total }), isWhole: first === undefined };
+}
+
 /** The pages quoted in `text`, in their order. */
 export function quotedPages(text: string): QuotedPage[] {
   return [...text.matchAll(PAGE_RE)].map(
-    ([, title = '', url, readAt, quoted, cut]) => ({
+    ([, title = '', url, readAt, total, first, quoted, cut]) => ({
       url,
       title,
       text: quoted,
       isCut: Boolean(cut),
       ...(readAt && { readAt }),
+      ...((total || first) && { jobs: listedJobs(toNumber(total), toNumber(first)) }),
     }),
   );
 }

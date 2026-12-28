@@ -1,0 +1,140 @@
+"""
+The elements of a web page as a tree, to tell what belongs together: which text is the title
+of a job, which one is a filter next to the list, and where the list goes on.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Container, Iterator, Mapping
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+
+# Elements without an end, and those that end where another one of these starts.
+_EMPTY = frozenset(
+    [
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
+        "source", "track", "wbr",
+    ]
+)
+_ENDS_BEFORE: Mapping[str, frozenset[str]] = {
+    "li": frozenset({"li"}),
+    "dt": frozenset({"dt", "dd"}),
+    "dd": frozenset({"dt", "dd"}),
+    "td": frozenset({"td", "th"}),
+    "th": frozenset({"td", "th"}),
+    "tr": frozenset({"td", "th", "tr"}),
+}
+# No page that people read is deeper. In one that is, the rest stays on this level.
+_MAX_DEPTH = 400
+
+# What is no text of the page: programs, drawings, menus, and what somebody fills in.
+_SKIPPED = frozenset(
+    [
+        "script", "style", "noscript", "svg", "template", "nav", "footer", "select", "textarea",
+        "label", "dialog",
+    ]
+)
+_SKIPPED_ROLES = frozenset({"navigation", "dialog", "alertdialog"})
+# What stands on a line of its own, and what stands next to something else.
+_LINES = frozenset(
+    [
+        "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt", "fieldset",
+        "figure", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main", "ol",
+        "p", "pre", "section", "table", "tr", "ul",
+    ]
+)
+_CELLS = frozenset({"td", "th"})
+
+
+@dataclass(eq=False)
+class Element:
+    """An element of a page, with the texts and the elements in it in their order."""
+
+    tag: str
+    attributes: Mapping[str, str] = field(default_factory=dict)
+    parent: Element | None = field(default=None, repr=False)
+    children: list[Element | str] = field(default_factory=list, repr=False)
+
+    def around(self) -> Iterator[Element]:
+        """The elements that this one is in, the nearest first."""
+        element = self.parent
+        while element is not None:
+            yield element
+            element = element.parent
+
+    def every(self, *tags: str) -> Iterator[Element]:
+        """The elements in this one, in the order of the page; those of `tags` when given."""
+        waiting: list[Element | str] = self.children[::-1]
+        while waiting:
+            element = waiting.pop()
+            if isinstance(element, Element):
+                if not tags or element.tag in tags:
+                    yield element
+                waiting.extend(element.children[::-1])
+
+    @property
+    def source(self) -> str:
+        """The texts right in this element as they are written, such as the data of a script."""
+        return "".join(child for child in self.children if isinstance(child, str))
+
+    @property
+    def is_skipped(self) -> bool:
+        """Whether nobody reads this element as a text of the page."""
+        return self.tag in _SKIPPED or self.attributes.get("role", "").lower() in _SKIPPED_ROLES
+
+
+class _TreeBuilder(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.root = Element("")
+        self._open = [self.root]
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self._open[-1].tag in _ENDS_BEFORE.get(tag, ()):
+            self._open.pop()
+        parent = self._open[-1]
+        element = Element(tag, {name: value or "" for name, value in attrs}, parent)
+        parent.children.append(element)
+        if tag not in _EMPTY and len(self._open) < _MAX_DEPTH:
+            self._open.append(element)
+
+    def handle_endtag(self, tag: str) -> None:
+        for position in range(len(self._open) - 1, 0, -1):
+            if self._open[position].tag == tag:
+                del self._open[position:]
+                return
+
+    def handle_data(self, data: str) -> None:
+        self._open[-1].children.append(data)
+
+
+def read_tree(html: str) -> Element:
+    """The page as a tree, however well it is written."""
+    builder = _TreeBuilder()
+    builder.feed(html)
+    builder.close()
+    return builder.root
+
+
+def text_of(element: Element, without: Container[Element] = ()) -> str:
+    """
+    The readable text in an element: a line where the page has one, at most one empty line
+    between two others, and nothing of the elements in `without`.
+    """
+    parts: list[str] = []
+    waiting: list[Element | str] = [element]
+    while waiting:
+        part = waiting.pop()
+        if isinstance(part, str):
+            parts.append(part)
+        elif not (part.is_skipped or part.tag == "title" or part in without):
+            gap = "\n" if part.tag in _LINES else " " if part.tag in _CELLS else ""
+            # Where the source breaks a line, the page does not.
+            inside = (
+                re.sub(r"\s+", " ", child) if isinstance(child, str) else child
+                for child in part.children[::-1]
+            )
+            waiting += [gap, *inside, gap]
+    lines = (" ".join(line.split()) for line in "".join(parts).split("\n"))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()

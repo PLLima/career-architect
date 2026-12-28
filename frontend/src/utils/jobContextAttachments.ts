@@ -14,6 +14,7 @@ import {
 import { countryName } from './countries';
 import { fileToDataUrl } from './fileEncoding';
 import type { StudioFormState } from './formValidation';
+import { quotedPages } from './quotedPages';
 import { CONTENT_TAG_MAP } from './studioRequests';
 
 /** The sidecar's vision endpoint accepts at most this many images per call. */
@@ -144,11 +145,17 @@ export async function processJobContextAttachments(
   return outcome;
 }
 
-/** Typed context plus the processed attachments' text, in attachment order. */
-export function composeJobContext(typed: string, items: readonly Attachment[]): string {
+/** The attachments a document uses. A list of jobs says nothing about the one applied for. */
+const usedFor = (form: Pick<StudioFormState, 'networkingHandout'>, items: readonly Attachment[]) =>
+  form.networkingHandout
+    ? items
+    : items.filter(({ link, result = '' }) => !(link && quotedPages(result)[0]?.jobs));
+
+/** The typed context of `form` plus the processed attachments' text, in attachment order. */
+export function composeJobContext(form: StudioFormState, items: readonly Attachment[]): string {
   return [
-    typed.trim(),
-    ...items
+    form.jobDescription.trim(),
+    ...usedFor(form, items)
       .filter((item) => item.phase === 'processed' && item.result)
       .map((item) => item.result as string),
   ]
@@ -178,6 +185,9 @@ export function screenshotsMayFillFields(items: readonly Attachment[]): boolean 
 }
 
 /** Whether the job context has attachments that will be sent (or already were). */
-export function hasContextAttachments(items: readonly Attachment[]): boolean {
-  return items.some((item) => !item.attachFailed);
+export function hasContextAttachments(
+  form: StudioFormState,
+  items: readonly Attachment[],
+): boolean {
+  return usedFor(form, items).some((item) => !item.attachFailed);
 }

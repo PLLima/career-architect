@@ -20,6 +20,7 @@ from src.agents.base import BaseAgent
 from src.utils.entry_checks import MONTHS
 from src.utils.fact_checks import unsourced_numbers
 from src.utils.match_career import hash_of
+from src.utils.quoted_page import without_listed_jobs
 from src.utils.structured_llm import ask_for_json
 
 # The parts of a posting, in the order they are shown, and what belongs in each.
@@ -200,7 +201,7 @@ def write_in_english(  # pylint: disable=too-many-arguments
     shape: dict[str, Any] = {}
     if posting.strip():
         parts = "\n".join(f'  - "{part}": {what}' for part, what in BRIEF_PARTS.items())
-        tasks += _BRIEF_TASK.format(parts=parts, posting=posting.strip())
+        tasks += _BRIEF_TASK.format(parts=parts, posting=without_listed_jobs(posting.strip()))
         shape["brief"] = {part: [""] for part in BRIEF_PARTS}
     if texts:
         tasks += _TEXTS_TASK.format(

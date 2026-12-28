@@ -4,7 +4,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 1. Open Backlog (Post-`v2.5.0`)
+## 1. Open Backlog (Post-`v3.0.0`)
 
 ### ✅ Manual QA Gate — Career Intake Before LinkedIn / GitHub Sync (Passed December 17, 2026)
 - **Status:** ✅ Run by the user on December 17, 2026; its findings became the second QA round below (section 3), after which GitHub sync and the LinkedIn export assistant shipped.
@@ -72,7 +72,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ✅ Manual Follow-Up — Applications in Any Order, One-Page Resumes and the Match (`96268e3` to `30e72a4`, Done by the Owner December 28, 2026, Not Released Yet)
+### ✅ Manual Follow-Up — Applications in Any Order, One-Page Resumes and the Match (`96268e3` to `30e72a4`, Done by the Owner December 28, 2026, Released in `v3.0.0`)
 - **Status:** ✅ The tests to do by hand were done by the owner on Linux on December 28, 2026, and all passed, the update over the installed `v2.5.0` (UPD-1) among them.
 - **Owner's request:** a simpler structure for postings and applications, stages that fit every employer, one-page resumes without LaTeX from a model, learning from the applications that got further, less paid for what is known already, a match score that says why, and sort orders that go with the filters.
 - **Decided on the way:**
@@ -81,15 +81,15 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - *A one-page resume is a choice, not a text.* The model names entries and writes the summary, and everything else comes from the Career Database.
   - *The match is no chance of being hired.* What they ask for counts 70% and the work itself 30%. Conditions stay out of the number, because one that does not fit can rule a job out.
 - **Done by hand**, in the installed app: UPD-1 over the installed `v2.5.0`, then TRK-8, TRK-21, TRK-24, TRK-25 and TRK-28 (stages and forms that come back), TRK-29 to TRK-32 once with a real model, TRK-34 (a posting you know well), APP-9 with a real search, APP-10, APP-11 (once three applications for similar positions got further), APP-12 and APP-13, EDT-2, EDT-9, EDT-10 and EDT-11, and [Read the documents](MANUAL_TESTS.md#read-the-documents) for a resume and a letter.
-- **The next version is `v3.0.0`, not `v2.6.0` (decided December 27, 2026):** `v2.5.0` cannot use an application once this version has changed it, so the change is not compatible. The tags up to `v2.5.0` stay as they are. The release commit, the message of the tag and the page of the release begin with [what to do before updating](README.md#before-you-update-to-v300).
+- **The version is `v3.0.0`, not `v2.6.0` (decided December 27, 2026):** `v2.5.0` cannot use an application once this version has changed it, so the change is not compatible. The tags up to `v2.5.0` stay as they are. The release commit, the message of the tag and the page of the release begin with [what to do before updating](README.md#before-you-update-to-v300).
 - **Tried with the code of `v2.5.0` (December 27, 2026, in a test database in memory):** it shows an unknown status, creates a second application when a letter is saved for a position that has one, refuses the details of an application with checks, and what it changes about how a position was found is ignored afterwards. It gives no warning.
-- **The owner tests a local build first**, and the release waits for that. The first build passed on December 28, 2026; what the owner asked for after it is in a second one. Do not open the installed `v2.5.0` with the same database after the first change made by the new build. The copy of the database from before these tests is the way back.
+- **The owner tested two local builds first**, and both passed on December 28, 2026. Do not open the installed `v2.5.0` with the same database after the first change made by the new version. The copy of the database from before these tests is the way back.
 
 ### ✅ Pylint Reads Every Folder (`56ecdea` to `560e298`, Done December 27, 2026)
 - Four folders of `src` had no `__init__.py`, so `pylint src tests scripts` left them out without a word, here and in CI. All of them are packages now, and `test_python_packages.py` fails when a new folder is not.
 - The roughly 110 remarks are dealt with, and `company_research.py` is split into seven modules. No prompt changed by a character.
 
-### ✅ Manual Follow-Up — A Changed Posting Says That Its Standard Form Is Out of Date (`aeb88f6`, `0578528`, `b71501d`, `68bf1ae`, Done by the Owner December 28, 2026, Not Released Yet)
+### ✅ Manual Follow-Up — A Changed Posting Says That Its Standard Form Is Out of Date (`aeb88f6`, `0578528`, `b71501d`, `68bf1ae`, Done by the Owner December 28, 2026, Released in `v3.0.0`)
 - **Status:** ✅ TRK-36 with a real model was done by the owner on Linux on December 28, 2026, and it passed.
 - **What it does:** a posting remembers which text its standard form was written from. When that text is changed and the form is not, the details of the application and the match say so.
 - **Three ways to take the mark away:** **Write It Again with AI** (it says first that corrections made by hand are replaced), **It Still Fits** (for a typo, free), and changing the form by hand.
@@ -121,7 +121,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **In the Career Database:** the mathematics tutoring of 2019 is switched off for the website, because the experiences show three more recent tutoring jobs.
 - **In this app** (`82d4aeb`, `b208bdb`): the website switch of an interest stays, and the form and the card say that it changes nothing on the website.
 
-### ✅ Manual Follow-Up — Pasted Links Are Read on Request (`e544b58` to `27b24df`, Done by the Owner December 28, 2026, Not Released Yet)
+### ✅ Manual Follow-Up — Pasted Links Are Read on Request (`e544b58` to `27b24df`, Done by the Owner December 28, 2026, Released in `v3.0.0`)
 - **Status:** ✅ INT-17, APP-14 and NET-2 were done by the owner with real pages on December 28, 2026. They passed, for about €0.03 (INT-17) and €0.10 (NET-2). What the owner noted about lists of jobs and about LinkedIn became the sections about [a LinkedIn search](#-a-linkedin-search-with-a-job-selected-leads-to-the-job-done-december-28-2026) and about [lists of jobs](#-lists-of-jobs-and-jobs-that-only-a-browser-shows-done-december-28-2026) below.
 - **Owner's request:** a link pasted into the job description, Career Intake or the context field is opened, and what its page says is used. Decided by the owner: only after a click on **Read This Link**.
 - **What it does:** each link in the job description, the notes of Career Intake, the notes for a networking handout and the text of a job posting is listed below its field. Its page is read like an attached file, up to 16,000 characters, and a cut is said. The text can be looked at and removed, and it comes back after a restart. A page that cannot be used says why, and what to do instead.
@@ -327,7 +327,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 3. Permanent QA Regression Ledger (`v1.0.0` – `v2.5.0` — Resolved)
+## 3. Permanent QA Regression Ledger (`v1.0.0` – `v3.0.0` — Resolved)
 
 ### Summary Index (December 13, 2026 Hardening & Release Polish)
 

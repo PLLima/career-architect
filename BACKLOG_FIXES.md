@@ -72,39 +72,38 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Audit of the six PDFs of that build** (three Master CVs, three Generalist Online Resumes): ✅ all 276 bullets are stored texts word for word, the Master CVs leave nothing out, the three resumes show the same entries on one page each, and each Master CV has 5 pages (the French one had 6).
 - **What the owner missed, now in the app** (next section): attachments and job details did not come back, documents had to be compiled one by one, Generate after Stop started again from scratch, and Stop and Abort did the same thing.
 
-### ⏳ Manual Follow-Up — Applications in Any Order, One-Page Resumes and the Match (`96268e3` to `30e72a4`, Not Released Yet)
-- **Status:** ⏳ Built and tested by programs on Linux. No real model has written a resume or judged a posting with it yet.
+### ✅ Manual Follow-Up — Applications in Any Order, One-Page Resumes and the Match (`96268e3` to `30e72a4`, Done by the Owner December 28, 2026, Not Released Yet)
+- **Status:** ✅ The tests to do by hand were done by the owner on Linux on December 28, 2026, and all passed, the update over the installed `v2.5.0` (UPD-1) among them.
 - **Owner's request:** a simpler structure for postings and applications, stages that fit every employer, one-page resumes without LaTeX from a model, learning from the applications that got further, less paid for what is known already, a match score that says why, and sort orders that go with the filters.
 - **Decided on the way:**
   - *What is true for everybody is in the posting, what is true for the person in the application.* Where an application stands is read from its history. The app migrates nothing: a record gets the new form with its next change. The owner's database was converted as a whole on December 27, 2026 (below).
   - *What came of a document decides what is learned from it.* Rejected ones come last, and are used only while there are fewer than five others.
   - *A one-page resume is a choice, not a text.* The model names entries and writes the summary, and everything else comes from the Career Database.
   - *The match is no chance of being hired.* What they ask for counts 70% and the work itself 30%. Conditions stay out of the number, because one that does not fit can rule a job out.
-- **To do by hand**, in the installed app: UPD-1 over the installed `v2.5.0`, then TRK-8, TRK-21, TRK-24, TRK-25 and TRK-28 (stages and forms that come back), TRK-29 to TRK-32 once with a real model, TRK-34 (a posting you know well), APP-9 with a real search, APP-10, APP-11 (once three applications for similar positions got further), APP-12 and APP-13, EDT-2, EDT-9, EDT-10 and EDT-11, and [Read the documents](MANUAL_TESTS.md#read-the-documents) for a resume and a letter.
+- **Done by hand**, in the installed app: UPD-1 over the installed `v2.5.0`, then TRK-8, TRK-21, TRK-24, TRK-25 and TRK-28 (stages and forms that come back), TRK-29 to TRK-32 once with a real model, TRK-34 (a posting you know well), APP-9 with a real search, APP-10, APP-11 (once three applications for similar positions got further), APP-12 and APP-13, EDT-2, EDT-9, EDT-10 and EDT-11, and [Read the documents](MANUAL_TESTS.md#read-the-documents) for a resume and a letter.
 - **The next version is `v3.0.0`, not `v2.6.0` (decided December 27, 2026):** `v2.5.0` cannot use an application once this version has changed it, so the change is not compatible. The tags up to `v2.5.0` stay as they are. The release commit, the message of the tag and the page of the release begin with [what to do before updating](README.md#before-you-update-to-v300).
 - **Tried with the code of `v2.5.0` (December 27, 2026, in a test database in memory):** it shows an unknown status, creates a second application when a letter is saved for a position that has one, refuses the details of an application with checks, and what it changes about how a position was found is ignored afterwards. It gives no warning.
-- **The owner tests a local build first**, and the release waits for that. Do not open the installed `v2.5.0` with the same database after the first change made by the new build. The copy of the database from before these tests is the way back.
+- **The owner tests a local build first**, and the release waits for that. The first build passed on December 28, 2026; what the owner asked for after it is in a second one. Do not open the installed `v2.5.0` with the same database after the first change made by the new build. The copy of the database from before these tests is the way back.
 
 ### ✅ Pylint Reads Every Folder (`56ecdea` to `560e298`, Done December 27, 2026)
 - Four folders of `src` had no `__init__.py`, so `pylint src tests scripts` left them out without a word, here and in CI. All of them are packages now, and `test_python_packages.py` fails when a new folder is not.
 - The roughly 110 remarks are dealt with, and `company_research.py` is split into seven modules. No prompt changed by a character.
 
-### ⏳ Manual Follow-Up — A Changed Posting Says That Its Standard Form Is Out of Date (`aeb88f6`, `0578528`, `b71501d`, `68bf1ae`, Not Released Yet)
-- **Status:** ⏳ Built, and tested by programs on Linux. No real model has written a form again yet.
+### ✅ Manual Follow-Up — A Changed Posting Says That Its Standard Form Is Out of Date (`aeb88f6`, `0578528`, `b71501d`, `68bf1ae`, Done by the Owner December 28, 2026, Not Released Yet)
+- **Status:** ✅ TRK-36 with a real model was done by the owner on Linux on December 28, 2026, and it passed.
 - **What it does:** a posting remembers which text its standard form was written from. When that text is changed and the form is not, the details of the application and the match say so.
 - **Three ways to take the mark away:** **Write It Again with AI** (it says first that corrections made by hand are replaced), **It Still Fits** (for a typo, free), and changing the form by hand.
 - **Decided on the way:** a posting that was saved before this says nothing, because nobody knows which text its form came from. A new form replaces the old one only while the text and the form are the ones that were read, so **Stop**, a lost connection or a change meanwhile leaves the old one.
-- **To do by hand:** TRK-36 once with a real model.
 
 ### ✅ Audit of the Manual Tests That a Program Could Do (`8c76d9b` to `d82d5f4`, Done December 27, 2026)
-- **Result:** `npm run check:app` does 177 of the 190 manual tests, up from 156. With the tests of the links it is 186 of 198. Of the 34 that were left to a person, a program does 6 completely and 15 up to a small rest. [What is left for you](MANUAL_TESTS.md#what-is-left-for-you) says what the program does not see, and a test keeps that table complete.
+- **Result:** `npm run check:app` does 177 of the 190 manual tests, up from 156. With the tests of the links it is 186 of 198, and with those of December 28 it is 192 of 207. Of the 34 that were left to a person, a program does 6 completely and 15 up to a small rest. [What is left for you](MANUAL_TESTS.md#what-is-left-for-you) says what the program does not see, and a test keeps that table complete.
 - **Still a person, and why:**
   - *A clean system or an installed app:* INS-1, INS-6, SAF-6, UPD-1 to UPD-3, and the smallest installed window (NAV-5).
   - *Listening, or judging what a real model wrote:* NAV-7, NET-2 and TRK-34.
   - *This computer itself:* SAF-8 (restarting it), ERR-4 and ERR-5 (Ollama).
 - **Found on the way, and fixed:** four mistakes in what the app says or does without a connection, and with links in a PDF preview (the ledger).
 - **Nothing real is reached:** in trial runs, the check asked the real Google with an invented key, because Google's client uses another library than the one that was replaced. Every request was refused, and nothing personal was sent. The service of the check refuses every address outside this computer now, and `test_app_check_internet.py` guards it.
-- **To do by hand:** EDT-5 and EDT-6 once in the installed window, whose pages another browser draws.
+- **Done by the owner (December 28, 2026):** EDT-5 and EDT-6 in the installed window, whose pages another browser draws. The links work, and the owner asked for them in the enlarged view of a saved document, too (`2a5d00d`).
 - **Observed once:** Python itself crashed in one run of its tests (signal 11, Python 3.14.4), in no line of this project. It did not come back in a full run and 40 repeats of the tests where it happened.
 
 ### ✅ Every Record of the Database Has the New Structure (`34e5345`, `73b109b`, Done December 27, 2026)
@@ -115,15 +114,15 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **`v2.5.0` must not use this database any more**, because it can use none of the applications.
 - **Corrected on the way:** the first look counted 68 achievements and 11 experiences that are on a page and not in its list. They are only mentioned inside other entries: apart from the renamed experience, every page has the entries of its list.
 - **For other databases:** `README.md` says [how to do it](README.md#give-every-record-the-new-form-optional). The app still reads the older forms.
-- **To do by hand:** open a few applications and saved documents in the app once.
+- **Done by the owner (December 28, 2026):** a few converted applications and saved documents were opened in the app, and nothing was wrong with them.
 
 ### ✅ Volunteering on the Website, Interests Not (Done December 27, 2026)
 - **On the website** (a repository of its own, `PLL-Portfolio`): the entries that are switched on stand on the timeline of the experiences, in the look of the site and in its three languages. Its published data got only the fields that this shows.
 - **In the Career Database:** the mathematics tutoring of 2019 is switched off for the website, because the experiences show three more recent tutoring jobs.
 - **In this app** (`82d4aeb`, `b208bdb`): the website switch of an interest stays, and the form and the card say that it changes nothing on the website.
 
-### ⏳ Manual Follow-Up — Pasted Links Are Read on Request (`e544b58` to `27b24df`, Not Released Yet)
-- **Status:** ⏳ Built, and tested by programs on Linux with an invented website. No real page has been read yet.
+### ✅ Manual Follow-Up — Pasted Links Are Read on Request (`e544b58` to `27b24df`, Done by the Owner December 28, 2026, Not Released Yet)
+- **Status:** ✅ INT-17, APP-14 and NET-2 were done by the owner with real pages on December 28, 2026. They passed, for about €0.03 (INT-17) and €0.10 (NET-2). What the owner noted about lists of jobs and about LinkedIn became the sections about [a LinkedIn search](#-a-linkedin-search-with-a-job-selected-leads-to-the-job-done-december-28-2026) and about [lists of jobs](#-lists-of-jobs-and-jobs-that-only-a-browser-shows-done-december-28-2026) below.
 - **Owner's request:** a link pasted into the job description, Career Intake or the context field is opened, and what its page says is used. Decided by the owner: only after a click on **Read This Link**.
 - **What it does:** each link in the job description, the notes of Career Intake, the notes for a networking handout and the text of a job posting is listed below its field. Its page is read like an attached file, up to 16,000 characters, and a cut is said. The text can be looked at and removed, and it comes back after a restart. A page that cannot be used says why, and what to do instead.
 - **Changed for networking handouts:** they opened links by themselves, and no run does that any more.
@@ -131,9 +130,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - In the forms of a job posting, the page is written into the field and saved with it. Elsewhere it is kept next to the field.
   - A link to a repository on GitHub in Career Intake leads to **Import from GitHub**, also when the repository belongs to somebody else.
   - Generating and saving wait while a page is being read, and say so.
-- **To do by hand:** INT-17, APP-14 and NET-2 with a real page (is its whole text there, with little else?).
-- **Seen with LinkedIn (December 28, 2026):** it does answer the app. In a trial with one invented search, the page of a job (`linkedin.com/jobs/view/...`) held its whole posting, next to about 11,000 characters of other text. See the next item for the links of its search.
-- **Known limits:** a page that needs a login or a browser, and every page where the internet is reached only through a proxy.
+- **Seen with LinkedIn (December 28, 2026):** it does answer the app. In a trial with one invented search, the page of a job (`linkedin.com/jobs/view/...`) held its whole posting, next to about 11,000 characters of other text. Only the job itself is read of it since then.
+- **Known limits:** a page that needs a login, one that only a browser shows and that holds no data, and every page where the internet is reached only through a proxy.
 
 ### ✅ A LinkedIn Search With a Job Selected Leads to the Job (Done December 28, 2026)
 - **Found by the owner's test:** the address that LinkedIn shows while a job is selected in a list (`...?currentJobId=...`) was read without a complaint, but its page is the list, and no line of the selected job was on it. The list then went into the plan and into the application.
@@ -300,6 +298,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | Master CV × 3 languages (`en`, `fr`, `pt-br`) | €0 | Built from the database without the model (`USE_DETERMINISTIC_MASTER_CV`) |
 | LinkedIn headline + About × 3 languages (`en`, `fr`, `pt-br`) | ~€0.05 (December 23, 2026) | **Write with AI** in all languages: one call for both texts |
 | Targeted resume (`targeted_resume`) | ~€0.16 (December 22, 2026) | Company research, plan and LaTeX for one page |
+| Networking handout (`networking_resume`) | ~€0.10 (December 28, 2026) | Company research and one page, from the page of a link |
 | Targeted resume + cover letter | ~€0.23 to ~€0.29 (December 22 and 23, 2026) | No paid retry since `66b1c0e`: small overflows no longer call the model. ~€0.29 with the letter's editing call (`4ebeb97`), against ~€0.27 the run before, so that call costs about €0.02. €0.26 on the next run; since `ba04479` the call also reads the stored projects and experiences (about 3,000 to 4,000 more input tokens, cost not measured yet). Before `66b1c0e`, ~€0.25 with one page-fit retry for each document and ~€0.28 with two for the resume and one for the letter. ~€0.40 earlier that day, when the letter also needed two paid repairs (the missing signature, then a second page), whose causes `9cd480f` and `6f93907` removed |
 
 ### `gemini-4-hydrogen` (until December 20, 2026)
@@ -617,6 +616,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Links of an Enlarged Document Did Nothing** | A document that was enlarged from its card in Saved Documents had text that can be copied, but its links could not be opened. Every view of a PDF has them now, at the same place on the page at every size. | `2a5d00d` | `Lightbox.test.tsx`, `pdfLinks.test.ts`, PUB-6 |
 | **The List Instead of the Job** | The address that LinkedIn shows while a job is selected in a list was read as that list. The page of the job itself is read now, and the row names it. A site that asks for a pause is told apart from one that only a browser can read. | `7cc7fd7` | `test_page_reader.py`, `PastedLinks.test.tsx`, APP-18 |
 | **A List of Jobs Read as One Text** | The job search of a company was read up to its first page, with the names of its filters, and a networking handout named one of these as the role looked for. It is read to its end now, as jobs with place and contract, and nothing but jobs. A list is not taken for the posting of one job, and jobs that only a browser shows are read from the data of their page. | `761dc95` | `test_page_content.py`, `test_page_reader.py`, `test_links.py`, `pastedLinks.test.tsx`, APP-19, APP-20, NET-5 |
+| **A Long File Was Cut Without a Word** | A PDF was used up to 16,000 characters, and in Career Intake a text file, too, and nothing said so. Each file that is longer is named now, with how much of it was used, and the model knows that it goes on. | `6e98cac` | `test_attached_files.py`, `test_career_intake.py`, `jobContextAttachments.test.ts`, `AttachmentChips.test.tsx`, layout view `longFile`, INT-19, APP-21 |
 | **Long Notes Were Cut Without a Word** | Career Intake used the first 18,000 characters and said nothing. Gemini gets 60,000 now, Local Mode still 18,000, and the reply says when that was not enough. | `7e10cec` | `test_career_intake.py` |
 
 ---

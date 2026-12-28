@@ -67,7 +67,7 @@ GitHub also runs both programs after every change to the main branch, and the te
 | 💻 | That the window really closes, and that nothing is lost when the program is killed | SAF-3 to SAF-5, SAF-10, TRK-9, TRK-25, TRK-28 |
 | € 🌐 | Nothing. They cost money or change something online only because they need a document or a draft | INT-19, APP-5, APP-10, APP-12, APP-13, APP-21, BAS-3, BAS-4, CLR-2, CLR-3, CLR-6, CLR-7, CLR-9, CLR-10, NET-4, SAF-1, SAF-2, SAF-7, TRK-1, TRK-11, TRK-13, TRK-20, TRK-26, TRK-31, TRK-32 |
 
-**Cost.** Known costs with `gemini-helium`: about €0.03 for a Career Intake request, €0.12 to €0.15 for a Generalist Online Resume in three languages, €0.26 to €0.29 for a targeted resume with its letter, and €0.05 for the LinkedIn headline and About. Added up, a full check should cost about €1 to €2; nobody has measured it as a whole. The Master CV costs nothing.
+**Cost.** Known costs with `gemini-helium`: about €0.03 for a Career Intake request, €0.12 to €0.15 for a Generalist Online Resume in three languages, €0.10 for a networking handout, €0.26 to €0.29 for a targeted resume with its letter, and €0.05 for the LinkedIn headline and About. Added up, a full check should cost about €1 to €2; nobody has measured it as a whole. The Master CV costs nothing.
 
 ## Prepare
 

@@ -637,13 +637,24 @@ def _resolve_answers(
     return resolved
 
 
+@dataclass(frozen=True)
+class _Context:
+    """What the user gave the assistant to read."""
+
+    text: str
+    images: list[bytes]
+    attachments_count: int
+    # A sentence for each file that is longer than what is used of it.
+    cut_files: list[str]
+
+
 def _collect_multimodal_context(
     *,
     notes: str,
     encoded_images: Sequence[str],
     uploaded_files: Sequence[tuple[str, str]],
     active_provider: str,
-) -> tuple[str, list[bytes], int]:
+) -> _Context:
     """Decode uploaded files/images and combine OCR or notes into prompt context."""
     cleaned_notes = (notes or "").strip()
     if not cleaned_notes and not encoded_images and not uploaded_files:
@@ -662,11 +673,17 @@ def _collect_multimodal_context(
     decoded_images = [decode_and_validate_image(img) for img in encoded_images]
     context_blocks: list[str] = [cleaned_notes] if cleaned_notes else []
 
-    attachments_count = len(decoded_images)
+    cut_files: list[str] = []
     for filename, content_b64 in uploaded_files:
-        extracted_text = extract_text_from_uploaded_file(filename, content_b64)
-        context_blocks.append(f"[Attached document: {filename}]\n{extracted_text}")
-        attachments_count += 1
+        file = extract_text_from_uploaded_file(filename, content_b64)
+        block = f"[Attached document: {filename}]\n{file.text}"
+        if file.is_cut:
+            block += "\n[The document goes on]"
+            cut_files.append(
+                f"“{filename}” is long: only its first {len(file.text):,} of "
+                f"{file.total_chars:,} characters were used. Paste what is missing into the notes."
+            )
+        context_blocks.append(block)
 
     vision_images: list[bytes] = []
     if decoded_images:
@@ -682,7 +699,9 @@ def _collect_multimodal_context(
     combined_context = "\n\n".join(context_blocks).strip()
     if not combined_context and vision_images:
         combined_context = "Extract all career details shown in the attached images."
-    return combined_context, vision_images, attachments_count
+    return _Context(
+        combined_context, vision_images, len(decoded_images) + len(uploaded_files), cut_files
+    )
 
 
 def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
@@ -702,7 +721,7 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
     `target_sections`, exactly those sections are drafted (one entry each).
     """
     active_provider = Config.resolve_provider(provider)
-    combined_context, vision_images, attachments_count = _collect_multimodal_context(
+    given = _collect_multimodal_context(
         notes=notes,
         encoded_images=encoded_images,
         uploaded_files=uploaded_files,
@@ -720,16 +739,16 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         professional_data,
         target_sections,
         INTAKE_TARGETS,
-        combined_context,
+        given.text,
         max_chars=PROFILE_CHARS.get(active_provider, PROFILE_CHARS["ollama"]),
     )
     limit = CONTEXT_CHARS.get(active_provider, CONTEXT_CHARS["ollama"])
     prompt = build_intake_prompt(
-        context_text=combined_context[:limit],
+        context_text=given.text[:limit],
         existing_skills=existing_skills,
         existing_entries=existing_entries,
         target_sections=target_sections,
-        has_attached_images=bool(vision_images),
+        has_attached_images=bool(given.images),
     )
 
     answer = ask_for_json(
@@ -737,7 +756,7 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         professional_data=professional_data,
         provider=active_provider,
         gemini_tier=gemini_tier,
-        images=vision_images,
+        images=given.images,
         agent=agent,
     )
     entries = _drafts_from(
@@ -745,10 +764,11 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         existing_skills=existing_skills,
         target_sections=target_sections,
         profile=professional_data,
-        source_text=combined_context,
+        source_text=given.text,
     )
     messages = [_answer_text(answer.data) or ("" if entries else NOTHING_DRAFTED_MESSAGE)]
-    if len(combined_context) > limit:
+    messages += given.cut_files
+    if len(given.text) > limit:
         messages.append(
             "Your notes and what you added to them are too long to be read at once: only the "
             f"first {limit:,} characters were used. Draft the rest separately."
@@ -758,7 +778,7 @@ def draft_career_intake(  # pylint: disable=too-many-arguments,too-many-locals
         message="\n\n".join(filter(None, messages)),
         provider_used=answer.provider_used,
         model_used=answer.model_used,
-        extracted_attachments_count=attachments_count,
+        extracted_attachments_count=given.attachments_count,
     )
 
 

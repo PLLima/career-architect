@@ -1949,6 +1949,7 @@ describe('App Studio Workspace', () => {
         filename: 'forum_brochure.pdf',
         text: 'Squarepoint Capital booth B12 — recruiting Quant & SWE interns.',
         char_count: 64,
+        total_chars: 64,
       });
     const streamSpy = vi
       .spyOn(api, 'streamPipeline')
@@ -2511,7 +2512,12 @@ describe('App Studio Workspace', () => {
     const extractPdfSpy = vi
       .spyOn(api, 'extractTextFromFile')
       .mockRejectedValueOnce(new Error('Corrupt PDF'))
-      .mockResolvedValueOnce({ filename: 'bad.pdf', text: '  ', char_count: 0 });
+      .mockResolvedValueOnce({
+        filename: 'bad.pdf',
+        text: '  ',
+        char_count: 0,
+        total_chars: 0,
+      });
     const streamSpy = vi.spyOn(api, 'streamPipeline').mockResolvedValue(undefined);
 
     render(<App api={api} initialView="studio" />);

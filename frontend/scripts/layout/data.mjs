@@ -506,6 +506,12 @@ const application = (index) => {
 };
 
 const ANSWERS = {
+  '/api/jd/extract-file': {
+    filename: 'brochure.pdf',
+    text: TEXT,
+    char_count: 16_000,
+    total_chars: 145_120,
+  },
   '/api/applications': { applications: list(14, application) },
   '/api/health': {
     status: 'ok',

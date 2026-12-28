@@ -252,6 +252,28 @@ class TestCareerIntakeLogic(unittest.TestCase):
                         f"only the first {limit:,} characters were used" in result.message, is_cut
                     )
 
+    def test_a_file_that_is_cut_is_named(self) -> None:
+        """To the user with how much was used, and to the model, which must not guess the rest."""
+        agent = StubAgent(json.dumps({"entries": [], "answer": "Nothing to add."}))
+        files = [
+            (name, base64.b64encode(b"a" * length).decode())
+            for name, length in (("short.txt", 16_000), ("long.md", 16_001))
+        ]
+        result = draft_career_intake(
+            notes="Mine",
+            professional_data={"skills": []},
+            uploaded_files=files,
+            provider="gemini",
+            agent=agent,
+        )
+        self.assertEqual(
+            result.message,
+            "Nothing to add.\n\n“long.md” is long: only its first 16,000 of 16,001 characters "
+            "were used. Paste what is missing into the notes.",
+        )
+        self.assertEqual(agent.calls[0]["prompt"].count("a\n[The document goes on]"), 1)
+        self.assertEqual(result.extracted_attachments_count, 2)
+
     def test_draft_ollama_uses_tesseract_and_never_passes_raw_images(self) -> None:
         """Local Ollama intake must OCR images with Tesseract instead of sending raw bytes."""
         canned = json.dumps(

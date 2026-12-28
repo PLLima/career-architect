@@ -18,9 +18,10 @@ export const SCREENSHOT = {
     'base64',
   ),
 };
-/** A page with one line of text that can be selected. */
-export const PDF_FILE = (() => {
-  const text = 'BT /F1 12 Tf 72 720 Td (Certificate of the rocket course.) Tj ET';
+/** A page with lines of text that can be selected. */
+function pdfFile(name, lines, size = 12) {
+  const shown = lines.map((line) => `(${line}) Tj T*`).join(' ');
+  const text = `BT /F1 ${size} Tf ${size} TL 36 806 Td ${shown} ET`;
   const objects = [
     '<</Type/Catalog/Pages 2 0 R>>',
     '<</Type/Pages/Kids[3 0 R]/Count 1>>',
@@ -35,12 +36,15 @@ export const PDF_FILE = (() => {
     body += `${index + 1} 0 obj${object}endobj\n`;
     return `${String(place).padStart(10, '0')} 00000 n \n`;
   });
-  const size = objects.length + 1;
-  const table = `xref\n0 ${size}\n0000000000 65535 f \n${places.join('')}`;
-  const end = `trailer<</Size ${size}/Root 1 0 R>>\nstartxref\n${body.length}\n%%EOF\n`;
-  return {
-    name: 'certificate.pdf',
-    mimeType: 'application/pdf',
-    buffer: Buffer.from(`${body}${table}${end}`),
-  };
-})();
+  const count = objects.length + 1;
+  const table = `xref\n0 ${count}\n0000000000 65535 f \n${places.join('')}`;
+  const end = `trailer<</Size ${count}/Root 1 0 R>>\nstartxref\n${body.length}\n%%EOF\n`;
+  return { name, mimeType: 'application/pdf', buffer: Buffer.from(`${body}${table}${end}`) };
+}
+export const PDF_FILE = pdfFile('certificate.pdf', ['Certificate of the rocket course.']);
+/** More text than is used of one file. */
+export const LONG_PDF_FILE = pdfFile(
+  'brochure.pdf',
+  Array.from({ length: 190 }, (_, at) => `Line ${at + 1} of a brochure that says ${'much '.repeat(16)}`),
+  4,
+);

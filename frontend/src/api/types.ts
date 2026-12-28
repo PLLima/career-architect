@@ -316,6 +316,8 @@ export interface ExtractFileResponse {
   filename: string;
   text: string;
   char_count: number;
+  /** Of the whole file, which can be longer than what is used of it. */
+  total_chars: number;
 }
 
 /** What the page of a pasted link says. */

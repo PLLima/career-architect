@@ -896,12 +896,10 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           extractImages: (request) =>
             api.extractJdFromImages({ ...request, provider: activeProvider, ...freeTierPatch }),
           extractPdfText: async (file) =>
-            (
-              await api.extractTextFromFile({
-                filename: file.name,
-                content_base64: await fileToDataUrl(file),
-              })
-            ).text,
+            api.extractTextFromFile({
+              filename: file.name,
+              content_base64: await fileToDataUrl(file),
+            }),
         });
         prepared = fillMissingJobFields(form, outcome.fields);
         if (prepared !== form) {

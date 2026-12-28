@@ -79,13 +79,14 @@ def _register_media_and_save_routes(
     @api.post("/api/jd/extract-file", response_model=ExtractFileResponse)
     def extract_jd_file(req: ExtractFileRequest) -> ExtractFileResponse:
         try:
-            text = extract_text_from_uploaded_file(req.filename, req.content_base64)
+            file = extract_text_from_uploaded_file(req.filename, req.content_base64)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return ExtractFileResponse(
             filename=req.filename,
-            text=text,
-            char_count=len(text),
+            text=file.text,
+            char_count=len(file.text),
+            total_chars=file.total_chars,
         )
 
     @api.get("/api/artifacts/{artifact_id}/pdf")

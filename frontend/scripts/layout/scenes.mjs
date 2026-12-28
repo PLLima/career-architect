@@ -134,6 +134,17 @@ export function makeScenes(page, address) {
       await button(/^Read This Link: careers/).click();
       await page.getByText(/^This page is a list of/).scrollIntoViewIfNeeded();
     },
+    // A file that is longer than what is used of it, with a name without a space.
+    longFile: async () => {
+      await goTo(2);
+      await page.getByLabel('Attach job description files, PDFs, or screenshots').setInputFiles({
+        name: `${'brochure-of-the-company-'.repeat(5)}2027.pdf`,
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4'),
+      });
+      await fillJob('Rust and C++ simulation.');
+      await page.getByText(/is long: only its first/).scrollIntoViewIfNeeded();
+    },
     network: async () => {
       await goTo(2);
       await button(/Networking Handout/).click();

@@ -14,6 +14,21 @@ const ITEMS: AttachmentChipItem[] = [
 ];
 
 describe('AttachmentChips', () => {
+  it('says below the files what is too long for a chip, and reads it out', () => {
+    const note = '“cv.pdf” is long: only its first 16,000 of 45,120 characters are used.';
+    const props = { label: 'Imports', onRemove: vi.fn() };
+    const { rerender } = render(<AttachmentChips items={ITEMS} {...props} />);
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    rerender(
+      <AttachmentChips
+        items={ITEMS.map((item) => (item.id === 'c' ? { ...item, note } : item))}
+        {...props}
+      />,
+    );
+    expect(status).toHaveTextContent(note);
+  });
+
   it('renders image thumbnails and typed file cards with their queue status', () => {
     const onRemove = vi.fn();
     render(

@@ -1,5 +1,5 @@
 /** "6. Career Intake (INT)" of MANUAL_TESTS.md, and what is cleared there, by number. */
-import { NOTES_FILE, PDF_FILE, SCREENSHOT, WRONG_FILE } from './files.mjs';
+import { LONG_PDF_FILE, NOTES_FILE, PDF_FILE, SCREENSHOT, WRONG_FILE } from './files.mjs';
 
 const PROJECT = 'TEST Rocket Simulator';
 const notesField = (app) => app.page.getByPlaceholder(/^Example:/);
@@ -237,6 +237,19 @@ export const intakeTests = {
     await app.button('Commit to Career Database').click();
     await app.expectFocus('The end', app.field('End Date (YYYY-MM)', card));
     await app.expect('The projects', async () => (await storedNames(app)).length, 2);
+    await app.button('Discard Draft').click();
+  },
+  'INT-19': async (app) => {
+    await app.goTo(4);
+    const files = [NOTES_FILE, LONG_PDF_FILE];
+    await app.page.getByLabel('Attach images, PDFs or notes').setInputFiles(files);
+    await draft(app, 'TEST: I built a rocket simulator.');
+    const reply = app.page.getByLabel('Assistant reply');
+    await app.sees(
+      /“brochure\.pdf” is long: only its first 16,000 of [\d,]+ characters were used\. Paste what is missing/,
+      reply,
+    );
+    await app.expect('The files it names', async () => (await reply.innerText()).includes('notes.md'), false);
     await app.button('Discard Draft').click();
   },
   'CLR-9': async (app) => {

@@ -7,10 +7,14 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from typing import Any
+from unittest.mock import MagicMock, patch
 
+from src.api.app import create_app
+from src.api.service import DocumentStudioService
 from src.utils.attached_files import MAX_UPLOAD_BYTES, extract_text_from_uploaded_file
 from src.utils.pdf_compiler import PDFCompiler
+from tests.shared_fixtures import LocalClient
 
 
 class TestAttachedFiles(unittest.TestCase):
@@ -19,9 +23,9 @@ class TestAttachedFiles(unittest.TestCase):
     def test_extract_text_from_uploaded_code_and_config_files(self) -> None:
         """Verify source code and config uploads decode as text and unknown types are rejected."""
         code = base64.b64encode(b"def rank(xs):\n    return sorted(xs)\n").decode("ascii")
-        self.assertIn("return sorted(xs)", extract_text_from_uploaded_file("ranker.PY", code))
+        self.assertIn("return sorted(xs)", extract_text_from_uploaded_file("ranker.PY", code).text)
         config = base64.b64encode(b'{"latencyMs": 40}').decode("ascii")
-        self.assertIn("latencyMs", extract_text_from_uploaded_file("bench.json", config))
+        self.assertIn("latencyMs", extract_text_from_uploaded_file("bench.json", config).text)
         with self.assertRaisesRegex(ValueError, "source code or config files"):
             extract_text_from_uploaded_file("setup.exe", code)
 
@@ -31,7 +35,7 @@ class TestAttachedFiles(unittest.TestCase):
         md_b64 = base64.b64encode(md_bytes).decode("ascii")
         self.assertIn(
             "Distributed Systems.",
-            extract_text_from_uploaded_file("notes.md", md_b64),
+            extract_text_from_uploaded_file("notes.md", md_b64).text,
         )
 
         # Compile a minimal real PDF and extract text through pdftotext
@@ -50,7 +54,7 @@ class TestAttachedFiles(unittest.TestCase):
             pdf_bytes = Path(compiled.pdf_path).read_bytes()
             encoded_pdf = base64.b64encode(pdf_bytes).decode("ascii")
             pdf_data_url = f"data:application/pdf;base64,{encoded_pdf}"
-            extracted = extract_text_from_uploaded_file("brochure.pdf", pdf_data_url)
+            extracted = extract_text_from_uploaded_file("brochure.pdf", pdf_data_url).text
             self.assertIn("Forum CentraleSupelec", extracted)
 
         # Reject invalid extension and invalid PDF header
@@ -58,6 +62,26 @@ class TestAttachedFiles(unittest.TestCase):
             extract_text_from_uploaded_file("script.exe", md_b64)
         with self.assertRaises(ValueError):
             extract_text_from_uploaded_file("fake.pdf", md_b64)
+
+    def test_the_interface_hears_how_long_a_file_is(self) -> None:
+        """A short file is there whole, a long one up to the limit, and a program is refused."""
+        client = LocalClient(create_app(MagicMock(spec=DocumentStudioService)))
+
+        def answer(filename: str, content: bytes) -> Any:
+            encoded = base64.b64encode(content).decode("ascii")
+            return client.post(
+                "/api/jd/extract-file", json={"filename": filename, "content_base64": encoded}
+            )
+
+        short = answer("forum_notes.md", b"Hello Forum").json()
+        self.assertEqual(
+            (short["text"], short["char_count"], short["total_chars"]), ("Hello Forum", 11, 11)
+        )
+        long = answer("brochure.txt", b"a" * 20_000).json()
+        self.assertEqual(
+            (len(long["text"]), long["char_count"], long["total_chars"]), (16_000, 16_000, 20_000)
+        )
+        self.assertEqual(answer("payload.exe", b"Hello Forum").status_code, 400)
 
     def test_files_that_cannot_be_read_say_why(self) -> None:
         """An empty, oversized or broken upload, and a PDF without text."""

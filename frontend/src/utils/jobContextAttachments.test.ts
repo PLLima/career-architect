@@ -18,6 +18,12 @@ const textFile = (name: string, text: string, type = 'text/markdown') =>
   Object.assign(new File([text], name, { type }), { text: async () => text });
 const png = (name: string) => new File(['png'], name, { type: 'image/png' });
 
+const pdfText = (text: string, total = text.length) => ({
+  text,
+  char_count: text.length,
+  total_chars: total,
+});
+
 const extracted = (overrides: Partial<ExtractJdImageResponse> = {}): ExtractJdImageResponse => ({
   job_description: 'Build data pipelines.',
   role: '',
@@ -53,7 +59,7 @@ describe('processJobContextAttachments', () => {
       .mockResolvedValueOnce(extracted({ content_type: 'company_info', role: 'Data Engineer' }))
       .mockResolvedValueOnce(extracted({ job_description: 'Remote friendly.', company: 'Acme' }))
       .mockResolvedValueOnce(extracted({ job_description: 'Based in Lyon.', country: 'France' }));
-    const extractPdfText = vi.fn().mockResolvedValue('Salary band B.');
+    const extractPdfText = vi.fn().mockResolvedValue(pdfText('Salary band B.'));
 
     let outcome: Awaited<ReturnType<typeof processJobContextAttachments>> | undefined;
     await act(async () => {
@@ -163,6 +169,22 @@ describe('job context helpers', () => {
     expect(
       fillMissingJobFields(form, [{ role: undefined as never, company: '', country: '' }]),
     ).toBe(form);
+  });
+
+  it('says when a PDF was too long to be used whole', async () => {
+    const { result } = setup([new File(['%PDF'], 'brochure.pdf', { type: 'application/pdf' })]);
+    await act(async () => {
+      await processJobContextAttachments(result.current, {
+        extractImages: vi.fn(),
+        extractPdfText: vi.fn().mockResolvedValue(pdfText('x'.repeat(16_000), 45_120)),
+      });
+    });
+    const [item] = result.current.getItems();
+    expect(item.note).toBe(
+      '“brochure.pdf” is long: only its first 16,000 of 45,120 characters are used. ' +
+        'Paste what is missing.',
+    );
+    expect(item.result?.endsWith('x\n[The document goes on]')).toBe(true);
   });
 
   it('uses a list of jobs for a handout only, whenever that is switched on or off', () => {

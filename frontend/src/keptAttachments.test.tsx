@@ -57,7 +57,7 @@ beforeEach(async () => {
 describe('the files kept for unfinished work', () => {
   it('come back whole, with what was read from them', async () => {
     await keepAttachments('studio', [
-      attached(NOTES, { phase: 'processed', result: 'We use Rust.', detail: 'Added to context' }),
+      attached(NOTES, { phase: 'processed', result: 'We use Rust.', detail: 'Added to context', note: 'It was cut.' }),
       attached(PICTURE, { phase: 'error', error: 'No text found', batchId: 'b' }),
     ]);
     const [notes, picture] = await loadKeptAttachments('studio');

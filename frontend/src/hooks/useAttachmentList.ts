@@ -44,6 +44,8 @@ export interface Attachment {
   result?: string;
   /** Short note shown once processed (e.g. "Added to context"). */
   detail?: string;
+  /** What to know about the result, such as that the file was too long to be used whole. */
+  note?: string;
   /** Attachments processed together; removing one re-queues the others. */
   batchId?: string;
   /** The address of a page that was read, whose text is the `result`. It has no file. */
@@ -367,6 +369,7 @@ export function toAttachmentChip(item: Attachment): AttachmentChipItem {
     size: item.size,
     previewUrl: item.previewUrl,
     detail: item.phase === 'error' ? item.error : item.detail,
+    note: item.note,
     removable: item.phase !== 'processing',
   };
 }

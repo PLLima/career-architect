@@ -5,7 +5,7 @@
  * files are read locally. Results are cached on each attachment, so later
  * runs only process what is new, and nothing is copied into the text box.
  */
-import type { ExtractJdImageResponse } from '../api/types';
+import type { ExtractFileResponse, ExtractJdImageResponse } from '../api/types';
 import {
   type Attachment,
   type AttachmentList,
@@ -29,8 +29,14 @@ export interface JobContextExtractors {
     images?: string[];
     local_paths?: string[];
   }) => Promise<ExtractJdImageResponse>;
-  /** Text of one PDF. */
-  extractPdfText: (file: File) => Promise<string>;
+  /** Text of one PDF, up to what is used of it. */
+  extractPdfText: (file: File) => Promise<Omit<ExtractFileResponse, 'filename'>>;
+}
+
+/** The text of attachments, "" for none, and what to know about it. */
+interface ReadText {
+  block: string;
+  note?: string;
 }
 
 export interface JobContextOutcome {
@@ -57,6 +63,26 @@ export function imageContextBlock(extracted: ExtractJdImageResponse): string {
   const tag = extracted.content_type ? CONTENT_TAG_MAP[extracted.content_type] : undefined;
   const text = extracted.job_description.trim();
   return tag && text ? `${tag}\n${text}` : text;
+}
+
+/** The text of a file below its name; "" when it has none. */
+const fileBlock = (kind: 'PDF' | 'File', { name }: Attachment, text: string): string =>
+  text.trim() && `[${kind}: ${name}]\n${text.trim()}`;
+
+/** A PDF, with a note for the user and a mark for the model when it is longer than what is used. */
+async function readPdf(item: Attachment, extractors: JobContextExtractors): Promise<ReadText> {
+  const { text, char_count, total_chars } = await extractors.extractPdfText(item.file as File);
+  const block = fileBlock('PDF', item, text);
+  if (total_chars <= char_count) {
+    return { block };
+  }
+  const [used, all] = [char_count, total_chars].map((count) => count.toLocaleString('en-US'));
+  return {
+    block: `${block}\n[The document goes on]`,
+    note:
+      `“${item.name}” is long: only its first ${used} of ${all} characters are used. ` +
+      'Paste what is missing.',
+  };
 }
 
 /**
@@ -87,14 +113,14 @@ export async function processJobContextAttachments(
 
   const images = pending.filter((item) => item.kind === 'image' && item.file);
   const sidecarImages = pending.filter((item) => item.kind === 'image' && !item.file);
-  const jobs: { items: Attachment[]; run: () => Promise<string> }[] = [
+  const jobs: { items: Attachment[]; run: () => Promise<ReadText> }[] = [
     ...chunk(images, MAX_CONTEXT_IMAGES_PER_REQUEST).map((batch) => ({
       items: batch,
       run: async () => {
         const encoded = await Promise.all(batch.map((item) => fileToDataUrl(item.file as File)));
         const extracted = await extractors.extractImages({ images: encoded });
         outcome.fields.push(extracted);
-        return imageContextBlock(extracted);
+        return { block: imageContextBlock(extracted) };
       },
     })),
     ...chunk(sidecarImages, MAX_CONTEXT_IMAGES_PER_REQUEST).map((batch) => ({
@@ -104,23 +130,17 @@ export async function processJobContextAttachments(
           local_paths: batch.map((item) => item.sidecarPath as string),
         });
         outcome.fields.push(extracted);
-        return imageContextBlock(extracted);
+        return { block: imageContextBlock(extracted) };
       },
     })),
     ...pending
       .filter((item) => item.kind !== 'image')
       .map((item) => ({
         items: [item],
-        run: async () => {
-          const file = item.file as File;
-          const text =
-            item.kind === 'pdf' ? await extractors.extractPdfText(file) : await file.text();
-          const trimmed = text.trim();
-          if (!trimmed) {
-            return '';
-          }
-          return `[${item.kind === 'pdf' ? 'PDF' : 'File'}: ${item.name}]\n${trimmed}`;
-        },
+        run: () =>
+          item.kind === 'pdf'
+            ? readPdf(item, extractors)
+            : (item.file as File).text().then((text) => ({ block: fileBlock('File', item, text) })),
       })),
   ];
 
@@ -129,14 +149,20 @@ export async function processJobContextAttachments(
     const ids = job.items.map((item) => item.id);
     list.patch(ids, { phase: 'processing' });
     try {
-      const block = await job.run();
+      const { block, note } = await job.run();
       if (!block) {
         fail(job.items, CONTEXT_EMPTY_ERROR, CONTEXT_EMPTY_ERROR);
         continue;
       }
       const batchId = job.items.length > 1 ? ids[0] : undefined;
       const [first, ...rest] = ids;
-      list.patch([first], { phase: 'processed', result: block, batchId, detail: CONTEXT_DONE_DETAIL });
+      list.patch([first], {
+        phase: 'processed',
+        result: block,
+        batchId,
+        detail: CONTEXT_DONE_DETAIL,
+        note,
+      });
       list.patch(rest, { phase: 'processed', result: '', batchId, detail: CONTEXT_DONE_DETAIL });
     } catch (err) {
       fail(job.items, err, 'Extraction failed');

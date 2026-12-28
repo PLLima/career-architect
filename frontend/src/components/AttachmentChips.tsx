@@ -30,6 +30,8 @@ export interface AttachmentChipItem {
   previewUrl?: string;
   /** Error message (status `error`) or result summary (status `processed`). */
   detail?: string;
+  /** A sentence about it that needs more room than the chip has. */
+  note?: string;
   /** Hide the remove button (e.g. while a request for it is in flight). */
   removable?: boolean;
 }
@@ -263,6 +265,20 @@ export function AttachmentChips({
           );
         })}
       </ul>
+      {/* It is there from the start, so that a note that is added is read out. */}
+      <div role="status" className="space-y-1">
+        {items.map(
+          ({ id, note }) =>
+            note && (
+              <p
+                key={id}
+                className="cursor-text select-text pt-1 text-[11px] leading-4 text-warning wrap-anywhere"
+              >
+                {note}
+              </p>
+            ),
+        )}
+      </div>
       {enlarged?.previewUrl && (
         <Lightbox
           title={enlarged.name}

@@ -341,6 +341,8 @@ class ExtractFileResponse(BaseModel):
     filename: str
     text: str
     char_count: int
+    # Of the whole file, which can be longer than what is used of it.
+    total_chars: int
 
 
 class ClarificationQuestionSchema(BaseModel):

@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 import os
 import subprocess
+from dataclasses import dataclass
 
 from src.utils.external_tools import run_tool
 
@@ -28,6 +29,23 @@ _ALLOWED_TEXT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 _ALLOWED_PDF_EXTENSIONS: frozenset[str] = frozenset({".pdf"})
+
+
+@dataclass(frozen=True)
+class FileText:
+    """What an attached file says, as far as it is used, and how long all of it is."""
+
+    text: str
+    total_chars: int
+
+    @property
+    def is_cut(self) -> bool:
+        """Whether the file goes on after `text`."""
+        return self.total_chars > len(self.text)
+
+
+def _file_text(whole: str) -> FileText:
+    return FileText(whole[:MAX_EXTRACTED_CHARS], len(whole))
 
 
 def read_pdf_text(raw_bytes: bytes) -> str:
@@ -56,10 +74,10 @@ def read_pdf_text(raw_bytes: bytes) -> str:
     return text
 
 
-def extract_text_from_uploaded_file(filename: str, content_base64: str) -> str:
+def extract_text_from_uploaded_file(filename: str, content_base64: str) -> FileText:
     """
     Decode and extract clean UTF-8 text from an uploaded PDF, Markdown/text, or
-    source-code file provided as base64 or a data URL.
+    source-code file provided as base64 or a data URL, up to `MAX_EXTRACTED_CHARS`.
     """
     safe_name = os.path.basename((filename or "").strip())
     if not safe_name:
@@ -91,9 +109,9 @@ def extract_text_from_uploaded_file(filename: str, content_base64: str) -> str:
         raise ValueError("Uploaded file exceeds the 10 MB size limit.")
 
     if ext_lower in _ALLOWED_PDF_EXTENSIONS:
-        return read_pdf_text(raw_bytes)[:MAX_EXTRACTED_CHARS]
+        return _file_text(read_pdf_text(raw_bytes))
 
     text = raw_bytes.decode("utf-8", errors="replace").strip()
     if not text:
         raise ValueError("Uploaded text file is empty.")
-    return text[:MAX_EXTRACTED_CHARS]
+    return _file_text(text)

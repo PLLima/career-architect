@@ -141,8 +141,9 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Also:** a site that asks for a pause (LinkedIn does after a few requests) is told apart from one that only a browser can read.
 - **To do by hand:** APP-18 once with a real search.
 
-### Attached Files Are Cut Without a Word (Noted December 27, 2026, Not Implemented)
-- An attached PDF or text file is read up to 16,000 characters, and nothing says so when it is longer. The page of a link does say it, so the chip of a file should, too.
+### ✅ A File That Is Too Long Is Named (Done December 28, 2026)
+- An attached PDF is read up to 16,000 characters, and in Career Intake a text file, too. Nothing said so when it was longer. The Document Studio now names such a file in a line below the attachments, and Career Intake in its reply, with how many of its characters were used. The model is told that the document goes on, so that it does not guess the rest.
+- **To do by hand:** nothing. `npm run check:app` does INT-19 and APP-21 with a PDF of more than 20,000 characters.
 
 ### ✅ Lists of Jobs, and Jobs That Only a Browser Shows (Done December 28, 2026)
 - **Found by the owner's test (NET-2):** the job search of a company was read as one text. Only the first of its pages was there, and the names of the filters stood next to the jobs, so the handout named a category of the site as the role looked for.
@@ -615,6 +616,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **The Reason of a Renamed Entry Disappeared** | A resume made again with the same entries looked each reason up by the entry's present name. It is found by the saved name now, or as the only one left in its section, and left out when it is not certain. | `87e8ff4` | `test_kept_entries.py`, BAS-4 |
 | **Links of an Enlarged Document Did Nothing** | A document that was enlarged from its card in Saved Documents had text that can be copied, but its links could not be opened. Every view of a PDF has them now, at the same place on the page at every size. | `2a5d00d` | `Lightbox.test.tsx`, `pdfLinks.test.ts`, PUB-6 |
 | **The List Instead of the Job** | The address that LinkedIn shows while a job is selected in a list was read as that list. The page of the job itself is read now, and the row names it. A site that asks for a pause is told apart from one that only a browser can read. | `7cc7fd7` | `test_page_reader.py`, `PastedLinks.test.tsx`, APP-18 |
+| **A List of Jobs Read as One Text** | The job search of a company was read up to its first page, with the names of its filters, and a networking handout named one of these as the role looked for. It is read to its end now, as jobs with place and contract, and nothing but jobs. A list is not taken for the posting of one job, and jobs that only a browser shows are read from the data of their page. | `761dc95` | `test_page_content.py`, `test_page_reader.py`, `test_links.py`, `pastedLinks.test.tsx`, APP-19, APP-20, NET-5 |
 | **Long Notes Were Cut Without a Word** | Career Intake used the first 18,000 characters and said nothing. Gemini gets 60,000 now, Local Mode still 18,000, and the reply says when that was not enough. | `7e10cec` | `test_career_intake.py` |
 
 ---

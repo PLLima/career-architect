@@ -54,10 +54,10 @@ async function inStore<T>(
 let lastChange: Promise<unknown> = Promise.resolve();
 
 async function toStored({ id, link, name, file, phase, result, ...rest }: KeptAttachment) {
-  const { detail, batchId } = rest;
+  const { detail, note, batchId } = rest;
   const kept = { id, name, isProcessed: phase === 'processed', result };
   return file
-    ? { ...kept, type: file.type, bytes: await file.arrayBuffer(), detail, batchId }
+    ? { ...kept, type: file.type, bytes: await file.arrayBuffer(), detail, note, batchId }
     : { ...kept, link };
 }
 
@@ -134,6 +134,7 @@ function readAttachment(stored: unknown): KeptAttachment[] {
       phase: isProcessed === true ? 'processed' : 'attached',
       result: textOf(stored.result),
       detail: textOf(stored.detail),
+      note: textOf(stored.note),
       batchId: textOf(stored.batchId),
     },
   ];

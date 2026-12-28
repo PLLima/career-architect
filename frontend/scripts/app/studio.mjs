@@ -1,6 +1,6 @@
 /** Sections 7, 9, 10 and 14 of MANUAL_TESTS.md: writing documents, and what gets in the way. */
 import { FRENCH_POSTING, POSTING } from './driver.mjs';
-import { NOTES_FILE, PDF_FILE, SCREENSHOT } from './files.mjs';
+import { LONG_PDF_FILE, NOTES_FILE, PDF_FILE, SCREENSHOT } from './files.mjs';
 
 /** What the scripted plan names, and what the resumes say. */
 const SCHOOL = 'CentraleSupélec';
@@ -180,6 +180,22 @@ export const studioTests = {
       await app.sees(app.button(`Remove ${name}`));
     }
     await app.expect('The text', () => text.inputValue(), 'A posting as text.');
+  },
+  'APP-21': async (app) => {
+    await app.describeJob({ ...JOB, posting: 'A posting as text.' });
+    await app.drop([NOTES_FILE, LONG_PDF_FILE]);
+    await app.generate();
+    const said =
+      /^“brochure\.pdf” is long: only its first 16,000 of [\d,]+ characters are used\. Paste what is missing\.$/;
+    await app.sees(said);
+    await app.expect('The sentences about files', () => app.page.getByText(/ is long: only /).count(), 1);
+    const asked = await app.service.ask('/api/check/asked');
+    const isTold = asked.some(({ text }) => text.includes('[The document goes on]'));
+    await app.expect('What the model was told', async () => isTold, true);
+    await app.page.waitForTimeout(2000);
+    await app.restart();
+    await app.goTo(2);
+    await app.sees(said);
   },
   'APP-7': async (app) => {
     await app.describeJob({ ...JOB, posting: FRENCH_POSTING });

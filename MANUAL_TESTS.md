@@ -65,7 +65,7 @@ GitHub also runs both programs after every change to the main branch, and the te
 | 💻 | That the keys, the lists and the calendar work in the installed window | NAV-2, NAV-3, NAV-10, COR-7, SEC-2, SEC-11, SEC-14, EDT-3, TRK-6, TRK-25 |
 | 💻 | That the LaTeX of the system makes the PDF, that its pages are sharp, and that the colors follow the system | BAS-1, EDT-3, EDT-4, NAV-6 |
 | 💻 | That the window really closes, and that nothing is lost when the program is killed | SAF-3 to SAF-5, SAF-10, TRK-9, TRK-25, TRK-28 |
-| € 🌐 | Nothing. They cost money or change something online only because they need a document or a draft | APP-5, APP-10, APP-12, APP-13, BAS-3, BAS-4, CLR-2, CLR-3, CLR-6, CLR-7, CLR-9, CLR-10, NET-4, SAF-1, SAF-2, SAF-7, TRK-1, TRK-11, TRK-13, TRK-20, TRK-26, TRK-31, TRK-32 |
+| € 🌐 | Nothing. They cost money or change something online only because they need a document or a draft | INT-19, APP-5, APP-10, APP-12, APP-13, APP-21, BAS-3, BAS-4, CLR-2, CLR-3, CLR-6, CLR-7, CLR-9, CLR-10, NET-4, SAF-1, SAF-2, SAF-7, TRK-1, TRK-11, TRK-13, TRK-20, TRK-26, TRK-31, TRK-32 |
 
 **Cost.** Known costs with `gemini-helium`: about €0.03 for a Career Intake request, €0.12 to €0.15 for a Generalist Online Resume in three languages, €0.26 to €0.29 for a targeted resume with its letter, and €0.05 for the LinkedIn headline and About. Added up, a full check should cost about €1 to €2; nobody has measured it as a whole. The Master CV costs nothing.
 
@@ -213,6 +213,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | INT-16 🤖 € | Write: "TEST: in 2025 I built a small rocket simulator." Select **Draft Entry**, and then **Commit to Career Database**. Then discard the draft. | The card does not make up a month: **Start Date** shows `2025`, says right away what it needs, and nothing is saved until you choose the month. An end that the notes leave open is asked for, too. |
 | ☐ | INT-17 🤖 € | Start the notes with `TEST`, paste the address of a page about something you did, and select **Read This Link**. Then select **Draft Entry**, and discard the draft. | The title of the page and its length appear below the notes, and the notes stay as you typed them. The draft uses facts of the page, and its link is the one you pasted. |
 | ☐ | INT-18 🤖 € | Paste the address of a repository on GitHub that is not yours. Select the **Import from GitHub** next to the link, attach the repository, and select **Draft Entry**. Then discard the draft. | The repository is the first one of the list and already chosen. Once it is attached, the link says **Imported from GitHub**, and the cursor is in the notes. The draft holds facts from the README only. |
+| ☐ | INT-19 🤖 € | Attach a short file and a PDF with more than 16,000 characters of text, about six full pages. Select **Draft Entry**, and discard the draft. | The reply names the long file and says how many of its characters were used. It says nothing about the short one. |
 
 ### 7. Job application (APP)
 
@@ -238,6 +239,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-18 🤖 | Search for jobs on LinkedIn, select one in the list, and copy the address of the browser, which has `currentJobId` in it. Paste it into the job description, and select **Read This Link** and **Show Text**. | The title and the text are those of the job you selected, not of the list. The row names the page of the job itself, which was read, and its link opens it. |
 | ☐ | APP-19 🤖 | Paste the address of a company's job search into the job description, and select **Read This Link**. Turn **Networking Handout (In-Person)** on, and off again. | For an application, the row says that the page is a list of so many jobs, that it is not used, and that the link of the job itself is needed. For a handout, the same row says how many jobs were read. Nothing is read a second time. |
 | ☐ | APP-20 🤖 | Read the link of a job on a site that shows nothing without a browser, such as one of `jobs.ashbyhq.com`. Then read the link of its list of jobs. | The text of the job is there from its first to its last line, with the company and the place. The list says how many jobs were read. A site that hides its jobs from everything but a browser is named as one, and asks for the text or a screenshot. |
+| ☐ | APP-21 🤖 € | Attach a short file and a PDF of about six full pages to the job description, and generate a resume. Close the app and open it again. | Once the files are read, a line below them names the long one and says how many of its characters are used. It is still there after the restart. |
 
 ### 8. Networking handout (NET)
 
@@ -457,6 +459,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, NET-2, NET-4, NET-5 and TRK-37 |
+| How an attached file is read | INT-2 to INT-4, INT-19, APP-6 and APP-21 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
 | How a match is worked out, or what it is made from | TRK-29 to TRK-36 |

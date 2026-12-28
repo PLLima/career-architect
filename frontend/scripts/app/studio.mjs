@@ -354,15 +354,19 @@ export const studioTests = {
     await app.conditions({ offline: true });
     await app.generate();
     const after = await plans();
-    // An entry is known by its name, so the reason that stood next to the old one is left out.
-    const texts = (plans) => plans.map((plan) => plan.replaceAll(/ \[Why\?\]\(.*\)$/gm, ''));
-    const corrected = texts(before).map((plan) => plan.replaceAll(PROJECT, `TEST ${PROJECT}`));
+    const corrected = before.map((plan) => plan.replaceAll(PROJECT, `TEST ${PROJECT}`));
     await app.expect(
       'The plans with the new name',
       async () => corrected.filter((plan) => plan.includes(`TEST ${PROJECT}`)).length,
       LANGUAGES.length,
     );
-    await app.expect('The plans', async () => texts(after), corrected);
+    // The reason next to the renamed entry stays, too.
+    await app.expect(
+      'The plans with a reason next to the new name',
+      async () => after.filter((plan) => new RegExp(`TEST ${PROJECT}.*\\[Why\\?\\]`).test(plan)).length,
+      LANGUAGES.length,
+    );
+    await app.expect('The plans', async () => after, corrected);
   },
   'EDT-1': async (app) => {
     await app.describeJob(JOB);

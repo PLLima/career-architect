@@ -13,9 +13,10 @@ from unittest.mock import MagicMock, patch
 from bson import ObjectId
 
 from src.api.app import create_app
+from src.api.blueprint_stage import go_on_from
 from src.api.pipeline_helpers import persist_compiled_document
 from src.api.run_progress import RunDocument, planning
-from src.api.schemas import SaveDocumentRequest
+from src.api.schemas import FinishedDocument, SaveDocumentRequest
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.kept_entries import (
@@ -24,12 +25,15 @@ from src.utils.kept_entries import (
     choice_to_store,
     read_earlier_resume,
     shown_entries,
+    written_choice,
 )
 from src.utils.pdf_compiler import PDFCompiler
 from src.utils.plan_text import WHY_LINK_RE, summary_of
+from src.utils.resume_plan import read_plan
+from src.utils.shared_selection import KeptEntry, SavedPlan, SharedSelection
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import LocalClient, choice_answer, sse_events
-from tests.test_shared_selection import REASONS, SUMMARY, profile_with_choices
+from tests.test_shared_selection import REASONS, SUMMARY, job_for, profile_with_choices
 
 LANGUAGES = ("en", "fr", "pt-br")
 PROFILE_ID = ObjectId()
@@ -466,6 +470,163 @@ class KeepingTheEntriesTest(unittest.TestCase):
                 },
             )
         self.assertEqual(response.json()["entry_ids"], self.first["en"]["entry_ids"])
+
+
+class RenamedEntriesTest(unittest.TestCase):
+    """An entry that was renamed since keeps the reason next to it, and never gets another's."""
+
+    def setUp(self) -> None:
+        self.studio = Studio(_profile())
+        # One name for each language; the other projects have one name for all of them.
+        self._rename("proj-2", en="UK Energy Forecasting", fr="Prévision énergétique")
+        self._rename("proj-3", en="Chess", fr="Échecs")
+        french = {"proj-2": "Prévisions.", "proj-3": "Jeu.", "proj-4": "Moteur.", "exp-1": "Vrai."}
+        self.studio.reasoner.translate_blueprint.return_value = json.dumps(
+            {"summary": "Résumé court.", "reasons": french}
+        )
+        self.first = self.studio.run(("en", "fr"))
+        self.studio.save(self.first, ("en", "fr"))
+
+    def _rename(self, entry_id: str, **name: str) -> None:
+        projects = self.studio.profile["projects"]
+        next(entry for entry in projects if entry["_id"] == entry_id)["name"] = name
+
+    def _again(self) -> list[str]:
+        """The plans of the resume made again, in English and French."""
+        again = self.studio.run(("en", "fr"), keep_entries=True)
+        self.studio.reasoner.analyze_and_filter.assert_not_called()
+        self.studio.reasoner.translate_blueprint.assert_not_called()
+        return [again[language]["blueprint"] for language in ("en", "fr")]
+
+    def _reasons(self, plan: str) -> dict[str, str]:
+        """The reason next to each project of a plan, by its title."""
+        content = read_plan(plan, strategy=KEEPING_STRATEGY, language="en")
+        assert content is not None
+        return {entry.title: entry.reason for entry in content.section("projects").entries}
+
+    def test_nothing_but_the_name_changes(self) -> None:
+        """Also in French, whose old name is saved nowhere but in the plan itself."""
+        english, french = (self.first[language]["blueprint"] for language in ("en", "fr"))
+        self.assertEqual(self._reasons(french)["Prévision énergétique"], "Prévisions.")
+        self._rename("proj-2", en="Demand Models", fr="Modèles de demande")
+        self.assertEqual(
+            self._again(),
+            [
+                english.replace("**UK Energy Forecasting**", "**Demand Models**"),
+                french.replace("**Prévision énergétique**", "**Modèles de demande**"),
+            ],
+        )
+
+    def test_a_reason_that_could_be_of_two_entries_is_left_out(self) -> None:
+        """Two new names in one section: only the saved names say which is which."""
+        self._rename("proj-2", en="Demand Models", fr="Modèles de demande")
+        self._rename("proj-3", en="Board Games", fr="Jeux de société")
+        english, french = map(self._reasons, self._again())
+        self.assertEqual(english["Demand Models"], "Shows forecasting.")
+        self.assertEqual(english["Board Games"], "Python.")
+        self.assertEqual((french["Modèles de demande"], french["Jeux de société"]), ("", ""))
+        self.assertEqual(french["Chess Engine"], "Moteur.")
+
+    def test_the_reason_of_a_deleted_entry_goes_with_it(self) -> None:
+        """Its line is still on the saved plan, next to the one of the renamed entry."""
+        projects = self.studio.profile["projects"]
+        projects[:] = [entry for entry in projects if entry["_id"] != "proj-3"]
+        self._rename("proj-2", en="Demand Models", fr="Modèles de demande")
+        english, french = map(self._reasons, self._again())
+        self.assertEqual(
+            english, {"Demand Models": "Shows forecasting.", "Chess Engine": "Python."}
+        )
+        self.assertEqual(french, {"Modèles de demande": "", "Chess Engine": "Moteur."})
+
+    def test_an_entry_typed_into_the_plan_gives_its_reason_to_nobody(self) -> None:
+        """It is in no database, so its line looks like that of a renamed entry."""
+        next_line = "### **Chess Engine**"
+        typed = f'### **By Hand** [Why?](#why "Typed.")\n\n{next_line}'
+        for doc in self.studio.db.resumes.docs:
+            output = doc["finalOutput"]
+            output["latexPromptContext"] = output["latexPromptContext"].replace(next_line, typed)
+        self._rename("proj-2", en="Demand Models", fr="Modèles de demande")
+        english, french = map(self._reasons, self._again())
+        self.assertEqual(english["Demand Models"], "Shows forecasting.")
+        self.assertEqual(french["Modèles de demande"], "")
+
+    def test_a_new_entry_with_the_old_name_does_not_take_the_reason(self) -> None:
+        """The saved name belongs to the entry that had it then."""
+        self._rename("proj-2", en="Demand Models", fr="Modèles de demande")
+        added = {"_id": "proj-9", "name": {"en": "UK Energy Forecasting"}}
+        for position in (0, len(self.studio.profile["projects"])):
+            with self.subTest(position=position):
+                self.studio.profile["projects"].insert(position, added)
+                english, _ = map(self._reasons, self._again())
+                self.studio.profile["projects"].remove(added)
+                self.assertEqual(english["Demand Models"], "Shows forecasting.")
+                self.assertNotIn("UK Energy Forecasting", english)
+
+    def test_each_language_was_saved_with_its_own_names(self) -> None:
+        """One that was saved again after the change has the new name, the other the old one."""
+        self._rename("proj-2", en="Demand Models", fr="Modèles de demande")
+        self._rename("proj-3", en="Board Games", fr="Jeux de société")
+        self.studio.save(self.studio.run(("fr",), keep_entries=True), ("fr",))
+        for doc in self.studio.db.resumes.docs:
+            if doc["metadata"]["targetLanguage"] == "fr":
+                doc["metadata"]["generatedAt"] = (SAVED_AT + timedelta(days=1)).isoformat()
+        english, _ = map(self._reasons, self._again())
+        self.assertEqual(english["Demand Models"], "Shows forecasting.")
+        self.assertEqual(english["Board Games"], "Python.")
+
+    def test_a_name_that_went_to_another_entry_leads_to_the_one_that_had_it(self) -> None:
+        """ "Chess" is called "Chess Engine" now, and the project of that name something else."""
+        plan = """## Projects
+### **Chess Engine** [Why?](#why "Of the engine.")
+### **Chess** [Why?](#why "Of the game.")"""
+        saved = (
+            KeptEntry("proj-3", "projects", "Chess"),
+            KeptEntry("proj-4", "projects", "Chess Engine"),
+        )
+        self._rename("proj-3", en="Chess Engine")
+        self._rename("proj-4", en="Board Games")
+        refs = {entry.entry_id: entry.entry_id for entry in saved}
+        choice = written_choice(SavedPlan(plan, saved), self.studio.profile, "en", refs)
+        self.assertEqual(choice.reasons, {"proj-3": "Of the game.", "proj-4": "Of the engine."})
+
+    def test_a_position_with_a_new_title_keeps_its_reason(self) -> None:
+        """Two positions at one company are told apart by their titles, and one has changed."""
+        jobs = self.studio.profile["experiences"]
+        jobs.append({**jobs[0], "_id": "exp-2", "title": {"en": "Intern"}})
+        plan = """## Experience
+### **Acme Systems** [Why?](#why "Real users.")
+**Role:** Software Engineer
+### **Acme Systems** [Why?](#why "First steps.")
+**Role:** Intern"""
+        jobs[0]["title"] = {"en": "Senior Engineer"}
+        refs = {"exp-1": "exp-1", "exp-2": "exp-2"}
+        shown = tuple(KeptEntry(ref, "experiences", "Acme Systems") for ref in refs)
+        for entries, first in ((shown, {"exp-1": "Real users."}), ((), {})):
+            choice = written_choice(SavedPlan(plan, entries), self.studio.profile, "en", refs)
+            self.assertEqual(choice.reasons, {**first, "exp-2": "First steps."})
+
+    def test_a_run_that_goes_on_keeps_the_reason_too(self) -> None:
+        """An entry renamed after Stop is still the one that the first document shows."""
+        self._rename("proj-2", en="Demand Models", fr="Modèles de demande")
+        english = self.first["en"]
+        finished = FinishedDocument(
+            document_type="resume",
+            language="en",
+            blueprint=english["blueprint"],
+            entry_ids=english["entry_ids"],
+        )
+        job = job_for(MagicMock(), "en", profile=self.studio.profile)
+        shared = SharedSelection()
+        go_on_from(job, finished, shared)
+        assert shared.lead is not None
+        self.assertIn("Shows forecasting.", shared.lead.choice.reasons.values())
+        # With one of its entries deleted, nobody can tell whose reason it is.
+        projects = self.studio.profile["projects"]
+        projects[:] = [entry for entry in projects if entry["_id"] != "proj-3"]
+        shared = SharedSelection()
+        go_on_from(job_for(MagicMock(), "en", profile=self.studio.profile), finished, shared)
+        assert shared.lead is not None
+        self.assertNotIn("Shows forecasting.", shared.lead.choice.reasons.values())
 
 
 class EarlierResumeTest(unittest.TestCase):

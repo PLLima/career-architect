@@ -40,6 +40,14 @@ class KeptEntry:
 
 
 @dataclass(frozen=True)
+class SavedPlan:
+    """A blueprint that was saved, and the entries on it under the names they had then."""
+
+    text: str = ""
+    entries: tuple[KeptEntry, ...] = ()
+
+
+@dataclass(frozen=True)
 class EarlierResume:
     """A saved resume whose entries the next one can keep (see `kept_entries.py`)."""
 
@@ -49,7 +57,7 @@ class EarlierResume:
     removed: tuple[str, ...] = ()
     added: tuple[KeptEntry, ...] = ()
     # The saved blueprint of each language that shows these entries.
-    texts: Mapping[str, str] = field(default_factory=dict)
+    plans: Mapping[str, SavedPlan] = field(default_factory=dict)
     # Whether the summaries still say what the Career Database says.
     summary_kept: bool = False
 
@@ -76,12 +84,12 @@ class SharedSelection:
         """What this language keeps of an earlier resume: its entries, or its summary too."""
         if self.earlier is None:
             return "chosen" if self.starting_ids else ""
-        return "all" if self.kept_text(language) else "entries"
+        return "all" if self.kept_plan(language) else "entries"
 
-    def kept_text(self, language: str) -> str:
-        """The saved blueprint whose summary this language keeps; empty when a model writes it."""
+    def kept_plan(self, language: str) -> SavedPlan | None:
+        """The saved blueprint whose summary this language keeps; None when a model writes it."""
         kept = self.earlier if self.earlier and self.earlier.summary_kept else None
-        return kept.texts.get(language, "") if kept else ""
+        return kept.plans.get(language) if kept else None
 
 
 def written_text(value: Any, sources: str) -> str:

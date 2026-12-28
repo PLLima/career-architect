@@ -61,7 +61,9 @@ from src.utils.resume_content import (
 from src.utils.resume_plan import read_plan, write_plan
 from src.utils.shared_selection import (
     EarlierResume,
+    KeptEntry,
     LeadBlueprint,
+    SavedPlan,
     SharedSelection,
     translated_choice,
     written_text,
@@ -317,13 +319,15 @@ def _choose_entries(job: BlueprintJob, extra_rule: str = "") -> ResumeChoice:
     return _with_new_achievements(job, _with_proven_skills(job, _readable(job, choice)))
 
 
-def _kept_choice(job: BlueprintJob, saved: str, refs: Sequence[str]) -> ResumeChoice:
+def _kept_choice(job: BlueprintJob, saved: SavedPlan, refs: Sequence[str]) -> ResumeChoice:
     """What a saved blueprint of the job's language says about the entries of `refs`."""
     by_id = {entry_id: ref for ref, entry_id in _stored_ids(job).items() if ref in refs}
     return replace(written_choice(saved, job.sanitized, job.language, by_id), refs=tuple(refs))
 
 
-def _keep_entries(job: BlueprintJob, earlier: EarlierResume, kept_text: str) -> LeadBlueprint:
+def _keep_entries(
+    job: BlueprintJob, earlier: EarlierResume, kept_plan: SavedPlan | None
+) -> LeadBlueprint:
     """
     The first blueprint of a run that keeps an earlier resume's entries: their texts as the
     Career Database words them now, with the saved summary, which a model corrects or
@@ -331,9 +335,10 @@ def _keep_entries(job: BlueprintJob, earlier: EarlierResume, kept_text: str) -> 
     """
     kept_ids = {entry.entry_id for entry in earlier.entries}
     refs = tuple(ref for ref, entry_id in _stored_ids(job).items() if entry_id in kept_ids)
-    saved = earlier.texts.get(job.language) or next(iter(earlier.texts.values()), "")
-    if kept_text:
-        choice = _kept_choice(job, kept_text, refs)
+    own = earlier.plans.get(job.language, SavedPlan())
+    saved = own.text or next((plan.text for plan in earlier.plans.values()), "")
+    if kept_plan:
+        choice = _kept_choice(job, kept_plan, refs)
     else:
         about = _about_text(job)
         current = write_plan(_content(job, ResumeChoice(refs, summary=about)))
@@ -342,7 +347,7 @@ def _keep_entries(job: BlueprintJob, earlier: EarlierResume, kept_text: str) -> 
         )
         answer = _ask_for_parts(job, prompt)
         choice = replace(
-            _kept_choice(job, earlier.texts.get(job.language, ""), refs),
+            _kept_choice(job, own, refs),
             summary=written_text(answer.get("summary"), f"{current}\n{about}") or about,
         )
     choice = _with_proven_skills(job, choice, saved)
@@ -395,7 +400,8 @@ def _choose_first(job: BlueprintJob, extra_rule: str = "") -> LeadBlueprint:
         return _lead(job, _choose_entries(job, extra_rule or _track_record_rule(job)))
     raw_text = _ask_reasoner(job, extra_rule)
     text = with_stored_achievements(raw_text, job.sanitized, job.language)
-    return LeadBlueprint(job.language, text, _kept_choice(job, text, tuple(_stored_entries(job))))
+    choice = _kept_choice(job, SavedPlan(text), tuple(_stored_entries(job)))
+    return LeadBlueprint(job.language, text, choice)
 
 
 def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) -> str:
@@ -406,17 +412,17 @@ def write_blueprint(job: BlueprintJob, shared: SharedSelection | None = None) ->
     if job.document_type != "resume":
         return _ask_reasoner(job)
     shared = shared or SharedSelection()
-    kept_text = shared.kept_text(job.language)
+    kept_plan = shared.kept_plan(job.language)
     if shared.lead is None:
         if shared.earlier:
-            shared.lead = _keep_entries(job, shared.earlier, kept_text)
+            shared.lead = _keep_entries(job, shared.earlier, kept_plan)
         elif shared.starting_ids:
             shared.lead = _start_from(job, shared.starting_ids)
         else:
             shared.lead = _choose_first(job)
         blueprint = shared.lead.text
-    elif kept_text:
-        kept = _kept_choice(job, kept_text, shared.lead.choice.refs)
+    elif kept_plan:
+        kept = _kept_choice(job, kept_plan, shared.lead.choice.refs)
         kept = replace(kept, skill_ids=shared.lead.choice.skill_ids)
         blueprint = write_plan(_content(job, kept))
     else:
@@ -461,6 +467,19 @@ def take_shorter_plan(job: BlueprintJob, plan: ShorterPlan, shared: SharedSelect
     shared.entry_ids = _chosen_ids(job, plan.choice)
 
 
+def _shown_then(job: BlueprintJob, finished: FinishedDocument) -> tuple[KeptEntry, ...]:
+    """
+    The entries of a document that an earlier run planned. Their names of then are not known,
+    and when one was deleted since, neither is its section: none is given then.
+    """
+    entries = tuple(
+        KeptEntry(entry_id, section, "")
+        for section, entry in _stored_entries(job).values()
+        if (entry_id := str(entry.get("_id") or "")) in finished.entry_ids
+    )
+    return entries if len(entries) == len(set(finished.entry_ids)) else ()
+
+
 def go_on_from(job: BlueprintJob, finished: FinishedDocument, shared: SharedSelection) -> None:
     """
     Take the entries of a resume that an earlier run planned as the choice of this one. They
@@ -472,7 +491,7 @@ def go_on_from(job: BlueprintJob, finished: FinishedDocument, shared: SharedSele
     shown = finished.entry_ids or shown_entries(text, job.sanitized, job.language)
     refs = [ref for ref, entry_id in _stored_ids(job).items() if entry_id in shown]
     if any(ref.startswith(("proj-", "exp-")) for ref in refs):
-        choice = _kept_choice(job, text, refs)
+        choice = _kept_choice(job, SavedPlan(text, _shown_then(job, finished)), refs)
         skill_ids = listed_skill_ids(text, job.sanitized.get("skills"), job.language)
         shared.lead = LeadBlueprint(job.language, text, replace(choice, skill_ids=skill_ids))
     else:

@@ -140,10 +140,15 @@ This document separates **active open work** (top) from **cost telemetry** and t
 ### Job Pages That Need a Browser (Noted December 27, 2026, Not Implemented)
 - Many job sites put the whole posting into the page as structured data for search engines (JSON-LD, `JobPosting`), also when the page shows its text only in a browser. **Read This Link** does not look there yet. It could then read some of the pages that it refuses today.
 
-### The Reason of a Renamed Entry Disappears (Noted December 27, 2026, Not Implemented)
-- When an entry is renamed and its resume is made again with the same entries (BAS-4), the **Why?** next to it is gone, because the reason is found by the name of the entry. The text and the PDF are right.
+### ✅ The Reason of a Renamed Entry Stays (Done December 28, 2026)
+- **What was wrong:** when an entry was renamed and its resume was made again with the same entries (BAS-4), the **Why?** next to it was gone, because the reason was looked up by the entry's present name. The text and the PDF were right. A run that went on after **Stop** lost it in the same way.
+- **What it does now:** the line of an entry is also found by the name that was saved with the resume. In a language whose old name was not saved, the only line and the only entry that are left in a section belong together.
+- **Decided on the way:** when two entries of a section were renamed in such a language, or one was renamed and another deleted, no reason is shown, because a wrong one would be worse than none.
+- **Checked:** in the owner's last Generalist Online Resume, read only, each of its 11 entries was given another name in memory, in three languages. Every reason stayed next to its entry; without the fix, every one was lost.
+- **To do by hand:** nothing. `npm run check:app` compares the plans in three languages, with their reasons (BAS-4).
 
 ### Installing and Updating, Tried by GitHub (Noted December 27, 2026, Not Implemented)
+- **Decided by the owner (December 28, 2026):** later, after `v3.0.0`.
 - A workflow that is started by hand could install a release on Ubuntu, Windows and macOS, kill the app, and update from the version before: INS-1, INS-6, SAF-6 and UPD-1 to UPD-3, and on Linux and Windows INS-2, INS-4 and the smallest window of NAV-5. It can only be tried on GitHub, and it must never be able to stop a release.
 
 ### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, Released in `v2.5.0`)

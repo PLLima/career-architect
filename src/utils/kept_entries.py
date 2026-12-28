@@ -24,7 +24,7 @@ from src.utils.latex_formatting import nfkd_key
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.plan_text import REASON_RE, WHY_LINK_RE, section_span, summary_of
 from src.utils.resume_content import ResumeChoice
-from src.utils.shared_selection import EarlierResume, KeptEntry
+from src.utils.shared_selection import EarlierResume, KeptEntry, SavedPlan
 from src.utils.shown_skills import prose_of
 from src.utils.skill_sorter import normalize_language_code
 
@@ -33,6 +33,8 @@ from src.utils.skill_sorter import normalize_language_code
 KEEPING_STRATEGY = "generalist_online_resume"
 # Sections whose entries are single bullets; the others start with a title line.
 _LISTED_SECTIONS = frozenset({"achievements", "interests"})
+# The line of an entry, and not the one below it with its role, place and date.
+_ENTRY_LINE_RE = re.compile(r"\s*#|.*\(#why")
 _LATEX_COMMAND_RE = re.compile(r"\\[a-zA-Z]+\*?")
 # Where the oldest resumes, saved before the app wrote them, list their entries.
 _OLDEST_LISTS = {
@@ -70,40 +72,65 @@ def _title_lines(blueprint: str, section: str, language: str) -> list[tuple[str,
     ]
 
 
-def _named_on(
-    line: str, with_details: str, stored: Mapping[str, dict[str, Any]], section: str, language: str
-) -> dict[str, int]:
+def _names_of(
+    section: str, stored: Mapping[str, dict[str, Any]], saved: Sequence[KeptEntry], language: str
+) -> dict[str, list[list[str]]]:
     """
-    The entries whose title is on a line, with the length of the names found. Entries that
-    share a title, as two positions at one company do, also need their other names below it.
+    What each entry of a section is called: its title and its degree or role as they are now,
+    then with the title it was `saved` with, because it may have been renamed or deleted since.
     """
-    line_key, details_key = nfkd_key(WHY_LINK_RE.sub("", line)), nfkd_key(with_details)
     names = {
-        entry_id: [nfkd_key(name) for name in entry_names(section, entry, language)]
+        entry_id: [[nfkd_key(name) for name in entry_names(section, entry, language)]]
         for entry_id, entry in stored.items()
     }
-    titles = [keys[0] for keys in names.values() if keys]
-    return {
-        entry_id: sum(len(name) for name in keys if name in details_key)
-        for entry_id, keys in names.items()
-        if keys and keys[0] in line_key
+    for entry in saved:
+        if entry.section == section and entry.title:
+            called = names.setdefault(entry.entry_id, [])
+            called.append([nfkd_key(entry.title), *(called[0][1:] if called else [])])
+    return {entry_id: list(filter(None, called)) for entry_id, called in names.items()}
+
+
+def _named_on(line: str, with_details: str, names: Mapping[str, list[list[str]]]) -> str:
+    """
+    The entry whose title is on a line; empty when there is none. Entries that share a title,
+    as two positions at one company do, also need their other names below it.
+    """
+    line_key, details_key = nfkd_key(WHY_LINK_RE.sub("", line)), nfkd_key(with_details)
+    titles = [title for called in names.values() for title in {keys[0] for keys in called}]
+    # A title may hold a shorter one ("Chess" in "Chess Engine"), so the longest names win. Of
+    # two that are the same, the saved one does: another entry may be called like that by now.
+    found = [
+        (sum(len(name) for name in keys if name in details_key), position, entry_id)
+        for entry_id, called in names.items()
+        for position, keys in enumerate(called)
+        if keys[0] in line_key
         if titles.count(keys[0]) == 1 or all(name in details_key for name in keys)
-    }
+    ]
+    return max(found, key=lambda match: match[:2], default=(0, 0, ""))[2]
 
 
 def shown_entries(
-    blueprint: str, data: Mapping[str, Any], language: str
+    blueprint: str, data: Mapping[str, Any], language: str, saved: Sequence[KeptEntry] = ()
 ) -> dict[str, tuple[str, str]]:
-    """The entries a blueprint shows, by `_id`: the section of each, and its title line."""
+    """
+    The entries a blueprint shows, by `_id`: the section of each, and its title line. Those
+    that it is known to show (`saved`) are also found when they were renamed since.
+    """
     norm_lang = normalize_language_code(language)
     shown: dict[str, tuple[str, str]] = {}
     for section in ENTRY_NAMES:
-        stored = _entries_by_id(data, section)
+        names = _names_of(section, _entries_by_id(data, section), saved, norm_lang)
+        unnamed: list[str] = []
         for line, with_details in _title_lines(blueprint, section, norm_lang):
-            named = _named_on(line, with_details, stored, section, norm_lang)
-            if named:
-                # A title may hold a shorter one ("Chess" in "Chess Engine").
-                shown.setdefault(max(named, key=named.__getitem__), (section, line))
+            entry_id = _named_on(line, with_details, names)
+            if entry_id:
+                shown.setdefault(entry_id, (section, line))
+            elif section in _LISTED_SECTIONS or _ENTRY_LINE_RE.match(line):
+                unnamed.append(line)
+        left = [e.entry_id for e in saved if e.section == section and e.entry_id not in shown]
+        # One line and one entry left belong together; with more of them, nobody can tell.
+        if len(unnamed) == len(left) == 1:
+            shown[left[0]] = (section, unnamed[0])
     return shown
 
 
@@ -299,15 +326,18 @@ def read_earlier_resume(
     if not shows_work(entries):
         return None
     same = [
-        (_language_of(record), _blueprint_of(record), record.get("resumeChoice"))
+        (record, SavedPlan(_blueprint_of(record), tuple(its_entries)))
         for record, its_entries in zip(records, shown, strict=True)
         if _compared(its_entries) == _compared(chosen) and summary_of(_blueprint_of(record))
     ]
     facts = facts_of(profile)
 
-    def still_holds(language: str, text: str, choice: Any) -> bool:
+    def still_holds(record: Mapping[str, Any], plan: SavedPlan) -> bool:
+        choice = record.get("resumeChoice")
         told = choice.get("about") if isinstance(choice, Mapping) else None
-        return told == _about(profile, language) and not unsourced_numbers(summary_of(text), facts)
+        return told == _about(profile, _language_of(record)) and not unsourced_numbers(
+            summary_of(plan.text), facts
+        )
 
     # The languages translate one another: one summary to correct means all of them.
     summary_kept = bool(same) and all(still_holds(*saved) for saved in same)
@@ -317,13 +347,13 @@ def read_earlier_resume(
         entries=entries,
         removed=tuple(entry.title for entry in chosen if entry not in entries),
         added=tuple(_added_since(profile, saved_at, {entry.entry_id for entry in entries})),
-        texts={language: text for language, text, _ in reversed(same)},
+        plans={_language_of(record): plan for record, plan in reversed(same)},
         summary_kept=summary_kept,
     )
 
 
 def written_choice(
-    blueprint: str, data: Mapping[str, Any], language: str, refs: Mapping[str, str]
+    plan: SavedPlan, data: Mapping[str, Any], language: str, refs: Mapping[str, str]
 ) -> ResumeChoice:
     """
     What a plan in any form says about the entries of `refs` (`_id` to `ref`): its summary,
@@ -331,14 +361,14 @@ def written_choice(
     """
     lines = {
         refs[entry_id]: line
-        for entry_id, (_, line) in shown_entries(blueprint, data, language).items()
+        for entry_id, (_, line) in shown_entries(plan.text, data, language, plan.entries).items()
         if entry_id in refs
     }
     facts = facts_of(data)
     reasons = {ref: match[1] for ref, line in lines.items() if (match := REASON_RE.search(line))}
     return ResumeChoice(
         refs=tuple(refs.values()),
-        summary=summary_of(blueprint),
+        summary=summary_of(plan.text),
         reasons={
             ref: reason for ref, reason in reasons.items() if not unsourced_numbers(reason, facts)
         },

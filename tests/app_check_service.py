@@ -163,7 +163,14 @@ class ScriptedStage:
         self._ask(prompt)
         if "Its entries are chosen already" in prompt:
             return NEW_SUMMARY
-        return json.dumps({"summary": "Résumé.", "reasons": {}})
+        _, _, texts = prompt.partition("Texts to translate:\n")
+        reasons = json.loads(texts)["reasons"] if texts else {}
+        return json.dumps(
+            {
+                "summary": "Résumé.",
+                "reasons": {ref: f"Traduit : {reason}" for ref, reason in reasons.items()},
+            }
+        )
 
     def generate_latex(self, filtered_content: str, *_args: Any, **_options: Any) -> str:
         """Stage 2."""

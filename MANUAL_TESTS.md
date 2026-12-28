@@ -251,7 +251,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | BAS-1 🤖 💻 | Choose **Baseline CVs** and **Master Reference CV** in three languages, and generate. | Three PDFs with every entry of the database, with no model used. |
 | ☐ | BAS-2 🤖 € | Choose **Generalist Online Resume**, **Let AI choose again** if it is offered, and three languages. Generate. | Three resumes of one page with the **same entries**, and no phone number. |
 | ☐ | BAS-3 🤖 🌐 | Publish the three (this replaces the ones online), correct one word of a listed entry in the database, and select **Recreate Generalist Resume** in the notice. | The form opens with **Keep the same entries** chosen, and lists them with the date of the last resume. |
-| ☐ | BAS-4 🤖 € | Generate. | Only the corrected word is different, and the plans are ready almost at once, because no model chooses anything. |
+| ☐ | BAS-4 🤖 € | Generate. | Only the corrected word is different, and the plans are ready almost at once, because no model chooses anything. In **1. Blueprint**, the renamed entry still has its **Why?**, with the same reason. |
 
 ### 10. Plan, LaTeX and PDF (EDT)
 

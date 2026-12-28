@@ -290,7 +290,7 @@ def register_profile_routes(
             entries=listed(earlier.entries),
             removed=list(earlier.removed),
             added=listed(earlier.added),
-            summary_languages=sorted(earlier.texts),
+            summary_languages=sorted(earlier.plans),
             summary_kept=earlier.summary_kept,
         )
 

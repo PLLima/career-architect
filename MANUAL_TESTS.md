@@ -48,6 +48,11 @@ GitHub also runs both programs after every change to the main branch, and the te
 - **🤖 alone**: nothing. Skip the test.
 - **🤖 with another mark**: only what this table says. Look at a **€** test when the model, or what it is asked, has changed, at a **🌐** test when publishing has changed, and at a **💻** test once on each new system, because the installed window draws its pages with another browser (WebKit on Linux and macOS).
 - **APP-18, APP-20, APP-22 and APP-24**: a program does them with invented sites. LinkedIn, job systems and the sites of companies change without notice, so do these four by hand before a release, too. They cost nothing.
+- **Real addresses to try** for APP-20, APP-22 and APP-24. Each one gave a list on December 28, 2026, at the job system in brackets. A company can move or close its list, so take another one of the same system before you report a problem.
+  - With a page that a program can read: `https://job-boards.greenhouse.io/gitlab` (Greenhouse), `https://jobs.lever.co/palantir` (Lever), `https://jobs.ashbyhq.com/ashby` (Ashby), `https://bunq.recruitee.com/` (Recruitee), `https://breezy.breezy.hr/` (Breezy), `https://career.teamtailor.com/jobs` (Teamtailor) and `https://personio.jobs.personio.de/` (Personio).
+  - With a page that shows nothing without a browser: `https://workday.wd5.myworkdayjobs.com/Workday` (Workday, about 40 seconds), `https://apply.workable.com/huggingface/` (Workable), `https://ats.rippling.com/rippling/jobs` (Rippling), `https://workwithus.pinpointhq.com/` (Pinpoint), `https://careers.oracle.com/en/sites/jobsearch/jobs` (Oracle) and `https://app.eightfold.ai/careers` (Eightfold).
+  - A careers page that leads to a job system: `https://www.monzo.com/careers` and `https://www.dataiku.com/careers/`.
+  - Refused by its site, and named as such: `https://www.jobteaser.com/fr/job-offers`.
 - **Without 🤖**: the whole test. A person has to install something, restart the computer, listen, or judge what a real model wrote.
 
 | Mark | What the program does not see | Tests |

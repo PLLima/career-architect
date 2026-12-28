@@ -10,7 +10,8 @@ from collections.abc import Iterator
 from html import unescape
 from urllib.parse import SplitResult, parse_qsl, urlsplit
 
-_UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+# How several job systems number their jobs.
+UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 _LANGUAGE = r"(?:[a-z]{2}(?:-[a-z]{2})?/)?"
 # The page of one job, without what the site adds behind it, such as `/apply`.
 _JOB_PAGE_RE = re.compile(
@@ -19,15 +20,15 @@ _JOB_PAGE_RE = re.compile(
             rf"[\w-]+\.recruitee\.com/{_LANGUAGE}o/[^/]+",
             r"[\w-]+\.breezy\.hr/p/[^/]+",
             r"(?:job-)?boards(?:\.eu)?\.greenhouse\.io/[^/]+/jobs/\d+",
-            rf"jobs(?:\.eu)?\.lever\.co/[^/]+/{_UUID}",
-            rf"jobs\.ashbyhq\.com/[^/]+/{_UUID}",
+            rf"jobs(?:\.eu)?\.lever\.co/[^/]+/{UUID}",
+            rf"jobs\.ashbyhq\.com/[^/]+/{UUID}",
             r"jobs\.smartrecruiters\.com/[^/]+/\d+(?:-[^/]*)?",
             rf"[\w.-]+\.teamtailor\.com/{_LANGUAGE}jobs/\d+(?:-[^/]*)?",
             r"[\w-]+\.jobs\.personio\.(?:de|com)/job/\d+",
             r"apply\.workable\.com/(?:[^/]+/)?j/[0-9a-f]+",
-            rf"[\w-]+\.pinpointhq\.com/{_LANGUAGE}postings/{_UUID}",
+            rf"[\w-]+\.pinpointhq\.com/{_LANGUAGE}postings/{UUID}",
             r"[\w-]+\.bamboohr\.com/careers/\d+",
-            rf"ats\.rippling\.com/{_LANGUAGE}[^/]+/jobs/{_UUID}",
+            rf"ats\.rippling\.com/{_LANGUAGE}[^/]+/jobs/{UUID}",
             r"[\w-]+\.applytojob\.com/apply/\w+(?:/[^/]+)?",
             r"jobs\.jobvite\.com/(?:[^/]+/)+job/\w+",
         ]
@@ -143,7 +144,7 @@ _QUERY_RE = re.compile(r"/?\?([^\"'\s<>#\\]{1,500})")
 # How a page of an employer names the job that it shows out of its job system.
 _JOB_IN_QUERY = {
     "gh_jid": ("greenhouse.io", r"\d+", "/jobs/"),
-    "ashby_jid": ("ashbyhq.com", _UUID, "/"),
+    "ashby_jid": ("ashbyhq.com", UUID, "/"),
 }
 
 

@@ -2,8 +2,9 @@
 What a job system has to be asked for the jobs of a page that shows nothing without a browser.
 
 The programs of such a page ask the job system for its jobs, and the app asks the same, without
-a key or a name. Only an address that somebody pasted leads to a question, and what is asked is
-in that address: the employer, the number of a job, and the filters.
+a key or a name. Only an address that somebody pasted leads to a question, or the one job system
+that its page names, and what is asked is in that address: the employer, the number of a job,
+and the filters.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import SplitResult, parse_qs, quote, urlencode, urlsplit
 
+from src.utils.job_sites import UUID
 from src.utils.page_tree import Element
 from src.utils.page_values import values_in
 
@@ -25,7 +27,6 @@ _NO_FILTER = re.compile(
     r"|domain|microsite|triggergobuttons?",
     re.IGNORECASE,
 )
-_UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 _LANGUAGE = r"(?:/[a-z]{2}(?:-[a-z]{2})?)?"
 _WORKDAY = r"(?P<host>(?P<tenant>[\w-]+)\.wd\d+\.myworkdayjobs(?:-impl)?\.com)"
 _WORKDAY_SITE = rf"(?P<host>wd\d+\.myworkdaysite\.com){_LANGUAGE}/recruiting"
@@ -132,7 +133,7 @@ _SYSTEMS: Sequence[tuple[re.Pattern[str], Callable[[SplitResult, re.Match[str]],
             _workable,
         ),
         (
-            rf"ats\.rippling\.com{_LANGUAGE}/(?P<name>[\w-]+)/jobs(?:/(?P<job>{_UUID}))?",
+            rf"ats\.rippling\.com{_LANGUAGE}/(?P<name>[\w-]+)/jobs(?:/(?P<job>{UUID}))?",
             _rippling,
         ),
         (r"(?P<host>(?!www\.)[\w-]+\.bamboohr\.com)/(?:careers|jobs)(?:/(?P<job>\d+))?", _bamboo),

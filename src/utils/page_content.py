@@ -11,7 +11,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from src.utils.job_data import JobPosting, has_no_jobs, jobs_in, posting_in
+from src.utils.job_data import (
+    DataJobs,
+    JobPosting,
+    has_no_jobs,
+    jobs_in,
+    posting_in,
+)
 from src.utils.job_lists import (
     MIN_JOBS,
     JobList,
@@ -148,6 +154,28 @@ def _posting_page(root: Element, url: str, title: str, posting: JobPosting) -> P
     return PageContent(title or _name_of(posting), text)
 
 
+def _list_on(
+    root: Element, url: str, title: str, found: JobList | None, known: DataJobs
+) -> ListPart:
+    """The jobs that a page shows (`found`) or keeps in its data (`known`), and what follows."""
+    shown = found.jobs if found else ()
+    jobs = max(shown, known.jobs, key=len)
+    following = next_part(root, url)
+    goes_on = following is None and shows_more(root, url)
+    said = count_said(title) or count_said(_labels(text_of(root)))
+    if found and jobs == shown and not (following or goes_on) and said <= len(found.cards):
+        # The site counts a job once for each of its places, and shows all of them.
+        said = min(said, len(jobs))
+    return ListPart(
+        jobs,
+        kind=found.kind if found and jobs == shown else (),
+        following=following,
+        others=() if following else other_parts(root, url),
+        said=max(said, known.total if len(known.jobs) == len(jobs) else 0),
+        goes_on=goes_on,
+    )
+
+
 def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent:
     """
     What the page at `url` is about. It is a later part of a list whose `first` part is given,
@@ -178,31 +206,21 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     found = find_jobs(root, url, first.kind if first else ())
     if found and is_of_kind(url, found.kind):
         return replace(page, text=_without_other_jobs(part, found))
-    data = jobs_in(values, url)
-    shown = found.jobs if found else ()
-    jobs = max(shown, tuple(posting.job for posting in postings), data.jobs, key=len)
+    known = jobs_in(values, url)
+    if postings and len(postings) >= len(known.jobs):
+        # The standard form says more about each job, and never how many there are.
+        total = known.total if len(postings) == len(known.jobs) else 0
+        known = DataJobs(tuple(posting.job for posting in postings), total)
+    count = max(len(known.jobs), len(found.jobs) if found else 0)
     rest = sentences_of(text_of(part, without=found.cards if found else ()))
-    is_list = len(jobs) >= _FEW_JOBS or (len(jobs) >= MIN_JOBS and len(rest) <= _MUCH_TEXT)
-    if not (is_list or (jobs and (first or (found and found.is_certain)))):
+    is_list = count >= _FEW_JOBS or (count >= MIN_JOBS and len(rest) <= _MUCH_TEXT)
+    if not (is_list or (count and (first or (found and found.is_certain)))):
         # The data of a page that shows nothing can say that there is no job.
-        is_empty = page.needs_browser and not jobs and is_about_jobs(url, title)
+        is_empty = page.needs_browser and not count and is_about_jobs(url, title)
         has_none = is_empty and values and has_no_jobs(list(values))
         return replace(page, problem="", listed=ListPart(())) if has_none else page
-    following = next_part(root, url)
-    goes_on = following is None and shows_more(root, url)
-    said = count_said(title) or count_said(_labels(text_of(root)))
-    if found and jobs == shown and not (following or goes_on) and said <= len(found.cards):
-        # The site counts a job once for each of its places, and shows all of them.
-        said = min(said, len(jobs))
-    listed = ListPart(
-        jobs,
-        kind=found.kind if found and jobs == shown else (),
-        following=following,
-        others=() if following else other_parts(root, url),
-        said=max(said, data.total if len(data.jobs) == len(jobs) else 0),
-        goes_on=goes_on,
-    )
-    is_partial = goes_on or (following is None and listed.said > len(jobs))
+    listed = _list_on(root, url, title, found, known)
+    is_partial = listed.goes_on or (listed.following is None and listed.said > count)
     elsewhere = replace(page.elsewhere, board=board if is_partial else "")
     return PageContent(title, rest, listed, elsewhere=elsewhere)
 

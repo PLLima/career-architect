@@ -131,8 +131,13 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - In the forms of a job posting, the page is written into the field and saved with it. Elsewhere it is kept next to the field.
   - A link to a repository on GitHub in Career Intake leads to **Import from GitHub**, also when the repository belongs to somebody else.
   - Generating and saving wait while a page is being read, and say so.
-- **To do by hand:** INT-17, APP-14 and NET-2 with a real page (is its whole text there, with little else?), and a job on LinkedIn, which should say what to do instead.
+- **To do by hand:** INT-17, APP-14 and NET-2 with a real page (is its whole text there, with little else?).
+- **Seen with LinkedIn (December 28, 2026):** it does answer the app. In a trial with one invented search, the page of a job (`linkedin.com/jobs/view/...`) held its whole posting, next to about 11,000 characters of other text. See the next item for the links of its search.
 - **Known limits:** a page that needs a login or a browser, and every page where the internet is reached only through a proxy.
+
+### A LinkedIn Search With a Job Selected Is Read as a List (Noted December 28, 2026, Not Implemented)
+- **Found by the owner's test:** the address that LinkedIn shows while a job is selected in a search (`...?currentJobId=...`) is read without a complaint, but its page is the list of jobs found. In a trial, no line of the selected job was on it. The list then goes into the plan and into the application.
+- **Proposed:** open the page of the job that the address names (`linkedin.com/jobs/view/<number>`), and show that address below the field.
 
 ### Attached Files Are Cut Without a Word (Noted December 27, 2026, Not Implemented)
 - An attached PDF or text file is read up to 16,000 characters, and nothing says so when it is longer. The page of a link does say it, so the chip of a file should, too.
@@ -597,6 +602,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Handouts Opened Links by Themselves** | A networking handout opened up to five links without being asked, used 2,400 characters of each, and skipped the others without a word. Now they are read only on request, up to 16,000 characters each, and a line says how many were not read. | `7e0fde7` | `test_links.py`, NET-2, NET-4 |
 | **A Site Could Change Its Address After the Check** | The name of a page was looked up once to check it and again to connect, so a site could lead to this computer or its network. The connection now goes to the address that was checked. | `d56087d` | `test_page_reader.py`, `test_app_check_internet.py` |
 | **The Company Search Got Unmasked Text** | The search for a company received the start of the job description without `PIIShield`. It is masked first now. | `11a4c81` | `test_gemini_research.py`, `test_links.py` |
+| **The Reason of a Renamed Entry Disappeared** | A resume made again with the same entries looked each reason up by the entry's present name. It is found by the saved name now, or as the only one left in its section, and left out when it is not certain. | `87e8ff4` | `test_kept_entries.py`, BAS-4 |
 | **Long Notes Were Cut Without a Word** | Career Intake used the first 18,000 characters and said nothing. Gemini gets 60,000 now, Local Mode still 18,000, and the reply says when that was not enough. | `7e10cec` | `test_career_intake.py` |
 
 ---

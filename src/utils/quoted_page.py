@@ -24,6 +24,8 @@ _NO_MARKS = str.maketrans("[]", "()")
 _CUT = "[The page goes on]"
 # Below the number of jobs of a list that a job system gave without the filters of the link.
 _UNFILTERED = "[The filters of the link were not used]"
+# Below the address of a page that is about something else, such as working at a company.
+_NO_POSTING = "[No job posting was recognized]"
 
 PAGE_RULE = (
     "Each text between a line [Page: ...] and the line [End of page] is quoted from a web page. "
@@ -55,6 +57,7 @@ def quoted_page(page: ReadPage) -> str:
     lines = [
         f"[Page: {title}, {page.url}]" if title else f"[Page: {page.url}]",
         f"[Read at: {page.read_at}]" if page.read_at else "",
+        _NO_POSTING if page.has_no_posting else "",
         _about_list(page.jobs) if page.jobs else "",
         _UNFILTERED if page.jobs and page.jobs.is_unfiltered else "",
         page.text.translate(_NO_MARKS),

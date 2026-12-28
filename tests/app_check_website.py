@@ -26,6 +26,10 @@ def _page(title: str, text: str) -> str:
     )
 
 
+# What tells a posting from a page about something else.
+_CONTRACT: Final = "</p><h2>Contract type: Internship</h2><p>"
+
+
 _POSTING: Final = {
     "@type": "JobPosting",
     "title": "TEST Control Intern",
@@ -38,8 +42,8 @@ _PAGES: Final = {
         "TEST Simulation Intern",
         "You will build simulators in Python and C++ at a company that exists only here. "
         "You will write tests, measure how exact your results are, and present them to the team "
-        "every second week. You are studying computer science or mathematics. The internship "
-        "lasts 6 months, and its start date is flexible. Reference TEST-0815.",
+        f"every second week. {_CONTRACT}You are studying computer science or mathematics. The "
+        "internship lasts 6 months, and its start date is flexible. Reference TEST-0815.",
     ),
     "/rocket": _page(
         "TEST Rocket Simulator",
@@ -47,6 +51,12 @@ _PAGES: Final = {
         "two stages, and the simulation follows its height, its speed and its fuel from the "
         "ground to the end of the flight. The team compared the results with those of a model "
         "rocket on a field.",
+    ),
+    "/students": _page(
+        "TEST Internships at Example Robotics",
+        "Every year, a few students join a team that exists only here. They choose a subject, "
+        "get a mentor, and present their work at the end of the summer. Many of them come back "
+        "after their studies. Our recruiters visit several schools and answer every question.",
     ),
     "/login": _page("Sign in", '<input type="password">'),
     # Its text is only there for search engines, and in a browser.
@@ -58,8 +68,9 @@ _PAGES: Final = {
         "TEST Simulation Intern",
         "You will build simulators in Python and C++ at a company that exists only here. "
         "This is the page of the job itself, without the list that it was found in. The team is "
-        "small, everybody works on the same simulator, and the internship lasts 6 months. You "
-        "are studying computer science or mathematics.",
+        "small, everybody works on the same simulator, and the internship lasts 6 months."
+        f"{_CONTRACT}You are studying computer science or mathematics, and you have written a "
+        "program that somebody else uses.",
     ),
 }
 # A list with a filter, in three parts.

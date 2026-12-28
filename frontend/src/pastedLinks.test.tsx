@@ -13,6 +13,7 @@ import { type KeptAttachment, keepAttachments, loadKeptAttachments } from './uti
 const [JOB] = pages;
 const LONG = pages.find(({ isCut }) => isCut) ?? JOB;
 const LIST = pages.find(({ jobs }) => jobs?.isWhole) ?? JOB;
+const OTHER_PAGE = pages.find(({ hasNoPosting }) => hasNoPosting) ?? JOB;
 const NOTE = 'They want Rust: ';
 
 const answerFor = ({ url, title, quote }: (typeof pages)[number]): ReadLinkResponse => ({
@@ -125,6 +126,25 @@ describe('a link in the job description', () => {
     await waitFor(() => expect(api.streamPipeline).toHaveBeenCalledTimes(2));
     expect(sent()).toBe(LIST.quote);
     expect(api.readLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('to a page about something else is used for a resume, with a hint', async () => {
+    const api = apiWithPages();
+    vi.mocked(api.readLink).mockResolvedValue(answerFor(OTHER_PAGE));
+    render(<App api={api} initialView="studio" />);
+    describePosition();
+    fill(/Job Description/, OTHER_PAGE.url);
+    fireEvent.click(screen.getByRole('button', { name: /^Read This Link/ }));
+    const hint = /^This page does not look like the posting of a job\. It is used as it is: /;
+    expect(await screen.findByText(hint)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Resume' }));
+    await waitFor(() => expect(api.streamPipeline).toHaveBeenCalledTimes(1));
+    const [request] = vi.mocked(api.streamPipeline).mock.calls[0];
+    expect(request.job_description).toBe(`${OTHER_PAGE.url}\n\n${OTHER_PAGE.quote}`);
+    // A handout needs no posting.
+    fireEvent.click(screen.getByRole('button', { name: /Networking Handout/ }));
+    expect(screen.queryByText(hint)).toBeNull();
+    expect(screen.getByText(/^\d+ characters read$/)).toBeVisible();
   });
 
   it('holds back a document while its page is being read, until that is stopped', async () => {

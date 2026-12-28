@@ -209,6 +209,20 @@ export const linkTests = {
     const [rules, all] = ['/robots.txt', '/careers/list'];
     await expectOpened(app, [rules, all, rules, all, rules, '/careers/42/detail']);
   },
+  'APP-23': async (app) => {
+    const students = `${SITE}/students`;
+    const hint = /^This page does not look like the posting of a job\. It is used as it is: /;
+    await app.describeJob({ ...JOB, posting: students });
+    await readFirst(app);
+    await app.sees('TEST Internships at Example Robotics', links(app));
+    await app.sees(hint, links(app));
+    await app.sees(app.button(/^Show Text/));
+    await app.generate();
+    await expectModelRead(app, 'Every year, a few students join a team that exists only here.');
+    await app.button(/^Networking Handout/).click();
+    await app.seesNo(hint);
+    await expectOpened(app, ['/students']);
+  },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);
     await readFirst(app);

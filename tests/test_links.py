@@ -163,6 +163,7 @@ class TestQuotedPage(unittest.TestCase):
                     is_cut=example["isCut"],
                     read_at=example.get("readAt", ""),
                     jobs=jobs,
+                    has_no_posting=example.get("hasNoPosting", False),
                 )
                 quote = quoted_page(page)
                 self.assertEqual(quote, example["quote"])

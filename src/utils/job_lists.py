@@ -349,6 +349,12 @@ def is_of_kind(url: str, kind: tuple[str, ...]) -> bool:
     return _kind_of(address) == kind and is_one
 
 
+def names_a_job(url: str) -> bool:
+    """Whether an address looks like that of the page of one job."""
+    kind = _kind_of(urlsplit(url))
+    return kind is not None and is_of_kind(url, kind)
+
+
 def _shared(jobs: Sequence[ListedJob]) -> tuple[str, ...]:
     """The details that every job has, such as the contract that somebody filtered by."""
     return tuple(d for d in jobs[0].details if all(d in job.details for job in jobs))

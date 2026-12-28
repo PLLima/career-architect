@@ -17,6 +17,7 @@ from src.utils.list_pages import count_said, next_part, other_parts, shows_more
 from src.utils.page_data import named_postings, postings_in
 from src.utils.page_tree import Element, follow_base, read_tree, text_of
 from src.utils.page_values import values_in
+from src.utils.posting_signs import looks_like_posting
 
 # A description as long as this is that of the whole job, and not its first lines.
 _WHOLE_DESCRIPTION = 1_000
@@ -61,6 +62,8 @@ class PageContent:
     title: str
     text: str
     listed: ListPart | None = None
+    # Whether it looks like the posting of a job.
+    is_posting: bool = True
     asks_password: bool = False
     # Whether the page shows what it is about only once a browser has run its programs.
     needs_browser: bool = False
@@ -134,6 +137,7 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     page = PageContent(
         title,
         whole,
+        is_posting=looks_like_posting(whole, url),
         asks_password=any(e.attributes.get("type") == "password" for e in root.every("input")),
         needs_browser=_needs_browser(root, whole),
         asks=question_on(root, url),

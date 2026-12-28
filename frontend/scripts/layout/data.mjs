@@ -688,7 +688,9 @@ function pageOf(url) {
     ? '[Read at: https://www.linkedin.com/jobs/view/4242424242/]\n'
     : url.includes('/search')
       ? '[List of 3,432 jobs, the first 1,380 read]\n'
-      : '';
+      : url.includes('/students')
+        ? '[No job posting was recognized]\n'
+        : '';
   const quote = `[Page: ${title}, ${url}]\n${about}${`${TEXT}\n\n`.repeat(30)}End.\n[The page goes on]\n[End of page]`;
   return [{ url, title, quote }];
 }

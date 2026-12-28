@@ -21,6 +21,11 @@ import {
 import type { ListedJobs } from '../utils/quotedPages';
 import { smallButtonClass } from './ui/dialogButtons';
 
+/** The person decides: the page can be a posting in a form that nobody has seen yet. */
+const NO_POSTING_HINT =
+  'This page does not look like the posting of a job. It is used as it is: check its text, or ' +
+  'paste the link of the job itself.';
+
 const countCharacters = (text: string): string =>
   `${text.length.toLocaleString('en-US')} ${text.length === 1 ? 'character' : 'characters'}`;
 
@@ -45,11 +50,15 @@ function describe({ state, repository }: LinkRow, needsPosting?: boolean): strin
       return 'Reading the page...';
     case 'read':
     case 'inText': {
-      const { text, isCut, jobs } = state.page;
-      if (jobs) {
-        return needsPosting ? listInsteadOfPosting(jobs) : describeList(jobs);
-      }
+      const { text, isCut, jobs, hasNoPosting } = state.page;
       const isRead = state.phase === 'read';
+      if (jobs) {
+        // One that already stands in the text is used with it.
+        return needsPosting && isRead ? listInsteadOfPosting(jobs) : describeList(jobs);
+      }
+      if (needsPosting && hasNoPosting) {
+        return NO_POSTING_HINT;
+      }
       if (isCut) {
         return `The page is long: only its first ${countCharacters(text)} ${
           isRead ? 'were read' : 'are in the field'
@@ -104,8 +113,8 @@ function Row({
   const label = compactLinkLabel(url);
   const page = state && 'page' in state ? state.page : undefined;
   const title = page?.title ?? '';
-  const isUnused = needsPosting && page?.jobs !== undefined;
-  const { icon: Icon, look } = isUnused
+  const isDoubtful = needsPosting && (page?.jobs !== undefined || page?.hasNoPosting);
+  const { icon: Icon, look } = isDoubtful
     ? { icon: AlertCircle, look: 'text-warning' }
     : (ICONS[state?.phase ?? ''] ?? {
         icon: repository ? FolderGit2 : Link2,

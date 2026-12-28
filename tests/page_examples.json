@@ -94,5 +94,13 @@
       "isWhole": true
     },
     "quote": "[Page: https://acme.bamboohr.com/careers]\n[List of 1 job, all read]\n- Buyer | Lyon\n[End of page]"
+  },
+  {
+    "url": "https://careers.example/students",
+    "title": "Internships at Acme",
+    "text": "We look for people who like rockets.",
+    "isCut": false,
+    "hasNoPosting": true,
+    "quote": "[Page: Internships at Acme, https://careers.example/students]\n[No job posting was recognized]\nWe look for people who like rockets.\n[End of page]"
   }
 ]

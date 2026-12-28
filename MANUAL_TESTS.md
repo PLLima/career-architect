@@ -241,6 +241,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-20 🤖 | Read the link of a job on a site that shows nothing without a browser, such as `https://jobs.ashbyhq.com/` with the name of a company and the number of a job behind it. Then read the link of its list of jobs, which ends with the name of the company. The address of a job system alone, without a company, leads to no page. | The text of the job is there from its first to its last line, with the company and the place. The list says how many jobs were read. A site that hides its jobs from everything but a browser is named as one, and asks for the text or a screenshot. |
 | ☐ | APP-21 🤖 € | Attach a short file and a PDF of about six full pages to the job description, and generate a resume. Close the app and open it again. | Once the files are read, a line below them names the long one and says how many of its characters are used. It is still there after the restart. |
 | ☐ | APP-22 🤖 | Turn on **Networking Handout (In-Person)**. Paste the address of a company's jobs at a job system that shows nothing without a browser, such as `https://apply.workable.com/` with the name of a company behind it, or one at `myworkdayjobs.com`, `bamboohr.com` or `ats.rippling.com`. Select **Read This Link**. Do the same with the link of one of these jobs. | The first row says how many jobs were read, and **Show Text** lists them with their places. The second one shows the whole posting. When the app cannot use the filters of an address, the row says so. |
+| ☐ | APP-23 🤖 | Paste the address of a page about internships or about working at a company, which describes no job and lists none, and select **Read This Link**. Generate a resume, or turn **Networking Handout (In-Person)** on. | The row says that the page does not look like the posting of a job, that it is used as it is, and that the link of the job itself is better. **Show Text** and **Generate Resume** work as with any page. For a handout, nothing is said. |
 
 ### 8. Networking handout (NET)
 
@@ -459,7 +460,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, APP-22, NET-2, NET-4, NET-5 and TRK-37 |
+| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, APP-22, APP-23, NET-2, NET-4, NET-5 and TRK-37 |
 | How an attached file is read | INT-2 to INT-4, INT-19, APP-6 and APP-21 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |

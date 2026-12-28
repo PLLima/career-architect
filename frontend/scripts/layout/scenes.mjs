@@ -54,6 +54,7 @@ export function makeScenes(page, address) {
   const LISTS = [
     'https://careers.example/en/jobs/search?field=engineering&contract=internship&country=france',
     'https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4242424242&discover=true',
+    'https://company.example/en/students/internships-apprenticeships-and-graduate-programmes-2027',
   ].join('\n');
   const readLinks = async (onceRead = () => button(/^Show Text/).click()) => {
     await page.evaluate(() => {
@@ -125,12 +126,15 @@ export function makeScenes(page, address) {
       await page.getByLabel(/Job Description/).first().fill(LINKS);
       await readLinks();
     },
-    // The list of a search, read for one job and for a handout, and a job on its own page.
+    // The list of a search, read for one job and for a handout, a job on its own page, and a
+    // page that is neither.
     listLinks: async () => {
       await goTo(2);
       await page.getByLabel(/Job Description/).first().fill(LISTS);
       await button(/^Read This Link: linkedin/).click();
       await page.getByText(/^Read on the page of the job itself/).waitFor();
+      await button(/^Read This Link: company/).click();
+      await page.getByText(/^This page does not look like the posting/).waitFor();
       await button(/^Read This Link: careers/).click();
       await page.getByText(/^This page is a list of/).scrollIntoViewIfNeeded();
     },

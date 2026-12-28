@@ -96,6 +96,8 @@ class ReadPage:
     read_at: str = ""
     # Set for a list of jobs, which is the first part of `text` then.
     jobs: ReadJobs | None = None
+    # Whether this is a page about something else, as far as its text tells.
+    has_no_posting: bool = False
 
 
 def _read_answer(answer: Answer, first: ListPart | None = None) -> PageContent:
@@ -280,4 +282,5 @@ def read_page(
         is_cut=len(text) > MAX_PAGE_CHARS and jobs is None,
         read_at="" if url.path.strip("/") == asked.path.strip("/") else str(url),
         jobs=jobs,
+        has_no_posting=jobs is None and not content.is_posting,
     )

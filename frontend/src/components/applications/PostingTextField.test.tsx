@@ -13,6 +13,7 @@ import { PostingDialog } from './PostingDialog';
 const [JOB] = pages;
 const LONG = pages.find(({ isCut }) => isCut) ?? JOB;
 const LIST = pages.find(({ jobs }) => jobs?.isWhole) ?? JOB;
+const OTHER_PAGE = pages.find(({ hasNoPosting }) => hasNoPosting) ?? JOB;
 const props = { isSaving: false, error: null, onClose: vi.fn() };
 
 function editPosting(description: string, readLink: ReadLink, onSave = vi.fn()) {
@@ -52,6 +53,16 @@ describe('a link in the text of a job posting', () => {
     await user.keyboard('{Control>}y{/Control}');
     press(/^Save Job Posting$/);
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ description: written }));
+  });
+
+  it('says when its page does not look like a posting, and leaves it to the person', async () => {
+    editPosting(OTHER_PAGE.url, vi.fn<ReadLink>().mockResolvedValue(OTHER_PAGE));
+    press(/^Read This Link/);
+    await waitFor(() => expect(text()).toHaveValue(`${OTHER_PAGE.url}\n\n${OTHER_PAGE.quote}`));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^This page does not look like the posting of a job\./,
+    );
+    expect(await accessibilityProblems()).toEqual([]);
   });
 
   it('comes back with its page after a restart, and says when that was cut', async () => {

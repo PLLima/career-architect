@@ -12,6 +12,8 @@ export interface QuotedPage {
   isCut: boolean;
   /** Where `text` was read, when that is not `url` but the page that it is about. */
   readAt?: string;
+  /** Set for a page that does not look like a job posting, nor like a list of them. */
+  hasNoPosting?: true;
   /** Set for a list of jobs, one on each line of `text`. */
   jobs?: ListedJobs;
 }
@@ -30,6 +32,7 @@ const PAGE_RE = new RegExp(
   [
     /^\[Page: (?:(.*), )?(https?:\/\/\S+)\]\n/,
     /(?:\[Read at: (https?:\/\/\S+)\]\n)?/,
+    /(\[No job posting was recognized\]\n)?/,
     /(?:\[List of (?:([\d,]+) )?jobs?, (?:all|the first ([\d,]+)) read\]\n)?/,
     /(\[The filters of the link were not used\]\n)?/,
     /([\s\S]*?)(\n\[The page goes on\])?\n\[End of page\]$/,
@@ -62,12 +65,13 @@ function listedJobs(
 /** The pages quoted in `text`, in their order. */
 export function quotedPages(text: string): QuotedPage[] {
   return [...text.matchAll(PAGE_RE)].map(
-    ([, title = '', url, readAt, total, first, unfiltered, quoted, cut]) => ({
+    ([, title = '', url, readAt, noPosting, total, first, unfiltered, quoted, cut]) => ({
       url,
       title,
       text: quoted,
       isCut: Boolean(cut),
       ...(readAt && { readAt }),
+      ...(noPosting && { hasNoPosting: true as const }),
       ...((total || first) && {
         jobs: listedJobs(toNumber(total), toNumber(first), Boolean(unfiltered)),
       }),

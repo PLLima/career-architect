@@ -24,6 +24,7 @@ export function PostingTextField({ links, ...area }: PostingTextFieldProps) {
         <PastedLinks
           found={found}
           field={field}
+          needsPosting
           links={{
             ...links,
             read: (url) => {

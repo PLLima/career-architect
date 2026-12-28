@@ -1,3 +1,5 @@
+import type { PDFPageProxy } from 'pdfjs-dist';
+
 export interface PdfLinkOverlay {
   href: string;
   left: number;
@@ -119,9 +121,10 @@ export function extractSafePdfLinks(
 /**
  * Makes the links of a page work through the selectable text above them: a click that selects
  * nothing is for the link below it. Were the links above, a text that is a link could not be
- * selected, because the mouse would drag the link away instead.
+ * selected, because the mouse would drag the link away instead. `signal` ends it, for an
+ * element that shows another page later.
  */
-export function followLinksUnderText(page: HTMLElement): void {
+export function followLinksUnderText(page: HTMLElement, signal?: AbortSignal): void {
   const linkUnder = ({ clientX, clientY }: MouseEvent) =>
     document
       .elementsFromPoint(clientX, clientY)
@@ -134,14 +137,56 @@ export function followLinksUnderText(page: HTMLElement): void {
     page.title = link?.title ?? '';
     pointed = link;
   };
-  page.addEventListener('mousemove', (event) => point(linkUnder(event)));
-  page.addEventListener('mouseleave', () => point());
-  page.addEventListener('click', (event) => {
-    const hasSelected = window.getSelection()?.isCollapsed === false;
-    if (!hasSelected && !(event.target instanceof HTMLAnchorElement)) {
-      linkUnder(event)?.click();
+  page.addEventListener('mousemove', (event) => point(linkUnder(event)), { signal });
+  page.addEventListener('mouseleave', () => point(), { signal });
+  page.addEventListener(
+    'click',
+    (event) => {
+      const hasSelected = window.getSelection()?.isCollapsed === false;
+      if (!hasSelected && !(event.target instanceof HTMLAnchorElement)) {
+        linkUnder(event)?.click();
+      }
+    },
+    { signal },
+  );
+  signal?.addEventListener('abort', () => point());
+}
+
+/**
+ * Adds the links of a page over its picture in `host`, which must be positioned and have the
+ * proportions of the page. They grow and shrink with it. A page whose links cannot be read
+ * still shows; only its links do nothing then.
+ */
+export async function addPdfLinks(
+  page: PDFPageProxy,
+  host: HTMLElement,
+  signal?: AbortSignal,
+): Promise<void> {
+  const viewport = page.getViewport({ scale: 1 });
+  const annotations = await page.getAnnotations({ intent: 'display' }).catch(() => []);
+  if (signal?.aborted) {
+    return;
+  }
+  const share = (length: number, whole: number) => `${(100 * length) / whole}%`;
+  for (const link of extractSafePdfLinks(annotations, viewport)) {
+    const anchor = document.createElement('a');
+    anchor.dataset.testid = 'pdf-link-overlay';
+    anchor.href = link.href;
+    if (!/^(?:mailto|tel):/i.test(link.href)) {
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
     }
-  });
+    anchor.title = link.href;
+    anchor.setAttribute('aria-label', `Open ${link.href}`);
+    anchor.style.left = share(link.left, viewport.width);
+    anchor.style.top = share(link.top, viewport.height);
+    anchor.style.width = share(link.width, viewport.width);
+    anchor.style.height = share(link.height, viewport.height);
+    anchor.className =
+      'absolute cursor-pointer rounded-[2px] transition-colors data-pointed:bg-accent/10 data-pointed:ring-1 data-pointed:ring-accent/40';
+    host.append(anchor);
+  }
+  followLinksUnderText(host, signal);
 }
 
 /**

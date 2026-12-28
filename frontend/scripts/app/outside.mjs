@@ -247,6 +247,16 @@ export const outsideTests = {
       await app.expect(`The page after ${key}`, () => page.innerText(), `Page ${number} of ${last}`);
       await app.sees(book.getByRole('img', { name: new RegExp(`page ${number} of ${last}$`) }));
     }
+    const { contact } = await app.profile();
+    const link = book.getByRole('link', { name: `Open https://${contact.github}`, exact: true });
+    // The text above the link gets the click, and hands it on.
+    await link.click({ force: true });
+    await app.expect(
+      'What opens in the browser',
+      async () => (await app.askedOfSystem('open_external_url')).at(-1),
+      { url: `https://${contact.github}` },
+    );
+    await app.sees(book);
     await app.copyFromPdf(book.getByTestId('pdf-text-overlay'), 'Ada Lovelace', async () => {
       await app.page.keyboard.press('Escape');
       await book.waitFor({ state: 'hidden' });

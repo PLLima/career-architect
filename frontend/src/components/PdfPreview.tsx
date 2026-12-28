@@ -9,11 +9,7 @@ import {
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { countOf } from '../utils/countOf';
 import { PageButtons } from './PaginationControls';
-import {
-  buildPopplerPageUrl,
-  extractSafePdfLinks,
-  followLinksUnderText,
-} from '../utils/pdfLinks';
+import { addPdfLinks, buildPopplerPageUrl } from '../utils/pdfLinks';
 import { errorMessage } from '../utils/errorMessage';
 import { addPdfTextLayer, openPdf } from '../utils/pdfText';
 
@@ -251,30 +247,7 @@ export function PdfPreview({
               // Nothing to add.
             }
 
-            if (typeof page.getAnnotations === 'function') {
-              const annotations = await page.getAnnotations({ intent: 'display' });
-              const linkOverlays = extractSafePdfLinks(annotations, viewport);
-              for (const link of linkOverlays) {
-                const anchor = document.createElement('a');
-                anchor.dataset.testid = 'pdf-link-overlay';
-                anchor.href = link.href;
-                if (!link.href.toLowerCase().startsWith('mailto:') && !link.href.toLowerCase().startsWith('tel:')) {
-                  anchor.target = '_blank';
-                  anchor.rel = 'noopener noreferrer';
-                }
-                anchor.title = link.href;
-                anchor.setAttribute('aria-label', `Open ${link.href}`);
-                anchor.style.position = 'absolute';
-                anchor.style.left = `${link.left}px`;
-                anchor.style.top = `${link.top}px`;
-                anchor.style.width = `${link.width}px`;
-                anchor.style.height = `${link.height}px`;
-                anchor.className =
-                  'cursor-pointer rounded-[2px] transition-colors data-pointed:bg-accent/10 data-pointed:ring-1 data-pointed:ring-accent/40';
-                pageWrapper.appendChild(anchor);
-              }
-              followLinksUnderText(pageWrapper);
-            }
+            await addPdfLinks(page, pageWrapper);
 
             if (!cancelled) {
               // The pages shown until now stay until there is something to replace them.

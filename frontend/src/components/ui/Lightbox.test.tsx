@@ -40,6 +40,9 @@ vi.mock('pdfjs-dist', () => ({
       numPages: 2,
       getPage: vi.fn(async (page: number) => ({
         getViewport: () => ({ width: 600, height: 840 }),
+        getAnnotations: async () => [
+          { subtype: 'Link', url: `https://example.com/${page}`, rect: [60, 756, 180, 714] },
+        ],
         streamTextContent: () => ({ items: [{ str: `Text of page ${page}` }] }),
       })),
     }),
@@ -148,6 +151,37 @@ describe('Lightbox', () => {
     unmount();
     expect(disconnect).toHaveBeenCalled();
     await waitFor(() => expect(pdf.destroy).toHaveBeenCalled());
+  });
+
+  it('opens the links of each PDF page, also after another page was shown', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () => new Response(new Uint8Array([0x25, 0x50]))),
+    );
+    render(<Harness pageCount={2} pdfUrl="http://127.0.0.1:8000/cv/pdf" />);
+    await user.click(screen.getByRole('button', { name: 'Enlarge' }));
+    const show = async (page: number) => {
+      sizeImage(screen.getByRole('img'), 600);
+      fireEvent.load(screen.getByRole('img'));
+      return screen.findByRole('link', { name: `Open https://example.com/${page}` });
+    };
+    const first = await show(1);
+    // In shares of the page, so that it stays on its text at every size.
+    expect(first).toHaveStyle({ left: '10%', top: '10%', width: '20%', height: '5%' });
+    expect(await accessibilityProblems()).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    const second = await show(2);
+    expect(first).not.toBeInTheDocument();
+    // The text above the link gets the click, and hands it on once.
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    second.addEventListener('click', opened);
+    const text = screen.getByTestId('pdf-text-layer');
+    document.elementsFromPoint = () => [text, second];
+    fireEvent.click(text);
+    expect(opened).toHaveBeenCalledOnce();
+    expect(screen.getByRole('dialog', { name: 'Quant CV' })).toBeInTheDocument();
   });
 
   it('keeps showing the picture when the PDF cannot be read', async () => {

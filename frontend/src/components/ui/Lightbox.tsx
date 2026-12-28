@@ -10,7 +10,7 @@ interface LightboxProps {
   pageSrc: (page: number) => string;
   /** How many pages there are; single images leave it at 1. */
   pageCount?: number;
-  /** The PDF the pages come from: its text is laid over them, to select and copy. */
+  /** The PDF the pages come from: its text and its links are laid over them. */
   pdfUrl?: string;
   onClose: () => void;
 }
@@ -22,7 +22,7 @@ const BAR_BUTTON =
  * Shows an image, or the pages of a document, over most of the window with
  * the app blurred behind it. Escape or a click outside the image closes it;
  * arrow keys, Page Up/Down, Home and End turn the pages. With `pdfUrl`, the
- * text of each page can be selected and copied.
+ * text of each page can be selected and copied, and its links open.
  */
 export function Lightbox({ title, pageSrc, pageCount = 1, pdfUrl, onClose }: LightboxProps) {
   const dialogRef = useDialog(onClose);

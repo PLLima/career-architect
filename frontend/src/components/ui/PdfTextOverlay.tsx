@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { type RefObject, useEffect, useRef, useState } from 'react';
+import { addPdfLinks } from '../../utils/pdfLinks';
 import { addPdfTextLayer, openPdf, setTextLayerScale } from '../../utils/pdfText';
 
 interface PdfTextOverlayProps {
@@ -52,7 +53,8 @@ function usePdfDocument(pdfUrl: string): PDFDocumentProxy | null {
 
 /**
  * Lays the text of a PDF page over its picture, invisible but selectable, so
- * it can be copied. It follows the picture as the window resizes.
+ * it can be copied, and its links, which open like those of the PDF preview.
+ * Both follow the picture as the window resizes.
  */
 export function PdfTextOverlay({ pdfUrl, page, imageRef, imageReady }: PdfTextOverlayProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -64,7 +66,7 @@ export function PdfTextOverlay({ pdfUrl, page, imageRef, imageReady }: PdfTextOv
     if (!pdf || !host || !image || !imageReady || page > pdf.numPages) {
       return undefined;
     }
-    let cancelled = false;
+    const shown = new AbortController();
     let cancelLayer = () => {};
     let pageWidth = 0;
     const place = () => {
@@ -72,8 +74,8 @@ export function PdfTextOverlay({ pdfUrl, page, imageRef, imageReady }: PdfTextOv
       host.style.top = `${image.offsetTop}px`;
       host.style.width = `${image.offsetWidth}px`;
       host.style.height = `${image.offsetHeight}px`;
-      const layer = host.firstElementChild;
-      if (layer instanceof HTMLElement && pageWidth > 0) {
+      const layer = host.querySelector<HTMLElement>('.pdf-text-layer');
+      if (layer && pageWidth > 0) {
         setTextLayerScale(layer, image.offsetWidth / pageWidth);
       }
     };
@@ -84,19 +86,23 @@ export function PdfTextOverlay({ pdfUrl, page, imageRef, imageReady }: PdfTextOv
     }
     pdf
       .getPage(page)
-      .then((pdfPage) => {
-        if (cancelled) {
-          return undefined;
+      .then(async (pdfPage) => {
+        if (shown.signal.aborted) {
+          return;
         }
         pageWidth = pdfPage.getViewport({ scale: 1 }).width;
         place();
         const layer = addPdfTextLayer(pdfPage, host, image.offsetWidth / pageWidth);
         cancelLayer = layer.cancel;
-        return layer.done;
+        // Without its text, a page still has its links.
+        await layer.done.catch(() => undefined);
+        if (!shown.signal.aborted) {
+          await addPdfLinks(pdfPage, host, shown.signal);
+        }
       })
       .catch(() => undefined);
     return () => {
-      cancelled = true;
+      shown.abort();
       cancelLayer();
       observer?.disconnect();
       host.replaceChildren();

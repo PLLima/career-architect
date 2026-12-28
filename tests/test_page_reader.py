@@ -16,6 +16,7 @@ import httpx
 from src.utils import page_reader, site_answers
 from src.utils.page_reader import (
     MAX_PAGE_CHARS,
+    NO_EMPLOYER,
     NO_PDF_TEXT,
     NO_TEXT,
     TOO_LONG,
@@ -134,6 +135,18 @@ class TestWhereItConnects(unittest.TestCase):
             with self.subTest(link=link):
                 self.assertEqual(self._refusal(link, [PUBLIC]), NO_LINK)
         self.assertEqual(self._refusal(f"{LINK}?a={'a' * 2_000}", [PUBLIC]), TOO_LONG)
+
+    def test_a_job_system_without_an_employer(self) -> None:
+        """It is said before anything is asked. A company can have a name of two letters."""
+        for host in (
+            "jobs.ashbyhq.com", "jobs.lever.co", "jobs.eu.lever.co", "boards.greenhouse.io",
+            "job-boards.eu.greenhouse.io", "apply.workable.com", "Careers.SmartRecruiters.com",
+            "ats.rippling.com", "jobs.jobvite.com",
+        ):  # fmt: skip
+            with self.subTest(host=host):
+                self.assertEqual(self._refusal(f"https://{host}"), NO_EMPLOYER)
+                self.assertEqual(self._refusal(f"https://{host}/?utm_source=x"), NO_EMPLOYER)
+                self.assertEqual(self._refusal(f"https://{host}/hp", []), NOT_FOUND)
 
     def test_a_site_that_is_not_found(self) -> None:
         """No address, no answer of the name service, and a name that is too long for it."""

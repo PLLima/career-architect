@@ -23,7 +23,7 @@ import httpx
 from src.utils.attached_files import MAX_EXTRACTED_CHARS, read_pdf_text
 from src.utils.entry_checks import check_line, check_text
 from src.utils.job_lists import ListedJob, list_text, that_fit
-from src.utils.job_sites import is_job_page, site_of
+from src.utils.job_sites import is_job_page, names_no_employer, site_of
 from src.utils.job_systems import Question, data_beside, question_for
 from src.utils.page_content import (
     ListPart,
@@ -66,6 +66,10 @@ MAX_LIST_PARTS = 60
 _SAID_BY_SYSTEM = frozenset({404, 410, 429})
 
 TOO_LONG = "This link is too long to be opened: paste the text of the page instead."
+NO_EMPLOYER = (
+    "This is the address of a job system, and the name of the company is missing: copy the whole "
+    "link of the job, or of the company's list of jobs."
+)
 NO_TEXT = f"The app finds no text on this page: open it in your browser, and {PASTE}."
 NO_PDF_TEXT = f"The app finds no text in this PDF: open it in your browser, and {PASTE}."
 NO_JOBS = (
@@ -293,6 +297,8 @@ def read_page(
         asked = httpx.URL(link)
     except httpx.InvalidURL as exc:
         raise UnreadablePageError(NO_LINK) from exc
+    if names_no_employer(urlsplit(str(asked))):
+        raise UnreadablePageError(NO_EMPLOYER)
     url = _page_meant(asked)
     reading = _Reading(time.monotonic(), Network(find, transport))
     content = reading.content_at(str(url))

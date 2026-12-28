@@ -105,6 +105,7 @@ export const linkTests = {
       [`${SITE}/jobs/for-members`, /^This page asks for a login: /],
       [`${SITE}/not-there`, /^This page no longer exists: /],
       ['http://127.0.0.1/', /^This address is not on the public internet, /],
+      ['https://jobs.lever.co/', /^This is the address of a job system, and the name of the company is missing: /],
     ]) {
       await app.describeJob({ ...JOB, posting: link });
       await readFirst(app);

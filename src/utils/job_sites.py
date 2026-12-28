@@ -46,6 +46,20 @@ def is_job_page(address: SplitResult) -> bool:
     return bool(_JOB_PAGE_RE.fullmatch(f"{address.hostname}{address.path.rstrip('/')}"))
 
 
+# The job systems that keep all employers at one address, with their names behind it.
+_SHARED_RE = re.compile(
+    r"(?:job-)?boards(?:\.eu)?\.greenhouse\.io|jobs(?:\.eu)?\.lever\.co|jobs\.ashbyhq\.com"
+    r"|apply\.workable\.com|(?:careers|jobs)\.smartrecruiters\.com|ats\.rippling\.com"
+    r"|jobs\.jobvite\.com",
+    re.IGNORECASE,
+)
+
+
+def names_no_employer(address: SplitResult) -> bool:
+    """Whether an address is that of a job system, without the employer whose jobs are meant."""
+    return not address.path.strip("/") and bool(_SHARED_RE.fullmatch(address.hostname or ""))
+
+
 # An address of an employer at a job system, wherever a page writes it: in a link, in the
 # address of a frame or a program, or in its data. Behind it, the address of all its jobs.
 _NAME = r"(?P<name>(?!(?:api|embed|j|js|login|www|jobs|careers|static|assets|app|help)\b)[\w-]+)"

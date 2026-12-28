@@ -8,15 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from src.utils.job_lists import (
-    MIN_JOBS,
-    JobList,
-    ListedJob,
-    count_said,
-    find_jobs,
-    is_of_kind,
-    next_part,
-)
+from src.utils.job_lists import MIN_JOBS, JobList, ListedJob, find_jobs, is_of_kind
+from src.utils.list_pages import count_said, next_part
 from src.utils.page_data import jobs_in_data, postings_in_data
 from src.utils.page_tree import Element, read_tree, text_of
 

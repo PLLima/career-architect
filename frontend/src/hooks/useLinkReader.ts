@@ -16,8 +16,9 @@ export type ReadLink = (url: string, signal: AbortSignal) => Promise<ReadLinkRes
 
 /**
  * Reads the links that somebody asks for, also several at once, and hands each page to
- * `onRead`, which throws an error that says why when it has no use for a page. A reading that is stopped, or whose view closes, changes nothing. A new value of
- * `work`, what the pages are read for, ends every reading as well.
+ * `onRead`, which throws an error that says why when it has no use for a page. A reading that is
+ * stopped, or whose view closes, changes nothing. A new value of `work`, what the pages are read
+ * for, ends every reading as well.
  */
 export function useLinkReader(
   readLink: ReadLink,
@@ -102,8 +103,7 @@ export function useAttachedLinks(
 
 /**
  * The same for a form with the text of a job posting: each page is written below that text,
- * except for one that lists several jobs.
- * The form waits while one is read, and says so.
+ * except for one that lists several jobs. The form waits while one is read, and says so.
  */
 export function usePostingLinks(
   readLink: ReadLink,

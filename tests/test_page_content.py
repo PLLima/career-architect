@@ -8,7 +8,8 @@ import unittest
 from collections.abc import Sequence
 from typing import Any
 
-from src.utils.job_lists import ListedJob, count_said, list_text, that_fit
+from src.utils.job_lists import ListedJob, list_text, that_fit
+from src.utils.list_pages import count_said
 from src.utils.page_content import PageContent, read_html
 from src.utils.page_tree import read_tree, text_of
 

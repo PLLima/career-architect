@@ -15,8 +15,8 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from src.utils.job_lists import MAX_JOB_LINE_CHARS, MIN_JOBS, ListedJob, address_of
-from src.utils.page_tree import Element, read_tree, text_of
+from src.utils.job_lists import MAX_JOB_LINE_CHARS, MIN_JOBS, ListedJob
+from src.utils.page_tree import Element, address_of, read_tree, text_of
 
 # Where a value can start in a program: at its beginning, or behind what it is given to.
 _START_RE = re.compile(r"(?:\A|[=(])\s*(?=[\[{])")

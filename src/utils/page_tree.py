@@ -9,6 +9,7 @@ import re
 from collections.abc import Container, Iterator, Mapping
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from urllib.parse import SplitResult, urljoin, urlsplit
 
 # Elements without an end, and those that end where another one of these starts.
 _EMPTY = frozenset(
@@ -27,6 +28,8 @@ _ENDS_BEFORE: Mapping[str, frozenset[str]] = {
 }
 # No page that people read is deeper. In one that is, the rest stays on this level.
 _MAX_DEPTH = 400
+# No link that a page needs is longer.
+_MAX_ADDRESS_CHARS = 1_000
 
 # What is no text of the page: programs, drawings, menus, and what somebody fills in.
 _SKIPPED = frozenset(
@@ -138,3 +141,12 @@ def text_of(element: Element, without: Container[Element] = ()) -> str:
             waiting += [gap, *inside, gap]
     lines = (" ".join(line.split()) for line in "".join(parts).split("\n"))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def address_of(target: str, url: str) -> SplitResult | None:
+    """Where a link of the page at `url` leads; None when it is no address."""
+    target = target.strip()
+    try:
+        return urlsplit(urljoin(url, target)) if len(target) <= _MAX_ADDRESS_CHARS else None
+    except ValueError:
+        return None

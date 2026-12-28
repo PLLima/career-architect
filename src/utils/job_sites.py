@@ -62,7 +62,10 @@ def names_no_employer(address: SplitResult) -> bool:
 
 # An address of an employer at a job system, wherever a page writes it: in a link, in the
 # address of a frame or a program, or in its data. Behind it, the address of all its jobs.
-_NAME = r"(?P<name>(?!(?:api|embed|j|js|login|www|jobs|careers|static|assets|app|help)\b)[\w-]+)"
+_NO_NAME = r"(?:api|embed|j|js|login|www|jobs|careers|static|assets|app|help)"
+_NAME = rf"(?P<name>(?!{_NO_NAME}(?![\w-]))[\w-]+)"
+# Some have a dot in it, such as `acme.ai`. One at the end is that of a sentence.
+_DOTTED = rf"(?P<name>(?!{_NO_NAME}(?:\.\w+)?(?![\w.-]))[\w-]+(?:\.[\w-]+)*)"
 _BOARDS = [
     (re.compile(form, re.IGNORECASE), board)
     for form, board in (
@@ -81,11 +84,14 @@ _BOARDS = [
             rf"boards-api(?P<eu>\.eu)?\.greenhouse\.io/v1/boards/{_NAME}",
             "https://job-boards{eu}.greenhouse.io/{name}",
         ),
-        (rf"jobs(?P<eu>\.eu)?\.lever\.co/{_NAME}", "https://jobs{eu}.lever.co/{name}"),
-        (rf"api(?P<eu>\.eu)?\.lever\.co/v0/postings/{_NAME}", "https://jobs{eu}.lever.co/{name}"),
-        (rf"jobs\.ashbyhq\.com/{_NAME}", "https://jobs.ashbyhq.com/{name}"),
+        (rf"jobs(?P<eu>\.eu)?\.lever\.co/{_DOTTED}", "https://jobs{eu}.lever.co/{name}"),
         (
-            rf"api\.ashbyhq\.com/posting-api/job-board/{_NAME}",
+            rf"api(?P<eu>\.eu)?\.lever\.co/v0/postings/{_DOTTED}",
+            "https://jobs{eu}.lever.co/{name}",
+        ),
+        (rf"jobs\.ashbyhq\.com/{_DOTTED}", "https://jobs.ashbyhq.com/{name}"),
+        (
+            rf"api\.ashbyhq\.com/posting-api/job-board/{_DOTTED}",
             "https://jobs.ashbyhq.com/{name}",
         ),
         (rf"apply\.workable\.com/{_NAME}", "https://apply.workable.com/{name}/"),

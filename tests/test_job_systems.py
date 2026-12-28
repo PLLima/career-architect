@@ -484,6 +484,10 @@ class TestPagesThatNameABoard(unittest.TestCase):
             ("api.eu.lever.co/v0/postings/acme", "jobs.eu.lever.co/acme"),
             ("jobs.ashbyhq.com/acme/embed", "jobs.ashbyhq.com/acme"),
             ("api.ashbyhq.com/posting-api/job-board/acme", "jobs.ashbyhq.com/acme"),
+            ("jobs.ashbyhq.com/acme.ai/", "jobs.ashbyhq.com/acme.ai"),
+            ("jobs.ashbyhq.com/careers.acme.io.", "jobs.ashbyhq.com/careers.acme.io"),
+            ("apply.workable.com/careers-at-acme", "apply.workable.com/careers-at-acme/"),
+            ("jobs-at-acme.breezy.hr/", "jobs-at-acme.breezy.hr/"),
             ("apply.workable.com/acme/j/0A1B/", "apply.workable.com/acme/"),
             ("apply.workable.com/api/v1/widget/accounts/acme", "apply.workable.com/acme/"),
             ("ats.rippling.com/en-GB/acme/jobs", "ats.rippling.com/acme/jobs"),
@@ -508,7 +512,7 @@ class TestPagesThatNameABoard(unittest.TestCase):
         for named in (
             ("jobs.lever.co/acme", "jobs.lever.co/other"),
             ("www.bamboohr.com/careers", "help.workable.com/x"),
-            ("apply.workable.com/", "boards.greenhouse.io/embed"),
+            ("apply.workable.com/", "boards.greenhouse.io/embed", "jobs.lever.co/embed.js"),
             ("acme.example/jobs.lever.co", "acme.example/careers"),
         ):
             with self.subTest(named=named):

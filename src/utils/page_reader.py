@@ -111,7 +111,8 @@ def _all_jobs(first: ListPart, read_part: Callable[[str], ListPart | None]) -> R
     full. A part that cannot be read ends it, and what was read until then is used.
     """
     jobs, is_new = _by_page(first), True
-    following, seen = first.following, set[str]()
+    others = iter(first.others)
+    following, seen = first.following or next(others, None), set[str]()
     while following and following not in seen and len(seen) < MAX_LIST_PARTS:
         if len(list_text(tuple(jobs.values()))) > MAX_PAGE_CHARS:
             break
@@ -125,6 +126,7 @@ def _all_jobs(first: ListPart, read_part: Callable[[str], ListPart | None]) -> R
         is_new = len(jobs) > known
         # A site can show the same part under two numbers, and count on after the last one.
         following = part.following if part and (is_new or was_new) else None
+        following = following or next(others, None)
     listed = tuple(that_fit(tuple(jobs.values()), MAX_PAGE_CHARS))
     # Without a word of the site, their number is known at the end of the list.
     total = max(first.said, len(jobs) if following is None else 0)

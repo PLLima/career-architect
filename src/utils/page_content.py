@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from src.utils.job_data import JobPosting, jobs_in, posting_in
 from src.utils.job_lists import MIN_JOBS, JobList, ListedJob, find_jobs, is_of_kind
-from src.utils.list_pages import count_said, next_part, shows_more
-from src.utils.page_data import jobs_in_data, postings_in_data
+from src.utils.list_pages import count_said, next_part, other_parts, shows_more
+from src.utils.page_data import named_postings, postings_in
 from src.utils.page_tree import Element, follow_base, read_tree, text_of
+from src.utils.page_values import values_in
 
 # A description as long as this is that of the whole job, and not its first lines.
 _WHOLE_DESCRIPTION = 1_000
@@ -38,6 +40,8 @@ class ListPart:
     # What the addresses of these jobs have in common; empty when they come from data.
     kind: tuple[str, ...] = ()
     following: str | None = None
+    # The addresses of its other parts, when the first one names them all.
+    others: tuple[str, ...] = ()
     # How many jobs the page says that there are; 0 when it does not say.
     said: int = 0
     # Whether there are more of them that only a browser can ask for.
@@ -84,6 +88,21 @@ def _needs_browser(root: Element, text: str) -> bool:
     return has_programs and is_short
 
 
+def _shows(text: str, posting: JobPosting) -> bool:
+    """Whether the text of a page has what its data says about the job."""
+    lines = _sentences(posting.text).split("\n\n")
+    return sum(line in text for line in lines) > len(lines) / 2
+
+
+def _posting_page(root: Element, url: str, title: str, posting: JobPosting) -> PageContent:
+    """The page of a job that its data describes."""
+    text = posting.text
+    if posting.described < _WHOLE_DESCRIPTION:
+        text = f"{text}\n\n{_without_other_jobs(_main_part(root), find_jobs(root, url))}".strip()
+    named = " | ".join(filter(None, [posting.job.title, posting.company]))
+    return PageContent(title or named, text)
+
+
 def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent:
     """
     What the page at `url` is about. It is a later part of a list whose `first` part is given,
@@ -92,29 +111,27 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     root = read_tree(html)
     follow_base(root, url)
     title = " ".join(next((e.source for e in root.every("title")), "").split())
-    postings = postings_in_data(root, url)
-    found = find_jobs(root, url, first.kind if first else ())
-    part = _main_part(root)
+    values = tuple(values_in(root))
+    postings = postings_in(values, url) or postings_in(named_postings(root), url)
     if len(postings) == 1 and not first:
-        posting = postings[0]
-        text = posting.text
-        if posting.described < _WHOLE_DESCRIPTION:
-            text = f"{text}\n\n{_without_other_jobs(part, found)}".strip()
-        named = " | ".join(filter(None, [posting.job.title, posting.company]))
-        return PageContent(title or named, text)
+        return _posting_page(root, url, title, postings[0])
+    part = _main_part(root)
     whole = text_of(part)
+    named = None if first else posting_in(values, url)
+    if named and not _shows(whole, named):
+        return _posting_page(root, url, title, named)
     page = PageContent(
         title,
         whole,
         asks_password=any(e.attributes.get("type") == "password" for e in root.every("input")),
         needs_browser=_needs_browser(root, whole),
     )
+    found = find_jobs(root, url, first.kind if first else ())
     if found and is_of_kind(url, found.kind):
         return replace(page, text=_without_other_jobs(part, found))
-    jobs = max(
-        (found.jobs if found else (), tuple(p.job for p in postings), jobs_in_data(root, url)),
-        key=len,
-    )
+    data = jobs_in(values, url)
+    shown = found.jobs if found else ()
+    jobs = max(shown, tuple(posting.job for posting in postings), data.jobs, key=len)
     rest = _sentences(text_of(part, without=found.cards if found else ()))
     is_list = len(jobs) >= _FEW_JOBS or (len(jobs) >= MIN_JOBS and len(rest) <= _MUCH_TEXT)
     if not (is_list or (first and jobs)):
@@ -122,9 +139,13 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     following = next_part(root, url)
     listed = ListPart(
         jobs,
-        kind=found.kind if found and jobs == found.jobs else (),
+        kind=found.kind if found and jobs == shown else (),
         following=following,
-        said=count_said(title) or count_said(_labels(text_of(root))),
+        others=() if following else other_parts(root, url),
+        said=max(
+            count_said(title) or count_said(_labels(text_of(root))),
+            data.total if len(data.jobs) == len(jobs) else 0,
+        ),
         goes_on=following is None and shows_more(root),
     )
     return PageContent(title, rest, listed)

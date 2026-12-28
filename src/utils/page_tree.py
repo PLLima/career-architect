@@ -90,6 +90,10 @@ class Element:
         """Whether nobody reads this element as a text of the page."""
         if self.tag in _SKIPPED or self.attributes.get("role", "").lower() in _SKIPPED_ROLES:
             return True
+        # Some sites keep their data in it.
+        style = self.attributes.get("style", "").replace(" ", "")
+        if self.tag == "code" and "display:none" in style:
+            return True
         return _ICON_CLASS.search(self.attributes.get("class", "").lower()) is not None
 
 

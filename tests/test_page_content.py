@@ -330,6 +330,21 @@ class TestNextPart(unittest.TestCase):
                 cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
                 self.assertEqual(_list_in(f"{cards}{more}").goes_on, goes_on)
 
+    def test_parts_that_the_page_names(self) -> None:
+        """The button for more jobs says where they are, and how many times it can be used."""
+        jobs = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        for attributes, parts in (
+            ("data-more='/acme/groups' data-page='0' data-groups-pages='3'", ["1", "2"]),
+            ("data-more='/acme/groups' data-page='2' data-groups-pages='3'", []),
+            ("data-more='/acme/groups'", []),
+            ("data-more='https://other.example/x' data-page='0' data-groups-pages='3'", []),
+            ("data-more='/acme/groups' data-page='0' data-groups-pages='many'", []),
+        ):
+            with self.subTest(attributes=attributes):
+                listed = _list_in(f"<div {attributes}>{jobs}</div>")
+                expected = tuple(f"{SITE}/acme/groups?page={part}" for part in parts)
+                self.assertEqual(listed.others, expected)
+
     def test_how_many_jobs_a_page_says_that_it_has(self) -> None:
         """In the forms of several languages; the numbers of a sentence are about something else."""
         for text, count in (
@@ -440,6 +455,10 @@ class TestJobsInData(unittest.TestCase):
             ({"jobLocation": "Lyon"}, "Place: Lyon"),
             ({"jobLocation": [None, 3]}, None),
             ({"employmentType": 7, "datePosted": None}, None),
+            ({"baseSalary": {"currency": "USD", "value": {"value": "0.00"}}}, None),
+            ({"baseSalary": {"value": {"minValue": 0, "maxValue": 900}}}, "Salary: 900"),
+            ({"hiringOrganization": "Acme &amp; Sons"}, "Company: Acme & Sons"),
+            ({"datePosted": "Sun Dec 27 08:00 2026"}, "Posted: Sun Dec 27 08:00 2026"),
         ):
             with self.subTest(parts=parts):
                 page = _read("", f"{SITE}/jobs/42", head=_data([_posting(**parts)]))

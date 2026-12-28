@@ -383,6 +383,24 @@ class TestListsOfJobs(unittest.TestCase):
         assert page.jobs is not None
         self.assertEqual((len(page.jobs.listed), page.jobs.is_whole), (4, True))
 
+    def test_a_list_that_names_all_its_parts(self) -> None:
+        """Each of them is read, and one without jobs does not end the list."""
+        about = "<div data-more='/more' data-page='0' data-groups-pages='4'></div>"
+        groups = iter([self._part(4), _page("<p></p>"), self._part(5)])
+        sites = _Sites(
+            {
+                "careers.example/list": self._part(1, 2, 3, about=about),
+                "careers.example/more": lambda: next(groups),
+            }
+        )
+        page = read_page(
+            "https://careers.example/list", find=lambda _host: [PUBLIC], transport=sites
+        )
+        asked = [request.url.query for request in sites.asked[1:]]
+        self.assertEqual(asked, [b"page=1", b"page=2", b"page=3"])
+        assert page.jobs is not None
+        self.assertEqual((len(page.jobs.listed), page.jobs.is_whole), (5, True))
+
     def test_a_list_that_only_a_browser_shows_whole(self) -> None:
         """The app does not say that it has read all of it."""
         first = self._part(1, 2, 3, about="<button>Load more</button>")

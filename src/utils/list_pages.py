@@ -35,6 +35,10 @@ _MORE = re.compile(
 )
 
 
+# No list that people look through has more of them.
+_MAX_PARTS = 100
+
+
 def _numbered(address: SplitResult) -> tuple[tuple[object, ...], int]:
     """
     An address without the number of its page of a list, and that number, or 0: the pages of
@@ -130,6 +134,22 @@ def next_part(root: Element, url: str) -> str | None:
         rest = [(key, value) for key, value in parse_qsl(here.query) if key != "page"]
         return here._replace(query=urlencode([*rest, ("page", following)])).geturl()
     return None
+
+
+def other_parts(root: Element, url: str) -> tuple[str, ...]:
+    """
+    The rest of a list whose button for more jobs says where it gets them and in how many parts,
+    as the career sites of SmartRecruiters do.
+    """
+    for element in root.every():
+        source, number, count = (
+            element.attributes.get(f"data-{key}", "") for key in ("more", "page", "groups-pages")
+        )
+        address = address_of(source, url) if source else None
+        if address and address.netloc == urlsplit(url).netloc and (number + count).isdecimal():
+            later = range(int(number or 0) + 1, int(count or 0))[:_MAX_PARTS]
+            return tuple(address._replace(query=f"page={at}").geturl() for at in later)
+    return ()
 
 
 def shows_more(root: Element) -> bool:

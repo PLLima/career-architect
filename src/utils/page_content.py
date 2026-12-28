@@ -153,7 +153,7 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     if not (is_list or (jobs and (first or (found and found.is_certain)))):
         return page
     following = next_part(root, url)
-    goes_on = following is None and shows_more(root)
+    goes_on = following is None and shows_more(root, url)
     said = count_said(title) or count_said(_labels(text_of(root)))
     if found and jobs == shown and not (following or goes_on) and said <= len(found.cards):
         # The site counts a job once for each of its places, and shows all of them.

@@ -35,6 +35,18 @@ _MORE = re.compile(
 )
 
 
+# What a link to the whole list says, on a page that shows a few jobs of it.
+_ALL = re.compile(
+    r"(?:(?:view|see|show|browse|explore|discover|search|find) )?(?:all|more) "
+    r"(?:(?:of )?our |the )?(?:(?:open|current|available) )?"
+    r"(?:jobs|roles|positions|openings|vacancies|opportunities)"
+    r"|(?:(?:voir|d[ée]couvrir|consulter) )?toutes (?:les |nos )?offres(?: d['’]emploi)?"
+    r"|alle (?:jobs|stellen(?:angebote)?)(?: ansehen| anzeigen)?"
+    r"|(?:ver )?todas (?:as |las )?(?:vagas|ofertas)",
+    re.IGNORECASE,
+)
+
+
 # No list that people look through has more of them.
 _MAX_PARTS = 100
 
@@ -152,8 +164,28 @@ def other_parts(root: Element, url: str) -> tuple[str, ...]:
     return ()
 
 
-def shows_more(root: Element) -> bool:
-    """Whether a page has a button for more jobs, which only a browser can use."""
+def _leads_to_all(root: Element, url: str) -> bool:
+    """
+    Whether a page has a link to all jobs, which are not on this page then. The list of one
+    department (`/jobs/sales`) can be whole, and link to that of all of them (`/jobs`).
+    """
+    here = urlsplit(url)
+    folder = f"{here.path.rstrip('/')}/"
+    named = (link for link in root.every("a") if _says(link, _ALL))
+    leads = [address_of(link.attributes.get("href", ""), url) for link in named]
+    around = [
+        there.netloc == here.netloc and folder.startswith(f"{there.path.rstrip('/')}/")
+        for there in leads
+        if there
+    ]
+    return not all(around)
+
+
+def shows_more(root: Element, url: str) -> bool:
+    """
+    Whether a page has more jobs than it shows: behind a button, which only a browser can use,
+    or on the page of the whole list.
+    """
     buttons = [
         button
         for button in root.every("button", "a")
@@ -161,7 +193,8 @@ def shows_more(root: Element) -> bool:
         if not {"disabled", "aria-disabled"} & button.attributes.keys()
     ]
     numbers = {text_of(button) for button in buttons}
-    return {"2", "3"} <= numbers or any(_says(button, _MORE) for button in buttons)
+    has_button = {"2", "3"} <= numbers or any(_says(button, _MORE) for button in buttons)
+    return has_button or _leads_to_all(root, url)
 
 
 # "234 offres", "Showing 1-10 of 1,234 open jobs", "2 000+ postes"

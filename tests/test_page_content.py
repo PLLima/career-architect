@@ -377,7 +377,10 @@ class TestNextPart(unittest.TestCase):
             ("<button>1</button><button>2</button><button>3</button>", True),
             ("<button disabled>Load more</button>", False),
             ("<button>Show more filters</button><button>2</button>", False),
-            ("<a href='/stories'>More jobs</a>", False),
+            ("<a href='https://acme.jobs.example/'>Browse all jobs</a>", True),
+            ("<a href='/offres'>Toutes nos offres</a>", True),
+            ("<a href='/jobs/'>All jobs</a><a href='/'>View all open roles</a>", False),
+            ("<a href='/stories'>More stories</a>", False),
             ("<button>Load more</button><a rel='next' href='?page=2'>Next</a>", False),
         ):
             with self.subTest(more=more):

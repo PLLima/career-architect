@@ -387,6 +387,19 @@ class TestNextPart(unittest.TestCase):
                 cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
                 self.assertEqual(_list_in(f"{cards}{more}").goes_on, goes_on)
 
+    def test_a_list_without_a_job(self) -> None:
+        """A page that shows nothing is not one for a browser when its data has an empty list."""
+        for data, url, is_empty in (
+            ('"jobPostings": []', f"{SITE}/jobs", True),
+            ('"teams": []', f"{SITE}/jobs", False),
+            ('"jobPostings": []', "https://acme.example/about", False),
+        ):
+            with self.subTest(data=data, url=url):
+                body = f'<script>window.data = {{"about": "{PROSE * 3}", {data}}};</script>'
+                page = _read(body, url, title="Acme")
+                self.assertEqual(page.listed is not None, is_empty)
+                self.assertEqual(page.needs_browser, not is_empty)
+
     def test_parts_that_the_page_names(self) -> None:
         """The button for more jobs says where they are, and how many times it can be used."""
         jobs = "".join(_card(n, title) for n, title in enumerate(TITLES))

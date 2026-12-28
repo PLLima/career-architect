@@ -184,7 +184,10 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     rest = sentences_of(text_of(part, without=found.cards if found else ()))
     is_list = len(jobs) >= _FEW_JOBS or (len(jobs) >= MIN_JOBS and len(rest) <= _MUCH_TEXT)
     if not (is_list or (jobs and (first or (found and found.is_certain)))):
-        return page
+        # The data of a page that shows nothing can say that there is no job.
+        is_empty = page.needs_browser and not jobs and is_about_jobs(url, title)
+        has_none = is_empty and values and has_no_jobs(list(values))
+        return replace(page, problem="", listed=ListPart(())) if has_none else page
     following = next_part(root, url)
     goes_on = following is None and shows_more(root, url)
     said = count_said(title) or count_said(_labels(text_of(root)))

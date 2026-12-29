@@ -286,7 +286,8 @@ class NewInstallation(Plan):
     def _window(self) -> Iterator[Window]:
         assert self.windows
         try:
-            with self.windows.open(self.app.entry().program) as window:
+            program = self.app.entry().program
+            with self.system.open_to_driver(program), self.windows.open(program) as window:
                 yield window
             self.app.service_is_gone()
         except Exception:

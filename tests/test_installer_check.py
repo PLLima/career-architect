@@ -213,6 +213,22 @@ class TestSystems(_Folder):
                 self.assertEqual(system.native_driver(), "")
         self.assertEqual(Linux(self.folder).native_driver(), "")
 
+    def test_the_driver_gets_into_the_window(self) -> None:
+        """Windows needs a port for it, only for this program and only as long as it is used."""
+        run = _Commands()
+        system = Windows({"APPDATA": "a", "LOCALAPPDATA": "b"}, run)
+        with self.assertRaises(KeyError), system.open_to_driver(Path("App/career-architect.exe")):
+            self.assertEqual(len(run.asked), 1)
+            raise KeyError
+        self.assertEqual([command[1] for command in run.asked], ["add", "delete"])
+        self.assertIn("--remote-debugging-port=0", run.asked[0])
+        for command in run.asked:
+            self.assertRegex(command[2], r"^HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\")
+            self.assertEqual(command[3:5], ["/v", "career-architect.exe"])
+        run = _Commands()
+        with Linux(self.folder, run).open_to_driver(Path("career-architect")):
+            self.assertEqual(run.asked, [])
+
     def test_the_system_of_this_computer(self) -> None:
         """By the name that Python has for it."""
         with patch.dict(os.environ, {"APPDATA": "a", "LOCALAPPDATA": "b"}):

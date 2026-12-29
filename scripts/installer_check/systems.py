@@ -9,7 +9,8 @@ import shutil
 import subprocess
 import tempfile
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -94,6 +95,12 @@ class System(ABC):
     def native_driver(self) -> str:
         """The driver of the system's browser engine; empty when `tauri-driver` finds it."""
         return ""
+
+    @contextmanager
+    def open_to_driver(self, program: Path) -> Iterator[None]:
+        """Let the driver into the window of a program, and close it again."""
+        del program
+        yield
 
     def make_smallest(self, resize: Callable[[int, int], None]) -> None:
         """Make the window of the app as small as it goes."""
@@ -209,6 +216,10 @@ _RUNNING = """
 $found = Get-CimInstance Win32_Process | Where-Object ExecutablePath |
   Select-Object ProcessId, ExecutablePath
 """
+# What WebView2 is started with for a program, by the name of its file.
+_WEBVIEW_ARGUMENTS = (
+    r"HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+)
 _AS_JSON = "\nConvertTo-Json -Compress -InputObject @($found)"
 _MAKE_SMALLEST = """
 $window = Add-Type -PassThru -Name Window -Namespace Check -MemberDefinition @'
@@ -271,6 +282,20 @@ class Windows(System):
             driver = Path(folder) / "msedgedriver.exe"
             return str(driver) if driver.is_file() else ""
         return ""
+
+    @contextmanager
+    def open_to_driver(self, program: Path) -> Iterator[None]:
+        # The driver asks for a port with a variable, which WebView2 ignores since version 150
+        # when a program has the rights of an administrator. On GitHub's computers all have
+        # them. Only a policy of the computer counts then ("For an elevated host app" in
+        # https://learn.microsoft.com/microsoft-edge/webview2/concepts/security).
+        policy = [_WEBVIEW_ARGUMENTS, "/v", program.name]
+        port = "--remote-debugging-port=0"
+        self.run(["reg", "add", *policy, "/t", "REG_SZ", "/d", port, "/f"])
+        try:
+            yield
+        finally:
+            self.run(["reg", "delete", *policy, "/f"])
 
     def make_smallest(self, resize: Callable[[int, int], None]) -> None:
         # The driver of Edge cannot change the window of another program.

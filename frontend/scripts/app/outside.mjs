@@ -242,6 +242,8 @@ export const outsideTests = {
     const page = book.getByRole('navigation').getByText(/^Page \d of \d$/);
     const last = Number((await page.innerText()).at(-1));
     await app.expect('Pages to turn', async () => last > 1, true);
+    // Keys are heard once the page is there, which takes a moment on a busy computer.
+    await app.sees(book.getByTestId('pdf-text-overlay'));
     for (const [key, number] of [['ArrowRight', 2], ['ArrowLeft', 1], ['End', last], ['Home', 1]]) {
       await app.page.keyboard.press(key);
       await app.expect(`The page after ${key}`, () => page.innerText(), `Page ${number} of ${last}`);
@@ -269,6 +271,51 @@ export const outsideTests = {
     await app.expect('Leading on', async () => status, 307);
     const published = (await online(app)).map(({ secure_url }) => secure_url);
     await app.expect('The published PDF', async () => published.includes(headers.get('location')), true);
+  },
+  'PUB-12': async (app) => {
+    // A Master CV of more than one page.
+    await app.conditions({ storage_set_up: true, long_texts: true });
+    await app.chooseBaseline('Master Reference CV');
+    await app.generate();
+    await app.button('Save & Publish All (3)').click();
+    await app.sees('Saved EN, FR, and PT-BR to Saved Documents.');
+    await app.openSection(/^Saved Documents/);
+    const preview = app.button(/^Preview: /).first();
+    await preview.click();
+    const shown = app.page.getByRole('dialog');
+    const picture = shown.getByRole('img');
+    const pane = shown.getByRole('region');
+    const sizes = () =>
+      picture.evaluate((image) => [image.naturalWidth, Math.round(image.clientWidth * devicePixelRatio)]);
+    const isSharp = async () => {
+      const [drawn, seen] = await sizes();
+      return drawn > 0 && Math.abs(drawn - seen) <= 1;
+    };
+    const reset = (percent) => app.sees(app.button(`${percent}%, reset PDF zoom`), shown);
+    await app.expect('One dot of the picture for each dot of the screen', isSharp, true);
+    const [width] = await sizes();
+    await app.expect('A size that can be read', async () => width >= 900, true);
+    await app.page.keyboard.press('PageDown');
+    await app.expect('The page is moved', () => pane.evaluate(({ scrollTop }) => scrollTop > 0), true);
+    await app.sees(/^Page 1 of \d$/, shown);
+    await app.button('Zoom in PDF').click();
+    await reset(115);
+    await app.expect('A sharp picture after the zoom', async () => (await sizes())[0] > width && isSharp(), true);
+    await app.page.keyboard.press('0');
+    await reset(100);
+    for (const percent of [85, 70, 55, 40]) {
+      await app.page.keyboard.press('-');
+      await reset(percent);
+    }
+    await app.expect(
+      'The whole page',
+      () => pane.evaluate((element) => element.scrollHeight <= element.clientHeight),
+      true,
+    );
+    await app.expect('A sharp small picture', isSharp, true);
+    await app.page.keyboard.press('Escape');
+    await shown.waitFor({ state: 'hidden' });
+    await app.expectFocus('The button Preview', preview);
   },
   'PUB-7': async (app) => {
     await app.service.save({ document_type: 'resume', role: 'Old Resume', company: 'TEST Alpha' });

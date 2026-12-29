@@ -120,9 +120,6 @@ jobs:
           if [ -n "$IN_WINDOW" ]; then
             TRY+=(--driver tauri-driver --database mongodb://127.0.0.1:27017)
           fi
-          if [ -n "$IN_WINDOW" ] && [ "$RUNNER_OS" = "Windows" ]; then
-            TRY+=(--native-driver "${EDGEWEBDRIVER}/msedgedriver.exe")
-          fi
           if [ "$RUNNER_OS" = "Linux" ]; then
             # Without a window manager, nothing keeps a window at its smallest size.
             xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \

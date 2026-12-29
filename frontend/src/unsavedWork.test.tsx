@@ -17,6 +17,7 @@ import {
   PROFILE_DRAFT_KEY,
   unsavedForms,
 } from './utils/unsavedForms';
+import { LAST_CHANGES_KEY } from './utils/workAge';
 import { createInitialWorkspaces } from './utils/workspaceState';
 
 const LATEX = '\\documentclass{article}';
@@ -270,11 +271,28 @@ describe('forms nobody has saved yet', () => {
       place: 'Career Database',
       subjects: ['an education entry', 'Profile Core'],
       section: 'education',
+      goesOn: null,
     });
     keep(ENTRY_DRAFT_KEY, 'projects', '');
     expect(unsavedForms()[1].subjects[0]).toBe('a new project');
     keep(ENTRY_DRAFT_KEY, 'projects', 'p-1');
     expect(unsavedForms()[1].subjects[0]).toBe('a project');
+  });
+
+  it('say when an unused job posting goes, and only then', () => {
+    window.localStorage.setItem(
+      LAST_CHANGES_KEY,
+      JSON.stringify({ [APPLICATION_DRAFT_KEY]: '2027-01-01T12:00:00' }),
+    );
+    keep(APPLICATION_DRAFT_KEY, 'new', '');
+    const { unmount } = render(<App api={createMockApi()} />);
+    expect(screen.getByTestId('unsaved-applications')).toHaveTextContent(
+      'They will be deleted on March 2, 2027, unless you change or save them first.',
+    );
+    unmount();
+    keep(APPLICATION_DRAFT_KEY, 'status', 'a-1');
+    render(<App api={createMockApi()} />);
+    expect(screen.getByTestId('unsaved-applications')).not.toHaveTextContent('deleted');
   });
 
   it('are announced on the Main Menu, and open again from there', async () => {

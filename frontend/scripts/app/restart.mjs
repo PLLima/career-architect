@@ -102,4 +102,32 @@ export const restartTests = {
     await app.openSection('Profile Core');
     await app.sees('Ada Lovelace', app.page.getByTestId('profile-core-readonly'));
   },
+  'SAF-12': async (app) => {
+    const { page } = app;
+    const studio = page.getByTestId('restored-studio');
+    /** As if nobody had touched the work for this many days. */
+    const letPass = (days) =>
+      page.evaluate((count) => {
+        const key = 'career-architect:last-changes:v1';
+        const kept = Object.keys(JSON.parse(localStorage.getItem(key) ?? '{}'));
+        const day = new Date(Date.now() - count * 86_400_000).toISOString().slice(0, 19);
+        localStorage.setItem(
+          key,
+          JSON.stringify(Object.fromEntries(kept.map((name) => [name, day]))),
+        );
+      }, days);
+    await leaveWorkBehind(app);
+    await app.sees(/They will be deleted on .+, unless you change or publish them first\./, studio);
+    await letPass(58);
+    await app.restart();
+    await app.sees(/^The job details and 1 attachment/, studio);
+    await letPass(61);
+    await app.restart();
+    // The notes of the Career Intake stay, with their file.
+    await app.sees(/^Your notes and 1 attachment/, page.getByTestId('restored-intake'));
+    await app.expect('The notices of the Studio', () => studio.count(), 0);
+    await app.goTo(2);
+    await app.expect('The job title', () => page.getByLabel(/Job Title/).inputValue(), '');
+    await app.expect('The attachments', () => app.button(/^Remove .*notes\.md/).count(), 0);
+  },
 };

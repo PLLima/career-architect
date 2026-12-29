@@ -131,6 +131,7 @@ Prompts, the Free Tier, and research.
 
 Addresses, files and the archive.
 
+- **An Enlarged Document Could Not Be Read.** A page was drawn once in a fixed size and then shrunk to the height of the window, so its letters were small and blurred. It opens as wide as the window allows, can be zoomed, and is drawn exactly as large as it is shown.<br><sub>December 29, 2026 · `40ff184` · `DocumentLightbox.test.tsx`, `test_profile_crud.py`, PUB-6, PUB-12</sub>
 - **"Nothing to Download" While Offline.** **Sync from Cloud** said that the cloud was empty when it could not be reached.<br><sub>December 27, 2026 · `67193c1` · `test_media_manager.py`, MED-4</sub>
 - **A Website Update That Never Started.** When GitHub refused the update of the website, only the log said so.<br><sub>December 25, 2026 · `6acdb16` · `test_github_deploy.py`, `test_api.py`, `WorkspaceBanners.test.tsx`, `CareerDatabaseView.test.tsx`, PUB-4, PUB-9</sub>
 - **Documents by Application Status.** A saved document did not say what became of it.<br><sub>December 24, 2026 · `62c23a2` · `test_applications.py`, `ArchivedDocumentsView.test.tsx`</sub>
@@ -168,7 +169,7 @@ Entries, their form and their checks.
 - **Saved Changes Notice.** 34 changed skills gave 34 lines. Changes of one kind are said once, with their count.<br><sub>December 22, 2026 · `4cf64c6` · `savedChanges.test.tsx`</sub>
 - **Next Steps After Changes.** The notice after saving repeated itself, said nothing about LinkedIn or GitHub, and did not appear after a deletion.<br><sub>December 20, 2026 · `4fef6f7` · `savedChanges.test.tsx`, `CareerDatabaseView.test.tsx`, `MultimodalIntakeView.test.tsx`, `baselineImpact.test.ts`</sub>
 - **Last Database Section.** Coming back opened the section that the Career Intake had linked to.<br><sub>December 20, 2026 · `61b9d61` · `App.test.tsx`</sub>
-- **User Settings Plan.** The languages were fixed. The first plan for a view with settings was written, which is on the [roadmap](roadmap.md#then-settings-and-the-first-start).<br><sub>December 17, 2026 · `f71e2f6` · none, a plan</sub>
+- **User Settings Plan.** The languages were fixed. The first plan for a view with settings was written, which is on the [roadmap](roadmap.md#next-settings-and-the-first-start).<br><sub>December 17, 2026 · `f71e2f6` · none, a plan</sub>
 - **Duplicate Entries.** The same entry could be added again. Names and links are compared first.<br><sub>December 17, 2026 · `de9366b` · `test_entry_similarity.py`, `similarEntries.test.ts`, `DuplicateEntryDialog.test.tsx`</sub>
 - **Website Project Cap.** Any number of projects could be shown on the website. The one too many asks which one to hide.<br><sub>December 17, 2026 · `c6a55dc` · `test_website_slots.py`, `websiteSlots.test.ts`</sub>
 - **Bullet Editors & Website Panel.** Bullets had no hint about bold and italics, and one website field was outside the website part.<br><sub>December 17, 2026 · `0957698` · `SectionModalForms.test.tsx`, `CareerDatabaseView.test.tsx`</sub>

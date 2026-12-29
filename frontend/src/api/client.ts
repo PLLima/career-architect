@@ -317,8 +317,9 @@ export class StudioApiClient {
     collection: DocumentArchiveCollection,
     docId: string,
     page: number,
+    dpi: number,
   ): string {
-    return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/pages/${page}.png`;
+    return `${this.baseUrl}/api/profile/documents/${collection}/${encodeURIComponent(docId)}/pages/${page}.png?dpi=${dpi}`;
   }
 
   public async fetchArchivedDocumentPageCount(

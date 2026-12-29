@@ -45,6 +45,7 @@ from src.db.professional_crud import (
     ProfileNotFoundError,
 )
 from src.db.website_slots import WebsiteProjectLimitError
+from src.utils.pdf_compiler import MAX_PAGE_DPI, MIN_PAGE_DPI
 from src.utils.shared_selection import KeptEntry
 
 # Repeatable `?hide_on_website=<project id>`: shown projects to hide when a save
@@ -141,6 +142,7 @@ def _register_archive_and_deploy_routes(
         collection: DocumentArchiveCollection,
         doc_id: str,
         page_number: int,
+        dpi: Annotated[int, Query(ge=MIN_PAGE_DPI, le=MAX_PAGE_DPI)] = FULL_PAGE_DPI,
         professional_id: str | None = None,
     ) -> Response:
         with archived_document_errors():
@@ -148,7 +150,7 @@ def _register_archive_and_deploy_routes(
                 collection,
                 doc_id,
                 page_number=page_number,
-                dpi=FULL_PAGE_DPI,
+                dpi=dpi,
                 professional_id=professional_id,
             )
         return _private_png(png_bytes)

@@ -31,9 +31,12 @@ What the app protects, what leaves your computer, and what happens to your work 
 | Published PDFs, photo and signature | To your Cloudinary account |
 | Profile README and repository details | To your GitHub account |
 | LinkedIn texts | Nowhere: you copy them |
+| What you look for in the Job Digest | Nowhere: whole lists are read, and sorted on your computer |
 
 - **Nothing is published silently.** Every write to GitHub, Cloudinary or the website follows a click.
 - **Nothing is fetched silently.** A link is opened only after **Read This Link**, without cookies, and without telling the site who asks. Badges in a README preview load only after **Load badges**.
+- **The Job Digest** reads the public lists under **Where to Look** in the same way. It starts after you selected **Look for Jobs** once, and from then on when you open the view, at most twice a day. [You can switch that off](guide/job-digest.md#when-it-looks-for-jobs).
+- **A page that you paste** into the Job Digest is read on your computer, and only the jobs on it are kept.
 - **Free Tier:** Google may use what is sent with a key without billing to improve its models. That key is used only after you select **Retry with Gemini Free Tier**.
 - **No telemetry:** the app sends no data about you or your use of it to its developers.
 
@@ -68,6 +71,16 @@ What you type and attach is kept. It goes only when it has done its work, or whe
 - **It goes by itself** when the last draft is saved or discarded, and at least one was saved.
 - **It stays** while a draft is open, when nothing was saved, and when you added notes or files since.
 - **Clear All** empties the notes, the attachments and the target sections. The drafts stay.
+
+### After 60 days
+
+- **Documents that you never published** go 60 days after their last change, with the job details and the attachments they belong to. So does a job posting that you typed for an application and never saved.
+- **The app names the day** in the notice that says what is back. Any change starts the 60 days again.
+- **Everything else stays** until you save or discard it: the notes of the Career Intake, and changes to an entry, to Profile Core, or to the status, the steps and the details of an application.
+- **Jobs of the Job Digest** go [60 days later](guide/job-digest.md#how-long-jobs-stay) when they are closed, put aside, or no longer wanted.
+- **Saved applications are never deleted by the app**, and neither are their job postings, also when a job is closed.
+
+### Undo
 
 **Undo** brings everything back until you type or generate something new. What you brought back is not cleared again until you generate or publish.
 

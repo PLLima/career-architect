@@ -3,12 +3,12 @@ import {
   ExternalLink,
   FileText,
   Loader2,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAvailableWidth } from '../hooks/useAvailableWidth';
 import { countOf } from '../utils/countOf';
 import { PageButtons } from './PaginationControls';
+import { ZoomButtons } from './ui/ZoomButtons';
 import { addPdfLinks, buildPopplerPageUrl } from '../utils/pdfLinks';
 import { errorMessage } from '../utils/errorMessage';
 import { addPdfTextLayer, openPdf } from '../utils/pdfText';
@@ -31,50 +31,11 @@ interface PdfPreviewProps {
 /** Hides a page beside the code; Tailwind finds the class here. */
 const HIDDEN_BESIDE = 'xl:hidden';
 
-const MIN_ZOOM = 0.6;
-const MAX_ZOOM = 2.0;
-const ZOOM_STEP = 0.15;
+const ZOOM = { min: 0.6, max: 2.0 };
 /** How large a page is drawn at 100% when the pane is wide enough for it. */
 const FULL_SCALE = 1.15;
 /** No page is wider than this at 100%, so a wider pane changes nothing. */
 const WIDEST_PAGE = 1200;
-const RESIZE_SETTLE_MS = 150;
-
-/**
- * The width a page can take in the scrolling pane without being cut, kept up to
- * date (once the resizing stops) as the window changes; null when unknown.
- */
-function useAvailableWidth(paneRef: RefObject<HTMLElement | null>): number | null {
-  const [width, setWidth] = useState<number | null>(null);
-
-  useLayoutEffect(() => {
-    const pane = paneRef.current;
-    if (!pane) {
-      return;
-    }
-    const measure = () => {
-      const { paddingLeft, paddingRight } = getComputedStyle(pane);
-      const inside = pane.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
-      setWidth(inside > 0 ? Math.min(inside, WIDEST_PAGE) : null);
-    };
-    measure();
-    if (typeof ResizeObserver !== 'function') {
-      return;
-    }
-    let settled = 0;
-    const observer = new ResizeObserver(() => {
-      window.clearTimeout(settled);
-      settled = window.setTimeout(measure, RESIZE_SETTLE_MS);
-    });
-    observer.observe(pane);
-    return () => {
-      window.clearTimeout(settled);
-      observer.disconnect();
-    };
-  }, [paneRef]);
-
-  return width;
-}
 
 export function PdfPreview({
   pdfUrl,
@@ -98,7 +59,7 @@ export function PdfPreview({
   const [renderError, setRenderError] = useState<string | null>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
   const pagesContainerRef = useRef<HTMLDivElement | null>(null);
-  const availableWidth = useAvailableWidth(paneRef);
+  const availableWidth = useAvailableWidth(paneRef, WIDEST_PAGE);
 
   useEffect(() => {
     const container = pagesContainerRef.current;
@@ -334,40 +295,14 @@ export function PdfPreview({
         </div>
 
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="Zoom out PDF"
-            title="Zoom out"
-            disabled={!pdfUrl || zoom <= MIN_ZOOM}
-            onClick={() =>
-              setZoom((prev) => Math.max(MIN_ZOOM, Number((prev - ZOOM_STEP).toFixed(2))))
-            }
-            className="inline-flex h-7 w-7 cursor-zoom-out items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-secondary transition-colors enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label={`${Math.round(zoom * 100)}%, reset PDF zoom`}
-            title="Reset zoom to 100%"
+          <ZoomButtons
+            zoom={zoom}
+            range={ZOOM}
+            onZoom={setZoom}
             disabled={!pdfUrl}
-            onClick={() => setZoom(1.0)}
-            className="cursor-pointer select-none rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom in PDF"
-            title="Zoom in"
-            disabled={!pdfUrl || zoom >= MAX_ZOOM}
-            onClick={() =>
-              setZoom((prev) => Math.min(MAX_ZOOM, Number((prev + ZOOM_STEP).toFixed(2))))
-            }
-            className="inline-flex h-7 w-7 cursor-zoom-in items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-secondary transition-colors enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </button>
+            iconClass="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-text-secondary transition-colors enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45"
+            numberClass="cursor-pointer select-none rounded-md border border-border-subtle bg-surface-elevated px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors enabled:hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45"
+          />
           {pdfUrl && (
             <a
               href={pdfUrl}

@@ -1,4 +1,5 @@
 import {
+  Eye,
   FileText,
   LayoutGrid,
   List,
@@ -13,7 +14,7 @@ import { StatusPill } from '../applications/StatusPill';
 import { BrowseBar } from '../ui/BrowseBar';
 import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
 import { LayoutToggle, type LayoutOption } from '../ui/LayoutToggle';
-import { Lightbox } from '../ui/Lightbox';
+import { DocumentLightbox } from '../ui/DocumentLightbox';
 import { LocalSaveNotice } from '../ui/LocalSaveNotice';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
@@ -55,7 +56,13 @@ interface ArchivedDocumentsViewProps {
     docId: string,
   ) => string;
   /** One page as an image, and how many there are, for the enlarged view. */
-  getPageUrl?: (collection: DocumentArchiveCollection, docId: string, page: number) => string;
+  /** The picture of a page, with the dots per inch that it is shown with. */
+  getPageUrl?: (
+    collection: DocumentArchiveCollection,
+    docId: string,
+    page: number,
+    dpi: number,
+  ) => string;
   fetchPageCount?: (collection: DocumentArchiveCollection, docId: string) => Promise<number>;
   onDelete: (
     collection: DocumentArchiveCollection,
@@ -149,6 +156,10 @@ export function ArchivedDocumentsView({
     }
     return doc.pdf_url || '';
   };
+
+  /** The picture of its first page; empty for a document without a PDF or its source. */
+  const previewOf = (doc: ArchivedDocument): string =>
+    doc.pdf_url || doc.has_latex ? (getPreviewUrl?.(doc.collection, doc.id) ?? '') : '';
 
   const enlarge = async (doc: ArchivedDocument) => {
     setEnlarged({ doc, pageCount: 1 });
@@ -297,7 +308,18 @@ export function ArchivedDocumentsView({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {previewOf(doc) && (
+                      <button
+                        type="button"
+                        aria-label={`Preview: ${doc.target_role || 'document'}`}
+                        onClick={() => void enlarge(doc)}
+                        className="inline-flex cursor-zoom-in items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
+                      >
+                        <Eye aria-hidden="true" className="h-3 w-3" />
+                        Preview
+                      </button>
+                    )}
                     {resolvePdfOpenUrl(doc) && (
                       <OpenLinkButton
                         href={resolvePdfOpenUrl(doc)}
@@ -319,18 +341,13 @@ export function ArchivedDocumentsView({
           >
             {pageItems.map((doc) => {
               const key = `${doc.collection}:${doc.id}`;
-              const canPreview = Boolean(doc.pdf_url || doc.has_latex);
-              const previewUrl =
-                canPreview && getPreviewUrl
-                  ? getPreviewUrl(doc.collection, doc.id)
-                  : '';
               return (
                 <ArchiveDocumentCard
                   key={key}
                   doc={doc}
                   typeLabel={documentType(doc)}
                   metaLine={documentFacts(doc)}
-                  previewUrl={previewUrl}
+                  previewUrl={previewOf(doc)}
                   pdfOpenUrl={resolvePdfOpenUrl(doc)}
                   onEnlarge={() => void enlarge(doc)}
                   downloadControl={renderDownloadControl(doc)}
@@ -352,7 +369,7 @@ export function ArchivedDocumentsView({
       </TabPanel>
 
       {enlarged && (
-        <Lightbox
+        <DocumentLightbox
           title={enlarged.doc.target_role || 'Untitled Document'}
           pageCount={enlarged.pageCount}
           pdfUrl={
@@ -360,8 +377,8 @@ export function ArchivedDocumentsView({
               ? getPdfUrl?.(enlarged.doc.collection, enlarged.doc.id)
               : undefined
           }
-          pageSrc={(page) =>
-            getPageUrl?.(enlarged.doc.collection, enlarged.doc.id, page) ??
+          pageSrc={(page, dpi) =>
+            getPageUrl?.(enlarged.doc.collection, enlarged.doc.id, page, dpi) ??
             getPreviewUrl?.(enlarged.doc.collection, enlarged.doc.id) ??
             ''
           }

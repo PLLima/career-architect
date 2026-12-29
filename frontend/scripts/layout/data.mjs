@@ -661,8 +661,11 @@ const LINKEDIN_TEXT = {
   model_used: 'model',
 };
 
-const PICTURE =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="620" height="877"><rect width="620" height="877" fill="#fff"/></svg>';
+/** A white page of A4, as large as it is asked for in dots per inch. */
+const picture = (dpi) => {
+  const [width, height] = [595, 842].map((points) => Math.round((points * dpi) / 72));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#fff"/></svg>`;
+};
 
 /** A three-page PDF, blank but for its size: a long one shows a page at a time beside the code. */
 const PDF = [
@@ -714,7 +717,8 @@ export function answerRequest(route) {
     return route.fulfill({ status: 204, headers });
   }
   if (url.port !== API_PORT || url.pathname.endsWith('.png') || url.pathname.includes('/media/local/')) {
-    return route.fulfill({ body: PICTURE, contentType: 'image/svg+xml', headers });
+    const body = picture(Number(url.searchParams.get('dpi') ?? 75));
+    return route.fulfill({ body, contentType: 'image/svg+xml', headers });
   }
   if (url.pathname.endsWith('/pdf')) {
     return route.fulfill({ body: PDF, contentType: 'application/pdf', headers });

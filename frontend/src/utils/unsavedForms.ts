@@ -3,9 +3,11 @@ import {
   PROFILE_SECTIONS,
 } from '../components/database/sectionMeta';
 import { forgetDraft, keptDraftOf } from '../hooks/useKeptDraft';
+import { goesOn } from './workAge';
+import { APPLICATION_DRAFT_KEY } from './workKeys';
 
 /** Where each form keeps what was not saved yet, on this computer. */
-export const APPLICATION_DRAFT_KEY = 'career-architect:unsaved-application:v1';
+export { APPLICATION_DRAFT_KEY };
 export const ENTRY_DRAFT_KEY = 'career-architect:unsaved-entry:v1';
 export const PROFILE_DRAFT_KEY = 'career-architect:unsaved-profile:v1';
 
@@ -19,6 +21,8 @@ export interface UnsavedForms {
   subjects: string[];
   /** The part of the Career Database that has the first of them. */
   section: DatabaseNavKey;
+  /** When they go by themselves, if they do. */
+  goesOn: Date | null;
 }
 
 /** "a new project", "an education entry". */
@@ -48,6 +52,7 @@ export function unsavedForms(): UnsavedForms[] {
             place: 'Applications' as const,
             subjects: [applicationForm === 'new' ? 'a new application' : 'an application'],
             section: 'core' as const,
+            goesOn: goesOn(APPLICATION_DRAFT_KEY),
           },
         ]
       : []),
@@ -57,6 +62,7 @@ export function unsavedForms(): UnsavedForms[] {
             place: 'Career Database' as const,
             subjects: career.map(({ subject }) => subject),
             section: career[0].section,
+            goesOn: null,
           },
         ]
       : []),

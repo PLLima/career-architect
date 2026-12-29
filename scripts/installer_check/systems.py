@@ -5,14 +5,20 @@ from __future__ import annotations
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import tempfile
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
+
+import httpx
 
 APP = "Career Architect"
 IDENTIFIER = "com.pllima.career-architect"
@@ -34,7 +40,13 @@ Run = Callable[[Sequence[str]], str]
 def run_command(command: Sequence[str]) -> str:
     """What a command says that has to succeed."""
     done = subprocess.run(
-        list(command), capture_output=True, text=True, timeout=_COMMAND_SECONDS, check=False
+        list(command),
+        capture_output=True,
+        # What is read from it is plain ASCII. The rest can be in any character set of Windows.
+        encoding="utf-8",
+        errors="replace",
+        timeout=_COMMAND_SECONDS,
+        check=False,
     )
     if done.returncode not in _DONE:
         said = " ".join((done.stderr or done.stdout).split())[-400:]
@@ -81,9 +93,23 @@ class System(ABC):
     def version(self) -> str:
         """The version that the system says is installed."""
 
+    def is_gone(self) -> bool:
+        """Whether the app was removed to the end."""
+        return not self.menu()
+
     @abstractmethod
     def running(self) -> dict[int, Path]:
         """The programs that are running, by their numbers."""
+
+    def native_driver(self) -> str:
+        """The driver of the system's browser engine; empty when `tauri-driver` finds it."""
+        return ""
+
+    @contextmanager
+    def open_to_driver(self, program: Path) -> Iterator[None]:
+        """Let the driver into the window of a program, and close it again."""
+        del program
+        yield
 
     def make_smallest(self, resize: Callable[[int, int], None]) -> None:
         """Make the window of the app as small as it goes."""
@@ -190,7 +216,8 @@ $found = $places | ForEach-Object {
 """
 _MENU = r"""
 $shell = New-Object -ComObject WScript.Shell
-$folders = [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms')
+$folders = 'Programs', 'CommonPrograms' |
+  ForEach-Object { [Environment]::GetFolderPath($_) } | Where-Object { $_ }
 $found = Get-ChildItem $folders -Recurse -Filter 'Career Architect.lnk' | ForEach-Object {
   [pscustomobject]@{ Link = $_.FullName; Program = $shell.CreateShortcut($_.FullName).TargetPath }
 }
@@ -199,6 +226,19 @@ _RUNNING = """
 $found = Get-CimInstance Win32_Process | Where-Object ExecutablePath |
   Select-Object ProcessId, ExecutablePath
 """
+# The versions of WebView2, for all accounts or for this one.
+_WEBVIEW = r"""
+$webview = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+$places = 'HKLM:\SOFTWARE\WOW6432Node', 'HKLM:\SOFTWARE', 'HKCU:\Software'
+$found = $places | ForEach-Object {
+  Get-ItemProperty "$_\$webview" -ErrorAction SilentlyContinue
+} | Select-Object pv
+"""
+_EDGE_DRIVERS = "https://msedgedriver.microsoft.com"
+# What WebView2 is started with for a program, by the name of its file.
+_WEBVIEW_ARGUMENTS = (
+    r"HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+)
 _AS_JSON = "\nConvertTo-Json -Compress -InputObject @($found)"
 _MAKE_SMALLEST = """
 $window = Add-Type -PassThru -Name Window -Namespace Check -MemberDefinition @'
@@ -212,19 +252,50 @@ Get-Process career-architect | Where-Object MainWindowHandle -ne 0 | ForEach-Obj
 """
 
 
+def _long(path: str) -> Path:
+    """
+    A path with the names that people see. The `.msi` writes the short ones of old into its
+    shortcuts, such as CAREER~1.EXE for career-architect.exe.
+    """
+    return Path(path).resolve() if "~" in path else Path(path)
+
+
+def _main_version(said: str) -> str:
+    """The first number of the version in a text; 0 when there is none."""
+    found = re.search(r"\d+(?=(?:\.\d+){3})", said)
+    return found[0] if found else "0"
+
+
+def fetch_edge_driver(main_version: str) -> Path:
+    """The newest driver of Edge for a version, from Microsoft, as GitHub gets its own."""
+    with httpx.Client(base_url=_EDGE_DRIVERS, timeout=120) as client:
+        newest = client.get(f"/LATEST_RELEASE_{main_version}_WINDOWS").raise_for_status()
+        version = newest.content.decode("utf-16").strip()
+        if not re.fullmatch(r"\d+(?:\.\d+){3}", version):
+            raise CheckError(f"Microsoft names no driver of Edge for version {main_version}.")
+        archive = client.get(f"/{version}/edgedriver_win64.zip").raise_for_status().content
+    # The folder stays: Windows does not remove the file of a program that may still run.
+    with ZipFile(BytesIO(archive)) as opened:
+        return Path(opened.extract("msedgedriver.exe", tempfile.mkdtemp()))
+
+
 class Windows(System):
     """Windows, with the `.exe` for one account or the `.msi` for all of them."""
 
     has_modes = False
 
     def __init__(self, places: Mapping[str, str], run: Run = run_command) -> None:
-        super().__init__(Path(places["APPDATA"]), Path(places["LOCALAPPDATA"]), run)
+        # Windows does not tell capital letters from small ones in these names.
+        self.places = {name.upper(): value for name, value in places.items()}
+        settings, data = self.places["APPDATA"], self.places["LOCALAPPDATA"]
+        super().__init__(Path(settings), Path(data), run)
 
     def _powershell(self, script: str) -> str:
         return self.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script])
 
     def _found(self, script: str) -> list[dict[str, Any]]:
-        return list(json.loads(self._powershell(script + _AS_JSON)))
+        # PowerShell says [null] when a command found nothing because it failed.
+        return [found for found in json.loads(self._powershell(script + _AS_JSON)) if found]
 
     def install(self, installer: Path) -> None:
         if installer.suffix == ".msi":
@@ -241,16 +312,46 @@ class Windows(System):
 
     def menu(self) -> list[Entry]:
         return [
-            Entry(("cmd", "/c", "start", "", entry["Link"]), Path(entry["Program"]))
+            Entry(("cmd", "/c", "start", "", entry["Link"]), _long(entry["Program"]))
             for entry in self._found(_MENU)
         ]
 
     def version(self) -> str:
         return " and ".join(str(app["DisplayVersion"]) for app in self._found(_INSTALLED))
 
+    def is_gone(self) -> bool:
+        # The uninstaller goes on after its command ended, and leaves the list of programs last.
+        return super().is_gone() and not self.version()
+
     def running(self) -> dict[int, Path]:
         found = self._found(_RUNNING)
-        return {program["ProcessId"]: Path(program["ExecutablePath"]) for program in found}
+        return {program["ProcessId"]: _long(program["ExecutablePath"]) for program in found}
+
+    def native_driver(self) -> str:
+        # GitHub calls it EdgeWebDriver there, and EDGEWEBDRIVER in its documentation.
+        driver = Path(self.places.get("EDGEWEBDRIVER", "")) / "msedgedriver.exe"
+        there = str(driver) if driver.is_file() else shutil.which("msedgedriver")
+        # It opens only windows of its own version. GitHub installs the one of the Edge browser,
+        # and WebView2, which is updated apart from it, can be another one.
+        versions = (_main_version(str(webview["pv"])) for webview in self._found(_WEBVIEW))
+        needed = next((version for version in versions if version != "0"), "")
+        if there and needed in ("", _main_version(self.run([there, "--version"]))):
+            return there
+        return str(fetch_edge_driver(needed)) if needed else ""
+
+    @contextmanager
+    def open_to_driver(self, program: Path) -> Iterator[None]:
+        # The driver asks for a port with a variable, which WebView2 ignores since version 150
+        # when a program has the rights of an administrator. On GitHub's computers all have
+        # them. Only a policy of the computer counts then ("For an elevated host app" in
+        # https://learn.microsoft.com/microsoft-edge/webview2/concepts/security).
+        policy = [_WEBVIEW_ARGUMENTS, "/v", program.name]
+        port = "--remote-debugging-port=0"
+        self.run(["reg", "add", *policy, "/t", "REG_SZ", "/d", port, "/f"])
+        try:
+            yield
+        finally:
+            self.run(["reg", "delete", *policy, "/f"])
 
     def make_smallest(self, resize: Callable[[int, int], None]) -> None:
         # The driver of Edge cannot change the window of another program.

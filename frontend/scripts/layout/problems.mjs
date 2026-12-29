@@ -1,7 +1,7 @@
 /**
  * Runs inside the page: what does not fit in the window as it is now. Text that
- * ends in "…" is fine (it is cut on purpose), and so is a code block scrolling
- * sideways in its own box.
+ * ends in "…" is fine (it is cut on purpose), and so is a code block or a page
+ * that somebody zoomed in on, scrolling sideways in its own box.
  */
 export function findLayoutProblems() {
   const problems = new Set();
@@ -49,7 +49,7 @@ export function findLayoutProblems() {
     if (
       scrolls(style.overflowX) &&
       element.scrollWidth > element.clientWidth + 2 &&
-      !element.matches('pre')
+      !element.matches('pre, [data-zoomed]')
     ) {
       problems.add(`scrolls sideways: ${describe(element)}`);
     }

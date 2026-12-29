@@ -28,11 +28,20 @@ _WAIT_SECONDS = 90.0
 def wait_for(
     look: Callable[[], object], missing: str, seconds: float = _WAIT_SECONDS, pause: float = 0.5
 ) -> None:
-    """Wait until `look` finds something; `missing` says what was not there in time."""
+    """
+    Wait until `look` finds something; `missing` says what was not there in time. A refusal on
+    the way is no end, because a window also refuses while its page loads.
+    """
     ends_at = time.monotonic() + seconds
-    while not look():
+    while True:
+        refusal = ""
+        try:
+            if look():
+                return
+        except CheckError as exc:
+            refusal = f": {exc}"
         if time.monotonic() > ends_at:
-            raise CheckError(f"{missing} (waited for {seconds:.0f} seconds)")
+            raise CheckError(f"{missing}{refusal} (waited for {seconds:.0f} seconds)")
         time.sleep(pause)
 
 
@@ -77,15 +86,67 @@ class Window:
         self._ask("/window/rect", width=width, height=height)
 
 
-class Windows:
-    """Opens windows of the app, one at a time."""
+class Driver:
+    """The program that uses windows for another one. `command` is asked for once it is needed."""
 
-    def __init__(self, client: httpx.Client) -> None:
+    def __init__(
+        self, client: httpx.Client, command: Callable[[], Sequence[str]], places: Mapping[str, str]
+    ) -> None:
         self._client = client
+        self._command = command
+        self._places = places
+        self._process: subprocess.Popen[bytes] | None = None
+
+    def _answers(self) -> bool:
+        try:
+            return self._client.get("/status").status_code < 500
+        except httpx.TransportError:
+            return False
+
+    def start(self) -> None:
+        """Start it, unless it runs already, and wait until it answers."""
+        if self._process and self._process.poll() is None:
+            return
+        process = subprocess.Popen(  # pylint: disable=consider-using-with
+            list(self._command()), env={**os.environ, **self._places}
+        )
+        self._process = process
+        try:
+            wait_for(
+                lambda: process.poll() is not None or self._answers(),
+                "The driver of the window did not start",
+            )
+        except CheckError:
+            self.stop()
+            raise
+        if (code := process.poll()) is not None:
+            raise CheckError(f"The driver of the window ended with {code}.")
+
+    def stop(self) -> None:
+        """End it, if it runs."""
+        if self._process:
+            # Not killed at once: it ends the driver of the system, too, which would keep its port.
+            self._process.terminate()
+            try:
+                self._process.wait(10)
+            except subprocess.TimeoutExpired:
+                self._process.kill()
+                self._process.wait()
+            self._process = None
+
+
+class Windows:
+    """Opens windows of the app, one at a time. The first one starts the driver."""
+
+    def __init__(self, client: httpx.Client, driver: Driver | None = None) -> None:
+        self._client = client
+        self._driver = driver
 
     @contextmanager
     def open(self, program: Path) -> Iterator[Window]:
         """The window of the app, once it shows a page. It is closed at the end."""
+        if self._driver:
+            self._driver.start()
         options = {"tauri:options": {"application": str(program)}}
         said = {"capabilities": {"alwaysMatch": options}}
         answer = self._client.post("/session", json=said).json()["value"]
@@ -128,22 +189,16 @@ def gemini_stand_in() -> Iterator[str]:
 
 
 @contextmanager
-def windows_through(command: Sequence[str], places: Mapping[str, str]) -> Iterator[Windows]:
-    """The windows of the app, through a driver that runs until the end."""
-    with (
-        subprocess.Popen(list(command), env={**os.environ, **places}) as driver,
-        httpx.Client(base_url=DRIVER_URL, timeout=_WAIT_SECONDS) as client,
-    ):
-
-        def is_ready() -> bool:
-            try:
-                return client.get("/status").status_code < 500
-            except httpx.TransportError:
-                return False
-
+def windows_through(
+    command: Callable[[], Sequence[str]], places: Mapping[str, str]
+) -> Iterator[Windows]:
+    """
+    The windows of the app, through a driver that runs until the end. Without a driver, only the
+    tests that open a window fail.
+    """
+    with httpx.Client(base_url=DRIVER_URL, timeout=_WAIT_SECONDS) as client:
+        driver = Driver(client, command, places)
         try:
-            wait_for(is_ready, "The driver of the window did not start")
-            yield Windows(client)
+            yield Windows(client, driver)
         finally:
-            # Not killed: it ends the driver of the system, too, which would keep its port.
-            driver.terminate()
+            driver.stop()

@@ -14,10 +14,10 @@ The [quick check](app-tests.md#quick-check) and the tests marked 💻 have to be
 
 | System | By hand | By [a program on GitHub](#the-installer-test-on-github) |
 | :--- | :--- | :--- |
-| Ubuntu, `.deb` | Done, last on December 29, 2026 | Passes, except for a mistake of the test |
+| Ubuntu, `.deb` | Done, last on December 29, 2026 | Passes, except for a mistake of the test, which is fixed |
 | Fedora, `.rpm` | **Open**, also that it installs TeX Live and Poppler | Not tried |
 | `.AppImage` | **Open** | Not tried |
-| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | **Open:** the test stops too early |
+| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | **Open:** the test stopped too early. It is fixed, and has to run again |
 | macOS, `.dmg` | **Open:** Gatekeeper, and MacTeX and Homebrew found from the Finder | Passes |
 
 The window on Linux and macOS draws its pages with WebKit, another engine than that of the browser in which the program tests.
@@ -32,15 +32,24 @@ The window on Linux and macOS draws its pages with WebKit, another engine than t
 | Ubuntu `.deb` | ❌ INS-4 only | ✅ | ✅ |
 | Windows `.exe` and `.msi` | ❌ no table | ❌ no table | ❌ no table |
 
-All that failed is in the test, not in the app. To fix for the next release:
+All that failed was in the test, not in the app, and is fixed:
 
-1. **Ubuntu, INS-4:** the computers of GitHub have no Ollama, and the test counts that as a problem. Only Local Mode needs it, so `not_working` in `scripts/installer_check/checks.py` has to leave it out.
-2. **Windows, new installation:** the log says `EDGEWEBDRIVER: unbound variable`. The computer has `EdgeWebDriver`, and the shell of the workflow tells the two apart. The program should look for the driver, not `installers.yml`.
-3. **Windows, updates:** the program stops with a `UnicodeEncodeError` at its first ✅, because Python writes to a log of Windows in `cp1252`. `use_utf8_output` in `src/desktop_backend.py` solves the same for the service. This was reproduced with that character set, but the log itself was not read.
-4. **Windows, INS-4, not reached yet:** without TeX, the test waits on the Main Menu for "1 issue: pdflatex", but the header names only the database there. It has to look in the Document Studio.
-5. **One run should say more:** an unexpected error in one test should not end the others, the table should always be written, and each failure should be an annotation, which can be read without a login.
+1. **Ubuntu, INS-4:** the computers of GitHub have no Ollama, and the test counted that as a problem. Only Local Mode needs it, so Cloud Mode leaves it out.
+2. **Windows, new installation:** the workflow asked for `EDGEWEBDRIVER`, but the computer has `EdgeWebDriver`, and the shell tells the two apart. The program looks for the driver itself now.
+3. **Windows, updates:** Python writes to a log of Windows in `cp1252`, which has no ✅. The program writes UTF-8 everywhere now.
+4. **Windows, INS-4:** without TeX, the header names pdflatex in the Document Studio and not on the Main Menu, so the test looks there.
+5. **One run says more:** an unexpected error ends only its own test, each result is in the table at once, and each failure is also an annotation, which can be read without a login.
 
-These changes need tests, one of them with a shell that has no `EDGEWEBDRIVER`. Then run the workflow again and note the result here. More can come up on Windows, because nothing after the first test was reached there.
+**Found on the way**, before a run could reach it:
+
+- All programs on GitHub's Windows computers have the rights of an administrator, and WebView2 has ignored the variable of the driver for such programs since version 150. No window would have opened to the test. A policy of that computer allows it now, only while a window is tested.
+- The driver opens only windows of its own version, and WebView2 is updated apart from Edge. If the two differ, the program fetches the driver that fits from Microsoft.
+- The `.msi` writes short names such as `CAREER~1.EXE` into its shortcut, and the `.exe` uninstaller goes on after its command has ended.
+- An app that one test left open could have answered in the next one.
+
+**Tried here** (December 29, 2026): a new installation of the `.deb` of `v3.1.0` without Ollama, with and without TeX, and on a screen of 1024 × 768. All seven tests passed. The `.exe` and the `.msi` were updated from `v2.3.0` to `v3.1.0` in Wine.
+
+**To do:** once these changes are on GitHub, select **Actions → Try the Installers → Run workflow** again, and note the result here. INS-2, INS-4 and NAV-5 have never run on a real Windows, so more can come up there.
 
 **Tried on Linux before that** (December 28, 2026): the same program with the `.deb` files of `v2.3.0`, `v2.5.0` and `v3.0.0`, in a folder of its own and with a real, empty database. All tests passed.
 
@@ -83,6 +92,10 @@ These tests of the applications have no result by hand yet. A program does what 
 - A few sites put some of their jobs into the page, and get the others with a program without a word about it. "All read" is wrong there.
 - A list ends at 16,000 characters, which is what a model reads.
 
+### The first start
+
+- Without settings, the app says correctly that the database is not set up, but the log of the service also gets the long text of an error, because the profile is asked for all the same.
+
 ### Updating
 
 - An icon that was pinned before `v2.3.1` may have to be pinned again.
@@ -92,4 +105,3 @@ These tests of the applications have no result by hand yet. A program does what 
 
 - **The original of the profile photo:** Cloudinary keeps it as it was uploaded, for example 9.82 MB, while the copy for documents has about 136 kB. The app could make it smaller when it is uploaded (2,000 pixels at most, quality 85), which saves storage and bandwidth.
 - **Where data and files live** once there is a hosted service: [the arguments so far](architecture.md#open-decision-where-data-and-files-live).
-- **LinkedIn's listings in the Job Digest:** [how they can get there](roadmap.md#next-the-job-digest) within its rules.

@@ -62,6 +62,14 @@ flowchart LR
     E --> F["Export or<br/>publish"]
 ```
 
+| Document | Key in the code | What is kept |
+| :--- | :--- | :--- |
+| Master CV | `master_cv` | The newest per language |
+| Generalist Online Resume | `generalist_online_resume` | The newest per language |
+| Targeted ATS Resume | `targeted_resume` | All |
+| Networking Handout | `networking_resume` | All |
+| Cover Letter | `cover_letter` | All |
+
 ### Stage 1: the plan
 
 - **One-page resumes:** the model answers with a few hundred tokens of JSON: which entries to show, why, and a summary (`entry_choice.py`). Python checks the facts and writes the plan that you read and edit.

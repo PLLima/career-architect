@@ -20,10 +20,12 @@ from src.api.application_schemas import (
     ApplicationContext,
     Channel,
     PostingBrief,
+    PostingInput,
     PostingSource,
     PostingStatus,
 )
 from src.api.service import DocumentStudioService
+from src.db.applications import ApplicationRepository
 from src.db.client import DatabaseClient
 from src.utils.application_status import (
     ALWAYS_HINT,
@@ -387,6 +389,58 @@ class RecordingTest(ApplicationsTest):
             self.save_document(record_id=str(ObjectId()))
         self.assertEqual((len(self.db.jobPostings.docs), self.listed()), (1, []))
         self.save_document()
+        self.assertEqual((len(self.db.jobPostings.docs), len(self.listed())), (1, 1))
+
+
+class FollowTest(ApplicationsTest):
+    """An application for a job that was found, before any document was written for it."""
+
+    def _follow(self, title: str = "Engineer") -> dict[str, Any]:
+        posting = PostingInput(
+            company="Acme", title=title, country="France", description="You write C++."
+        )
+        applications = ApplicationRepository(self.db_client, str(self.owner))
+        return applications.follow(posting, "job_board").model_dump()
+
+    def test_nothing_was_done_in_a_new_one(self) -> None:
+        """It keeps the job posting, and says that the preparation has not begun."""
+        new = self._follow()
+        [application] = self.listed()
+        self.assertEqual(application["id"], new["id"])
+        self.assertEqual(application["source"], "job_board")
+        self.assertEqual(
+            [(step["stage"], step["state"]) for step in application["history"]],
+            [("preparation", "to_do")],
+        )
+        self.assertEqual(application["posting"]["description"], "You write C++.")
+        self.assertFalse(application["resume"] or application["cover_letter"])
+
+    def test_the_same_position_gives_the_same_application(self) -> None:
+        """As long as it is open: after a refusal, a new job is a new chance."""
+        new = self._follow()
+        self.assertEqual(self._follow()["id"], new["id"])
+        self.assertNotEqual(self._follow("Researcher")["id"], new["id"])
+        self.assertEqual(len(self.db.jobPostings.docs), 2)
+        self.assertEqual(self.step(new["id"], "documents", "rejected").status_code, 200)
+        self.assertNotEqual(self._follow()["id"], new["id"])
+
+    def test_the_first_document_joins_it(self) -> None:
+        """The Studio goes on with the application that the digest began."""
+        new = self._follow()
+        self.save_document()
+        [application] = self.listed()
+        self.assertEqual(application["id"], new["id"])
+        self.assertEqual(application["source"], "job_board")
+
+    def test_stopping_between_the_posting_and_the_application_loses_nothing(self) -> None:
+        """Doing it again uses the job posting that is there."""
+        with (
+            patch.object(self.db.applications, "insert_one", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self._follow()
+        self.assertEqual((len(self.db.jobPostings.docs), self.listed()), (1, []))
+        self._follow()
         self.assertEqual((len(self.db.jobPostings.docs), len(self.listed())), (1, 1))
 
 

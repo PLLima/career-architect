@@ -7,11 +7,12 @@ what is missing; the skills of the person are looked for next to it.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Final
 
-from src.utils.latex_formatting import nfkd_key, without_accents
+from src.utils.latex_formatting import nfkd_key
 from src.utils.latex_scaffold import extract_localized_str
 from src.utils.match_career import Career, find_tool
 from src.utils.named_tools import is_in_text, spellings_of
@@ -59,26 +60,37 @@ _KNOWN: Final[tuple[tuple[str, ...], ...]] = tuple(
 _MAX_CHARS = 20_000
 
 
-def _pattern(names: Iterable[str]) -> re.Pattern[str]:
-    """Finds any of the names at once, the longest first. What it finds is looked at again."""
-    plain = sorted({without_accents(name) for name in names}, key=len, reverse=True)
-    return re.compile(rf"(?<![\w+#])(?:{'|'.join(map(re.escape, plain))})(?![\w#])", re.IGNORECASE)
+_WORD_RE: Final = re.compile(r"\w+")
+
+
+@dataclass(frozen=True)
+class _Name:
+    """One name of a tool: the tool that is shown for it, and how a text has it at least."""
+
+    shown: str
+    name: str
+    key: str
 
 
 @lru_cache(maxsize=8)
-def _names_for(
-    skills: tuple[str, ...],
-) -> tuple[dict[str, tuple[str, ...]], re.Pattern[str]]:
-    """The names to look for: those that are known, and the skills of a person that are not."""
-    known = {names[0]: names for names in _KNOWN}
+def _names_for(skills: tuple[str, ...]) -> Mapping[str, Sequence[_Name]]:
+    """
+    The names to look for, by their first word: those that are known, and the skills of a person
+    that are not.
+    """
     taken = {nfkd_key(name) for names in _KNOWN for name in names}
-    own = {
-        skill: tuple(spellings_of(skill))
+    own = [
+        (skill, *spellings_of(skill))
         for skill in skills
         if taken.isdisjoint(map(nfkd_key, spellings_of(skill)))
-    }
-    every = {**known, **own}
-    return every, _pattern(name for names in every.values() for name in names)
+    ]
+    names: dict[str, list[_Name]] = {}
+    for tool in (*_KNOWN, *own):
+        for name in dict.fromkeys(tool):
+            key = nfkd_key(name)
+            if first := _WORD_RE.search(key):
+                names.setdefault(first[0], []).append(_Name(tool[0], name, key))
+    return names
 
 
 def tool_skills(profile: Mapping[str, Any]) -> tuple[str, ...]:
@@ -94,17 +106,20 @@ def tool_skills(profile: Mapping[str, Any]) -> tuple[str, ...]:
 
 def tools_in(text: str, skills: tuple[str, ...]) -> tuple[str, ...]:
     """The tools and methods that a text names, in the order in which it does."""
-    every, pattern = _names_for(skills)
-    part = text[:_MAX_CHARS]
-    found = [nfkd_key(place[0]) for place in pattern.finditer(without_accents(part))]
-    at = {name: number for number, name in reversed(list(enumerate(found)))}
-    named = {
-        shown: min(at[key] for key in map(nfkd_key, names) if key in at)
-        for shown, names in every.items()
-        # "Go to market" and "R&D" name no language.
-        if any(nfkd_key(name) in at and is_in_text(name, part) for name in names)
-    }
-    return tuple(sorted(named, key=named.__getitem__))
+    # Line by line, because to look for each name in a whole text takes much longer.
+    lines = [(line, nfkd_key(line)) for line in text[:_MAX_CHARS].split("\n")]
+    words = {word for _, plain in lines for word in _WORD_RE.findall(plain)}
+    names = _names_for(skills)
+    named: dict[str, tuple[int, int]] = {}
+    for tool in (tool for first in words & names.keys() for tool in names[first]):
+        for number, (line, plain) in enumerate(lines):
+            # "Go to market" and "R&D" name no language.
+            if tool.key in plain and is_in_text(tool.name, line):
+                word = re.search(rf"(?<!\w){re.escape(tool.key)}", plain)
+                place = (number, word.start() if word else 0)
+                named[tool.shown] = min(place, named.get(tool.shown, place))
+                break
+    return tuple(sorted(named, key=lambda shown: (named[shown], shown)))
 
 
 def proven_by(career: Career, tools: Sequence[str]) -> frozenset[str]:

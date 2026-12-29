@@ -175,10 +175,18 @@ def get_locale_bundle(language: str) -> LocaleBundle:
     return _LOCALE_BUNDLES.get(norm, _LOCALE_BUNDLES["en"])
 
 
+_NOT_PLAIN_RE = re.compile(r"[^\x00-\x7f]")
+
+
 def without_accents(text: str) -> str:
     """The text with plain letters, in the same case."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    if text.isascii():
+        return text
+    # A job posting is long, and nearly all of it is plain already.
+    return _NOT_PLAIN_RE.sub(
+        lambda found: "" if unicodedata.combining(found[0]) else found[0],
+        unicodedata.normalize("NFKD", text),
+    )
 
 
 def nfkd_key(text: str) -> str:

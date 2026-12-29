@@ -13,6 +13,7 @@ one is for hundreds of jobs, costs nothing, and gives only a first idea.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final, Literal
@@ -166,12 +167,13 @@ _ASKS_WELL = (
     r"fluen\w+|proficien\w+|native|mother tongue|business[ -]level|c1|c2|courante?s?|couramment|"
     r"bilingu\w+|maitrise\w*|fliessend\w*|verhandlungssicher\w*|very good|excellent|strong"
 )
+_ANY_LANGUAGE = re.compile(rf"\b(?:{'|'.join(_LANGUAGES.values())})\b")
 _NOT_NEEDED = re.compile(
     r"\b(?:plus|bonus|nice to have|advantage\w*|asset|preferred|preferably|desirable|ideally|"
     r"beneficial|atout|souhaite\w*|apprecie\w*|von vorteil|or another|other)\b"
 )
 # Common words of a language that no other one here has.
-_WORDS_OF: Final = {
+_COMMON_WORDS: Final = {
     "German": "und|der|die|das|mit|für|wir|sie|oder|bei|werden|deine|ihre",
     "Dutch": "het|een|van|voor|wij|je|jij|zijn|onze|naar|bij",
     "Spanish": "los|las|para|con|una|más|nuestro|trabajo|experiencia|equipo|del",
@@ -182,21 +184,22 @@ _WORDS_OF: Final = {
     "Swedish": "och|att|som|för|med|vi|är|din|ett|av",
     "Danish": "og|at|til|med|vi|er|du|af|for|den",
 }
+_WORDS_OF: Final = {name: frozenset(words.split("|")) for name, words in _COMMON_WORDS.items()}
+_ENGLISH_WORDS: Final = ("the", "and", "you", "with", "our")
 _MIN_COMMON_WORDS = 25
 _NOTE_CHARS = 20_000
 
 
 def _written_in(text: str) -> str:
     """The language of a text other than English, or nothing."""
-    words = re.findall(r"[^\W\d_]+", text.lower())
-    if len(words) < _MIN_COMMON_WORDS * 3:
+    words = Counter(re.findall(r"[^\W\d_]+", text.lower()))
+    if words.total() < _MIN_COMMON_WORDS * 3:
         return ""
     counts = {
-        language: sum(map(set(common.split("|")).__contains__, words))
-        for language, common in _WORDS_OF.items()
+        language: sum(words[word] for word in common) for language, common in _WORDS_OF.items()
     }
     language = max(counts, key=counts.__getitem__)
-    is_english = sum(map({"the", "and", "you", "with", "our"}.__contains__, words))
+    is_english = sum(words[word] for word in _ENGLISH_WORDS)
     return language if counts[language] > max(_MIN_COMMON_WORDS, 2 * is_english) else ""
 
 
@@ -204,7 +207,7 @@ def _languages_asked(text: str) -> list[str]:
     """The languages that a posting asks to speak well, in a sentence that says so."""
     asked: dict[str, None] = {}
     for sentence in re.split(r"[.\n;•]", nfkd_key(text)):
-        if _NOT_NEEDED.search(sentence):
+        if not _ANY_LANGUAGE.search(sentence) or _NOT_NEEDED.search(sentence):
             continue
         for language, names in _LANGUAGES.items():
             near = (
@@ -222,15 +225,21 @@ def notes_on(title: str, text: str, *, spoken: Collection[str], has_doctorate: b
     English names; without any, nothing is said about languages.
     """
     part = text[:_NOTE_CHARS]
+    small = part.lower()
+
+    def says(form: re.Pattern[str], *signs: str) -> bool:
+        """Whether a text says something, which it cannot without one of the signs."""
+        return any(sign in small for sign in signs) and form.search(part) is not None
+
     notes = []
     asks_for_phd = _PHD_TITLE.search(title) and not _BELOW_PHD.search(title)
-    if not has_doctorate and (asks_for_phd or _PHD_TEXT.search(part)):
+    if not has_doctorate and (asks_for_phd or says(_PHD_TEXT, "phd", "ph.d")):
         notes.append("Asks for a PhD, or for studies that lead to one.")
     if _HIGH_SCHOOL.search(title):
         notes.append("Is for high-school students.")
-    if _US_ONLY.search(part):
+    if says(_US_ONLY, "itar", "citizen", "s person", "s. person", "clearance"):
         notes.append("Asks for US citizenship, permanent residence or a security clearance.")
-    elif _NO_VISA.search(part):
+    elif says(_NO_VISA, "sponsor"):
         notes.append("Does not sponsor a work visa.")
     language = _written_in(part)
     asked = [name for name in _languages_asked(part) if spoken and name not in spoken]

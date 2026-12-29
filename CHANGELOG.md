@@ -7,6 +7,7 @@ What each version brought, the newest first. The numbers follow [Semantic Versio
 
 | Version | Date | In short |
 | :--- | :--- | :--- |
+| [v3.2.0](#v320) | December 29, 2026 | The Job Digest, a match for every application, readable previews |
 | [v3.1.0](#v310) | December 29, 2026 | Links to many more job sites, and whole lists of jobs |
 | [v3.0.0](#v300) | December 28, 2026 | Match, stages in any order, learning from earlier applications |
 | [v2.5.0](#v250) | December 25, 2026 | Applications |
@@ -19,6 +20,33 @@ What each version brought, the newest first. The numbers follow [Semantic Versio
 | [v2.0.0](#v200) | December 22, 2026 | Career Database, Career Intake, GitHub, LinkedIn |
 | [v1.1.0](#v110) | December 14, 2026 | Free Tier, shorter prompts |
 | [v1.0.0](#v100) | December 13, 2026 | Document Studio |
+
+## v3.2.0
+
+December 29, 2026
+
+### Added
+
+- The Job Digest reads the public job lists of 75 employers and job sites when you open it, at most twice a day, and shows the jobs that fit you. It uses no AI and costs nothing.
+- Each job says how well it fits and why. From there, you can write a resume or add it to Applications.
+- Searches for LinkedIn and other closed sites are prepared for you, and the app reads a page that you copy there.
+- Every application says how it stands with its match, also when a job description is missing.
+- Saved Documents have a Preview button in the list.
+
+### Changed
+
+- The reasons of a match are hidden until you select **Show Why**.
+- Documents that were never published, and job postings that were typed and never saved, are deleted 60 days after their last change. The app says on which day.
+- The documentation has a short README, and a page for each part of the app.
+
+### Fixed
+
+- An enlarged document is sharp and large enough to read, and can be zoomed.
+- In a list of jobs, the text of a button is no longer taken for the title of a job.
+
+### Known limits
+
+- A look opens at most 200 pages of new jobs, so the list of the Job Digest grows during the first days.
 
 ## v3.1.0
 

@@ -55,15 +55,13 @@ All that failed was in the test, not in the app, and is fixed:
 
 ## App tests to do by hand
 
-These tests have no result by hand yet. A program does what it can of each.
+The owner did DIG-13, DIG-14, NAV-2, PUB-6, PUB-12 and TRK-34 on Ubuntu on December 29, 2026, before `v3.2.0`, and all of them pass.
+
+The tests below have no result by hand yet. A program does what it can of each.
 
 | Tests | What a person looks at |
 | :--- | :--- |
-| DIG-13 | The Job Digest with the lists of real sites |
-| DIG-14 | A LinkedIn search that is copied in your own browser |
-| NAV-2 | `Alt`+`6`, and the names of six views in the header |
-| PUB-6, PUB-12 | Enlarged documents in the installed window, also on Windows and macOS |
-| TRK-34 | Whether a real model judges a posting that you know as you would |
+| PUB-6, PUB-12 | Enlarged documents in the installed window on Windows and macOS |
 | SAF-10, SAF-11, GIT-8 | Forms and the profile README that come back |
 | SEC-2 | Bold and italic words |
 | SEC-7, PUB-5, LIN-5 | One line of filters |
@@ -103,7 +101,7 @@ These tests have no result by hand yet. A program does what it can of each.
 - **The first looks leave pages for later,** about 1,000 after the first one with all lists, because a look opens at most 200.
 - **After an update that changes the words,** the first list after each start takes 5 to 9 seconds, until the next look.
 - **Some words mislead:** Databricks counts as a tool in the jobs of Databricks itself, and "as Excel, but more powerful" as Excel.
-- **Copied pages** were tried with invented ones that are built like those of LinkedIn and Indeed. DIG-14 tries a real one.
+- **Copied pages** were tried with invented ones that are built like those of LinkedIn and Indeed, and with a real one of LinkedIn (DIG-14). A real one of Indeed is open.
 
 ### The first start
 

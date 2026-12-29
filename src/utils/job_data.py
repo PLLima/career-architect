@@ -37,6 +37,9 @@ _ADDRESS = re.compile(
     r"(?:absolute|job|hosted|careers|position|canonical|canonicalposition|posting)url|url|link"
     r"|href|jobpath|applyurl"
 )
+# How data writes what people read in other words: `on_site`, `TELECOMMUTE`.
+_CODE = re.compile(r"[a-z]+(?:_[a-z]+)+|[A-Z]+(?:_[A-Z]+)+")
+_REMOTE = re.compile(r"\bTELECOMMUTE\b")
 # Nothing but a job has one of these next to a title and a place.
 _OF_A_JOB = re.compile(
     r".*(?:job|requisition|employment|contract|contrat|depart|posted|published|salary|compensation"
@@ -53,7 +56,8 @@ _WHOLE = re.compile(
 )
 # How many jobs there are, next to those that the data holds.
 _TOTAL = re.compile(
-    r"(?:total)?(?:count|found|hits|results?|records|jobs|jobscount|elements)|total|numfound"
+    r"(?:total)?(?:count|found|hits|results?|records|jobs|jobscount|elements)|total(?:size)?"
+    r"|numfound"
 )
 # How a job system calls the list of its jobs.
 _LIST = re.compile(r"jobs|jobpostings|postings|positions|requisitionlist|results?|data")
@@ -93,7 +97,9 @@ class DataJobs:
 def _part(entry: Mapping[str, Any], form: re.Pattern[str]) -> str:
     """The first part of an entry that is called like `form` and says something short."""
     found = (name_in(value) for key, value in entry.items() if form.fullmatch(plain(key)))
-    return next((text for text in found if 1 < len(text) <= MAX_JOB_LINE_CHARS), "")
+    text = next((text for text in found if 1 < len(text) <= MAX_JOB_LINE_CHARS), "")
+    said = text.replace("_", " ").lower() if _CODE.fullmatch(text) else text
+    return _REMOTE.sub("Remote", said)
 
 
 def page_at(link: str, url: str) -> str:
@@ -119,7 +125,8 @@ def _listed_in(entry: Any, url: str, page: str) -> ListedJob | None:
     # What a job system answers with are jobs, also without a place.
     if not title or not (place or page):
         return None
-    details = (place, *(_part(entry, form) for form in (_WORKPLACE, _CONTRACT, _FIELD)))
+    facts = (_COMPANY, _WORKPLACE, _CONTRACT, _FIELD)
+    details = (place, *(_part(entry, form) for form in facts))
     return ListedJob(
         title,
         _page_of(entry, url, page),

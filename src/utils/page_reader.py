@@ -23,7 +23,7 @@ import httpx
 from src.utils.attached_files import MAX_EXTRACTED_CHARS, read_pdf_text
 from src.utils.entry_checks import check_line, check_text
 from src.utils.job_lists import ListedJob, list_text, that_fit
-from src.utils.job_sites import is_job_page, names_no_employer, site_of
+from src.utils.job_sites import UUID, is_job_page, names_no_employer, site_of
 from src.utils.job_systems import Question, data_beside, question_for, question_instead
 from src.utils.page_content import (
     ListPart,
@@ -300,20 +300,33 @@ def _all_jobs(
     return ReadJobs(listed, known, is_whole, first.is_unfiltered)
 
 
-# LinkedIn shows a job on a page of its own, or next to the list that it was found in. The rest
-# of such an address tells LinkedIn where and by whom it was found.
-_LINKEDIN_JOB_RE = re.compile(
-    r"^/(?:comm/)?jobs/"
-    r"(?:view/(?:[^/?]*-)?(\d+)/?(?:\?|$)|[^?]*\?(?:.*&)?currentJobId=(\d+)(?:&|$))"
+# Some sites show a job on a page of its own, or next to the list that it was found in. The rest
+# of such an address tells the site where and by whom it was found.
+_JOBS_IN_LISTS = (
+    (
+        re.compile(
+            r"(?:[\w-]+\.)*linkedin\.com/(?:comm/)?jobs/"
+            r"(?:view/(?:[^/?]*-)?(?P<number>\d+)/?(?:\?|$)"
+            r"|[^?]*\?(?:.*&)?currentJobId=(?P<selected>\d+)(?:&|$))"
+        ),
+        "https://www.linkedin.com/jobs/view/{}/",
+    ),
+    (
+        re.compile(
+            rf"jobs\.workable\.com/search\?(?:.*&)?selectedJobId=(?P<selected>{UUID})(?:&|$)"
+        ),
+        "https://jobs.workable.com/view/{}",
+    ),
 )
 
 
 def _page_meant(url: httpx.URL) -> httpx.URL:
-    """The page of the job that a link to LinkedIn shows; any other address stays as it is."""
-    found = _LINKEDIN_JOB_RE.search(url.raw_path.decode("ascii"))
-    if not found or not re.search(r"(?:^|\.)linkedin\.com$", url.host):
-        return url
-    return httpx.URL(f"https://www.linkedin.com/jobs/view/{found[1] or found[2]}/")
+    """The page of the job that a link shows next to a list; any other address stays as it is."""
+    here = f"{url.host}{url.raw_path.decode('ascii')}"
+    for form, page in _JOBS_IN_LISTS:
+        if found := form.match(here):
+            return httpx.URL(page.format(next(filter(None, found.groups()))))
+    return url
 
 
 def read_page(

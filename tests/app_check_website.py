@@ -16,6 +16,8 @@ LINKEDIN: Final = "www.linkedin.com"
 JOB_SYSTEM: Final = "test-robotics.bamboohr.com"
 BOARDS: Final = "job-boards.greenhouse.io"
 BOARDS_INTERFACE: Final = "boards-api.greenhouse.io"
+# The search of a job system through the jobs of all employers.
+JOB_SEARCH: Final = "jobs.workable.com"
 
 
 def _page(title: str, text: str) -> str:
@@ -138,6 +140,36 @@ def answer_for_boards(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"jobs": jobs, "meta": {"total": len(jobs)}})
 
 
+_FOUND: Final = tuple(
+    {
+        "id": f"0a1b2c3d-0a1b-4c5d-8e9f-0a1b2c3d4e5{number}",
+        "title": f"TEST {kind} Assistant",
+        "company": {"title": f"TEST {kind} Company"},
+        "locations": ["Toulouse, France"],
+        "workplace": "on_site",
+        "description": "<p>You will paint a robot that exists only here.</p>" * 9,
+    }
+    for number, kind in enumerate(("Color", "Brush", "Canvas"))
+)
+
+
+def answer_search(request: httpx.Request) -> httpx.Response:
+    """What the search says: two jobs, a mark for the third one, and all about one of them."""
+    path = request.url.path
+    visits.append({"path": request.url.raw_path.decode(), "headers": dict(request.headers)})
+    if path == "/robots.txt":
+        return httpx.Response(200, text="User-agent: *\nDisallow: /search\n")
+    if path == "/api/v1/jobs":
+        answer = {"title": "TEST Search", "totalSize": len(_FOUND)}
+        if request.url.params.get("pageToken") == "next":
+            return httpx.Response(200, json={**answer, "jobs": _FOUND[2:]})
+        return httpx.Response(200, json={**answer, "jobs": _FOUND[:2], "nextPageToken": "next"})
+    job = next((job for job in _FOUND if path == f"/api/v1/jobs/{job['id']}"), None)
+    if job:
+        return httpx.Response(200, json=job)
+    return httpx.Response(200, html="<html><body><script>start()</script></body></html>")
+
+
 # Which pages the app asked for, and what it said about itself.
 visits: list[dict[str, object]] = []
 
@@ -187,6 +219,7 @@ WEBSITES: Final[Mapping[str, tuple[str, Callable[[httpx.Request], httpx.Response
             (JOB_SYSTEM, answer_for_employer),
             (BOARDS, answer_for_boards),
             (BOARDS_INTERFACE, answer_for_boards),
+            (JOB_SEARCH, answer_search),
         ),
         start=1,
     )

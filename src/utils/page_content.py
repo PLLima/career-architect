@@ -241,11 +241,13 @@ def read_data(source: str, url: str, asked: Question) -> PageContent | None:
     found = jobs_in([data], url, fewest=1, page=asked.page)
     if not (found.jobs or asked.start or has_no_jobs(data)):
         return None
-    company = data.get("name") if isinstance(data, Mapping) else None
+    said = data if isinstance(data, Mapping) else {}
+    named = (value for key in ("name", "title") if isinstance(value := said.get(key), str))
+    mark = said.get("nextPageToken")
     listed = ListPart(
         found.jobs,
-        following=asked.after(found.held, found.total),
+        following=asked.after(found.held, found.total, mark if isinstance(mark, str) else ""),
         said=found.total,
         is_unfiltered=bool(asked.left_out - found.chosen_by),
     )
-    return PageContent(company if isinstance(company, str) else "", "", listed)
+    return PageContent(next(named, ""), "", listed)

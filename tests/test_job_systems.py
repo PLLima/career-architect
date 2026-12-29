@@ -105,6 +105,26 @@ class TestQuestions(unittest.TestCase):
                 True,
             ),
             ("https://acme.pinpointhq.com", "https://acme.pinpointhq.com/postings.json", False),
+            (
+                "https://jobs.workable.com/search?location=Lyon&query=a%20b&utm_source=x",
+                "https://jobs.workable.com/api/v1/jobs?location=Lyon&query=a+b",
+                False,
+            ),
+            (
+                "https://jobs.workable.com/search/saint-%C3%A9tienne",
+                "https://jobs.workable.com/api/v1/jobs?location=saint-%C3%A9tienne",
+                False,
+            ),
+            (
+                "https://jobs.workable.com/company/0aB1/jobs-at-acme!",
+                "https://jobs.workable.com/api/v1/companies/0aB1",
+                False,
+            ),
+            (
+                "https://jobs.workable.com/view/0aB1/buyer-(france)-in-lyon-at-acme!",
+                "https://jobs.workable.com/api/v1/jobs/0aB1",
+                True,
+            ),
         ):
             with self.subTest(link=link):
                 question = question_for(link)
@@ -116,6 +136,8 @@ class TestQuestions(unittest.TestCase):
             "https://apply.workable.com/", "https://apply.workable.com/j/0A1B2C3D4E",
             "https://www.bamboohr.com/careers", "https://ats.rippling.com/acme",
             "https://acme.pinpointhq.com/en/postings/42", "ftp://acme.bamboohr.com/careers",
+            "https://jobs.workable.com/", "https://jobs.workable.com/search/lyon/buyer",
+            "https://jobs.workable.com/profile",
             "https://evil.example/acme.bamboohr.com/careers",
         ):  # fmt: skip
             with self.subTest(link=link):
@@ -154,7 +176,21 @@ class TestQuestions(unittest.TestCase):
         self.assertIsNone(last.after(5, 0))
         self.assertIsNotNone(question.after(20, 0))
         self.assertIsNone(question.after(0, 0))
-        self.assertIsNone(Question("https://jobs.example/api").after(20, 45))
+        plain = Question("https://jobs.example/api")
+        self.assertIsNone(plain.after(20, 45))
+        # A system can give a mark for the next part instead.
+        for address, asked in (
+            ("https://jobs.example/api", "https://jobs.example/api?pageToken=a%2Fb%3D"),
+            ("https://jobs.example/api?q=x", "https://jobs.example/api?q=x&pageToken=a%2Fb%3D"),
+        ):
+            marked = Question(address).after(20, 45, "a/b=")
+            assert marked
+            self.assertEqual(marked.asked_at, asked)
+            another = marked.after(20, 45, "c")
+            assert another
+            self.assertEqual(another.asked_at, asked.replace("a%2Fb%3D", "c"))
+            self.assertIsNone(marked.after(25, 45, "c"))
+            self.assertIsNone(marked.after(20, 0))
 
 
 class TestLists(unittest.TestCase):
@@ -610,6 +646,79 @@ class TestPagesThatNameABoard(unittest.TestCase):
                 replies = {link.removeprefix("https://"): body, self.BOARD: self.LISTED}
                 page, asked = _read(link, replies)
                 self.assertEqual((page.jobs, len(asked)), (None, 1))
+
+
+class TestASearchThroughAllEmployers(unittest.TestCase):
+    """Workable has one of its own, next to the lists of its customers."""
+
+    SEARCH = "jobs.workable.com/search"
+    INTERFACE = "jobs.workable.com/api/v1/jobs"
+
+    @staticmethod
+    def _job(number: int) -> dict[str, Any]:
+        return {
+            "id": f"{NUMBER[:-1]}{number}",
+            "title": f"Test Engineer {number}",
+            "url": f"https://jobs.workable.com/view/0a{number}/test-engineer",
+            "company": {"title": f"Acme {number}", "description": PROSE},
+            "locations": ["TELECOMMUTE", "Lyon, France"],
+            "employmentType": "Full-time",
+            "workplace": "on_site",
+            "description": PROSE,
+        }
+
+    def test_the_whole_list(self) -> None:
+        """Each answer has a mark for the next one, and each job names its employer."""
+
+        def jobs(request: httpx.Request) -> Reply:
+            first = {"": 0, "a/b=": 3, "c": 6}[request.url.params.get("pageToken", "")]
+            self.assertEqual(request.url.params["location"], "Lyon")
+            answer = {
+                "title": "Workable",
+                "totalSize": 8,
+                "jobs": [self._job(n) for n in range(first, min(first + 3, 8))],
+            }
+            return answer | ({"nextPageToken": "c" if first else "a/b="} if first < 6 else {})
+
+        page, asked = _read(f"https://{self.SEARCH}?location=Lyon", {self.INTERFACE: jobs})
+        assert page.jobs
+        self.assertEqual((len(page.jobs.listed), page.jobs.is_whole), (8, True))
+        self.assertEqual(asked, [f"GET {self.INTERFACE}"] * 3)
+        self.assertEqual((page.title, page.read_at), ("Workable", ""))
+        self.assertEqual(
+            page.jobs.listed[7].details,
+            ("Remote; Lyon, France", "Acme 7", "on site", "Full-time"),
+        )
+        self.assertTrue(page.text.startswith("Every job: Remote; Lyon, France, on site, Full-time"))
+
+    def test_the_job_that_is_selected(self) -> None:
+        """It is what somebody looks at, and not the list next to it. The row names its page."""
+        job = self._job(5)
+        link = f"https://{self.SEARCH}?location=Lyon&selectedJobId={job['id']}"
+        page, asked = _read(link, {f"{self.INTERFACE}/{job['id']}": job})
+        self.assertEqual(asked, [f"GET {self.INTERFACE}/{job['id']}"])
+        self.assertEqual(
+            (page.title, page.read_at),
+            ("Test Engineer 5 | Acme 5", f"https://jobs.workable.com/view/{job['id']}"),
+        )
+        self.assertIn("You build engines for small rockets", page.text)
+        self.assertIsNone(page.jobs)
+        # Without one, or with something else in its place, it is the list.
+        for selected in ("", "../profile", "42"):
+            with self.subTest(selected=selected):
+                link = f"https://{self.SEARCH}?location=Lyon&selectedJobId={selected}"
+                page, asked = _read(link, {self.INTERFACE: {"jobs": [job]}})
+                self.assertEqual((len(_listed(page)), page.read_at), (1, ""))
+                self.assertEqual(asked, [f"GET {self.INTERFACE}"])
+
+    def test_one_employer(self) -> None:
+        """All of its jobs, below its name."""
+        answer = {"title": "Acme", "totalSize": 2, "jobs": [self._job(1), self._job(2)]}
+        page, _ = _read(
+            "https://jobs.workable.com/company/0aB1/jobs-at-acme",
+            {"jobs.workable.com/api/v1/companies/0aB1": answer},
+        )
+        self.assertEqual((page.title, len(_listed(page))), ("Acme", 2))
 
 
 class TestAPageThatLeadsAway(unittest.TestCase):

@@ -15,6 +15,8 @@ const WAITING = 'Waiting for the page of a link…';
 const JOB_SYSTEM = 'https://test-robotics.bamboohr.com/careers';
 /** One at a job system whose page leads to a site of the employer that shows nothing. */
 const BOARD = 'https://job-boards.greenhouse.io/test-robotics';
+/** The search of a job system through the jobs of all employers. */
+const SEARCH = 'https://jobs.workable.com/search?location=Toulouse';
 
 const links = (app) => app.page.getByRole('list', { name: 'Links in the text' });
 const readFirst = (app) => app.button(/^Read This Link/).first().click();
@@ -252,6 +254,21 @@ export const linkTests = {
     await expectOpened(app, ['/test-robotics', '/openings', rules, list]);
     await readFirst(app);
     await app.sees(/^This page no longer exists: /, links(app));
+  },
+  'APP-26': async (app) => {
+    const number = '0a1b2c3d-0a1b-4c5d-8e9f-0a1b2c3d4e51';
+    await openHandout(app, `${SEARCH}\n${SEARCH}&selectedJobId=${number}`);
+    await readFirst(app);
+    await app.sees('List of 3 jobs, all read', links(app));
+    await app.button(/^Show Text/).click();
+    await app.sees(/TEST Canvas Assistant \| TEST Canvas Company/, links(app).getByRole('region'));
+    await readFirst(app);
+    await app.sees('TEST Brush Assistant | TEST Brush Company', links(app));
+    await app.sees('Read on the page of the job itself:', links(app));
+    const own = links(app).locator(`a[href="https://jobs.workable.com/view/${number}"]`);
+    await app.expect('The page of the job', () => own.count(), 1);
+    const [rules, list] = ['/robots.txt', '/api/v1/jobs?location=Toulouse'];
+    await expectOpened(app, [rules, list, `${list}&pageToken=next`, rules, `/api/v1/jobs/${number}`]);
   },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);

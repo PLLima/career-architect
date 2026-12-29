@@ -17,7 +17,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
-from urllib.parse import SplitResult, parse_qs, quote, urlencode, urlsplit
+from urllib.parse import SplitResult, parse_qs, quote, unquote, urlencode, urlsplit
 
 from src.utils.job_sites import UUID
 from src.utils.page_tree import Element
@@ -27,14 +27,16 @@ from src.utils.page_values import values_in
 _NO_FILTER = re.compile(
     r"utm_.*|source|src|ref(?:errer)?|gh_src|lever-.*|trk.*|fbclid|gclid|lng|lang|locale|hl"
     r"|sort.*|order.*|page|start|offset|limit|mode|pid|embed|lastselectedfacet|locationlevel"
-    r"|domain|microsite|triggergobuttons?|gh_jid|error",
+    r"|domain|microsite|triggergobuttons?|gh_jid|error|selectedjobid",
     re.IGNORECASE,
 )
 _LANGUAGE = r"(?:/[a-z]{2}(?:-[a-z]{2})?)?"
 _WORKDAY = r"(?P<host>(?P<tenant>[\w-]+)\.wd\d+\.myworkdayjobs(?:-impl)?\.com)"
 _WORKDAY_SITE = rf"(?P<host>wd\d+\.myworkdaysite\.com){_LANGUAGE}/recruiting"
-# Where the number of the first job that is asked for stands in a question.
+# Where the number of the first job that is asked for stands in a question, or the mark that the
+# last answer came with.
 _START = "{start}"
+_MARK = re.compile(r"[?&]pageToken=[^&]*$")
 
 
 @dataclass(frozen=True)
@@ -64,12 +66,20 @@ class Question:
         """What is sent, with the number of the first job."""
         return self.sends.replace(f'"{_START}"', str(self.start))
 
-    def after(self, held: int, total: int) -> Question | None:
-        """The question for the next jobs, when an answer `held` some; None at the end."""
+    def after(self, held: int, total: int, mark: str = "") -> Question | None:
+        """
+        The question for the next jobs, when an answer `held` some; None at the end. A system
+        can give a `mark` with its answer, which it wants back for the next one.
+        """
         start, total = self.start + held, max(total, self.total)
-        has_parts = _START in f"{self.address}{self.sends}"
-        is_last = not (has_parts and held) or 0 < total <= start
-        return None if is_last else replace(self, start=start, total=total)
+        has_parts = mark or _START in f"{self.address}{self.sends}"
+        if not (has_parts and held) or 0 < total <= start:
+            return None
+        address = self.address
+        if mark:
+            address = _MARK.sub("", address)
+            address += f"{'&' if '?' in address else '?'}{urlencode({'pageToken': mark})}"
+        return replace(self, address=address, start=start, total=total)
 
 
 def _filters(address: SplitResult) -> dict[str, list[str]]:
@@ -103,6 +113,22 @@ def _workable(address: SplitResult, found: re.Match[str]) -> Question:
     )
 
 
+def _workable_search(address: SplitResult, found: re.Match[str]) -> Question:
+    """
+    Workable's own search through the jobs of all employers, which knows the filters of a link
+    by the same names; the jobs of one of them; or one job.
+    """
+    at = f"https://{found['host']}/api/v1"
+    if job := found["job"]:
+        return Question(f"{at}/jobs/{job}", is_job=True)
+    filters = _filters(address)
+    if company := found["company"]:
+        return Question(f"{at}/companies/{company}", left_out=frozenset(filters))
+    if place := found["place"]:
+        filters["location"] = [unquote(place)]
+    return Question(f"{at}/jobs?{urlencode(filters, doseq=True)}")
+
+
 def _rippling(address: SplitResult, found: re.Match[str]) -> Question:
     at = f"https://api.rippling.com/platform/api/ats/v1/board/{found['name']}/jobs"
     if job := found["job"]:
@@ -134,6 +160,13 @@ _SYSTEMS: Sequence[tuple[re.Pattern[str], Callable[[SplitResult, re.Match[str]],
         (
             r"(?P<host>apply\.workable\.com)/(?P<name>(?!api\b|j\b)[\w-]+)(?:/j/(?P<job>\w+))?",
             _workable,
+        ),
+        (
+            (
+                r"(?P<host>jobs\.workable\.com)/(?:search(?:/(?P<place>[^/]+))?"
+                r"|view/(?P<job>[\w-]+)(?:/[^/]*)?|company/(?P<company>[\w-]+)(?:/[^/]*)?)"
+            ),
+            _workable_search,
         ),
         (
             rf"ats\.rippling\.com{_LANGUAGE}/(?P<name>[\w-]+)/jobs(?:/(?P<job>{UUID}))?",

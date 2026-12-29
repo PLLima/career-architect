@@ -260,5 +260,28 @@ class TestPostingInData(unittest.TestCase):
         self.assertTrue(page.text.startswith("Rocket Engineer\n"))
 
 
+class TestWords(unittest.TestCase):
+    """What a list says about its jobs is there for people to read."""
+
+    def test_codes_and_employers(self) -> None:
+        """A code becomes its words, a text stays as it is, and each job has its employer."""
+        for workplace, said in (
+            ("on_site", "on site"), ("FULLY_REMOTE", "fully remote"), ("TELECOMMUTE", "Remote"),
+            ("On_Site", "On_Site"), ("Hybrid", "Hybrid"), ("R&D_1", "R&D_1"),
+        ):  # fmt: skip
+            with self.subTest(workplace=workplace):
+                jobs = [
+                    {
+                        "jobTitle": f"Buyer {number}",
+                        "location": "Lyon",
+                        "company": {"name": f"Acme {number}"},
+                        "workplace": workplace,
+                    }
+                    for number in range(3)
+                ]
+                found = jobs_in([jobs], "https://jobs.example/")
+                self.assertEqual(found.jobs[2].details, ("Lyon", "Acme 2", said))
+
+
 if __name__ == "__main__":
     unittest.main()

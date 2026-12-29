@@ -26,6 +26,7 @@ _JOB_PAGE_RE = re.compile(
             rf"[\w.-]+\.teamtailor\.com/{_LANGUAGE}jobs/\d+(?:-[^/]*)?",
             r"[\w-]+\.jobs\.personio\.(?:de|com)/job/\d+",
             r"apply\.workable\.com/(?:[^/]+/)?j/[0-9a-f]+",
+            r"jobs\.workable\.com/view/[\w-]+(?:/[^/]*)?",
             rf"[\w-]+\.pinpointhq\.com/{_LANGUAGE}postings/{UUID}",
             r"[\w-]+\.bamboohr\.com/careers/\d+",
             rf"ats\.rippling\.com/{_LANGUAGE}[^/]+/jobs/{UUID}",
@@ -50,7 +51,8 @@ def is_job_page(address: SplitResult) -> bool:
 # The job systems that keep all employers at one address, with their names behind it.
 _SHARED_RE = re.compile(
     r"(?:job-)?boards(?:\.eu)?\.greenhouse\.io|jobs(?:\.eu)?\.lever\.co|jobs\.ashbyhq\.com"
-    r"|apply\.workable\.com|(?:careers|jobs)\.smartrecruiters\.com|ats\.rippling\.com"
+    r"|(?:apply|jobs)\.workable\.com|(?:careers|jobs)\.smartrecruiters\.com"
+    r"|ats\.rippling\.com"
     r"|jobs\.jobvite\.com",
     re.IGNORECASE,
 )

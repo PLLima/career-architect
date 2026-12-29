@@ -63,7 +63,7 @@ Fedora (`.rpm`) and the `.AppImage` are not tried.
 
 - **🤖 alone**: nothing. Skip the test.
 - **🤖 with another mark**: only what this table says. Look at a **€** test when the model, or what it is asked, has changed, at a **🌐** test when publishing has changed, and at a **💻** test once on each new system, because the installed window draws its pages with another browser (WebKit on Linux and macOS).
-- **APP-18, APP-20, APP-22, APP-24 and APP-25**: a program does them with invented sites. LinkedIn, job systems and the sites of companies change without notice, so do these five by hand before a release, too. They cost nothing.
+- **APP-18, APP-20, APP-22 and APP-24 to APP-26**: a program does them with invented sites. LinkedIn, job systems and the sites of companies change without notice, so do these six by hand before a release, too. They cost nothing.
 - **Real addresses** stand in the tests about links, and more of them are here. Each one gave what the test says on December 28 or 29, 2026. A company can move or close its list, so take another one of the same system before you report a problem.
   - With a page that a program can read: `https://job-boards.greenhouse.io/gitlab` (Greenhouse), `https://jobs.lever.co/palantir` (Lever), `https://jobs.ashbyhq.com/ashby` (Ashby), `https://bunq.recruitee.com/` (Recruitee), `https://breezy.breezy.hr/` (Breezy), `https://career.teamtailor.com/jobs` (Teamtailor) and `https://personio.jobs.personio.de/` (Personio).
   - With a page that shows nothing without a browser: `https://workday.wd5.myworkdayjobs.com/Workday` (Workday, about 40 seconds), `https://apply.workable.com/huggingface/` (Workable), `https://ats.rippling.com/rippling/jobs` (Rippling), `https://workwithus.pinpointhq.com/` (Pinpoint), `https://careers.oracle.com/en/sites/jobsearch/jobs` (Oracle) and `https://app.eightfold.ai/careers` (Eightfold).
@@ -267,6 +267,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | APP-23 🤖 | Paste the address of a page about internships or about working at a company, which describes no job and lists none, such as `https://www.esa.int/About_Us/Careers_at_ESA/Student_Internships2`, and select **Read This Link**. Generate a resume, or turn **Networking Handout (In-Person)** on. | The row says that the page does not look like the posting of a job, that it is used as it is, and that the link of the job itself is better. **Show Text** and **Generate Resume** work as with any page. For a handout, nothing is said. |
 | ☐ | APP-24 🤖 | Turn on **Networking Handout (In-Person)**. Paste `https://www.monzo.com/careers` or `https://www.dataiku.com/careers/`. On such a page, a company talks about working there, and its button for open positions leads to a job system, here Greenhouse. Select **Read This Link** and **Show Text**. | The row has the title of the page, says how many jobs were read, and names the address of the job system where they were read. The text has these jobs, and then what the page says about working there. |
 | ☐ | APP-25 🤖 | Turn on **Networking Handout (In-Person)**. Paste `https://job-boards.greenhouse.io/celonis`, the address of a company's jobs at Greenhouse that leads to the company's own site in a browser. Select **Read This Link** and **Show Text**. Do the same with a job that does not exist there: `https://job-boards.greenhouse.io/celonis/jobs/7`. | The first row says how many jobs were read, whatever the site of the company shows, and the text lists them with their places. The second one says that the page no longer exists. |
+| ☐ | APP-26 🤖 | Turn on **Networking Handout (In-Person)**. Open `https://jobs.workable.com/search?location=Toulouse` in your browser, select a job in the list, and copy the address, which has `selectedJobId` in it. Read this link in the app, and then the one without the job. | The first row has the title of the job and its company, and names the page of the job itself, which was read. The second one says how many jobs were read, and **Show Text** names the company of each. |
 
 ### 8. Networking handout (NET)
 
@@ -485,7 +486,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
-| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, APP-22 to APP-25, NET-2, NET-4, NET-5 and TRK-37 |
+| How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, APP-22 to APP-26, NET-2, NET-4, NET-5 and TRK-37 |
 | How an attached file is read | INT-2 to INT-4, INT-19, APP-6 and APP-21 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
 | What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |

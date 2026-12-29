@@ -221,6 +221,10 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+# Private notes and tools of whoever works on it
+CLAUDE.md
+.claude/
+
 # AI Context
 ai_context.md
 agent-system-prompts.md

@@ -17,7 +17,7 @@ _FRONTEND_RE = re.compile(
     rf"{_ENV_FILE}|{_KEY_PREFIX}[A-Z_]*(?:KEY|TOKEN|USERNAME|URI|URL|CTX)\b"
 )
 _COMMENT_RE = re.compile(r"^\s*(?://|/?\*)")
-# Slips a pattern can find; CLAUDE.md lists what a reader has to check.
+# Slips a pattern can find; CONTRIBUTING.md lists what a reader has to check.
 _SLIPS = {
     "a count with its noun, not `(s)`": re.compile(r"[a-z]\((?:s|es)\)"),
     "a word written twice": re.compile(r"(?<![\w-])(?!strong|em\b)([a-z]{2,}) \1(?![\w-])"),

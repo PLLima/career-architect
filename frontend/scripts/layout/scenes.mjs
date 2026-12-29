@@ -456,10 +456,15 @@ export function makeScenes(page, address) {
         .click();
       await page.getByRole('list', { name: 'Stages' }).scrollIntoViewIfNeeded();
     },
-    // Every kind of line with its reason, two conditions that do not fit included.
     applicationMatch: async () => {
       await goTo(5);
       await button(/^Good match · 72%, but 2 conditions do not fit/).click();
+      await button('Show Why', true).waitFor();
+    },
+    // Every kind of line with its reason, two conditions that do not fit included.
+    applicationMatchWhy: async () => {
+      await scenes.applicationMatch();
+      await button('Show Why', true).click();
       await button('2 more lines: What they ask for').click();
       await page.getByText('17.5 of 24 points').waitFor();
     },
@@ -486,6 +491,7 @@ export function makeScenes(page, address) {
         .first()
         .getByRole('button', { name: 'Details', exact: true })
         .click();
+      await button('Show Why', true).click();
       await button('Check Again').click();
       await page.getByText('Checking the match...').scrollIntoViewIfNeeded();
     },

@@ -14,7 +14,7 @@ import {
   Square,
   UserRound,
 } from 'lucide-react';
-import { type RefObject, useId, useState } from 'react';
+import { type RefObject, useId, useRef, useState } from 'react';
 import type {
   Application,
   Match,
@@ -150,9 +150,9 @@ const countsAs = ({ percent, share, points, max_points: most }: CountedPart): st
     : `${percent}% · counts ${share}% · ${points} of ${countOf(most, 'point')}`;
 
 /** How the number came about: its parts, and why every line is met or not. */
-function Reasons({ match }: { match: Match }) {
+function Reasons({ id, match }: { id: string; match: Match }) {
   return (
-    <>
+    <div id={id} className="space-y-2">
       {match.parts
         .filter(({ lines, reason }) => lines.length > 0 || reason)
         .map((part) => (
@@ -178,7 +178,7 @@ function Reasons({ match }: { match: Match }) {
           lines={match.conditions}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -211,7 +211,7 @@ interface MatchPartProps {
   onEditPosting: () => void;
 }
 
-/** How much of what a posting asks for the Career Database proves, and why. */
+/** How much of what a posting asks for the Career Database proves, and on request why. */
 export function MatchPart({
   application,
   run,
@@ -225,9 +225,15 @@ export function MatchPart({
   const isRunning = Boolean(run?.isRunning);
   const match = shownMatch(application);
   const canCheck = canCompare(posting);
+  const [showsWhy, setShowsWhy] = useState(false);
+  const whyRef = useRef<HTMLButtonElement>(null);
+  const whyId = useId();
+  const Chevron = showsWhy ? ChevronDown : ChevronRight;
 
   // The button to stop it.
   useFocusWhenGone(isRunning, headingRef);
+  // A button of the reasons, where a click does not move the focus, such as on macOS.
+  useFocusWhenGone(showsWhy, whyRef);
 
   return (
     <DetailsPart title="Match" icon={Scale} headingRef={headingRef}>
@@ -261,6 +267,19 @@ export function MatchPart({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {match && (
+          <button
+            ref={whyRef}
+            type="button"
+            aria-expanded={showsWhy}
+            aria-controls={showsWhy ? whyId : undefined}
+            onClick={() => setShowsWhy(!showsWhy)}
+            className={secondaryButtonClass}
+          >
+            <Chevron aria-hidden="true" className="h-3.5 w-3.5" />
+            {showsWhy ? 'Hide Why' : 'Show Why'}
+          </button>
+        )}
         {canCheck ? (
           <button
             type="button"
@@ -310,7 +329,7 @@ export function MatchPart({
           </button>
         )}
       </div>
-      {match && <Reasons match={match} />}
+      {match && showsWhy && <Reasons id={whyId} match={match} />}
     </DetailsPart>
   );
 }

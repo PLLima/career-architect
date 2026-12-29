@@ -118,8 +118,9 @@ describe('the match of an application', () => {
     );
   });
 
-  it('shows how the number came about and why every line is met or not', async () => {
+  it('shows on request how the number came about and why every line is met or not', async () => {
     await show(withMatch());
+    press('Show Why');
     for (const text of [
       '79% · counts 70% · 5.5 of 7 points',
       '50% · counts 30% · 1.5 of 3 points',
@@ -157,12 +158,47 @@ describe('the match of an application', () => {
     expect(texts()).toHaveLength(4);
   });
 
-  it('leads from the card to the match', async () => {
+  it('keeps the reasons hidden until they are asked for', async () => {
+    const { api } = await show(withMatch({ outdated: 'changed' }));
+    const reasons = () => card().queryByText(/ of 7 points$/);
+    // What has to be known without asking.
+    for (const text of ['Good match · 72%, but 1 condition does not fit', /^Checked on/, /changed after that/]) {
+      expect(card().getByText(text)).toBeInTheDocument();
+    }
+    expect(reasons()).not.toBeInTheDocument();
+    expect(card().queryByText('Does not fit')).not.toBeInTheDocument();
+    expect(button('Show Why')).toHaveAttribute('aria-expanded', 'false');
+    expect(button('Show Why')).not.toHaveAttribute('aria-controls');
+
+    press('Show Why');
+    const shown = document.getElementById(button('Hide Why').getAttribute('aria-controls')!)!;
+    expect(shown).toContainElement(reasons());
+    expect(shown).toHaveTextContent('The number is the average of these parts');
+    expect(button('Hide Why')).toHaveAttribute('aria-expanded', 'true');
+
+    // A new check leaves them as they are.
+    vi.spyOn(api, 'checkApplicationMatch').mockResolvedValue(withMatch());
+    press('Check Again');
+    await waitFor(() => expect(card().queryByText(/changed after that/)).not.toBeInTheDocument());
+    expect(reasons()).toBeInTheDocument();
+
+    // Where a click does not move the focus, it would be lost with the button that had it.
+    button('3 more lines: What they ask for').focus();
+    press('Hide Why');
+    expect(reasons()).not.toBeInTheDocument();
+    expect(button('Show Why')).toHaveFocus();
+    press('Check Again');
+    await waitFor(() => expect(card().queryByText('Checking the match...')).toBeNull());
+    expect(reasons()).not.toBeInTheDocument();
+  });
+
+  it('leads from the card to the match, and leaves the reasons hidden', async () => {
     await show(withMatch());
     press('Details');
     expect(card().queryByRole('heading', { name: 'Match' })).not.toBeInTheDocument();
     press(/^Good match/);
     expect(card().getByRole('heading', { name: 'Match' })).toHaveFocus();
+    expect(button('Show Why')).toBeInTheDocument();
     button('Details').focus();
     press(/^Good match/);
     expect(card().getByRole('heading', { name: 'Match' })).toHaveFocus();
@@ -279,6 +315,7 @@ describe('the match of an application', () => {
     expect(part().getByText('No match score: no job description')).toBeInTheDocument();
     expect(card().getByText(/because the job posting has no text/)).toBeInTheDocument();
     expect(card().queryByRole('button', { name: CHECK })).toBeNull();
+    expect(card().queryByRole('button', { name: 'Show Why' })).toBeNull();
     expect(await accessibilityProblems()).toEqual([]);
 
     const edit = card().getAllByRole('button', { name: 'Edit Job Posting' })[0];
@@ -353,6 +390,7 @@ describe('the match of an application', () => {
     expect(card().queryByText(/%/)).not.toBeInTheDocument();
     expect(onTheCard()).toBe('Match needs a new check (see the details)');
     expect(button('Check Again')).toBeInTheDocument();
+    expect(card().queryByRole('button', { name: 'Show Why' })).toBeNull();
   });
 
   it('gives no number when the posting asks for too little, and says why a part does not count', async () => {
@@ -368,6 +406,7 @@ describe('the match of an application', () => {
       }),
     );
     expect(part().getByText('Match without a number')).toBeInTheDocument();
+    press('Show Why');
     expect(card().getByText(/asks for too little to give a number/)).toBeInTheDocument();
     expect(card().getByText(/has no active focus area/)).toBeInTheDocument();
     expect(card().getAllByText('Not counted')).toHaveLength(2);

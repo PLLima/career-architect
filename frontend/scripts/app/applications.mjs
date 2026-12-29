@@ -761,8 +761,11 @@ export const applicationTests = {
       'The title of the match',
       card.getByRole('heading', { name: 'Match', exact: true }),
     );
+    await app.sees(`Checked on ${dayFromToday(0)}.`, card);
+    const reason = () => card.getByText('You live near Paris.').count();
+    await app.expect('The reasons, before they are asked for', reason, 0);
+    await app.button('Show Why', true, card).click();
     for (const text of [
-      `Checked on ${dayFromToday(0)}.`,
       '75% · counts 100% · 3 of 4 points',
       'You are studying for one at CentraleSupélec.',
       'Your Career Database does not name it.',
@@ -774,6 +777,9 @@ export const applicationTests = {
       await app.sees(text, card);
     }
     await app.expect('What does not fit', () => card.getByText('Does not fit', { exact: true }).count(), 1);
+    await app.button('Hide Why', true, card).click();
+    await app.expect('The reasons, hidden again', reason, 0);
+    await app.expectFocus('Show Why', app.button('Show Why', true, card));
   },
   'TRK-30': async (app) => {
     await addMatched(app);
@@ -785,6 +791,7 @@ export const applicationTests = {
     const card = app.application(ROLE);
     await app.button(`${MATCH} (out of date)`, false, card).click();
     await app.sees('your Career Database changed after that', card);
+    await app.button('Show Why', true, card).click();
     await app.button('Check Again', true, card).click();
     await app.sees(app.button('Strong match · 83%, but 1 condition does not fit', false, card));
     await app.sees('75% · counts 70% · 3 of 4 points', card);

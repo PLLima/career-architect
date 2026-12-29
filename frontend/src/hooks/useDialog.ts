@@ -4,6 +4,8 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]';
 const FIELD =
   'input:not([type="checkbox"], [type="radio"]), select, textarea, [role="textbox"], [role="combobox"]';
+/** Where a long form begins, when a text field further on would hide its start. */
+const START = '[data-starts-here]';
 
 /** The open dialogs, the topmost last. Only that one reacts to the keyboard. */
 const openDialogs: HTMLElement[] = [];
@@ -52,8 +54,8 @@ function cycleFocus(event: KeyboardEvent, dialog: HTMLElement): void {
 
 /**
  * Keyboard behavior of a modal dialog; put the returned ref on the element
- * with the dialog role. Focus moves to its first text field (or first control)
- * when it opens, Tab stays inside, Escape calls `onClose` unless `canClose` is
+ * with the dialog role. Focus moves to its first text field (or first control, or
+ * to what is marked with `data-starts-here`) when it opens, Tab stays inside, Escape calls `onClose` unless `canClose` is
  * false, and focus returns to where it was when it closes. With dialogs on top
  * of each other, only the topmost reacts; an open dropdown list gets Escape
  * first.
@@ -80,7 +82,10 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
     }
     if (!dialog.contains(opener)) {
       const elements = focusableElements(dialog);
-      (elements.find((element) => element.matches(FIELD)) ?? elements[0] ?? dialog).focus();
+      const first =
+        elements.find((element) => element.matches(START)) ??
+        elements.find((element) => element.matches(FIELD));
+      (first ?? elements[0] ?? dialog).focus();
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {

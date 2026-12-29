@@ -13,6 +13,8 @@ interface OwnChoiceProps {
   chosen: readonly string[];
   /** Said when nothing is chosen, unless that is fine. */
   nothingChosen: string | undefined;
+  /** Whether the dialog begins here. */
+  isFirst?: boolean;
   onChange: (change: { follows: boolean } | { chosen: string[] }) => void;
 }
 
@@ -24,6 +26,7 @@ export function OwnChoice({
   options,
   chosen,
   nothingChosen,
+  isFirst = false,
   onChange,
 }: OwnChoiceProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -44,6 +47,7 @@ export function OwnChoice({
         type="radio"
         name={name}
         checked={follows === value}
+        data-starts-here={isFirst && follows === value ? true : undefined}
         onChange={() => onChange({ follows: value })}
         className="mt-0.5 accent-accent"
       />

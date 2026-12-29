@@ -34,7 +34,7 @@ describe('searches to open yourself', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
       target: { value: 'france' },
     });
-    expect(screen.getByText('No searches match your search and filters.')).toBeInTheDocument();
+    expect(screen.getByText('No prepared searches match your search and filters.')).toBeInTheDocument();
     press('Clear filters');
     chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Country');
     expect(links()[0]).toHaveAccessibleName(/everywhere/);

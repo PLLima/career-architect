@@ -117,10 +117,9 @@ describe('where to look', () => {
   it('is searched, filtered and sorted', async () => {
     await openLists();
     const names = () =>
-      screen.getAllByRole('checkbox').map((box) => {
-        const id = box.getAttribute('aria-labelledby')!;
-        return document.getElementById(id)?.textContent;
-      });
+      screen
+        .getAllByRole<HTMLInputElement>('checkbox')
+        .map((box) => box.labels?.[0].textContent);
     const search = screen.getByRole('searchbox', { name: 'Search' });
     fireEvent.change(search, { target: { value: 'trading' } });
     expect(names()).toEqual(['Beta Trading']);

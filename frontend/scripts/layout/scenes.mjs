@@ -1,4 +1,5 @@
 import { runningEvents } from './data.mjs';
+import { makeDigestScenes } from './digestScenes.mjs';
 
 /** The views of the app, each opened the way a user would. */
 const WIDE = { width: 1440, height: 900 };
@@ -673,6 +674,7 @@ export function makeScenes(page, address) {
       await button('Import from GitHub').click();
       await page.getByText('analytical-engine-simulator-0').waitFor();
     },
+    ...makeDigestScenes({ page, button, tab, goTo, restart }),
   };
 
   return {

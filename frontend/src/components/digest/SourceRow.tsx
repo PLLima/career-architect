@@ -28,7 +28,15 @@ function LeftOut({ source: { left_out: jobs }, titleId }: { source: DigestSource
         {countOf(jobs.length, 'job')} left out here
       </button>
       {isOpen && (
-        <div id={id} className="space-y-1.5 border-l-2 border-border-subtle pl-3 text-xs">
+        // Reachable by keyboard, because a long list has to be scrolled.
+        <div
+          id={id}
+          role="region"
+          aria-label="Jobs left out"
+          aria-describedby={titleId}
+          tabIndex={0}
+          className="max-h-80 space-y-1.5 overflow-y-auto border-l-2 border-border-subtle pl-3 text-xs"
+        >
           <p className="cursor-text select-text leading-relaxed text-text-muted">
             These are of a kind you look for, but something else does not fit.
             {jobs.length >= MOST_LEFT_OUT && ` There can be more than these ${MOST_LEFT_OUT}.`}
@@ -73,34 +81,37 @@ interface SourceRowProps {
 /** One list of jobs: whether it is read, what was found there last, and what was left out. */
 export function SourceRow({ source, isOn, problem, onSwitch, onRemove }: SourceRowProps) {
   const id = useId();
+  const boxId = useId();
   const statusId = useId();
   const { icon: Icon, tone } = STATUS_LOOKS[source.status];
   return (
-    <li className="space-y-1.5 px-3.5 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <label className="flex min-w-0 flex-1 basis-40 cursor-pointer items-start gap-2.5 text-xs">
-          <input
-            type="checkbox"
-            checked={isOn}
-            aria-labelledby={id}
-            aria-describedby={statusId}
-            onChange={(event) => onSwitch(event.target.checked)}
-            className="mt-0.5 shrink-0 accent-accent"
-          />
-          <span id={id} className="min-w-0 font-medium wrap-anywhere text-text-primary">
+    <li className="flex items-start gap-2.5 px-3.5 py-3">
+      <input
+        id={boxId}
+        type="checkbox"
+        checked={isOn}
+        aria-describedby={statusId}
+        onChange={(event) => onSwitch(event.target.checked)}
+        className="mt-0.5 shrink-0 accent-accent"
+      />
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <label
+            id={id}
+            htmlFor={boxId}
+            className="min-w-0 flex-1 basis-40 cursor-pointer text-xs font-medium wrap-anywhere text-text-primary"
+          >
             {source.name}
-          </span>
-        </label>
-        <div className="flex flex-wrap items-center gap-2">
-          <OpenLinkButton href={source.url} label="Open List" subject={source.name} />
-          {onRemove && (
-            <ActionButton icon={Trash2} describedBy={id} onClick={onRemove}>
-              Remove
-            </ActionButton>
-          )}
+          </label>
+          <div className="flex flex-wrap items-center gap-2 sm:-mt-1">
+            <OpenLinkButton href={source.url} label="Open List" subject={source.name} />
+            {onRemove && (
+              <ActionButton icon={Trash2} describedBy={id} onClick={onRemove}>
+                Remove
+              </ActionButton>
+            )}
+          </div>
         </div>
-      </div>
-      <div className="space-y-1.5 pl-6">
         <p
           id={statusId}
           className="flex cursor-text select-text gap-1.5 text-xs leading-relaxed wrap-anywhere text-text-secondary"

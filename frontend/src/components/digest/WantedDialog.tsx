@@ -54,7 +54,7 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
   const chosenLevels = WANTED_LEVELS.filter((level) => draft.levels.includes(level));
   const nameOf = (key: string) => fields.find((field) => field.key === key)?.name ?? key;
   const levelNames = (levels: readonly WantedLevel[]) =>
-    listOf(levels.map((level) => WANTED_LEVEL_LABELS[level]));
+    listOf(levels.map((level) => WANTED_LEVEL_LABELS[level].toLowerCase()));
 
   return (
     <FormDialog
@@ -83,6 +83,7 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
       {isRestored && <RestoredDraftNote />}
       <OwnChoice
         label="Fields of work"
+        isFirst
         follows={draft.followsFields}
         followed={`Now: ${listOf(defaults.fields.map(nameOf))}.`}
         options={fields.map(({ key, name, from }) => ({

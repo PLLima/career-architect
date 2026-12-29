@@ -55,9 +55,12 @@ describe('what a person looks for', () => {
       ),
     ).toBeInTheDocument();
     const fields = group('Fields of work');
-    expect(fields.getByRole('radio', { name: /^Follow my Career Database/ })).toBeChecked();
+    const follows = fields.getByRole('radio', { name: /^Follow my Career Database/ });
+    expect(follows).toBeChecked();
+    // A long form is read from its start.
+    expect(follows).toHaveFocus();
     expect(fields.getByText('Now: Machine Learning and Quantitative Finance.')).toBeVisible();
-    expect(group('Kinds of jobs').getByText('Now: Internships.')).toBeVisible();
+    expect(group('Kinds of jobs').getByText('Now: internships.')).toBeVisible();
     expect(inDialog().queryByRole('checkbox', { name: 'Data' })).not.toBeInTheDocument();
     fireEvent.click(button('Save Choices'));
     await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith(DEFAULTS));

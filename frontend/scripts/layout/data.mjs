@@ -1,3 +1,5 @@
+import { answerDigest } from './digest.mjs';
+
 /** Invented answers of the background service, long enough to test every view. */
 const API_PORT = '8000';
 const same = (en, fr = en, pt = en) => ({ en, fr, 'pt-br': pt });
@@ -742,6 +744,10 @@ export function answerRequest(route) {
   }
   if (url.pathname === '/api/applications' && request.method() === 'POST') {
     return json({ detail: 'You already have an open application for this position.' }, 409);
+  }
+  const digest = answerDigest(url.pathname, request.method(), request.postData());
+  if (digest) {
+    return json(...digest);
   }
   return answer ? json(answer) : json({ detail: 'Not found' }, 404);
 }

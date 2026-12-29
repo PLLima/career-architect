@@ -27,7 +27,7 @@ import { WhyButton } from '../ui/WhyButton';
 import { ActionButton } from './ActionButton';
 import { FitReasons } from './FitReasons';
 import { JobPlaces } from './JobPlaces';
-import { LEVEL_LABELS, dayOfJob, fitLabel } from './digestMeta';
+import { LEVEL_LABELS, dayOfJob, fitLabel, isInPart } from './digestMeta';
 
 const PILL_CLASS =
   'inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight';
@@ -170,7 +170,7 @@ export function FoundJobCard(props: FoundJobCardProps) {
             >
               {job.title}
             </h3>
-            {job.is_new && (
+            {isInPart(job, 'new') && (
               <span className={`${PILL_CLASS} border-accent/40 bg-accent/10 text-accent`}>New</span>
             )}
             {job.is_closed && <span className={QUIET_PILL_CLASS}>Closed</span>}

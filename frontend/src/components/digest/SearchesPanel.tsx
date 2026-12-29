@@ -40,9 +40,9 @@ export function SearchesPanel({ searches, browse, onPaste }: SearchesPanelProps)
         <p className={EMPTY_CLASS}>There is no prepared search for what you look for.</p>
       ) : (
         <>
-          <BrowseBar itemNoun="searches" {...barProps} />
+          <BrowseBar itemNoun="prepared searches" {...barProps} />
           {visible.length === 0 ? (
-            <p className={EMPTY_CLASS}>No searches match your search and filters.</p>
+            <p className={EMPTY_CLASS}>No prepared searches match your search and filters.</p>
           ) : (
             <ul ref={topRef} className="grid gap-2.5 sm:grid-cols-2">
               {pageItems.map((search) => (
@@ -66,7 +66,7 @@ export function SearchesPanel({ searches, browse, onPaste }: SearchesPanelProps)
           {visible.length > PAGE_SIZE_OPTIONS[0] && (
             <PaginationControls
               label="Searches pages"
-              itemNoun="searches"
+              itemNoun="prepared searches"
               {...paginationProps}
               onPageChange={(page) => {
                 paginationProps.onPageChange(page);

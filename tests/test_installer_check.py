@@ -102,6 +102,11 @@ class TestSystems(_Folder):
         with self.assertRaisesRegex(CheckError, r"^python3 ended with 3: no such package$"):
             run_command(["python3", "-c", "print('no such'); print('package'); exit(3)"])
 
+    def test_commands_can_write_in_any_character_set(self) -> None:
+        """A letter that cannot be read costs that letter, and not the test."""
+        said = "import sys; sys.stdout.buffer.write(b'caf\\x82, \\x81 and 3.0.0')"
+        self.assertEqual(run_command(["python3", "-c", said]), "caf\ufffd, \ufffd and 3.0.0")
+
     def test_ubuntu(self) -> None:
         """The package manager installs a file by its whole path, and the menu has its name."""
         run = _Commands("", "", "3.0.0\n")
@@ -589,6 +594,39 @@ class TestCommand(_Folder):
         self.assertIn(f"### {new.name} over {old.name}\n", page)
         self.assertIn("| SAF-6 | It is gone. | ❌ One \\| is left |\n", page)
         self.assertEqual(self._run(str(new), results=results[:1])[0], 0)
+
+    def test_the_results_are_shown_in_every_character_set(self) -> None:
+        """A log of Windows is written in cp1252, which knows neither ✅ nor ❌."""
+        in_cp1252 = {
+            **os.environ,
+            "PYTHONIOENCODING": "cp1252",
+            "PYTHONUTF8": "0",
+            # Nothing of it belongs on the page of a job that runs this test.
+            check_installers.SUMMARY_ENV: "",
+        }
+
+        def run(*program: str, log: Any = subprocess.PIPE) -> subprocess.CompletedProcess[bytes]:
+            return subprocess.run(
+                [sys.executable, "-c", *program],
+                cwd=ROOT, env=in_cp1252, stdout=log, stderr=subprocess.STDOUT, check=False,
+            )  # fmt: skip
+
+        self.assertIn(b"UnicodeEncodeError", run("print('✅')").stdout)
+        program = """
+import sys
+from scripts import check_installers
+from scripts.installer_check.checks import Result
+results = [Result("INS-1", "It starts."), Result("SAF-6", "It ends.", "Il est resté là")]
+check_installers.try_all = lambda _: iter(results)
+sys.exit(check_installers.main(sys.argv[1:]))
+"""
+        new = str(self.write("Career.Architect_3.1.0_x64-setup.exe"))
+        file = self.folder / "log.txt"
+        with file.open("wb") as log:
+            self.assertEqual(run(program, new, log=log).returncode, 1)
+        for said in (run(program, new).stdout, file.read_bytes()):
+            self.assertIn("INS-1: It starts. ✅", said.decode("utf-8"))
+            self.assertIn("SAF-6: It ends. ❌ Il est resté là", said.decode("utf-8"))
 
     def test_the_driver_is_started_when_it_is_named(self) -> None:
         """With the stand-in of Gemini in the place of the real one."""

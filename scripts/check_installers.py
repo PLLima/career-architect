@@ -31,6 +31,7 @@ from scripts.installer_check.window import (
     gemini_stand_in,
     windows_through,
 )
+from src.desktop_backend import use_utf8_output
 
 # Where GitHub shows what a job has to say.
 SUMMARY_ENV = "GITHUB_STEP_SUMMARY"
@@ -73,6 +74,8 @@ def report(title: str, results: Sequence[Result]) -> str:
 
 def main(argv: Sequence[str] | None = None, system: System | None = None) -> int:
     """Command-line entry; exits with 1 when a test failed."""
+    # Windows writes to a log in a character set that has no ✅.
+    use_utf8_output(sys.stdout, sys.stderr)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("installer", type=Path, help="The installer to try.")
     parser.add_argument("--over", type=Path, help="An older installer, to update from.")

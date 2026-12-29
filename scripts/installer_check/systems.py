@@ -34,7 +34,13 @@ Run = Callable[[Sequence[str]], str]
 def run_command(command: Sequence[str]) -> str:
     """What a command says that has to succeed."""
     done = subprocess.run(
-        list(command), capture_output=True, text=True, timeout=_COMMAND_SECONDS, check=False
+        list(command),
+        capture_output=True,
+        # What is read from it is plain ASCII. The rest can be in any character set of Windows.
+        encoding="utf-8",
+        errors="replace",
+        timeout=_COMMAND_SECONDS,
+        check=False,
     )
     if done.returncode not in _DONE:
         said = " ".join((done.stderr or done.stdout).split())[-400:]

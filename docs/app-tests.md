@@ -59,7 +59,7 @@ GitHub runs both programs after every change of the main branch, and the tests b
 
 Once a release is published, start **Try the Installers** by hand under **Actions** on GitHub (**Run workflow**). It installs the release on new computers with Ubuntu, Windows (`.exe` and `.msi`) and macOS, starts it from the menu, kills it, and updates to it from the release before and from version 2.3.0.
 
-The page of the run has a table with the number of each test and what went wrong. It costs nothing, takes no key, and cannot change or stop a release.
+The page of the run has a table with the number of each test and what went wrong. It fills up while the tests run, and each failure is also shown as an annotation, which can be read without a login. It costs nothing, takes no key, and cannot change or stop a release.
 
 | Test | Where | What is still left for you |
 | :--- | :--- | :--- |

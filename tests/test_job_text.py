@@ -19,7 +19,7 @@ from src.utils.job_text import (
 # Belongs to `FIT_VERSION`. When the test below fails, the words that a text is read with changed:
 # raise the version by one, and put the new value here. Else the jobs that are stored already
 # keep what the old words found.
-_WORDS_OF_THIS_VERSION = "f07f56a5edfefe2e"
+_WORDS_OF_THIS_VERSION = "f092facc3eb67454"
 
 
 def _words_of_the_app() -> str:
@@ -35,6 +35,8 @@ def _words_of_the_app() -> str:
         sorted((name, sorted(words)) for name, words in job_text._WORDS_OF.items()),
         sorted((name, form.pattern) for name, form in job_text._ASKED.items()),
         job_tools._KNOWN,
+        job_tools._NO_TOOL.pattern,
+        sorted((name, form.pattern) for name, form in job_tools._ONLY_WITH.items()),
         [(key, known.clear.pattern) for key, known in FIELDS.items()],
         CLEAR_HITS,
         job_levels._IN_TEXT.pattern,
@@ -80,6 +82,49 @@ class TextFactsTest(unittest.TestCase):
             (" Klingon ", "Klingon"),
         ):
             self.assertEqual(spoken_language(name), language)
+
+    def test_words_that_are_no_tool(self) -> None:
+        """Seasons, products and ordinary words that are written like one."""
+        for text in (
+            "A degree that you finish between Spring 2028 and Fall 2028.",
+            "The Spring Week is for students in Java clubs, and Spring internships follow.",
+            "We hire Java developers for Fall/Spring/Summer, and in Spring '28.",
+            "You will visit the assembly line, and work on context assembly.",
+            "Our lakehouse comes with Unity Catalog.",
+            "You settle payments through SWIFT.",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(set(read_facts(text).tools) - {"Java"}, set())
+        for text, tool in (
+            ("Java, Spring and Hibernate", "Spring Boot"),
+            ("Springboot, Nest JS", "Spring Boot"),
+            ("A back end with Spring", "Spring Boot"),
+            ("You read C and assembly", "Assembly"),
+            ("x86-64 assembly", "Assembly"),
+            ("Games with Unity", "Unity"),
+            ("Apps in Swift", "Swift"),
+        ):
+            with self.subTest(text=text):
+                self.assertIn(tool, read_facts(text).tools)
+
+    def test_words_that_ask_for_nothing(self) -> None:
+        """A license for goods is no visa, and what only helps is not asked for."""
+        for text in (
+            "You can use technology under export laws without sponsorship for an export license.",
+            "We cannot offer sponsorship for an export license.",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(read_facts(text).has_no_visa)
+        self.assertTrue(read_facts("You can work here without sponsorship.").has_no_visa)
+        clearance = "Active US security clearance, or willingness to obtain a US security clearance"
+        for end, is_asked in (
+            (", is beneficial but not required.", False),
+            (" is a plus.", False),
+            (" prior to the start.", True),
+            (". Knowledge of Rust is a plus.", True),
+        ):
+            with self.subTest(end=end):
+                self.assertEqual(read_facts(f"{clearance}{end}").is_for_us_only, is_asked)
 
     def test_new_words_need_a_new_version(self) -> None:
         """What was found with the old ones is stored, and only read again by a new version."""

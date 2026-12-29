@@ -28,10 +28,11 @@ _KNOWN: Final[tuple[tuple[str, ...], ...]] = tuple(
         "Assembly|Assembler", "Verilog|SystemVerilog", "VHDL", "Solidity", "HTML", "CSS", "Lua",
         # Frameworks and libraries
         "React|React.js|ReactJS", "Angular", "Vue.js|Vue", "Node.js|NodeJS", "Next.js", "Django",
-        "Flask", "FastAPI", "Spring Boot|Spring", ".NET|ASP.NET", "PyTorch", "TensorFlow", "JAX",
-        "Keras", "Scikit-Learn|sklearn", "XGBoost", "LightGBM", "CatBoost", "pandas", "NumPy",
-        "SciPy", "Polars", "Qt", "Hugging Face|HuggingFace", "LangChain", "OpenCV", "OpenGL",
-        "Vulkan", "CUDA", "OpenCL", "DirectX", "Metal API", "Unity", "Unreal Engine|Unreal",
+        "Flask", "FastAPI", "Spring Boot|SpringBoot|Spring", ".NET|ASP.NET", "PyTorch",
+        "TensorFlow", "JAX", "Keras", "Scikit-Learn|sklearn", "XGBoost", "LightGBM", "CatBoost",
+        "pandas", "NumPy", "SciPy", "Polars", "Qt", "Hugging Face|HuggingFace", "LangChain",
+        "OpenCV", "OpenGL", "Vulkan", "CUDA", "OpenCL", "DirectX", "Metal API", "Unity",
+        "Unreal Engine|Unreal",
         # Data and infrastructure
         "Spark|PySpark|Apache Spark", "Hadoop", "Kafka", "Airflow", "dbt", "Snowflake",
         "Databricks", "BigQuery", "PostgreSQL|Postgres", "MySQL", "MongoDB", "Redis", "Oracle DB",
@@ -58,6 +59,28 @@ _KNOWN: Final[tuple[tuple[str, ...], ...]] = tuple(
     )
 )  # fmt: skip
 _MAX_CHARS = 20_000
+# What is written like a tool and is another thing: a part of a product, the network of the
+# banks, and a season, next to a year, another season, or what happens then.
+_SEASON = "(?i:summer|fall|autumn|winter)"
+_AND = "(?:[ /,&-]+(?:and |or |to )?)"
+_THEN = "(?i:weeks?|semester|term|break|quarter|insight|interns?|internships?|graduates?)"
+_NO_TOOL = re.compile(
+    rf"\bUnity Catalog\b|\bSWIFT\b|\b{_SEASON}{_AND}Spring\b"
+    rf"|\bSpring(?=[ '’-]*(?:20)?\d\d\b| {_THEN}\b|{_AND}{_SEASON}\b)"
+)
+# Words that are a tool only on a line about their kind: not "the assembly line", nor "in Spring".
+_ONLY_WITH: Final = {
+    "Spring": re.compile(
+        r"\b(?:java|kotlin|hibernate|jpa|jee|j2ee|jakarta|angular|framework|micro-?services?"
+        r"|back[- ]?end)\b",
+        re.IGNORECASE,
+    ),
+    "Assembly": re.compile(
+        r"(?<!\w)(?:c|c\+\+|rust|languages?|langages?|x86(?:-64)?|arm|risc-?v|low-level|bas niveau"
+        r"|compilers?|firmware|embedded)(?![\w+#])",
+        re.IGNORECASE,
+    ),
+}
 
 
 _WORD_RE: Final = re.compile(r"\w+")
@@ -104,15 +127,22 @@ def tool_skills(profile: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(filter(None, names))
 
 
+def _is_on(line: str, name: str) -> bool:
+    """Whether a line names a tool, and not only an ordinary word that is written like it."""
+    kind = _ONLY_WITH.get(name)
+    return is_in_text(name, line) and (kind is None or kind.search(line) is not None)
+
+
 def _named_in(text: str, names: Mapping[str, Sequence[_Name]]) -> tuple[str, ...]:
     # Line by line, because to look for each name in a whole text takes much longer.
-    lines = [(line, nfkd_key(line)) for line in text[:_MAX_CHARS].split("\n")]
+    told = _NO_TOOL.sub("-", text[:_MAX_CHARS])
+    lines = [(line, nfkd_key(line)) for line in told.split("\n")]
     words = {word for _, plain in lines for word in _WORD_RE.findall(plain)}
     named: dict[str, tuple[int, int]] = {}
     for tool in (tool for first in words & names.keys() for tool in names[first]):
         for number, (line, plain) in enumerate(lines):
             # "Go to market" and "R&D" name no language.
-            if tool.key in plain and is_in_text(tool.name, line):
+            if tool.key in plain and _is_on(line, tool.name):
                 word = re.search(rf"(?<!\w){re.escape(tool.key)}", plain)
                 place = (number, word.start() if word else 0)
                 named[tool.shown] = min(place, named.get(tool.shown, place))

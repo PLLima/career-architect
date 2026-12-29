@@ -57,12 +57,14 @@ _PHD_TEXT = re.compile(
 )
 _US_ONLY = re.compile(
     r"\bITAR\b|\bU\.?S\.? (?:citizen(?:ship)?s?|persons?)\b(?! or equivalent)"
-    r"|(?:active|obtain|eligib\w+ for) (?:an? )?(?:[\w/.]+ ){0,3}security clearance",
+    r"|(?:active|obtain|eligib\w+ for) (?:an? )?(?:[\w/.]+ ){0,3}security clearance"
+    r"(?![^.\n]{0,120}\b(?:not required|beneficial|preferred|desir\w+|(?:a|is) (?:big )?plus)\b)",
     re.IGNORECASE,
 )
 _NO_VISA = re.compile(
-    r"(?:not|unable|cannot|can't|won't|no)\b[^.\n]{0,60}\b(?:sponsor\w*)\b[^.\n]{0,40}"
-    r"|without (?:the need for |requiring )?(?:visa |employer )?sponsorship",
+    r"(?:not|unable|cannot|can't|won't|no)\b[^.\n]{0,60}\bsponsor\w*\b(?! for an? export)"
+    # An export license is about the work, and not about who may do it.
+    r"|without (?:the need for |requiring )?(?:visa |employer )?sponsorship(?! for an? export)",
     re.IGNORECASE,
 )
 _LANGUAGES: Final = {

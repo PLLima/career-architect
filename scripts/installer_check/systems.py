@@ -252,6 +252,14 @@ Get-Process career-architect | Where-Object MainWindowHandle -ne 0 | ForEach-Obj
 """
 
 
+def _long(path: str) -> Path:
+    """
+    A path with the names that people see. The `.msi` writes the short ones of old into its
+    shortcuts, such as CAREER~1.EXE for career-architect.exe.
+    """
+    return Path(path).resolve() if "~" in path else Path(path)
+
+
 def _main_version(said: str) -> str:
     """The first number of the version in a text; 0 when there is none."""
     found = re.search(r"\d+(?=(?:\.\d+){3})", said)
@@ -304,7 +312,7 @@ class Windows(System):
 
     def menu(self) -> list[Entry]:
         return [
-            Entry(("cmd", "/c", "start", "", entry["Link"]), Path(entry["Program"]))
+            Entry(("cmd", "/c", "start", "", entry["Link"]), _long(entry["Program"]))
             for entry in self._found(_MENU)
         ]
 
@@ -317,7 +325,7 @@ class Windows(System):
 
     def running(self) -> dict[int, Path]:
         found = self._found(_RUNNING)
-        return {program["ProcessId"]: Path(program["ExecutablePath"]) for program in found}
+        return {program["ProcessId"]: _long(program["ExecutablePath"]) for program in found}
 
     def native_driver(self) -> str:
         # GitHub calls it EdgeWebDriver there, and EDGEWEBDRIVER in its documentation.

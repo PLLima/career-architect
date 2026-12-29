@@ -201,6 +201,17 @@ class TestSystems(_Folder):
         self.assertEqual(run.asked[4], ["msiexec", "/x", "{4-2}", "/qn", "/norestart"])
         self.assertIn("SetWindowPos", run.asked[-1][-1])
 
+    def test_windows_with_short_names(self) -> None:
+        """The app is found by its real name, also when the menu and the processes shorten it."""
+        program = self.write("Career Architect/career-architect.exe")
+        short = self.folder / "CAREER~1.EXE"
+        short.symlink_to(program)
+        link = json.dumps([{"Link": "Career Architect.lnk", "Program": str(short)}])
+        (entry,) = self._windows(link).menu()
+        self.assertEqual(entry.program, program.resolve())
+        process = json.dumps([{"ProcessId": 7, "ExecutablePath": str(short)}])
+        self.assertEqual(self._windows(process).running(), {7: program.resolve()})
+
     def test_windows_without_the_app(self) -> None:
         """Nothing is there before it is installed, and its uninstaller has an end."""
         self.assertEqual(self._windows("[]").menu(), [])

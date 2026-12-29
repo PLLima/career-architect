@@ -27,7 +27,9 @@ from src.utils.job_harvest import (
     Pace,
     completed,
     is_board,
+    jobs_on,
 )
+from src.utils.job_lists import ListedJob
 from src.utils.job_sources import SOURCES, Source, searches_for
 from src.utils.running_work import RunStoppedError, stoppable_run
 from src.utils.site_answers import (
@@ -170,6 +172,31 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(len(found.text), MAX_TEXT_CHARS)
         self.assertNotIn("\x00", found.title)
 
+    def test_what_job_systems_fill_a_field_with(self) -> None:
+        """An answer to a question that nobody sees is no kind of contract, and no place."""
+        extra = {
+            "Career Page Section": ["Intern", "Games"],
+            "Is Contractor Type": "No",
+            "Job Level": "6",
+            "Career Site": "us",
+            "Requisition Type": "Headcount Requisition",
+            "Candidate Type": "Intern",
+            "Contract Label": "Acme",
+        }
+        job = {
+            "id": 1,
+            "title": "Tools Engineer",
+            "absolute_url": "https://boards.greenhouse.io/acme/jobs/1",
+            "company_name": "Acme",
+            "location": {"name": "BLANK,BLANK,Multiple Locations"},
+            "metadata": [{"name": name, "value": value} for name, value in extra.items()],
+        }
+        nowhere = {**job, "absolute_url": f"{job['absolute_url']}2", "location": {"name": "N/A"}}
+        reader = _reader({GREENHOUSE: {"jobs": [job, nowhere]}})
+        first, second = reader.read_list("https://boards.greenhouse.io/acme").jobs
+        self.assertEqual(first.contract, "Intern | Games")
+        self.assertEqual((first.places, second.places), (("Multiple Locations",), ()))
+
     def test_answers_that_are_no_list(self) -> None:
         """The reason is a sentence for the person."""
         for answer in ({"error": "x"}, "<html>Hello</html>", {"jobs": {"a": 1}}):
@@ -252,6 +279,27 @@ class PageListTest(unittest.TestCase):
         self.assertEqual((said.company, said.places, said.contract), ("Beta", ("Paris",), "CDI"))
         plain = completed(OpenJob("Engineer", job.url), "You write Rust.")
         self.assertEqual((plain.company, plain.places, plain.contract), ("", (), ""))
+
+    def test_cards_that_name_the_employer_and_then_the_town(self) -> None:
+        """Also a town that the app does not know, and an employer that sounds like a country."""
+        for line, company, place in (
+            ("Acme · Le-Plessis-Robinson", "Acme", "Le-Plessis-Robinson"),
+            ("Beta ID · Toulouse", "Beta ID", "Toulouse"),
+        ):
+            details = ("Stage 6 mois Bac +5", line, "Début janvier 2027")
+            card = ListedJob("Data Analyst H/F", "https://www.stage.fr/jobs/1", details)
+            with self.subTest(line=line):
+                job = next(iter(jobs_on([card])))
+                self.assertEqual((job.company, job.places), (company, (place,)))
+                self.assertEqual(job.contract, "Stage 6 mois Bac +5 | Début janvier 2027")
+
+    def test_a_page_with_one_job_is_not_its_card(self) -> None:
+        """Everything on the page stands next to it, which says nothing about the contract."""
+        around = tuple(f"Something else {number}" for number in range(12))
+        page = "https://careers.example/jobs/1"
+        card = ListedJob("Engineer", page, ("Acme · Lyon, France", *around))
+        job = next(iter(jobs_on([card])))
+        self.assertEqual((job.company, job.places, job.contract), ("Acme", ("Lyon, France",), ""))
 
     def test_a_list_of_one_employer(self) -> None:
         """Its jobs do not always name them, and a page of many employers does."""

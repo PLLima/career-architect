@@ -35,7 +35,8 @@ FIELDS: Final[Mapping[str, Field]] = {
     "quant": Field(
         "Quantitative Finance",
         _any_of(
-            r"quant(?:s|itative|itatives|itatif|itatifs|itativo|itativa)?", r"strats?",
+            # Not "Études quantitatives", which ask customers, nor "Hydrogéologie quantitative".
+            r"(?<!etudes )(?<!geologie )quant(?:s|itati(?:ve|ves|f|fs|vo|va))?", r"strats?",
             r"trad(?:er|ers|eur|eurs|euse)", r"algorithm develop\w+", r"algo(?:rithmic)? trading",
             r"systematic", r"market[ -]mak\w+", r"financial engineer\w*", r"alpha research\w*",
             r"signal research\w*", r"sales (?:and|&) trading",
@@ -46,7 +47,8 @@ FIELDS: Final[Mapping[str, Field]] = {
             r"off-cycle (?:markets|global markets)",
         ),
         _any_of(
-            r"trading", r"derivatives", r"structur(?:er|ers|ing|ation|eur)", r"ficc",
+            r"trading", r"derivatives", r"structur(?:er|ers|ing|eur)",
+            r"structuration (?:de |des )?(?:produits|derives)", r"ficc",
             r"equit(?:y|ies)", r"fixed income", r"front[ -]office", r"global markets",
             r"salle(?:s)? de marches?", r"marches financiers", r"mercado financeiro",
             r"capital markets", r"hedge funds?", r"crypto", r"commodit(?:y|ies)", r"macro",
@@ -63,13 +65,17 @@ FIELDS: Final[Mapping[str, Field]] = {
             r"(?:ingenieure?|developpeur|developpeuse|engenheir[oa]|stage|stagiaire|estagio)"
             r" (?:en |em |de )?(?:ia|ai|intelligence artificielle|inteligencia artificial)",
             r"(?:research|applied|ai|ml) scien(?:ce|tist)s?",
-            r"apprentissage (?:automatique|profond)",
+            r"apprentissage (?:automatique|profond)", r"reseaux? de neurones",
+            r"(?:chef(?:fe)? de projets?|developpement|solutions?|outils?|agents?|modeles?)"
+            r" (?:de |d'|en )?ia", r"ia agentique",
             r"aprendizado de maquina", r"spatial ai", r"applied ai", r"ai/ml", r"rl",
             r"perception", r"model(?:l)?ing (?:engineer|scientist)", r"autonomy",
+            r"(?:pre|post)[ -]?training", r"(?:graph)?rag",
         ),
         _any_of(
             r"ai", r"ia", r"artificial intelligence", r"intelligence artificielle",
-            r"inteligencia artificial", r"research engineer", r"foundation models?",
+            r"inteligencia artificial", r"research engineer",
+            r"(?:foundation|language|large|world) models?",
         ),
     ),
     "data": Field(
@@ -89,8 +95,12 @@ FIELDS: Final[Mapping[str, Field]] = {
     "software": Field(
         "Software Engineering",
         _any_of(
-            r"software", r"logiciel(?:s|le|les)?", r"swe", r"sde", r"developer", r"developers",
-            r"developp(?:eur|euse|ement)s?(?! commercial| des ventes| durable| rh)",
+            r"software", r"logiciel(?:s|le|les)?", r"swe", r"sde",
+            r"(?<!business )developers?",
+            r"(?<!business )developp(?:eur|euse)s?(?! commercial| des ventes| d'affaires)",
+            # Alone, the word is about products, skills and sales, too.
+            r"developpements? (?:informatique|web|mobile|applicatif|full[ -]?stack|embarque"
+            r"|java|python|c\+\+|firmware|(?:d'|de )?(?:applications?|logiciels?|firmware))",
             r"desenvolved(?:or|ora|ores)", r"desenvolvimento de (?:software|sistemas)",
             r"programm(?:er|ers|ing|eur)", r"programad(?:or|ora)", r"full[ -]?stack",
             r"back[ -]?end", r"front[ -]?end",
@@ -98,14 +108,15 @@ FIELDS: Final[Mapping[str, Field]] = {
             r"mobile", r"ios", r"android", r"python", r"java", r"typescript", r"javascript",
             r"react", r"\.net", r"c#", r"golang", r"scala",
             r"game(?:play)? (?:engineer|programmer)",
-            r"(?:ingenieure?|genie|stage|stagiaire|etudes) (?:en )?informatique", r"informatique",
+            r"(?<!support )(?<!technicien )(?<!assistance )informatique",
             r"engenh(?:aria|eir[oa]) de (?:software|computacao)", r"ciencia da computacao",
             r"computer science", r"(?:test|qa) automation", r"formal (?:methods|verification)",
             r"softwareentwick\w+", r"entwickler\w*", r"forward deployed engineer\w*",
         ),
         _any_of(
             r"tech(?:nology|nologie)?", r"it", r"application engineer\w*",
-            r"applications?", r"digital", r"product engineer\w*", r"computing", r"ti",
+            r"applications", r"product engineer\w*", r"computing", r"ti",
+            r"systemes? d'information",
         ),
     ),
     "architecture": Field(
@@ -116,6 +127,8 @@ FIELDS: Final[Mapping[str, Field]] = {
             r"platform engineer\w*", r"(?:software|solutions?|system\w*|cloud|enterprise|technical)"
             r" architect\w*", r"architecte? (?:logiciel|solutions?|technique|cloud|si|systeme)s?",
             r"arquitet[oa] de (?:solucoes|software|sistemas|nuvem)", r"kubernetes",
+            r"ci ?[-/&]? ?cd", r"administrat(?:eur|rice|ion) (?:des )?(?:systemes?|reseaux?)",
+            r"systemes? (?:et|&) reseaux?", r"reseaux? (?:informatiques?|telecoms?)",
             r"network (?:engineer\w*|develop\w+|reliability)", r"production engineer\w*",
             r"linux engineer\w*", r"systems engineer\w*", r"ingenieure? (?:systemes?|reseaux?|cloud"
             r"|devops|infrastructures?)", r"engenheir[oa] de (?:infraestrutura|redes|sistemas)",
@@ -123,7 +136,8 @@ FIELDS: Final[Mapping[str, Field]] = {
             r"it (?:operations|systems?|infrastructure)",
         ),
         _any_of(
-            r"infrastructure", r"platforms?", r"systems", r"systemes?", r"network", r"reseaux?",
+            # Not "réseau" and "système", which are also those of water, heat and brakes.
+            r"infrastructure", r"platforms?", r"systems", r"network",
         ),
     ),
     "low_level": Field(
@@ -138,10 +152,11 @@ FIELDS: Final[Mapping[str, Field]] = {
             r"|engineer)", r"device drivers?", r"performance engineer\w*", r"gnc",
             r"flight software",
             r"(?:hardware|design) verification", r"hardware (?:engineer\w*|design\w*|develop\w*)",
-            r"digital (?:design|circuits?)", r"electronique numerique", r"avionics", r"simulation",
+            r"digital (?:design|circuits?)", r"electronique numerique", r"avionics",
+            r"simulation (?:engineer|software|platform)\w*", r"systems? on chip",
             r"controls? (?:engineer|software)\w*", r"autonomous systems?", r"drones?", r"uav",
         ),
-        _any_of(r"hardware", r"autonomy", r"algorithms?", r"algorithmes?", r"performance"),
+        _any_of(r"hardware", r"autonomy", r"algorithms?", r"algorithmes?"),
     ),
     "security": Field(
         "Cybersecurity",
@@ -150,9 +165,10 @@ FIELDS: Final[Mapping[str, Field]] = {
             r"(?:security|appsec|infosec) (?:engineer\w*|research\w*|analy\w+|software|develop\w+)",
             r"(?:application|information|product|cloud|network|software) security",
             r"red team\w*", r"pentest\w*", r"cryptograph\w+", r"securite (?:informatique|si)",
-            r"seguranca da informacao",
+            r"seguranca da informacao", r"securite des (?:systemes|reseaux|donnees|applications)",
         ),
-        _any_of(r"security", r"securite"),
+        # Not "sécurité", which is mostly that of people at work, or the name of a department.
+        _any_of(r"security"),
     ),
 }  # fmt: skip
 
@@ -167,12 +183,16 @@ _OTHER_WORK = _any_of(
     r"account manag\w+",
     r"customer\w*", r"client\w*", r"service client", r"support (?:specialist|associate|agent)",
     r"human resources", r"hr", r"rh", r"ressources humaines", r"recursos humanos", r"people",
-    r"recruit\w*", r"recrut\w*", r"talent acquisition", r"legal", r"counsel", r"juridique",
+    r"recruit\w*", r"recrut\w*", r"talent (?:acquisition|management|associate)",
+    r"total rewards", r"legal", r"counsel", r"juridique",
     r"juriste",
     r"juridico", r"avocate?", r"lawyer", r"paralegal", r"compliance", r"conformite", r"audit\w*",
     r"account(?:ant|ants|ing)", r"comptab\w+", r"contab\w+", r"tax", r"fiscal\w*", r"treasury",
-    r"tresorerie", r"payroll", r"paie", r"finance", r"financas", r"fp&a", r"control(?:e|er|ler)s?",
-    r"controle(?:ur|use)? de gestion", r"communications?", r"comunicacao", r"public relations",
+    r"tresorerie", r"payroll", r"paie", r"finance", r"financas", r"fp&a", r"controllers?",
+    r"(?:financial|product|cost|export) control", r"controle(?:ur|use)?s? (?:de gestion|internes?"
+    r"|qualite|financiere?s?|budgetaire)", r"controladoria", r"controle de gestao",
+    r"(?<!protocoles de )(?<!systemes de )(?<!wireless )communications?", r"comunicacao",
+    r"public relations",
     r"social media", r"content", r"contenu", r"seo", r"sea", r"copywrit\w+", r"editorial",
     r"journalis\w+",
     r"(?:product|graphic|ux|ui|ux/ui|visual|brand|interior|motion|web) design\w*", r"designer",
@@ -182,7 +202,8 @@ _OTHER_WORK = _any_of(
     r"workplace", r"nurse", r"infirmi\w+", r"medical", r"clinical", r"pharma\w*", r"biolog\w+",
     r"chemi\w+", r"chimi\w+", r"technician", r"technicien(?:ne)?", r"tecnico", r"welder",
     r"machinist",
-    r"fabricat\w+", r"assembl\w+", r"inspector", r"operator", r"warehouse", r"driver", r"chef",
+    r"fabricat\w+", r"assembl\w+", r"inspector", r"operator", r"warehouse",
+    r"driver(?! (?:understanding|assist\w*|monitoring|software))", r"chef",
     r"cook",
     r"barista", r"cuisin\w+", r"mechanic(?:al|s)?", r"mecani\w+", r"civil", r"structur(?:al|es)",
     r"electrical", r"electrician", r"electrotechni\w+", r"materials?", r"materiaux",
@@ -199,8 +220,11 @@ _OTHER_WORK = _any_of(
     r"product owner",
     r"chef(?:fe)? de projet", r"gerente", r"strategy", r"strategi(?:e|que|st)", r"estrategia",
     r"operations?", r"operacoes", r"teach\w*", r"tutor", r"instructor", r"writer", r"translator",
-    r"training", r"formation", r"security guard", r"agent de securite", r"retail", r"partnerships?",
-    r"communit(?:y|ies)", r"knowledge management", r"chess",
+    r"(?<!pre-)(?<!post-)(?<!model )training", r"formation", r"security guard",
+    r"agent de securite", r"retail", r"partnerships?",
+    r"(?<!talent )communit(?:y|ies)", r"knowledge management", r"chess", r"pmo", r"affaires",
+    r"travaux", r"dessinat(?:eur|rice)", r"projet(?:eur|euse)", r"photograph\w*", r"sommel\w+",
+    r"magasini\w+", r"ouvrages",
 )  # fmt: skip
 # "Trade support" and the like settle trades that others made.
 _NOT_TRADING = re.compile(
@@ -226,9 +250,19 @@ class NamedFields:
         return not (self.fields or self.is_other)
 
 
+# "Ingénieur(e)", "Ingénieur·e", "Développeur/euse": the second ending of a French word.
+_ENDINGS = re.compile(r"(?<=[a-z]{3})(?:\((?:n?e|euse|se|trice|rice)\)|[/·.](?:n?e|euse|se|trice"
+                      r"|rice))s?(?![\w/])")  # fmt: skip
+
+
+def _plain(text: str) -> str:
+    """A text in the form of the words above."""
+    return _ENDINGS.sub("", nfkd_key(text).replace("’", "'"))
+
+
 def fields_in(title: str) -> NamedFields:
     """The fields that a title names. A clear word counts more than work in another field."""
-    plain = _NOT_TRADING.sub(" operations ", " ".join(nfkd_key(title).split()))
+    plain = _NOT_TRADING.sub(" operations ", " ".join(_plain(title).split()))
     clear = [key for key, known in FIELDS.items() if re.search(known.clear, plain)]
     loose = [key for key, known in FIELDS.items() if re.search(known.loose, plain)]
     is_other = bool(_OTHER_WORK.search(plain))
@@ -242,7 +276,7 @@ def fields_in_text(text: str, least: int = CLEAR_HITS) -> tuple[str, ...]:
     The fields that the text of a job is about, the one it speaks of the most first. Each has
     to be named `least` times.
     """
-    plain = nfkd_key(text[:_TEXT_CHARS])
+    plain = _plain(text[:_TEXT_CHARS])
     hits = {key: sum(1 for _ in re.finditer(known.clear, plain)) for key, known in FIELDS.items()}
     return tuple(sorted((key for key in hits if hits[key] >= least), key=lambda k: -hits[k]))
 

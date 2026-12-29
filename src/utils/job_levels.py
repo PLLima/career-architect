@@ -41,9 +41,9 @@ _ABOUT_THEM = _any_of(
 # life of a company in English.
 _STAGE = (
     r"(?<!early )(?<!early-)(?<!late )(?<!late-)(?<!growth )(?<!growth-)(?<!seed )(?<!multi-)"
-    r"(?<!second )(?<!first )(?<!upper )(?<!on )(?<!on-)(?<!any )(?<!all )(?<!mid-)"
-    r"stages?(?![ -]?(?:\d|[ivx]+\b|manag|hand|system|structur|light|produc|technic|direct|test"
-    r"|engineer\b|separat|company|compani|startup|design|set))"
+    r"(?<!second )(?<!first )(?<!upper )(?<!senior )(?<!on )(?<!on-)(?<!any )(?<!all )"
+    r"(?<!mid-)stages?(?![ -]?(?:\d|[ivx]+\b|manag|hand|system|structur|light|produc|technic|direct"
+    r"|test|engineer\b|separat|company|compani|startup|design|set|fluids?\b))"
 )
 _LEVEL_WORDS: Final[tuple[tuple[JobLevel, re.Pattern[str]], ...]] = (
     (
@@ -101,6 +101,9 @@ _EXPERIENCED = _any_of(
 )  # fmt: skip
 _PERMANENT = _any_of(r"cdi", r"permanent", r"unbefristet\w*")
 _FULL_TIME = _any_of(r"full[ -]?time", r"cdi", r"permanent")
+_EMPLOYED = _any_of(r"full[ -]?time", r"regular", r"employee-regular")
+# "Stage 6 mois Ingénieur": in front of a kind of contract, the word is never a part of a rocket.
+_STAGE_CONTRACT = re.compile(r"\W*stage\b", re.IGNORECASE)
 # What the text of a job says about it when its title does not.
 _IN_TEXT = _any_of(
     r"(?:this|our|the|summer|\d+[ -](?:week|month)s?) internships?(?: program(?:me)?)?",
@@ -125,18 +128,34 @@ def _named_in(text: str) -> tuple[JobLevel, ...]:
     return tuple(named)
 
 
+def _levels_of_contract(contract: str) -> tuple[JobLevel, ...]:
+    return ("internship",) if _STAGE_CONTRACT.match(contract) else _named_in(contract)
+
+
+def _level_among_beginners(named: tuple[JobLevel, ...], contract: str) -> tuple[JobLevel, ...]:
+    """
+    The level of a job that only its department or its contract calls one for beginners.
+    "Students & Graduates" is the name of a part of a company, and not of one level: only a job
+    for good says for whom of them it is, such as "Campus" with "Regular".
+    """
+    if not named:
+        return ("regular",)
+    is_for_good = "internship" not in named and _EMPLOYED.search(contract)
+    return ("graduate",) if is_for_good else ("unclear",)
+
+
 def levels_of(title: str, contract: str = "", department: str = "") -> tuple[JobLevel, ...]:
     """
     For whom a job is, as its title says, then its kind of contract, and then its department.
     It can be for several: "Stage ou alternance".
     """
-    named = _named_in(title)
-    if "internship" in named or "apprenticeship" in named:
-        return named
-    if by_contract := _named_in(contract):
-        if by_contract != ("unclear",):
-            return by_contract
-        named = named or by_contract
+    in_title = _named_in(title)
+    if "internship" in in_title or "apprenticeship" in in_title:
+        return in_title
+    by_contract = _levels_of_contract(contract)
+    if by_contract and by_contract != ("unclear",):
+        return by_contract
+    named = in_title or by_contract
     if "graduate" in named:
         return ("graduate",)
     # "Candidature spontanée" with a permanent contract
@@ -145,9 +164,7 @@ def levels_of(title: str, contract: str = "", department: str = "") -> tuple[Job
     if named and _FULL_TIME.search(title):
         # "Campus Quantitative Trader (Full-Time)"
         return ("graduate",)
-    named = named or _named_in(department)
-    # "Students & Graduates" is the name of a part of a company, and not of one level.
-    return ("unclear",) if named and not _named_in(title) else named or ("regular",)
+    return in_title or _level_among_beginners(named or _named_in(department), contract)
 
 
 def level_in_text(levels: tuple[JobLevel, ...], text: str) -> tuple[JobLevel, ...]:

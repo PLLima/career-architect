@@ -338,11 +338,18 @@ _COMPANY_FIRST: Final = frozenset(
 )
 
 
+# The cards of this site say "Acme · Lyon", with every town of France and many abroad.
+_COMPANY_AND_PLACE: Final = frozenset({"stage.fr"})
+# With more than this next to a job, its card is the whole page that has only this one.
+_MAX_OTHERS: Final = 8
+
+
 def _from_page(job: ListedJob) -> OpenJob:
     """
     A job of a page that lists some. Its card says where the job is and for whom, but not which
     is which, so what is no place counts as the kind of contract.
     """
+    site = site_of(urlsplit(job.url))
     company: str = ""
     places: list[str] = []
     others: list[str] = []
@@ -351,21 +358,43 @@ def _from_page(job: ListedJob) -> OpenJob:
         # "Acme · Lyon"
         parts = re.split(r"\s[·•|]\s", detail)
         there = [part for part in parts if countries_of([part]) or is_remote([part])]
+        if site in _COMPANY_AND_PLACE and len(parts) == 2:
+            there = parts[1:]
         places += there
         rest = [part for part in parts if part not in there]
         if there and rest and not company:
             company = rest.pop(0)
         others += rest
     is_named = bool(details) and details[0] in others
-    if is_named and not company and site_of(urlsplit(job.url)) in _COMPANY_FIRST:
+    if is_named and not company and site in _COMPANY_FIRST:
         company = others.pop(others.index(details[0]))
         if not places and others:
             places = [others.pop(0)]
-    return OpenJob(_title_of(job), job.url, company, tuple(places), contract=" | ".join(others))
+    contract = " | ".join(others) if len(others) <= _MAX_OTHERS else ""
+    return OpenJob(_title_of(job), job.url, company, tuple(places), contract=contract)
 
 
 _FACT = re.compile(r"^(Company|Place|Contract): (.{1,300})$", re.MULTILINE)
 _HEAD_CHARS: Final = 1_500
+
+
+# What employers fill a field with that has to have something in it, and marks of their own.
+_NO_PLACE = re.compile(r"(?:perm - )?n/?a|none|tbd|location", re.IGNORECASE)
+_BLANK_PARTS = re.compile(r"\bBLANK\b[, ]*")
+_NO_KIND = re.compile(
+    r"n/?a|none|tbd|yes|no|true|false|\d+|(?-i:[a-z]{2})|(?!intern).*\brequisition", re.IGNORECASE
+)
+
+
+def _places_of(job: OpenJob) -> tuple[str, ...]:
+    places = (_BLANK_PARTS.sub("", place).strip() for place in job.places)
+    return tuple(dict.fromkeys(p for p in places if p and not _NO_PLACE.fullmatch(p)))
+
+
+def _kinds_of(job: OpenJob) -> str:
+    """What is said about the contract, each thing once, and without the employer's name."""
+    kinds = (kind for kind in dict.fromkeys(job.contract.split(" | ")) if kind != job.company)
+    return " | ".join(kind for kind in kinds if not _NO_KIND.fullmatch(kind))
 
 
 def _tidied(jobs: Iterable[OpenJob]) -> tuple[OpenJob, ...]:
@@ -375,7 +404,8 @@ def _tidied(jobs: Iterable[OpenJob]) -> tuple[OpenJob, ...]:
         title = check_line(job.title[:MAX_LINE_CHARS], MAX_LINE_CHARS)
         if title and re.match(r"https?://\S+$", job.url):
             text = check_text(job.text[:MAX_TEXT_CHARS], MAX_TEXT_CHARS)
-            kept.setdefault(job.url, replace(job, title=title, text=text))
+            tidy = replace(job, title=title, text=text, places=_places_of(job))
+            kept.setdefault(job.url, replace(tidy, contract=_kinds_of(job)))
     return tuple(kept.values())
 
 

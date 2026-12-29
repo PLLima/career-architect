@@ -156,6 +156,12 @@ const PICTURES = {
   },
   'career-database': (app) => app.openSection(/^Projects/),
   applications: addApplications,
+  'job-digest': async (app) => {
+    await app.goTo(6);
+    await app.button('Look for Jobs').click();
+    await app.page.getByRole('heading', { name: /new jobs today$/ }).waitFor({ timeout: 60_000 });
+    await app.page.getByRole('button', { name: 'Show Why' }).first().click();
+  },
 };
 
 const { words } = readArguments();

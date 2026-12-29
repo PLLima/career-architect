@@ -2,6 +2,8 @@
 
 The **Job Digest** reads the public job lists of many employers for you, and shows the jobs that fit what you look for. It uses no AI, so it costs nothing, and nothing about you is sent to any site.
 
+![The Job Digest with the jobs that fit and the reasons for one of them](../images/job-digest.png)
+
 - [When it looks for jobs](#when-it-looks-for-jobs)
 - [What you look for](#what-you-look-for)
 - [The jobs it found](#the-jobs-it-found)

@@ -35,7 +35,7 @@ from src.utils.site_answers import (
     UnreadablePageError,
     ask_site,
 )
-from src.utils.site_rules import may_ask
+from src.utils.site_rules import may_ask, rules_address
 
 MAX_TEXT_CHARS: Final = 30_000
 MAX_LINE_CHARS: Final = 300
@@ -447,7 +447,11 @@ class JobReader:
         if urlsplit(address).hostname in self._pausing:
             raise UnreadablePageError(TOO_OFTEN, 429)
         if not is_allowed:
-            raise UnreadablePageError(NOT_ALLOWED)
+            with self._lock:
+                rules = self._rules.get(rules_address(address))
+            # A site that cannot show its rules now, as without a connection, forbids nothing.
+            unshown = rules if isinstance(rules, UnreadablePageError) else None
+            raise unshown or UnreadablePageError(NOT_ALLOWED)
 
     def read_list(self, url: str) -> Harvest:
         """All jobs of the list at `url`, or an `UnreadablePageError` that says why not."""

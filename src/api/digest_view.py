@@ -6,7 +6,6 @@ and the Career Database, so that it never says something that is not so any more
 from __future__ import annotations
 
 import datetime
-from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
@@ -103,7 +102,6 @@ class DigestNow:
     def digest(self, store: FoundJobStore) -> Digest:
         """Everything that the view shows."""
         person = self.person
-        jobs = self._jobs(store)
         return Digest(
             settings=self.settings,
             defaults=DigestDefaults(
@@ -114,8 +112,8 @@ class DigestNow:
             ],
             sources=[self._source(source) for source in self.sources],
             searches=self._searches(),
-            jobs=jobs,
-            look=self._look(jobs),
+            jobs=self._jobs(store),
+            look=self._look(),
         )
 
     def _source(self, source: Source) -> DigestSource:
@@ -156,7 +154,7 @@ class DigestNow:
             for one in found
         ]
 
-    def _look(self, jobs: Sequence[FoundJobSchema]) -> LookState:
+    def _look(self) -> LookState:
         stored, look, today = self.stored, self.stored.look, self.today.isoformat()
         left = stored.looks_left(today)
         if look is None:

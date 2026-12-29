@@ -1,6 +1,6 @@
 """
 The manual tests about installing, stopping, updating and removing the app, under the numbers
-that they have in `MANUAL_TESTS.md`.
+that they have in `docs/app-tests.md`.
 """
 
 from __future__ import annotations

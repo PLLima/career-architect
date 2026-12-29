@@ -1,4 +1,4 @@
-/** "13. Stop, close and crash (SAF)" of MANUAL_TESTS.md, by number. */
+/** "13. Stop, close and crash (SAF)" of docs/app-tests.md, by number. */
 import { NOTES_FILE } from './files.mjs';
 
 const NOTES = 'TEST: I built a rocket simulator.';

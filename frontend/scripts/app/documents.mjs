@@ -1,4 +1,4 @@
-/** Sections 7 to 12 of MANUAL_TESTS.md, from a job application to Saved Documents. */
+/** Sections 7 to 12 of docs/app-tests.md, from a job application to Saved Documents. */
 import { dayFromToday } from './driver.mjs';
 import { NOTES_FILE } from './files.mjs';
 

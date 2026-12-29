@@ -1,4 +1,4 @@
-/** "15. GitHub (GIT)" and "16. LinkedIn (LIN)" of MANUAL_TESTS.md, by number. */
+/** "15. GitHub (GIT)" and "16. LinkedIn (LIN)" of docs/app-tests.md, by number. */
 const NOTICE = 'This text has your own edits, which stay until you publish or discard them.';
 
 const readme = (app) => app.page.getByRole('textbox', { name: 'README to publish' });

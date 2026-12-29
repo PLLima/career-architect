@@ -1,4 +1,4 @@
-/** "18. Applications (TRK)" of MANUAL_TESTS.md, by number. */
+/** "18. Applications (TRK)" of docs/app-tests.md, by number. */
 import { FRENCH_POSTING, POSTING, dayFromToday } from './driver.mjs';
 
 const ROLE = 'Software Engineering Intern';

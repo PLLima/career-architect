@@ -1,4 +1,4 @@
-/** "6. Career Intake (INT)" of MANUAL_TESTS.md, and what is cleared there, by number. */
+/** "6. Career Intake (INT)" of docs/app-tests.md, and what is cleared there, by number. */
 import { LONG_PDF_FILE, NOTES_FILE, PDF_FILE, SCREENSHOT, WRONG_FILE } from './files.mjs';
 
 const PROJECT = 'TEST Rocket Simulator';

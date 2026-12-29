@@ -1,4 +1,4 @@
-/** Sections 7, 9, 10 and 14 of MANUAL_TESTS.md: writing documents, and what gets in the way. */
+/** Sections 7, 9, 10 and 14 of docs/app-tests.md: writing documents, and what gets in the way. */
 import { FRENCH_POSTING, POSTING } from './driver.mjs';
 import { LONG_PDF_FILE, NOTES_FILE, PDF_FILE, SCREENSHOT } from './files.mjs';
 

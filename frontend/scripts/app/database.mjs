@@ -1,4 +1,4 @@
-/** Sections 3 and 4 of MANUAL_TESTS.md, Profile Core (COR) and the career sections (SEC). */
+/** Sections 3 and 4 of docs/app-tests.md, Profile Core (COR) and the career sections (SEC). */
 const SECTIONS = [
   ['Experiences', 'Experience'],
   ['Projects', 'Project'],

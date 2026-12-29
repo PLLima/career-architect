@@ -1,5 +1,5 @@
 /**
- * Does the tests of MANUAL_TESTS.md that are marked with a robot, as a person would: in a
+ * Does the tests of docs/app-tests.md that are marked with a robot, as a person would: in a
  * real browser, with the real service behind it, an invented profile in a database in
  * memory, and a model that answers from a script. Nothing real is read, changed or paid.
  *

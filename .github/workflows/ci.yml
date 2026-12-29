@@ -123,7 +123,7 @@ jobs:
             frontend/coverage/
           retention-days: 90
 
-  # The tests of MANUAL_TESTS.md that a program does, and every view at ten window sizes,
+  # The tests of docs/app-tests.md that a program does, and every view at ten window sizes,
   # in the Chrome of the runner. All data is invented, so no secret is needed.
   browser:
     name: Manual Tests & Window Sizes

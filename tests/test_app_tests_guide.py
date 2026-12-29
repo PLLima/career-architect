@@ -1,4 +1,4 @@
-"""The guide for testing the installed app by hand names what is really on the screen."""
+"""The tests of the app, `docs/app-tests.md`, name what is really on the screen."""
 
 import html
 import re
@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GUIDE = (ROOT / "MANUAL_TESTS.md").read_text(encoding="utf-8")
+GUIDE = (ROOT / "docs" / "app-tests.md").read_text(encoding="utf-8")
 
 # Bold words of the tests that belong to the operating system.
 _SYSTEM_WORDS = {
@@ -58,7 +58,7 @@ def _tests() -> list[tuple[str, str]]:
     return re.findall(r"^\| ☐ \| ([A-Z]{3}-\d+)[^|]*(\|.+)$", full_check, re.MULTILINE)
 
 
-class TestManualTestsGuide(unittest.TestCase):
+class TestAppTestsGuide(unittest.TestCase):
     """A renamed button or a removed feature is changed in the guide too."""
 
     def test_every_label_is_in_the_interface(self) -> None:

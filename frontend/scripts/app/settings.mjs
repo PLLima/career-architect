@@ -1,4 +1,4 @@
-/** What MANUAL_TESTS.md does with the settings file and the connection (INS and ERR). */
+/** What docs/app-tests.md does with the settings file and the connection (INS and ERR). */
 const JOB = { role: 'Rocket Engineer', company: 'TEST Example Robotics' };
 const WRONG_KEY = 'AIza-check-mistyped-key';
 const FREE_KEY = 'AIza-check-free-tier';

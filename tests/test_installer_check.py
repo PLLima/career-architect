@@ -404,7 +404,7 @@ class TestPlans(_Folder):
         return Update(self.system, self.release, Release(version, self.write("old", version)))
 
     def test_a_new_installation(self) -> None:
-        """Every test passes, under the number that it has in `MANUAL_TESTS.md`."""
+        """Every test passes, under the number that it has in `docs/app-tests.md`."""
         self.system.wrong = "slow"
         opened = self.driver.texts
         real = self.driver.handle_request
@@ -420,7 +420,7 @@ class TestPlans(_Folder):
         self.assertEqual(problems, dict.fromkeys(numbers, ""))
         settings = self.system.settings.read_text(encoding="utf-8")
         self.assertIn("\nMONGODB_URI=mongodb://127.0.0.1:27017\n", settings)
-        guide = (ROOT / "MANUAL_TESTS.md").read_text(encoding="utf-8")
+        guide = (ROOT / "docs" / "app-tests.md").read_text(encoding="utf-8")
         for number in (*numbers, "UPD-1", "UPD-3"):
             self.assertRegex(guide, rf"(?m)^\| ☐ \| {number} ")
 

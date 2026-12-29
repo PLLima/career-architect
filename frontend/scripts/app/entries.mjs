@@ -1,4 +1,4 @@
-/** The rest of "4. Career sections (SEC)" of MANUAL_TESTS.md: what an entry is made of. */
+/** The rest of "4. Career sections (SEC)" of docs/app-tests.md: what an entry is made of. */
 
 const PROJECT = 'TEST Rocket Simulator';
 const named = (scope, label) => scope.getByRole('textbox', { name: new RegExp(`^${label}`) });

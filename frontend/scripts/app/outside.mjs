@@ -1,4 +1,4 @@
-/** What MANUAL_TESTS.md does outside the app: files in a folder, and links in the browser. */
+/** What docs/app-tests.md does outside the app: files in a folder, and links in the browser. */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { NOTES_FILE } from './files.mjs';

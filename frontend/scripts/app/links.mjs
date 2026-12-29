@@ -1,4 +1,4 @@
-/** The links that are read on request, by number: every field of MANUAL_TESTS.md that has them. */
+/** The links that are read on request, by number: every field in docs/app-tests.md with them. */
 
 /** The site is invented, too: `tests/app_check_website.py`. */
 const SITE = 'https://pages.invalid';

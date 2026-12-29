@@ -1,4 +1,4 @@
-/** "2. Window, navigation and keyboard (NAV)" of MANUAL_TESTS.md, by number. */
+/** "2. Window, navigation and keyboard (NAV)" of docs/app-tests.md, by number. */
 import { PDF_FILE } from './files.mjs';
 
 const VIEWS = [

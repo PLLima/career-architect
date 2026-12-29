@@ -557,10 +557,10 @@ class TestPromptGenerators(unittest.TestCase):
         self.assertIn("NEVER condense, truncate, or strip `**bold**` markers", reasoner_resume)
         self.assertIn("Expected: Jun 2027", reasoner_resume)
 
-    def test_backlog_formatting_rules_cover_all_resume_tiers(self) -> None:
+    def test_formatting_rules_cover_all_resume_tiers(self) -> None:
         """
-        Verify BACKLOG_FIXES Section 3-4 directives: Professional Summary titling and
-        indentation, SEEKING headline isolation, focusAreas ban, Education start-date
+        Verify the formatting rules of `docs/fixed-bugs.md`: Professional Summary titling
+        and indentation, SEEKING headline isolation, focusAreas ban, Education start-date
         removal, unbreakable dates, YYYY \\& YYYY achievements, black topic hyperlinks,
         French bullet labels, and `\\textbar` header separators.
         """

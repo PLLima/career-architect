@@ -1,4 +1,4 @@
-/** The files that MANUAL_TESTS.md asks to have ready, invented. */
+/** The files that docs/app-tests.md asks to have ready, invented. */
 export const NOTES_FILE = {
   name: 'notes.md',
   mimeType: 'text/markdown',

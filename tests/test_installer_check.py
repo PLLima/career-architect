@@ -639,23 +639,34 @@ class TestPlans(_Folder):
         )  # fmt: skip
 
     def test_a_window_that_stays_open(self) -> None:
-        """What a failed test leaves is ended, and does not answer in the next one."""
+        """The app is ended, so that it does not answer in the next test, also after a failure."""
         real = self.driver.handle_request
+        left: list[dict[int, Path]] = []
 
         def answer(request: httpx.Request) -> httpx.Response:
             if request.url.path == "/session":
+                left.append(self.system.processes)
                 self.system.start()
-            if request.method == "DELETE" and self.system.processes and not self.people:
+            if request.method == "DELETE" and len(left) == 2:
                 raise httpx.ReadTimeout("The driver hangs.")
-            if request.method == "DELETE":
-                self.system.processes = {}
             return real(request)
 
         with patch.object(self.driver, "handle_request", answer):
             problems = self._problems(self._new())
-        self.assertEqual({problems["INS-2"], problems["NAV-5"]}, {"The driver hangs."})
-        self.assertEqual({problems["INS-4"], problems["UPD-2"]}, {""})
-        self.assertEqual(self.system.processes, {})
+        self.assertEqual(problems.pop("NAV-5"), "The driver hangs.")
+        self.assertEqual(set(problems.values()), {""})
+        self.assertEqual([*left, self.system.processes], [{}] * 4)
+
+    def test_a_program_that_ends_before_it_is_killed(self) -> None:
+        """Nothing is wrong with that, as long as it is gone."""
+
+        def kill(number: int, _signal: int) -> None:
+            self.system.kill(number, _signal)
+            raise ProcessLookupError
+
+        with self._here(), patch.object(checks.os, "kill", kill):
+            results = list(try_all(self._over().steps()))
+        self.assertEqual({result.problem for result in results}, {""})
 
     def test_without_a_window_or_modes(self) -> None:
         """What a system cannot do is not tried."""

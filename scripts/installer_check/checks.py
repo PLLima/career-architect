@@ -159,10 +159,15 @@ class InstalledApp:
         said = httpx.get(f"{SERVICE_URL}/api/health?probe=true", timeout=60).json()
         return {part["name"]: part["detail"] for part in said["components"] if is_missing(part)}
 
+    def _kill(self, name: str) -> None:
+        for number in self._running(name):
+            # It can end by itself meanwhile. Whether it did is asked afterwards.
+            with suppress(OSError):
+                os.kill(number, getattr(signal, "SIGKILL", signal.SIGTERM))
+
     def kill(self) -> None:
         """End the app as the task manager of the system does."""
-        for number in self._running(self.entry().program.stem):
-            os.kill(number, getattr(signal, "SIGKILL", signal.SIGTERM))
+        self._kill(self.entry().program.stem)
 
     def service_is_gone(self) -> None:
         """Wait until nothing is left of the service."""
@@ -176,8 +181,7 @@ class InstalledApp:
         try:
             self.service_is_gone()
         except CheckError:
-            for number in self._running(SERVICE):
-                os.kill(number, getattr(signal, "SIGKILL", signal.SIGTERM))
+            self._kill(SERVICE)
             self.service_is_gone()
 
 
@@ -289,6 +293,8 @@ class NewInstallation(Plan):
             program = self.app.entry().program
             with self.system.open_to_driver(program), self.windows.open(program) as window:
                 yield window
+            # Whether a driver ends the app with its window is up to the driver.
+            self.app.kill()
             self.app.service_is_gone()
         except Exception:
             # The next test starts with nothing left of this one, or says itself what is wrong.

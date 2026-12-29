@@ -1,4 +1,5 @@
 import {
+  Eye,
   FileText,
   LayoutGrid,
   List,
@@ -307,7 +308,18 @@ export function ArchivedDocumentsView({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {previewOf(doc) && (
+                      <button
+                        type="button"
+                        aria-label={`Preview: ${doc.target_role || 'document'}`}
+                        onClick={() => void enlarge(doc)}
+                        className="inline-flex cursor-zoom-in items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
+                      >
+                        <Eye aria-hidden="true" className="h-3 w-3" />
+                        Preview
+                      </button>
+                    )}
                     {resolvePdfOpenUrl(doc) && (
                       <OpenLinkButton
                         href={resolvePdfOpenUrl(doc)}

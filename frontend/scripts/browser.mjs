@@ -1,9 +1,9 @@
 /** What the checks in a real browser share: which browser, its window, and the app's pages. */
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
+import { createServer, searchForWorkspaceRoot } from 'vite';
 
 const BROWSERS = [
   process.env.LAYOUT_BROWSER,
@@ -56,7 +56,15 @@ export async function servePages(port, options = {}, cacheDir = undefined) {
   const server = await createServer({
     logLevel: 'error',
     cacheDir,
-    server: { host: '127.0.0.1', port, strictPort: true, hmr: false, ...options },
+    server: {
+      host: '127.0.0.1',
+      port,
+      strictPort: true,
+      hmr: false,
+      // In a second folder of the same repository, the packages are a link to the first one.
+      fs: { allow: [searchForWorkspaceRoot(process.cwd()), realpathSync('node_modules')] },
+      ...options,
+    },
   });
   await server.listen();
   return server;

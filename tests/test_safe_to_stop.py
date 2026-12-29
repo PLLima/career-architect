@@ -66,6 +66,12 @@ SAVES = {
     ("PUT", "/api/applications/{application_id}/english"),
     ("DELETE", "/api/applications/{application_id}"),
     ("POST", "/api/companies/look-up-again"),
+    ("PUT", "/api/digest/settings"),
+    ("PUT", "/api/digest/sources"),
+    ("DELETE", "/api/digest/sources/{key}"),
+    ("POST", "/api/digest/copied-page"),
+    ("PUT", "/api/digest/jobs/{job_id}/decision"),
+    ("POST", "/api/digest/jobs/{job_id}/application"),
 }
 CAN_END_ANYWHERE = {
     ("POST", "/api/strategy/resolve"),
@@ -87,6 +93,9 @@ CAN_END_ANYWHERE = {
     ("POST", "/api/linkedin/posts"),
     ("POST", "/api/applications/{application_id}/suggestions"),
     ("POST", "/api/applications/{application_id}/match"),
+    ("POST", "/api/digest/look"),
+    ("POST", "/api/digest/sources"),
+    ("POST", "/api/digest/jobs/{job_id}/text"),
 }
 
 

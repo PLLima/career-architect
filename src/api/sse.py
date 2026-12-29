@@ -74,7 +74,12 @@ def stream_with_keepalive(
                 )
             )
         finally:
-            event_queue.put(sentinel)
+            try:
+                # What the run holds is free before anybody hears that it ended.
+                if isinstance(source, Generator):
+                    source.close()
+            finally:
+                event_queue.put(sentinel)
 
     worker = threading.Thread(target=_producer, daemon=True)
     worker.start()

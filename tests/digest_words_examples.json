@@ -1,0 +1,25 @@
+{
+  "limits": { "words": 30, "characters": 60 },
+  "valid": [
+    [[], []],
+    [["quant"], ["quant"]],
+    [["  summer   analyst ", "C++", "R&D"], ["summer analyst", "C++", "R&D"]],
+    [["Développeur", "機械学習", "2027"], ["Développeur", "機械学習", "2027"]],
+    [["trading", "trader", "trading desk"], ["trading", "trader", "trading desk"]]
+  ],
+  "invalid": [
+    { "words": ["quant, trading"], "error": "comma" },
+    { "words": ["quant", "risk; trading"], "error": "comma" },
+    { "words": ["quant", "---"], "error": "letters" },
+    { "words": ["+"], "error": "letters" },
+    { "words": ["quant", "risk", "Quant"], "error": "twice" },
+    { "words": ["Développeur", "developpeur"], "error": "twice" }
+  ],
+  "empty": ["", "   ", "\t"],
+  "bothLists": [
+    { "also": ["quant"], "never": ["sales"], "isRefused": false },
+    { "also": ["quant"], "never": ["risk", "QUANT"], "isRefused": true },
+    { "also": ["ingénieur"], "never": ["Ingenieur"], "isRefused": true },
+    { "also": ["trading"], "never": ["trading desk"], "isRefused": false }
+  ]
+}

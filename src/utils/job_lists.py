@@ -132,6 +132,9 @@ def _kind_of(address: SplitResult) -> tuple[str, ...] | None:
     return _kind_by_words(address) if is_page else None
 
 
+_BEFORE_EMPLOYER = frozenset({"companies", "company", "employers", "entreprises"})
+
+
 def _kind_by_words(address: SplitResult) -> tuple[str, ...] | None:
     """The kind of an address that says in a word that it is about jobs."""
     site = site_of(address)
@@ -142,7 +145,10 @@ def _kind_by_words(address: SplitResult) -> tuple[str, ...] | None:
     # `/jobs/42`: what names one job stands behind the word for all of them.
     before = [at for at in named if at < len(parts) - 1]
     if before:
-        return (site, *parts[: before[-1] + 1], str(len(parts) - before[-1] - 1))
+        # `/companies/acme/jobs/42`: the jobs of all employers of a site are of one kind.
+        employers = {at + 1 for at, part in enumerate(parts) if part in _BEFORE_EMPLOYER}
+        same = ("*" if at in employers else part for at, part in enumerate(parts[: before[-1]]))
+        return (site, *same, parts[before[-1]], str(len(parts) - before[-1] - 1))
     has_number = any(re.search(r"\d", part) for part in parts)
     if named and re.search(r"\d", address.query) and not has_number:
         return (site, *parts, *sorted(key for key, _ in parse_qsl(address.query)))

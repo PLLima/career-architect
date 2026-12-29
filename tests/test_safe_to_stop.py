@@ -31,6 +31,7 @@ from src.utils.running_work import (
     RunStoppedError,
     ServiceLeavingError,
     raise_if_stopped,
+    stop_of_this_run,
     stoppable_run,
 )
 from tests.shared_fixtures import LocalClient
@@ -65,6 +66,12 @@ SAVES = {
     ("PUT", "/api/applications/{application_id}/english"),
     ("DELETE", "/api/applications/{application_id}"),
     ("POST", "/api/companies/look-up-again"),
+    ("PUT", "/api/digest/settings"),
+    ("PUT", "/api/digest/sources"),
+    ("DELETE", "/api/digest/sources/{key}"),
+    ("POST", "/api/digest/copied-page"),
+    ("PUT", "/api/digest/jobs/{job_id}/decision"),
+    ("POST", "/api/digest/jobs/{job_id}/application"),
 }
 CAN_END_ANYWHERE = {
     ("POST", "/api/strategy/resolve"),
@@ -86,6 +93,9 @@ CAN_END_ANYWHERE = {
     ("POST", "/api/linkedin/posts"),
     ("POST", "/api/applications/{application_id}/suggestions"),
     ("POST", "/api/applications/{application_id}/match"),
+    ("POST", "/api/digest/look"),
+    ("POST", "/api/digest/sources"),
+    ("POST", "/api/digest/jobs/{job_id}/text"),
 }
 
 
@@ -167,6 +177,34 @@ class StopRunTest(unittest.TestCase):
         first_step.set()
         self.assertTrue(ended.wait(30))
         self.assertEqual(steps, ["first answer"])
+
+    def test_what_a_run_holds_is_free_before_it_is_over(self) -> None:
+        """Somebody who hears that a run ended can start the next one at once."""
+        free = threading.Event()
+
+        def run() -> Iterator[str]:
+            try:
+                yield "data: started\n\n"
+            finally:
+                free.wait(0.05)
+                free.set()
+
+        self.assertEqual(list(stream_with_keepalive(run())), ["data: started\n\n"])
+        self.assertTrue(free.is_set())
+
+        def broken() -> Iterator[str]:
+            yield "data: started\n\n"
+            raise RuntimeError("secret detail")
+
+        *_, last = stream_with_keepalive(broken())
+        self.assertIn("event: error", last)
+
+    def test_the_threads_of_a_run_can_know_what_ends_it(self) -> None:
+        """A thread that a run starts does not know the run by itself."""
+        self.assertIsNone(stop_of_this_run())
+        stop = threading.Event()
+        with stoppable_run(stop):
+            self.assertIs(stop_of_this_run(), stop)
 
     def test_no_model_is_asked_once_a_run_is_stopped(self) -> None:
         """The check sits at the only places that talk to a model."""

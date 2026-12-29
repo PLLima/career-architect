@@ -79,6 +79,11 @@ def stoppable_run(stop: threading.Event) -> Iterator[None]:
         _run_stop.reset(token)
 
 
+def stop_of_this_run() -> threading.Event | None:
+    """What ends the run of this thread, for the threads that it starts."""
+    return _run_stop.get()
+
+
 def raise_if_stopped() -> None:
     """Called before each question to a model: end a run nobody waits for."""
     stop = _run_stop.get()

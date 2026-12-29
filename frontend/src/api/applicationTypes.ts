@@ -30,6 +30,7 @@ export type State =
 export type PostingSource =
   | 'company_site'
   | 'job_board'
+  | 'job_digest'
   | 'social_network'
   | 'search'
   | 'event'

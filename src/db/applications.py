@@ -33,6 +33,7 @@ from src.api.application_schemas import (
     PostingBrief,
     PostingInput,
     PostingSchema,
+    PostingSource,
     RecordedApplication,
     StageOrderInput,
     StatusInput,
@@ -174,6 +175,12 @@ def _posting_to_read(application: ApplicationSchema) -> str:
 def _stored_step(step: HistoryStep) -> dict[str, Any]:
     dated = {"date": step.date} if step.date else {}
     return {"stage": step.stage, "state": step.state, **dated, "note": step.note}
+
+
+def _not_begun() -> dict[str, Any]:
+    """The first step of an application, as it is stored: nothing was written for it yet."""
+    today = local_now().date().isoformat()
+    return _stored_step(HistoryStep(stage="preparation", state="to_do", date=today))
 
 
 def _is_open(application: Mapping[str, Any]) -> bool:
@@ -749,6 +756,20 @@ class ApplicationRepository:
                 application = self._create(position, posting, fields)
         return self._format([application])[0]
 
+    def follow(self, posting: PostingInput, source: PostingSource) -> ApplicationSchema:
+        """
+        The open application for a position, or a new one in which nothing was done yet. Doing it
+        again gives the same one.
+        """
+        new_posting = stored_posting(posting)
+        with _CREATING:
+            position = self._find_position(new_posting)
+            application = position.open_application
+            if application is None:
+                fields = {"source": source, "eventName": "", "statusHistory": [_not_begun()]}
+                application = self._create(position, new_posting, fields)
+        return self._format([application])[0]
+
     def record_document(
         self,
         document: str,
@@ -775,15 +796,12 @@ class ApplicationRepository:
             current = self._find_open(application_id) or position.open_application
             if current is not None:
                 return self._join(current, document, document_id, posting, known)
-            first = HistoryStep(
-                stage="preparation", state="to_do", date=local_now().date().isoformat()
-            )
             answers = [_stored_answer(item) for item in known.answered_questions]
             fields = {
                 field: document_id,
                 "source": known.source,
                 "eventName": known.event_name,
-                "statusHistory": [_stored_step(first)],
+                "statusHistory": [_not_begun()],
                 "companyResearchSummary": known.company_research,
                 "answeredQuestions": answers,
             }

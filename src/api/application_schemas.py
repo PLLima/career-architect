@@ -25,8 +25,8 @@ from src.utils.entry_checks import check_line, check_text
 from src.utils.match_score import LineKind, MatchLevel, MatchPartName, Verdict
 
 PostingSource = Literal[
-    "company_site", "job_board", "social_network", "search", "event", "recruiter", "referral",
-    "school", "other",
+    "company_site", "job_board", "job_digest", "social_network", "search", "event", "recruiter",
+    "referral", "school", "other",
 ]  # fmt: skip
 # `none`: a handout or a letter on one's own initiative answers no posting.
 PostingStatus = Literal["open", "closed", "none", "unknown"]

@@ -13,6 +13,7 @@ import type { SelectOption } from '../ui/SelectMenu';
 export const SOURCE_LABELS: Record<PostingSource, string> = {
   company_site: "The company's website",
   job_board: 'A job board',
+  job_digest: 'Job Digest',
   social_network: 'A post on a social network',
   search: 'A search engine or an AI assistant',
   event: 'An event',

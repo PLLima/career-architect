@@ -21,6 +21,7 @@ import {
   statusOf,
 } from './applicationStatus';
 import type { Stage } from '../api/applicationTypes';
+import { SOURCE_LABELS } from '../components/applications/applicationMeta';
 import { stageTrack } from './stageTrack';
 import { checkDay, checkStepDay, readDay } from './days';
 
@@ -28,6 +29,13 @@ const HINTS = {
   form: 'Enter a day, such as 2026-09-30.',
   future: 'Enter a day that is not in the future.',
 };
+
+describe('how a position was found', () => {
+  it('has a name for every way that the service knows, in the same order', () => {
+    expect(Object.keys(SOURCE_LABELS)).toEqual(examples.choices.source);
+    expect(SOURCE_LABELS.job_digest).toBe('Job Digest');
+  });
+});
 
 describe('where an application can stand', () => {
   it('is the same as in the service, each with its own name', () => {

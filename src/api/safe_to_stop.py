@@ -29,19 +29,24 @@ from src.utils.running_work import (
 
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
 # These only ask a model, read a page or build a PDF to look at: nothing lasts until it is
-# saved. A match is stored by the last step, which is one write.
+# saved. A match, a list of the Job Digest and the text of a job are stored by the last step,
+# which is one write. A look stores each source with a last write that says that it was read,
+# and goes on with the others.
 _CAN_END_ANYWHERE = re.compile(
     r"/api/(strategy|pipeline|latex|jd|linkedin)/.+"
     r"|/api/intake/draft"
     r"|/api/links/read"
     r"|/api/.+/(similar|suggestions)"
     r"|/api/applications/[^/]+/match"
+    r"|/api/digest/(look|sources|jobs/[^/]+/text)"
 )
 
 
 def is_save(method: str, path: str) -> bool:
     """Whether stopping in the middle of this request could leave something half done."""
-    return method not in _READS and _CAN_END_ANYWHERE.fullmatch(path) is None
+    # A `PUT` or a `DELETE` at the same address changes what is stored.
+    can_end = method == "POST" and _CAN_END_ANYWHERE.fullmatch(path)
+    return method not in _READS and not can_end
 
 
 class _ClosedPage(threading.Event):

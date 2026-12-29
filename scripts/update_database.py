@@ -47,7 +47,7 @@ from scripts.database_update.snapshot import (
     Snapshot,
     read_everything,
 )
-from scripts.database_update.structure import STRUCTURE
+from scripts.database_update.structure import NEVER_CONVERTED, STRUCTURE
 from scripts.database_update.views import Difference, View, compare, look_at
 from src.api.http_errors import describe_error
 from src.config import Config
@@ -84,7 +84,7 @@ def rehearse(records: Records, answers: Answers) -> Rehearsal:
         merge_questions(one for judgment in conversion.left for one in judgment.questions),
         compare(before, look_at(database), conversion.written),
         Judge(Snapshot(records), answers).name_of,
-        [name for name in records if name not in STRUCTURE],
+        [name for name in records if name not in {*STRUCTURE, *NEVER_CONVERTED}],
         answers.not_needed,
     )
     return Rehearsal(records, before, findings)

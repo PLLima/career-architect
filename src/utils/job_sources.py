@@ -211,12 +211,15 @@ def _workable(words: Sequence[str], levels: Sequence[str], country: str) -> str:
 
 
 # With the countries whose jobs a site has; none is every country.
-_SEARCH_SITES: Final = (
+_SEARCHES: Final = (
     ("LinkedIn", _linkedin, frozenset[str]()),
     ("Indeed", _indeed, frozenset(_INDEED)),
     ("Welcome to the Jungle", _welcome_to_the_jungle, frozenset({"France"})),
     ("Workable", _workable, frozenset[str]()),
 )
+
+# How these sites are called wherever somebody chooses one of them.
+SEARCH_SITES: Final = tuple(site for site, _, _ in _SEARCHES)
 
 
 def searches_for(
@@ -228,7 +231,7 @@ def searches_for(
     level_words = [] if "regular" in levels else named
     return [
         PreparedSearch(site, field, country, address(words, level_words, country))
-        for site, address, known in _SEARCH_SITES
+        for site, address, known in _SEARCHES
         for country in (tuple(countries[:_MOST_COUNTRIES]) or ("",))
         if not (known and country) or country in known
         for field, words in _SEARCH_WORDS.items()

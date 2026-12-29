@@ -18,12 +18,13 @@ from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from functools import partial
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
+from zipfile import ZipFile
 
 import httpx
 
 from scripts import check_installers
-from scripts.installer_check import checks
+from scripts.installer_check import checks, systems
 from scripts.installer_check import window as windows
 from scripts.installer_check.checks import (
     NewInstallation,
@@ -200,18 +201,73 @@ class TestSystems(_Folder):
         self.assertEqual(run.asked[4], ["msiexec", "/x", "{4-2}", "/qn", "/norestart"])
         self.assertIn("SetWindowPos", run.asked[-1][-1])
 
+    def _windows(self, *answers: str, **places: str) -> Windows:
+        return Windows({"APPDATA": "a", "LOCALAPPDATA": "b", **places}, _Commands(*answers))
+
     def test_the_driver_of_edge(self) -> None:
-        """Whatever letters GitHub writes the name of its folder in, and only if it is there."""
-        places = {"APPDATA": "a", "LOCALAPPDATA": "b"}
-        self.assertEqual(Windows(places).native_driver(), "")
+        """Whatever letters GitHub writes the name of its folder in, or the one on the PATH."""
         driver = self.write("Edge Driver/msedgedriver.exe")
         for name in ("EdgeWebDriver", "EDGEWEBDRIVER"):
             with self.subTest(name=name):
-                system = Windows({**places, name: str(driver.parent)})
+                system = self._windows("[]", **{name: str(driver.parent)})
                 self.assertEqual(system.native_driver(), str(driver))
-                system = Windows({**places, name: str(self.folder)})
-                self.assertEqual(system.native_driver(), "")
+        for on_path in ("C:\\Drivers\\msedgedriver.exe", None):
+            with (
+                self.subTest(on_path=on_path),
+                patch.object(systems.shutil, "which", return_value=on_path),
+            ):
+                system = self._windows("[]", EdgeWebDriver=str(self.folder))
+                self.assertEqual(system.native_driver(), on_path or "")
+                self.assertEqual(self._windows("[]").native_driver(), on_path or "")
         self.assertEqual(Linux(self.folder).native_driver(), "")
+
+    def test_the_driver_of_edge_fits_webview(self) -> None:
+        """It opens only windows of its own main version, and Edge can have a newer one."""
+        driver = self.write("msedgedriver.exe")
+        webview = json.dumps([{"pv": "0.0.0.0"}, {"pv": "158.0.4370.45"}])
+        for said, fetched in (
+            ("Microsoft Edge WebDriver 158.0.4370.61 (933a6f1fcbad)", 0),
+            ("Microsoft Edge WebDriver 159.0.4402.78 (933a6f1fcbad)", 1),
+            ("It does not say.", 1),
+        ):
+            with (
+                self.subTest(said=said),
+                patch.object(systems, "fetch_edge_driver", return_value=Path("new")) as fetch,
+            ):
+                system = self._windows(webview, said, EdgeWebDriver=str(self.folder))
+                self.assertEqual(system.native_driver(), "new" if fetched else str(driver))
+                self.assertEqual(fetch.call_args_list, [call("158")] * fetched)
+
+    def _fetch_driver(self, newest: str) -> tuple[Path, list[str]]:
+        """Fetch a driver from a stand-in of Microsoft, and what it was asked for."""
+        driver = io.BytesIO()
+        with ZipFile(driver, "w") as archive:
+            archive.writestr("Driver_Notes/LICENSE", "")
+            archive.writestr("msedgedriver.exe", "the driver")
+        asked: list[str] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            asked.append(str(request.url))
+            said = newest.encode("utf-16") if "LATEST" in asked[-1] else driver.getvalue()
+            return httpx.Response(200, content=said)
+
+        client = partial(httpx.Client, transport=httpx.MockTransport(answer))
+        with (
+            patch.object(systems.httpx, "Client", client),
+            patch.object(systems.tempfile, "mkdtemp", return_value=str(self.folder)),
+        ):
+            return systems.fetch_edge_driver("158"), asked
+
+    def test_a_driver_of_edge_from_microsoft(self) -> None:
+        """Its list of versions is written in UTF-16, and nothing but a version is asked for."""
+        driver, asked = self._fetch_driver("158.0.4370.61\r\n")
+        self.assertEqual(driver, self.folder / "msedgedriver.exe")
+        self.assertEqual(driver.read_text(encoding="utf-8"), "the driver")
+        address = "https://msedgedriver.microsoft.com"
+        self.assertEqual(asked[0], f"{address}/LATEST_RELEASE_158_WINDOWS")
+        self.assertEqual(asked[1:], [f"{address}/158.0.4370.61/edgedriver_win64.zip"])
+        with self.assertRaisesRegex(CheckError, "names no driver of Edge for version 158"):
+            self._fetch_driver("../../other")
 
     def test_the_driver_gets_into_the_window(self) -> None:
         """Windows needs a port for it, only for this program and only as long as it is used."""

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -12,8 +13,12 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
+
+import httpx
 
 APP = "Career Architect"
 IDENTIFIER = "com.pllima.career-architect"
@@ -216,6 +221,15 @@ _RUNNING = """
 $found = Get-CimInstance Win32_Process | Where-Object ExecutablePath |
   Select-Object ProcessId, ExecutablePath
 """
+# The versions of WebView2, for all accounts or for this one.
+_WEBVIEW = r"""
+$webview = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+$places = 'HKLM:\SOFTWARE\WOW6432Node', 'HKLM:\SOFTWARE', 'HKCU:\Software'
+$found = $places | ForEach-Object {
+  Get-ItemProperty "$_\$webview" -ErrorAction SilentlyContinue
+} | Select-Object pv
+"""
+_EDGE_DRIVERS = "https://msedgedriver.microsoft.com"
 # What WebView2 is started with for a program, by the name of its file.
 _WEBVIEW_ARGUMENTS = (
     r"HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
@@ -231,6 +245,25 @@ Get-Process career-architect | Where-Object MainWindowHandle -ne 0 | ForEach-Obj
   [void]$window::SetWindowPos($_.MainWindowHandle, [IntPtr]::Zero, 0, 0, 1, 1, 4)
 }
 """
+
+
+def _main_version(said: str) -> str:
+    """The first number of the version in a text; 0 when there is none."""
+    found = re.search(r"\d+(?=(?:\.\d+){3})", said)
+    return found[0] if found else "0"
+
+
+def fetch_edge_driver(main_version: str) -> Path:
+    """The newest driver of Edge for a version, from Microsoft, as GitHub gets its own."""
+    with httpx.Client(base_url=_EDGE_DRIVERS, timeout=120) as client:
+        newest = client.get(f"/LATEST_RELEASE_{main_version}_WINDOWS").raise_for_status()
+        version = newest.content.decode("utf-16").strip()
+        if not re.fullmatch(r"\d+(?:\.\d+){3}", version):
+            raise CheckError(f"Microsoft names no driver of Edge for version {main_version}.")
+        archive = client.get(f"/{version}/edgedriver_win64.zip").raise_for_status().content
+    # The folder stays: Windows does not remove the file of a program that may still run.
+    with ZipFile(BytesIO(archive)) as opened:
+        return Path(opened.extract("msedgedriver.exe", tempfile.mkdtemp()))
 
 
 class Windows(System):
@@ -278,10 +311,15 @@ class Windows(System):
 
     def native_driver(self) -> str:
         # GitHub calls it EdgeWebDriver there, and EDGEWEBDRIVER in its documentation.
-        if folder := self.places.get("EDGEWEBDRIVER"):
-            driver = Path(folder) / "msedgedriver.exe"
-            return str(driver) if driver.is_file() else ""
-        return ""
+        driver = Path(self.places.get("EDGEWEBDRIVER", "")) / "msedgedriver.exe"
+        there = str(driver) if driver.is_file() else shutil.which("msedgedriver")
+        # It opens only windows of its own version. GitHub installs the one of the Edge browser,
+        # and WebView2, which is updated apart from it, can be another one.
+        versions = (_main_version(str(webview["pv"])) for webview in self._found(_WEBVIEW))
+        needed = next((version for version in versions if version != "0"), "")
+        if there and needed in ("", _main_version(self.run([there, "--version"]))):
+            return there
+        return str(fetch_edge_driver(needed)) if needed else ""
 
     @contextmanager
     def open_to_driver(self, program: Path) -> Iterator[None]:

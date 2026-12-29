@@ -60,7 +60,7 @@ jobs:
             RELEASE_ID="$EXISTING_ID"
             echo "Reusing existing release ${RELEASE_ID} for tag ${TAG}."
           else
-            BODY="See [README.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/README.md) and [BACKLOG_FIXES.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/BACKLOG_FIXES.md) for release notes and requirements."
+            BODY="The [changelog](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/CHANGELOG.md) says what is new, and [Install, Set Up and Update](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/install.md) what the app needs."
             RELEASE_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases" \
               --method POST \
               -f tag_name="${TAG}" \

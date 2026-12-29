@@ -282,6 +282,16 @@ export const linkTests = {
     await app.sees(/You will find a workshop, a library and a kitchen/, text);
     await expectOpened(app, ['/working-here', '/robots.txt', ...WHOLE_LIST]);
   },
+  'APP-28': async (app) => {
+    await openHandout(app, `${SITE}/offres`);
+    await readFirst(app);
+    await app.sees('List of 3 jobs, all read', links(app));
+    await app.button(/^Show Text/).click();
+    const text = links(app).getByRole('region');
+    await app.sees(/- TEST Stage Robotique\n- TEST Stage Vision\n/, text);
+    await app.seesNo(/(Voir|Garder) l'offre/, text);
+    await expectOpened(app, ['/offres']);
+  },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);
     await readFirst(app);

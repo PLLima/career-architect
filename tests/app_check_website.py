@@ -74,6 +74,15 @@ _PAGES: Final = {
         "people get a desk next to somebody who has been here for a while. "
         "<a href='/jobs'>See all openings</a>",
     ),
+    # Its links repeat the titles, for people who hear the page.
+    "/offres": "<html><head><title>TEST Offres de stage</title></head><body><main>"
+    + "".join(
+        f"<article><h2><a href='/offres/{number}'>TEST {title}</a></h2><p>Toulouse</p>"
+        f"<a href='/offres/{number}'>Voir l'offre<span> : TEST {title}</span></a>"
+        f"<a href='/garder/{number}'>Garder l'offre<span> : TEST {title}</span></a></article>"
+        for number, title in enumerate(("Stage Robotique", "Stage Vision", "Stage Calcul"), 51)
+    )
+    + "</main></body></html>",
     "/login": _page("Sign in", '<input type="password">'),
     # Where the job system leads to. Only a browser shows something here.
     "/openings": "<html><body><script>start()</script></body></html>",

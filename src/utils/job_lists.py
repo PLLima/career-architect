@@ -57,7 +57,8 @@ _NAMES_ONE = re.compile(rf"/(?:[^/]*\d[^/]*/[^/\d]*|{_NAME_PART})$|\?.*\d")
 # What a card says to act on it, not about its job.
 _ACTIONS = re.compile(
     r"(?:apply|postuler|candidatar|bewerben|save|saved|sauvegarder|enregistrer|share|partager|view|"
-    r"see|read|learn|voir|en savoir|d[ée]couvrir|details?|ver|actively hiring|"
+    r"see|read|learn|voir|en savoir|d[ée]couvrir|details?|ver|keep|garder|pr[ée]parer|"
+    r"actively hiring|"
     r"be an early applicant|easy apply|candidature simplifi[ée]e|submit|copy link|email a friend|"
     r"envoyer|enviar|enviando)\b.{0,32}|actions|new|nouveau|novo|neu"
     # The label of a job, and how many of them a part of the list has.
@@ -207,12 +208,18 @@ def _titles_in(part: Element) -> list[str]:
     return [*_headings_in(part), *map(text_of, named)]
 
 
+def _repeats_another(text: str, texts: Collection[str]) -> bool:
+    """Whether a button says the title of its job once more: "See the job: Data Engineer"."""
+    return bool(_ACTIONS.match(text)) and any(o and o != text and o in text for o in texts)
+
+
 def _title_in(card: Element, links: Sequence[Element], labels: Collection[str]) -> str:
     """The title of the job of a card. A heading that every card has is none, but a label."""
+    # What stands next to a title in the same link is no part of it.
+    texts = [text_of(link, apart="\n") for link in links]
     named = [
         *(title for link in links for title in _titles_in(link)),
-        # What stands next to a title in the same link is no part of it.
-        *sorted((text_of(link, apart="\n") for link in links), key=len, reverse=True),
+        *sorted((t for t in texts if not _repeats_another(t, texts)), key=len, reverse=True),
         # The heading of a part of the list is here, too, when the job is the only one there.
         *(title for title in _titles_in(card) if title not in labels),
         text_of(card),

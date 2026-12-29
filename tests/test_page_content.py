@@ -210,6 +210,21 @@ class TestListsOfJobs(unittest.TestCase):
             ),
         )
 
+    def test_buttons_that_say_the_title_once_more(self) -> None:
+        """Some are for people who hear the page, and longer than the title itself."""
+        cards = "".join(
+            f"<article><h2><a href='/job/{n}/x-{n}/'>{title}</a></h2><p>Acme · Lyon</p>"
+            f"<a href='/job/{n}/x-{n}/'>Voir l'offre<span> : {title}</span></a>"
+            f"<a href='/help/?job={n}'>Préparer ma candidature</a>"
+            f"<a href='/saved/{n}/'><span>Garder l'offre : {title}</span></a></article>"
+            for n, title in enumerate(("Data Engineer", "Rust Developer", "Quant Analyst"), 101)
+        )
+        self.assertEqual(
+            [job.title for job in _jobs(_read(f"<main>{cards}</main>"))],
+            ["Data Engineer", "Rust Developer", "Quant Analyst"],
+        )
+        self.assertNotIn("offre", list_text(_jobs(_read(f"<main>{cards}</main>"))))
+
     def test_a_job_that_is_alone_in_its_part_of_the_list(self) -> None:
         """Its title is what its link says, and not the heading of the part or its count."""
         places = ["Lyon", "Paris", "Nantes"]

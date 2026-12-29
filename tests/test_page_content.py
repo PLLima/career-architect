@@ -472,6 +472,20 @@ class TestWhereTheListIs(unittest.TestCase):
         both = "<a href='/jobs'>All jobs</a><a href='/jobs/lyon'>View openings</a>"
         self.assertEqual(self._place(both), LIST)
 
+    def test_sites_below_an_ending_of_two_parts(self) -> None:
+        """Two of them are not the same site because both end with `.com.br`."""
+        for host, there, is_same in (
+            ("www.acme.com.br", "vagas.acme.com.br", True),
+            ("www.acme.com.br", "www.other.com.br", False),
+            ("acme.co.uk", "other.co.uk", False),
+            ("www.acme.co", "jobs.acme.co", True),
+            ("acme.io", "other.io", False),
+        ):
+            with self.subTest(host=host, there=there):
+                link = f"<a href='https://{there}/all'>See all jobs</a>"
+                place = self._place(link, f"https://{host}/welcome")
+                self.assertEqual(place, f"https://{there}/all" if is_same else "")
+
     def test_a_page_about_some_of_the_jobs(self) -> None:
         """All of them are not what it is about, but a list for the same people is."""
         every = "<a href='/jobs'>See all jobs</a>"

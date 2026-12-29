@@ -38,9 +38,15 @@ _JOB_PAGE_RE = re.compile(
 )
 
 
+# Many countries have names of sites below an ending of two parts: `example.com.br`.
+_ENDING_RE = re.compile(r"(?:ac|co|com|edu|gob|gouv|gov|net|or|org)\.[a-z]{2}$")
+
+
 def site_of(address: SplitResult) -> str:
     """The name of a site without what stands in front of it, such as `example.com`."""
-    return ".".join((address.hostname or "").split(".")[-2:])
+    host = address.hostname or ""
+    parts = 3 if _ENDING_RE.search(host) else 2
+    return ".".join(host.split(".")[-parts:])
 
 
 def is_job_page(address: SplitResult) -> bool:

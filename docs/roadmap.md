@@ -11,61 +11,13 @@ What is planned, in this order, with the ideas and decisions so far. What is fin
 
 The versions of what is ahead are targets, not promises. Each finished batch is released on its own, so a phase spans several releases.
 
-- [Next: the Job Digest](#next-the-job-digest)
-- [Then: settings and the first start](#then-settings-and-the-first-start)
+- [Next: settings and the first start](#next-settings-and-the-first-start)
+- [The Job Digest](#the-job-digest)
 - [Later](#later)
 - [Phase 4: several people](#phase-4-several-people)
 - [Smaller ideas](#smaller-ideas)
 
-## Next: the Job Digest
-
-A view that finds jobs that fit you. It reads the public interfaces of job systems (Greenhouse, Lever, Ashby, RSS feeds) and the job searches of companies that you name, with the reader of pasted links (`src/utils/page_reader.py`). It scores the jobs against your Career Database, with the method of the match, and against what you look for. From a job, one click leads to the Document Studio.
-
-It does not run on a schedule: it starts when you open the view.
-
-**There already**
-- A list is read to its end as jobs with a title, an address, a place and a contract, whatever the site looks like, and a single job with its whole posting (`job_lists.py`, `page_data.py`).
-- Seven job systems whose pages show nothing without a browser are asked for their jobs, and so is Greenhouse when its page leads to a site of the employer (`job_systems.py`).
-- The careers page of an employer leads to its board at one of 15 systems (`job_sites.py`), or to the list at its own site (`list_pages.py`).
-- `robots.txt` is respected (`site_rules.py`). An employer that is gone, a list without a job and a site that asks for a pause are told apart.
-
-**The very next feature** (decided on December 28, 2026)
-- It has to read as many job sites as possible, so [the links that were read wrongly](past-batches.md#links-to-job-sites-december-29-2026) came first.
-- Nobody pastes a text while the digest runs. It needs a way to get the jobs of sites that refuse a program or show their lists only in a browser.
-- A site for which there is no way is named in the digest, never left out without a word.
-
-**LinkedIn**
-- The wish is a connector that edits the profile and uses its job listings. LinkedIn has no official one that this app could use, so the profile stays copy only, and a single job is read from its link.
-- How its listings can reach the digest within its rules is open.
-
-**Still needed**
-- The addresses that are known already, so that only new jobs are opened and scored
-- A pause between requests, above all at Workday, and an end at the first site that asks for one
-- Lists without the limit of 16,000 characters, which is there for what a model reads
-
-**Where jobs can come from**, besides the lists that you name. This is from the study of December 28, 2026. Each one still has to be tried, and its terms read. Several of them ask to be named as the source.
-- A public list of 31,685 employers' boards at 12 job systems ([ats-job-boards](https://github.com/storesignalhq/ats-job-boards)), which exists and was used for the measurements
-- Workable's search through the jobs of all its customers (`jobs.workable.com`), which the reader knows with its filters for a place and for words
-- The free interfaces of France Travail, Bundesagentur für Arbeit, EURES, JobTech (Sweden), Arbeitnow, Jobicy, Remote OK and Gupy (Brazil), and the monthly hiring thread of Hacker News
-
-**Rules for reading without a person**
-- The address of the list itself has to be allowed by `robots.txt`, too, because nobody clicked on it. Some employers at Workday do not allow it.
-- A page that did not change is not read again (`If-Modified-Since`), and only new addresses are opened.
-
-**When a job is closed**
-- Only after its list was read to the end without an error, and the job was not on it
-- Or when its own page says so: its date has passed (`validThrough`), a sentence such as "no longer accepting applications", or an address that leads back to the list
-
-**The same job twice** is found in three steps without a model:
-1. The same number at the same job system
-2. The same company, title and place in one form
-3. Texts that are nearly the same
-
-**A score that explains itself**
-- It says which skills of the posting the Career Database proves, by the method of the match, before any model is asked.
-- ESCO, a public list of skills and their names in several languages, can help to see that two words mean the same.
-
-## Then: settings and the first start
+## Next: settings and the first start
 
 ### A view for settings
 
@@ -107,7 +59,52 @@ The app never blocks the start with one long questionnaire. Each view has its ow
    - *Details:* pairs of examples for the density of bullets, the emphasis of numbers, dates and dividers
    - *Voice:* pairs of examples for how results are told, and for the opening of a letter. They become short instructions, not long texts.
 2. **GitHub and LinkedIn:** the layout of the profile README, and the tone, length, hashtags and languages of LinkedIn texts. Today's preferences are in one place each (`README_STYLE`, `LINKEDIN_STYLE`).
-3. **Job Digest:** roles and seniority, countries and cities, remote or on site, contracts, industries, the lowest pay, work permits and languages.
+3. **Job Digest:** fields, kinds of jobs, places, pay, work permits and languages, with [suggestions for each](#what-the-settings-should-ask).
+
+## The Job Digest
+
+[The Job Digest](guide/job-digest.md) came with `v3.2.0`. It reads the public lists of 75 employers and job sites when you open it, and says how well each job fits, without a model. This is what can come next, once it has been used for a while.
+
+### More places to look
+
+Each of these was tried on December 29, 2026, or is from the studies of that day and the one before. The terms of each site have to be read before it is added.
+
+| Where | What it needs |
+| :--- | :--- |
+| France Travail, La Bonne Alternance | A free key, which the first questions could ask for |
+| Teamtailor (`/jobs.json` of an employer) | A reader of its own. It works, but no employer in the list uses it yet |
+| Personio (`/xml` of an employer) | The same. Only some employers have it turned on |
+| Bundesagentur für Arbeit, JobTech (Sweden), Get on Board and Gupy (Latin America) | A reader each, once somebody looks for jobs there |
+| Public lists of internships on GitHub | Little for Europe: of 3,158 open entries in the largest one, none was in France |
+| A public list of [31,685 employers' boards](https://github.com/storesignalhq/ats-job-boards) | A way to suggest employers, because reading all of them every day would be a burden for the sites |
+
+**Sites that refuse programs** stay closed to the app: LinkedIn, Indeed, Welcome to the Jungle, the search of HelloWork, JobTeaser, and employers at Workday, which shows programs a check for people after a few requests. The digest prepares searches for the first three, and reads a page that you copy there. A program that pretends to be a person, or signs in as you, is ruled out: it breaks the rules of these sites, and can cost you your account.
+
+### A better first look
+
+- **Unchanged lists** could answer "nothing new" (`If-Modified-Since`), where a site supports it.
+- **The words of a skill in several languages** could come from ESCO, a public list, so that two names of the same skill count as one.
+- **Pay, length and start** are said by some systems (Greenhouse, Ashby), and could be shown on the card.
+- **What you save and put aside** could teach the order of the list, on your computer and in a way that it explains.
+
+### What the settings should ask
+
+Until there are settings, the digest looks for the active focus areas of the Career Database and for quantitative finance, and you can change that in the view itself. These are suggestions for the [first questions](#first-questions-for-each-view), to decide together:
+
+| Question | Today | Suggestion |
+| :--- | :--- | :--- |
+| **Fields** | Active focus areas, and quantitative finance for everybody | Say for each focus area whether it steers the digest, and add fields that are in no focus area. Quantitative finance is no longer added by itself |
+| **Level** | Internships while a degree is ongoing, else regular jobs | Ask once, with the end of the degree as a hint |
+| **Length and start** | Not looked at | The shortest and longest length, and the months in which you can start |
+| **Places** | Everywhere, or a list of countries | Cities with a distance, remote work, and where you would move to |
+| **Work permits** | A note when a job is only for citizens | The countries where you can work without help from the employer |
+| **Pay** | Not looked at | The lowest pay, for each country |
+| **Languages at work** | A note when the Career Database does not have one | Which ones you want to work in, and which ones only if needed |
+| **Employers** | A switch for each source, and lists of your own | Kinds of employers that you prefer, and names that never fit |
+| **How often** | At most twice a day, when you open the view | Once or twice, and whether weekends count |
+| **AI** | None | None, or the match of the best new jobs with a limit for each day, with its price before it starts |
+
+One rule should hold for every answer: a posting that does not say something is never hidden for it. It stays, and says "Not stated".
 
 ## Later
 

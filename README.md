@@ -38,6 +38,10 @@ It is made for people who apply to many positions, in several countries or langu
 - Keeps the posting, what you sent and what happened, in any order of stages.
 - Says line by line how well a position matches your record, with the proof for each line.
 
+**Find jobs** ([guide](docs/guide/job-digest.md))
+- Reads the public job lists of 75 employers and job sites when you open it, at most twice a day, and needs no AI for it.
+- Says how well each job fits you, and why.
+
 **Update your profiles** ([guide](docs/guide/github-and-linkedin.md))
 - Writes the README of your GitHub profile, and texts for LinkedIn that you copy.
 
@@ -82,6 +86,7 @@ npm --prefix frontend run tauri:dev
 | [Career Database](docs/guide/career-database.md) | Your record, saved documents, photo and signature |
 | [Career Intake](docs/guide/career-intake.md) | Entries from notes, files and GitHub repositories |
 | [Applications](docs/guide/applications.md) | Status, stages, job postings and the match |
+| [Job Digest](docs/guide/job-digest.md) | Jobs that fit you, from the lists of many employers |
 | [GitHub and LinkedIn](docs/guide/github-and-linkedin.md) | Your profiles, brought up to date |
 | [Keyboard and accessibility](docs/guide/keyboard-and-accessibility.md) | Shortcuts and window sizes |
 | [Security, privacy and data safety](docs/data-safety.md) | What leaves your computer, and what is kept |

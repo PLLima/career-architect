@@ -6,7 +6,7 @@ The app follows [WCAG 2.1 AA](https://www.w3.org/TR/WCAG21/) and works without a
 
 | Keys | Action |
 | :--- | :--- |
-| `Alt`+`1` … `Alt`+`5` | Open Main Menu, Document Studio, Career Database, Career Intake or Applications |
+| `Alt`+`1` … `Alt`+`6` | Open Main Menu, Document Studio, Career Database, Career Intake, Applications or Job Digest |
 | `/` | Go to the search box of the open view |
 | `?` | List every shortcut (also in the header) |
 | `←` `→` `Home` `End` | Move between tabs, or between the pages of an enlarged document |

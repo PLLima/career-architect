@@ -29,7 +29,7 @@ export function ZoomButtons({
         title="Zoom out"
         disabled={disabled || zoom <= range.min}
         onClick={() => onZoom(zoomedBy(zoom, -1, range))}
-        className={`${iconClass} enabled:cursor-zoom-out`}
+        className={`${iconClass} cursor-zoom-out`}
       >
         <ZoomOut className="h-3.5 w-3.5" />
       </button>
@@ -49,7 +49,7 @@ export function ZoomButtons({
         title="Zoom in"
         disabled={disabled || zoom >= range.max}
         onClick={() => onZoom(zoomedBy(zoom, 1, range))}
-        className={`${iconClass} enabled:cursor-zoom-in`}
+        className={`${iconClass} cursor-zoom-in`}
       >
         <ZoomIn className="h-3.5 w-3.5" />
       </button>

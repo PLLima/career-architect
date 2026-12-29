@@ -71,6 +71,9 @@ The match then says that it has to be checked again.
 - **The model only judges.** It has to name its proof, and the app checks that proof, looks up the tools by name, and counts.
 - **Conditions**, such as a start date, stay out of the number. One that does not fit is named next to it.
 - **After a change** of the posting, your answers or the entries behind it, the match says that it is out of date.
+- **The reasons are hidden** until you select **Show Why**.
+
+Every application says how it stands with its match: the number, that it is out of date, that it was not checked, or that there is no job description or posting to compare.
 
 The number says how much your entries prove. It does not say how likely you are to be hired.
 
@@ -79,6 +82,8 @@ The number says how much your entries prove. It does not say how likely you are 
 The numbers of all applications, of those waiting for you, of those waiting for an answer, and of closed ones are filters. What waits for you comes first.
 
 You can filter and sort by status, match, company, country, source, event, stage, how you applied, the state of the posting and the day you applied.
+
+Applications without a job description or posting have their own entry in the filter **Match**, so **Not checked** holds only those that can be checked.
 
 ## What else belongs to it
 

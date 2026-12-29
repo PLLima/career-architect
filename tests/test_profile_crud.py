@@ -822,7 +822,7 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                 patch("src.db.archive_preview.get_pdf_page_count", return_value=2),
                 patch(
                     "src.db.archive_preview.render_pdf_page_png",
-                    side_effect=[page_one, page_two, IndexError("no page 3")],
+                    side_effect=[page_one, page_two, IndexError("no page 3"), page_one, page_one],
                 ) as mock_render,
             ):
                 self.assertEqual(
@@ -834,11 +834,19 @@ class TestProfileCrudAPI(unittest.TestCase):  # pylint: disable=too-many-instanc
                 second = self.client.get(f"{base}/2.png")
                 again = self.client.get(f"{base}/2.png")
                 missing = self.client.get(f"{base}/3.png")
+                kept = sorted(cache_dir.iterdir())
+                sized = [self.client.get(f"{base}/1.png?dpi=211") for _ in range(2)]
+                wrong = [self.client.get(f"{base}/1.png?dpi={dpi}") for dpi in (35, 301, "x")]
+                # A window can have any size, so these pictures are not kept.
+                self.assertEqual(sorted(cache_dir.iterdir()), kept)
+        self.assertEqual([page.content for page in sized], [page_one, page_one])
+        self.assertEqual(mock_render.call_args.kwargs["dpi"], 211)
+        self.assertEqual([page.status_code for page in wrong], [422, 422, 422])
         self.assertEqual((first.content, second.content), (page_one, page_two))
         self.assertEqual(again.content, page_two)
         self.assertEqual(first.headers["content-type"], "image/png")
         self.assertEqual(missing.status_code, 404)
-        self.assertEqual(mock_render.call_count, 3)
+        self.assertEqual(mock_render.call_count, 5)
 
     def test_archived_document_preview_http_errors_and_ssrf_guards(self) -> None:
         """Verify HTTP 200 PNG response, SSRF/path-traversal 400s, 404s, and upstream 502s."""

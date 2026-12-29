@@ -66,6 +66,8 @@ On new computers with Ubuntu, Windows (`.exe` and `.msi`) and macOS, `scripts/ch
 
 The page of the run has a table with the number of each [app test](app-tests.md#let-github-try-the-installers), and what went wrong. The program refuses a computer where the app is in use.
 
+On Windows, it finds the driver of Edge that fits WebView2, or fetches it from Microsoft. It opens the window to that driver with a policy of the computer, which it removes afterwards.
+
 Fedora (`.rpm`) and the `.AppImage` are not tried. What the first run found is under [Open work](open-work.md#the-installer-test-on-github).
 
 ## Build installers on your computer

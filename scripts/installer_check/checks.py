@@ -10,8 +10,9 @@ import re
 import shutil
 import signal
 import subprocess
+import traceback
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -37,7 +38,11 @@ _START_SECONDS = 180
 _SMALLEST, _FRAME = 480, 24
 _VIEWS = ("Main Menu", "Document Studio", "Career Database", "Career Intake", "Applications")
 
+# Its words, and the version, are hidden in a header with little room. An element that is
+# hidden itself still gives its text, but not one around it.
+_VERSION = '[data-testid="app-version-badge"]'
 _PROBLEM = '[data-testid="system-diagnostics-trigger"]'
+_PROBLEM_TEXT = f"{_PROBLEM} span"
 _DIALOG = '[role="dialog"]'
 _MENU = '[data-testid="main-menu-home"]'
 _OPEN_VIEW = """
@@ -85,6 +90,10 @@ def try_all(steps: list[Step]) -> Iterator[Result]:
                 problem = str(exc) or type(exc).__name__
             except subprocess.SubprocessError as exc:
                 problem = f"A command did not end in time: {exc}"
+            except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+                # Nobody thought of it, so the log says where it happened. The others go on.
+                traceback.print_exc()
+                problem = f"{type(exc).__name__}: {exc}"
             failed = step.number if problem and step.is_needed else ""
         yield Result(step.number, step.what, problem)
 
@@ -139,18 +148,26 @@ class InstalledApp:
         wait_for(health, "The background service does not answer", _START_SECONDS)
 
     def not_working(self) -> dict[str, str]:
-        """What the service cannot reach or find, and what it says about it."""
+        """What Cloud Mode needs and the service cannot reach or find, and what it says then."""
+
+        def is_missing(part: dict[str, Any]) -> bool:
+            if part["id"] == "gemini":
+                return bool(part["status"] != "ok")
+            # Only Local Mode needs Ollama, and the header does not name it in Cloud Mode.
+            return bool(part["id"] != "ollama" and part["status"] == "error")
+
         said = httpx.get(f"{SERVICE_URL}/api/health?probe=true", timeout=60).json()
-        return {
-            part["name"]: part["detail"]
-            for part in said["components"]
-            if part["status"] == "error" or (part["id"] == "gemini" and part["status"] != "ok")
-        }
+        return {part["name"]: part["detail"] for part in said["components"] if is_missing(part)}
+
+    def _kill(self, name: str) -> None:
+        for number in self._running(name):
+            # It can end by itself meanwhile. Whether it did is asked afterwards.
+            with suppress(OSError):
+                os.kill(number, getattr(signal, "SIGKILL", signal.SIGTERM))
 
     def kill(self) -> None:
         """End the app as the task manager of the system does."""
-        for number in self._running(self.entry().program.stem):
-            os.kill(number, getattr(signal, "SIGKILL", signal.SIGTERM))
+        self._kill(self.entry().program.stem)
 
     def service_is_gone(self) -> None:
         """Wait until nothing is left of the service."""
@@ -164,9 +181,15 @@ class InstalledApp:
         try:
             self.service_is_gone()
         except CheckError:
-            for number in self._running(SERVICE):
-                os.kill(number, getattr(signal, "SIGKILL", signal.SIGTERM))
+            self._kill(SERVICE)
             self.service_is_gone()
+
+
+def open_view(window: Window, number: int) -> None:
+    """Open a view with its keys, and wait for it."""
+    window.run(_OPEN_VIEW, str(number))
+    name = _VIEWS[number - 1]
+    wait_for(partial(window.is_called, f"{name} · {APP}"), f"{name} does not open", 20)
 
 
 def fits_when_smallest(window: Window) -> None:
@@ -178,9 +201,7 @@ def fits_when_smallest(window: Window) -> None:
 
     wait_for(is_smallest, f"The window does not become {_SMALLEST} pixels small", 10)
     for number, name in enumerate(_VIEWS, start=1):
-        window.run(_OPEN_VIEW, str(number))
-        title = f"{name} · {APP}"
-        wait_for(partial(window.is_called, title), f"{name} does not open", 20)
+        open_view(window, number)
         width, height, needed = window.run(_SIZE)
         if min(width, height) < _SMALLEST - _FRAME:
             raise CheckError(f"The window became {width} × {height} pixels small.")
@@ -210,17 +231,6 @@ def fill_settings(settings: Path, address: str) -> None:
     settings.write_text(text, encoding="utf-8")
 
 
-def _knows_the_person(window: Window) -> None:
-    """INS-4: the name, the entries, and no problem but a program that is not installed."""
-    window.sees(str(_PERSON["name"]), _MENU)
-    wait_for(
-        lambda: re.search(r"Projects\s+2\b", window.text(_MENU)), "The menu does not say 2 projects"
-    )
-    problem = window.text(_PROBLEM)
-    if problem and (shutil.which("pdflatex") or "pdflatex" not in problem or "," in problem):
-        raise CheckError(f"The header still names a problem: {' '.join(problem.split())}")
-
-
 @dataclass(frozen=True)
 class Release:
     """An installer, and the version that it holds."""
@@ -240,7 +250,12 @@ class Plan:
     def _stop(self) -> None:
         """SAF-6"""
         self.app.kill()
-        self.app.service_is_gone()
+        try:
+            self.app.service_is_gone()
+        except CheckError:
+            # It would answer in the place of the next one.
+            self.app.end()
+            raise
 
     def steps(self) -> list[Step]:
         """The tests in their order."""
@@ -274,18 +289,27 @@ class NewInstallation(Plan):
     @contextmanager
     def _window(self) -> Iterator[Window]:
         assert self.windows
-        with self.windows.open(self.app.entry().program) as window:
-            yield window
-        self.app.service_is_gone()
+        try:
+            program = self.app.entry().program
+            with self.system.open_to_driver(program), self.windows.open(program) as window:
+                yield window
+            # Whether a driver ends the app with its window is up to the driver.
+            self.app.kill()
+            self.app.service_is_gone()
+        except Exception:
+            # The next test starts with nothing left of this one, or says itself what is wrong.
+            with suppress(Exception):
+                self.app.end()
+            raise
 
     def _say_what_is_missing(self) -> None:
         """INS-2"""
         with self._window() as window:
-            window.sees(f"v{self.release.version}", "header")
+            window.sees(f"v{self.release.version}", _VERSION)
             if not window.is_called(f"Main Menu · {APP}"):
                 raise CheckError("The window does not open on the Main Menu.")
             # While the service starts, the header says that instead.
-            window.sees("MongoDB", _PROBLEM)
+            window.sees("MongoDB", _PROBLEM_TEXT)
             window.click(_PROBLEM)
             window.sees("The database connection is not set up.", _DIALOG)
             window.sees("Not set up (Cloud Mode needs it).", _DIALOG)
@@ -306,14 +330,16 @@ class NewInstallation(Plan):
                 lambda: re.search(r"Projects\s+2\b", window.text(_MENU)),
                 "The Main Menu does not count the entries",
             )
-            # The header asks the service the same, and has its answer a moment later.
             has_tex = bool(shutil.which("pdflatex"))
             for name, detail in self.app.not_working().items():
                 if has_tex or name != "pdflatex":
                     raise CheckError(f"{name} does not work: {detail}")
+            # On the Main Menu, the header names only the database. The Document Studio needs
+            # the rest, too.
+            open_view(window, _VIEWS.index("Document Studio") + 1)
             said = "" if has_tex else "1 issue: pdflatex"
             wait_for(
-                lambda: " ".join(window.text(_PROBLEM).split()) == said,
+                lambda: " ".join(window.text(_PROBLEM_TEXT).split()) == said,
                 f"The header does not say {said or 'that all is well'!r}",
                 30,
             )
@@ -321,7 +347,7 @@ class NewInstallation(Plan):
     def _remove(self) -> None:
         """UPD-2"""
         self.system.uninstall()
-        wait_for(lambda: not self.system.menu(), f"{APP} is still in the menu", 60)
+        wait_for(self.system.is_gone, f"{APP} is still in the menu, or not removed to the end", 60)
         if not self.system.settings.exists():
             raise CheckError("The settings file went with the app.")
 
@@ -329,7 +355,7 @@ class NewInstallation(Plan):
         steps = [
             Step("INS-1", "It installs, is in the menu once, and starts.", self._install, True),
             Step("INS-6", "Only its owner can read the settings file.", self._keep_private),
-            Step("SAF-6", "Nothing is left after the app was killed.", self._stop, True),
+            Step("SAF-6", "Nothing is left after the app was killed.", self._stop),
             Step("INS-2", "Without settings, it says what is missing.", self._say_what_is_missing),
             Step("NAV-5", "The smallest window has room for all.", self._fit_when_smallest),
             Step("INS-4", "With its settings, it knows the person.", self._know_the_person),

@@ -371,6 +371,15 @@ export function makeScenes(page, address) {
       await scenes.documentCards();
       await button(/^Enlarge /).first().click();
     },
+    // From the list, and larger than the window in both directions.
+    enlargedZoomed: async () => {
+      await openSection(/^Saved Documents/);
+      await button(/^Preview: /).first().click();
+      const zoomIn = button('Zoom in PDF');
+      while (await zoomIn.isEnabled()) {
+        await zoomIn.click();
+      }
+    },
     readme: async () => {
       await openSection('GitHub');
       await tab('Side by side').click();

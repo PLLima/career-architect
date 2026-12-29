@@ -721,8 +721,8 @@ export function CareerDatabaseView({
                 getOpenUrl={(collection, docId) =>
                   api.getArchivedDocumentOpenUrl(collection, docId)
                 }
-                getPageUrl={(collection, docId, page) =>
-                  api.getArchivedDocumentPageUrl(collection, docId, page)
+                getPageUrl={(collection, docId, page, dpi) =>
+                  api.getArchivedDocumentPageUrl(collection, docId, page, dpi)
                 }
                 fetchPageCount={(collection, docId) =>
                   api.fetchArchivedDocumentPageCount(collection, docId)

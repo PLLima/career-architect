@@ -310,7 +310,7 @@ export function MediaManagerView({
       {enlarged && (
         <Lightbox
           title={describeAsset(enlarged).label}
-          pageSrc={() => previewUrl(enlarged)}
+          src={previewUrl(enlarged)}
           onClose={() => setEnlarged(null)}
         />
       )}

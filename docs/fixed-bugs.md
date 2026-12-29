@@ -131,6 +131,7 @@ Prompts, the Free Tier, and research.
 
 Addresses, files and the archive.
 
+- **An Enlarged Document Could Not Be Read.** A page was drawn once in a fixed size and then shrunk to the height of the window, so its letters were small and blurred. It opens as wide as the window allows, can be zoomed, and is drawn exactly as large as it is shown.<br><sub>December 29, 2026 · `40ff184` · `DocumentLightbox.test.tsx`, `test_profile_crud.py`, PUB-6, PUB-12</sub>
 - **"Nothing to Download" While Offline.** **Sync from Cloud** said that the cloud was empty when it could not be reached.<br><sub>December 27, 2026 · `67193c1` · `test_media_manager.py`, MED-4</sub>
 - **A Website Update That Never Started.** When GitHub refused the update of the website, only the log said so.<br><sub>December 25, 2026 · `6acdb16` · `test_github_deploy.py`, `test_api.py`, `WorkspaceBanners.test.tsx`, `CareerDatabaseView.test.tsx`, PUB-4, PUB-9</sub>
 - **Documents by Application Status.** A saved document did not say what became of it.<br><sub>December 24, 2026 · `62c23a2` · `test_applications.py`, `ArchivedDocumentsView.test.tsx`</sub>

@@ -71,7 +71,7 @@ An entry can be shown on or hidden from your website. For projects, there is a l
 
 Every document that you published is here, under **Resumes & CVs** and **Cover Letters**, as a list or as cards with the first page.
 
-- **Enlarge** a document to read every page, copy its text and follow its links.
+- **Read it in the app:** select **Preview** in the list, or the picture of a card. You can turn and zoom its pages, copy its text and follow its links.
 - **Open PDF** opens the published copy, or the one on this computer when nothing is published or the internet is not there.
 - **Filters and orders** include where the application of a document stands.
 

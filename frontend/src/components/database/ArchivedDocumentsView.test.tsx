@@ -359,30 +359,35 @@ describe('ArchivedDocumentsView', () => {
         getPreviewUrl={(_col, id) => `http://127.0.0.1:8000/${id}/preview.png`}
         getPdfUrl={(_col, id) => `http://127.0.0.1:8000/${id}/pdf`}
         getOpenUrl={(_col, id) => `http://127.0.0.1:8000/${id}/open`}
-        getPageUrl={(_col, id, page) => `http://127.0.0.1:8000/${id}/pages/${page}.png`}
+        getPageUrl={(_col, id, page, dpi) => `http://127.0.0.1:8000/${id}/pages/${page}.png?dpi=${dpi}`}
         fetchPageCount={fetchPageCount}
         onDelete={vi.fn()}
       />,
     );
-    await user.click(screen.getByRole('button', { name: /^Cards$/i }));
-    const enlarge = screen.getByRole('button', { name: 'Enlarge Quant Research Analyst' });
-    await user.click(enlarge);
+    // The list has no picture to select, so it has a button.
+    const preview = screen.getByRole('button', { name: 'Preview: Quant Research Analyst' });
+    expect(screen.getAllByRole('button', { name: /^Preview: / })).toHaveLength(
+      SAMPLE_RESUMES.filter((doc) => doc.pdf_url || doc.has_latex).length,
+    );
+    await user.click(preview);
 
     const dialog = screen.getByRole('dialog', { name: 'Quant Research Analyst' });
     expect(await within(dialog).findByText('Page 1 of 2')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Next page' }));
     expect(within(dialog).getByRole('img')).toHaveAttribute(
       'src',
-      'http://127.0.0.1:8000/r-jp/pages/2.png',
+      'http://127.0.0.1:8000/r-jp/pages/2.png?dpi=115',
     );
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(preview).toHaveFocus();
 
     // Without a page count the first page still shows.
-    await user.click(enlarge);
+    await user.click(screen.getByRole('button', { name: /^Cards$/i }));
+    await user.click(screen.getByRole('button', { name: 'Enlarge Quant Research Analyst' }));
     expect(screen.getByRole('dialog').querySelector('img')).toHaveAttribute(
       'src',
-      'http://127.0.0.1:8000/r-jp/pages/1.png',
+      'http://127.0.0.1:8000/r-jp/pages/1.png?dpi=115',
     );
     expect(
       screen.getByRole('link', { name: 'Open PDF: Quant Research Analyst' }),

@@ -39,6 +39,8 @@ function shortcutGroups(alt: string, ctrl: string): { title: string; shortcuts: 
       shortcuts: [
         ['← →', 'Previous or next'],
         ['Home / End', 'First or last'],
+        ['Page Down / Page Up', 'Move an enlarged page, then turn it'],
+        ['+ / - / 0', 'Zoom an enlarged page in, out, or to 100%'],
       ],
     },
   ];

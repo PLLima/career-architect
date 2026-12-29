@@ -27,7 +27,7 @@ What the app protects, what leaves your computer, and what happens to your work 
 | Your career record | To your own MongoDB |
 | Text for a model | To Google Gemini in Cloud Mode, without your phone number, e-mail address and postal address |
 | Text for a model in Local Mode | Nowhere: Ollama runs on your computer |
-| Company names | To a search (Google in Cloud Mode, Wikipedia and DuckDuckGo in Local Mode) |
+| Company names, in Cloud Mode with the start of the posting | To a search (Google in Cloud Mode, Wikipedia and DuckDuckGo in Local Mode) |
 | Published PDFs, photo and signature | To your Cloudinary account |
 | Profile README and repository details | To your GitHub account |
 | LinkedIn texts | Nowhere: you copy them |

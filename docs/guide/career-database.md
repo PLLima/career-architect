@@ -2,7 +2,7 @@
 
 The Career Database holds everything the app knows about you. Every document is written from it, so what is right here is right everywhere.
 
-![The skills of the Career Database](../images/career-database.png)
+![The projects of the Career Database](../images/career-database.png)
 
 - [Profile Core and the nine sections](#profile-core-and-the-nine-sections)
 - [Add and change entries](#add-and-change-entries)

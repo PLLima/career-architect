@@ -2,7 +2,7 @@
 
 **Applications** keeps each position you applied to: the job posting, the documents you sent, what happened since, and how well the position matches you.
 
-![Two applications with their stages and matches](../images/applications.png)
+![Applications with their status and match](../images/applications.png)
 
 - [How an application gets here](#how-an-application-gets-here)
 - [Say what happened](#say-what-happened)

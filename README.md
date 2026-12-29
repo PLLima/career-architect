@@ -16,7 +16,7 @@ It is made for people who apply to many positions, in several countries or langu
 
 | Main Menu | Career Database | Applications |
 | :---: | :---: | :---: |
-| [![The Main Menu with one way into each part of the app](docs/images/main-menu.png)](docs/images/main-menu.png) | [![The skills of the Career Database](docs/images/career-database.png)](docs/guide/career-database.md) | [![Two applications with their stages and matches](docs/images/applications.png)](docs/guide/applications.md) |
+| [![The Main Menu with one way into each part of the app](docs/images/main-menu.png)](docs/images/main-menu.png) | [![The projects of the Career Database](docs/images/career-database.png)](docs/guide/career-database.md) | [![Applications with their status and match](docs/images/applications.png)](docs/guide/applications.md) |
 
 *The person and the companies in these pictures are invented.*
 

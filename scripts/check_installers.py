@@ -52,8 +52,11 @@ def plan_for(args: argparse.Namespace, system: System) -> Iterator[Plan]:
     if args.over:
         yield Update(system, release, release_in(args.over))
     elif args.driver:
-        native = args.native_driver or system.native_driver()
-        command = [args.driver, *(["--native-driver", native] if native else [])]
+
+        def command() -> list[str]:
+            native = args.native_driver or system.native_driver()
+            return [args.driver, *(["--native-driver", native] if native else [])]
+
         with (
             gemini_stand_in() as gemini,
             windows_through(command, {GEMINI_ADDRESS_ENV: gemini}) as windows,

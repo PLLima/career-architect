@@ -10,8 +10,9 @@ import re
 import shutil
 import signal
 import subprocess
+import traceback
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -89,6 +90,10 @@ def try_all(steps: list[Step]) -> Iterator[Result]:
                 problem = str(exc) or type(exc).__name__
             except subprocess.SubprocessError as exc:
                 problem = f"A command did not end in time: {exc}"
+            except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+                # Nobody thought of it, so the log says where it happened. The others go on.
+                traceback.print_exc()
+                problem = f"{type(exc).__name__}: {exc}"
             failed = step.number if problem and step.is_needed else ""
         yield Result(step.number, step.what, problem)
 
@@ -241,7 +246,12 @@ class Plan:
     def _stop(self) -> None:
         """SAF-6"""
         self.app.kill()
-        self.app.service_is_gone()
+        try:
+            self.app.service_is_gone()
+        except CheckError:
+            # It would answer in the place of the next one.
+            self.app.end()
+            raise
 
     def steps(self) -> list[Step]:
         """The tests in their order."""
@@ -275,9 +285,15 @@ class NewInstallation(Plan):
     @contextmanager
     def _window(self) -> Iterator[Window]:
         assert self.windows
-        with self.windows.open(self.app.entry().program) as window:
-            yield window
-        self.app.service_is_gone()
+        try:
+            with self.windows.open(self.app.entry().program) as window:
+                yield window
+            self.app.service_is_gone()
+        except Exception:
+            # The next test starts with nothing left of this one, or says itself what is wrong.
+            with suppress(Exception):
+                self.app.end()
+            raise
 
     def _say_what_is_missing(self) -> None:
         """INS-2"""
@@ -332,7 +348,7 @@ class NewInstallation(Plan):
         steps = [
             Step("INS-1", "It installs, is in the menu once, and starts.", self._install, True),
             Step("INS-6", "Only its owner can read the settings file.", self._keep_private),
-            Step("SAF-6", "Nothing is left after the app was killed.", self._stop, True),
+            Step("SAF-6", "Nothing is left after the app was killed.", self._stop),
             Step("INS-2", "Without settings, it says what is missing.", self._say_what_is_missing),
             Step("NAV-5", "The smallest window has room for all.", self._fit_when_smallest),
             Step("INS-4", "With its settings, it knows the person.", self._know_the_person),

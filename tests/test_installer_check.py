@@ -15,6 +15,7 @@ import textwrap
 import unittest
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -277,6 +278,15 @@ class TestWindow(unittest.TestCase):
         with self.assertRaisesRegex(CheckError, r"^No light \(waited for 0 seconds\)$"):
             wait_for(lambda: False, "No light", 0, 0)
 
+    def test_waiting_goes_on_when_the_window_refuses(self) -> None:
+        """It does so while its page loads. The last refusal is said when it never ends."""
+        look = MagicMock(side_effect=[CheckError("It loads."), True])
+        wait_for(look, "Nothing", 5, 0)
+        self.assertEqual(look.call_count, 2)
+        look = MagicMock(side_effect=CheckError("It is gone."))
+        with self.assertRaisesRegex(CheckError, r"^No light: It is gone. \(waited for 0 sec"):
+            wait_for(look, "No light", 0, 0)
+
     def test_a_window_that_does_not_open_or_refuses(self) -> None:
         """It is said in a sentence, and the session is closed."""
         driver = _Driver()
@@ -293,20 +303,65 @@ class TestWindow(unittest.TestCase):
             self.fail("There is no window.")
 
     def test_the_driver_runs_until_the_end(self) -> None:
-        """It is asked to stop, and not killed: then it ends the driver that it uses, too."""
+        """It starts with the first window, and is asked to stop, so that it ends its own driver."""
         process = MagicMock()
-        process.__enter__.return_value = process
+        process.poll.return_value = None
         answers = [httpx.ConnectError("not yet"), httpx.Response(200)]
+        session = httpx.Response(200, json={"value": {"error": "x", "message": "no window"}})
+        command = MagicMock(return_value=["driver"])
         with (
             patch.object(windows.subprocess, "Popen", return_value=process) as popen,
+            patch.object(windows.time, "sleep"),
             patch.object(httpx.Client, "get", side_effect=answers),
-            windows_through(["driver"], {"PLACE": "here"}) as opener,
+            patch.object(httpx.Client, "post", return_value=session),
         ):
-            self.assertIsInstance(opener, windows.Windows)
-            process.terminate.assert_not_called()
-        self.assertEqual(popen.call_args.kwargs["env"]["PLACE"], "here")
-        process.terminate.assert_called_once_with()
-        process.kill.assert_not_called()
+            with windows_through(command, {"PLACE": "here"}) as opener:
+                popen.assert_not_called()
+                for _ in range(2):
+                    with self.assertRaisesRegex(CheckError, "no window"), opener.open(Path("app")):
+                        self.fail("There is no window.")
+                process.terminate.assert_not_called()
+            popen.assert_called_once()
+            self.assertEqual(popen.call_args.args, (["driver"],))
+            self.assertEqual(popen.call_args.kwargs["env"]["PLACE"], "here")
+            process.terminate.assert_called_once_with()
+            process.kill.assert_not_called()
+
+    def test_a_driver_that_does_not_stop(self) -> None:
+        """It is killed after a while, so that nothing waits for it for ever."""
+        process = MagicMock()
+        process.poll.return_value = None
+        process.wait.side_effect = [subprocess.TimeoutExpired("driver", 10), 0]
+        with (
+            patch.object(windows.subprocess, "Popen", return_value=process),
+            patch.object(httpx.Client, "get", return_value=httpx.Response(200)),
+            patch.object(httpx.Client, "post", side_effect=httpx.ReadTimeout("slow")),
+            self.assertRaises(httpx.ReadTimeout),
+            windows_through(lambda: ["driver"], {}) as opener,
+            opener.open(Path("app")),
+        ):
+            self.fail("There is no window.")
+        process.kill.assert_called_once_with()
+
+    def test_a_driver_that_does_not_start(self) -> None:
+        """What is wrong is said at once when it ended, and after a while when it is silent."""
+
+        def wait(look: Callable[[], object], missing: str, *_: float) -> None:
+            wait_for(look, missing, 1, 0.05)
+
+        for program, said in (
+            ("raise SystemExit(3)", "^The driver of the window ended with 3.$"),
+            ("import time; time.sleep(60)", "^The driver of the window did not start"),
+        ):
+            with (
+                self.subTest(program=program),
+                patch.object(windows, "wait_for", wait),
+                patch.object(httpx.Client, "get", side_effect=httpx.ConnectError("nobody")),
+                windows_through(partial(list, [sys.executable, "-c", program]), {}) as opener,
+            ):
+                for _ in range(2):
+                    with self.assertRaisesRegex(CheckError, said), opener.open(Path("app")):
+                        self.fail("There is no window.")
 
     def test_the_stand_in_of_gemini(self) -> None:
         """It knows every model, and only this computer reaches it."""
@@ -480,6 +535,46 @@ class TestPlans(_Folder):
         for part in (VERSION, PROBLEM):
             self.assertIn(part.strip("[]"), shown)
 
+    def test_an_error_that_nobody_thought_of(self) -> None:
+        """It fails its test, the log says where it happened, and the next one goes on."""
+        read = MagicMock(side_effect=KeyError("Link"))
+        steps = [Step("A", "Reads", read), Step("B", "Goes on", lambda: None)]
+        log = io.StringIO()
+        with redirect_stderr(log):
+            first, second = list(try_all(steps))
+        self.assertEqual((first.problem, second.problem), ("KeyError: 'Link'", ""))
+        self.assertIn("Traceback", log.getvalue())
+
+    def test_without_the_driver_of_the_window(self) -> None:
+        """What needs no window is tried in any case."""
+        with patch.object(self.windows, "open", side_effect=CheckError("The driver is gone.")):
+            problems = self._problems(self._new())
+        gone = "The driver is gone."
+        self.assertEqual(
+            problems,
+            {"INS-1": "", "INS-6": "", "SAF-6": "", "INS-2": gone, "NAV-5": gone, "INS-4": gone,
+             "UPD-2": ""},
+        )  # fmt: skip
+
+    def test_a_window_that_stays_open(self) -> None:
+        """What a failed test leaves is ended, and does not answer in the next one."""
+        real = self.driver.handle_request
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/session":
+                self.system.start()
+            if request.method == "DELETE" and self.system.processes and not self.people:
+                raise httpx.ReadTimeout("The driver hangs.")
+            if request.method == "DELETE":
+                self.system.processes = {}
+            return real(request)
+
+        with patch.object(self.driver, "handle_request", answer):
+            problems = self._problems(self._new())
+        self.assertEqual({problems["INS-2"], problems["NAV-5"]}, {"The driver hangs."})
+        self.assertEqual({problems["INS-4"], problems["UPD-2"]}, {""})
+        self.assertEqual(self.system.processes, {})
+
     def test_without_a_window_or_modes(self) -> None:
         """What a system cannot do is not tried."""
         self.system.has_modes = False
@@ -504,6 +599,10 @@ class TestPlans(_Folder):
         self.setUp()
         self.system.wrong = "install"
         self.assertEqual(self._problems(self._new())["UPD-2"], "Not tried, because INS-1 failed.")
+        self.setUp()
+        self.system.wrong = "service"
+        failed = [number for number, said in self._problems(self._new()).items() if said]
+        self.assertEqual((failed, self.system.processes), (["SAF-6"], {}))
 
     def test_what_is_wrong_with_the_window(self) -> None:
         """It opens elsewhere, stays large, is too small, or scrolls sideways."""
@@ -570,10 +669,7 @@ class TestPlans(_Folder):
 
     def test_a_command_that_never_ends(self) -> None:
         """It fails its test, and the next one goes on."""
-
-        def wait() -> None:
-            raise subprocess.TimeoutExpired("apt-get", 1)
-
+        wait = MagicMock(side_effect=subprocess.TimeoutExpired("apt-get", 1))
         steps = [Step("A", "Waits", wait), Step("B", "Goes on", lambda: None)]
         first, second = list(try_all(steps))
         self.assertIn("did not end in time", first.problem)
@@ -657,7 +753,7 @@ sys.exit(check_installers.main(sys.argv[1:]))
             ):
                 self.assertEqual(self._run(str(new), "--driver", "a", *options)[0], 0)
                 command, places = through.call_args.args
-                self.assertEqual(command, ["a", *native])
+                self.assertEqual(command(), ["a", *native])
                 address = places["GOOGLE_GEMINI_BASE_URL"]
                 self.assertTrue(address.startswith("http://127.0.0.1:"))
 

@@ -309,7 +309,6 @@ class LookState(BaseModel):
     last_at: str | None = None
     is_due: bool = False
     left_today: int
-    new_jobs: int = 0
     read_jobs: int = 0
     # Pages that the next look opens, because one look opens only so many.
     waiting_pages: int = 0

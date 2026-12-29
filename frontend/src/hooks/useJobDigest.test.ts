@@ -78,7 +78,9 @@ describe('useJobDigest', () => {
     expect(result.current.look.progress).toMatchObject({ done: 2, total: 4 });
 
     rerender({ shown: false });
-    const found = makeDigest({ look: { new_jobs: 7 } });
+    const found = makeDigest({
+      jobs: Array.from({ length: 7 }, (_, index) => makeFoundJob({ id: `j-${index}`, is_new: true })),
+    });
     await act(async () => {
       sender.say({ event: 'done', data: { digest: found } });
       sender.end();

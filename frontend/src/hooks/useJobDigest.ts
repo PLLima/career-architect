@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, type StudioApiClient } from '../api/client';
 import type { Digest, DigestProgress, FoundJob } from '../api/digestTypes';
+import { newJobsIn } from '../components/digest/digestMeta';
 import { announce } from '../utils/announce';
 import { countOf } from '../utils/countOf';
 import { today } from '../utils/days';
@@ -97,7 +98,7 @@ export function useJobDigest(api: StudioApiClient, isOpen: boolean) {
             } else if (event.event === 'done') {
               isDone = true;
               replace(event.data.digest);
-              const count = countOf(event.data.digest.look.new_jobs, 'new job');
+              const count = countOf(newJobsIn(event.data.digest), 'new job');
               announce(`The look for jobs is done: ${count} today.`);
             } else if (event.event === 'error') {
               error = event.data.message;

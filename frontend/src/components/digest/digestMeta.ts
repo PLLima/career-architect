@@ -135,6 +135,10 @@ export function isInPart(job: FoundJob, part: string): boolean {
   }
 }
 
+/** How many jobs are new, as the tile above the list says it. */
+export const newJobsIn = ({ jobs }: Pick<Digest, 'jobs'>): number =>
+  jobs.filter((job) => isInPart(job, 'new')).length;
+
 /** Up to three names, and how many more there are. */
 const someOf = (names: readonly string[]): string =>
   names.length > 4 ? listOf([...names.slice(0, 3), `${names.length - 3} more`]) : listOf(names);

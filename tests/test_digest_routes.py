@@ -165,8 +165,8 @@ class FirstLookTest(DigestApiTest):
         self.assertEqual(digest, self._digest())
         self.assertEqual(digest["look"]["state"], "finished")
         self.assertEqual(
-            {k: digest["look"][k] for k in ("left_today", "new_jobs", "read_jobs", "is_due")},
-            {"left_today": 1, "new_jobs": 2, "read_jobs": 4, "is_due": False},
+            {k: digest["look"][k] for k in ("left_today", "read_jobs", "is_due")},
+            {"left_today": 1, "read_jobs": 4, "is_due": False},
         )
         acme = next(source for source in digest["sources"] if source["key"] == "acme")
         self.assertEqual((acme["status"], acme["message"]), ("read", ""))

@@ -1,12 +1,12 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LookEvent } from '../../api/digestTypes';
-import { makeDigest, makeProgress, makeSource } from '../../test/digest';
+import { makeDigest, makeFoundJob, makeProgress, makeSource } from '../../test/digest';
 import { renderDigest } from '../../test/renderDigest';
 
 const FIRST = makeDigest({
   jobs: [],
-  look: { state: 'never', last_at: null, is_due: true, left_today: 2, new_jobs: 0, read_jobs: 0 },
+  look: { state: 'never', last_at: null, is_due: true, left_today: 2, read_jobs: 0 },
 });
 const panel = () => screen.getByRole('region', { name: 'Look for jobs' });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -59,7 +59,12 @@ describe('the look for jobs', () => {
     act(() => look.say(makeProgress({ source: '' })));
     expect(panel()).not.toHaveTextContent('Reading');
 
-    fetchDigest.mockResolvedValue(makeDigest({ look: { state: 'unfinished', waiting_pages: 1 } }));
+    fetchDigest.mockResolvedValue(
+      makeDigest({
+        jobs: [makeFoundJob({ is_new: true })],
+        look: { state: 'unfinished', waiting_pages: 1 },
+      }),
+    );
     const stop = screen.getByRole('button', { name: 'Stop' });
     stop.focus();
     fireEvent.click(stop);
@@ -99,6 +104,11 @@ describe('the look for jobs', () => {
     vi.setSystemTime(new Date(2026, 11, 24, 18, 30));
     await renderDigest(
       makeDigest({
+        // One whose page was gone, and one that somebody put aside.
+        jobs: [
+          makeFoundJob({ is_new: true, is_closed: true }),
+          makeFoundJob({ id: 'aside', is_new: true, decision: 'dismissed' }),
+        ],
         sources: [
           makeSource({ status: 'refused' }),
           makeSource({ key: 'beta', status: 'partly' }),
@@ -107,7 +117,6 @@ describe('the look for jobs', () => {
         look: {
           last_at: new Date(2026, 11, 24, 14, 5).toISOString(),
           left_today: 0,
-          new_jobs: 0,
           read_jobs: 1,
           waiting_pages: 12,
         },

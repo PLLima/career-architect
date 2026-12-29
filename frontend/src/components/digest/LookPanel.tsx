@@ -9,7 +9,7 @@ import { dayOrTime, localIsoDate } from '../../utils/localTime';
 import { countOfJobs } from '../../utils/pastedLinks';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { ActionButton } from './ActionButton';
-import { hasProblem } from './digestMeta';
+import { hasProblem, newJobsIn } from './digestMeta';
 
 const TEXT_CLASS = 'cursor-text select-text text-xs leading-relaxed text-text-secondary';
 /** Looks for jobs that a day allows. */
@@ -115,12 +115,14 @@ function Running({ look, onStop }: { look: JobLook; onStop: () => void }) {
 
 /** What the last look found, and what it did not get to. */
 function LastLook({
-  digest: { look, sources },
+  digest,
   titleRef,
 }: {
   digest: Digest;
   titleRef: RefObject<HTMLHeadingElement | null>;
 }) {
+  const { look, sources } = digest;
+  const found = newJobsIn(digest);
   const problems = sources.filter(hasProblem).length;
   const isFinished = look.state === 'finished';
   // Jobs stay new for the day, so that a second look does not take the mark from the first ones.
@@ -132,7 +134,7 @@ function LastLook({
         tabIndex={-1}
         className="cursor-text select-text text-sm font-semibold text-text-primary outline-none"
       >
-        {look.new_jobs > 0 ? countOf(look.new_jobs, 'new job') : 'No new jobs'}
+        {found > 0 ? countOf(found, 'new job') : 'No new jobs'}
         {isToday && ' today'}
       </h3>
       <p className={TEXT_CLASS}>

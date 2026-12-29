@@ -170,7 +170,6 @@ class DigestNow:
             last_at=_moment(look.finished_at or look.started_at),
             is_due=look.day != today and not self.is_looking,
             left_today=left,
-            new_jobs=sum(job.is_new for job in jobs),
             read_jobs=sum(state.read for state in done if state.status in _WAS_READ),
             waiting_pages=sum(state.waiting for state in done),
         )

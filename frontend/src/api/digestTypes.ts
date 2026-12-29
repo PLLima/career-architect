@@ -121,7 +121,6 @@ export interface DigestLook {
   /** This is the first opening of a day. */
   is_due: boolean;
   left_today: number;
-  new_jobs: number;
   read_jobs: number;
   /** Pages of jobs that wait for the next look. */
   waiting_pages: number;

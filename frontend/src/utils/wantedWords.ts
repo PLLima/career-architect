@@ -4,7 +4,9 @@ export const MAX_WORDS = 30;
 export const MAX_WORD_CHARS = 60;
 export const MAX_WORDS_TEXT = (MAX_WORDS + 5) * (MAX_WORD_CHARS + 1);
 
-const fold = (word: string): string => word.toLocaleLowerCase('en');
+/** Words are compared without capitals and accents, as titles are. */
+const fold = (word: string): string =>
+  word.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** The lines of a text, without the empty ones. */
 export const wordsIn = (text: string): string[] =>

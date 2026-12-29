@@ -22,6 +22,7 @@ describe('findWordError', () => {
     ['quant\nrisk; trading', 'Line 2: write each word or expression on a line of its own, without commas.'],
     [`quant\n${'x'.repeat(MAX_WORD_CHARS + 1)}`, 'Line 2: use at most 60 characters.'],
     ['quant\n---', 'Line 2: write a word with letters or numbers.'],
+    ['Développeur\ndeveloppeur', 'Line 2 says the same as line 1. Remove one of them.'],
     ['quant\nrisk\nQuant', 'Line 3 says the same as line 1. Remove one of them.'],
     [
       'risk\nSales',

@@ -19,6 +19,7 @@ import type {
   FoundJobDetails,
   JobDecision,
   LookEvent,
+  MissingJobDetails,
 } from './digestTypes';
 import type {
   GitHubProfileReadme,
@@ -117,8 +118,6 @@ function sectionMutationQuery(options: SectionMutationOptions): string {
 
 const applicationPath = (id: string): string => `/api/applications/${encodeURIComponent(id)}`;
 const foundJobPath = (id: string): string => `/api/digest/jobs/${encodeURIComponent(id)}`;
-const digestSourcePath = (key: string): string =>
-  `/api/digest/sources/${encodeURIComponent(key)}`;
 
 function formatValidationDetail(detail: unknown): string | null {
   if (typeof detail === 'string') {
@@ -994,9 +993,9 @@ export class StudioApiClient {
     return this.sendJson('PUT', '/api/digest/settings', settings);
   }
 
-  /** Has the next look read a list, or leave it out. */
-  public async switchDigestSource(key: string, isOn: boolean): Promise<Digest> {
-    return this.sendJson('PUT', digestSourcePath(key), { is_on: isOn });
+  /** Has the next look read these lists, or leave them out. */
+  public async switchDigestSources(keys: readonly string[], isOn: boolean): Promise<Digest> {
+    return this.sendJson('PUT', '/api/digest/sources', { keys, is_on: isOn });
   }
 
   /** Reads the list at an address, and keeps it when it is one. */
@@ -1009,7 +1008,9 @@ export class StudioApiClient {
 
   /** Forgets a list that somebody added. */
   public async removeDigestSource(key: string): Promise<Digest> {
-    const response = await this.performFetch(digestSourcePath(key), { method: 'DELETE' });
+    const response = await this.performFetch(`/api/digest/sources/${encodeURIComponent(key)}`, {
+      method: 'DELETE',
+    });
     return parseJsonResponse<Digest>(response);
   }
 
@@ -1034,8 +1035,11 @@ export class StudioApiClient {
   }
 
   /** The application of a found job: a new one, or the open one for the same position. */
-  public async addFoundJobToApplications(id: string): Promise<Application> {
-    return this.postJson(`${foundJobPath(id)}/application`, {});
+  public async addFoundJobToApplications(
+    id: string,
+    missing: MissingJobDetails = {},
+  ): Promise<Application> {
+    return this.postJson(`${foundJobPath(id)}/application`, missing);
   }
 
   private async postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {

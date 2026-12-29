@@ -25,10 +25,10 @@ const SOURCES: DigestSource[] = [
 ];
 const DIGEST = makeDigest({ sources: SOURCES });
 
-const withSwitch = (digest: Digest, key: string, isOn: boolean): Digest => ({
+const withSwitch = (digest: Digest, keys: readonly string[], isOn: boolean): Digest => ({
   ...digest,
   sources: digest.sources.map((source) =>
-    source.key === key ? { ...source, is_on: isOn } : source,
+    keys.includes(source.key) ? { ...source, is_on: isOn } : source,
   ),
 });
 const list = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
@@ -60,16 +60,29 @@ describe('where to look', () => {
       return document.getElementById(id)?.textContent;
     };
     expect(statusOf('Acme Robotics')).toBe(
-      'The site ended the list early. Last read on 2026-12-24: 3,000 of 3,629 jobs, 3 fit.',
+      'The site ended the list early. Read on December 24, 2026: 3,000 of 3,629 jobs, 3 fit.',
     );
     expect(statusOf('Gone Drones')).toBe('This list is no longer there.');
-    expect(statusOf('Beta Trading')).toBe('Last read on 2026-12-24: 1,200 jobs, none fit.');
+    expect(statusOf('Beta Trading')).toBe('Read on December 24, 2026: 1,200 jobs, none fit.');
     expect(statusOf('Example Jobs')).toBe('Not read yet.');
-    expect(statusOf('My List')).toBe('Last read on 2026-12-24: 1 job, 1 fits.');
+    expect(statusOf('My List')).toBe('Read on December 24, 2026: 1 job, 1 fits.');
     expect(row('My List').getByRole('link', { name: 'Open List: My List' })).toHaveAttribute(
       'href',
       'https://jobs.example/acme',
     );
+  });
+
+  it.each([
+    [{ status: 'partly', message: '' }, 'Only a part of this list could be read. Read on Dec'],
+    // The service names the day itself.
+    [
+      { status: 'refused', message: 'The site said no. Its jobs are from December 20, 2026.' },
+      'The site said no. Its jobs are from December 20, 2026.',
+    ],
+    [{ status: 'failed', message: '' }, 'This list could not be read.'],
+  ] as const)('says how a list with a problem stands (%#)', async (patch, text) => {
+    await openLists(makeDigest({ sources: [makeSource(patch)] }));
+    expect(row('Acme Robotics').getByText(new RegExp(`^${text}`))).toBeInTheDocument();
   });
 
   it('shows what was left out of a list, and why', async () => {
@@ -132,7 +145,7 @@ describe('where to look', () => {
     const { api } = await openLists();
     const answers: ((digest: Digest) => void)[] = [];
     const change = vi
-      .spyOn(api, 'switchDigestSource')
+      .spyOn(api, 'switchDigestSources')
       .mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
     fireEvent.click(list('Acme Robotics'));
     fireEvent.click(list('Example Jobs'));
@@ -141,45 +154,46 @@ describe('where to look', () => {
     await waitFor(() => expect(change).toHaveBeenCalledTimes(1));
     // Back again before the first change was stored.
     fireEvent.click(list('Acme Robotics'));
-    const first = withSwitch(DIGEST, 'acme', false);
+    const first = withSwitch(DIGEST, ['acme'], false);
     await act(async () => answers[0](first));
     expect(list('Acme Robotics')).toBeChecked();
-    const second = withSwitch(first, 'boards', true);
+    const second = withSwitch(first, ['boards'], true);
     await act(async () => answers[1](second));
-    await act(async () => answers[2](withSwitch(second, 'acme', true)));
+    await act(async () => answers[2](withSwitch(second, ['acme'], true)));
     expect(change.mock.calls).toEqual([
-      ['acme', false],
-      ['boards', true],
-      ['acme', true],
+      [['acme'], false],
+      [['boards'], true],
+      [['acme'], true],
     ]);
     expect(list('Acme Robotics')).toBeChecked();
     expect(list('Example Jobs')).toBeChecked();
   });
 
-  it('switches a whole group, and only what is not that way yet', async () => {
-    const { api } = await openLists(withSwitch(DIGEST, 'gone', false));
-    let now = withSwitch(DIGEST, 'gone', false);
-    const change = vi.spyOn(api, 'switchDigestSource').mockImplementation(async (key, isOn) => {
-      now = withSwitch(now, key, isOn);
+  it('switches a whole group at once, and only what is not that way yet', async () => {
+    let now = withSwitch(DIGEST, ['gone'], false);
+    const { api } = await openLists(now);
+    const change = vi.spyOn(api, 'switchDigestSources').mockImplementation(async (keys, isOn) => {
+      now = withSwitch(now, keys, isOn);
       return now;
     });
     const industry = group(/^Aerospace and defense/);
     fireEvent.click(industry.getByRole('button', { name: 'Use All' }));
-    await waitFor(() => expect(change.mock.calls).toEqual([['gone', true]]));
+    await waitFor(() => expect(change.mock.calls).toEqual([[['gone'], true]]));
     expect(industry.getByRole('button', { name: 'Use All' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
     fireEvent.click(industry.getByRole('button', { name: 'Use All' }));
     fireEvent.click(industry.getByRole('button', { name: 'Use None' }));
-    await waitFor(() => expect(change).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(2));
+    expect(change).toHaveBeenLastCalledWith(['acme', 'gone'], false);
     expect(screen.getByRole('heading', { name: /0 of 2 in use/ })).toBeInTheDocument();
   });
 
   it('says next to a switch why it could not be stored, and shows how it is', async () => {
     const { api } = await openLists();
     const change = vi
-      .spyOn(api, 'switchDigestSource')
+      .spyOn(api, 'switchDigestSources')
       .mockRejectedValue(new ApiError('The database cannot be reached.', 503));
     fireEvent.click(list('Beta Trading'));
     expect(await row('Beta Trading').findByRole('alert')).toHaveTextContent(
@@ -188,7 +202,6 @@ describe('where to look', () => {
     expect(list('Beta Trading')).toBeChecked();
     fireEvent.click(group(/^Aerospace and defense/).getByRole('button', { name: 'Use None' }));
     expect(await group(/^Aerospace and defense/).findByRole('alert')).toBeInTheDocument();
-    // The rest of the group is not tried.
     expect(change).toHaveBeenCalledTimes(2);
     expect(list('Gone Drones')).toBeChecked();
     expect(screen.getAllByRole('alert')).toHaveLength(1);

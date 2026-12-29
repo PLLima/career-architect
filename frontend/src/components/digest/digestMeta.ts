@@ -12,7 +12,7 @@ import type {
   WantedLevel,
 } from '../../api/digestTypes';
 import { listOf } from '../../utils/listOf';
-import { localIsoDate } from '../../utils/localTime';
+import { localIsoDate, longDay } from '../../utils/localTime';
 import { countOfJobs } from '../../utils/pastedLinks';
 import { VERDICT_LOOKS } from '../ui/verdictLooks';
 
@@ -86,14 +86,15 @@ export const WHY_LEFT_OUT: Record<LeftOutReason, string> = {
 /** What the last look found in a list, or why it found nothing. */
 export function describeSource(source: DigestSource): string {
   const { status, message, read_at: readAt, read, total, fitting } = source;
-  const why = message || (status === 'read' ? '' : STATUS_TEXTS[status]);
-  if (!readAt) {
-    return why || STATUS_TEXTS[status];
+  const why = message || STATUS_TEXTS[status];
+  if (!readAt || !['read', 'partly'].includes(status)) {
+    return why;
   }
   const count =
     total > read ? `${read.toLocaleString('en-US')} of ${countOfJobs(total)}` : countOfJobs(read);
   const fits = fitting === 1 ? '1 fits' : `${fitting || 'none'} fit`;
-  return [why, `Last read on ${localIsoDate(readAt)}: ${count}, ${fits}.`].filter(Boolean).join(' ');
+  const found = `Read on ${longDay(readAt)}: ${count}, ${fits}.`;
+  return status === 'read' && !message ? found : `${why} ${found}`;
 }
 
 /** Whether a list that is in use could not be read, or not to its end. */
@@ -155,5 +156,7 @@ export function describeWanted({ settings, defaults, fields }: Digest): string {
     (key) => fields.find((field) => field.key === key)?.name ?? key,
   );
   const places = settings.countries.length > 0 ? `in ${someOf(settings.countries)}` : 'anywhere';
-  return `You look for ${kinds} in ${someOf(names)}, ${places}.`;
+  // Without a field, only the words that always fit are left.
+  const what = names.length > 0 ? `in ${someOf(names)}` : 'whose title has one of your words';
+  return `You look for ${kinds} ${what}, ${places}.`;
 }

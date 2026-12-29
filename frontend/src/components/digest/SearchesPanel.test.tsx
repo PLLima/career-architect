@@ -147,7 +147,11 @@ describe('a copied page', () => {
     expect(field()).toHaveValue('Intern at Acme');
     paste('', '  ');
     expect(dialog().getByRole('alert')).toHaveTextContent('There is no text in what you pasted.');
-    paste('', 'x');
+    paste('', 'Compiler Intern');
+    expect(dialog().getByRole('alert')).toHaveTextContent('without the links of the jobs');
+    find();
+    expect(field()).toHaveFocus();
+    paste('<b>x</b>', 'x');
     expect(dialog().queryByRole('alert')).not.toBeInTheDocument();
     expect(dialog().getByText('Pasted: 1 character.')).toBeInTheDocument();
     expect(selectedValue(site())).toBe('');
@@ -159,7 +163,7 @@ describe('a copied page', () => {
   it('stays there when it could not be read, and says when it has no jobs', async () => {
     const { read } = await openDialog();
     read.mockRejectedValueOnce(new ApiError('This page has no list of jobs.', 422));
-    paste('', 'Jobs');
+    paste('<b>Jobs</b>', 'Jobs');
     find();
     expect(await dialog().findByRole('alert')).toHaveTextContent('This page has no list of jobs.');
     expect(dialog().getByText('Pasted: 4 characters.')).toBeInTheDocument();
@@ -167,7 +171,7 @@ describe('a copied page', () => {
     find();
     expect(await dialog().findByText('No jobs were found on this page.')).toBeInTheDocument();
     expect(dialog().queryByRole('button', { name: /^Show/ })).not.toBeInTheDocument();
-    paste('', 'More');
+    paste('<b>More</b>', 'More');
     read.mockResolvedValue({ ...FOUND, read: 1, added: 0, known: 1, left_out: 0 });
     find();
     await waitFor(() => expect(dialog().getByText(/^1 job was read: 0 new/)).toBeInTheDocument());

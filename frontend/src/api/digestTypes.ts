@@ -83,11 +83,19 @@ export interface FoundJob {
   is_closed: boolean;
   decision: JobDecision;
   application_id: string | null;
+  /** The names of the lists and pages that it was found in. */
   sources: string[];
   has_text: boolean;
   fit: { score: number; level: MatchLevel };
   /** What can rule somebody out, in sentences. */
   notes: string[];
+}
+
+/** What an application needs and the list of a job does not say. */
+export interface MissingJobDetails {
+  company?: string;
+  /** An English name. */
+  country?: string;
 }
 
 /** One part of the number. */

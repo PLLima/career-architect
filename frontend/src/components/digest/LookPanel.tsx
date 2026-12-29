@@ -136,7 +136,7 @@ function LastLook({
       <p className={TEXT_CLASS}>
         {look.last_at && `The last look was ${dayOrTime(look.last_at)}. `}
         {countOfJobs(look.read_jobs)} {look.read_jobs === 1 ? 'was' : 'were'} read.{' '}
-        {!isFinished && 'It did not get to its end, but what it found is kept. '}
+        {!isFinished && 'Not every list has been read yet: Go On reads the rest. '}
         {look.waiting_pages > 0 &&
           `${countOf(look.waiting_pages, 'page')} of jobs could not be opened yet and ${
             look.waiting_pages === 1 ? 'waits' : 'wait'

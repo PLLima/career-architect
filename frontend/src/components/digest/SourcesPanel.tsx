@@ -38,7 +38,7 @@ function Group({
       aria-disabled={sources.length === 0}
       onClick={() => {
         if (sources.length > 0) {
-          switches.switchAll(
+          switches.switchGroup(
             group,
             sources.map(({ key }) => key),
             isOn,

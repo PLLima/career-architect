@@ -123,7 +123,8 @@ export function CopiedPageDialog({
           onChange={setSite}
         />
         <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">
-          The page is read on this computer. Only the jobs in it are kept.
+          The page is read on this computer, and only the jobs in it are kept. Those with which you
+          do nothing are deleted 60 days after you pasted them.
         </p>
         <div role="status">
           {result && (

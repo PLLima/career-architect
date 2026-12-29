@@ -11,8 +11,8 @@ interface OwnChoiceProps {
   followed: string;
   options: readonly { value: string; label: string; detail?: string }[];
   chosen: readonly string[];
-  /** Said when nothing is chosen. */
-  nothingChosen: string;
+  /** Said when nothing is chosen, unless that is fine. */
+  nothingChosen: string | undefined;
   onChange: (change: { follows: boolean } | { chosen: string[] }) => void;
 }
 

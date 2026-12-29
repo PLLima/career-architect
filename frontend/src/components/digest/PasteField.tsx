@@ -1,6 +1,6 @@
 import { type ClipboardEvent, useId, useState } from 'react';
 import { useFieldError } from '../../hooks/useFieldError';
-import { type PageText, pageIn } from '../../utils/copiedPage';
+import { type PageText, findPageError, pageIn } from '../../utils/copiedPage';
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS, FieldError } from '../ui/CheckedField';
 
 /** Why there is nothing to read. */
@@ -8,12 +8,7 @@ function whatIsWrong(pasted: PageText | null, typed: string): string | undefined
   if (typed.trim()) {
     return 'Paste a page that you copied in your browser, instead of typing.';
   }
-  if (!pasted) {
-    return 'Paste a page that you copied in your browser.';
-  }
-  return pasted.html.trim() || pasted.text.trim()
-    ? undefined
-    : 'There is no text in what you pasted. Copy the page again, and then paste it here.';
+  return pasted ? findPageError(pasted) : 'Paste a page that you copied in your browser.';
 }
 
 interface PasteFieldProps {

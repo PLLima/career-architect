@@ -66,7 +66,7 @@ describe('the look for jobs', () => {
     stop.focus();
     fireEvent.click(stop);
     await waitFor(() => expect(button('Go On')).toBeInTheDocument());
-    expect(panel()).toHaveTextContent('It did not get to its end, but what it found is kept.');
+    expect(panel()).toHaveTextContent('Not every list has been read yet: Go On reads the rest.');
     expect(panel()).toHaveTextContent('1 page of jobs could not be opened yet and waits');
     expect(screen.getByRole('heading', { name: '1 new job' })).toHaveFocus();
   });

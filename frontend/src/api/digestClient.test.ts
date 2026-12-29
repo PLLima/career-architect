@@ -36,10 +36,10 @@ describe('the requests of the Job Digest', () => {
       digest,
     ],
     [
-      'takes a list out of use',
-      () => client.switchDigestSource('a/b', false),
-      'PUT /api/digest/sources/a%2Fb',
-      { is_on: false },
+      'takes lists out of use',
+      () => client.switchDigestSources(['acme', 'beta'], false),
+      'PUT /api/digest/sources',
+      { keys: ['acme', 'beta'], is_on: false },
       digest,
     ],
     [
@@ -58,8 +58,8 @@ describe('the requests of the Job Digest', () => {
     ],
     [
       'removes a list',
-      () => client.removeDigestSource('own-1'),
-      'DELETE /api/digest/sources/own-1',
+      () => client.removeDigestSource('a/b'),
+      'DELETE /api/digest/sources/a%2Fb',
       undefined,
       digest,
     ],
@@ -96,6 +96,13 @@ describe('the requests of the Job Digest', () => {
       () => client.addFoundJobToApplications('j-1'),
       'POST /api/digest/jobs/j-1/application',
       {},
+      { id: 'a-1' },
+    ],
+    [
+      'adds a job with what its list does not say',
+      () => client.addFoundJobToApplications('j-1', { country: 'France' }),
+      'POST /api/digest/jobs/j-1/application',
+      { country: 'France' },
       { id: 'a-1' },
     ],
   ])('%s', async (_what, send, request, body, answer) => {

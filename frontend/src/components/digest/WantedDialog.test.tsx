@@ -111,11 +111,15 @@ describe('what a person looks for', () => {
   });
 
   it('saves nothing while a list is empty, and goes to it', async () => {
-    const { update } = await openSettings(makeDigest({ settings: { ...OWN, fields: ['data'] } }));
+    const { update } = await openSettings(
+      makeDigest({ settings: { ...OWN, fields: ['data'], also: [] } }),
+    );
     check('Data');
     expect(inDialog().queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(button('Save Choices'));
-    expect(inDialog().getByRole('alert')).toHaveTextContent('Choose at least one field of work.');
+    expect(inDialog().getByRole('alert')).toHaveTextContent(
+      'Choose at least one field of work, or enter a word that always fits.',
+    );
     expect(inDialog().getByRole('checkbox', { name: /^Machine Learning/ })).toHaveFocus();
     expect(update).not.toHaveBeenCalled();
     check('Quantitative Finance');
@@ -127,6 +131,18 @@ describe('what a person looks for', () => {
       relatedTarget: button('Save Choices'),
     });
     expect(inDialog().getByRole('alert')).toHaveTextContent('Choose at least one kind of job.');
+  });
+
+  it('needs no field of work when there are words that always fit', async () => {
+    const { update } = await openSettings(makeDigest({ settings: { ...OWN, fields: ['data'] } }));
+    check('Data');
+    fireEvent.click(button('Save Choices'));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ ...OWN, fields: [] }));
+    expect(
+      await screen.findByText(
+        /^You look for jobs for graduates and all other jobs whose title has one of your words, in/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says which words cannot be used, and keeps them as they were typed', async () => {

@@ -91,7 +91,11 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
           detail: from === 'focus_area' ? 'one of your focus areas' : undefined,
         }))}
         chosen={chosenFields}
-        nothingChosen="Choose at least one field of work."
+        nothingChosen={
+          wordsIn(draft.also).length > 0
+            ? undefined
+            : 'Choose at least one field of work, or enter a word that always fits.'
+        }
         onChange={(change) =>
           edit('follows' in change ? { followsFields: change.follows } : { fields: change.chosen })
         }

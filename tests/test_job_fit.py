@@ -81,6 +81,8 @@ class LevelTest(unittest.TestCase):
             "Recruiter, PhD & Research",
             "Bastrop Campus Planning Manager",
             "Senior Territory Account Executive - 2027",
+            "Senior Stage Fluid Systems Engineer II",
+            "Test Engineer II – Stage Fluids",
         )
 
     def test_apprenticeships_and_jobs_for_graduates(self) -> None:
@@ -121,6 +123,34 @@ class LevelTest(unittest.TestCase):
         self.assertEqual(levels_of("Candidature spontanée", "CDI"), ("regular",))
         # What the title says counts more than a contract that was filled in carelessly.
         self.assertEqual(levels_of("Operations Intern", "FullTime"), ("internship",))
+
+    def test_a_contract_that_begins_with_the_word_stage(self) -> None:
+        """Behind it is how long it takes, or for whom, and never a part of a rocket."""
+        for contract in (
+            "Stage 6 mois Ingénieur/Cadre/Bac +5",
+            "Stage 1,5 mois Agent de maîtrise",
+            "Stage Technicien/Employé Bac +2",
+            "Stage | Acme",
+        ):
+            with self.subTest(contract=contract):
+                self.assertEqual(levels_of("Développeur H/F", contract), ("internship",))
+        self.assertEqual(levels_of("Stage Technicien H/F", "Stage 3 mois"), ("internship",))
+        self.assertEqual(levels_of("Engineer", "Regular | Stage Structures"), ("regular",))
+
+    def test_a_job_for_good_on_a_campus_is_for_graduates(self) -> None:
+        """A department for beginners says nothing alone, and enough next to the contract."""
+        for contract, department in (
+            ("Regular", "Campus"),
+            ("Full-time | Campus", ""),
+            ("Regular", "Manufacturing - Entry Level"),
+            ("Employee-Regular | Students and New Grads", ""),
+        ):
+            with self.subTest(contract=contract, department=department):
+                levels = levels_of("Quantitative Researcher", contract, department)
+                self.assertEqual(levels, ("graduate",))
+        self.assertEqual(levels_of("Quantitative Researcher", "", "Campus"), ("unclear",))
+        self.assertEqual(levels_of("Researcher", "FullTime", "Internships"), ("unclear",))
+        self.assertEqual(levels_of("Trading Fellow", "FullTime"), ("unclear",))
 
     def test_the_text_settles_an_unclear_title(self) -> None:
         """A program for students is an internship once its text says so."""
@@ -179,6 +209,50 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(fields_in("Cloud Sales Executive").fields, ("architecture",))
         self.assertEqual(fields_in("Trade Support Analyst").fields, ())
         self.assertNotIn("quant", fields_in("Trading Operations Analyst").fields)
+
+    def test_words_that_are_about_something_else(self) -> None:
+        """Titles that a look over real lists put into the wrong field, with invented ones."""
+        for title, wrong in (
+            ("Stage - Business Developer H/F", "software"),
+            ("Stagiaire Business Développeur H/F", "software"),
+            ("Stage - Développement des Compétences H/F", "software"),
+            ("Stage Chargé d'Affaires Développement H/F", "software"),
+            ("Stage - Technicien Support Informatique H/F", "software"),
+            ("Open Application", "software"),
+            ("Quant Research Intern (Digital Assets)", "software"),
+            ("Stage - Réseaux de Chaleur Urbains H/F", "architecture"),
+            ("Stage - Conception d'un Système de Freinage H/F", "architecture"),
+            ("Stage - Performance Industrielle H/F", "low_level"),
+            ("Stage - Simulation Thermique d'un Procédé H/F", "low_level"),
+            ("Stage - Structuration de Programme H/F", "quant"),
+            ("Stage en Hydrogéologie Quantitative H/F", "quant"),
+            ("Chargé d'Études Quantitatives H/F", "quant"),
+        ):
+            with self.subTest(title=title):
+                self.assertNotIn(wrong, fields_in(title).fields)
+
+    def test_work_that_only_sounds_like_another_field(self) -> None:
+        """What a look over real lists left out although it could fit, with invented titles."""
+        for title, field in (
+            ("PhD Intern, Driver Understanding, Large Model Evaluation", "machine_learning"),
+            ("PhD Intern, Behavior Post-training", "machine_learning"),
+            ("Stage - Chef de Projets IA H/F", "machine_learning"),
+            ("Stage - Déploiement de Solutions IA pour la Logistique H/F", "machine_learning"),
+            ("Stage - Mise en Place de CI - CD H/F", "architecture"),
+            ("Stage : Ingénieur/e Système - Défense & Sécurité H/F", "architecture"),
+            ("Stage : Ingénieur(e) Réseaux H/F", "architecture"),
+            ("Stage - Vérification d'un System On Chip H/F", "low_level"),
+            ("Technology Talent Community", "software"),
+        ):
+            with self.subTest(title=title):
+                self.assertIn(field, fields_in(title).fields)
+        for title in (
+            "Stage - Validation - Défense & Sécurité H/F",
+            "Stage - Intégration de Protocoles de Communication H/F",
+            "Stage - Système de Contrôle-Commande H/F",
+        ):
+            with self.subTest(title=title):
+                self.assertTrue(fields_in(title).says_nothing)
 
     def test_the_text_tells_the_field_by_what_it_repeats(self) -> None:
         """One word in passing is not enough, unless in doubt."""

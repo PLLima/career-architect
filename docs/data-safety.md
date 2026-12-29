@@ -52,6 +52,7 @@ You can close the window, kill the app or lose power in the middle of anything w
 - **Stop means stop.** A run ends before its next question to a model, so it costs nothing more than the answer being written.
 - **A run goes on where it ended.** **Continue** keeps the finished documents, the plans and the company research.
 - **Unfinished work comes back** after a restart: unpublished documents, job details, notes, attachments, drafts and open forms. The app says what is back, and **Discard** removes it.
+- **A look for new jobs can end anywhere.** What was found stays, and **Go On** reads the lists that are left.
 - **Nothing runs on its own.** The service of the app stops with it, also after a crash.
 
 [Architecture](architecture.md#safe-to-stop-at-any-moment) says how this is built.

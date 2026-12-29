@@ -33,6 +33,8 @@ Without a choice of yours, the digest follows your Career Database:
 
 **What is not clear is kept.** A job that does not say its country, or for which students it is, stays in the list. When a title says too little, such as "Summer Analyst", the app reads the posting before it decides.
 
+**The list grows during the first days.** A look opens the pages of at most 200 new jobs, to be gentle to the sites, and says how many wait for the next one.
+
 ## The jobs it found
 
 **Found Jobs** has a search, filters and sorting, and marks what is new. For each job, you can:

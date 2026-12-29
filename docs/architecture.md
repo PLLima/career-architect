@@ -7,6 +7,7 @@ How Career Architect is built, and why. To run and change it, see [Development](
 - [How a document is made](#how-a-document-is-made)
 - [What the models see, and how their answers are checked](#what-the-models-see-and-how-their-answers-are-checked)
 - [How links and jobs are read](#how-links-and-jobs-are-read)
+- [How the Job Digest works](#how-the-job-digest-works)
 - [How applications and matches are stored](#how-applications-and-matches-are-stored)
 - [Safe to stop at any moment](#safe-to-stop-at-any-moment)
 - [Project map](#project-map)
@@ -141,18 +142,35 @@ The rules are in `latex_formatting.py`, which the Master CV, the plans and the p
 | Find the next page of a list, or the list behind a careers page | `list_pages.py` |
 | Say whether a text looks like a posting | `posting_signs.py` |
 
-The Job Digest looks through many lists without a model:
-
-| Step | Module |
-| :--- | :--- |
-| Where to look, and searches for the sites that no program may read | `job_sources.py` |
-| Read a whole list slowly, within the rules of its site | `job_harvest.py`, `site_answers.py` |
-| Say for whom a job is, what it is about, where it is, and what it asks for | `job_levels.py`, `job_fields.py`, `job_places.py`, `job_tools.py` |
-| Say whether a job fits, and how well | `job_fit.py` |
+The [Job Digest](#how-the-job-digest-works) uses the same modules.
 
 [Links to job postings](guide/job-links.md) says what a person sees of this, and [Security](data-safety.md#security) which addresses are opened.
 
 Some interfaces of job systems are open but not documented. That is why the page itself is read when one of them says nothing to use.
+
+## How the Job Digest works
+
+```mermaid
+flowchart LR
+    S["Lists that are on"] --> R["Read each list<br/>to its end"]
+    R --> J["Judge every title:<br/>level, field, country"]
+    J -->|"fits"| K[("foundJobs")]
+    J -->|"says too little"| P["Open its page"]
+    P --> K
+    J -->|"does not fit"| L["Left out, with the reason"]
+    K --> V["Fit, worked out<br/>when the list is shown"]
+```
+
+No model is asked anywhere, and nothing about the person is sent.
+
+- **A look** (`digest_look.py`) reads four lists at once, opens at most 200 pages of new jobs, and takes at most ten minutes. What is left waits for the next look. `looks_under_way.py` allows one look at a time for each person.
+- **Reading** (`job_harvest.py`, `digest_reading.py`): one question at a time for each site, with a pause between them. `robots.txt` counts for the lists, too, because nobody clicked on them. The first `429` ends that site for this look.
+- **Judging** (`job_levels.py`, `job_fields.py`, `job_places.py`, `job_tools.py`, `job_text.py`, `job_fit.py`) works with words in English, French, Portuguese and some German. What is not clear is kept.
+- **The fit is never stored as truth.** `digest_fit.py` works it out when the list is asked for, so it follows every change of the Career Database at once. What a text says (its tools, fields and languages) is stored with the job, together with `FIT_VERSION`. Whoever changes the words raises that number, or a test fails.
+- **The same job twice** (`found_jobs.py`): the same number at the same job system, the same address, the same company with the same title and country, or the same text under the same title.
+- **When a job closes:** its list was read to the end without it, its date passed, or its own page is gone. A refusal says nothing, and a list that suddenly has less than half of its jobs closes none until the next look finds the same.
+- **Two looks a day** are counted in the same write that begins a look, so two windows, a restart or a second computer cannot get around it.
+- **The lists** are in `job_sources.py`. `scripts/check_job_sources.py` reads all of them, and compares the name that each board gives.
 
 ## How applications and matches are stored
 
@@ -177,8 +195,9 @@ For the match, the model judges line by line and names its proof. Python checks 
 - **The service ends with the window**, also after a crash, because the system closes the input that the window holds open (`desktop_backend.py`, `backend.rs`).
 - **Closing asks first** when the interface knows of work (`CloseGuard.tsx`, `closing.rs`). A window that hangs still closes after three seconds.
 - **Stop** ends a run before its next call to a model (`utils/running_work.py`). A cloud answer that never comes is given up after ten minutes.
+- **A look for new jobs** stores the jobs of a list first, and that the list was read last. **Go On** reads what is missing.
 - **Continuing a run** is in `utils/studioRun.ts` and `api/continued_run.py`.
-- **Kept work** is stored within a second of each change (`unsavedDocuments.ts`, `keptAttachments.ts`, `unsavedIntake.ts`, `useKeptDraft.ts`). Stored state is checked when it is read, and what cannot be read is ignored.
+- **Kept work** is stored within a second of each change (`unsavedDocuments.ts`, `keptAttachments.ts`, `unsavedIntake.ts`, `useKeptDraft.ts`). `workAge.ts` knows when it changed, and what goes [after 60 days](data-safety.md#after-60-days). Stored state is checked when it is read, and what cannot be read is ignored.
 
 ## Project map
 
@@ -235,6 +254,8 @@ The exact schemas, the prompts and the layout at Cloudinary are described in fil
 | `resumes`, `coverLetters` | Saved documents with their LaTeX |
 | `applications`, `jobPostings` | Applications and the postings they answer |
 | `companies` | Public facts about companies, for 90 days |
+| `jobDigests` | What a person looks for in the Job Digest, where, and how far the last look came |
+| `foundJobs` | The jobs that were found, with what the person decided |
 
 Planned with the features on the [roadmap](roadmap.md):
 

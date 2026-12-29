@@ -1,13 +1,18 @@
-# Manual Tests of the Installed App
+# App Tests
 
-This guide checks every feature of Career Architect the way a person uses it: in the installed app, with a real window, real files, a real model and real accounts. Most automated tests cannot do that, because they imitate the window, the network and the models.
+These tests check every feature of Career Architect the way a person uses it. [A program does](#let-a-program-do-it) more than nine tenths of them. A person does the rest in the installed app, with a real window, real files, a real model and real accounts.
 
-Use it to try the app on another operating system, before a release, or after a change that touches a feature. No knowledge of the code is needed.
+Use them on another operating system, before a release, or after a change that touches a feature. You need to know nothing about the code.
 
-- [How to use it](#how-to-use-it), and how to [let a program do it](#let-a-program-do-it)
+- [How to use it](#how-to-use-it), [with a program](#let-a-program-do-it) or [on GitHub](#let-github-try-the-installers)
+- [What is left for you](#what-is-left-for-you)
 - [Prepare](#prepare)
 - [Quick check](#quick-check)
-- [Full check](#full-check): [Install](#1-install-and-first-start-ins) · [Window and keyboard](#2-window-navigation-and-keyboard-nav) · [Profile Core](#3-profile-core-cor) · [Career sections](#4-career-sections-sec) · [Visual Media](#5-visual-media-med) · [Career Intake](#6-career-intake-int) · [Job application](#7-job-application-app) · [Networking handout](#8-networking-handout-net) · [Baseline CVs](#9-baseline-cvs-bas) · [Plan, LaTeX and PDF](#10-plan-latex-and-pdf-edt) · [Export and publish](#11-export-publish-and-saved-documents-pub) · [Clearing the inputs](#12-clearing-the-inputs-clr) · [Stop, close and crash](#13-stop-close-and-crash-saf) · [Problems and Local Mode](#14-problems-free-tier-and-local-mode-err) · [GitHub](#15-github-git) · [LinkedIn](#16-linkedin-lin) · [Update and uninstall](#17-update-and-uninstall-upd) · [Applications](#18-applications-trk)
+- [Full check](#full-check)
+  - The app: [Install](#1-install-and-first-start-ins) · [Window and keyboard](#2-window-navigation-and-keyboard-nav) · [Stop, close and crash](#13-stop-close-and-crash-saf) · [Problems and Local Mode](#14-problems-free-tier-and-local-mode-err) · [Update and uninstall](#17-update-and-uninstall-upd)
+  - Career Database: [Profile Core](#3-profile-core-cor) · [Career sections](#4-career-sections-sec) · [Visual Media](#5-visual-media-med) · [Career Intake](#6-career-intake-int)
+  - Document Studio: [Job application](#7-job-application-app) · [Networking handout](#8-networking-handout-net) · [Baseline CVs](#9-baseline-cvs-bas) · [Plan, LaTeX and PDF](#10-plan-latex-and-pdf-edt) · [Export and publish](#11-export-publish-and-saved-documents-pub) · [Clearing the inputs](#12-clearing-the-inputs-clr)
+  - Outside: [Applications](#18-applications-trk) · [GitHub](#15-github-git) · [LinkedIn](#16-linkedin-lin)
 - [Read the documents](#read-the-documents)
 - [Known limits](#known-limits)
 - [What to test after a change](#what-to-test-after-a-change)
@@ -17,35 +22,44 @@ Use it to try the app on another operating system, before a release, or after a 
 
 ## How to use it
 
-1. Copy this file, or print it, and tick each box as you go: ✅ it did what the table says, ❌ it did not. Write down the number of each ❌, such as `APP-4`.
-2. Follow the order within a section, because a test often uses what the one before it made. The sections can be done on different days.
-3. Marks next to a number:
-   - **🤖** a program can do this test for you, alone or up to [what is left for you](#what-is-left-for-you).
-   - **€** a paid model is called.
-   - **🌐** something changes online: Cloudinary, GitHub or the website.
-   - **💻** it depends on the operating system, so do it again on each one.
+1. **Tick each box** in a copy of this file or on paper: ✅ it did what the table says, ❌ it did not. Write down the number of each ❌, such as `APP-4`.
+2. **Keep the order within a section,** because a test often uses what the one before it made. The sections can be done on different days.
+3. **Look at the marks** next to a number:
+
+| Mark | What it means |
+| :---: | :--- |
+| 🤖 | A program can do this test, alone or up to [what is left for you](#what-is-left-for-you) |
+| € | A paid model is called |
+| 🌐 | Something changes online: Cloudinary, GitHub or the website |
+| 💻 | It depends on the operating system, so do it again on each one |
 
 **On another operating system**, do the [Quick check](#quick-check) and every test marked 💻. The rest behaves the same everywhere.
 
 ### Let a program do it
 
-One command does every test marked 🤖, more than nine tenths of them all, in about four minutes, and says which ones passed:
+One command does every test marked 🤖 in about four minutes, and says which ones passed:
 
 ```bash
 npm --prefix frontend run check:app
 ```
 
-It opens the app in Chrome, Chromium or Edge, in a window that is not shown, and clicks, types and reads like a person. Behind it is the real service with an invented person, a database in memory, a model that answers from a script, and an invented GitHub account, online storage and website for the links. Where the app asks the system for a folder or a browser, the program answers instead, and notes what was asked. Your database, your files, your clipboard, Cloudinary, GitHub and the website are not touched, and nothing is paid. It works in as many windows at once as the computer has room for, up to four, each with its own data. For a test that fails, it says what it expected and keeps a picture of the window. With `-- TRK` after the command it does only this area, and with `-- TRK-3,PUB-5` only these tests.
+- **What it does:** it opens the app in Chrome, Chromium or Edge, in a window that is not shown, and clicks, types and reads like a person.
+- **What is real:** the app and its service. The person, the database in memory, the answers of the model, and the accounts at GitHub, Cloudinary and the website are invented.
+- **What it leaves alone:** your database, your files, your clipboard and your accounts. Nothing is paid. Where the app asks the system for a folder or a browser, the program answers, and notes what was asked.
+- **When a test fails,** it says what it expected, and keeps a picture of the window.
+- **Only some tests:** add `-- TRK` for an area, or `-- TRK-3,PUB-5` for these two.
 
-It works on the source code with its development setup (see "Developer Verification Commands" in the README), not on the installed app.
+It needs the [development setup](development.md#set-up-from-source), and tests the source code, not the installed app. It works in up to four windows at once, each with its own data.
 
 NAV-5 has a program of its own, `npm --prefix frontend run check:layout`, which measures every view at ten window sizes. Only the installed window at its smallest is left for you.
 
-GitHub also runs both programs after every change to the main branch, and the tests badge at the top of the README counts them.
+GitHub runs both programs after every change of the main branch, and the tests badge counts them.
 
 ### Let GitHub try the installers
 
-Once a release is published, start **Try the Installers** by hand under **Actions** on GitHub (**Run workflow**). On new computers with Ubuntu, Windows (`.exe` and `.msi`) and macOS, it installs the release, starts it from the menu, kills it, and updates to it from the release before and from version 2.3.0. The page of the run has a table with the number of each test and what went wrong. It costs nothing, takes no key, and cannot change or stop a release.
+Once a release is published, start **Try the Installers** by hand under **Actions** on GitHub (**Run workflow**). It installs the release on new computers with Ubuntu, Windows (`.exe` and `.msi`) and macOS, starts it from the menu, kills it, and updates to it from the release before and from version 2.3.0.
+
+The page of the run has a table with the number of each test and what went wrong. It costs nothing, takes no key, and cannot change or stop a release.
 
 | Test | Where | What is still left for you |
 | :--- | :--- | :--- |
@@ -61,18 +75,13 @@ Fedora (`.rpm`) and the `.AppImage` are not tried.
 
 ### What is left for you
 
-- **🤖 alone**: nothing. Skip the test.
-- **🤖 with another mark**: only what this table says. Look at a **€** test when the model, or what it is asked, has changed, at a **🌐** test when publishing has changed, and at a **💻** test once on each new system, because the installed window draws its pages with another browser (WebKit on Linux and macOS).
-- **APP-18, APP-20, APP-22 and APP-24 to APP-27**: a program does them with invented sites. LinkedIn, job systems and the sites of companies change without notice, so do these seven by hand before a release, too. They cost nothing.
-- **Real addresses** stand in the tests about links, and more of them are here. Each one gave what the test says on December 28 or 29, 2026. A company can move or close its list, so take another one of the same system before you report a problem.
-  - With a page that a program can read: `https://job-boards.greenhouse.io/gitlab` (Greenhouse), `https://jobs.lever.co/palantir` (Lever), `https://jobs.ashbyhq.com/ashby` (Ashby), `https://bunq.recruitee.com/` (Recruitee), `https://breezy.breezy.hr/` (Breezy), `https://career.teamtailor.com/jobs` (Teamtailor) and `https://personio.jobs.personio.de/` (Personio).
-  - With a page that shows nothing without a browser: `https://workday.wd5.myworkdayjobs.com/Workday` (Workday, about 40 seconds), `https://apply.workable.com/huggingface/` (Workable), `https://ats.rippling.com/rippling/jobs` (Rippling), `https://workwithus.pinpointhq.com/` (Pinpoint), `https://careers.oracle.com/en/sites/jobsearch/jobs` (Oracle) and `https://app.eightfold.ai/careers` (Eightfold).
-  - A careers page that leads to a job system: `https://aircall.io/careers/` (Greenhouse), `https://pigment.com/careers` (Lever) and `https://owkin.com/careers` (Ashby).
-  - A careers page that leads to a list at its own site: `https://openai.com/careers/` and `https://optiver.com/working-at-optiver/`.
-  - A page that is neither a posting nor a list: `https://www.spotifyjobs.com/students` and `https://canonical.com/careers/hiring-process`.
-  - At a job system whose page leads to a site of the employer: `https://job-boards.greenhouse.io/helsing` (Greenhouse, about 150 jobs, all read) and `https://job-boards.greenhouse.io/spacex` (Greenhouse, about 380 of more than 3,600 jobs, because a list ends at 16,000 characters).
-  - Refused by its site, and named as such: `https://www.jobteaser.com/fr/job-offers`.
-- **Without 🤖**: the whole test. A person has to install something, restart the computer, listen, or judge what a real model wrote.
+- **🤖 alone:** nothing. Skip the test.
+- **🤖 with another mark:** only what the table below says.
+  - **€** when the model, or what it is asked, has changed
+  - **🌐** when publishing has changed
+  - **💻** once on each new system, because the installed window draws its pages with another browser (WebKit on Linux and macOS)
+- **Without 🤖:** the whole test. A person has to install something, restart the computer, listen, or judge what a real model wrote.
+- **APP-18, APP-20, APP-22 and APP-24 to APP-27:** a program does them with invented sites. Real sites change without notice, so do these seven by hand before a release, too. They cost nothing.
 
 | Mark | What the program does not see | Tests |
 | :---: | :--- | :--- |
@@ -91,7 +100,24 @@ Fedora (`.rpm`) and the `.AppImage` are not tried.
 | 💻 | That the window really closes, and that nothing is lost when the program is killed | SAF-3 to SAF-5, SAF-10, TRK-9, TRK-25, TRK-28 |
 | € 🌐 | Nothing. They cost money or change something online only because they need a document or a draft | INT-19, APP-5, APP-10, APP-12, APP-13, APP-21, BAS-3, BAS-4, CLR-2, CLR-3, CLR-6, CLR-7, CLR-9, CLR-10, NET-4, SAF-1, SAF-2, SAF-7, TRK-1, TRK-11, TRK-13, TRK-20, TRK-26, TRK-31, TRK-32 |
 
-**Cost.** Known costs with `gemini-helium`: about €0.03 for a Career Intake request, €0.12 to €0.15 for a Generalist Online Resume in three languages, €0.10 for a networking handout, €0.26 to €0.29 for a targeted resume with its letter, and €0.05 for the LinkedIn headline and About. Added up, a full check should cost about €1 to €2; nobody has measured it as a whole. The Master CV costs nothing.
+<details>
+<summary><strong>Real addresses to try</strong></summary>
+
+Each one gave what the test says on December 28 or 29, 2026. A company can move or close its list, so take another one of the same system before you report a problem.
+
+| What it is | Addresses |
+| :--- | :--- |
+| A list that a program can read | `https://job-boards.greenhouse.io/gitlab` (Greenhouse), `https://jobs.lever.co/palantir` (Lever), `https://jobs.ashbyhq.com/ashby` (Ashby), `https://bunq.recruitee.com/` (Recruitee), `https://breezy.breezy.hr/` (Breezy), `https://career.teamtailor.com/jobs` (Teamtailor), `https://personio.jobs.personio.de/` (Personio) |
+| A list that shows nothing without a browser | `https://workday.wd5.myworkdayjobs.com/Workday` (Workday, about 40 seconds), `https://apply.workable.com/huggingface/` (Workable), `https://ats.rippling.com/rippling/jobs` (Rippling), `https://workwithus.pinpointhq.com/` (Pinpoint), `https://careers.oracle.com/en/sites/jobsearch/jobs` (Oracle), `https://app.eightfold.ai/careers` (Eightfold) |
+| A careers page that leads to a job system | `https://aircall.io/careers/` (Greenhouse), `https://pigment.com/careers` (Lever), `https://owkin.com/careers` (Ashby) |
+| A careers page that leads to a list at its own site | `https://openai.com/careers/`, `https://optiver.com/working-at-optiver/` |
+| Neither a posting nor a list | `https://www.spotifyjobs.com/students`, `https://canonical.com/careers/hiring-process` |
+| A page at Greenhouse that leads to a site of the employer | `https://job-boards.greenhouse.io/helsing` (about 150 jobs, all read), `https://job-boards.greenhouse.io/spacex` (about 380 of more than 3,600 jobs, because a list ends at 16,000 characters) |
+| Refused by its site, and named as such | `https://www.jobteaser.com/fr/job-offers` |
+
+</details>
+
+**Cost.** A full check should cost about €1 to €2; nobody has measured it as a whole. [Model costs](model-costs.md) has what each kind of document cost. The Master CV costs nothing.
 
 ## Prepare
 
@@ -141,7 +167,7 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | INS-1 💻 | Install as the README says ("Install from a Release"). **Linux:** the `.deb` or `.rpm`. **Windows:** MiKTeX and Poppler first, then the `.msi` or `.exe`. **macOS:** MacTeX and Poppler first, then the `.dmg`. | It installs. On Linux, TeX Live and Poppler come with it. Windows and macOS warn once, because the app is not signed, and let you go on. |
+| ☐ | INS-1 💻 | Install as [the guide says](install.md#install-the-app). **Linux:** the `.deb` or `.rpm`. **Windows:** MiKTeX and Poppler first, then the `.msi` or `.exe`. **macOS:** MacTeX and Poppler first, then the `.dmg`. | It installs. On Linux, TeX Live and Poppler come with it. Windows and macOS warn once, because the app is not signed, and let you go on. |
 | ☐ | INS-2 🤖 💻 | Start the app from the system's menu, without a settings file. | The window opens on the **Main Menu**. The header names a problem, and opening it shows **System Diagnostics** with what is missing. |
 | ☐ | INS-3 🤖 💻 | Select **Open settings folder**. | Your file manager opens at the settings file. |
 | ☐ | INS-4 🤖 💻 | Fill in the database and Gemini settings, save the file, and start the app again. | Your name is on the Main Menu, with the number of entries of each section. The header shows no problem. |

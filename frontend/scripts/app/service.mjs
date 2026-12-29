@@ -100,6 +100,7 @@ export async function startService(port) {
   };
 
   return {
+    address,
     ask,
     /** The bytes of a file that the service shows. */
     file: async (path) => Buffer.from(await (await fetch(`${address}${path}`)).arrayBuffer()),

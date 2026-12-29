@@ -201,12 +201,25 @@ This document separates **active open work** (top) from **cost telemetry** and t
   - Lists end at 16,000 characters, which is what a model reads.
 - **To try by hand:** APP-20, APP-22 and APP-24 to APP-27 with addresses of your own or from the list in `MANUAL_TESTS.md` ("Real addresses to try"), APP-15 with `https://jobs.lever.co/`, and APP-23 with a page about internships at a company. All are free. `npm run check:app` does them with invented sites, and APP-14, APP-18, APP-19, NET-2, NET-5 and TRK-37, too.
 
-### ⏳ Installing and Updating, Tried by GitHub (Written December 28, 2026, Not Run on GitHub Yet)
+### ⏳ Installing and Updating, Tried by GitHub (First Run December 29, 2026; the Test Itself Has to Be Fixed)
 - **What it does:** the workflow **Try the Installers** is started by hand. It installs a release on Ubuntu, Windows and macOS, kills the app, and updates to it from the release before and from `v2.3.0`, the last one whose program had another name: INS-1, INS-6, SAF-6 and UPD-1 to UPD-3, and on Ubuntu and Windows INS-2, INS-4 and the smallest window of NAV-5.
 - **It can never stop a release:** nothing waits for it, and it may only read (`tests/test_installer_check.py`).
 - **Tried here (December 28, 2026):** the same program with the real `.deb` files of `v2.3.0`, `v2.5.0` and `v3.0.0`, installed into a folder of its own, on a screen that is not shown and with a real, empty database. All tests passed, for a new installation and for both updates.
-- **Not tried yet:** anything on Windows and macOS, and the installation with `apt-get`. GitHub shows a workflow only once it is on `main`. If a test fails there, look first at what the table says: the way to the window (Edge's driver) and the menu of Windows are the parts that could not be tried anywhere else.
-- **To do:** merge it, select **Actions → Try the Installers → Run workflow**, and note the result here.
+- **First run on GitHub (December 29, 2026, with `v3.1.0`):** 5 of 12 jobs passed. No mistake of the app was found, but nothing is known about the installed app on Windows yet, because the test stopped too early there.
+
+  | | New installation | Over `v3.0.0` | Over `v2.3.0` |
+  | :--- | :---: | :---: | :---: |
+  | macOS `.dmg` | ✅ | ✅ | ✅ |
+  | Ubuntu `.deb` | ❌ INS-4 only | ✅ | ✅ |
+  | Windows `.exe` and `.msi` | ❌ no table | ❌ no table | ❌ no table |
+
+- **Why, and what to fix (for the next release, decided by the owner):** all of it is in the test, not in the app.
+  1. *Ubuntu, INS-4:* the computers of GitHub have no Ollama, and the test counts that as a problem. Only Local Mode needs Ollama, and the header does not name it in Cloud Mode. `not_working` in `scripts/installer_check/checks.py` has to leave it out.
+  2. *Windows, new installation:* the log says `EDGEWEBDRIVER: unbound variable`. The documentation of GitHub writes the name like this, but the computer has `EdgeWebDriver`, and the shell of the workflow tells the two apart. Python on Windows does not, so the program should look for the driver, and not `installers.yml`.
+  3. *Windows, updates:* the program stops with a `UnicodeEncodeError` when it prints its first ✅, because Python writes to a log of Windows in `cp1252`. This was reproduced here with that character set, and fits the 20 to 25 seconds that these four jobs ran; their log was not read. `use_utf8_output` in `src/desktop_backend.py` already solves the same for the service.
+  4. *Windows, INS-4, not reached yet:* without TeX, the test waits on the Main Menu for "1 issue: pdflatex", but the header names only the database there. It has to look in the Document Studio. This was found by reading the code.
+  5. *So that one run says more:* an unexpected error in one test should not end the others, the table should be written in any case, and each failure should also be an annotation, which can be read without a login.
+- **To do:** make these changes with tests, and run the step of the workflow in a test, too, with a shell that has no `EDGEWEBDRIVER`. Then select **Actions → Try the Installers → Run workflow** again, which can try `v3.1.0` once more, and note the result here. More can come up on Windows, because nothing after the first test was reached there.
 
 ### ⏳ Manual Follow-Up — Applications and Their Postings (`dde049f` to `d5d5163`, Released in `v2.5.0`)
 - **Status:** ⏳ PUB-3, PUB-5, PUB-8, NAV-1 and NAV-2 were done by the owner on Linux on December 24, 2026, before the second round below, and no problem was reported. TRK-9 was done on December 25, 2026: it works, and the message on the Main Menu that was missing is there now. `npm run check:app` does 132 of the 171 tests, among them TRK-1 to TRK-18, and all pass.

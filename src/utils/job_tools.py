@@ -1,0 +1,115 @@
+"""
+The tools and methods that job postings in technology and quantitative finance ask for, and
+whether the Career Database proves them, without a model. A list of names is needed to see also
+what is missing; the skills of the person are looked for next to it.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from functools import lru_cache
+from typing import Any, Final
+
+from src.utils.latex_formatting import nfkd_key, without_accents
+from src.utils.latex_scaffold import extract_localized_str
+from src.utils.match_career import Career, find_tool
+from src.utils.named_tools import is_in_text, spellings_of
+
+# Each with the other names it goes by, also in French and Portuguese. The first is shown.
+_KNOWN: Final[tuple[tuple[str, ...], ...]] = tuple(
+    tuple(names.split("|"))
+    for names in (
+        # Languages
+        "Python", "C++", "C#", "C", "Java", "JavaScript", "TypeScript", "Golang|Go", "Rust",
+        "Scala", "Kotlin", "Swift", "R", "MATLAB", "Julia", "SQL", "NoSQL", "Bash|Shell scripting",
+        "Perl", "Ruby", "PHP", "Haskell", "OCaml", "F#", "VBA", "Excel", "kdb+|kdb|q/kdb+", "SAS",
+        "Assembly|Assembler", "Verilog|SystemVerilog", "VHDL", "Solidity", "HTML", "CSS", "Lua",
+        # Frameworks and libraries
+        "React|React.js|ReactJS", "Angular", "Vue.js|Vue", "Node.js|NodeJS", "Next.js", "Django",
+        "Flask", "FastAPI", "Spring Boot|Spring", ".NET|ASP.NET", "PyTorch", "TensorFlow", "JAX",
+        "Keras", "Scikit-Learn|sklearn", "XGBoost", "LightGBM", "CatBoost", "pandas", "NumPy",
+        "SciPy", "Polars", "Qt", "Hugging Face|HuggingFace", "LangChain", "OpenCV", "OpenGL",
+        "Vulkan", "CUDA", "OpenCL", "DirectX", "Metal API", "Unity", "Unreal Engine|Unreal",
+        # Data and infrastructure
+        "Spark|PySpark|Apache Spark", "Hadoop", "Kafka", "Airflow", "dbt", "Snowflake",
+        "Databricks", "BigQuery", "PostgreSQL|Postgres", "MySQL", "MongoDB", "Redis", "Oracle DB",
+        "Elasticsearch", "Docker", "Kubernetes|K8s", "Terraform", "Ansible", "Jenkins", "Git",
+        "GitLab CI|GitLab", "GitHub Actions", "CI/CD", "Linux|Unix", "AWS|Amazon Web Services",
+        "Azure", "Google Cloud|GCP|Google Cloud Platform", "Grafana", "Prometheus", "Tableau",
+        "Power BI", "MLflow", "Slurm",
+        # Hardware and robotics
+        "FPGA", "STM32", "Arduino", "RTOS|FreeRTOS", "ROS|ROS2|ROS 2", "Simulink", "Gazebo",
+        "CAN bus", "MQTT", "SolidWorks", "CATIA",
+        # Methods
+        "Machine Learning|Apprentissage automatique|Aprendizado de máquina", "Deep Learning",
+        "Reinforcement Learning", "NLP|Natural Language Processing|TALN", "Computer Vision",
+        "LLMs|LLM|Large Language Models", "Time Series|Time-Series|Séries temporelles",
+        "Statistics|Statistiques|Estatística", "Probability|Probabilités|Probabilidade",
+        "Linear Algebra|Algèbre linéaire", "Stochastic Calculus|Calcul stochastique",
+        "Econometrics|Économétrie", "Optimization|Optimisation numérique", "Monte Carlo",
+        "Numerical Methods|Méthodes numériques", "Derivatives Pricing", "Options Pricing",
+        "Data Structures|Structures de données", "Algorithms|Algorithmes|Algorithmique",
+        "Distributed Systems|Systèmes distribués", "Multithreading|Multi-threading|Concurrency",
+        "TCP/IP", "Microservices", "REST API|RESTful|REST", "GraphQL", "gRPC",
+        "Automated Testing|Unit Testing|Tests unitaires", "Embedded Systems|Systèmes embarqués",
+        "Agile|Scrum", "Bloomberg",
+    )
+)  # fmt: skip
+_MAX_CHARS = 20_000
+
+
+def _pattern(names: Iterable[str]) -> re.Pattern[str]:
+    """Finds any of the names at once, the longest first. What it finds is looked at again."""
+    plain = sorted({without_accents(name) for name in names}, key=len, reverse=True)
+    return re.compile(rf"(?<![\w+#])(?:{'|'.join(map(re.escape, plain))})(?![\w#])", re.IGNORECASE)
+
+
+@lru_cache(maxsize=8)
+def _names_for(
+    skills: tuple[str, ...],
+) -> tuple[dict[str, tuple[str, ...]], re.Pattern[str]]:
+    """The names to look for: those that are known, and the skills of a person that are not."""
+    known = {names[0]: names for names in _KNOWN}
+    taken = {nfkd_key(name) for names in _KNOWN for name in names}
+    own = {
+        skill: tuple(spellings_of(skill))
+        for skill in skills
+        if taken.isdisjoint(map(nfkd_key, spellings_of(skill)))
+    }
+    every = {**known, **own}
+    return every, _pattern(name for names in every.values() for name in names)
+
+
+def tool_skills(profile: Mapping[str, Any]) -> tuple[str, ...]:
+    """The skills of a person that are tools or methods, by their English names."""
+    skills = profile.get("skills")
+    names = (
+        extract_localized_str(skill.get("name"), "en")
+        for skill in (skills if isinstance(skills, list) else [])
+        if isinstance(skill, Mapping) and skill.get("category") != "soft_skill"
+    )
+    return tuple(filter(None, names))
+
+
+def tools_in(text: str, skills: tuple[str, ...]) -> tuple[str, ...]:
+    """The tools and methods that a text names, in the order in which it does."""
+    every, pattern = _names_for(skills)
+    part = text[:_MAX_CHARS]
+    found = [nfkd_key(place[0]) for place in pattern.finditer(without_accents(part))]
+    at = {name: number for number, name in reversed(list(enumerate(found)))}
+    named = {
+        shown: min(at[key] for key in map(nfkd_key, names) if key in at)
+        for shown, names in every.items()
+        # "Go to market" and "R&D" name no language.
+        if any(nfkd_key(name) in at and is_in_text(name, part) for name in names)
+    }
+    return tuple(sorted(named, key=named.__getitem__))
+
+
+def proven_by(career: Career, tools: Sequence[str]) -> frozenset[str]:
+    """Which of these tools the Career Database proves, under any of their names."""
+    names = {known[0]: known for known in _KNOWN}
+    return frozenset(
+        tool for tool in tools if any(find_tool(name, career) for name in names.get(tool, (tool,)))
+    )

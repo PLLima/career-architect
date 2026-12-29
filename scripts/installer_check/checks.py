@@ -341,7 +341,7 @@ class NewInstallation(Plan):
     def _remove(self) -> None:
         """UPD-2"""
         self.system.uninstall()
-        wait_for(lambda: not self.system.menu(), f"{APP} is still in the menu", 60)
+        wait_for(self.system.is_gone, f"{APP} is still in the menu, or not removed to the end", 60)
         if not self.system.settings.exists():
             raise CheckError("The settings file went with the app.")
 

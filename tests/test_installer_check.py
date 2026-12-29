@@ -201,6 +201,16 @@ class TestSystems(_Folder):
         self.assertEqual(run.asked[4], ["msiexec", "/x", "{4-2}", "/qn", "/norestart"])
         self.assertIn("SetWindowPos", run.asked[-1][-1])
 
+    def test_windows_without_the_app(self) -> None:
+        """Nothing is there before it is installed, and its uninstaller has an end."""
+        self.assertEqual(self._windows("[]").menu(), [])
+        self.assertEqual(self._windows("[null]").menu(), [])
+        link = json.dumps([{"Link": "Career Architect.lnk", "Program": "career-architect.exe"}])
+        listed = json.dumps([{"PSChildName": "Career Architect", "DisplayVersion": "3.0.0"}])
+        self.assertFalse(self._windows(link).is_gone())
+        self.assertFalse(self._windows("[]", listed).is_gone())
+        self.assertTrue(self._windows("[]", "[]").is_gone())
+
     def _windows(self, *answers: str, **places: str) -> Windows:
         return Windows({"APPDATA": "a", "LOCALAPPDATA": "b", **places}, _Commands(*answers))
 

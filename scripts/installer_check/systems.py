@@ -93,6 +93,10 @@ class System(ABC):
     def version(self) -> str:
         """The version that the system says is installed."""
 
+    def is_gone(self) -> bool:
+        """Whether the app was removed to the end."""
+        return not self.menu()
+
     @abstractmethod
     def running(self) -> dict[int, Path]:
         """The programs that are running, by their numbers."""
@@ -212,7 +216,8 @@ $found = $places | ForEach-Object {
 """
 _MENU = r"""
 $shell = New-Object -ComObject WScript.Shell
-$folders = [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms')
+$folders = 'Programs', 'CommonPrograms' |
+  ForEach-Object { [Environment]::GetFolderPath($_) } | Where-Object { $_ }
 $found = Get-ChildItem $folders -Recurse -Filter 'Career Architect.lnk' | ForEach-Object {
   [pscustomobject]@{ Link = $_.FullName; Program = $shell.CreateShortcut($_.FullName).TargetPath }
 }
@@ -281,7 +286,8 @@ class Windows(System):
         return self.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script])
 
     def _found(self, script: str) -> list[dict[str, Any]]:
-        return list(json.loads(self._powershell(script + _AS_JSON)))
+        # PowerShell says [null] when a command found nothing because it failed.
+        return [found for found in json.loads(self._powershell(script + _AS_JSON)) if found]
 
     def install(self, installer: Path) -> None:
         if installer.suffix == ".msi":
@@ -304,6 +310,10 @@ class Windows(System):
 
     def version(self) -> str:
         return " and ".join(str(app["DisplayVersion"]) for app in self._found(_INSTALLED))
+
+    def is_gone(self) -> bool:
+        # The uninstaller goes on after its command ended, and leaves the list of programs last.
+        return super().is_gone() and not self.version()
 
     def running(self) -> dict[int, Path]:
         found = self._found(_RUNNING)

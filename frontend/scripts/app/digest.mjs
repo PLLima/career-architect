@@ -199,12 +199,15 @@ export const digestTests = {
     const { page } = app;
     await app.expect('The job title', () => page.getByLabel(/Job Title/).inputValue(), RESEARCH);
     await app.expect('The company', () => page.getByLabel(/^Company/).inputValue(), 'TEST Trading');
+    await app.sees(app.button(/France/, false));
     const posting = page.getByLabel(/Job Description/).first();
     await app.expect(
       'The posting',
       async () => (await posting.inputValue()).includes(DUTIES),
       true,
     );
+    await app.openApplications();
+    await app.sees('Not applied yet', app.application(RESEARCH));
   },
   'DIG-8': async (app) => {
     await openDigest(app);

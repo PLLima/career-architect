@@ -1,4 +1,5 @@
 import { ListChecks } from 'lucide-react';
+import { useId } from 'react';
 import type {
   Application,
   BriefPart,
@@ -90,6 +91,8 @@ export function PostingDialog({
   });
 
   const { links, waitsFor } = usePostingLinks(readLink, edit);
+  const contextId = useId();
+  const isContext = draft.status === 'none';
 
   return (
     <FormDialog
@@ -132,8 +135,18 @@ export function PostingDialog({
         label="Original text (optional)"
         value={draft.description}
         rows={10}
+        describedBy={isContext ? contextId : undefined}
         onChange={(description) => edit({ description })}
       />
+      {isContext && (
+        <p
+          id={contextId}
+          className="cursor-text select-text text-[11px] leading-relaxed text-text-muted"
+        >
+          There was no posting, so this text is only kept as context. If it is the text of a job
+          posting, choose another answer for Job posting, and its match can be checked.
+        </p>
+      )}
       {(hasBrief(application.posting.brief) || isRestored) && (
         <CollapsibleFields title="Standard Form" icon={ListChecks} startsOpen={isRestored}>
           <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">

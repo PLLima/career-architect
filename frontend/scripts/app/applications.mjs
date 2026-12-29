@@ -749,6 +749,7 @@ export const applicationTests = {
   'TRK-29': async (app) => {
     await addPosition(app);
     const card = app.application(ROLE);
+    await app.sees(app.button('Match not checked', false, card));
     await app.sees('This is not your chance of being hired.', card);
     await app.sees('The job posting is not in its standard English form yet.', card);
     await app.button('Check the Match with AI').click();
@@ -782,7 +783,7 @@ export const applicationTests = {
     await area.waitFor({ state: 'hidden' });
     await app.openApplications();
     const card = app.application(ROLE);
-    await app.button(MATCH, false, card).click();
+    await app.button(`${MATCH} (out of date)`, false, card).click();
     await app.sees('your Career Database changed after that', card);
     await app.button('Check Again', true, card).click();
     await app.sees(app.button('Strong match · 83%, but 1 condition does not fit', false, card));
@@ -792,7 +793,7 @@ export const applicationTests = {
     await app.sees('TEST Simulation (Focus Areas)', card);
     await app.expect(
       'Out of date',
-      () => card.getByText('changed after that').count(),
+      () => card.getByText(/changed after that|out of date/).count(),
       0,
     );
   },
@@ -833,10 +834,11 @@ export const applicationTests = {
     await app.openApplications();
     await save(app, await describePosition(app), 'Save Application');
     const card = app.application(ROLE);
-    await app.sees('The match can be checked once the job posting has a text.', card);
+    await app.sees(app.button('No match score: no job description', false, card));
+    await app.sees('because the job posting has no text', card);
     await app.expect('The check', () => app.button('Check the Match with AI').count(), 0);
     await app.button('Edit Job Posting', true, card).first().click();
-    const dialog = app.page.getByRole('dialog', { name: 'Edit Job Posting' });
+    let dialog = app.page.getByRole('dialog', { name: 'Edit Job Posting' });
     await app.field('Original text (optional)', dialog).fill(POSTING);
     await save(app, dialog, 'Save Job Posting');
     await app.sees(app.button('Check the Match with AI', true, card));
@@ -847,31 +849,58 @@ export const applicationTests = {
     await app.button('Check the Match with AI', true, card).click();
     await app.sees(app.button(MATCH, false, card));
     const event = app.application('Forum');
-    await app.openDetails('Forum');
-    await app.sees('There was no posting', event);
-    await app.expect(
-      'The match of an event',
-      () => event.getByRole('heading', { name: 'Match' }).count(),
-      0,
-    );
+    const eventMatch = app.button('No match score: no job posting', false, event);
+    await eventMatch.click();
+    await app.sees('There was no job posting, so there is nothing to compare', event);
+    // A text alone stays what is known about the event, until somebody says that it is a posting.
+    const eventCheck = app.button('Check the Match with AI', true, event);
+    dialog = await openDialog(app, 'Edit Job Posting');
+    await app.sees('so this text is only kept as context', dialog);
+    await app.field('Original text (optional)', dialog).fill(POSTING);
+    await save(app, dialog, 'Save Job Posting');
+    await app.sees(event.getByRole('heading', { name: 'Context' }));
+    await app.sees(eventMatch);
+    await app.expect('The check of an event', () => eventCheck.count(), 0);
+    dialog = await openDialog(app, 'Edit Job Posting');
+    await app.choose('Job posting', 'Still open', dialog);
+    await save(app, dialog, 'Save Job Posting');
+    await eventCheck.click();
+    await app.sees(app.button(MATCH, false, event));
   },
   'TRK-33': async (app) => {
-    await app.addApplication({ role: 'Unchecked One', company: 'TEST Alpha' });
+    await app.addApplication({
+      role: 'Unchecked One',
+      company: 'TEST Alpha',
+      application: { description: POSTING },
+    });
+    await app.addApplication({ role: 'Without a Text', company: 'TEST Beta' });
+    await app.addApplication({
+      documents: ['resume'],
+      strategy: 'networking_resume',
+      role: 'Forum',
+      company: 'TEST Gamma',
+    });
     await addMatched(app);
     const titles = () => titlesOf(app);
     await app.choose('Sort by', 'Match');
-    await app.expect('The best first', titles, [ROLE, 'Unchecked One']);
+    const inOrder = async () => {
+      const [first, ...others] = await titles();
+      return [first, ...others.sort()];
+    };
+    const best = [ROLE, 'Forum', 'Unchecked One', 'Without a Text'];
+    await app.expect('The best first', inOrder, best);
     await app.button('Sort descending').click();
-    await app.expect('The other way', titles, [ROLE, 'Unchecked One']);
+    await app.expect('The other way', inOrder, best);
     if ((await app.field('Match').count()) === 0) {
       await app.button('More filters').click();
     }
     for (const [value, expected] of [
       ['Not checked', ['Unchecked One']],
       ['Good match', [ROLE]],
+      ['No job description or posting', ['Forum', 'Without a Text']],
     ]) {
       await app.choose('Match', value);
-      await app.expect(value, titles, expected);
+      await app.expect(value, async () => (await titles()).sort(), expected);
     }
   },
   'TRK-35': async (app) => {
@@ -885,7 +914,7 @@ export const applicationTests = {
     await editPosting(app, 'Original text (optional)', `${POSTING} You will work in a lab.`);
     await app.expect('With a new text', saysSo, [1, 1]);
     await app.sees('Write simulators in Python.', card);
-    await app.sees(app.button(MATCH, false, card));
+    await app.sees(app.button(`${MATCH} (out of date)`, false, card));
     await app.restart();
     await app.openApplications();
     await app.openDetails(ROLE);
@@ -893,6 +922,7 @@ export const applicationTests = {
     await app.button('It Still Fits', true, card).click();
     await app.confirm('It Still Fits');
     await app.expect('With a form that still fits', saysSo, [0, 0]);
+    await app.sees(app.button(`${MATCH} (see the details)`, true, card));
     await app.sees('Write simulators in Python.', card);
     await editPosting(app, 'Original text (optional)', `${POSTING} You will work in two labs.`);
     await app.expect('With another new text', saysSo, [1, 1]);

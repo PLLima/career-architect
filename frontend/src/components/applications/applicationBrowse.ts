@@ -17,7 +17,7 @@ import {
   distinctOptions,
 } from '../../utils/browse';
 import { CHANNEL_LABELS, POSTING_STATUS_LABELS, SOURCE_LABELS, optionsOf } from './applicationMeta';
-import { MATCH_LEVEL_LABELS } from './matchMeta';
+import { MATCH_LEVEL_LABELS, NO_NUMBER_LABEL, canCompare, shownMatch } from './matchMeta';
 
 /** The filter that `SituationFilter` shows, instead of a list. */
 export const SITUATION_FILTER = 'situation';
@@ -38,16 +38,18 @@ export const applicationText = ({ posting, notes, ...application }: Application)
 
 const MATCH_FILTER_LABELS = {
   ...MATCH_LEVEL_LABELS,
-  no_number: 'Checked, but without a number',
+  no_number: NO_NUMBER_LABEL,
   unchecked: 'Not checked',
+  nothing_to_compare: 'No job description or posting',
 } as const;
 
-/** How well an application matches; empty for an event, which has no posting to compare. */
-const matchKey = ({ match, posting }: Application): keyof typeof MATCH_FILTER_LABELS | '' => {
-  if (posting.status === 'none') {
-    return '';
+/** How well an application matches, or whether that can be checked. */
+const matchKey = (application: Application): keyof typeof MATCH_FILTER_LABELS => {
+  const match = shownMatch(application);
+  if (match) {
+    return match.level ?? 'no_number';
   }
-  return match && match.outdated !== 'method' ? (match.level ?? 'no_number') : 'unchecked';
+  return canCompare(application.posting) ? 'unchecked' : 'nothing_to_compare';
 };
 
 /** A filter by one of the names an application has. */

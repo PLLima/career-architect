@@ -1,4 +1,5 @@
 import type {
+  Application,
   Match,
   MatchLevel,
   MatchLine,
@@ -9,7 +10,7 @@ import type {
 } from '../../api/applicationTypes';
 import { countOf } from '../../utils/countOf';
 import { getSectionLabel } from '../database/sectionMeta';
-import { BRIEF_LABELS } from './applicationMeta';
+import { BRIEF_LABELS, hasBrief } from './applicationMeta';
 
 export const MATCH_LEVEL_LABELS: Record<MatchLevel, string> = {
   strong: 'Strong match',
@@ -72,18 +73,60 @@ const PLACE_LABELS: Record<string, string> = {
 export const proofLabel = ({ section, title }: MatchProof): string =>
   `${title} (${PLACE_LABELS[section] ?? getSectionLabel(section)})`;
 
+export const NO_NUMBER_LABEL = 'Match without a number';
+
 /**
- * A match in a few words, such as "Good match · 72%, but 1 condition does not fit"; empty when
- * there is nothing to say. A condition is never hidden in the number, because it can rule a
- * position out.
+ * A match in a few words, such as "Good match · 72%, but 1 condition does not fit". A condition
+ * is never hidden in the number, because it can rule a position out.
  */
 export function matchLabel({ score, level, conditions }: Match): string {
   const unfit = conditions.filter(({ verdict }) => verdict === 'missing').length;
-  const number = score !== null && level ? `${MATCH_LEVEL_LABELS[level]} · ${score}%` : '';
   const problem = unfit
     ? `${countOf(unfit, 'condition')} ${unfit === 1 ? 'does' : 'do'} not fit`
     : '';
-  return [number, problem].filter(Boolean).join(', but ');
+  return score !== null && level
+    ? [`${MATCH_LEVEL_LABELS[level]} · ${score}%`, problem].filter(Boolean).join(', but ')
+    : [NO_NUMBER_LABEL, problem].filter(Boolean).join(', and ');
+}
+
+type Matched = Pick<Application, 'match' | 'posting'>;
+
+/** Why an application has no match to show. */
+type NoMatchReason = 'no_posting' | 'no_text' | 'older_method' | 'unchecked';
+
+export const NO_MATCH_LABELS: Record<NoMatchReason, string> = {
+  no_posting: 'No match score: no job posting',
+  no_text: 'No match score: no job description',
+  older_method: 'Match needs a new check',
+  unchecked: 'Match not checked',
+};
+
+/** Whether a posting says something that can be compared. */
+export const canCompare = ({ status, brief, description }: Application['posting']): boolean =>
+  status !== 'none' && (hasBrief(brief) || Boolean(description));
+
+/** The match to show. What another method has worked out is not: the two would be compared. */
+export const shownMatch = ({ match }: Matched): Match | null =>
+  match && match.outdated !== 'method' ? match : null;
+
+export function whyNoMatch({ match, posting }: Matched): NoMatchReason {
+  if (posting.status === 'none') {
+    return 'no_posting';
+  }
+  if (!canCompare(posting)) {
+    return 'no_text';
+  }
+  return match ? 'older_method' : 'unchecked';
+}
+
+/** How an application matches, or why nobody knows: every application has such a text. */
+export function matchText(application: Matched): string {
+  const match = shownMatch(application);
+  if (!match) {
+    return NO_MATCH_LABELS[whyNoMatch(application)];
+  }
+  const isOutdated = match.outdated || application.posting.is_brief_outdated;
+  return `${matchLabel(match)}${isOutdated ? ' (out of date)' : ''}`;
 }
 
 /** What somebody wants to know first: what is missing. */

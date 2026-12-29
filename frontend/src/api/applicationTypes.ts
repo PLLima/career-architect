@@ -205,7 +205,7 @@ export interface Application extends ApplicationDetails {
   notes_original: string;
   /** Whether something is not in English yet, or the posting not in its standard form. */
   needs_english: boolean;
-  /** `null` when it was not checked yet. */
+  /** `null` when it was not checked yet, or when there was no posting. */
   match: Match | null;
   created_at: string;
   updated_at: string;

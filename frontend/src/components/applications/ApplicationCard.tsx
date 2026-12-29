@@ -16,7 +16,7 @@ import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { ApplicationDetailsPanel } from './ApplicationDetailsPanel';
 import { DOCUMENT_NAMES, documentsOf } from './applicationMeta';
-import { matchLabel } from './matchMeta';
+import { matchText } from './matchMeta';
 import { StatusPill } from './StatusPill';
 
 /** What a dialog of an application is for. */
@@ -85,7 +85,6 @@ export function ApplicationCard(props: ApplicationCardProps) {
   const detailsId = useId();
   const showsSent = canHaveSent([...history, status]);
   const written = documentsOf(application);
-  const matchText = application.match ? matchLabel(application.match) : '';
   const matchHeadingRef = useRef<HTMLHeadingElement>(null);
   const [matchAskedFor, setMatchAskedFor] = useState(0);
 
@@ -132,20 +131,18 @@ export function ApplicationCard(props: ApplicationCardProps) {
               {application.applied_at && (
                 <Fact icon={CalendarDays}>{`Applied ${application.applied_at}`}</Fact>
               )}
-              {matchText && (
-                <button
-                  type="button"
-                  aria-describedby={titleId}
-                  onClick={showMatch}
-                  className="inline-flex cursor-pointer items-center gap-1 text-left underline decoration-border-subtle underline-offset-2 transition-colors hover:text-text-primary hover:decoration-current"
-                >
-                  <Scale aria-hidden="true" className="h-3 w-3 shrink-0" />
-                  <span>
-                    {matchText}
-                    <span className="sr-only"> (show why)</span>
-                  </span>
-                </button>
-              )}
+              <button
+                type="button"
+                aria-describedby={titleId}
+                onClick={showMatch}
+                className="inline-flex cursor-pointer items-center gap-1 text-left underline decoration-border-subtle underline-offset-2 transition-colors hover:text-text-primary hover:decoration-current"
+              >
+                <Scale aria-hidden="true" className="h-3 w-3 shrink-0" />
+                <span>
+                  {matchText(application)}
+                  <span className="sr-only"> (see the details)</span>
+                </span>
+              </button>
             </p>
             <StatusPill status={status} before={history.slice(0, -1)} />
           </div>

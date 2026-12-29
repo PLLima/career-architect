@@ -464,7 +464,11 @@ const application = (index) => {
         'Quant Intern',
       ][index % 2],
       country: 'France',
-      description: 'Rust and C++ simulation for embedded systems, with formal methods.\n'.repeat(30),
+      // One without a text, which has no match.
+      description:
+        index === 7
+          ? ''
+          : 'Rust and C++ simulation for embedded systems, with formal methods.\n'.repeat(30),
       external_id: '!X_TEST_AB_EXAMPLE27-WITH-A-VERY-LONG-REFERENCE-WITHOUT-A-BREAK',
       status: ['open', 'closed', 'none'][index % 3],
       brief: index % 4 === 3 ? NO_BRIEF : BRIEF,

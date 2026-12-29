@@ -11,10 +11,12 @@ import { chooseOption } from '../../test/selectMenu';
 import { announcementRegion } from '../../utils/announce';
 import { ApplicationsView } from './ApplicationsView';
 import { NO_BRIEF } from './applicationMeta';
-import { matchLabel, verdictLabel } from './matchMeta';
+import { matchLabel, matchText, verdictLabel } from './matchMeta';
 
 const MODEL = { provider: 'gemini', geminiTier: 'free' } as const;
 const { posting: POSTING } = makeApplication();
+/** A posting that nobody can compare with anything. */
+const WITHOUT_TEXT = { ...POSTING, brief: NO_BRIEF, description: '' };
 const CHECK = 'Check the Match with AI';
 const HANDLERS = { onWriteDocument: vi.fn(), onOpenStudio: vi.fn(), onCountChange: vi.fn() };
 
@@ -57,6 +59,11 @@ async function show(...applications: Application[]) {
 const card = () => within(screen.getAllByRole('article')[0]);
 const button = (name: string | RegExp) => card().getByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
+/** The part of the details about the match. */
+const part = () =>
+  within(card().getByRole('heading', { level: 4, name: 'Match' }).closest('section')!);
+/** What the card itself says about the match, without its details. */
+const onTheCard = () => button(/\(see the details\)$/).textContent;
 const withMatch = (match: Partial<Match> = {}, patch: Partial<Application> = {}) =>
   makeApplication({ match: makeMatch(match), ...patch });
 
@@ -150,7 +157,7 @@ describe('the match of an application', () => {
     expect(texts()).toHaveLength(4);
   });
 
-  it('leads from the card to the reasons', async () => {
+  it('leads from the card to the match', async () => {
     await show(withMatch());
     press('Details');
     expect(card().queryByRole('heading', { name: 'Match' })).not.toBeInTheDocument();
@@ -189,7 +196,7 @@ describe('the match of an application', () => {
     press(CHECK);
     expect(await card().findByRole('alert')).toHaveTextContent('The model did not compare enough.');
     press(CHECK);
-    expect(await card().findByRole('button', { name: 'Good match · 72% (show why)' })).toBeInTheDocument();
+    expect(await card().findByRole('button', { name: 'Good match · 72% (see the details)' })).toBeInTheDocument();
     expect(card().queryByRole('alert')).not.toBeInTheDocument();
     expect(check).toHaveBeenCalledTimes(2);
   });
@@ -265,24 +272,74 @@ describe('the match of an application', () => {
   });
 
   it('asks for the text of a posting that has none', async () => {
-    await show(makeApplication({ posting: { ...POSTING, brief: NO_BRIEF, description: '' } }));
-    expect(card().getByText(/once the job posting has a text/)).toBeInTheDocument();
+    const { api } = await show(makeApplication({ posting: WITHOUT_TEXT }));
+    expect(onTheCard()).toBe('No match score: no job description (see the details)');
+    press(/\(see the details\)$/);
+    expect(card().getByRole('heading', { name: 'Match' })).toHaveFocus();
+    expect(part().getByText('No match score: no job description')).toBeInTheDocument();
+    expect(card().getByText(/because the job posting has no text/)).toBeInTheDocument();
     expect(card().queryByRole('button', { name: CHECK })).toBeNull();
-    fireEvent.click(card().getAllByRole('button', { name: 'Edit Job Posting' })[0]);
-    expect(screen.getByRole('dialog', { name: 'Edit Job Posting' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+
+    const edit = card().getAllByRole('button', { name: 'Edit Job Posting' })[0];
+    edit.focus();
+    fireEvent.click(edit);
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit Job Posting' }));
+    const text = dialog.getByLabelText('Original text (optional)');
+    expect(text).not.toHaveAccessibleDescription();
+    fireEvent.change(text, { target: { value: 'Build engines.' } });
+    vi.spyOn(api, 'updateApplicationPosting').mockResolvedValue(
+      makeApplication({ posting: { ...WITHOUT_TEXT, description: 'Build engines.' } }),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Save Job Posting' }));
+    await waitFor(() => expect(button(CHECK)).toHaveFocus());
+    expect(onTheCard()).toBe('Match not checked (see the details)');
   });
 
-  it('says nothing about a match with an event', async () => {
-    await show(makeApplication({ posting: { ...POSTING, status: 'none' } }));
-    expect(card().getByText('Notes')).toBeInTheDocument();
-    expect(card().queryByText('Match')).not.toBeInTheDocument();
+  it('says for an event that there was no posting, and what to do if there is one', async () => {
+    const event = { ...WITHOUT_TEXT, status: 'none', description: 'Hall 7, booth 12' } as const;
+    await show(makeApplication({ posting: event }));
+    expect(onTheCard()).toBe('No match score: no job posting (see the details)');
+    expect(part().getByText('No match score: no job posting')).toBeInTheDocument();
+    expect(card().getByText(/^There was no job posting, so there is nothing/)).toBeInTheDocument();
+    expect(card().queryByRole('button', { name: CHECK })).toBeNull();
+    expect(await accessibilityProblems()).toEqual([]);
+
+    // A text alone stays what is known about the event, and the form says so.
+    fireEvent.click(card().getAllByRole('button', { name: 'Edit Job Posting' })[0]);
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit Job Posting' }));
+    const text = dialog.getByLabelText('Original text (optional)');
+    expect(text).toHaveAccessibleDescription(/this text is only kept as context/);
+    chooseOption(dialog.getByLabelText('Job posting'), 'Still open');
+    expect(text).not.toHaveAccessibleDescription();
+  });
+
+  it('waits with the form of a posting while the texts are being put in English', async () => {
+    const { api } = await show(
+      makeApplication({ posting: WITHOUT_TEXT, needs_english: true }),
+    );
+    vi.spyOn(api, 'draftApplicationEnglish').mockReturnValue(pending<EnglishDraft>().request());
+    press('Put in English with AI');
+    for (const edit of card().getAllByRole('button', { name: 'Edit Job Posting' })) {
+      expect(edit).toBeDisabled();
+      expect(edit).toHaveAttribute('title', 'Available when its texts are in English');
+    }
   });
 
   it('says when a match is out of date', async () => {
     const { unmount } = await show(withMatch({ outdated: 'changed' }));
-    expect(card().getByText(/changed after that/)).toBeInTheDocument();
-    expect(button(/^Good match · 72%/)).toBeInTheDocument();
+    expect(card().getByText(/changed after that\. Check the match again/)).toBeInTheDocument();
+    expect(onTheCard()).toBe(
+      'Good match · 72%, but 1 condition does not fit (out of date) (see the details)',
+    );
     unmount();
+
+    // Its text was taken away after the check.
+    const gone = await show(withMatch({ outdated: 'changed' }, { posting: WITHOUT_TEXT }));
+    expect(card().getByText(/changed after that\. Add the text/)).toBeInTheDocument();
+    expect(onTheCard()).toMatch(/^Good match · 72%/);
+    expect(card().queryByRole('button', { name: 'Check Again' })).toBeNull();
+    gone.unmount();
 
     await show(
       makeApplication({
@@ -294,6 +351,7 @@ describe('the match of an application', () => {
     );
     expect(card().getByText(/^The match was checked on 2026-12-20, but/)).toBeInTheDocument();
     expect(card().queryByText(/%/)).not.toBeInTheDocument();
+    expect(onTheCard()).toBe('Match needs a new check (see the details)');
     expect(button('Check Again')).toBeInTheDocument();
   });
 
@@ -309,6 +367,7 @@ describe('the match of an application', () => {
         ],
       }),
     );
+    expect(part().getByText('Match without a number')).toBeInTheDocument();
     expect(card().getByText(/asks for too little to give a number/)).toBeInTheDocument();
     expect(card().getByText(/has no active focus area/)).toBeInTheDocument();
     expect(card().getAllByText('Not counted')).toHaveLength(2);
@@ -316,7 +375,7 @@ describe('the match of an application', () => {
     unmount();
 
     await show(withMatch({ score: null, level: null }));
-    expect(button(/^1 condition does not fit/)).toBeInTheDocument();
+    expect(button(/^Match without a number, and 1 condition does not fit/)).toBeInTheDocument();
   });
 
   it('sorts and filters by the match', async () => {
@@ -328,20 +387,26 @@ describe('the match of an application', () => {
       titled('a-3', 'Strong', { match: makeMatch({ score: 91, level: 'strong' }) }),
       titled('a-4', 'Without a number', { match: makeMatch({ score: null, level: null }) }),
       titled('a-5', 'Older method', { match: makeMatch({ score: null, outdated: 'method' }) }),
-      makeApplication({ id: 'a-6', posting: { ...POSTING, title: 'Event', status: 'none' } }),
+      titled('a-6', 'Event', { posting: { ...POSTING, title: 'Event', status: 'none' } }),
+      titled('a-7', 'Without a text', { posting: { ...WITHOUT_TEXT, title: 'Without a text' } }),
     );
+    // Every one of them says how it stands with its match.
+    expect(screen.getAllByRole('button', { name: /\(see the details\)$/ })).toHaveLength(7);
     const titles = () =>
       screen.getAllByRole('article').map((item) => within(item).getByRole('heading', { level: 3 }).textContent);
     chooseOption(screen.getByLabelText('Sort by'), 'Match');
     expect(titles().slice(0, 2)).toEqual(['Strong', 'Weak']);
+    const withoutNumber = titles().slice(2).sort();
     fireEvent.click(screen.getByRole('button', { name: /^Sort (ascending|descending|direction)/ }));
     expect(titles().slice(0, 2)).toEqual(['Weak', 'Strong']);
+    expect(titles().slice(2).sort()).toEqual(withoutNumber);
 
     for (const [option, expected] of [
       ['Strong match', ['Strong']],
       ['Weak match', ['Weak']],
-      ['Checked, but without a number', ['Without a number']],
+      ['Match without a number', ['Without a number']],
       ['Not checked', ['Older method', 'Unchecked']],
+      ['No job description or posting', ['Event', 'Without a text']],
     ] as const) {
       chooseOption(screen.getByLabelText('Match'), option);
       expect(titles().sort()).toEqual(expected);
@@ -356,7 +421,16 @@ describe('the words of a match', () => {
       'Good match · 72%, but 2 conditions do not fit',
     );
     expect(matchLabel(makeMatch({ conditions: [], score: 0, level: 'weak' }))).toBe('Weak match · 0%');
-    expect(matchLabel(makeMatch({ conditions: [], score: null, level: null }))).toBe('');
+    expect(matchLabel(makeMatch({ conditions: [], score: null, level: null }))).toBe(
+      'Match without a number',
+    );
+  });
+
+  it('says when the standard form behind the number is out of date', () => {
+    const match = makeMatch({ conditions: [] });
+    const posting = { ...POSTING, is_brief_outdated: true };
+    expect(matchText(makeApplication({ match }))).toBe('Good match · 72%');
+    expect(matchText(makeApplication({ match, posting }))).toBe('Good match · 72% (out of date)');
   });
 
   it('names a verdict in the words of its part', () => {

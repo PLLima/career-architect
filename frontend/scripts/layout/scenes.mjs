@@ -463,6 +463,16 @@ export function makeScenes(page, address) {
       await button('2 more lines: What they ask for').click();
       await page.getByText('17.5 of 24 points').waitFor();
     },
+    applicationMatchNoText: async () => {
+      await goTo(5);
+      await button(/^No match score: no job description/).first().click();
+      await page.getByText('because the job posting has no text').waitFor();
+    },
+    applicationMatchNoPosting: async () => {
+      await goTo(5);
+      await button(/^No match score: no job posting/).first().click();
+      await page.getByText('There was no job posting, so there is nothing').waitFor();
+    },
     // Without a number, out of date, and checked again without an end.
     applicationMatchAgain: async () => {
       await page.evaluate(() => {
@@ -594,6 +604,12 @@ export function makeScenes(page, address) {
       await page.getByRole('textbox', { name: 'Job title' }).fill('');
       await button('Save Job Posting').click();
       await page.getByRole('alert').waitFor();
+    },
+    // The posting of an event, whose text is only context.
+    postingFormContext: async () => {
+      await scenes.applicationMatchNoPosting();
+      await button('Edit Job Posting').first().click();
+      await page.getByText('so this text is only kept as context').scrollIntoViewIfNeeded();
     },
     postingLinks: async () => {
       await scenes.applicationDetails();

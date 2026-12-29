@@ -7,6 +7,7 @@ far as the page tells it apart.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
@@ -25,10 +26,17 @@ from src.utils.job_lists import (
     find_jobs,
     is_about_jobs,
     is_of_kind,
+    names_a_job,
 )
 from src.utils.job_sites import board_on, is_job_page
 from src.utils.job_systems import Question, question_on
-from src.utils.list_pages import count_said, next_part, other_parts, shows_more
+from src.utils.list_pages import (
+    count_said,
+    list_elsewhere,
+    next_part,
+    other_parts,
+    shows_more,
+)
 from src.utils.page_data import named_postings, postings_in
 from src.utils.page_tree import Element, follow_base, read_tree, text_of
 from src.utils.page_values import values_in
@@ -42,6 +50,8 @@ _FEW_JOBS = 10
 _MUCH_TEXT = 1_500
 # A line that is a sentence, and not the name of a filter.
 _SENTENCE = 80
+# Data that a page shows by mistake.
+_DATA_LINE = re.compile(r"\s*(?:\[\s*)?\{\s*\"[\w-]+\"\s*:")
 # What a page has around its main part, such as a question about cookies, does not count when
 # that part says at least this.
 _MAIN_TEXT = 500
@@ -80,6 +90,8 @@ class Elsewhere:
     asks: Question | None = None
     # Its page with all jobs of the employer, or with the one that the page is about.
     board: str = ""
+    # The page of the same site with the list that this one only leads to.
+    jobs: str = ""
 
 
 @dataclass(frozen=True)
@@ -105,7 +117,8 @@ class PageContent:
 
 def sentences_of(text: str) -> str:
     """The sentences of a text, without the names of filters, buttons and jobs around them."""
-    return "\n\n".join(line for line in text.splitlines() if len(line) >= _SENTENCE)
+    lines = (line for line in text.splitlines() if len(line) >= _SENTENCE)
+    return "\n\n".join(line for line in lines if not _DATA_LINE.match(line))
 
 
 def _labels(text: str) -> str:
@@ -218,8 +231,12 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     if not (is_list or (count and (first or (found and found.is_certain)))):
         # The data of a page that shows nothing can say that there is no job.
         is_empty = page.needs_browser and not count and is_about_jobs(url, title)
-        has_none = is_empty and values and has_no_jobs(list(values))
-        return replace(page, problem="", listed=ListPart(())) if has_none else page
+        if is_empty and values and has_no_jobs(list(values)):
+            return replace(page, problem="", listed=ListPart(()))
+        # A job that is gone can have a link to all others, which are not what was asked for.
+        leads_on = not (first or page.is_posting or names_a_job(url)) and is_about_jobs(url, title)
+        there = list_elsewhere(root, url, title) if leads_on else ""
+        return replace(page, elsewhere=replace(page.elsewhere, jobs=there))
     listed = _list_on(root, url, title, found, known)
     is_partial = listed.goes_on or (listed.following is None and listed.said > count)
     elsewhere = replace(page.elsewhere, board=board if is_partial else "")

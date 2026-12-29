@@ -270,6 +270,18 @@ export const linkTests = {
     const [rules, list] = ['/robots.txt', '/api/v1/jobs?location=Toulouse'];
     await expectOpened(app, [rules, list, `${list}&pageToken=next`, rules, `/api/v1/jobs/${number}`]);
   },
+  'APP-27': async (app) => {
+    await openHandout(app, `${SITE}/working-here`);
+    await readFirst(app);
+    await app.sees('TEST Life at Example Robotics Careers', links(app));
+    await app.sees('List of 9 jobs, all read', links(app));
+    await app.sees(/^The jobs were read at: /, links(app));
+    await app.button(/^Show Text/).click();
+    const text = links(app).getByRole('region');
+    await app.sees(/TEST Control Software Intern/, text);
+    await app.sees(/You will find a workshop, a library and a kitchen/, text);
+    await expectOpened(app, ['/working-here', '/robots.txt', ...WHOLE_LIST]);
+  },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);
     await readFirst(app);

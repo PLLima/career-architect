@@ -6,8 +6,10 @@ has. Sites number their pages in many ways: in the path, in the query, or on but
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from urllib.parse import SplitResult, parse_qsl, urlencode, urlsplit
 
+from src.utils.job_sites import site_of
 from src.utils.page_tree import Element, address_of, text_of
 
 # `/page/2`; the number of a job stands in a path, too.
@@ -43,6 +45,30 @@ _ALL = re.compile(
     r"|(?:(?:voir|d[ée]couvrir|consulter) )?toutes (?:les |nos )?offres(?: d['’]emploi)?"
     r"|alle (?:jobs|stellen(?:angebote)?)(?: ansehen| anzeigen)?"
     r"|(?:ver )?todas (?:as |las )?(?:vagas|ofertas)",
+    re.IGNORECASE,
+)
+
+
+# What such a link says on a page that shows no job. A link that says no more than "Jobs" or
+# "Careers" can lead to a page about working there, too.
+_OPEN = re.compile(
+    r"(?:(?:view|see|show|browse|explore|discover|search|find|check out) )?(?:(?:our|the) )?"
+    r"(?:(?:current(?:ly)? )?(?:open|available)|current|job) "
+    r"(?:jobs|roles|positions|openings|vacancies|opportunities)"
+    r"|(?:(?:view|see|browse|explore|search) )(?:our )?(?:jobs|roles|openings|vacancies)"
+    r"|(?:(?:voir|d[ée]couvrir|consulter) )?(?:les |nos )?(?:offres d['’]emploi"
+    r"|(?:postes|offres) (?:disponibles|ouvert(?:e)?s|[àa] pourvoir))"
+    r"|(?:(?:zu den|unsere) )?(?:offenen? stellen|stellenangeboten?)"
+    r"|(?:ver )?(?:as |nossas )?vagas (?:abertas|dispon[íi]veis)",
+    re.IGNORECASE,
+)
+
+
+# Whom a page about working somewhere is for, when it is not for everybody.
+_FOR_SOME = re.compile(
+    r"(?<![^\W\d_])(?:students?|intern(?:ship)?s?|graduates?|universit\w+|apprentic\w+|trainees?"
+    r"|early[- ]careers?|[ée]tudiant\w*|stages?|stagiaires?|alternan\w+|praktik\w+|studierende\w*"
+    r"|est[áa]gios?|estagi[áa]ri\w+)(?![^\W\d_])",
     re.IGNORECASE,
 )
 
@@ -179,6 +205,45 @@ def _leads_to_all(root: Element, url: str) -> bool:
         if there
     ]
     return not all(around)
+
+
+def _one_place(places: Sequence[SplitResult]) -> str:
+    """
+    The one page that several addresses lead to, with the filters that all of them have. Empty
+    when they lead to several, or when no address stands for all of them.
+    """
+    if len({(place.netloc, place.path.rstrip("/")) for place in places}) != 1:
+        return ""
+    filters = [frozenset(parse_qsl(place.query)) for place in places]
+    shared = frozenset.intersection(*filters)
+    common = (p for p, asked in zip(places, filters, strict=True) if asked == shared)
+    place = next(common, None)
+    return place.geturl() if place else ""
+
+
+def list_elsewhere(root: Element, url: str, title: str) -> str:
+    """
+    Where a page that lists no job says that the jobs are, at the same site. Empty when it says
+    no such place, or several: then it is not known which of them is meant. A page that is about
+    a part of the jobs, such as those for students or one below the list (`/jobs/sales`), does
+    not stand for all of them.
+    """
+    here = urlsplit(url)
+    folder = f"{here.path.rstrip('/')}/"
+    is_for_some = _FOR_SOME.search(f"{here.path} {title}")
+    for form in (_ALL, _OPEN):
+        leads = []
+        for link in root.every("a"):
+            there = address_of(link.attributes.get("href", ""), url)
+            if not there or site_of(there) != site_of(here) or not _says(link, form):
+                continue
+            is_around = folder.startswith(f"{there.path.rstrip('/')}/")
+            is_like_page = not is_for_some or _FOR_SOME.search(f"{there.path} {there.query}")
+            if is_like_page and not (there.netloc == here.netloc and is_around):
+                leads.append(there._replace(fragment=""))
+        if leads:
+            return _one_place(leads)
+    return ""
 
 
 def shows_more(root: Element, url: str) -> bool:

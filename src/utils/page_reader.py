@@ -3,9 +3,10 @@ Reads the page of the public internet that somebody asked for, such as a job pos
 jobs that a company offers. How a site is asked, and what it does not learn, is in
 `site_answers.py`.
 
-No link of a page is followed, with two exceptions: the next part of a list of jobs at the same
-site, and the one job system where the page of an employer says that its jobs are. A job system
-is asked for them instead of the page, or after it, as the page itself does in a browser
+No link of a page is followed, with three exceptions: the next part of a list of jobs at the
+same site, the list there to which a page about working somewhere leads ("See all openings"), and
+the one job system where the page of an employer says that its jobs are. A job system is asked
+for them instead of the page, or after it, as the page itself does in a browser
 (`job_systems.py`). Whatever the person did not ask for by its address is only read when its
 site allows programs to do so (`site_rules.py`).
 """
@@ -60,6 +61,8 @@ MAX_SECONDS = 25.0
 # For a list of jobs with all its parts. What was read by then is used.
 MAX_LIST_SECONDS = 45.0
 MAX_LIST_PARTS = 60
+# From a page about working somewhere to the list of its jobs, and from there to a job system.
+MOST_STEPS = 2
 
 # What a job system answers that says more than its page, which shows nothing: that the job is
 # gone, or that it wants a pause.
@@ -190,36 +193,45 @@ class _Reading:
         answer = ask_site(asked.asked_at, ends_at, self.network, wanted=DATA, sends=asked.sent)
         return read_data(answer.text, url, asked)
 
-    def _at_board(self, page: PageContent, url: str) -> PageContent | None:
+    def _led_to(self, page: PageContent, place: str, steps: int) -> PageContent | None:
         """
-        What a job system has of the employer whose page names it: all jobs, or the one that the
-        page is about. None when it says nothing to use, does not allow programs to ask, or is
-        what led from `url` to this page.
+        What is at the `place` where a page says that its jobs are: all of them, or the one that
+        the page is about. None when there is nothing to use, or programs are not allowed.
         """
-        board = page.elsewhere.board
-        if not board or urlsplit(board).netloc == urlsplit(url).netloc:
-            return None
         try:
-            if not may_ask(board, self.ask):
+            if not may_ask(place, self.ask):
                 return None
-            found = self.content_at(board, is_named=True)
+            found = self.content_at(place, steps)
         except UnreadablePageError:
             return None
+        read_at = found.read_at or place
         if not found.listed:
-            return replace(found, read_at=board) if is_job_page(urlsplit(board)) else None
+            return replace(found, read_at=read_at) if is_job_page(urlsplit(place)) else None
         # A site with the jobs of many employers can name the job system of one of them.
         shown = {job.title for job in page.listed.jobs} if page.listed else set()
         titles = {job.title for job in found.listed.jobs}
         if not titles or (shown and not shown & titles):
             return None
-        return replace(found, title=page.title, text=sentences_of(page.text), read_at=board)
+        return replace(found, title=page.title, text=sentences_of(page.text), read_at=read_at)
 
-    def content_at(self, url: str, is_named: bool = False) -> PageContent:
+    def _elsewhere(self, page: PageContent, url: str, steps: int) -> PageContent | None:
+        """
+        The jobs that a page leaves to the job system of its employer, unless that is what led
+        from `url` to it, or to another page of its site, which can leave them to a system, too.
+        """
+        board, jobs = page.elsewhere.board, page.elsewhere.jobs
+        is_new = steps and board and urlsplit(board).netloc != urlsplit(url).netloc
+        content = self._led_to(page, board, 0) if is_new else None
+        if not content and jobs and steps > 1:
+            content = self._led_to(page, jobs, steps - 1)
+        return content
+
+    def content_at(self, url: str, steps: int = MOST_STEPS) -> PageContent:
         """
         What the page at `url` is about. Its job system is asked first when the address is that
         of one, and after the page when only the page says which one it is, or when the system
-        leads to a site of the employer. A page that is named by another one (`is_named`) leads
-        to no third.
+        leads to a site of the employer. From a page that somebody asked for, the app goes
+        `steps` pages further at most to find its jobs.
         """
         systems = _JobSystems(self)
         if content := systems.told(question_for(url), url):
@@ -239,8 +251,7 @@ class _Reading:
         # A short address can lead to that of a job system.
         moved = question_for(answer.url) if answer.url != url else None
         content = systems.told(moved or page.elsewhere.asks, answer.url)
-        if not (content or is_named):
-            content = self._at_board(page, url)
+        content = content or self._elsewhere(page, url, steps)
         return content or self._shown_by(page, answer.url, systems)
 
     @staticmethod

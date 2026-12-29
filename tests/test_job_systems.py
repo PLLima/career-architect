@@ -648,6 +648,62 @@ class TestPagesThatNameABoard(unittest.TestCase):
                 self.assertEqual((page.jobs, len(asked)), (None, 1))
 
 
+class TestAPageThatLeadsToTheList(unittest.TestCase):
+    """The list that a careers page leads to is read, at its own site or at a job system."""
+
+    LINK = "https://acme.example/careers"
+    JOBS = "acme.example/careers/jobs"
+    SENTENCE = "You build engines for small rockets with a small team. "
+    ABOUT = (
+        f"<h1>Work with us</h1><p>{SENTENCE * 9}</p><a href='/careers/jobs'>See all openings</a>"
+    )
+    LISTED = "".join(f"<a href='/careers/jobs/420{n}'>Test Engineer {n}</a><br>" for n in range(6))
+    WELCOME = EMPTY.replace("<body>", f"<body>{ABOUT}")
+
+    def test_the_list_of_the_same_site(self) -> None:
+        """With all its parts, and with what the page says about working there."""
+        more = self.LISTED.replace("420", "430").replace("Test", "Fluid")
+
+        def jobs(request: httpx.Request) -> Reply:
+            is_first = "page" not in request.url.params
+            return self.LISTED + "<a href='?page=2'>2</a>" if is_first else more
+
+        page, asked = _read(self.LINK, {"acme.example/careers": self.WELCOME, self.JOBS: jobs})
+        assert page.jobs
+        self.assertEqual((len(page.jobs.listed), page.jobs.is_whole), (12, True))
+        self.assertEqual((page.title, page.read_at), ("Jobs", f"https://{self.JOBS}"))
+        self.assertIn("You build engines", page.text)
+        self.assertEqual(asked, ["GET acme.example/careers", *[f"GET {self.JOBS}"] * 2])
+
+    def test_a_list_that_is_at_a_job_system(self) -> None:
+        """The page behind the link leads on to it, and nothing after that does."""
+        board = "job-boards.greenhouse.io/acme"
+        frame = "<script src='https://boards.greenhouse.io/embed/job_board/js?for=acme'></script>"
+        listed = self.LISTED.replace("/careers/", "/acme/")
+        page, asked = _read(
+            self.LINK, {"acme.example/careers": self.WELCOME, self.JOBS: frame, board: listed}
+        )
+        self.assertEqual((len(_listed(page)), page.read_at), (6, f"https://{board}"))
+        self.assertEqual(asked, [f"GET {at}" for at in ("acme.example/careers", self.JOBS, board)])
+
+    def test_a_link_that_leads_to_nothing_to_use(self) -> None:
+        """The page is read as it is: nothing is there, it is one like this, or not allowed."""
+        next_one = self.WELCOME.replace("/careers/jobs", "/careers/others")
+        for there in (404, EMPTY, self.WELCOME, next_one, _moved(self.LINK)):
+            with self.subTest(there=there):
+                page, asked = _read(
+                    self.LINK, {"acme.example/careers": self.WELCOME, self.JOBS: there}
+                )
+                self.assertIn("You build engines", page.text)
+                self.assertEqual((page.jobs, page.read_at), (None, ""))
+                self.assertTrue(page.has_no_posting)
+                self.assertNotIn("GET acme.example/careers/others", asked)
+        closed = httpx.Response(200, text="User-agent: *\nDisallow: /careers/jobs")
+        replies = {"acme.example/careers": self.WELCOME, self.JOBS: self.LISTED}
+        page, asked = _read(self.LINK, {**replies, "acme.example/robots.txt": closed})
+        self.assertEqual((page.jobs, asked), (None, ["GET acme.example/careers"]))
+
+
 class TestASearchThroughAllEmployers(unittest.TestCase):
     """Workable has one of its own, next to the lists of its customers."""
 

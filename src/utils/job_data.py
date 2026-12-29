@@ -20,7 +20,7 @@ from src.utils.page_values import has_marks, name_in, parts_of, plain, prose_of
 _TITLE = re.compile(r"(?:job|position|posting|requisition)?(?:title|name)|text|jobopeningname")
 _PLACE = re.compile(
     r"(?:primary|job|work|standardized)?(?:locations?|place|office|city)(?:name|text|citystate)?"
-    r"|locationstext|worklocations|ville|lieu"
+    r"|locationstext|worklocations|locali[sz]ations?|ville|lieu"
 )
 _WORKPLACE = re.compile(r"workplace(?:type)?|remote(?:type|status)?|workmode|worklocationoption")
 _CONTRACT = re.compile(

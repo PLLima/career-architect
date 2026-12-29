@@ -431,6 +431,70 @@ class TestNextPart(unittest.TestCase):
         self.assertEqual(_list_in(f"<h2>25 jobs</h2>{cards}", title="40 jobs at Acme").said, 40)
 
 
+class TestWhereTheListIs(unittest.TestCase):
+    """A page about working somewhere can lead to the list of its jobs."""
+
+    WELCOME = f"{SITE}/welcome"
+    ABOUT = f"<h1>Work with us</h1><p>{PROSE * 9}</p>"
+
+    def _place(self, links: str, url: str = WELCOME, **parts: str) -> str:
+        return _read(f"{self.ABOUT}{links}", url, **parts).elsewhere.jobs
+
+    def test_what_the_link_says(self) -> None:
+        """That all or the open jobs are there. "Jobs" alone can lead to another page like it."""
+        for said in (
+            "See all openings", "View all jobs", "All jobs", "Open positions", "See open roles",
+            "Search jobs", "Explore our open roles", "Job openings", "Current vacancies",
+            "Voir toutes nos offres", "Nos offres d’emploi", "Offene Stellen", "Vagas abertas",
+        ):  # fmt: skip
+            with self.subTest(said=said):
+                self.assertEqual(self._place(f"<a href='/jobs#top'>{said}</a>"), LIST)
+        self.assertEqual(self._place("<a href='/jobs' title='See all jobs'><b>→</b></a>"), LIST)
+        for said in ("Jobs", "Careers", "Our teams", "Job alerts", "Post a job", "Saved jobs"):
+            with self.subTest(said=said):
+                self.assertEqual(self._place(f"<a href='/jobs'>{said}</a>"), "")
+
+    def test_one_place_or_several(self) -> None:
+        """What all links have in common is meant, and nothing when they lead to several lists."""
+        for hrefs, place in (
+            (("/jobs", "/jobs/", "/jobs#top"), LIST),
+            (("/jobs?team=5&page=1", "/jobs?team=5"), f"{LIST}?team=5"),
+            (("/jobs?team=5", "/jobs?team=6"), ""),
+            (("/jobs", "/openings"), ""),
+            (("https://jobs.careers.example/all",), "https://jobs.careers.example/all"),
+            (("https://other.example/jobs",), ""),
+            (("#jobs", "/welcome", "mailto:jobs@careers.example"), ""),
+        ):
+            with self.subTest(hrefs=hrefs):
+                links = "".join(f"<a href='{href}'>See all jobs</a>" for href in hrefs)
+                self.assertEqual(self._place(links), place)
+        # A link to all of them counts more than one to the open ones.
+        both = "<a href='/jobs'>All jobs</a><a href='/jobs/lyon'>View openings</a>"
+        self.assertEqual(self._place(both), LIST)
+
+    def test_a_page_about_some_of_the_jobs(self) -> None:
+        """All of them are not what it is about, but a list for the same people is."""
+        every = "<a href='/jobs'>See all jobs</a>"
+        some = f"{every}<a href='/jobs?type=internship'>View open roles</a>"
+        for url, title in ((f"{SITE}/students", "Careers"), (self.WELCOME, "Jobs for graduates")):
+            with self.subTest(url=url, title=title):
+                self.assertEqual(self._place(every, url, title=title), "")
+                self.assertEqual(self._place(some, url, title=title), f"{LIST}?type=internship")
+        self.assertEqual(self._place(every, f"{LIST}/sales"), "")
+        self.assertEqual(self._place(every, f"{SITE}/international"), LIST)
+
+    def test_pages_that_lead_to_no_list(self) -> None:
+        """A posting, a job that is gone, a list, and a page that is not about jobs."""
+        link = "<a href='/all/jobs'>See all jobs</a>"
+        posting = f"<p>Contract type: Internship</p>{link}"
+        self.assertEqual(self._place(posting), "")
+        self.assertEqual(self._place(link, f"{SITE}/jobs/42-test-engineer"), "")
+        cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        self.assertEqual(_read(f"{cards}{link}").elsewhere.jobs, "")
+        rockets = read_html(_page(f"{self.ABOUT}{link}", "Rockets"), "https://acme.example/about")
+        self.assertEqual(rockets.elsewhere.jobs, "")
+
+
 class TestListText(unittest.TestCase):
     """A list for a model: every job, in as few characters as possible."""
 
@@ -574,6 +638,14 @@ class TestJobsInData(unittest.TestCase):
         page = _read(f"<script>x({json.dumps(jobs)})</script>")
         self.assertEqual([job.url for job in _jobs(page)], [""] * 3)
         self.assertEqual(_jobs(_read(f"<script>x({json.dumps(teams * 4)})</script>")), ())
+
+    def test_data_that_a_page_shows_as_a_text(self) -> None:
+        """It is nothing to read, and the jobs next to it are a list all the same."""
+        cards = "".join(_card(n, title) for n, title in enumerate(TITLES))
+        shown = json.dumps([{"id": n, "title": "Test Engineer", "x": "y" * 900} for n in range(3)])
+        page = _read(f"{cards}<p>{shown} result, page 1 of 9</p><p>{PROSE}</p>")
+        self.assertEqual(_titles(page), list(TITLES))
+        self.assertEqual(page.text, PROSE.strip())
 
     def test_a_program_that_is_all_brackets(self) -> None:
         """Its starts are tried up to a limit, so that no page keeps the app busy."""

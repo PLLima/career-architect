@@ -67,6 +67,13 @@ _PAGES: Final = {
         "week is for looking around, and the second one for your first robot. "
         f"<a href='https://{JOB_SYSTEM}/careers'>Our open positions</a>",
     ),
+    "/working-here": _page(
+        "TEST Life at Example Robotics Careers",
+        "You will find a workshop, a library and a kitchen that exist only here. Every team shows "
+        "the others once a month what it has built, and everybody can ask how it was done. New "
+        "people get a desk next to somebody who has been here for a while. "
+        "<a href='/jobs'>See all openings</a>",
+    ),
     "/login": _page("Sign in", '<input type="password">'),
     # Where the job system leads to. Only a browser shows something here.
     "/openings": "<html><body><script>start()</script></body></html>",

@@ -4,6 +4,7 @@ import {
   FileCode2,
   type LucideIcon,
   MessageSquarePlus,
+  Newspaper,
 } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import type { ProfessionalProfile, ProfileSectionCounts } from '../api/profileTypes';
@@ -24,6 +25,7 @@ interface MainMenuHomeProps {
   onOpenStudio: () => void;
   onOpenIntake: () => void;
   onOpenApplications: () => void;
+  onOpenDigest: () => void;
   onOpenDatabase: (section: DatabaseNavKey) => void;
 }
 
@@ -104,7 +106,7 @@ function MenuGroup({ title, children }: { title: string; children: ReactNode }) 
 /**
  * The first view: where to start working, and one way into each part of the
  * Career Database, under the same names as in the navigation. The rows are always
- * full: 3 cards, then 10 (2 or 5 per row), then 4 (1, 2 or 4 per row).
+ * full: 4 cards (1 or 2 per row), then 10 (2 or 5 per row), then 4 (1, 2 or 4 per row).
  */
 export function MainMenuHome({
   profile,
@@ -113,6 +115,7 @@ export function MainMenuHome({
   onOpenStudio,
   onOpenIntake,
   onOpenApplications,
+  onOpenDigest,
   onOpenDatabase,
 }: MainMenuHomeProps) {
   const tagline = pickLocalized(profile?.i18n_strings?.tagline, 'en');
@@ -147,7 +150,7 @@ export function MainMenuHome({
         </header>
 
         <MenuGroup title="Start working">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Destination
               primary
               icon={FileCode2}
@@ -169,6 +172,13 @@ export function MainMenuHome({
               title="Applications"
               description={`${applications} stands, what happened since, and the documents, job posting, answers and notes that belong to it.`}
               onOpen={onOpenApplications}
+            />
+            <Destination
+              primary
+              icon={Newspaper}
+              title="Job Digest"
+              description="New jobs that fit you, read from the lists of employers and job sites at most twice a day, without AI and without sending anything about you."
+              onOpen={onOpenDigest}
             />
           </div>
         </MenuGroup>

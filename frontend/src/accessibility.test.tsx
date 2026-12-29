@@ -16,6 +16,7 @@ import { RestoredDraftNote } from './components/ui/RestoredDraftNote';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { makeApplication, makeMatch } from './test/applications';
 import { accessibilityProblems } from './test/axe';
+import { makeDigest, makeFoundJob, makeFoundJobDetails, makeProgress } from './test/digest';
 import { EXPORT_PROFILE } from './test/exportProfile';
 import { createMockApi } from './test/mockStudioApi';
 import { chooseOption } from './test/selectMenu';
@@ -26,6 +27,7 @@ async function renderApp(view: AppView) {
   const api = createMockApi(undefined, EXPORT_PROFILE);
   vi.spyOn(api, 'fetchArchivedDocuments').mockResolvedValue({ resumes: [], cover_letters: [] } as never);
   vi.spyOn(api, 'fetchApplications').mockResolvedValue([]);
+  vi.spyOn(api, 'fetchDigest').mockResolvedValue(makeDigest());
   render(<App api={api} initialView={view} />);
   // Every view is mounted once the profile has arrived.
   await waitFor(() => expect(api.fetchProfile).toHaveBeenCalled());
@@ -35,7 +37,7 @@ const sectionButtons = () =>
   within(screen.getByRole('navigation', { name: 'Database sections' })).getAllByRole('button');
 
 describe('accessibility (WCAG 2.1 A and AA)', () => {
-  it.each(['home', 'studio', 'intake', 'database', 'applications'] as const)('%s has no known problem', async (view) => {
+  it.each(['home', 'studio', 'intake', 'database', 'applications', 'digest'] as const)('%s has no known problem', async (view) => {
     await renderApp(view);
     expect(await accessibilityProblems()).toEqual([]);
   });
@@ -71,6 +73,55 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Write It Again' }));
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in the Job Digest before, during and after a look', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    vi.spyOn(api, 'fetchDigest').mockResolvedValue(
+      makeDigest({ jobs: [], look: { state: 'never', left_today: 2 } }),
+    );
+    let fail: () => void = vi.fn();
+    vi.spyOn(api, 'streamJobLook').mockImplementation((_goesOn, onEvent) => {
+      onEvent(makeProgress());
+      return new Promise((resolve) => {
+        fail = () => {
+          onEvent({ event: 'error', data: { message: 'The internet cannot be reached.' } });
+          resolve();
+        };
+      });
+    });
+    render(<App api={api} initialView="digest" />);
+    const start = await screen.findByRole('button', { name: 'Look for Jobs' });
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(start);
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+    await act(async () => fail());
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in a found job, its reasons, its text and one put aside', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    const job = makeFoundJob({
+      is_new: true,
+      places: ['Lyon', 'Nantes', 'Paris', 'Toulouse'],
+      notes: ['It asks for a PhD.'],
+    });
+    vi.spyOn(api, 'fetchDigest').mockResolvedValue(makeDigest({ jobs: [job] }));
+    vi.spyOn(api, 'fetchFoundJob').mockResolvedValue(makeFoundJobDetails());
+    vi.spyOn(api, 'decideOnJob').mockResolvedValue({ ...job, decision: 'dismissed' });
+    render(<App api={api} initialView="digest" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show Why' }));
+    expect(await screen.findByText('In your Career Database')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Read the Posting' }));
+    expect(await screen.findByText('You will build simulators in Python.')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Not for Me' }));
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
     expect(await accessibilityProblems()).toEqual([]);
   });
 

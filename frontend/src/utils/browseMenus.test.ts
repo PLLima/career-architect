@@ -4,6 +4,12 @@ import { APPLICATION_BROWSE } from '../components/applications/applicationBrowse
 import { DOCUMENT_BROWSE } from '../components/database/documentBrowse';
 import { MEDIA_BROWSE_CONFIG } from '../components/database/mediaBrowse';
 import { SECTION_BROWSE_CONFIG } from '../components/database/sectionBrowse';
+import {
+  JOB_BROWSE,
+  PART_FILTER,
+  SEARCH_BROWSE,
+  SOURCE_BROWSE,
+} from '../components/digest/digestBrowse';
 import { type FilterDef, type SortDirection, browseItems, choiceSort } from './browse';
 import { LINKEDIN_BROWSE_CONFIG } from './linkedinBrowse';
 import { REPOSITORY_BROWSE_CONFIG } from './repositoryDetails';
@@ -21,6 +27,10 @@ const LISTS: Record<string, { filters: Menu[]; sorts: Menu[] }> = {
   media: MEDIA_BROWSE_CONFIG,
   linkedin: LINKEDIN_BROWSE_CONFIG,
   repositories: REPOSITORY_BROWSE_CONFIG,
+  // Tiles above the list show its parts, so that filter is in no menu.
+  foundJobs: { ...JOB_BROWSE, filters: JOB_BROWSE.filters.filter(({ key }) => key !== PART_FILTER) },
+  sources: SOURCE_BROWSE,
+  searches: SEARCH_BROWSE,
 };
 
 /** Filters whose sort has a name that says more than theirs. */

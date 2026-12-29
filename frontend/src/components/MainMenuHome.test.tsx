@@ -33,6 +33,7 @@ function renderMenu(counts: ProfileSectionCounts | null = COUNTS, studioBusy = f
     onOpenStudio: vi.fn(),
     onOpenIntake: vi.fn(),
     onOpenApplications: vi.fn(),
+    onOpenDigest: vi.fn(),
     onOpenDatabase: vi.fn(),
   };
   render(
@@ -44,8 +45,9 @@ function renderMenu(counts: ProfileSectionCounts | null = COUNTS, studioBusy = f
 describe('MainMenuHome', () => {
   it('opens every part of the app from exactly one button, under its own name', async () => {
     const user = userEvent.setup();
-    const { onOpenStudio, onOpenIntake, onOpenApplications, onOpenDatabase } = renderMenu();
-    expect(screen.getAllByRole('button')).toHaveLength(PLACES.length + 3);
+    const handlers = renderMenu();
+    const { onOpenStudio, onOpenIntake, onOpenApplications, onOpenDatabase } = handlers;
+    expect(screen.getAllByRole('button')).toHaveLength(PLACES.length + 4);
 
     for (const place of PLACES) {
       await user.click(
@@ -56,7 +58,9 @@ describe('MainMenuHome', () => {
     await user.click(screen.getByRole('button', { name: /^Document Studio/ }));
     await user.click(screen.getByRole('button', { name: /^Career Intake/ }));
     await user.click(screen.getByRole('button', { name: /^Applications/ }));
+    await user.click(screen.getByRole('button', { name: /^Job Digest/ }));
     expect(onOpenApplications).toHaveBeenCalledTimes(1);
+    expect(handlers.onOpenDigest).toHaveBeenCalledTimes(1);
     expect(onOpenStudio).toHaveBeenCalledTimes(1);
     expect(onOpenIntake).toHaveBeenCalledTimes(1);
   });

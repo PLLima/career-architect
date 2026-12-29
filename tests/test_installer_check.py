@@ -51,6 +51,7 @@ from scripts.installer_check.window import (
     windows_through,
 )
 from scripts.smoke_desktop_backend import TEMPLATE
+from src.utils.health_probes import run_health_probes
 
 ROOT = Path(__file__).resolve().parent.parent
 PROBLEM = checks._PROBLEM  # pylint: disable=protected-access
@@ -345,12 +346,16 @@ class _FakeSystem(System):
         if self.wrong == "slow":
             self.wrong = ""
             raise httpx.ConnectError("not yet")
-        parts = [{"id": "gemini", "name": "Gemini API", "status": "ok", "detail": "It works."}]
+        parts = [
+            {"id": "gemini", "name": "Gemini API", "status": "ok", "detail": "It works."},
+            # Nobody installed it on the computers of GitHub.
+            {"id": "ollama", "name": "Local Ollama", "status": "error", "detail": "Not reached."},
+            {"id": "pdflatex", "name": "pdflatex", "status": "error", "detail": "Gone."},
+        ]
         if self.wrong == "gemini":
             parts[0] |= {"status": "unconfigured", "detail": "Not set up."}
-        parts.append({"id": "pdflatex", "name": "pdflatex", "status": "error", "detail": "Gone."})
         version = "2.5.0" if self.wrong == "old service" else self.installed[-1]
-        said = {"components": parts[: 1 if self.tex else 2], "info": {"version": version}}
+        said = {"components": parts[: 2 if self.tex else 3], "info": {"version": version}}
         return httpx.Response(200, json=said, request=httpx.Request("GET", address))
 
     tex = True
@@ -432,6 +437,12 @@ class TestPlans(_Folder):
         problems = self._problems(self._new())
         self.assertEqual(problems["INS-4"], "")
         self.assertIn("MongoDB", problems["INS-2"])
+
+    def test_the_app_calls_its_parts_like_this(self) -> None:
+        """What is left out, or may be missing, is found by the names that the service gives."""
+        parts = run_health_probes(cloudinary_client=MagicMock(), github_deploy=MagicMock())
+        self.assertLessEqual({"gemini", "ollama"}, {part.component_id for part in parts})
+        self.assertLessEqual({"MongoDB", "pdflatex"}, {part.name for part in parts})
 
     def test_without_a_window_or_modes(self) -> None:
         """What a system cannot do is not tried."""

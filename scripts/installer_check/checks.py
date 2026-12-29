@@ -139,13 +139,16 @@ class InstalledApp:
         wait_for(health, "The background service does not answer", _START_SECONDS)
 
     def not_working(self) -> dict[str, str]:
-        """What the service cannot reach or find, and what it says about it."""
+        """What Cloud Mode needs and the service cannot reach or find, and what it says then."""
+
+        def is_missing(part: dict[str, Any]) -> bool:
+            if part["id"] == "gemini":
+                return bool(part["status"] != "ok")
+            # Only Local Mode needs Ollama, and the header does not name it in Cloud Mode.
+            return bool(part["id"] != "ollama" and part["status"] == "error")
+
         said = httpx.get(f"{SERVICE_URL}/api/health?probe=true", timeout=60).json()
-        return {
-            part["name"]: part["detail"]
-            for part in said["components"]
-            if part["status"] == "error" or (part["id"] == "gemini" and part["status"] != "ok")
-        }
+        return {part["name"]: part["detail"] for part in said["components"] if is_missing(part)}
 
     def kill(self) -> None:
         """End the app as the task manager of the system does."""

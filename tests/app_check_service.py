@@ -17,7 +17,7 @@ import shutil
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -57,6 +57,7 @@ from src.utils.gemini_research import GeminiCompanyResearcher
 from src.utils.github_deploy import GitHubDeployClient
 from src.utils.github_profile import GitHubProfileClient
 from tests.app_check_answers import answer_to
+from tests.app_check_employers import LISTS
 from tests.app_check_github import ScriptedGitHub
 from tests.app_check_google import InventedGoogle
 from tests.app_check_internet import Internet, close_the_door, strays
@@ -243,11 +244,14 @@ def _tell_at_length(collections: FakeDB) -> None:
 
 
 def _age(collections: FakeDB) -> None:
-    """Every saved document is a day older, so that days can be told apart."""
+    """Every saved document and the last look for jobs are a day older."""
     for document in collections.resumes.docs + collections.coverLetters.docs:
         metadata = document["metadata"]
         saved = datetime.fromisoformat(metadata["generatedAt"])
         metadata["generatedAt"] = (saved - timedelta(days=1)).isoformat()
+    for digest in collections.jobDigests.docs:
+        look = digest["look"]
+        look["day"] = (date.fromisoformat(look["day"]) - timedelta(days=1)).isoformat()
 
 
 @dataclass(frozen=True)
@@ -357,6 +361,7 @@ def main() -> None:
         patch("src.utils.health_probes.MongoClient", partial(InventedDatabase, internet)),
         patch("src.api.service.ReasonerAgent", ScriptedStage),
         patch("src.api.service.CoderAgent", ScriptedStage),
+        patch("src.api.digest_view.SOURCES", LISTS),
     ):
         serve(app, port=PORT)
 

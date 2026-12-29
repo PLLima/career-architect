@@ -16,6 +16,7 @@ import { availableParallelism, freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applicationTests } from './app/applications.mjs';
 import { databaseTests } from './app/database.mjs';
+import { digestTests } from './app/digest.mjs';
 import { documentTests } from './app/documents.mjs';
 import { driveApp, keepCopies, pretendWindow } from './app/driver.mjs';
 import { entryTests } from './app/entries.mjs';
@@ -48,6 +49,7 @@ const TESTS = {
   ...restartTests,
   ...profileTests,
   ...applicationTests,
+  ...digestTests,
   ...settingsTests,
   ...outsideTests,
 };

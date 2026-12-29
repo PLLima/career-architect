@@ -40,7 +40,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it('has no known problem in a match with every reason shown, and in one that failed', async () => {
+  it('has no known problem in a match with its reasons hidden and shown, and in one that failed', async () => {
     const api = createMockApi(undefined, EXPORT_PROFILE);
     vi.spyOn(api, 'fetchApplications').mockResolvedValue([
       makeApplication({ match: makeMatch({ outdated: 'changed' }) }),
@@ -48,6 +48,8 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     vi.spyOn(api, 'checkApplicationMatch').mockRejectedValue(new Error('No connection.'));
     render(<App api={api} initialView="applications" />);
     fireEvent.click(await screen.findByRole('button', { name: /^Good match/ }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Show Why' }));
     fireEvent.click(screen.getByRole('button', { name: /more lines: What they ask for$/ }));
     expect(await accessibilityProblems()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Check Again' }));

@@ -456,12 +456,27 @@ export function makeScenes(page, address) {
         .click();
       await page.getByRole('list', { name: 'Stages' }).scrollIntoViewIfNeeded();
     },
-    // Every kind of line with its reason, two conditions that do not fit included.
     applicationMatch: async () => {
       await goTo(5);
       await button(/^Good match · 72%, but 2 conditions do not fit/).click();
+      await button('Show Why', true).waitFor();
+    },
+    // Every kind of line with its reason, two conditions that do not fit included.
+    applicationMatchWhy: async () => {
+      await scenes.applicationMatch();
+      await button('Show Why', true).click();
       await button('2 more lines: What they ask for').click();
       await page.getByText('17.5 of 24 points').waitFor();
+    },
+    applicationMatchNoText: async () => {
+      await goTo(5);
+      await button(/^No match score: no job description/).first().click();
+      await page.getByText('because the job posting has no text').waitFor();
+    },
+    applicationMatchNoPosting: async () => {
+      await goTo(5);
+      await button(/^No match score: no job posting/).first().click();
+      await page.getByText('There was no job posting, so there is nothing').waitFor();
     },
     // Without a number, out of date, and checked again without an end.
     applicationMatchAgain: async () => {
@@ -476,6 +491,7 @@ export function makeScenes(page, address) {
         .first()
         .getByRole('button', { name: 'Details', exact: true })
         .click();
+      await button('Show Why', true).click();
       await button('Check Again').click();
       await page.getByText('Checking the match...').scrollIntoViewIfNeeded();
     },
@@ -594,6 +610,12 @@ export function makeScenes(page, address) {
       await page.getByRole('textbox', { name: 'Job title' }).fill('');
       await button('Save Job Posting').click();
       await page.getByRole('alert').waitFor();
+    },
+    // The posting of an event, whose text is only context.
+    postingFormContext: async () => {
+      await scenes.applicationMatchNoPosting();
+      await button('Edit Job Posting').first().click();
+      await page.getByText('so this text is only kept as context').scrollIntoViewIfNeeded();
     },
     postingLinks: async () => {
       await scenes.applicationDetails();

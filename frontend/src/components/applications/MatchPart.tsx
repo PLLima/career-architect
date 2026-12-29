@@ -14,7 +14,7 @@ import {
   Square,
   UserRound,
 } from 'lucide-react';
-import { type RefObject, useId, useState } from 'react';
+import { type RefObject, useId, useRef, useState } from 'react';
 import type {
   Application,
   Match,
@@ -27,15 +27,19 @@ import type { MatchRun } from '../../hooks/useMatchChecks';
 import { countOf } from '../../utils/countOf';
 import { localIsoDate } from '../../utils/localTime';
 import { secondaryButtonClass } from '../ui/dialogButtons';
-import { BRIEF_LABELS, hasBrief } from './applicationMeta';
+import { BRIEF_LABELS } from './applicationMeta';
 import { DetailsPart } from './DetailsPart';
 import {
   LINE_KIND_LABELS,
   MATCH_PART_LABELS,
+  NO_MATCH_LABELS,
+  canCompare,
   matchLabel,
   proofLabel,
+  shownMatch,
   sortedLines,
   verdictLabel,
+  whyNoMatch,
 } from './matchMeta';
 import { OutdatedNote } from './OutdatedNote';
 
@@ -146,9 +150,9 @@ const countsAs = ({ percent, share, points, max_points: most }: CountedPart): st
     : `${percent}% · counts ${share}% · ${points} of ${countOf(most, 'point')}`;
 
 /** How the number came about: its parts, and why every line is met or not. */
-function Reasons({ match }: { match: Match }) {
+function Reasons({ id, match }: { id: string; match: Match }) {
   return (
-    <>
+    <div id={id} className="space-y-2">
       {match.parts
         .filter(({ lines, reason }) => lines.length > 0 || reason)
         .map((part) => (
@@ -174,8 +178,26 @@ function Reasons({ match }: { match: Match }) {
           lines={match.conditions}
         />
       )}
-    </>
+    </div>
   );
+}
+
+/** What the match means, or what is missing for one. */
+function aboutMatch(application: Application): string {
+  const { match } = application;
+  const day = match ? localIsoDate(match.checked_at) : '';
+  if (shownMatch(application)) {
+    return `Checked on ${day}. It says how much of what the job posting asks for your Career Database proves, not how likely you are to be hired.`;
+  }
+  return {
+    no_posting:
+      'There was no job posting, so there is nothing to compare with your Career Database. If there is one after all, select Edit Job Posting, say there whether it is still open, and add its text.',
+    no_text:
+      'There is nothing to compare with your Career Database, because the job posting has no text. Add it with Edit Job Posting, and then check the match.',
+    older_method: `The match was checked on ${day}, but it is worked out in another way now. Check it again to see it.`,
+    unchecked:
+      'The AI compares every line of the job posting with your Career Database, and the app counts how much of it your entries prove. This is not your chance of being hired.',
+  }[whyNoMatch(application)];
 }
 
 interface MatchPartProps {
@@ -189,7 +211,7 @@ interface MatchPartProps {
   onEditPosting: () => void;
 }
 
-/** How much of what a posting asks for the Career Database proves, and why. */
+/** How much of what a posting asks for the Career Database proves, and on request why. */
 export function MatchPart({
   application,
   run,
@@ -199,51 +221,35 @@ export function MatchPart({
   onStop,
   onEditPosting,
 }: MatchPartProps) {
-  const { posting, match } = application;
+  const { posting } = application;
   const isRunning = Boolean(run?.isRunning);
-  const hasForm = hasBrief(posting.brief);
-  const day = match ? localIsoDate(match.checked_at) : '';
-  // What another method has worked out is not shown: the two would be compared.
-  const isShown = match !== null && match.outdated !== 'method';
+  const match = shownMatch(application);
+  const canCheck = canCompare(posting);
+  const [showsWhy, setShowsWhy] = useState(false);
+  const whyRef = useRef<HTMLButtonElement>(null);
+  const whyId = useId();
+  const Chevron = showsWhy ? ChevronDown : ChevronRight;
 
   // The button to stop it.
   useFocusWhenGone(isRunning, headingRef);
+  // A button of the reasons, where a click does not move the focus, such as on macOS.
+  useFocusWhenGone(showsWhy, whyRef);
 
   return (
     <DetailsPart title="Match" icon={Scale} headingRef={headingRef}>
-      {!match && (
-        <p className={`${TEXT_CLASS} text-text-secondary`}>
-          {hasForm || posting.description
-            ? 'The AI compares every line of the job posting with your Career Database, and the app counts how much of it your entries prove. This is not your chance of being hired.'
-            : 'The match can be checked once the job posting has a text.'}
+      <div className="space-y-0.5">
+        <p className="cursor-text select-text text-sm font-semibold wrap-anywhere text-text-primary">
+          {match ? matchLabel(match) : NO_MATCH_LABELS[whyNoMatch(application)]}
         </p>
-      )}
-      {match?.outdated === 'method' && (
-        <p className={`${TEXT_CLASS} text-text-secondary`}>
-          The match was checked on {day}, but it is worked out in another way now. Check it again to
-          see it.
-        </p>
-      )}
-      {match && isShown && (
-        <>
-          <div className="space-y-0.5">
-            {matchLabel(match) && (
-              <p className="cursor-text select-text text-sm font-semibold wrap-anywhere text-text-primary">
-                {matchLabel(match)}
-              </p>
-            )}
-            <p className={`${TEXT_CLASS} text-text-muted`}>
-              Checked on {day}. It says how much of what the job posting asks for your Career
-              Database proves, not how likely you are to be hired.
-            </p>
-          </div>
-          {match.outdated === 'changed' && (
-            <OutdatedNote>
-              The job posting, your answers or your Career Database changed after that. Check the
-              match again to see what it is now.
-            </OutdatedNote>
-          )}
-        </>
+        <p className={`${TEXT_CLASS} text-text-muted`}>{aboutMatch(application)}</p>
+      </div>
+      {match?.outdated && (
+        <OutdatedNote>
+          The job posting, your answers or your Career Database changed after that.{' '}
+          {canCheck
+            ? 'Check the match again to see what it is now.'
+            : 'Add the text of the job posting with Edit Job Posting to check the match again.'}
+        </OutdatedNote>
       )}
       {posting.is_brief_outdated && (
         <OutdatedNote>
@@ -261,7 +267,20 @@ export function MatchPart({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {hasForm || posting.description ? (
+        {match && (
+          <button
+            ref={whyRef}
+            type="button"
+            aria-expanded={showsWhy}
+            aria-controls={showsWhy ? whyId : undefined}
+            onClick={() => setShowsWhy(!showsWhy)}
+            className={secondaryButtonClass}
+          >
+            <Chevron aria-hidden="true" className="h-3.5 w-3.5" />
+            {showsWhy ? 'Hide Why' : 'Show Why'}
+          </button>
+        )}
+        {canCheck ? (
           <button
             type="button"
             // Not `disabled`, which would take the focus away from whoever just pressed it.
@@ -274,15 +293,21 @@ export function MatchPart({
             }}
             className={`${secondaryButtonClass} aria-disabled:cursor-not-allowed aria-disabled:opacity-45`}
           >
-            {match ? (
+            {application.match ? (
               <RefreshCcw aria-hidden="true" className="h-3.5 w-3.5" />
             ) : (
               <Scale aria-hidden="true" className="h-3.5 w-3.5" />
             )}
-            {match ? 'Check Again' : 'Check the Match with AI'}
+            {application.match ? 'Check Again' : 'Check the Match with AI'}
           </button>
         ) : (
-          <button type="button" onClick={onEditPosting} className={secondaryButtonClass}>
+          <button
+            type="button"
+            disabled={Boolean(blocked)}
+            title={blocked}
+            onClick={onEditPosting}
+            className={secondaryButtonClass}
+          >
             <FileText aria-hidden="true" className="h-3.5 w-3.5" />
             Edit Job Posting
           </button>
@@ -304,7 +329,7 @@ export function MatchPart({
           </button>
         )}
       </div>
-      {match && isShown && <Reasons match={match} />}
+      {match && showsWhy && <Reasons id={whyId} match={match} />}
     </DetailsPart>
   );
 }

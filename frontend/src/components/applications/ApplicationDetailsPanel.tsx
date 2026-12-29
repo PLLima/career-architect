@@ -222,18 +222,16 @@ export function ApplicationDetailsPanel({
             </DetailsPart>
           )}
 
-          {posting.status !== 'none' && (
-            <MatchPart
-              application={application}
-              run={matchRun}
-              // A check that puts the texts in English first does not wait for itself.
-              blocked={matchRun?.isRunning ? undefined : writing}
-              headingRef={matchHeadingRef}
-              onCheck={onCheckMatch}
-              onStop={onStopMatch}
-              onEditPosting={() => onAction('posting')}
-            />
-          )}
+          <MatchPart
+            application={application}
+            run={matchRun}
+            // A check that puts the texts in English first does not wait for itself.
+            blocked={matchRun?.isRunning ? undefined : writing}
+            headingRef={matchHeadingRef}
+            onCheck={onCheckMatch}
+            onStop={onStopMatch}
+            onEditPosting={() => onAction('posting')}
+          />
 
           {posting.status === 'none' ? (
             posting.description && (

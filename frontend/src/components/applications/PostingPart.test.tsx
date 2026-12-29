@@ -63,6 +63,8 @@ const part = (title: string) =>
 const button = (name: string) => screen.getByRole('button', { name });
 const press = (name: string) => fireEvent.click(button(name));
 const announced = () => screen.getAllByRole('status')[0];
+/** What is said with the form and with its match, and not the short sign on the card. */
+const OUTDATED_FORM = /standard form .*is out of date/;
 
 /** Changes some fields of the job posting, and gives back what is sent for its standard form. */
 async function edit(api: StudioApiClient, changed: Application, fields: Record<string, string>) {
@@ -132,7 +134,7 @@ describe('a standard form that is out of date', () => {
     const corrected = makeApplication({ match: makeMatch({ outdated: 'changed' }) });
     const sent = await edit(api, corrected, { 'What you would do': 'Sell engines' });
     expect(sent).toEqual(makeBrief({ responsibilities: ['Sell engines'] }));
-    expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
+    expect(screen.queryByText(OUTDATED_FORM)).not.toBeInTheDocument();
     // The match says in the usual way that something it was worked out from has changed.
     expect(part('Match').getByText(/changed after that/)).toBeInTheDocument();
     // A dialog gives the focus back right after it is gone.
@@ -209,7 +211,7 @@ describe('writing a standard form again', () => {
       left_out: ['The posting does not say “9 days”, so it was left out.'],
     });
     answer(draft);
-    await waitFor(() => expect(screen.queryByText(/out of date/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(OUTDATED_FORM)).not.toBeInTheDocument());
     const { brief, brief_basis, replaces, texts } = draft;
     expect(store).toHaveBeenCalledExactlyOnceWith('a-1', { brief, brief_basis, replaces, texts });
     expect(part('Job posting').getByText('Sell engines')).toBeInTheDocument();

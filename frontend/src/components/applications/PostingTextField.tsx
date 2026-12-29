@@ -7,7 +7,7 @@ import { MAX_DESCRIPTION_CHARS } from './applicationMeta';
 
 interface PostingTextFieldProps extends Pick<
   CheckedAreaProps,
-  'label' | 'value' | 'rows' | 'placeholder' | 'onChange'
+  'label' | 'value' | 'rows' | 'placeholder' | 'onChange' | 'describedBy'
 > {
   /** Reads the links in it, and writes what their pages say into it. */
   links: LinkReader;

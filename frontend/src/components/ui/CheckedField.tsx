@@ -17,6 +17,10 @@ export function FieldError({ id, error }: { id: string; error: string | undefine
   ) : null;
 }
 
+/** The hint of a field and what is wrong with it, for a screen reader. */
+const describedByAll = (...ids: (string | undefined)[]): string | undefined =>
+  ids.filter(Boolean).join(' ') || undefined;
+
 interface CheckedFieldProps
   extends Pick<
     InputHTMLAttributes<HTMLInputElement>,
@@ -79,9 +83,7 @@ export function CheckedField({
         className={FIELD_INPUT_CLASS}
         {...input}
         {...inputProps}
-        aria-describedby={
-          [describedBy, inputProps['aria-describedby']].filter(Boolean).join(' ') || undefined
-        }
+        aria-describedby={describedByAll(describedBy, inputProps['aria-describedby'])}
       />
       <FieldError id={errorId} error={shownError} />
     </div>
@@ -100,6 +102,8 @@ export interface CheckedAreaProps {
   /** What else is wrong with it. */
   findError?: (text: string) => string | undefined;
   onChange: (value: string) => void;
+  /** The hint of the field, next to what is wrong with it. */
+  describedBy?: string;
   /** What belongs under the field, such as the links in it. */
   below?: (field: RefObject<HTMLTextAreaElement | null>) => ReactNode;
 }
@@ -114,6 +118,7 @@ export function CheckedArea({
   placeholder,
   findError,
   onChange,
+  describedBy,
   below,
 }: CheckedAreaProps) {
   const id = useId();
@@ -135,6 +140,7 @@ export function CheckedArea({
         onBlur={showError}
         className={`${FIELD_INPUT_CLASS.replace('h-8 ', '')} resize-y py-1.5 leading-relaxed`}
         {...inputProps}
+        aria-describedby={describedByAll(describedBy, inputProps['aria-describedby'])}
       />
       <FieldError id={errorId} error={shownError} />
       {below?.(inputProps.ref)}

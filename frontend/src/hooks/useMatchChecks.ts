@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { Application } from '../api/applicationTypes';
 import type { StudioApiClient } from '../api/client';
 import { hasBrief } from '../components/applications/applicationMeta';
-import { matchLabel } from '../components/applications/matchMeta';
+import { matchText } from '../components/applications/matchMeta';
 import { announce } from '../utils/announce';
 import { parseStudioError } from '../utils/errorDisplay';
 import { errorMessage } from '../utils/errorMessage';
@@ -56,8 +56,7 @@ export function useMatchChecks(api: StudioApiClient, writeEnglish: WriteEnglish)
         const checked = await api.checkApplicationMatch(id, modelChoiceFields(model), signal);
         setStored(checked);
         report({});
-        const label = checked.match && matchLabel(checked.match);
-        announce(`The match of ${posting.title} was checked. ${label || 'It has no number'}.`);
+        announce(`The match of ${posting.title} was checked. ${matchText(checked)}.`);
       } catch (err) {
         if (signal.aborted) {
           report({});

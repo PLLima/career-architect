@@ -282,7 +282,7 @@ export function AttachmentChips({
       {enlarged?.previewUrl && (
         <Lightbox
           title={enlarged.name}
-          pageSrc={() => enlarged.previewUrl ?? ''}
+          src={enlarged.previewUrl}
           onClose={() => setEnlargedId(null)}
         />
       )}

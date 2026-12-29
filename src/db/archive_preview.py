@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _MAX_REMOTE_PDF_BYTES = 15 * 1024 * 1024
 _ALLOWED_PREVIEW_HOSTS = frozenset({"res.cloudinary.com"})
-# Card thumbnails (page 1) and full pages in the enlarged view.
+# Card thumbnails (page 1), and full pages for whoever does not say how large they are shown.
 THUMBNAIL_DPI = 110
 FULL_PAGE_DPI = 160
 _PREVIEW_SEMAPHORE = threading.BoundedSemaphore(3)
@@ -325,6 +325,9 @@ def render_archived_page_png(  # pylint: disable=too-many-arguments
         with _pdf_on_disk(pdf_bytes) as path:
             png_bytes = render_pdf_page_png(path, page_number, dpi=dpi)
 
+        if dpi not in (THUMBNAIL_DPI, FULL_PAGE_DPI):
+            # There is one for each size of a window. The PDF is kept, so this takes a moment only.
+            return png_bytes
         try:
             target_cache.mkdir(parents=True, exist_ok=True)
             write_file(png_cache_file, png_bytes)

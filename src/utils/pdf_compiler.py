@@ -452,6 +452,11 @@ def ensure_vector_fonts(latex_code: str) -> str:
     return f"{updated_preamble}{body}"
 
 
+# From a whole page in a narrow window to its smallest print on a sharp screen.
+MIN_PAGE_DPI = 36
+MAX_PAGE_DPI = 300
+
+
 def render_pdf_page_png(
     pdf_path: str, page_number: int, *, dpi: int = 150
 ) -> bytes:
@@ -475,7 +480,7 @@ def render_pdf_page_png(
             f"Requested page {page_number}, but the PDF has {count_of(page_count, 'page')}."
         )
 
-    clamped_dpi = max(72, min(300, int(dpi)))
+    clamped_dpi = max(MIN_PAGE_DPI, min(MAX_PAGE_DPI, int(dpi)))
     try:
         proc = run_tool(
             [

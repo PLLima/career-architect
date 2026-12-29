@@ -194,16 +194,17 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     named = None if first else posting_in(values, url)
     if named and not _shows(whole, named):
         return _posting_page(root, url, title, named)
+    found = find_jobs(root, url, first.kind if first else ())
     page = PageContent(
         title,
         whole,
-        is_posting=looks_like_posting(whole, url),
+        # The contract of a job that the page only links to says nothing about the page.
+        is_posting=looks_like_posting(_without_other_jobs(part, found), url),
         problem=_problem_of(root, whole),
         elsewhere=Elsewhere(question_on(root, url), board),
     )
     if page.is_posting and not is_job_page(urlsplit(board)):
         page = replace(page, elsewhere=replace(page.elsewhere, board=""))
-    found = find_jobs(root, url, first.kind if first else ())
     if found and is_of_kind(url, found.kind):
         return replace(page, text=_without_other_jobs(part, found))
     known = jobs_in(values, url)

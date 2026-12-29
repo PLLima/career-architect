@@ -590,6 +590,17 @@ class TestOtherPages(unittest.TestCase):
         self.assertEqual(_jobs(page), ())
         self.assertEqual(page.text.split("\n\n"), ["Rocket Engineer", (PROSE * 9).strip()])
 
+    def test_what_the_cards_of_jobs_say_about_a_page(self) -> None:
+        """Nothing: a page that welcomes people and shows three jobs is not the posting of one."""
+        fact = "Contract type: Internship"
+        cards = "".join(_card(n, title, fact) for n, title in enumerate(TITLES))
+        link = f"{SITE}/welcome"
+        page = _read(f"<h1>Work with us</h1>{cards}<p>{PROSE * 30}</p>", link)
+        self.assertEqual((_jobs(page), page.is_posting), ((), False))
+        self.assertIn(TITLES[0], page.text)
+        page = _read(f"<h1>Rocket Engineer</h1><p>{fact}</p>{cards}<p>{PROSE * 30}</p>", link)
+        self.assertTrue(page.is_posting)
+
     def test_the_main_part_of_a_page(self) -> None:
         """What is around it does not count, unless the page says little there."""
         notice = "<div>We and our partners use cookies.</div>"

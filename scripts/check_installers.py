@@ -52,10 +52,11 @@ def plan_for(args: argparse.Namespace, system: System) -> Iterator[Plan]:
     if args.over:
         yield Update(system, release, release_in(args.over))
     elif args.driver:
-        native = ["--native-driver", args.native_driver] if args.native_driver else []
+        native = args.native_driver or system.native_driver()
+        command = [args.driver, *(["--native-driver", native] if native else [])]
         with (
             gemini_stand_in() as gemini,
-            windows_through([args.driver, *native], {GEMINI_ADDRESS_ENV: gemini}) as windows,
+            windows_through(command, {GEMINI_ADDRESS_ENV: gemini}) as windows,
         ):
             yield NewInstallation(system, release, windows, args.database)
     else:
@@ -81,7 +82,7 @@ def main(argv: Sequence[str] | None = None, system: System | None = None) -> int
     parser.add_argument("--over", type=Path, help="An older installer, to update from.")
     parser.add_argument("--database", default="", help="An empty database of this computer.")
     parser.add_argument("--driver", help="tauri-driver, to look at the window, too.")
-    parser.add_argument("--native-driver", help="The driver that it uses, if it cannot find it.")
+    parser.add_argument("--native-driver", help="The driver that it uses, if not the usual one.")
     args = parser.parse_args(argv)
     system = system or this_system(sys.platform, Path.home())
     results = []

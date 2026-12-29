@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
@@ -197,6 +198,19 @@ class TestSystems(_Folder):
         self.assertEqual(run.asked[3], ["C:\\App\\uninstall.exe", "/S"])
         self.assertEqual(run.asked[4], ["msiexec", "/x", "{4-2}", "/qn", "/norestart"])
         self.assertIn("SetWindowPos", run.asked[-1][-1])
+
+    def test_the_driver_of_edge(self) -> None:
+        """Whatever letters GitHub writes the name of its folder in, and only if it is there."""
+        places = {"APPDATA": "a", "LOCALAPPDATA": "b"}
+        self.assertEqual(Windows(places).native_driver(), "")
+        driver = self.write("Edge Driver/msedgedriver.exe")
+        for name in ("EdgeWebDriver", "EDGEWEBDRIVER"):
+            with self.subTest(name=name):
+                system = Windows({**places, name: str(driver.parent)})
+                self.assertEqual(system.native_driver(), str(driver))
+                system = Windows({**places, name: str(self.folder)})
+                self.assertEqual(system.native_driver(), "")
+        self.assertEqual(Linux(self.folder).native_driver(), "")
 
     def test_the_system_of_this_computer(self) -> None:
         """By the name that Python has for it."""
@@ -629,13 +643,23 @@ sys.exit(check_installers.main(sys.argv[1:]))
             self.assertIn("SAF-6: It ends. ❌ Il est resté là", said.decode("utf-8"))
 
     def test_the_driver_is_started_when_it_is_named(self) -> None:
-        """With the stand-in of Gemini in the place of the real one."""
+        """With the stand-in of Gemini in the place of the real one, and what the system has."""
         new = self.write("Career.Architect_3.1.0_amd64.deb")
-        with patch.object(check_installers, "windows_through") as through:
-            self.assertEqual(self._run(str(new), "--driver", "a", "--native-driver", "b")[0], 0)
-        command, places = through.call_args.args
-        self.assertEqual(command, ["a", "--native-driver", "b"])
-        self.assertTrue(places["GOOGLE_GEMINI_BASE_URL"].startswith("http://127.0.0.1:"))
+        for options, there, native in (
+            (["--native-driver", "b"], "c", ["--native-driver", "b"]),
+            ([], "c", ["--native-driver", "c"]),
+            ([], "", []),
+        ):
+            with (
+                self.subTest(options=options, there=there),
+                patch.object(check_installers, "windows_through") as through,
+                patch.object(_FakeSystem, "native_driver", return_value=there),
+            ):
+                self.assertEqual(self._run(str(new), "--driver", "a", *options)[0], 0)
+                command, places = through.call_args.args
+                self.assertEqual(command, ["a", *native])
+                address = places["GOOGLE_GEMINI_BASE_URL"]
+                self.assertTrue(address.startswith("http://127.0.0.1:"))
 
     def test_what_is_no_installer(self) -> None:
         """A file with another name, and one that is not there."""
@@ -661,6 +685,43 @@ class TestWorkflow(_Folder):
         self.assertEqual((text.count("permissions:"), text.count("secrets.")), (1, 0))
         for other in ("ci.yml", "release.yml"):
             self.assertNotRegex(self._text(other), "installers.yml|Try the Installers|workflow_run")
+
+    def _run_step(self, name: str, **places: str) -> subprocess.CompletedProcess[str]:
+        """Run a step as GitHub does, in a shell that knows nothing but these places."""
+        step = re.search(
+            rf"(?m)^      - name: {re.escape(name)}\n(?:        .*\n)*?"
+            r"        run: \|\n((?:          .*\n|\n)+)",
+            self._text("installers.yml"),
+        )
+        assert step, f"There is no step {name}."
+        script = self.write("step.sh", textwrap.dedent(step[1]))
+        return subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)],
+            cwd=self.folder, capture_output=True, text=True, check=False,
+            env={"PATH": f"{self.folder / 'bin'}:/usr/bin:/bin", **places},
+        )  # fmt: skip
+
+    def test_the_step_that_tries_an_installer(self) -> None:
+        """It starts on every system, also where the shell does not know the driver of Edge."""
+        self.write("bin/python", "#!/bin/sh\nprintf '%s\\n' \"$@\"\n").chmod(0o755)
+        self.write("bin/openbox", "#!/bin/sh\n").chmod(0o755)
+        self.write("bin/xvfb-run", '#!/bin/sh\nshift 2\nexec "$@"\n').chmod(0o755)
+        new = self.write("installers/new/Career Architect_3.1.0_x64.any").relative_to(self.folder)
+        program = ["-m", "scripts.check_installers", str(new)]
+        window = ["--driver", "tauri-driver", "--database", "mongodb://127.0.0.1:27017"]
+        for name, in_window in (("Linux", "yes"), ("Windows", "yes"), ("macOS", "")):
+            with self.subTest(system=name):
+                done = self._run_step(
+                    "Install, kill, update and remove the app",
+                    RUNNER_OS=name, IN_WINDOW=in_window,
+                )  # fmt: skip
+                self.assertEqual((done.returncode, done.stderr), (0, ""))
+                self.assertEqual(done.stdout.splitlines(), program + window * bool(in_window))
+        old = self.write("installers/old/Career Architect_3.0.0_x64.any").relative_to(self.folder)
+        done = self._run_step(
+            "Install, kill, update and remove the app", RUNNER_OS="Windows", IN_WINDOW=""
+        )
+        self.assertEqual(done.stdout.splitlines(), [*program, "--over", str(old)], done.stderr)
 
     def test_which_releases_are_tried(self) -> None:
         """The latest one by its number, over the one before it and over v2.3.0."""

@@ -91,6 +91,10 @@ class System(ABC):
     def running(self) -> dict[int, Path]:
         """The programs that are running, by their numbers."""
 
+    def native_driver(self) -> str:
+        """The driver of the system's browser engine; empty when `tauri-driver` finds it."""
+        return ""
+
     def make_smallest(self, resize: Callable[[int, int], None]) -> None:
         """Make the window of the app as small as it goes."""
         resize(1, 1)
@@ -224,7 +228,10 @@ class Windows(System):
     has_modes = False
 
     def __init__(self, places: Mapping[str, str], run: Run = run_command) -> None:
-        super().__init__(Path(places["APPDATA"]), Path(places["LOCALAPPDATA"]), run)
+        # Windows does not tell capital letters from small ones in these names.
+        self.places = {name.upper(): value for name, value in places.items()}
+        settings, data = self.places["APPDATA"], self.places["LOCALAPPDATA"]
+        super().__init__(Path(settings), Path(data), run)
 
     def _powershell(self, script: str) -> str:
         return self.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script])
@@ -257,6 +264,13 @@ class Windows(System):
     def running(self) -> dict[int, Path]:
         found = self._found(_RUNNING)
         return {program["ProcessId"]: Path(program["ExecutablePath"]) for program in found}
+
+    def native_driver(self) -> str:
+        # GitHub calls it EdgeWebDriver there, and EDGEWEBDRIVER in its documentation.
+        if folder := self.places.get("EDGEWEBDRIVER"):
+            driver = Path(folder) / "msedgedriver.exe"
+            return str(driver) if driver.is_file() else ""
+        return ""
 
     def make_smallest(self, resize: Callable[[int, int], None]) -> None:
         # The driver of Edge cannot change the window of another program.

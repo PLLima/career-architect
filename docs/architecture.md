@@ -1,0 +1,253 @@
+# Architecture
+
+How Career Architect is built, and why. To run and change it, see [Development](development.md).
+
+- [The parts](#the-parts)
+- [Boundaries that do not move](#boundaries-that-do-not-move)
+- [How a document is made](#how-a-document-is-made)
+- [What the models see, and how their answers are checked](#what-the-models-see-and-how-their-answers-are-checked)
+- [How links and jobs are read](#how-links-and-jobs-are-read)
+- [How applications and matches are stored](#how-applications-and-matches-are-stored)
+- [Safe to stop at any moment](#safe-to-stop-at-any-moment)
+- [Project map](#project-map)
+- [Database collections](#database-collections)
+- [Open decision: where data and files live](#open-decision-where-data-and-files-live)
+- [Local models on a small computer](#local-models-on-a-small-computer)
+
+## The parts
+
+```mermaid
+flowchart LR
+    UI["Desktop window<br/>Tauri 2 + React 19"] <-->|"REST and events<br/>127.0.0.1:8000"| API["Local service<br/>FastAPI (src/api)"]
+    API --> DB[("MongoDB<br/>career, documents,<br/>applications")]
+    API --> LLM["Google Gemini<br/>or Ollama"]
+    API --> TEX["pdflatex + Poppler"]
+    API --> OUT["Cloudinary, GitHub<br/>after a click"]
+    API --> WEB["Company research,<br/>pages of job sites"]
+```
+
+| Part | Technology | Its job |
+| :--- | :--- | :--- |
+| Desktop window | Tauri 2 (Rust) | Starts and stops the service, native dialogs, the clipboard, installers |
+| Interface | React 19, TypeScript, Tailwind CSS 4 | Every view, CodeMirror 6 for LaTeX, `pdf.js` and Poppler pictures for PDFs |
+| Service | Python 3.12+, FastAPI | Everything else, behind typed contracts |
+| Data | MongoDB, Cloudinary | Records, and published PDFs with the photo and signature |
+
+An installed app carries the service as a program frozen by PyInstaller. A development build runs the Python sources of the checkout.
+
+### What a hosted part would change
+
+A hosted service for several computers is only [planned](roadmap.md#later). The window would keep talking to the local service, which holds the models, LaTeX and visible browser sessions. The hosted one would hold accounts, sessions and the synchronized data.
+
+## Boundaries that do not move
+
+1. **The interface talks only to the service.** It never reaches MongoDB, Cloudinary, Ollama or `pdflatex` itself, so a part of the service can move elsewhere without a change of the interface.
+2. **Little memory.** On a computer with 14 to 16 GB and no graphics card, a local model and a heavy program such as a browser never run at the same time.
+3. **Any model behind one interface.** `BaseAgent` hides whether Gemini or Ollama answers.
+4. **The rules of other platforms count:**
+   - *LinkedIn* has no official way to write a profile, so the app is copy only.
+   - *Application forms:* official interfaces of job systems first. A browser that fills in a form stays visible, and the person does logins, CAPTCHAs, unclear questions and the final click.
+   - *Keys:* no installer ever contains the password of a database.
+5. **At least 95% of the code is covered by tests**, with no warning of a linter or type checker.
+6. **Safe to stop at any moment**, also for work that will one day run without a person.
+
+## How a document is made
+
+```mermaid
+flowchart LR
+    A["Career record,<br/>posting, research"] --> B["Sort, choose the language,<br/>mask contact data"]
+    B --> C["Stage 1<br/>plan with reasons"]
+    C --> D["Stage 2<br/>LaTeX"]
+    D --> E["PDF<br/>fit and repair"]
+    E --> F["Export or<br/>publish"]
+```
+
+### Stage 1: the plan
+
+- **One-page resumes:** the model answers with a few hundred tokens of JSON: which entries to show, why, and a summary (`entry_choice.py`). Python checks the facts and writes the plan that you read and edit.
+- **Letters:** the model writes a plan of the paragraphs.
+- **Master CV:** Python writes the plan without a model.
+- Every choice comes with its reason, shown under **Why?**. In a targeted resume, a tag says whether an entry fits the posting directly.
+
+### Stage 2: the page
+
+- **Resumes** are laid out by Python from their plan (`latex_renderer.py`), so what the plan says is what gets printed. A plan with lines in a form of their own, such as an instruction, goes to the model.
+- **Letters** are written by the model. In Cloud Mode, one more call corrects the wording (`letter_editing.py`). The change to a paragraph is used only when every number, date, name, role and team is the same and its LaTeX is safe.
+- **The head of every document** comes from Python (`latex_scaffold.py`), with the verified contact data. That saves about 380 to 590 tokens of an answer.
+
+### From the page to the PDF
+
+1. `pdf_compiler.py` removes metadata, enforces vector fonts, and runs `pdflatex` with a time limit.
+2. A document that is too long gets tighter spacing, down to a readable limit (`layout_fit.py`).
+3. A resume that is still too long loses details and entries, the least relevant first (`content_fit.py`). The Studio names them.
+4. Only then does a model repair it, at most twice. The same goes for LaTeX that does not compile.
+
+### Several languages at once
+
+The model chooses the entries once, in the first language, and then translates only the summary and the reasons (`shared_selection.py`). Titles, dates, links and bullets come from the database, so every language shows the same. Entries with the same dates follow their English titles in every language.
+
+`kept_entries.py` does the same for the next resume: it keeps the entries of the last one. `starting_resumes.py` starts from an earlier resume.
+
+### One look for every document
+
+The rules are in `latex_formatting.py`, which the Master CV, the plans and the prompts all read:
+
+- One accent color, a black name, vector fonts, and links without color
+- Dates that never break over a line
+- One table of section titles, skill labels and months for each language
+- A round photo where the standard asks for one
+
+<details>
+<summary><strong>Exact values</strong></summary>
+
+- The accent color is `RGB(165, 39, 51)`. The summary has an indent of `\hspace*{1.2em}`, except for the `SEEKING …` line of a networking handout.
+- The parts of the header are separated by `\quad \textbar \quad`, and dates are inside `\mbox{}`.
+- Achievements with several dates show years only: `YYYY \& YYYY`.
+- French uses `\frenchbsetup{StandardItemLabels=true}` for round bullets, and section titles in sentence case joined by "et".
+- Skills keep the names of the Career Database, and are sorted without regard to accents in the language of the document.
+
+</details>
+
+## What the models see, and how their answers are checked
+
+- **Less text:** only the language of the document is sent, and prompts are short (`local_prompts.py`). That made the templates 77% to 87% smaller.
+- **No contact data:** `pii_shield.py` replaces phone number, e-mail address and postal address by tokens before each cloud call, and puts them back on your computer.
+- **Thinking only where it helps:** `low` for the Master CV, `medium` for a generalist resume, and `high` for a targeted document.
+- **Facts of a summary** (`summary_facts.py`): numbers, names, months, years of experience and words that make a role bigger have to be in the Career Database. A summary with a claim that has no source is not used.
+- **Skills** (`shown_skills.py`) and **achievements** (`shown_achievements.py`) are decided after the model has answered.
+- **Values of a drafted entry** pass the same checks as typed ones (`entry_checks.py`, `contact_checks.py`). What is wrong or missing stays open in the form.
+- **Pages and postings** are marked as quoted data (`quoted_page.py`), never as an instruction.
+
+**Companies** get one of nine types, such as startup, consulting or public institution. The type, the country and the posting decide the language and the standard (`strategy_resolution.py`). What a search finds is kept for 90 days in `companies`, without anything about the person.
+
+**The free second try** (`GEMINI_FREE_API_KEY`) is no third mode. It is offered when the paid account refuses, stays on until the next new run, and leads to Local Mode when it fails as well.
+
+## How links and jobs are read
+
+| Step | Module |
+| :--- | :--- |
+| Open an address safely, and follow redirects | `page_reader.py`, `site_rules.py` |
+| Ask a job system for the same jobs | `job_systems.py`, `job_sites.py` |
+| Find the text, or the list, in a page | `page_content.py`, `page_tree.py`, `job_lists.py` |
+| Find jobs that a page holds as data | `page_data.py`, `job_data.py`, `page_values.py` |
+| Find the next page of a list, or the list behind a careers page | `list_pages.py` |
+| Say whether a text looks like a posting | `posting_signs.py` |
+
+[Links to job postings](guide/job-links.md) says what a person sees of this, and [Security](data-safety.md#security) which addresses are opened.
+
+Some interfaces of job systems are open but not documented. That is why the page itself is read when one of them says nothing to use.
+
+## How applications and matches are stored
+
+These decisions hold for `applications` and `jobPostings`:
+
+- **A posting belongs to an application.** Both are created and deleted together.
+- **Two words for the status:** how far an application got (`stage`), and what happens there (`state`). So "rejected after the interview" is not the same as "rejected". Every step stays in a history with its day.
+- **`matchScore` belongs to the application**, because it depends on the person, too. It is stored with every line, its reason and proof, the version of the method, what it was made from, and the date. Scores of two methods are never compared.
+- **No address and no place of the job:** postings are taken down, so their text is kept, and the country comes from the app's list.
+
+For the match, the model judges line by line and names its proof. Python checks the proof (`match_check.py`), looks up tools by name (`named_tools.py`) and counts (`match_score.py`).
+
+## Safe to stop at any moment
+
+[Data safety](data-safety.md#safe-to-close-stop-or-lose-power) says what this means for a person. It is built like this:
+
+- **Every endpoint is one of two kinds.** What changes something is a save, and is finished before the service ends. `api/safe_to_stop.py` lists the work that can end anywhere. A test names the kind of each endpoint.
+- **One change is one write.** `_change_sections` in `db/professional_crud.py` changes a profile only if nobody else changed it meanwhile.
+- **An order that leaves a copy, never a gap:** an upload comes before the record that points at it, and a replacement before what it replaces is removed.
+- **Files** are written through `utils/safe_files.py`: under a temporary name, confirmed on the disk, then renamed.
+- **External programs** run through `utils/external_tools.py`, with a time limit, and end with the service.
+- **The service ends with the window**, also after a crash, because the system closes the input that the window holds open (`desktop_backend.py`, `backend.rs`).
+- **Closing asks first** when the interface knows of work (`CloseGuard.tsx`, `closing.rs`). A window that hangs still closes after three seconds.
+- **Stop** ends a run before its next call to a model (`utils/running_work.py`). A cloud answer that never comes is given up after ten minutes.
+- **Continuing a run** is in `utils/studioRun.ts` and `api/continued_run.py`.
+- **Kept work** is stored within a second of each change (`unsavedDocuments.ts`, `keptAttachments.ts`, `unsavedIntake.ts`, `useKeptDraft.ts`). Stored state is checked when it is read, and what cannot be read is ignored.
+
+## Project map
+
+| Path | What is in it |
+| :--- | :--- |
+| `src/api/` | The service: routes, contracts, the steps of a run |
+| `src/agents/` | Gemini and Ollama behind one interface, and the two stages |
+| `src/prompts/` | The prompts, and the rules for each kind of document |
+| `src/utils/` | The work itself, one concern per module |
+| `src/db/` | Reading and writing MongoDB |
+| `src/main.py` | The command line |
+| `frontend/src/` | The interface: `components/` by view, `hooks/`, `utils/` |
+| `frontend/scripts/` | Checks in a real browser, pictures for these pages, the build of the installers |
+| `src-tauri/src/` | The desktop window: start of the service, dialogs, clipboard, closing |
+| `scripts/` | Test runner, badges, the frozen service, the trial of the installers, the update of a database |
+| `tests/` | The Python tests, and examples that both languages are tested with |
+| `.github/` | [CI and releases](development.md#what-ci-does) |
+
+<details>
+<summary><strong>The most important modules of <code>src/api</code> and <code>src/utils</code></strong></summary>
+
+**A run** (`src/api/`)
+- `service.py` holds it together, and `document_stream.py` takes one document from its plan to its PDF.
+- `blueprint_stage.py` and `latex_stage.py` are the two stages.
+- `run_progress.py` has the numbered steps and their texts, and `sse.py` sends them.
+- `local_access.py` answers only this computer.
+
+**Documents** (`src/utils/`)
+- `resume_content.py`, `resume_plan.py` and `latex_renderer.py`: content, plan and page of a one-page resume
+- `strategy_tier.py`, `target_language.py`, `strategy_resolution.py` and `strategy_context.py`: which document, language and standard
+- `document_corpus.py`, `document_standing.py` and `track_record.py`: what is learned from earlier documents
+- `clarification_detector.py` and `earlier_answers.py`: the questions before a run
+
+**Outside** (`src/utils/`)
+- `gemini_research.py`, `company_research.py`, `company_profile.py` and `company_classification.py`: companies
+- `cloudinary_client.py`, `github_deploy.py` and `github_profile.py`: publishing
+- `health_probes.py`: System Diagnostics
+
+**Input** (`src/utils/`)
+- `attached_files.py` and `jd_image_extractor.py`: files and screenshots
+- `entry_checks.py`, `contact_checks.py` and `countries.py`: what may be stored, tested with the same examples as their twins in the interface
+
+</details>
+
+### Documents outside this repository
+
+The exact schemas, the prompts and the layout at Cloudinary are described in files that the owner keeps outside Git (`def-database-structure.md`, `def-cloudinary-structure.md`, `agent-system-prompts.md`, `ai_context.md`). `src/prompts/` holds the same prompts, and `tests/test_prompts.py` compares both where the files exist. The app needs none of them.
+
+## Database collections
+
+| Collection | What is in it |
+| :--- | :--- |
+| `professionals` | The career record of a person |
+| `resumes`, `coverLetters` | Saved documents with their LaTeX |
+| `applications`, `jobPostings` | Applications and the postings they answer |
+| `companies` | Public facts about companies, for 90 days |
+
+Planned with the features on the [roadmap](roadmap.md):
+
+| Collection | What it is for |
+| :--- | :--- |
+| `userSettings` | Languages, the preferences of each view, and the answers to its first questions |
+| `templateProfiles` | Layouts to choose from: colors, fonts, spacing |
+| `users`, `sessions` | Accounts, and sessions on several computers that can be ended |
+
+A new collection is specified before it is built.
+
+## Open decision: where data and files live
+
+MongoDB Atlas and Cloudinary stay while the app is for one person. The question comes back before the first hosted service, because moving is cheapest before other people's data is in it.
+
+- **Links between records are no reason to move.** MongoDB handles them well at this size, and career entries, with their languages and nested lists, suit documents.
+- **Separating people is one.** With shared collections, every query has to name its owner, and one that forgets it shows somebody else's career. A database with row-level security, such as PostgreSQL, refuses that by itself.
+- **Files have to become private.** Today, anybody with the link of a PDF can open it. That is meant for the public resume, but not for a targeted resume or a letter.
+- **Leaning toward** one service with PostgreSQL, private files and sign-in, hosted in the European Union, such as Supabase. Entries can stay documents in it (`jsonb`), and Cloudinary would go. The alternative is MongoDB with another file storage and a separate sign-in.
+- **To keep the move small,** database access stays inside `src/db/`. About a dozen modules know of Cloudinary, and new code should not add to them. The portfolio website reads the same database, so it moves together with the app.
+- **To check before deciding:** regions and terms for data processing, the cost with the expected number of people, export and deletion of one person's data, and a trial move of a copy.
+
+## Local models on a small computer
+
+Cloud Mode is the default because of what was measured on a laptop with 14 GB of usable memory and no graphics card (Ryzen 7 5700U). A model with 9 billion parameters needed 6.4 to 7.5 GB, plus its context, and froze the computer for about 20 minutes while memory was swapped.
+
+Local Mode therefore uses `qwen3.5:4b` for the plan and `qwen2.5-coder:7b` for the text:
+
+- One language and short prompts, 85% to 90% smaller than the full ones
+- A context of 8,192 tokens, 6 threads, no thinking, and no model kept in memory after its answer
+- The head of each document from Python, and screenshots read by Tesseract instead of a model
+
+Two settings of Ollama itself help as well: `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`. [Model costs](model-costs.md#local-mode) has the times.

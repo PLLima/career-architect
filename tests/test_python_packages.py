@@ -37,8 +37,8 @@ class PythonPackagesTest(unittest.TestCase):
         self.assertEqual(outside, [])
 
     def test_the_checks_name_these_folders(self) -> None:
-        """In CI and in the commands of the README."""
-        for name in (".github/workflows/ci.yml", "README.md"):
+        """In CI and in the commands for developers."""
+        for name in (".github/workflows/ci.yml", "docs/development.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
             for tool in ("ruff check", "flake8", "pylint", "mypy"):
                 with self.subTest(name=name, tool=tool):

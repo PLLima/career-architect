@@ -1,0 +1,180 @@
+"""
+What the Career Database says about the jobs that somebody looks for: the fields of their focus
+areas, internships while they study, and what can rule a job out. Nothing of it leaves the
+computer: the lists of all jobs are read, and compared here.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Final, Literal
+
+from src.utils.job_fields import FIELDS, fields_of_focus
+from src.utils.job_fit import Wanted
+from src.utils.job_levels import ChosenLevel
+from src.utils.job_text import spoken_language
+from src.utils.job_tools import tool_skills
+from src.utils.latex_formatting import nfkd_key
+from src.utils.match_career import Career, read_career
+
+# Looked for besides the focus areas, for everybody. User Settings will ask for it one day, and
+# this is the only place that says it until then.
+DEFAULT_EXTRA_FIELDS: Final = ("quant",)
+
+FieldOrigin = Literal["focus_area", "extra"]
+
+
+@dataclass(frozen=True)
+class FieldChoice:
+    """A field that can be looked for."""
+
+    key: str
+    name: str
+    origin: FieldOrigin
+    # What the titles of its jobs say, for a focus area that the app knows no field for.
+    words: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Person:
+    """What the Career Database says about somebody, as far as jobs are compared with it."""
+
+    choices: tuple[FieldChoice, ...]
+    default_fields: tuple[str, ...]
+    default_levels: tuple[ChosenLevel, ...]
+    # The languages that they speak well, by their English names.
+    spoken: frozenset[str]
+    has_doctorate: bool
+    # The skills that are tools or methods.
+    skills: tuple[str, ...]
+    career: Career
+
+    def wanted(
+        self,
+        fields: Collection[str],
+        levels: Collection[ChosenLevel],
+        *,
+        countries: Collection[str] = (),
+        also: Sequence[str] = (),
+        never: Sequence[str] = (),
+    ) -> Wanted:
+        """What they look for, with these fields and levels."""
+        chosen = [choice for choice in self.choices if choice.key in fields]
+        return Wanted(
+            fields=frozenset(choice.key for choice in chosen if not choice.words),
+            levels=frozenset(levels),
+            own_fields=tuple((choice.name, choice.words) for choice in chosen if choice.words),
+            countries=frozenset(countries),
+            also=tuple(also),
+            never=tuple(never),
+        )
+
+
+def _entries(profile: Mapping[str, Any], section: str) -> Iterator[Mapping[str, Any]]:
+    held = profile.get(section)
+    yield from (e for e in (held if isinstance(held, list) else []) if isinstance(e, Mapping))
+
+
+def _part(entry: Mapping[str, Any], name: str) -> Mapping[str, Any]:
+    held = entry.get(name)
+    return held if isinstance(held, Mapping) else {}
+
+
+def _texts(value: Any) -> list[str]:
+    """A text in every language in which it is there, English first."""
+    texts = value if isinstance(value, Mapping) else {"en": value}
+    named = sorted(texts.items(), key=lambda item: str(item[0]) != "en")
+    return [text.strip() for _, text in named if isinstance(text, str) and text.strip()]
+
+
+def _phrases(names: Iterable[str]) -> tuple[str, ...]:
+    """What a title can say for a focus area: "Space Systems & Avionics" is two of them."""
+    parts = (
+        part.strip() for name in names for part in re.split(r"\s+(?:&|and|et|e)\s+|[/,]", name)
+    )
+    return tuple(dict.fromkeys(part for part in parts if len(part) > 2))
+
+
+def _focus_choices(profile: Mapping[str, Any]) -> list[FieldChoice]:
+    """The fields that the active focus areas mean."""
+    choices: dict[str, FieldChoice] = {}
+    for number, area in enumerate(_entries(profile, "focusAreas")):
+        names = _texts(area.get("title"))
+        if not names or _part(area, "metadata").get("isActive") is False:
+            continue
+        known = fields_of_focus(names, " ".join(_texts(area.get("description"))[:1]))
+        for key in known:
+            choices.setdefault(key, FieldChoice(key, FIELDS[key].name, "focus_area"))
+        if not known and (words := _phrases(names)):
+            key = f"focus-{area.get('_id') or number}"
+            choices[key] = FieldChoice(key, names[0], "focus_area", words)
+    return list(choices.values())
+
+
+def _is_studying(profile: Mapping[str, Any], month: str) -> bool:
+    """Whether a degree goes on in a month, such as 2026-12."""
+    for entry in _entries(profile, "education"):
+        about, dates = _part(entry, "metadata"), _part(entry, "timeline")
+        end = str(dates.get("endDate") or "")
+        is_degree = about.get("type") in {"degree", "", None}
+        has_begun = str(dates.get("startDate") or "") <= month
+        goes_on = end >= month if end else about.get("ongoing") is not False
+        if is_degree and has_begun and goes_on:
+            return True
+    return False
+
+
+_DOCTORATE = re.compile(r"\bph\.? ?d\b|\bdoctora(?:te|l|t)\b|\bdoutorado\b|\bdoctor of\b")
+
+
+def _has_doctorate(profile: Mapping[str, Any]) -> bool:
+    """Whether they have a doctorate, or work on one."""
+    names = (
+        nfkd_key(name) for e in _entries(profile, "education") for name in _texts(e.get("degree"))
+    )
+    return any(_DOCTORATE.search(name) for name in names)
+
+
+_FRAMEWORK_LEVEL = re.compile(r"\b([abc][12])\b")
+_NOT_WELL = re.compile(
+    r"\b(?:basic|beginner|elementary|intermediate|notions?|limited|debutant|elementaire|"
+    r"intermediaire|scolaire|basico|iniciante|elementar|intermediario)\b"
+)
+
+
+def _is_spoken_well(level: Any) -> bool:
+    """Whether a level is enough for a job that asks to speak a language well: B2, or more."""
+    said = nfkd_key(" ".join(_texts(level)))
+    if named := _FRAMEWORK_LEVEL.search(said):
+        return named[1] >= "b2"
+    return not _NOT_WELL.search(said)
+
+
+def _spoken(profile: Mapping[str, Any]) -> frozenset[str]:
+    names = (
+        spoken_language(name)
+        for entry in _entries(profile, "languages")
+        if _is_spoken_well(entry.get("level"))
+        for name in _texts(entry.get("language"))
+    )
+    return frozenset(filter(None, names))
+
+
+def read_person(profile: Mapping[str, Any], month: str) -> Person:
+    """What a profile says about the jobs that fit, in a month such as 2026-12."""
+    focus = _focus_choices(profile)
+    in_focus = {choice.key: choice for choice in focus}
+    known = [in_focus.get(key, FieldChoice(key, one.name, "extra")) for key, one in FIELDS.items()]
+    own = [choice for choice in focus if choice.words]
+    extra = [key for key in DEFAULT_EXTRA_FIELDS if key not in in_focus]
+    return Person(
+        choices=(*known, *own),
+        default_fields=(*in_focus, *extra),
+        default_levels=("internship",) if _is_studying(profile, month) else ("regular",),
+        spoken=_spoken(profile),
+        has_doctorate=_has_doctorate(profile),
+        skills=tool_skills(profile),
+        career=read_career(profile),
+    )

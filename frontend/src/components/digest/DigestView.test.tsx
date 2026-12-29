@@ -22,7 +22,7 @@ const JOBS = [
     fields: ['Quantitative Finance'],
     posted_at: null,
     decision: 'saved',
-    sources: ['beta', 'gone'],
+    sources: ['Beta Trading', 'Example Network'],
     fit: { score: 91, level: 'strong' },
     notes: ['It asks for a PhD.'],
   }),
@@ -234,6 +234,16 @@ describe('the list of found jobs', () => {
     expect(screen.getByText('25–30 of 30 jobs')).toBeInTheDocument();
   });
 
+  it('says that jobs without a use are deleted, where they are', async () => {
+    await renderDigest(DIGEST);
+    const note = /are deleted 60 days after the app last saw them/;
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    for (const part of ['1 Not for me', '1 Closed']) {
+      fireEvent.click(tile(part));
+      expect(screen.getByText(note)).toBeVisible();
+    }
+  });
+
   it('says so when nothing fits yet', async () => {
     await renderDigest(makeDigest({ jobs: [] }));
     expect(screen.getByText(/^No job fits what you look for yet/)).toBeInTheDocument();
@@ -254,7 +264,7 @@ describe('what comes after a found job', () => {
     expect(await within(job).findByRole('alert')).toHaveTextContent('No connection.');
     press(job, 'Add to Applications');
     fireEvent.click(await within(job).findByRole('button', { name: 'Open Application' }));
-    expect(add).toHaveBeenCalledWith('j-1');
+    expect(add).toHaveBeenCalledWith('j-1', {});
     expect(onOpenApplication).toHaveBeenCalledWith('a-7');
     expect(onApplicationAdded).toHaveBeenCalledTimes(1);
     expect(onWriteResume).not.toHaveBeenCalled();
@@ -301,6 +311,58 @@ describe('what comes after a found job', () => {
     press(job, 'Go On Without the Text');
     await waitFor(() => expect(onWriteResume).toHaveBeenCalledTimes(1));
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  describe('whose list lacks what an application needs', () => {
+    const dialog = () => screen.getByRole('dialog', { name: 'Add to Applications' });
+    const save = () => press(dialog(), 'Add Application');
+
+    it('asks for the company and the country, and adds it with them', async () => {
+      const job = makeFoundJob({ company: '', countries: [], places: [] });
+      const { api, onWriteResume } = await renderDigest(makeDigest({ jobs: [job] }));
+      const application = makeApplication({ id: 'a-7' });
+      const add = vi
+        .spyOn(api, 'addFoundJobToApplications')
+        .mockRejectedValueOnce(new ApiError('The database cannot be reached.', 503))
+        .mockResolvedValue(application);
+      press(card('Simulation Intern'), 'Write a Resume');
+      expect(await within(dialog()).findByText(/^Simulation Intern: the page/)).toBeVisible();
+      save();
+      const company = within(dialog()).getByRole('textbox', { name: 'Company' });
+      expect(company).toHaveFocus();
+      expect(within(dialog()).getAllByRole('alert')).toHaveLength(2);
+      expect(add).not.toHaveBeenCalled();
+      fireEvent.change(company, { target: { value: ' Acme Robotics ' } });
+      chooseOption(within(dialog()).getByRole('button', { name: /^Country: / }), 'France');
+      save();
+      expect(await within(dialog()).findByText('The database cannot be reached.')).toBeVisible();
+      expect(company).toHaveValue('Acme Robotics');
+      save();
+      await waitFor(() => expect(onWriteResume).toHaveBeenCalledExactlyOnceWith(application));
+      expect(add).toHaveBeenLastCalledWith('j-1', {
+        company: 'Acme Robotics',
+        country: 'France',
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('asks only for what its page does not say either, and can be left', async () => {
+      const job = makeFoundJob({ company: '', countries: [], has_text: false });
+      const { api } = await renderDigest(makeDigest({ jobs: [job] }));
+      vi.spyOn(api, 'readFoundJob').mockResolvedValue(makeFoundJobDetails({ countries: [] }));
+      const add = vi.spyOn(api, 'addFoundJobToApplications');
+      const opener = within(card('Simulation Intern')).getByRole('button', {
+        name: 'Add to Applications',
+      });
+      opener.focus();
+      fireEvent.click(opener);
+      expect(await screen.findByRole('button', { name: /^Country: / })).toBeInTheDocument();
+      expect(within(dialog()).queryByRole('textbox', { name: 'Company' })).not.toBeInTheDocument();
+      press(dialog(), 'Cancel');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(opener).toHaveFocus();
+      expect(add).not.toHaveBeenCalled();
+    });
   });
 
   const holdReading = (api: StudioApiClient) => {

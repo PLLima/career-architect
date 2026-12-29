@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
 import type { FoundJob, FoundJobDetails, JobDecision } from '../../api/digestTypes';
-import type { JobAim, JobWork } from '../../hooks/useFoundJobs';
+import type { JobAim, JobWork } from '../../hooks/useJobActions';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import { smallButtonClass } from '../ui/dialogButtons';
 import { Fact } from '../ui/Fact';

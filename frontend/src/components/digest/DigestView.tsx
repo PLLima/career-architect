@@ -23,6 +23,7 @@ import { SEARCH_BROWSE, SOURCE_BROWSE, searchText, sourceText } from './digestBr
 import { DigestDialog, type OpenDialog } from './DigestDialog';
 import { describeWanted } from './digestMeta';
 import { FoundJobsPanel } from './FoundJobsPanel';
+import { IncompleteJobDialog } from './IncompleteJobDialog';
 import { LookPanel } from './LookPanel';
 import { SearchesPanel } from './SearchesPanel';
 import { SourcesPanel } from './SourcesPanel';
@@ -216,6 +217,15 @@ export function DigestView({
               goesToTab.current = true;
             }}
             onClose={() => setDialog(null)}
+          />,
+          document.body,
+        )}
+      {found.incomplete &&
+        createPortal(
+          <IncompleteJobDialog
+            incomplete={found.incomplete}
+            onSave={found.complete}
+            onClose={found.leaveIncomplete}
           />,
           document.body,
         )}

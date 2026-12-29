@@ -53,8 +53,6 @@ const sortByNames = <T, C>(
 // -- Jobs -----------------------------------------------------------------------------------------
 
 export interface JobContext {
-  /** The names of the lists that the jobs were found in, by key. */
-  sourceNames: ReadonlyMap<string, string>;
   /**
    * Jobs decided on since the list was filtered last, with what was decided before: they stay
    * where they are, so that it can be undone there.
@@ -68,8 +66,7 @@ export const PART_FILTER = 'part';
 const NAMES = {
   field: ({ fields }: FoundJob) => fields,
   country: ({ countries }: FoundJob) => countries,
-  source: ({ sources }: FoundJob, { sourceNames }: JobContext) =>
-    sources.map((key) => sourceNames.get(key) ?? key),
+  source: ({ sources }: FoundJob) => sources,
   company: ({ company }: FoundJob) => [company],
 };
 const FIELD = byNames<FoundJob, JobContext>('field', 'Field', 'All fields', NAMES.field);

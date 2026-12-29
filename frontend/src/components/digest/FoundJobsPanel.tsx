@@ -7,6 +7,9 @@ import { BrowseBar } from '../ui/BrowseBar';
 import { CountTiles } from '../ui/CountTiles';
 import { FoundJobCard } from './FoundJobCard';
 
+const DELETED_LATER =
+  'Closed jobs and jobs that are not for you are deleted 60 days after the app last saw them. Jobs that you saved or added to Applications stay.';
+
 export const EMPTY_CLASS =
   'cursor-text select-text rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs leading-relaxed text-text-muted';
 
@@ -44,8 +47,9 @@ export function FoundJobsPanel({
       />
       <BrowseBar itemNoun="jobs" {...found.barProps} />
       <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">
-        The fit is only a first idea, worked out without AI: it compares the title and the text of
-        a job with what you look for and with your Career Database.
+        {found.part === 'dismissed' || found.part === 'closed'
+          ? DELETED_LATER
+          : 'The fit is only a first idea, worked out without AI: it compares the title and the text of a job with what you look for and with your Career Database.'}
       </p>
       <div ref={topRef} className="space-y-2.5">
         {found.jobs.map((job) => (

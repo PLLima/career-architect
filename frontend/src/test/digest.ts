@@ -24,7 +24,7 @@ export const makeFoundJob = (patch: Partial<FoundJob> = {}): FoundJob => ({
   is_closed: false,
   decision: 'none',
   application_id: null,
-  sources: ['acme'],
+  sources: ['Acme Robotics'],
   has_text: true,
   fit: { score: 72, level: 'good' },
   notes: [],

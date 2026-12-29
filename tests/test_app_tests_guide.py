@@ -27,6 +27,7 @@ _COMPOSED = {
     "Open Resume": ("`Open ${DOCUMENT_NAMES[name]}`", "resume: 'Resume'"),
     "Open Cover Letter": ("`Open ${DOCUMENT_NAMES[name]}`", "cover_letter: 'Cover Letter'"),
     "Open Applications": ("Open {place}", "Applications: 'unsaved-applications'"),
+    "Open Job Digest": ("Open {place}", "'Job Digest': 'unsaved-digest'"),
     "Write a Cover Letter": ("Write a {DOCUMENT_NAMES[name]}", "cover_letter: 'Cover Letter'"),
     "Export PDF": ("Export{activeName} PDF",),
     "Continue (2 left)": ("`Continue (${documentsLeft} left)`",),

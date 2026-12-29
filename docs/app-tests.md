@@ -149,7 +149,7 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 | ✓ | Test | In short |
 | :---: | :--- | :--- |
 | ☐ | [INS-1](#1-install-and-first-start-ins) to INS-4 | It installs, starts, and is healthy with a settings file |
-| ☐ | NAV-1, NAV-2 | The five views open, by mouse and by keyboard |
+| ☐ | NAV-1, NAV-2 | The six views open, by mouse and by keyboard |
 | ☐ | SEC-1, SEC-8 | An entry can be added and deleted |
 | ☐ | INT-2, INT-4 | Files can be dropped and pasted, and become a draft |
 | ☐ | BAS-1 | A Master CV is made in three languages, for free |
@@ -178,8 +178,8 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
-| ☐ | NAV-1 🤖 | From the Main Menu, open each tile, and come back each time. | Each one opens its own place: Document Studio, Career Intake, Applications, Profile Core, the nine sections, Saved Documents, Visual Media, GitHub, LinkedIn. |
-| ☐ | NAV-2 🤖 💻 | Press `Alt`+`1` to `Alt`+`5` (`Option` on a Mac). | The five views open in the order of the header. |
+| ☐ | NAV-1 🤖 | From the Main Menu, open each tile, and come back each time. | Each one opens its own place: Document Studio, Career Intake, Applications, Job Digest, Profile Core, the nine sections, Saved Documents, Visual Media, GitHub, LinkedIn. |
+| ☐ | NAV-2 🤖 💻 | Press `Alt`+`1` to `Alt`+`6` (`Option` on a Mac). | The six views open in the order of the header. |
 | ☐ | NAV-3 🤖 💻 | Press `?`, then `/` in the Career Database. In the list of shortcuts, turn the single keys off and try again. | The list opens with the keys of your system; `/` goes to the search box. Turned off, the two keys do nothing, also after a restart. |
 | ☐ | NAV-4 🤖 | Put the mouse away. With `Tab`, `Enter`, the arrow keys and `Esc`, open a section, edit an entry, and close without saving. | You always see where you are. The dialog keeps the keyboard inside, asks before it drops a change, and gives the keyboard back to where you were. |
 | ☐ | NAV-5 💻 | Make the window as small as it goes, then fill the largest screen you have. Visit each view. | Nothing is cut off or covered, and nothing scrolls sideways. |
@@ -478,6 +478,27 @@ An application is created when the first document for a position or an event is 
 
 ---
 
+### 19. Job Digest (DIG)
+
+The app looks for open jobs at the lists of employers and job sites. No model is called, and nothing about you is sent. Two looks a day are possible, so do these tests in their order.
+
+| ✓ | Test | Do this | You should see |
+| :---: | :--- | :--- | :--- |
+| ☐ | DIG-1 🤖 | Open **Job Digest** from the Main Menu, and wait a moment. Then select **Look for Jobs**. | First, the page says what a look does, and nothing happens by itself. During the look it counts the lists that were read. At the end it says how many new jobs there are, and shows them with their company, place, kind of job, field and fit. |
+| ☐ | DIG-2 🤖 | Start a look, open another view, and close the window. Select **Keep it open**, go back, and select **Stop**, then **Go On**. Close the app during the look, start it again, and select **Go On** once more. At the end, select **Look Again**. | Closing asks first and names the look. After **Stop**, and after the restart, the page says that not every list has been read yet. **Go On** reads only the rest, does not count as another look, and no job is there twice. After the second look, the next one is possible tomorrow. |
+| ☐ | DIG-3 🤖 | Open the Job Digest again on the next day. Then clear **Look for jobs once a day by itself** under **What You Look For**, save, and open it once more a day later. | The first time, a look starts by itself, and the page says why. The second time, nothing starts until you select **Look for Jobs**. |
+| ☐ | DIG-4 🤖 | At a job, select **Show Why**, then **Hide Why**. Choose a country, clear the filters, search for a city, and sort by **Job title**. Select **Read the Posting** at a job whose posting asks for people who are pursuing a PhD. | The parts of the fit are explained, with the tools and skills that the job names. The list follows every filter and the order. The posting opens in the app, and a note at the job says that it asks for a PhD, unless you have one. |
+| ☐ | DIG-5 🤖 | Select **Not for Me** at a job, **Undo**, and **Not for Me** again. Select **Save** at another one. Start the app again and open **Saved** and **Not for me**. Select **Show Again**. | The first job stays as one line with **Undo** until the list changes. After the restart, both are where you put them. The page says that jobs under **Not for me** are deleted 60 days after the app last saw them. **Show Again** brings the job back to **Open jobs**. |
+| ☐ | DIG-6 🤖 | Select **Add to Applications** at a job, then **Open Application**. Go back, and do the same at a job without a country: first select **Add Application** without choosing one. | The application has the company, the country and the text of the posting, and was found through Job Digest. For the second job, the app asks for the country, says what is missing, and adds it once you chose one. Nothing is there twice. |
+| ☐ | DIG-7 🤖 | Select **Write a Resume** at a job, and look at **Applications** after that. | The **Document Studio** opens with the job title, the company, the country and the posting of this job. The job is in **Applications** as **Not applied yet**, and no document was written by itself. |
+| ☐ | DIG-8 🤖 | Open **What You Look For**. Under **Fields of work**, choose **Choose myself** and clear every field. Enter `trading, sales` under **Words that never fit** and select **Save Choices**. Correct both, with one word on each line, and close the app without saving. Start it again, select **Open Job Digest**, add a country, save, and look for jobs. | Both mistakes are named below their fields, and nothing is saved. After the restart, a notice says that your changes are kept, and they are back in the form. Then the page says what you look for in one sentence. No job has one of the two words in its title, and a job that names no country is still shown. |
+| ☐ | DIG-9 🤖 | Open **Where to Look** after a look. Open the jobs that were left out of a list. Clear one list, select **Use None** at a group, and start the app again. | Every list says when it was read, how many jobs it had and how many fit, or why it could not be read. Every job that was left out has a reason. After the restart, the same lists are in use. |
+| ☐ | DIG-10 🤖 | Under **Where to Look**, select **Add a List**. Enter `careers`, then the address of a list that is there already, then that of a page without jobs, and last the careers page of an employer. Then select **Remove** and **Remove List** at the new list. | The first three are refused, each with its own reason, and the address stays in its field. The last one is added as not read yet, and is gone after you removed it. |
+| ☐ | DIG-11 🤖 | Under **Searches to Open Yourself**, select **Paste a Copied Page**. Paste a text without links, then a copied page with a list of jobs. Select **Find Jobs** and show the new jobs. | The text is refused with what to copy instead. The page is recognized, and nothing in it is loaded. The app says how many jobs are new, how many were found before, and how many were left out. |
+| ☐ | DIG-12 🤖 | Disconnect from the internet and look for jobs. Connect again and select **Go On**. | The app says once that none of the sites could be reached, and blames no list. **Go On** finishes the look. |
+| ☐ | DIG-13 | Look for jobs with the lists that come with the app, and let the look finish. Select **Open Page** at three jobs, and look at **Where to Look**. | It ends within a few minutes. The three pages show the same open jobs. No list you use often is among those that could not be read. |
+| ☐ | DIG-14 💻 | Under **Searches to Open Yourself**, select **Open Search** at a LinkedIn search. In your browser, scroll to the end, select the whole page, copy it, and paste it under **Paste a Copied Page**. | Your browser opens the search with what you look for. The app recognizes LinkedIn, and the found jobs have their title, company and place. |
+
 ## Read the documents
 
 The app never sends a document for you, so the last check is always a person reading it. Compare it with the Career Database.
@@ -515,13 +536,14 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | The settings file, or what the app says about a problem | INS-2 to INS-5 and ERR |
 | What the app asks of the system: a folder, a file or a link | INS-3, NAV-8, MED-1, EDT-5, EDT-6, PUB-1, PUB-2, PUB-6 and PUB-7 |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
-| What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28 and GIT-8 |
+| What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28, GIT-8 and DIG-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |
 | How a link is read, or what is said about it | INT-17, INT-18, APP-14 to APP-20, APP-22 to APP-28, NET-2, NET-4, NET-5 and TRK-37 |
 | How an attached file is read | INT-2 to INT-4, INT-19, APP-6 and APP-21 |
 | How dates, countries, numbers and names are entered | COR-10, SEC-11 to SEC-19, INT-16, APP-8, TRK-6, TRK-8, TRK-17 and TRK-26 |
-| What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19 and TRK-33 |
+| What a list is filtered or sorted by | SEC-7, SEC-19, SEC-20, PUB-5, PUB-10, PUB-11, LIN-5, TRK-12, TRK-19, TRK-33 and DIG-4 |
 | How a match is worked out, or what it is made from | TRK-29 to TRK-36 |
+| Where jobs are looked for, how they are judged, or what is kept of them | DIG |
 | What a model is asked | The sections marked € that use it, and [Read the documents](#read-the-documents) |
 | The LaTeX or the page fit | BAS, EDT and [Read the documents](#read-the-documents) |
 | Saving, Cloudinary or the website | PUB, SAF-7, TRK-1, TRK-2, TRK-11, TRK-13, TRK-20 and TRK-26 |

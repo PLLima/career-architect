@@ -12,7 +12,7 @@ The **Job Digest** reads the public job lists of many employers for you, and sho
 
 ## When it looks for jobs
 
-The first time, select **Look for Jobs**. After that, a look starts by itself when you open the view for the first time on a day. You can switch this off under **What You Look For**.
+The first time, select **Look for Jobs**. After that, a look starts by itself when you open the view for the first time on a day, or come back to it on a new one. You can switch this off under **What You Look For**.
 
 - **At most twice a day:** **Look Again** starts the second look, and then the next one is possible tomorrow.
 - **Never on its own:** nothing is read while the app is closed, or before you open the view.

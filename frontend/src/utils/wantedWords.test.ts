@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import examples from '../../../tests/digest_words_examples.json';
 import { MAX_WORDS, MAX_WORD_CHARS, findWordError, wordsIn } from './wantedWords';
+
+const ERRORS = {
+  comma: /on a line of its own, without commas\.$/,
+  letters: /write a word with letters or numbers\.$/,
+  twice: /says the same as line/,
+};
 
 describe('wordsIn', () => {
   it('reads one word or expression from each line', () => {
@@ -34,5 +41,30 @@ describe('findWordError', () => {
     ],
   ])('refuses %j', (text, error) => {
     expect(findWordError(text, ['sales'])).toBe(error);
+  });
+});
+
+describe('the examples that the service is tested with, too', () => {
+  it('knows the same limits', () => {
+    expect({ words: MAX_WORDS, characters: MAX_WORD_CHARS }).toEqual(examples.limits);
+  });
+
+  it.each(examples.valid)('accepts %j', (typed, stored) => {
+    const text = typed.join('\n');
+    expect(findWordError(text)).toBeUndefined();
+    expect(wordsIn(text)).toEqual(stored);
+  });
+
+  it.each(examples.invalid)('refuses $words', ({ words, error }) => {
+    expect(findWordError(words.join('\n'))).toMatch(ERRORS[error as keyof typeof ERRORS]);
+  });
+
+  it.each(examples.empty)('leaves the empty line %j out', (line) => {
+    expect(wordsIn(`quant\n${line}`)).toEqual(['quant']);
+  });
+
+  it.each(examples.bothLists)('compares both lists: $also and $never', ({ also, never, isRefused }) => {
+    const error = findWordError(never.join('\n'), also);
+    expect(error?.includes('cannot always fit and never fit') ?? false).toBe(isRefused);
   });
 });

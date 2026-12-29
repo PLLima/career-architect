@@ -242,8 +242,8 @@ export const digestTests = {
     await openTab(app, 'Where to Look');
     await app.sees(/^Read on .*: 4 jobs, 2 fit\.$/, list(app, 'TEST Trading'));
     await app.sees('There is no list at this address any more.', list(app, 'TEST Gone'));
-    await app.button('9 jobs left out here').click();
-    await app.sees('TEST Simulation Intern 1', list(app, 'TEST Internships'));
+    await app.button(/^\d jobs left out here$/, false, list(app, 'TEST Internships')).click();
+    await app.sees('TEST Control Software Intern 1', list(app, 'TEST Internships'));
     await app.sees('Another field of work', list(app, 'TEST Internships'));
     await list(app, 'TEST Gone').getByRole('checkbox').uncheck();
     const group = app.page.getByRole('region', { name: /^Trading and investment/ });

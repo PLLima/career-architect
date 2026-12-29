@@ -242,6 +242,8 @@ export const outsideTests = {
     const page = book.getByRole('navigation').getByText(/^Page \d of \d$/);
     const last = Number((await page.innerText()).at(-1));
     await app.expect('Pages to turn', async () => last > 1, true);
+    // Keys are heard once the page is there, which takes a moment on a busy computer.
+    await app.sees(book.getByTestId('pdf-text-overlay'));
     for (const [key, number] of [['ArrowRight', 2], ['ArrowLeft', 1], ['End', last], ['Home', 1]]) {
       await app.page.keyboard.press(key);
       await app.expect(`The page after ${key}`, () => page.innerText(), `Page ${number} of ${last}`);

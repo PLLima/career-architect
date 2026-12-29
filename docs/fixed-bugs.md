@@ -357,6 +357,7 @@ The installed app and its settings file.
 
 The checks themselves.
 
+- **Counting Before the Page Was There.** Two app tests counted the entries of a section right after opening it. On a slow computer of GitHub, the profile was not there yet, so they expected none. Opening a section waits for the profile now.<br><sub>December 30, 2026 · LIN-5, SEC-7</sub>
 - **Manual Tests a Program Can Do.** A program does 177 of 190 tests, and the guide says what it does not see.<br><sub>December 27, 2026 · `8d0bcaa`, `c87c77b`, `d19558e`, `bc5ddc9`, `d82d5f4` · `test_app_check_internet.py`, `test_app_tests_guide.py`, `check:app`</sub>
 - **One Module About Seven Things.** A module of 1,207 lines became seven.<br><sub>December 27, 2026 · `56ecdea` · `test_company_research.py`, `test_gemini_research.py`, `test_companies.py`</sub>
 - **Folders That Pylint Skipped.** Four folders of `src` were no packages, so Pylint left them out without a word.<br><sub>December 27, 2026 · `291b8ce`, `ad0cffe`, `3647fea`, `560e298` · `test_python_packages.py`</sub>

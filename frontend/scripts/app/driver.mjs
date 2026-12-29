@@ -181,9 +181,11 @@ export function driveApp(page, address, service) {
      */
     conditions: (unusual) => service.ask(`/api/check/conditions?${new URLSearchParams(unusual)}`),
     goTo: (view) => page.keyboard.press(`Alt+${view}`),
+    /** Opens a section of the Career Database, and waits until the profile is there to show. */
     async openSection(name) {
       await app.goTo(3);
       await button(name, false, page.getByRole('navigation', { name: 'Database sections' })).click();
+      await app.seesNo('Loading your career profile...');
     },
     /** The form for a new entry of a career section. */
     async openForm(section, singular) {

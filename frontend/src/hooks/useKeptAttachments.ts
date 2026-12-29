@@ -7,6 +7,8 @@ import {
   keepAttachments,
   loadKeptAttachments,
 } from '../utils/keptAttachments';
+import { noteChange } from '../utils/workAge';
+import { UNSAVED_DOCUMENTS_KEY } from '../utils/workKeys';
 import type { AttachmentList } from './useAttachmentList';
 
 /** What a kept copy holds: another value means that it has to be written again. */
@@ -47,6 +49,9 @@ export function useKeptAttachments(
     const content = contentOf(wanted.current);
     if (kept.current !== null && kept.current !== content) {
       kept.current = content;
+      if (owner === 'studio') {
+        noteChange(UNSAVED_DOCUMENTS_KEY);
+      }
       void keepAttachments(owner, wanted.current);
     }
   }, [owner]);

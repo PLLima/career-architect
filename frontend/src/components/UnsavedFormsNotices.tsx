@@ -22,6 +22,7 @@ export function UnsavedFormsNotices({ dismissed, onDismiss, onOpen }: UnsavedFor
         isForm
         parts={forms.subjects}
         place={forms.place}
+        goesOn={forms.goesOn}
         staying="What you saved before stays as it is."
         onOpen={() => onOpen(forms)}
         onDiscard={() => {

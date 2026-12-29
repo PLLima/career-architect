@@ -105,4 +105,3 @@ These tests of the applications have no result by hand yet. A program does what 
 
 - **The original of the profile photo:** Cloudinary keeps it as it was uploaded, for example 9.82 MB, while the copy for documents has about 136 kB. The app could make it smaller when it is uploaded (2,000 pixels at most, quality 85), which saves storage and bandwidth.
 - **Where data and files live** once there is a hosted service: [the arguments so far](architecture.md#open-decision-where-data-and-files-live).
-- **LinkedIn's listings in the Job Digest:** [how they can get there](roadmap.md#next-the-job-digest) within its rules.

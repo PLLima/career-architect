@@ -17,13 +17,14 @@ import {
   createEmptyDocSlot,
   createInitialWorkspaces,
 } from './workspaceState';
+import { UNSAVED_DOCUMENTS_KEY } from './workKeys';
 
 /**
  * The unfinished work of the Studio, kept on this computer: documents a model wrote and
  * nobody has published yet, which take minutes and may cost money to write again, and the
  * details of a position that somebody typed.
  */
-export const UNSAVED_DOCUMENTS_KEY = 'career-architect:unsaved-documents:v1';
+export { UNSAVED_DOCUMENTS_KEY };
 
 type KeptDocument = Pick<
   DocumentSlotState,

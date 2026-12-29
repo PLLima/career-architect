@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
-import { isRecord, loadStoredObject, saveStoredRecord } from '../utils/storedRecord';
+import { isRecord, loadStoredObject } from '../utils/storedRecord';
+import { saveWork } from '../utils/workAge';
 
 type Values = Record<string, unknown>;
 
@@ -53,7 +54,7 @@ export function keptDraftOf(key: string): { kind: string; id: string } | null {
   return typeof kind === 'string' && typeof id === 'string' ? { kind, id } : null;
 }
 
-export const forgetDraft = (key: string): void => saveStoredRecord(key, null);
+export const forgetDraft = (key: string): void => saveWork(key, null);
 
 interface KeptDraftOptions<T> {
   /** Where the copy is kept; `null` keeps none. */
@@ -103,7 +104,7 @@ export function useKeptDraft<T extends object>({
   // Before the change is shown: whatever a person sees is what a closing app keeps.
   useLayoutEffect(() => {
     if (key && changes) {
-      saveStoredRecord(key, { kind, id, draft: changes });
+      saveWork(key, { kind, id, draft: changes });
     } else if (key) {
       const kept = keptDraftOf(key);
       if (kept?.kind === kind && kept.id === id) {

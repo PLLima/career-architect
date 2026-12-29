@@ -4,6 +4,7 @@ What was decided in finished batches of work, and why, with the results of tries
 
 What each version brought is in the [changelog](../CHANGELOG.md), and every solved bug under [Fixed bugs](fixed-bugs.md).
 
+- [The Job Digest, shorter documents and the match everywhere](#the-job-digest-shorter-documents-and-the-match-everywhere-december-29-2026)
 - [Links to job sites](#links-to-job-sites-december-29-2026)
 - [Pasted links and lists of jobs](#pasted-links-and-lists-of-jobs-december-28-2026)
 - [Applications in any order, one-page resumes and the match](#applications-in-any-order-one-page-resumes-and-the-match-december-28-2026)
@@ -16,9 +17,39 @@ What each version brought is in the [changelog](../CHANGELOG.md), and every solv
 - [Career Intake and GitHub](#career-intake-and-github-december-17-to-18-2026)
 - [Local Mode on a small computer](#local-mode-on-a-small-computer-december-14-2026)
 
+## The Job Digest, shorter documents and the match everywhere (December 29, 2026)
+
+Released in `v3.2.0`.
+
+### Decisions
+
+- **No schedule, and at most two looks a day** (decided by the owner). A look starts when somebody opens the view, never by itself while the app is closed.
+- **No model looks for jobs or scores them,** so a look costs nothing, whatever its size. The first idea was one call for each day. Words, countries and tools are enough to sort thousands of jobs, and the match with AI stays a click in **Applications**.
+- **Called Fit, not Match,** because it is only a first idea. It has the same words and limits as the match, so that both read alike.
+- **The filters of a site are not used,** except where they were checked to be complete, because employers fill them in differently. One title in the lists was an internship only in a field that no filter knows. The app reads the whole list and filters itself.
+- **What is not clear is kept.** A job without a country, or for students of a kind that is not said, stays in the list with a note.
+- **Every job that was left out can be looked up** at its source, with the reason.
+- **LinkedIn is not read** (its rules for programs prohibit it). The digest prepares its searches, opens them in the browser, and reads the page that a person copies there. It uses words, not LinkedIn's own filters, which hide what employers left out.
+- **A list that suddenly has less than half of its jobs closes none** in that look, because an outage looks just like it. A site that refuses (`401`, `403`, `429`) says nothing about its jobs either.
+- **Applications and their postings are never deleted by the app,** also when a job is closed or nobody applied yet, because they can teach something later (decided by the owner). Jobs of the digest that nobody wants, documents that were never published and postings that were never used go after 60 days.
+- **Changes to a saved application do not go by themselves,** nor do the notes of a Career Intake, because nobody asked for that.
+- **Not taken from a study that the owner had made:** imitating a browser, another database, comparing texts with fingerprints (company, title and country are enough, and hide nothing by mistake), and public lists of internships in the USA and Canada.
+
+### Results
+
+| What was tried | Result |
+| :--- | :--- |
+| All 75 lists, one after the other | About 13,000 jobs in under 3 minutes |
+| The longest list | 3,629 jobs in 1 second |
+| 215 real internships | 169 shown and 46 left out by their field, all of them plausible |
+
+- **Closed to programs by their own rules:** the search of Welcome to the Jungle, Workable's search page, LinkedIn, and some employers at Workday and SmartRecruiters.
+- **Closed in practice:** Workday (a check for people after a few requests), and job sites that answer programs with `403`.
+- **Two boards of the same name:** one that was thought to be a French fund belongs to a company in Colorado. `scripts/check_job_sources.py` therefore compares the name that the board itself gives.
+
 ## Links to job sites (December 29, 2026)
 
-Released in `v3.1.0`. The owner tried links to six sites, and only one of them was read well. Because the [Job Digest](roadmap.md#next-the-job-digest) depends on it, this came first. The owner tested the result twice on December 29, 2026 (at `f3bd0b3` and `90157af`), and all tests pass.
+Released in `v3.1.0`. The owner tried links to six sites, and only one of them was read well. Because the [Job Digest](guide/job-digest.md) depends on it, this came first. The owner tested the result twice on December 29, 2026 (at `f3bd0b3` and `90157af`), and all tests pass.
 
 ### Decisions
 

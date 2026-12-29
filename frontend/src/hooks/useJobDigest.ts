@@ -98,7 +98,7 @@ export function useJobDigest(api: StudioApiClient, isOpen: boolean) {
               isDone = true;
               replace(event.data.digest);
               const count = countOf(event.data.digest.look.new_jobs, 'new job');
-              announce(`The look for jobs is done. It found ${count}.`);
+              announce(`The look for jobs is done: ${count} today.`);
             } else if (event.event === 'error') {
               error = event.data.message;
             }

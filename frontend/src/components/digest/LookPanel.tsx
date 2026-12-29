@@ -4,7 +4,8 @@ import type { Digest, DigestProgress } from '../../api/digestTypes';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import type { JobDigest, JobLook } from '../../hooks/useJobDigest';
 import { countOf } from '../../utils/countOf';
-import { dayOrTime } from '../../utils/localTime';
+import { today } from '../../utils/days';
+import { dayOrTime, localIsoDate } from '../../utils/localTime';
 import { countOfJobs } from '../../utils/pastedLinks';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { ActionButton } from './ActionButton';
@@ -122,6 +123,8 @@ function LastLook({
 }) {
   const problems = sources.filter(hasProblem).length;
   const isFinished = look.state === 'finished';
+  // Jobs stay new for the day, so that a second look does not take the mark from the first ones.
+  const isToday = look.last_at !== null && localIsoDate(look.last_at) === today();
   return (
     <div className="min-w-0 flex-1 basis-60 space-y-1">
       <h3
@@ -130,6 +133,7 @@ function LastLook({
         className="cursor-text select-text text-sm font-semibold text-text-primary outline-none"
       >
         {look.new_jobs > 0 ? countOf(look.new_jobs, 'new job') : 'No new jobs'}
+        {isToday && ' today'}
       </h3>
       <p className={TEXT_CLASS}>
         {look.last_at && `The last look was ${dayOrTime(look.last_at)}. `}

@@ -52,7 +52,7 @@ const seesEnd = (app, text) =>
 async function look(app) {
   await openDigest(app);
   await app.button('Look for Jobs').click();
-  await seesEnd(app, '3 new jobs');
+  await seesEnd(app, '3 new jobs today');
 }
 
 export const digestTests = {
@@ -66,7 +66,7 @@ export const digestTests = {
     await app.button('Look for Jobs').click();
     await app.sees(/^\d of 4 lists read$/, panel(app));
     await app.sees(app.button('Stop', true, panel(app)));
-    await seesEnd(app, '3 new jobs');
+    await seesEnd(app, '3 new jobs today');
     await app.sees(/^The last look was today at /, panel(app));
     await app.expect('The jobs', () => titles(app).then((all) => all.sort()), [...FOUND].sort());
     const asked = await opened(app);
@@ -96,7 +96,7 @@ export const digestTests = {
     await openDigest(app);
     await app.sees(/Not every list has been read yet: Go On reads the rest\./, panel(app));
     await app.button('Go On', true, panel(app)).click();
-    await seesEnd(app, '3 new jobs');
+    await seesEnd(app, '3 new jobs today');
     await app.expect('The jobs', () => titles(app).then((all) => all.sort()), [...FOUND].sort());
     // Going on was no second look.
     await app.button('Look Again', true, panel(app)).click();
@@ -237,7 +237,7 @@ export const digestTests = {
     await app.sees('You look for internships in Quantitative Finance, in France.');
     await app.button('Look for Jobs').click();
     // The third one does not say where it is.
-    await seesEnd(app, '2 new jobs');
+    await seesEnd(app, '2 new jobs today');
     await app.expect('The jobs', () => titles(app).then((all) => all.sort()), [ROBOTICS, RESEARCH].sort());
   },
   'DIG-9': async (app) => {
@@ -311,6 +311,6 @@ export const digestTests = {
     await app.sees(/^None of the sites could be reached\./, panel(app).getByRole('alert'));
     await app.conditions({});
     await app.button('Go On', true, panel(app)).click();
-    await seesEnd(app, '3 new jobs');
+    await seesEnd(app, '3 new jobs today');
   },
 };

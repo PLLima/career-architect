@@ -90,7 +90,7 @@ describe('useJobDigest', () => {
       progress: null,
       error: '',
     });
-    expect(announce).toHaveBeenCalledWith('The look for jobs is done. It found 7 new jobs.');
+    expect(announce).toHaveBeenCalledWith('The look for jobs is done: 7 new jobs today.');
   });
 
   it('looks once, however often it is asked while it looks', async () => {

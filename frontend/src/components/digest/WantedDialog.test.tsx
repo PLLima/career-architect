@@ -4,7 +4,7 @@ import { ApiError } from '../../api/client';
 import type { Digest, DigestSettings } from '../../api/digestTypes';
 import { makeDigest } from '../../test/digest';
 import { renderDigest } from '../../test/renderDigest';
-import { countryName } from '../../utils/countries';
+import { countryName, countryOptions } from '../../utils/countries';
 import { keptDigestForm } from '../../utils/unsavedForms';
 
 const { settings: DEFAULTS } = makeDigest();
@@ -173,6 +173,17 @@ describe('what a person looks for', () => {
     remove('Brazil');
     expect(button('Countries: Add a country')).toHaveFocus();
     expect(inDialog().getByText(/^Without a country, jobs from everywhere/)).toBeInTheDocument();
+  });
+
+  it('offers no more countries than can be stored', async () => {
+    const countries = countryOptions('en')
+      .slice(0, 50)
+      .map(({ label }) => label);
+    await openSettings(makeDigest({ settings: { ...OWN, countries } }));
+    expect(button('Countries: Add a country')).toBeDisabled();
+    expect(inDialog().getByText(/You can choose at most 50 countries\.$/)).toBeInTheDocument();
+    fireEvent.click(button(`Remove ${countries[0]}`));
+    expect(button('Countries: Add a country')).toBeEnabled();
   });
 
   it('names a few of many countries', async () => {

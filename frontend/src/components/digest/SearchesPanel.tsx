@@ -2,12 +2,11 @@ import { ClipboardPaste } from 'lucide-react';
 import { useRef } from 'react';
 import type { PreparedSearch } from '../../api/digestTypes';
 import type { useBrowse } from '../../hooks/useBrowse';
-import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
-import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
-import { secondaryButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { EMPTY_CLASS } from './FoundJobsPanel';
+import { ListPages } from './ListPages';
+import { PanelIntro } from './PanelIntro';
 
 /** "Data in France", "Data, everywhere". */
 const titleOf = ({ field, country }: PreparedSearch): string =>
@@ -25,17 +24,11 @@ export function SearchesPanel({ searches, browse, onPaste }: SearchesPanelProps)
   const { pageItems, visible, barProps, paginationProps } = browse;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 basis-60 cursor-text select-text text-xs leading-relaxed text-text-muted">
-          These sites do not allow programs to read their lists, or show them only in a browser, so
-          the app never reads them by itself. Open a search in your browser, copy the page there,
-          and paste it here: the app then finds the jobs in it.
-        </p>
-        <button type="button" onClick={onPaste} className={secondaryButtonClass}>
-          <ClipboardPaste aria-hidden="true" className="h-3.5 w-3.5" />
-          Paste a Copied Page
-        </button>
-      </div>
+      <PanelIntro icon={ClipboardPaste} action="Paste a Copied Page" onAction={onPaste}>
+        These sites do not allow programs to read their lists, or show them only in a browser, so
+        the app never reads them by itself. Open a search in your browser, copy the page there, and
+        paste it here: the app then finds the jobs in it.
+      </PanelIntro>
       {searches.length === 0 ? (
         <p className={EMPTY_CLASS}>There is no prepared search for what you look for.</p>
       ) : (
@@ -63,17 +56,12 @@ export function SearchesPanel({ searches, browse, onPaste }: SearchesPanelProps)
               ))}
             </ul>
           )}
-          {visible.length > PAGE_SIZE_OPTIONS[0] && (
-            <PaginationControls
-              label="Searches pages"
-              itemNoun="prepared searches"
-              {...paginationProps}
-              onPageChange={(page) => {
-                paginationProps.onPageChange(page);
-                topRef.current?.scrollIntoView?.({ block: 'start' });
-              }}
-            />
-          )}
+          <ListPages
+            label="Searches pages"
+            itemNoun="prepared searches"
+            topRef={topRef}
+            {...paginationProps}
+          />
         </>
       )}
     </div>

@@ -3,12 +3,12 @@ import { type ReactNode, useEffect, useId, useRef } from 'react';
 import type { Digest, DigestSource, SourceGroup } from '../../api/digestTypes';
 import type { useBrowse } from '../../hooks/useBrowse';
 import type { SourceSwitches } from '../../hooks/useSourceSwitches';
-import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
-import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
-import { secondaryButtonClass, smallButtonClass } from '../ui/dialogButtons';
+import { smallButtonClass } from '../ui/dialogButtons';
 import { GROUP_LABELS, SOURCE_GROUPS } from './digestMeta';
 import { EMPTY_CLASS } from './FoundJobsPanel';
+import { ListPages } from './ListPages';
+import { PanelIntro } from './PanelIntro';
 import { SourceRow } from './SourceRow';
 
 const LIST_CLASS =
@@ -124,16 +124,10 @@ export function SourcesPanel({ sources, browse, switches, onAdd, onRemove }: Sou
       : [];
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 basis-60 cursor-text select-text text-xs leading-relaxed text-text-muted">
-          A look reads every list with a check mark, slowly and within the rules of each site. A
-          change counts from the next look on.
-        </p>
-        <button ref={addRef} type="button" onClick={onAdd} className={secondaryButtonClass}>
-          <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-          Add a List
-        </button>
-      </div>
+      <PanelIntro icon={Plus} action="Add a List" actionRef={addRef} onAction={onAdd}>
+        A look reads every list with a check mark, slowly and within the rules of each site. A
+        change counts from the next look on.
+      </PanelIntro>
       <BrowseBar itemNoun="lists" {...barProps} />
       <div ref={topRef} className="space-y-5">
         {groups.length > 0
@@ -152,17 +146,7 @@ export function SourcesPanel({ sources, browse, switches, onAdd, onRemove }: Sou
           <p className={EMPTY_CLASS}>No lists match your search and filters.</p>
         )}
       </div>
-      {visible.length > PAGE_SIZE_OPTIONS[0] && (
-        <PaginationControls
-          label="Lists pages"
-          itemNoun="lists"
-          {...paginationProps}
-          onPageChange={(page) => {
-            paginationProps.onPageChange(page);
-            topRef.current?.scrollIntoView?.({ block: 'start' });
-          }}
-        />
-      )}
+      <ListPages label="Lists pages" itemNoun="lists" topRef={topRef} {...paginationProps} />
     </div>
   );
 }

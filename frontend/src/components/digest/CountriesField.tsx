@@ -4,6 +4,9 @@ import { countryName, countryOptions } from '../../utils/countries';
 import { FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { SelectMenu } from '../ui/SelectMenu';
 
+/** The service stores so many. */
+const MAX_COUNTRIES = 50;
+
 interface CountriesFieldProps {
   /** English names. */
   value: readonly string[];
@@ -16,6 +19,7 @@ export function CountriesField({ value, onChange }: CountriesFieldProps) {
   const hintId = useId();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const removedAt = useRef<number | null>(null);
+  const isFull = value.length >= MAX_COUNTRIES;
 
   // The button that removes a country goes with it, so the keyboard goes on at the next one.
   useEffect(() => {
@@ -41,6 +45,7 @@ export function CountriesField({ value, onChange }: CountriesFieldProps) {
         ariaLabel="Countries"
         ariaDescribedBy={hintId}
         searchLabel="Search countries"
+        disabled={isFull}
         className="h-8 w-full sm:w-72"
       />
       {value.length > 0 && (
@@ -70,7 +75,9 @@ export function CountriesField({ value, onChange }: CountriesFieldProps) {
       >
         {value.length === 0
           ? 'Without a country, jobs from everywhere are shown.'
-          : 'Remote jobs, and jobs that do not say where they are, are shown, too.'}
+          : `Remote jobs, and jobs that do not say where they are, are shown, too.${
+              isFull ? ` You can choose at most ${MAX_COUNTRIES} countries.` : ''
+            }`}
       </p>
     </div>
   );

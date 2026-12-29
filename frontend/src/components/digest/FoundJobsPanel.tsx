@@ -1,11 +1,10 @@
 import { useRef } from 'react';
 import type { FoundJob, FoundJobDetails } from '../../api/digestTypes';
 import type { FoundJobs } from '../../hooks/useFoundJobs';
-import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
-import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
 import { CountTiles } from '../ui/CountTiles';
 import { FoundJobCard } from './FoundJobCard';
+import { ListPages } from './ListPages';
 
 const DELETED_LATER =
   'Closed jobs and jobs that are not for you are deleted 60 days after the app last saw them. Jobs that you saved or added to Applications stay.';
@@ -71,18 +70,7 @@ export function FoundJobsPanel({
           <p className={EMPTY_CLASS}>No jobs match your search and filters.</p>
         )}
       </div>
-      {(found.paginationProps.total > PAGE_SIZE_OPTIONS[0] ||
-        found.paginationProps.pageCount > 1) && (
-        <PaginationControls
-          label="Jobs pages"
-          itemNoun="jobs"
-          {...found.paginationProps}
-          onPageChange={(page) => {
-            found.paginationProps.onPageChange(page);
-            topRef.current?.scrollIntoView?.({ block: 'start' });
-          }}
-        />
-      )}
+      <ListPages label="Jobs pages" itemNoun="jobs" topRef={topRef} {...found.paginationProps} />
     </div>
   );
 }

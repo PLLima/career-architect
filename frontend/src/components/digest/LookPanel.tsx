@@ -1,5 +1,5 @@
 import { ArrowRight, Loader2, Search, Square } from 'lucide-react';
-import { type ReactNode, type RefObject, useRef } from 'react';
+import { type RefObject, useRef } from 'react';
 import type { Digest, DigestProgress } from '../../api/digestTypes';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import type { JobDigest, JobLook } from '../../hooks/useJobDigest';
@@ -25,7 +25,7 @@ function Introduction({ digest: { sources } }: { digest: Digest }) {
       <p className={TEXT_CLASS}>
         The app reads public lists of open jobs, on the pages of employers and on job sites, and
         keeps the jobs that fit what you look for. At the moment it reads{' '}
-        {countOf(lists, 'list')}. You can change both before you start.
+        {countOf(lists, 'list')}. What you look for can be changed before you start.
       </p>
       <p className={TEXT_CLASS}>
         Nothing about you is sent to these sites. No AI is asked, so looking for jobs costs
@@ -153,12 +153,10 @@ function LastLook({
 interface LookPanelProps {
   jobDigest: JobDigest;
   digest: Digest;
-  /** Shown next to the buttons, such as what to look for. */
-  children?: ReactNode;
 }
 
 /** The look for jobs: what it is about, how far it is, and what the last one found. */
-export function LookPanel({ jobDigest, digest, children }: LookPanelProps) {
+export function LookPanel({ jobDigest, digest }: LookPanelProps) {
   const { look, isElsewhere, start, stop } = jobDigest;
   const { state, left_today: left } = digest.look;
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -209,7 +207,6 @@ export function LookPanel({ jobDigest, digest, children }: LookPanelProps) {
                 {isFirst || left >= LOOKS_A_DAY ? 'Look for Jobs' : 'Look Again'}
               </ActionButton>
             )}
-            {children}
           </div>
         </div>
       )}

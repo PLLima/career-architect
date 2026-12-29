@@ -4,6 +4,7 @@ import { App } from './App';
 import type { CompileResponse } from './api/types';
 import { UNSAVED_INTAKE_KEY, loadUnsavedIntake } from './components/intake/unsavedIntake';
 import { keptDraftOf } from './hooks/useKeptDraft';
+import { makeDigest } from './test/digest';
 import { createMockApi } from './test/mockStudioApi';
 import { INITIAL_FORM } from './utils/studioRequests';
 import {
@@ -13,6 +14,7 @@ import {
 } from './utils/unsavedDocuments';
 import {
   APPLICATION_DRAFT_KEY,
+  DIGEST_DRAFT_KEY,
   ENTRY_DRAFT_KEY,
   PROFILE_DRAFT_KEY,
   unsavedForms,
@@ -297,6 +299,24 @@ describe('forms nobody has saved yet', () => {
       notice('unsaved-applications').getByRole('button', { name: 'Open Applications' }),
     );
     expect(await screen.findByTestId('applications-view')).toBeInTheDocument();
+  });
+
+  it('of the Job Digest are announced, open again and can be discarded', async () => {
+    const api = createMockApi();
+    vi.spyOn(api, 'fetchDigest').mockResolvedValue(makeDigest());
+    keep(DIGEST_DRAFT_KEY, 'wanted', '', { never: 'sales' });
+    render(<App api={api} />);
+    expect(screen.getByTestId('unsaved-digest')).toHaveTextContent(
+      'Your changes to what you look for are kept, but not saved yet. Open Job Digest',
+    );
+    fireEvent.click(notice('unsaved-digest').getByRole('button', { name: 'Open Job Digest' }));
+    expect(await screen.findByLabelText(/^Words that never fit/)).toHaveValue('sales');
+    cleanup();
+    render(<App api={api} />);
+    fireEvent.click(notice('unsaved-digest').getByRole('button', { name: /^Discard what is back/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(keptDraftOf(DIGEST_DRAFT_KEY)).toBeNull();
+    expect(unsavedForms()).toEqual([]);
   });
 
   it('go only after a question, and their notice stays away once it is dismissed', () => {

@@ -125,6 +125,21 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('has no known problem in the settings of the Job Digest, right and wrong', async () => {
+    const { settings } = makeDigest();
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    vi.spyOn(api, 'fetchDigest').mockResolvedValue(
+      makeDigest({ settings: { ...settings, fields: ['data'], countries: ['Brazil', 'France'] } }),
+    );
+    render(<App api={api} initialView="digest" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'What You Look For' }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Choices' }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it("has no known problem in the Studio's results header, during and after a run", async () => {
     const noop = vi.fn();
     const currentDoc = {

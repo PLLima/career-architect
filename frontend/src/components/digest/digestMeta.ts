@@ -1,6 +1,7 @@
 import { CircleHelp, type LucideIcon } from 'lucide-react';
 import type { MatchLevel } from '../../api/applicationTypes';
 import type {
+  Digest,
   DigestSource,
   FitPart,
   FoundJob,
@@ -10,6 +11,7 @@ import type {
   SourceStatus,
   WantedLevel,
 } from '../../api/digestTypes';
+import { listOf } from '../../utils/listOf';
 import { localIsoDate } from '../../utils/localTime';
 import { countOfJobs } from '../../utils/pastedLinks';
 import { VERDICT_LOOKS } from '../ui/verdictLooks';
@@ -130,4 +132,28 @@ export function isInPart(job: FoundJob, part: string): boolean {
     default:
       return !job.is_closed && !isDismissed;
   }
+}
+
+/** Up to three names, and how many more there are. */
+const someOf = (names: readonly string[]): string =>
+  names.length > 4 ? listOf([...names.slice(0, 3), `${names.length - 3} more`]) : listOf(names);
+
+/** What a person looks for, in a sentence. */
+export function describeWanted({ settings, defaults, fields }: Digest): string {
+  const levels = settings.levels ?? defaults.levels;
+  const kinds =
+    levels.length === WANTED_LEVELS.length
+      ? 'jobs of every kind'
+      : listOf(
+          levels.map((level) =>
+            level === 'regular' && levels.length === 1
+              ? 'jobs that are not for students or graduates'
+              : WANTED_LEVEL_LABELS[level].toLowerCase(),
+          ),
+        );
+  const names = (settings.fields ?? defaults.fields).map(
+    (key) => fields.find((field) => field.key === key)?.name ?? key,
+  );
+  const places = settings.countries.length > 0 ? `in ${someOf(settings.countries)}` : 'anywhere';
+  return `You look for ${kinds} in ${someOf(names)}, ${places}.`;
 }

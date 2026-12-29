@@ -2040,7 +2040,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               dismissed={dismissedForms}
               onDismiss={(place) => setDismissedForms((prev) => [...prev, place])}
               onOpen={({ place, section }) =>
-                place === 'Applications' ? openView('applications') : handleOpenDatabase(section)
+                place === 'Career Database'
+                  ? handleOpenDatabase(section)
+                  : openView(place === 'Applications' ? 'applications' : 'digest')
               }
             />
           )}

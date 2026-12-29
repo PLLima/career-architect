@@ -71,7 +71,7 @@ def _build_frontend_file_rows(coverage_summary: dict[str, Any] | None) -> list[s
 
 
 def _failed_names(report: dict[str, Any] | None) -> list[str]:
-    """The numbers of the manual tests, or the names of the views, that failed."""
+    """The numbers of the app tests, or the names of the views, that failed."""
     return [f"`{test['name']}`" for test in (report or {}).get("tests", []) if test["problems"]]
 
 
@@ -90,7 +90,7 @@ def build_markdown_summary(
         "Python (`src/` + FastAPI)": parse_python_metrics(python_tests, python_coverage),
         "Frontend (React + Vitest)": parse_frontend_metrics(frontend_tests, frontend_coverage),
         "Desktop Shell (Rust / Tauri 2)": parse_counts(rust_tests),
-        "Manual Tests by a Program (`check:app`)": parse_counts(app_tests),
+        "App Tests by a Program (`check:app`)": parse_counts(app_tests),
         "Views at Every Window Size (`check:layout`)": parse_counts(layout_tests),
     }
     tests_badge, cov_badge = build_badge_payloads(list(stacks.values()))

@@ -126,7 +126,7 @@ jobs:
   # The tests of docs/app-tests.md that a program does, and every view at ten window sizes,
   # in the Chrome of the runner. All data is invented, so no secret is needed.
   browser:
-    name: Manual Tests & Window Sizes
+    name: App Tests & Window Sizes
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -168,16 +168,16 @@ jobs:
         timeout-minutes: 10
         run: npm --prefix frontend run check:layout -- --output ../test-results/layout-tests.json
 
-      - name: Do the manual tests by a program
+      - name: Do the app tests by a program
         if: ${{ !cancelled() && steps.layout.outcome != 'skipped' }}
         timeout-minutes: 25
         run: npm --prefix frontend run check:app -- --output ../test-results/app-tests.json
 
-      - name: Upload pictures of the failed manual tests
+      - name: Upload pictures of the failed app tests
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: failed-manual-tests
+          name: failed-app-tests
           path: /tmp/career-architect-check/
           if-no-files-found: ignore
           retention-days: 14

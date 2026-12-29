@@ -169,8 +169,8 @@ try {
   const failed = names.filter((name) => problems.get(name).length > 0);
   console.log(
     failed.length === 0
-      ? `${countOf(names.length, 'manual test')} passed.`
-      : `${failed.length} of ${countOf(names.length, 'manual test')} failed: ${failed.join(', ')}.`,
+      ? `${countOf(names.length, 'app test')} passed.`
+      : `${failed.length} of ${countOf(names.length, 'app test')} failed: ${failed.join(', ')}.`,
   );
   if (output) {
     writeResults(output, names.map((name) => ({ name, problems: problems.get(name) })));

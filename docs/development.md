@@ -153,7 +153,7 @@ At least **95%** of the lines have to be covered, in Python, in the interface an
 [`ci.yml`](../.github/workflows/ci.yml) runs on each push to `main`, on each pull request, and by hand.
 
 - **Quality, Tests & Coverage** runs all the checks above for Python, the interface and Rust.
-- **Manual Tests & Window Sizes** runs `check:app` and `check:layout`. It keeps a picture of every failed test for 14 days (`failed-manual-tests`).
+- **App Tests & Window Sizes** runs `check:app` and `check:layout`. It keeps a picture of every failed test for 14 days (`failed-app-tests`).
 - **Report & Badges** writes a summary with the names of failed tests, and publishes the badges. The full reports stay for 90 days (`ci-test-reports`, `browser-test-reports`).
 
 ### The badges

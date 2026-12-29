@@ -133,7 +133,7 @@ def _missing_reports(folder: Path) -> list[str]:
 
 class TestBrowserResults(unittest.TestCase):
     """
-    The badge counted three stacks only: the 132 manual tests a program does and the check of
+    The badge counted three stacks only: the 132 app tests a program does and the check of
     every window size never ran in CI, and a stack without a report was left out in silence.
     """
 
@@ -201,7 +201,7 @@ class TestBrowserResults(unittest.TestCase):
             "python_tests": "Python",
             "frontend_tests": "Frontend",
             "rust_tests": "Desktop Shell",
-            "app_tests": "Manual Tests by a Program",
+            "app_tests": "App Tests by a Program",
             "layout_tests": "Views at Every Window Size",
         }.items():
             for report in (None, {"total": 0, "passed": 0, "failed": 0}):
@@ -370,7 +370,7 @@ class TestCiMonitoringScripts(unittest.TestCase):
             )
             self.assertIn("159 passed", summary)
             self.assertIn(
-                "| **Manual Tests by a Program (`check:app`)** | ✅ Passed | 1 | 0 | — |", summary
+                "| **App Tests by a Program (`check:app`)** | ✅ Passed | 1 | 0 | — |", summary
             )
             self.assertIn("| **Total** | ✅ Passed | **159** | **0** | **85.0%** |", summary)
             self.assertNotIn("incomplete", summary)

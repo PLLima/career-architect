@@ -1,5 +1,5 @@
 """
-The manual tests about installing, stopping, updating and removing the app, under the numbers
+The app tests about installing, stopping, updating and removing the app, under the numbers
 that they have in `docs/app-tests.md`.
 """
 

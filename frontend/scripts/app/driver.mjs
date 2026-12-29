@@ -1,4 +1,4 @@
-/** What a test does with the app, in the words of the manual tests. */
+/** What a test does with the app, in the words of the app tests. */
 const WAIT_MS = 8000;
 /** Writing two documents runs pdflatex twice. */
 const WRITE_MS = 40_000;

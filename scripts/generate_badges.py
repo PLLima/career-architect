@@ -1,7 +1,7 @@
 """
 Generate Shields.io endpoint JSON badges (`tests.json` and `coverage.json`)
 combining the CI results of Python, Frontend (Vitest + V8), Rust (cargo test), and
-the two checks in a real browser: the manual tests a program does (`check:app`) and
+the two checks in a real browser: the app tests a program does (`check:app`) and
 the views at every window size (`check:layout`).
 """
 

@@ -4,7 +4,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 1. Open Backlog (Post-`v3.0.0`)
+## 1. Open Backlog (Post-`v3.1.0`)
 
 ### ✅ Manual QA Gate — Career Intake Before LinkedIn / GitHub Sync (Passed December 17, 2026)
 - **Status:** ✅ Run by the user on December 17, 2026; its findings became the second QA round below (section 3), after which GitHub sync and the LinkedIn export assistant shipped.
@@ -161,9 +161,10 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **Checked:** in the owner's last Generalist Online Resume, read only, each of its 11 entries was given another name in memory, in three languages. Every reason stayed next to its entry; without the fix, every one was lost.
 - **To do by hand:** nothing. `npm run check:app` compares the plans in three languages, with their reasons (BAS-4).
 
-### ✅ Links to Job Sites Are Read Properly (Done December 28, 2026)
-- **Status:** ⏳ tested by the owner; not released yet.
+### ✅ Links to Job Sites Are Read Properly (Done December 29, 2026, Released in `v3.1.0`)
+- **Status:** ✅ tested by the owner on Linux.
 - **Tested by the owner (December 29, 2026, with the `.deb` of the branch at `f3bd0b3`):** the tests of this batch work very well, with two remarks. The guide asked for addresses in APP-20, APP-22, APP-23 and APP-24 without naming one to try, and it does now. Links to Workable's own job search were refused with the right message, although they should be read.
+- **Tested by the owner again (December 29, 2026, with the `.deb` of the branch at `90157af`):** all tests of the batch pass, APP-22 to APP-27 among them.
 - **Owner's request:** go through the common kinds of links to postings and to lists of jobs, and read each of them properly. The owner tried links to six sites, and one of them was read well.
 - **Priority (decided by the owner, December 28, 2026):** the Daily Digest is the very next feature, and it depends on this. As many links as possible have to be readable, checked as thoroughly as possible, for job descriptions, for the context of Career Intake and above all for the digest.
 - **What was found, with its cause:**
@@ -353,7 +354,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 
 ---
 
-## 3. Permanent QA Regression Ledger (`v1.0.0` – `v3.0.0` — Resolved)
+## 3. Permanent QA Regression Ledger (`v1.0.0` – `v3.1.0` — Resolved)
 
 ### Summary Index (December 13, 2026 Hardening & Release Polish)
 

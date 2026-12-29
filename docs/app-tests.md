@@ -386,6 +386,7 @@ To kill the app, use the system's own tool: **System Monitor** on Linux, **Task 
 | ☐ | SAF-9 🤖 | In a notice about the last session, select **Discard**. | It asks first. What was published or saved stays. |
 | ☐ | SAF-10 🤖 💻 | Edit an entry of a career section, change its title, and kill the app. Open it again, and select **Open Career Database** in the notice. Save it. Do the same with a new `TEST` entry, and cancel that one. | The Main Menu names what you were changing. The form opens again with your text, and saves it. What you cancel is gone, with its notice. |
 | ☐ | SAF-11 🤖 | In **Profile Core**, change your name without saving it. Select **Refresh**, then open another section and come back. Go to the Main Menu, and select **Discard** in the notice. | The form keeps what you typed each time. The Main Menu says that your changes are kept, but not saved yet. **Discard** asks first, and then the old name is there. |
+| ☐ | SAF-12 🤖 | Fill in a job application in the Document Studio, wait two seconds, and close the app. Open it again. | The notice says that the job details are back, and on which day they will be deleted: 60 days after your last change. |
 
 ### 14. Problems, Free Tier and Local Mode (ERR)
 

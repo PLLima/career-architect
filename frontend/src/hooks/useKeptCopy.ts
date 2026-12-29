@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { saveStoredRecord } from '../utils/storedRecord';
+import { saveWork } from '../utils/workAge';
 
 /** Long enough to skip most keystrokes, short enough to lose next to nothing. */
 export const KEEP_DELAY_MS = 300;
@@ -19,7 +19,7 @@ export function useKeptCopy(key: string, value: object | null): void {
     }
     const keep = () => {
       forget();
-      saveStoredRecord(key, value);
+      saveWork(key, value);
     };
     const timer = setTimeout(keep, KEEP_DELAY_MS);
     const forget = () => {

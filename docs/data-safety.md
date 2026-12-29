@@ -69,6 +69,15 @@ What you type and attach is kept. It goes only when it has done its work, or whe
 - **It stays** while a draft is open, when nothing was saved, and when you added notes or files since.
 - **Clear All** empties the notes, the attachments and the target sections. The drafts stay.
 
+### After 60 days
+
+- **Documents that you never published** go 60 days after their last change, with the job details and the attachments they belong to. So does a job posting that you typed for an application and never saved.
+- **The app names the day** in the notice that says what is back. Any change starts the 60 days again.
+- **Everything else stays** until you save or discard it: the notes of the Career Intake, and changes to an entry, to Profile Core, or to the status, the steps and the details of an application.
+- **Saved applications are never deleted by the app**, and neither are their job postings, also when a job is closed.
+
+### Undo
+
 **Undo** brings everything back until you type or generate something new. What you brought back is not cleared again until you generate or publish.
 
 ## Known limits

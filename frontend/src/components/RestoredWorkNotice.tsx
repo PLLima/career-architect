@@ -1,6 +1,7 @@
 import { History } from 'lucide-react';
 import { useState } from 'react';
 import { listOf } from '../utils/listOf';
+import { longDay } from '../utils/localTime';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { DismissButton } from './ui/DismissButton';
 
@@ -26,6 +27,8 @@ interface RestoredWorkNoticeProps {
   isForm?: boolean;
   /** What to do with it, when that is not plain to see. */
   hint?: string;
+  /** When it goes by itself, if it does. */
+  goesOn?: Date | null;
   /** What stays when the rest is discarded. */
   staying: string;
   /** Leave it out where the work is already on the screen. */
@@ -40,6 +43,7 @@ export function RestoredWorkNotice({
   place,
   isForm = false,
   hint,
+  goesOn,
   staying,
   onOpen,
   onDiscard,
@@ -62,6 +66,10 @@ export function RestoredWorkNotice({
             ? 'are kept, but not saved yet.'
             : `from your last session ${isOne ? 'is' : 'are'} back${onOpen ? ` in ${place}` : ''}.`}{' '}
           {hint}
+          {goesOn &&
+            ` ${isOne ? 'It' : 'They'} will be deleted on ${longDay(goesOn)}, unless you change or ${
+              isForm ? 'save' : 'publish'
+            } ${isOne ? 'it' : 'them'} first.`}
         </span>
         {onOpen && (
           <button type="button" onClick={onOpen} className={linkClass}>

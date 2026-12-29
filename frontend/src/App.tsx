@@ -133,6 +133,7 @@ import { errorMessage } from './utils/errorMessage';
 import { keepAttachments } from './utils/keptAttachments';
 import { isReadingLink } from './utils/pastedLinks';
 import { saveStoredRecord } from './utils/storedRecord';
+import { goesOn } from './utils/workAge';
 import type { UnsavedForms } from './utils/unsavedForms';
 import { handleTabListKeys } from './utils/tabListKeys';
 
@@ -253,6 +254,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   }, [api, backendAnswered]);
 
   const [restored] = useState(restoreStudio);
+  const [studioGoesOn] = useState(() => goesOn(UNSAVED_DOCUMENTS_KEY));
   // Said until it is dismissed, discarded, or work in that view goes on.
   const [isStudioBack, setIsStudioBack] = useState(true);
   const [intakeBack, setIntakeBack] = useState<string[]>([]);
@@ -2008,6 +2010,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               parts={studioBack}
               place="Document Studio"
               hint={studioHint}
+              goesOn={studioGoesOn}
               staying="What you have published stays in Saved Documents."
               onOpen={activeView === 'home' ? handleOpenRestored : undefined}
               onDiscard={discardStudio}

@@ -13,7 +13,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from functools import partial
 from pathlib import Path
@@ -681,29 +681,67 @@ class TestPlans(_Folder):
 class TestCommand(_Folder):
     """The command that the workflow runs."""
 
-    def _run(self, *arguments: str, results: Sequence[Result] = ()) -> tuple[int, str]:
+    def _run(self, *arguments: str, results: Iterable[Result] = ()) -> tuple[int, str]:
         said = io.StringIO()
+        github = {
+            check_installers.SUMMARY_ENV: str(self.folder / "page.md"),
+            check_installers.GITHUB_ENV: "true",
+        }
         with (
             redirect_stdout(said),
             redirect_stderr(said),
             patch.object(check_installers, "try_all", lambda _: iter(results)),
-            patch.dict(os.environ, {check_installers.SUMMARY_ENV: str(self.folder / "page.md")}),
+            patch.dict(os.environ, github),
         ):
             code = check_installers.main(arguments, _FakeSystem(self.folder))
         return code, said.getvalue()
 
     def test_the_results_are_shown(self) -> None:
-        """In the log, and as a table on the page of the job."""
+        """In the log, in a table on the page of the job, and a failure also for everybody."""
         new = self.write("Career.Architect_3.1.0_x64-setup.exe")
         old = self.write("Career.Architect_3.0.0-rc.1_x64-setup.exe")
-        results = [Result("INS-1", "It starts."), Result("SAF-6", "It is gone.", "One | is\nleft")]
+        problem = "100% of <it> | is\nleft: 1, 2"
+        results = [Result("INS-1", "It starts."), Result("SAF-6", "Nothing, or: all.", problem)]
         code, said = self._run(str(new), "--over", str(old), results=results)
         self.assertEqual(code, 1)
-        self.assertIn("INS-1: It starts. ✅\nSAF-6: It is gone. ❌ One | is\nleft\n", said)
+        self.assertEqual(
+            said,
+            f"INS-1: It starts. ✅\nSAF-6: Nothing, or: all. ❌ {problem}\n"
+            "::error title=SAF-6%3A Nothing%2C or%3A all.::100%25 of <it> | is%0Aleft: 1, 2\n",
+        )
         page = (self.folder / "page.md").read_text(encoding="utf-8")
         self.assertIn(f"### {new.name} over {old.name}\n", page)
-        self.assertIn("| SAF-6 | It is gone. | ❌ One \\| is left |\n", page)
+        row = "| SAF-6 | Nothing, or: all. | ❌ 100% of &lt;it&gt; \\| is left: 1, 2 |\n"
+        self.assertTrue(page.endswith(f"| :--- |\n| INS-1 | It starts. | ✅ |\n{row}"), page)
         self.assertEqual(self._run(str(new), results=results[:1])[0], 0)
+
+    def test_the_table_is_written_whatever_ends_the_program(self) -> None:
+        """An error that nobody thought of, and somebody who stops the job."""
+        new = str(self.write("Career.Architect_3.1.0_amd64.deb"))
+
+        def results(end: BaseException) -> Iterator[Result]:
+            yield Result("INS-1", "It starts.")
+            raise end
+
+        code, said = self._run(new, results=results(ValueError("no such\nvalue")))
+        self.assertEqual(code, 1)
+        self.assertIn("Traceback", said)
+        self.assertRegex(said, r"(?m)^::error title=.*::ValueError: no such%0Avalue$")
+        page = self.folder / "page.md"
+        said = page.read_text(encoding="utf-8")
+        self.assertRegex(said, r"✅ \|\n\| – .*ValueError: no such value")
+        page.unlink()
+        with self.assertRaises(KeyboardInterrupt):
+            self._run(new, results=results(KeyboardInterrupt()))
+        self.assertTrue(page.read_text(encoding="utf-8").endswith("| INS-1 | It starts. | ✅ |\n"))
+
+    def test_nothing_is_said_to_github_elsewhere(self) -> None:
+        """There is no page of a job on the computer of somebody."""
+        said = io.StringIO()
+        elsewhere = {check_installers.SUMMARY_ENV: "", check_installers.GITHUB_ENV: ""}
+        with redirect_stdout(said), patch.dict(os.environ, elsewhere):
+            check_installers.Report("x").add(Result("INS-1", "It starts.", "It does not."))
+        self.assertEqual(said.getvalue(), "INS-1: It starts. ❌ It does not.\n")
 
     def test_the_results_are_shown_in_every_character_set(self) -> None:
         """A log of Windows is written in cp1252, which knows neither ✅ nor ❌."""
@@ -763,6 +801,9 @@ sys.exit(check_installers.main(sys.argv[1:]))
             code, said = self._run(name)
             self.assertEqual(code, 1)
             self.assertIn("is not an installer of the app.", said)
+            self.assertNotIn("Traceback", said)
+        page = (self.folder / "page.md").read_text(encoding="utf-8")
+        self.assertEqual(page.count("is not an installer of the app. |\n"), 2)
 
 
 class TestWorkflow(_Folder):

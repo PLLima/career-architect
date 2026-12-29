@@ -10,9 +10,11 @@ those of GitHub (`.github/workflows/installers.yml`); it refuses one where the a
 from __future__ import annotations
 
 import argparse
+import html
 import os
 import re
 import sys
+import traceback
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,8 +35,9 @@ from scripts.installer_check.window import (
 )
 from src.desktop_backend import use_utf8_output
 
-# Where GitHub shows what a job has to say.
+# Where GitHub shows what a job has to say, and what says that it is GitHub.
 SUMMARY_ENV = "GITHUB_STEP_SUMMARY"
+GITHUB_ENV = "GITHUB_ACTIONS"
 
 
 def release_in(installer: Path) -> Release:
@@ -66,14 +69,46 @@ def plan_for(args: argparse.Namespace, system: System) -> Iterator[Plan]:
         yield NewInstallation(system, release)
 
 
-def report(title: str, results: Sequence[Result]) -> str:
-    """The results as a table for the page of the job."""
-    lines = [f"### {title}", "", "| Test | What | Result |", "| :--- | :--- | :--- |"]
-    for result in results:
-        problem = result.problem.replace("|", "\\|").replace("\n", " ")
-        said = f"❌ {problem}" if problem else "✅"
-        lines.append(f"| {result.number} | {result.what} | {said} |")
-    return "\n".join([*lines, "", ""])
+class Report:
+    """
+    The results, one by one: in the log, in a table on the page of the job, and each failure
+    also as an annotation, which can be read without a login. What is there already stays,
+    whatever ends the program.
+    """
+
+    def __init__(self, title: str) -> None:
+        self.failed = False
+        self._to_page(f"### {title}\n\n| Test | What | Result |\n| :--- | :--- | :--- |\n")
+
+    @staticmethod
+    def _to_page(text: str) -> None:
+        if page := os.environ.get(SUMMARY_ENV):
+            with open(page, "a", encoding="utf-8", newline="\n") as opened:
+                opened.write(text)
+
+    def add(self, result: Result) -> None:
+        """Show what came of one test."""
+        said = f"❌ {result.problem}" if result.problem else "✅"
+        print(f"{result.number}: {result.what} {said}", flush=True)
+        cell = html.escape(" ".join(said.split()), quote=False).replace("|", "\\|")
+        self._to_page(f"| {result.number} | {result.what} | {cell} |\n")
+        if result.problem:
+            self.failed = True
+            if os.environ.get(GITHUB_ENV) == "true":
+                print(annotation(result), flush=True)
+
+
+def annotation(result: Result) -> str:
+    """A failure as GitHub wants it, with the characters escaped that end a value there."""
+
+    def escaped(text: str, others: str = "") -> str:
+        # The first one stands in front of the others once they are escaped.
+        for sign in f"%\r\n{others}":
+            text = text.replace(sign, f"%{ord(sign):02X}")
+        return text
+
+    title = escaped(f"{result.number}: {result.what}", ":,")
+    return f"::error title={title}::{escaped(result.problem)}"
 
 
 def main(argv: Sequence[str] | None = None, system: System | None = None) -> int:
@@ -87,22 +122,18 @@ def main(argv: Sequence[str] | None = None, system: System | None = None) -> int
     parser.add_argument("--driver", help="tauri-driver, to look at the window, too.")
     parser.add_argument("--native-driver", help="The driver that it uses, if not the usual one.")
     args = parser.parse_args(argv)
-    system = system or this_system(sys.platform, Path.home())
-    results = []
+    report = Report(f"{args.installer.name}{f' over {args.over.name}' if args.over else ''}")
     try:
-        with plan_for(args, system) as plan:
+        with plan_for(args, system or this_system(sys.platform, Path.home())) as plan:
             for result in try_all(plan.steps()):
-                results.append(result)
-                said = f"❌ {result.problem}" if result.problem else "✅"
-                print(f"{result.number}: {result.what} {said}", flush=True)
+                report.add(result)
     except CheckError as err:
-        print(f"The installer was not tried: {err}", file=sys.stderr)
-        return 1
-    if summary := os.environ.get(SUMMARY_ENV):
-        former = f" over {args.over.name}" if args.over else ""
-        with open(summary, "a", encoding="utf-8") as page:
-            page.write(report(f"{args.installer.name}{former}", results))
-    return int(any(result.problem for result in results))
+        report.add(Result("–", "The installer can be tried.", str(err)))
+    except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        traceback.print_exc()
+        problem = f"{type(exc).__name__}: {exc}"
+        report.add(Result("–", "The program that tries it runs to its end.", problem))
+    return int(report.failed)
 
 
 if __name__ == "__main__":  # pragma: no cover

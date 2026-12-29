@@ -174,6 +174,11 @@ export function useFoundJobs({
         ...barProps.state,
         filters: { ...barProps.state.filters, [PART_FILTER]: value },
       }),
+    /** Only the new ones, whatever the list was searched and filtered for. */
+    showNew: () => {
+      barProps.onQueryChange('');
+      changeList({ ...barProps.state, filters: { [PART_FILTER]: 'new' } });
+    },
     sortProps: { ...sortProps, onChange: changeList },
     barProps: {
       ...barProps,

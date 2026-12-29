@@ -167,6 +167,31 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('has no known problem in the prepared searches and with a copied page', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    vi.spyOn(api, 'fetchDigest').mockResolvedValue(makeDigest());
+    vi.spyOn(api, 'readCopiedPage').mockResolvedValue({
+      digest: makeDigest(),
+      read: 25,
+      added: 3,
+      known: 2,
+      left_out: 20,
+    });
+    render(<App api={api} initialView="digest" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Searches to Open Yourself' }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Paste a Copied Page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Find Jobs' }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.paste(screen.getByLabelText('Copied page'), {
+      clipboardData: { getData: () => 'Jobs' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Find Jobs' }));
+    expect(await screen.findByRole('button', { name: 'Show 3 New Jobs' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it("has no known problem in the Studio's results header, during and after a run", async () => {
     const noop = vi.fn();
     const currentDoc = {

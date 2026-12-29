@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { localIsoDate, localIsoTime } from './localTime';
+import { dayOrTime, localIsoDate, localIsoTime } from './localTime';
 
 describe('localIsoTime', () => {
   it.each([
@@ -29,5 +29,19 @@ describe('localIsoDate', () => {
     expect(localIsoDate('2026-11-18')).toBe('2026-11-18');
     expect(localIsoDate('unknown date')).toBe('unknown da');
     expect(localIsoDate('')).toBe('');
+  });
+});
+
+describe('dayOrTime', () => {
+  const now = new Date(2026, 11, 24, 18, 30);
+
+  it('gives the time of something that happened today', () => {
+    expect(dayOrTime(new Date(2026, 11, 24, 14, 5).toISOString(), now)).toBe('today at 2:05 PM');
+  });
+
+  it('gives the day of anything older', () => {
+    expect(dayOrTime(new Date(2026, 11, 23, 14, 5).toISOString(), now)).toBe(
+      'on December 23, 2026',
+    );
   });
 });

@@ -25,3 +25,12 @@ export function longDay(timestamp: string): string {
   const time = new Date(timestamp);
   return Number.isNaN(time.getTime()) ? '' : LONG_DAY.format(time);
 }
+
+const TIME = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' });
+
+/** "today at 2:05 PM" or "on December 23, 2026", in the computer's time zone. */
+export function dayOrTime(timestamp: string, now: Date = new Date()): string {
+  return localIsoDate(timestamp) === localIsoDate(now.toISOString())
+    ? `today at ${TIME.format(new Date(timestamp)).replace('\u202f', ' ')}`
+    : `on ${longDay(timestamp)}`;
+}

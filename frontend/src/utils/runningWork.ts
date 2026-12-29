@@ -5,8 +5,11 @@
  */
 import { useSyncExternalStore } from 'react';
 
-/** A `save` is always finished, even after closing; a `run` is lost when stopped. */
-export type WorkKind = 'save' | 'run';
+/**
+ * A `save` is always finished, even after closing; a `run` is lost when stopped, and a `look`
+ * goes on another time where it was.
+ */
+export type WorkKind = 'save' | 'run' | 'look';
 
 export interface RunningTask {
   id: number;
@@ -21,6 +24,9 @@ const DESCRIPTIONS: ReadonlyArray<[RegExp, Description | null]> = [
   [/ \/api\/(strategy\/resolve|pipeline\/(clarify|starting-resumes)|profile\/.+\/similar)$/, null],
   // The link stays in its field, and reading it again costs nothing.
   [/ \/api\/links\/read$/, null],
+  // So does the address of a list, and what was read of a job is only its page.
+  [/^POST \/api\/digest\/(sources|jobs\/[^/]+\/text)$/, null],
+  [/ \/api\/digest\/look$/, { kind: 'look', label: 'Looking for jobs' }],
   [/ \/api\/pipeline\//, { kind: 'run', label: 'Writing a document' }],
   [/ \/api\/latex\/fix$/, { kind: 'run', label: 'Repairing a document' }],
   [/ \/api\/latex\//, { kind: 'run', label: 'Creating a PDF' }],
@@ -44,7 +50,11 @@ const DESCRIPTIONS: ReadonlyArray<[RegExp, Description | null]> = [
   [/ \/api\/media\//, { kind: 'save', label: 'Updating your photo and signature' }],
   [/^DELETE \/api\/profile\/documents\//, { kind: 'save', label: 'Deleting a document' }],
   [/^DELETE \/api\/applications\/[^/]+$/, { kind: 'save', label: 'Deleting an application' }],
-  [/^POST \/api\/applications$/, { kind: 'save', label: 'Adding an application' }],
+  [
+    /^POST \/api\/(applications|digest\/jobs\/[^/]+\/application)$/,
+    { kind: 'save', label: 'Adding an application' },
+  ],
+  [/ \/api\/digest\//, { kind: 'save', label: 'Updating your Job Digest' }],
   [/ \/api\/applications\//, { kind: 'save', label: 'Updating an application' }],
   [/ \/api\/(profile|intake)\//, { kind: 'save', label: 'Saving to your Career Database' }],
 ];

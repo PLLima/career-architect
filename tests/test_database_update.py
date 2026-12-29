@@ -13,7 +13,7 @@ from pymongo.errors import ConnectionFailure, OperationFailure
 from scripts.database_update.conversion import convert
 from scripts.database_update.problems import UpdateError
 from scripts.database_update.questions import Answers
-from scripts.database_update.structure import STRUCTURE
+from scripts.database_update.structure import NEVER_CONVERTED, STRUCTURE
 from scripts.database_update.views import Difference, look_at
 from src.db.application_records import in_current_form
 from tests.fake_mongo import FakeCollection, FakeDB
@@ -96,7 +96,7 @@ class ReportTest(DatabaseUpdateTest):
 
     def test_every_collection_is_known(self) -> None:
         """A collection that the structure does not have is named, and stays."""
-        self.assertEqual(set(STRUCTURE), set(vars(self.older)))
+        self.assertEqual({*STRUCTURE, *NEVER_CONVERTED}, set(vars(self.older)))
         drafts = vars(self.older)["drafts"] = FakeCollection([{"_id": 1}])
         self.assertEqual(self.command.write(), 0, self.command.err)
         self.assertEqual(drafts.docs, [{"_id": 1}])

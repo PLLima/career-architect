@@ -1,11 +1,4 @@
-import {
-  CalendarDays,
-  ChevronDown,
-  type LucideIcon,
-  MapPin,
-  RefreshCcw,
-  Scale,
-} from 'lucide-react';
+import { CalendarDays, ChevronDown, MapPin, RefreshCcw, Scale } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Application, SentDocument } from '../../api/applicationTypes';
 import type { DocumentArchiveCollection } from '../../api/profileTypes';
@@ -13,6 +6,7 @@ import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import type { MatchRun } from '../../hooks/useMatchChecks';
 import { type Situation, canHaveSent, situationOf } from '../../utils/applicationStatus';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
+import { Fact } from '../ui/Fact';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { ApplicationDetailsPanel } from './ApplicationDetailsPanel';
 import { DOCUMENT_NAMES, documentsOf } from './applicationMeta';
@@ -47,15 +41,6 @@ const initialsOf = (company: string): string =>
     .slice(0, 2)
     .map((word) => word[0].toUpperCase())
     .join('');
-
-function Fact({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
-      {children}
-    </span>
-  );
-}
 
 export interface ApplicationCardProps {
   application: Application;

@@ -8,6 +8,8 @@ from typing import Final
 
 import httpx
 
+from tests.app_check_employers import LEVER, answer_for_robotics, answer_for_trading
+
 SITE: Final = "pages.invalid"
 # The app knows how this site shows a job next to a list. Here it is as invented as the other.
 LINKEDIN: Final = "www.linkedin.com"
@@ -144,6 +146,8 @@ def answer_for_boards(request: httpx.Request) -> httpx.Response:
     visits.append({"path": request.url.raw_path.decode(), "headers": dict(request.headers)})
     if path == "/robots.txt":
         return httpx.Response(200, text="User-agent: *\nDisallow: /embed/\n")
+    if trading := answer_for_trading(path):
+        return trading
     if path == "/test-robotics":
         return httpx.Response(302, headers={"Location": f"https://{SITE}/openings"})
     if path != "/v1/boards/test-robotics/jobs":
@@ -183,6 +187,11 @@ def answer_search(request: httpx.Request) -> httpx.Response:
     if job:
         return httpx.Response(200, json=job)
     return httpx.Response(200, html="<html><body><script>start()</script></body></html>")
+
+
+def _answer_for_robotics(request: httpx.Request) -> httpx.Response:
+    visits.append({"path": request.url.raw_path.decode(), "headers": dict(request.headers)})
+    return answer_for_robotics(request)
 
 
 # Which pages the app asked for, and what it said about itself.
@@ -235,6 +244,7 @@ WEBSITES: Final[Mapping[str, tuple[str, Callable[[httpx.Request], httpx.Response
             (BOARDS, answer_for_boards),
             (BOARDS_INTERFACE, answer_for_boards),
             (JOB_SEARCH, answer_search),
+            (LEVER, _answer_for_robotics),
         ),
         start=1,
     )

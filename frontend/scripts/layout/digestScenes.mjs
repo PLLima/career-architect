@@ -1,0 +1,227 @@
+import { DIGEST_STATES, lookProgress } from './digest.mjs';
+
+/** The views of the Job Digest, each opened the way a user would. */
+export function makeDigestScenes({ page, button, tab, goTo, restart }) {
+  const job = (number) => page.getByRole('article').nth(number);
+  const dialog = (name) => page.getByRole('dialog', { name });
+
+  /** Has the service answer with another state than usual. */
+  const withState = (state) =>
+    page.evaluate((patch) => {
+      const answer = window.fetch;
+      window.fetch = async (input, init) => {
+        const response = await answer(input, init);
+        if (!String(input).endsWith('/api/digest')) {
+          return response;
+        }
+        const digest = await response.json();
+        return Response.json({ ...digest, ...patch, look: { ...digest.look, ...patch.look } });
+      };
+    }, DIGEST_STATES[state]);
+
+  /** Answers a request with a stream that says this; without an end, it goes on for ever. */
+  const withLook = (events, ends) =>
+    page.evaluate(
+      ([text, isWhole]) => {
+        const answer = window.fetch;
+        window.fetch = (input, init) =>
+          String(input).endsWith('/api/digest/look')
+            ? Promise.resolve(
+                new Response(
+                  new ReadableStream({
+                    start: (body) => {
+                      body.enqueue(new TextEncoder().encode(text));
+                      if (isWhole) {
+                        body.close();
+                      }
+                    },
+                  }),
+                  { headers: { 'Content-Type': 'text/event-stream' } },
+                ),
+              )
+            : answer(input, init);
+      },
+      [
+        events.map(({ event, data }) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join(''),
+        ends,
+      ],
+    );
+
+  const paste = (html) =>
+    page.getByRole('textbox', { name: 'Copied page' }).evaluate((field, page_) => {
+      const data = new DataTransfer();
+      data.setData('text/html', page_);
+      data.setData('text/plain', 'Simulation Intern, Acme Aerospace Research');
+      field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+    }, html);
+
+  const open = async (state) => {
+    if (state) {
+      await withState(state);
+    }
+    await goTo(6);
+    await page.getByRole('region', { name: 'Look for jobs' }).waitFor();
+  };
+
+  const scenes = {
+    digest: () => open(),
+    // Before anything was asked of any site.
+    digestFirst: () => open('first'),
+    // By itself, because it is the first time on a day.
+    digestLooking: async () => {
+      await withLook([lookProgress], false);
+      await open('due');
+      await page.getByText('41 of 63 lists read').waitFor();
+    },
+    digestElsewhere: () => open('elsewhere'),
+    digestNoJobs: () => open('noJobs'),
+    // It ended with an error, and can go on.
+    digestLookFailed: async () => {
+      await withLook(
+        [
+          lookProgress,
+          {
+            event: 'error',
+            data: { message: 'The connection to the database was lost. What was read is kept.' },
+          },
+        ],
+        true,
+      );
+      await open('unfinished');
+      await button('Go On', true).click();
+      await page.getByRole('alert').waitFor();
+    },
+    digestNotLoaded: async () => {
+      await page.evaluate(() => {
+        const answer = window.fetch;
+        window.fetch = (input, init) =>
+          String(input).endsWith('/api/digest')
+            ? Promise.resolve(
+                Response.json(
+                  { detail: 'The database cannot be reached. Check your internet connection.' },
+                  { status: 503 },
+                ),
+              )
+            : answer(input, init);
+      });
+      await goTo(6);
+      await page.getByRole('alert').waitFor();
+    },
+    // The job with the longest title, all its places and what its fit is made of.
+    digestWhy: async () => {
+      await open();
+      await button('27 more places').click();
+      await button(/^Show Why/)
+        .nth(1)
+        .click();
+      await page.getByRole('heading', { name: 'Tools and skills' }).waitFor();
+    },
+    // One line that offers to undo it, and what could not be added.
+    digestPutAside: async () => {
+      await open();
+      await job(2).getByRole('button', { name: 'Not for Me' }).click();
+      await button('Undo', true).waitFor();
+      await job(4).getByRole('button', { name: 'Add to Applications' }).click();
+      await page.getByRole('alert').waitFor();
+    },
+    digestClosed: async () => {
+      await open();
+      await button(/Closed$/).click();
+      await page.getByText(/are deleted 60 days after/).waitFor();
+    },
+    digestFilters: async () => {
+      await open();
+      await button('More filters').click();
+    },
+    digestPosting: async () => {
+      await open();
+      await job(1).getByRole('button', { name: 'Read the Posting' }).click();
+      await page.getByText(/You will build and prove/).waitFor();
+    },
+    // What the list of a job does not say, and an application needs.
+    digestIncomplete: async () => {
+      await open();
+      await job(3).getByRole('button', { name: 'Add to Applications' }).click();
+      await button('Add Application').click();
+      await page.getByRole('alert').nth(1).waitFor();
+    },
+    digestWanted: async () => {
+      await open();
+      await button('What You Look For').click();
+      await dialog('What You Look For').waitFor();
+    },
+    // Every own choice, with as many countries as somebody may want.
+    digestWantedOwn: async () => {
+      await open('manyWishes');
+      await button('What You Look For').click();
+      await button('Remove Australia').scrollIntoViewIfNeeded();
+    },
+    digestWantedErrors: async () => {
+      await open();
+      await button('What You Look For').click();
+      const levels = page.getByRole('group', { name: 'Kinds of jobs', exact: true });
+      await levels.getByRole('radio', { name: /^Choose myself/ }).check();
+      await page.getByRole('checkbox', { name: 'Internships' }).uncheck();
+      await page.getByRole('checkbox', { name: 'Jobs for graduates' }).uncheck();
+      await page.getByLabel(/^Words that always fit/).fill('compiler\nquant, trading');
+      await page.getByLabel(/^Words that never fit/).fill('Compiler');
+      await button('Save Choices').click();
+      await page.getByRole('alert').nth(2).waitFor();
+    },
+    digestSources: async () => {
+      await open();
+      await tab('Where to Look').click();
+    },
+    // The jobs that were left out of the lists, the longest list of them, too.
+    digestLeftOut: async () => {
+      await scenes.digestSources();
+      await button('3 jobs left out here').first().click();
+      await button('100 jobs left out here').first().click();
+      await page.getByText(/There can be more than these 100/).scrollIntoViewIfNeeded();
+    },
+    digestSourceFilters: async () => {
+      await scenes.digestSources();
+      await page.getByRole('searchbox', { name: 'Search' }).fill('nothing like it');
+      await page.getByText('No lists match').waitFor();
+    },
+    digestSourceAdd: async () => {
+      await scenes.digestSources();
+      await button('Add a List').click();
+      await page.getByLabel('Web address').fill('https://careers.example/en/jobs/search?q=engineer');
+      await button('Add List', true).click();
+      await page.getByRole('alert').waitFor();
+    },
+    digestSourceRemove: async () => {
+      await scenes.digestSources();
+      await button(/^Remove/).click();
+      await page.getByRole('alertdialog').waitFor();
+    },
+    digestSearches: async () => {
+      await open();
+      await tab('Searches to Open Yourself').click();
+    },
+    digestPaste: async () => {
+      await scenes.digestSearches();
+      await button('Paste a Copied Page').click();
+      await paste('<a href="https://example-network.example/jobs/1">Simulation Intern</a>');
+      await button('Find Jobs').click();
+      await button('Show 14 New Jobs').waitFor();
+    },
+    digestPasteText: async () => {
+      await scenes.digestSearches();
+      await button('Paste a Copied Page').click();
+      await paste('');
+      await page.getByRole('alert').waitFor();
+    },
+    // Left without saving, and open again with what was typed.
+    digestRestored: async () => {
+      await scenes.digestWanted();
+      await page.getByLabel(/^Words that never fit/).fill('sales');
+      await restart();
+      await page.getByTestId('unsaved-digest').waitFor();
+      await button('Open Job Digest').click();
+      await page.getByText('Your changes from last time are back.').waitFor();
+    },
+  };
+  return scenes;
+}

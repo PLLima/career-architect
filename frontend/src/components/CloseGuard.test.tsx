@@ -84,6 +84,20 @@ describe('CloseGuard in the desktop app', () => {
     expect(sent()).toContain('close_window');
   });
 
+  it('says that a look for jobs goes on another time', () => {
+    startWork('POST', '/api/digest/look');
+    requestClose();
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Looking for jobs');
+    expect(dialog).toHaveTextContent(
+      'If you stop now, you can go on with the look for jobs another time. What was found so far is kept.',
+    );
+    startWork('POST', '/api/pipeline/stream');
+    expect(dialog).toHaveTextContent(
+      'If you stop now, the unfinished text is lost. Afterward, you can go on with the look for jobs another time.',
+    );
+  });
+
   it('closes once everything has been quiet for a moment', async () => {
     startWork('POST', '/api/pipeline/stream');
     requestClose();

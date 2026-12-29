@@ -12,6 +12,7 @@ const TEST_IDS = {
   'Document Studio': 'restored-studio',
   'Career Intake': 'restored-intake',
   Applications: 'unsaved-applications',
+  'Job Digest': 'unsaved-digest',
   'Career Database': 'unsaved-database',
 };
 

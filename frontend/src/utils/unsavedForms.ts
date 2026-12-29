@@ -10,13 +10,27 @@ import { APPLICATION_DRAFT_KEY } from './workKeys';
 export { APPLICATION_DRAFT_KEY };
 export const ENTRY_DRAFT_KEY = 'career-architect:unsaved-entry:v1';
 export const PROFILE_DRAFT_KEY = 'career-architect:unsaved-profile:v1';
+export const DIGEST_DRAFT_KEY = 'career-architect:unsaved-digest:v1';
 
 /** The forms of an application, by the name its draft is kept under. */
 export const APPLICATION_FORMS = ['new', 'status', 'stages', 'details', 'posting'] as const;
 
+/** The forms of the Job Digest, by the name its draft is kept under, and what each is about. */
+export const DIGEST_FORMS = {
+  wanted: 'what you look for',
+  source: 'a new list of jobs',
+} as const;
+export type DigestForm = keyof typeof DIGEST_FORMS;
+
+/** The form of the Job Digest that somebody left without saving. */
+export const keptDigestForm = (): DigestForm | undefined => {
+  const kind = keptDraftOf(DIGEST_DRAFT_KEY)?.kind;
+  return (Object.keys(DIGEST_FORMS) as DigestForm[]).find((form) => form === kind);
+};
+
 /** Forms with unsaved changes in one place of the app. */
 export interface UnsavedForms {
-  place: 'Applications' | 'Career Database';
+  place: 'Applications' | 'Job Digest' | 'Career Database';
   /** What the changes are to, as a sentence names it: "a project", "Profile Core". */
   subjects: string[];
   /** The part of the Career Database that has the first of them. */
@@ -37,6 +51,7 @@ function entryName(kind: string, id: string): string | null {
 /** Every form that still waits to be saved, by the place that has it. */
 export function unsavedForms(): UnsavedForms[] {
   const applicationForm = keptDraftOf(APPLICATION_DRAFT_KEY)?.kind;
+  const digestForm = keptDigestForm();
   const entry = keptDraftOf(ENTRY_DRAFT_KEY);
   const name = entry && entryName(entry.kind, entry.id);
   const career = [
@@ -56,6 +71,16 @@ export function unsavedForms(): UnsavedForms[] {
           },
         ]
       : []),
+    ...(digestForm
+      ? [
+          {
+            place: 'Job Digest' as const,
+            subjects: [DIGEST_FORMS[digestForm]],
+            section: 'core' as const,
+            goesOn: null,
+          },
+        ]
+      : []),
     ...(career.length > 0
       ? [
           {
@@ -69,10 +94,13 @@ export function unsavedForms(): UnsavedForms[] {
   ];
 }
 
+const DRAFT_KEYS: Record<UnsavedForms['place'], readonly string[]> = {
+  Applications: [APPLICATION_DRAFT_KEY],
+  'Job Digest': [DIGEST_DRAFT_KEY],
+  'Career Database': [ENTRY_DRAFT_KEY, PROFILE_DRAFT_KEY],
+};
+
 /** Drops what was not saved in one place. */
 export function discardForms({ place }: UnsavedForms): void {
-  (place === 'Applications'
-    ? [APPLICATION_DRAFT_KEY]
-    : [ENTRY_DRAFT_KEY, PROFILE_DRAFT_KEY]
-  ).forEach(forgetDraft);
+  DRAFT_KEYS[place].forEach(forgetDraft);
 }

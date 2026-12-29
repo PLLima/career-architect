@@ -28,6 +28,7 @@ import { CloseGuard } from './components/CloseGuard';
 import { CareerDatabaseView } from './components/database/CareerDatabaseView';
 import type { BaselineRebuildStrategy } from './components/database/baselineImpact';
 import type { DatabaseNavKey } from './components/database/sectionMeta';
+import { DigestView } from './components/digest/DigestView';
 import { ErrorAlertBanner } from './components/ErrorAlertBanner';
 import { MultimodalIntakeView } from './components/intake/MultimodalIntakeView';
 import { UNSAVED_INTAKE_KEY } from './components/intake/unsavedIntake';
@@ -54,6 +55,7 @@ import { useAttachedLinks } from './hooks/useLinkReader';
 import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useEnglishTexts } from './hooks/useEnglishTexts';
+import { useJobDigest } from './hooks/useJobDigest';
 import { useMatchChecks } from './hooks/useMatchChecks';
 import { useExternalLinks } from './hooks/useExternalLinks';
 import { useSystemTheme } from './hooks/useSystemTheme';
@@ -191,6 +193,15 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   const handleApplicationCount = useCallback((applications: number) => {
     setProfileCounts((counts) => counts && { ...counts, applications });
   }, []);
+  // Lives here, because a look for jobs goes on in the other views.
+  const jobDigest = useJobDigest(api, activeView === 'digest');
+  const handleApplicationAdded = () =>
+    void api.fetchApplications().then(
+      ({ length }) => handleApplicationCount(length),
+      () => {
+        // The number on the Main Menu is right again when the applications are opened.
+      },
+    );
 
   const handleOpenRestored = () => {
     openView('studio');
@@ -2032,7 +2043,9 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               dismissed={dismissedForms}
               onDismiss={(place) => setDismissedForms((prev) => [...prev, place])}
               onOpen={({ place, section }) =>
-                place === 'Applications' ? openView('applications') : handleOpenDatabase(section)
+                place === 'Career Database'
+                  ? handleOpenDatabase(section)
+                  : openView(place === 'Applications' ? 'applications' : 'digest')
               }
             />
           )}
@@ -2047,6 +2060,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
             onOpenDatabase={handleOpenDatabase}
             onOpenIntake={() => setActiveView('intake')}
             onOpenApplications={() => openView('applications')}
+            onOpenDigest={() => openView('digest')}
           />
         )}
 
@@ -2073,6 +2087,17 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
               void matches.check(application, { provider, geminiTier: activeGeminiTier })
             }
             onStopMatch={matches.stop}
+          />
+        )}
+
+        {activeView === 'digest' && (
+          <DigestView
+            api={api}
+            jobDigest={jobDigest}
+            isStudioBusy={isBusy || isProcessingAttachments}
+            onWriteResume={(application) => handleWriteForApplication(application, 'resume')}
+            onOpenApplication={handleOpenApplication}
+            onApplicationAdded={handleApplicationAdded}
           />
         )}
 

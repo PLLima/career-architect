@@ -244,7 +244,7 @@ export function StudioHeader({
   return (
     // Three columns (1fr | auto | 1fr) keep the view switcher centered in the
     // window whatever the widths of the brand block and the right-hand controls.
-    // Labels give way to icons as the window narrows, and below `sm` the blocks
+    // Labels give way to icons as the window narrows, all but the current one first, and below `sm` the blocks
     // wrap onto a second line, so that nothing ever overlaps.
     <header
       data-testid="studio-header"
@@ -301,7 +301,7 @@ export function StudioHeader({
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className={isCurrent ? 'hidden lg:inline' : 'hidden xl:inline'}>
+                <span className={isCurrent ? 'hidden lg:inline' : 'hidden min-[1360px]:inline'}>
                   {item.label}
                 </span>
               </button>

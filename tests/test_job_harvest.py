@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import socket
 import threading
 import unittest
 from collections.abc import Mapping
@@ -31,7 +32,13 @@ from src.utils.job_harvest import (
 from src.utils.job_lists import ListedJob
 from src.utils.job_sources import SOURCES, Source, searches_for
 from src.utils.running_work import RunStoppedError, stoppable_run
-from src.utils.site_answers import TOO_OFTEN, Network, UnreadablePageError
+from src.utils.site_answers import (
+    NOT_FOUND,
+    SITE_FAILED,
+    TOO_OFTEN,
+    Network,
+    UnreadablePageError,
+)
 
 PUBLIC = "93.184.216.34"
 GREENHOUSE = "https://boards-api.greenhouse.io/v1/boards/acme/jobs"
@@ -327,6 +334,22 @@ class PolitenessTest(unittest.TestCase):
         with self.assertRaises(UnreadablePageError):
             reader.read_text(OpenJob("Engineer", f"{site}/jobs/7"))
         self.assertEqual(asked, [f"{site}/robots.txt"])
+
+    def test_a_site_that_cannot_show_its_rules_did_not_forbid_anything(self) -> None:
+        """Without a connection, no site says what programs may ask for. Nothing else is asked."""
+        asked: list[str] = []
+
+        def nobody(_host: str) -> list[str]:
+            raise socket.gaierror(-3, "Temporary failure in name resolution")
+
+        offline = JobReader(Network(nobody), Pace(wait=lambda _seconds: None))
+        broken = _reader({"https://careers.example/robots.txt": 503}, asked)
+        for reader, problem in ((offline, NOT_FOUND), (broken, SITE_FAILED)):
+            for _ in range(2):
+                with self.assertRaises(UnreadablePageError) as raised:
+                    reader.read_list("https://careers.example/jobs")
+                self.assertEqual(str(raised.exception), problem)
+        self.assertEqual(asked, ["https://careers.example/robots.txt"])
 
     def test_a_site_that_asks_for_a_pause_gets_it(self) -> None:
         """Nothing else is asked of it in the same look, but other sites are."""

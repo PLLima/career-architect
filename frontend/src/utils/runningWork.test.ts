@@ -26,6 +26,13 @@ describe('running work', () => {
     ['POST', '/api/applications', 'save', 'Adding an application'],
     ['PUT', '/api/applications/a-1/stages', 'save', 'Updating an application'],
     ['DELETE', '/api/applications/a-1', 'save', 'Deleting an application'],
+    ['POST', '/api/digest/look', 'look', 'Looking for jobs'],
+    ['PUT', '/api/digest/settings', 'save', 'Updating your Job Digest'],
+    ['PUT', '/api/digest/sources/acme', 'save', 'Updating your Job Digest'],
+    ['DELETE', '/api/digest/sources/own-1', 'save', 'Updating your Job Digest'],
+    ['POST', '/api/digest/copied-page', 'save', 'Updating your Job Digest'],
+    ['PUT', '/api/digest/jobs/j-1/decision', 'save', 'Updating your Job Digest'],
+    ['POST', '/api/digest/jobs/j-1/application', 'save', 'Adding an application'],
     ['POST', '/api/something/new', 'save', 'Saving your changes'],
   ])('%s %s is a %s', (method, path, kind, label) => {
     expect(describeWork(method, path)).toEqual({ kind, label });
@@ -37,6 +44,8 @@ describe('running work', () => {
     expect(describeWork('POST', '/api/pipeline/clarify')).toBeNull();
     // A page can be read again, and the link stays in its field.
     expect(describeWork('POST', '/api/links/read')).toBeNull();
+    expect(describeWork('POST', '/api/digest/sources')).toBeNull();
+    expect(describeWork('POST', '/api/digest/jobs/j-1/text')).toBeNull();
     expect(describeWork('POST', '/api/pipeline/starting-resumes')).toBeNull();
     expect(describeWork('POST', '/api/profile/sections/skills/similar')).toBeNull();
   });

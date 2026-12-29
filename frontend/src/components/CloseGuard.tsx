@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { type RunningTask, useRunningWork } from '../utils/runningWork';
+import { type RunningTask, type WorkKind, useRunningWork } from '../utils/runningWork';
 import { getTauriInvoke } from '../utils/tauriBridge';
 import {
   closeWindow,
@@ -15,14 +15,20 @@ import { DialogFrame } from './ui/DialogFrame';
 export const QUIET_BEFORE_CLOSING_MS = 1000;
 
 function consequence(tasks: readonly RunningTask[]): string {
-  const saves = tasks.some((task) => task.kind === 'save');
-  const runs = tasks.some((task) => task.kind === 'run');
-  if (saves && runs) {
-    return 'If you stop now, what is being saved is still finished, but the unfinished text is lost.';
+  const has = (kind: WorkKind) => tasks.some((task) => task.kind === kind);
+  const later = 'you can go on with the look for jobs another time';
+  const others =
+    has('save') && has('run')
+      ? 'what is being saved is still finished, but the unfinished text is lost'
+      : has('run')
+        ? 'the unfinished text is lost'
+        : 'what is being saved is still finished in the background';
+  if (!has('look')) {
+    return `If you stop now, ${others}.`;
   }
-  return runs
-    ? 'If you stop now, the unfinished text is lost.'
-    : 'If you stop now, what is being saved is still finished in the background.';
+  return has('save') || has('run')
+    ? `If you stop now, ${others}. Afterward, ${later}.`
+    : `If you stop now, ${later}. What was found so far is kept.`;
 }
 
 /**

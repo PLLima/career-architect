@@ -1,4 +1,5 @@
 import { runningEvents } from './data.mjs';
+import { makeDigestScenes } from './digestScenes.mjs';
 
 /** The views of the app, each opened the way a user would. */
 const WIDE = { width: 1440, height: 900 };
@@ -673,6 +674,7 @@ export function makeScenes(page, address) {
       await button('Import from GitHub').click();
       await page.getByText('analytical-engine-simulator-0').waitFor();
     },
+    ...makeDigestScenes({ page, button, tab, goTo, restart }),
   };
 
   return {
@@ -700,12 +702,14 @@ export function makeScenes(page, address) {
         await button('Entries: ').scrollIntoViewIfNeeded();
       }
       await page.waitForTimeout(150);
-      // A PDF is drawn again for its pane's new width a moment after the resizing stops.
+      // A PDF is drawn again for its pane's new width a moment after the resizing stops. Until
+      // then, its pane is empty or shows a page for the width before.
       await page
         .waitForFunction(
           () => {
             const pane = document.querySelector('[aria-label="PDF pages"]');
-            return !pane || pane.scrollWidth <= pane.clientWidth;
+            const isDrawing = pane?.classList.contains('cursor-progress');
+            return !pane || (!isDrawing && pane.scrollWidth <= pane.clientWidth);
           },
           undefined,
           { timeout: 4000 },

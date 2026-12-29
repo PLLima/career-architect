@@ -64,16 +64,22 @@ def _is_allowed(text: str, address: str) -> bool:
     return max(fitting, default=(0, True))[1]
 
 
+def rules_address(address: str) -> str:
+    """Where the site of `address` says what programs may ask for."""
+    here = urlsplit(address)
+    return f"{here.scheme}://{here.netloc}/robots.txt"
+
+
 def may_ask(address: str, ask: Callable[[str, str], Answer]) -> bool:
     """
     Whether the site of `address` allows programs to ask for it. A site without rules allows
     everything, and one that cannot show them now allows nothing. `ask` gets what is at an
     address, in the form that is wanted.
     """
-    here = urlsplit(address)
     try:
-        rules = ask(f"{here.scheme}://{here.netloc}/robots.txt", PLAIN_TEXT).text
+        rules = ask(rules_address(address), PLAIN_TEXT).text
     except UnreadablePageError as exc:
         return 400 <= exc.status < 500 and exc.status != 429
+    here = urlsplit(address)
     path = f"{here.path or '/'}?{here.query}" if here.query else here.path or "/"
     return _is_allowed(rules, unquote(path))

@@ -11,6 +11,17 @@ import type {
   StatusInput,
 } from './applicationTypes';
 import type {
+  CopiedPage,
+  CopiedPageResult,
+  Digest,
+  DigestSettings,
+  FoundJob,
+  FoundJobDetails,
+  JobDecision,
+  LookEvent,
+  MissingJobDetails,
+} from './digestTypes';
+import type {
   GitHubProfileReadme,
   GitHubRepositoriesResponse,
   GitHubRepositoryBrief,
@@ -106,6 +117,7 @@ function sectionMutationQuery(options: SectionMutationOptions): string {
 }
 
 const applicationPath = (id: string): string => `/api/applications/${encodeURIComponent(id)}`;
+const foundJobPath = (id: string): string => `/api/digest/jobs/${encodeURIComponent(id)}`;
 
 function formatValidationDetail(detail: unknown): string | null {
   if (typeof detail === 'string') {
@@ -169,14 +181,14 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
  * Parse complete SSE event frames from an incremental text buffer.
  * Returns parsed events plus any trailing incomplete frame fragment.
  */
-export function extractSseFrames(buffer: string): {
-  events: StreamEvent[];
+export function extractSseFrames<E = StreamEvent>(buffer: string): {
+  events: E[];
   remainder: string;
 } {
   const normalized = buffer.replace(/\r\n/g, '\n');
   const blocks = normalized.split('\n\n');
   const remainder = blocks.pop() ?? '';
-  const events: StreamEvent[] = [];
+  const events: E[] = [];
 
   for (const block of blocks) {
     if (!block.trim()) {
@@ -198,7 +210,7 @@ export function extractSseFrames(buffer: string): {
     }
 
     const parsedData: unknown = JSON.parse(dataLines.join('\n'));
-    events.push({ event: eventName, data: parsedData } as StreamEvent);
+    events.push({ event: eventName, data: parsedData } as E);
   }
 
   return { events, remainder };
@@ -234,19 +246,19 @@ export class StudioApiClient {
     }
   }
 
-  private streamSsePost(
+  private streamSsePost<E = StreamEvent>(
     path: string,
     payload: unknown,
-    onEvent: (event: StreamEvent) => void,
+    onEvent: (event: E) => void,
     signal?: AbortSignal,
   ): Promise<void> {
     return trackWork('POST', path, () => this.readSsePost(path, payload, onEvent, signal));
   }
 
-  private async readSsePost(
+  private async readSsePost<E>(
     path: string,
     payload: unknown,
-    onEvent: (event: StreamEvent) => void,
+    onEvent: (event: E) => void,
     signal?: AbortSignal,
   ): Promise<void> {
     const response = await this.sendRequest(path, {
@@ -265,7 +277,7 @@ export class StudioApiClient {
 
     if (!response.body) {
       const fullText = await response.text();
-      const { events } = extractSseFrames(`${fullText}\n\n`);
+      const { events } = extractSseFrames<E>(`${fullText}\n\n`);
       for (const evt of events) {
         onEvent(evt);
       }
@@ -283,7 +295,7 @@ export class StudioApiClient {
           break;
         }
         buffer += decoder.decode(value, { stream: true });
-        const parsed = extractSseFrames(buffer);
+        const parsed = extractSseFrames<E>(buffer);
         buffer = parsed.remainder;
         for (const evt of parsed.events) {
           onEvent(evt);
@@ -291,7 +303,7 @@ export class StudioApiClient {
       }
       buffer += decoder.decode();
       if (buffer.trim()) {
-        const trailing = extractSseFrames(`${buffer}\n\n`);
+        const trailing = extractSseFrames<E>(`${buffer}\n\n`);
         for (const evt of trailing.events) {
           onEvent(evt);
         }
@@ -960,6 +972,74 @@ export class StudioApiClient {
   public async deleteApplication(id: string): Promise<void> {
     const response = await this.performFetch(applicationPath(id), { method: 'DELETE' });
     await parseJsonResponse(response);
+  }
+
+  /** The Job Digest as it is now. Nothing is asked of any site. */
+  public async fetchDigest(signal?: AbortSignal): Promise<Digest> {
+    const response = await this.performFetch('/api/digest', { signal });
+    return parseJsonResponse<Digest>(response);
+  }
+
+  /** Looks for new jobs, or goes on with a look that was not finished. */
+  public async streamJobLook(
+    goesOn: boolean,
+    onEvent: (event: LookEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.streamSsePost('/api/digest/look', { goes_on: goesOn }, onEvent, signal);
+  }
+
+  public async updateDigestSettings(settings: DigestSettings): Promise<Digest> {
+    return this.sendJson('PUT', '/api/digest/settings', settings);
+  }
+
+  /** Has the next look read these lists, or leave them out. */
+  public async switchDigestSources(keys: readonly string[], isOn: boolean): Promise<Digest> {
+    return this.sendJson('PUT', '/api/digest/sources', { keys, is_on: isOn });
+  }
+
+  /** Reads the list at an address, and keeps it when it is one. */
+  public async addDigestSource(
+    { url, name }: { url: string; name: string },
+    signal?: AbortSignal,
+  ): Promise<Digest> {
+    return this.postJson('/api/digest/sources', name ? { url, name } : { url }, signal);
+  }
+
+  /** Forgets a list that somebody added. */
+  public async removeDigestSource(key: string): Promise<Digest> {
+    const response = await this.performFetch(`/api/digest/sources/${encodeURIComponent(key)}`, {
+      method: 'DELETE',
+    });
+    return parseJsonResponse<Digest>(response);
+  }
+
+  /** Finds the jobs in a page that somebody copied in their browser. */
+  public async readCopiedPage(page: CopiedPage): Promise<CopiedPageResult> {
+    return this.postJson('/api/digest/copied-page', page);
+  }
+
+  /** A found job with its text and what its number is made of. */
+  public async fetchFoundJob(id: string, signal?: AbortSignal): Promise<FoundJobDetails> {
+    const response = await this.performFetch(foundJobPath(id), { signal });
+    return parseJsonResponse<FoundJobDetails>(response);
+  }
+
+  /** Opens the page of one job, because somebody asked for its text. */
+  public async readFoundJob(id: string, signal?: AbortSignal): Promise<FoundJobDetails> {
+    return this.postJson(`${foundJobPath(id)}/text`, {}, signal);
+  }
+
+  public async decideOnJob(id: string, decision: JobDecision): Promise<FoundJob> {
+    return this.sendJson('PUT', `${foundJobPath(id)}/decision`, { decision });
+  }
+
+  /** The application of a found job: a new one, or the open one for the same position. */
+  public async addFoundJobToApplications(
+    id: string,
+    missing: MissingJobDetails = {},
+  ): Promise<Application> {
+    return this.postJson(`${foundJobPath(id)}/application`, missing);
   }
 
   private async postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {

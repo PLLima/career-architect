@@ -7,12 +7,14 @@ const VIEWS = [
   'Career Database',
   'Career Intake',
   'Applications',
+  'Job Digest',
 ];
 /** Each tile of the Main Menu, and the title of the place it opens. */
 const TILES = [
   [/^Document Studio/, 'Document Studio'],
   [/^Career Intake/, 'Career Intake'],
   [/^Applications/, 'Applications'],
+  [/^Job Digest/, 'Job Digest'],
   ...[
     'Profile Core',
     'Experiences',

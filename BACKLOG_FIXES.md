@@ -162,7 +162,8 @@ This document separates **active open work** (top) from **cost telemetry** and t
 - **To do by hand:** nothing. `npm run check:app` compares the plans in three languages, with their reasons (BAS-4).
 
 ### ✅ Links to Job Sites Are Read Properly (Done December 28, 2026)
-- **Status:** ⏳ ready to be tested by the owner; not released yet.
+- **Status:** ⏳ tested by the owner; not released yet.
+- **Tested by the owner (December 29, 2026, with the `.deb` of the branch):** the tests of this batch work very well, with two remarks. The guide asked for addresses in APP-20, APP-22, APP-23 and APP-24 without naming one to try, and it does now. Links to Workable's own job search were refused with the right message, although they should be read.
 - **Owner's request:** go through the common kinds of links to postings and to lists of jobs, and read each of them properly. The owner tried links to six sites, and one of them was read well.
 - **Priority (decided by the owner, December 28, 2026):** the Daily Digest is the very next feature, and it depends on this. As many links as possible have to be readable, checked as thoroughly as possible, for job descriptions, for the context of Career Intake and above all for the digest.
 - **What was found, with its cause:**
@@ -665,7 +666,7 @@ This document separates **active open work** (top) from **cost telemetry** and t
 | **Jobs Hidden in the Data of a Page** | Pages that keep their jobs in attributes, in hidden elements, in a text inside other data, or in the packed forms of Next.js and Nuxt showed nothing, or the data itself. | `0416aa8` | `test_job_data.py`, `test_page_content.py` |
 | **Small Employers and Short Titles** | A list with one or two jobs was refused as a page for a browser, and a job had the name of its department as its title. | `2e50f94` | `test_page_content.py` |
 | **Job Systems That Show Nothing** | The pages of Workday, Workable, Rippling, BambooHR, Pinpoint, Oracle Recruiting and Eightfold were only for a browser. Their systems are asked for the same jobs, once the rules of the site allow it. A job or an employer that is gone is named as such. | `b45df4b` | `test_job_systems.py`, `test_site_rules.py`, APP-22 |
-| **A Page That Is No Posting** | A page about working at a company was used as a posting without a word. The row says so now, and the person decides. The contract on the cards of other jobs is no sign of a posting any more. | `f47a424`, CARDS | `test_posting_signs.py`, `test_page_content.py`, `PostingTextField.test.tsx`, APP-23 |
+| **A Page That Is No Posting** | A page about working at a company was used as a posting without a word. The row says so now, and the person decides. The contract on the cards of other jobs is no sign of a posting any more. | `f47a424`, `5938b53` | `test_posting_signs.py`, `test_page_content.py`, `PostingTextField.test.tsx`, APP-23 |
 | **Careers Pages Without Their Jobs** | A page that leaves its jobs to a job system gave a text about the company. The jobs are read there now, and the row names the address. | `d028357`, `dd64157` | `test_job_systems.py`, `PastedLinks.test.tsx`, APP-24 |
 | **Jobs Behind a Page That Leads Away** | Some employers have their page at Greenhouse lead to a site of their own, where the jobs were lost, or only some of them were read. Greenhouse is asked itself then, and says when a job is gone. | `98a6b09` | `test_job_systems.py`, APP-25 |
 | **The Wrong Reason** | The address of a job system without a company was "no longer there", and a list without an open job was "only for a browser". | `8670d32`, `7f944ee` | `test_page_reader.py`, `test_page_content.py`, APP-15 |

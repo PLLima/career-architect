@@ -74,12 +74,17 @@ function serve(api: StudioApiClient, ...runs: StreamEvent[][]) {
         signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))),
       );
     }
+    // The service ends a run a moment after its last event.
+    await new Promise((resolve) => setTimeout(resolve, 50));
   });
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
-const press = async (name: string | RegExp) =>
-  fireEvent.click(await screen.findByRole('button', { name }));
+/** Clicks a button once it can be used: what fails is shown a moment before its run has ended. */
+async function press(name: string | RegExp) {
+  await waitFor(() => expect(button(name)).toBeEnabled());
+  fireEvent.click(button(name));
+}
 
 function openBaseline(api: StudioApiClient) {
   render(<App api={api} initialView="studio" />);
@@ -140,7 +145,7 @@ describe('a run that ended early', () => {
     });
     expect(screen.getByRole('tab', { name: 'EN, ready, 1 page' })).toBeInTheDocument();
     // Once everything is written, Generate means a new run again.
-    expect(button(/^Generate Generalist Resumes/)).toBeEnabled();
+    await waitFor(() => expect(button(/^Generate Generalist Resumes/)).toBeEnabled());
     expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
   });
 

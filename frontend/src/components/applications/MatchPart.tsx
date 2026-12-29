@@ -1,11 +1,8 @@
 import {
   ChevronDown,
   ChevronRight,
-  CircleCheck,
-  CircleDashed,
   CircleHelp,
   CircleMinus,
-  CircleX,
   FileText,
   Loader2,
   type LucideIcon,
@@ -27,6 +24,9 @@ import type { MatchRun } from '../../hooks/useMatchChecks';
 import { countOf } from '../../utils/countOf';
 import { localIsoDate } from '../../utils/localTime';
 import { secondaryButtonClass } from '../ui/dialogButtons';
+import { ReasonBox } from '../ui/ReasonBox';
+import { VERDICT_LOOKS } from '../ui/verdictLooks';
+import { WhyButton } from '../ui/WhyButton';
 import { BRIEF_LABELS } from './applicationMeta';
 import { DetailsPart } from './DetailsPart';
 import {
@@ -45,11 +45,8 @@ import { OutdatedNote } from './OutdatedNote';
 
 const TEXT_CLASS = 'cursor-text select-text text-xs leading-relaxed wrap-anywhere';
 
-/** An icon next to the words, so that color is never the only sign. */
-const VERDICT_LOOKS: Record<MatchVerdict, { icon: LucideIcon; tone: string }> = {
-  met: { icon: CircleCheck, tone: 'text-success' },
-  partly: { icon: CircleDashed, tone: 'text-warning' },
-  missing: { icon: CircleX, tone: 'text-danger' },
+const LINE_LOOKS: Record<MatchVerdict, { icon: LucideIcon; tone: string }> = {
+  ...VERDICT_LOOKS,
   only_you: { icon: UserRound, tone: 'text-info' },
   not_about_the_work: { icon: CircleMinus, tone: 'text-text-muted' },
   not_compared: { icon: CircleHelp, tone: 'text-text-muted' },
@@ -67,7 +64,7 @@ function Lines({ lines }: { lines: readonly MatchLine[] }) {
   return (
     <ul className="space-y-2.5">
       {lines.map((line) => {
-        const { icon: Icon, tone } = VERDICT_LOOKS[line.verdict];
+        const { icon: Icon, tone } = LINE_LOOKS[line.verdict];
         const kind = LINE_KIND_LABELS[line.kind];
         return (
           <li key={`${line.kind} ${line.text}`} className="flex gap-2">
@@ -115,12 +112,7 @@ function LineGroup({
   const more = countOf(folded.length, shown.length > 0 ? 'more line' : 'line');
   const Chevron = isOpen ? ChevronDown : ChevronRight;
   return (
-    <section className="space-y-2.5 rounded-lg border border-border-subtle bg-surface-base px-3 py-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <h5 className="cursor-text select-text text-xs font-semibold text-text-primary">{title}</h5>
-        <span className="cursor-text select-text text-[11px] text-text-muted">{about}</span>
-      </div>
-      {why && <p className={`${TEXT_CLASS} text-text-muted`}>{why}</p>}
+    <ReasonBox title={title} about={about} why={why}>
       {shown.length > 0 && <Lines lines={shown} />}
       {folded.length > 0 && (
         <button
@@ -140,7 +132,7 @@ function LineGroup({
           <Lines lines={folded} />
         </div>
       )}
-    </section>
+    </ReasonBox>
   );
 }
 
@@ -228,7 +220,6 @@ export function MatchPart({
   const [showsWhy, setShowsWhy] = useState(false);
   const whyRef = useRef<HTMLButtonElement>(null);
   const whyId = useId();
-  const Chevron = showsWhy ? ChevronDown : ChevronRight;
 
   // The button to stop it.
   useFocusWhenGone(isRunning, headingRef);
@@ -268,17 +259,13 @@ export function MatchPart({
       )}
       <div className="flex flex-wrap items-center gap-2">
         {match && (
-          <button
+          <WhyButton
             ref={whyRef}
-            type="button"
-            aria-expanded={showsWhy}
-            aria-controls={showsWhy ? whyId : undefined}
-            onClick={() => setShowsWhy(!showsWhy)}
+            isOpen={showsWhy}
+            controls={whyId}
+            onToggle={() => setShowsWhy(!showsWhy)}
             className={secondaryButtonClass}
-          >
-            <Chevron aria-hidden="true" className="h-3.5 w-3.5" />
-            {showsWhy ? 'Hide Why' : 'Show Why'}
-          </button>
+          />
         )}
         {canCheck ? (
           <button

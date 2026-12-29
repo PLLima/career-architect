@@ -26,6 +26,11 @@ export interface FilterDef<T, C> {
    * sort orders are offered for what it leaves, and follow it when it changes.
    */
   scope?: boolean;
+  /**
+   * What is shown while nothing is chosen, when that is not everything: entries that somebody
+   * put aside, for example, are only there when they are asked for.
+   */
+  unset?: (item: T, ctx: C) => boolean;
   /** For a filter that takes a day instead of an option: the day of an item, or "". */
   day?: (item: T) => string;
 }
@@ -148,6 +153,12 @@ export function hasActiveFilters(state: BrowseState): boolean {
   return Object.values(state.filters).some(Boolean);
 }
 
+/** Whether an item is shown by one filter, as it is set now. */
+function passes<T, C>(def: FilterDef<T, C>, item: T, state: BrowseState, ctx: C): boolean {
+  const value = state.filters[def.key];
+  return value ? def.matches(item, value, ctx) : (def.unset?.(item, ctx) ?? true);
+}
+
 /** The items left by the scope filters, which every other criterion is about. */
 function scopedItems<T, C>(
   config: BrowseConfig<T, C>,
@@ -155,12 +166,12 @@ function scopedItems<T, C>(
   state: BrowseState,
   ctx: C,
 ): T[] {
-  const scopes = config.filters.filter((def) => def.scope && state.filters[def.key]);
+  const scopes = config.filters.filter(
+    (def) => def.scope && (state.filters[def.key] || def.unset),
+  );
   return scopes.length === 0
     ? items
-    : items.filter((item) =>
-        scopes.every((def) => def.matches(item, state.filters[def.key], ctx)),
-      );
+    : items.filter((item) => scopes.every((def) => passes(def, item, state, ctx)));
 }
 
 /**
@@ -262,10 +273,7 @@ export function browseItems<T, C>(
   ctx: C,
 ): T[] {
   const filtered = items.filter((item) =>
-    config.filters.every((def) => {
-      const value = state.filters[def.key];
-      return !value || def.matches(item, value, ctx);
-    }),
+    config.filters.every((def) => passes(def, item, state, ctx)),
   );
   const sort = config.sorts.find((def) => def.key === state.sortBy) ?? config.sorts[0];
   return filtered

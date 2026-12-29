@@ -24,6 +24,8 @@ from src.utils.job_harvest import (
     JobReader,
     OpenJob,
     Pace,
+    completed,
+    is_board,
 )
 from src.utils.job_sources import SOURCES, Source, searches_for
 from src.utils.running_work import RunStoppedError, stoppable_run
@@ -232,6 +234,23 @@ class PageListTest(unittest.TestCase):
         known = OpenJob("Engineer", page, company="Beta", places=("Paris",), contract="Stage")
         found = reader.read_job(known)
         self.assertEqual((found.company, found.places), ("Beta", ("Paris",)))
+
+    def test_a_text_completes_what_a_list_said(self) -> None:
+        """The facts that the page reader writes above a text count, and only there."""
+        text = "Company: Acme\nPlace: Lyon, France\nContract: Internship\n\nYou write Rust."
+        job = completed(OpenJob("Engineer", "https://careers.example/jobs/7"), text)
+        self.assertEqual((job.company, job.places), ("Acme", ("Lyon, France",)))
+        self.assertEqual((job.contract, job.text), ("Internship", text))
+        said = completed(OpenJob("Engineer", job.url, "Beta", ("Paris",), contract="CDI"), text)
+        self.assertEqual((said.company, said.places, said.contract), ("Beta", ("Paris",), "CDI"))
+        plain = completed(OpenJob("Engineer", job.url), "You write Rust.")
+        self.assertEqual((plain.company, plain.places, plain.contract), ("", (), ""))
+
+    def test_a_list_of_one_employer(self) -> None:
+        """Its jobs do not always name them, and a page of many employers does."""
+        self.assertTrue(is_board("https://boards.greenhouse.io/acme"))
+        self.assertTrue(is_board("https://jobs.lever.co/acme"))
+        self.assertFalse(is_board("https://careers.example/jobs"))
 
     def test_pages_without_a_job(self) -> None:
         """A list in place of a job says nothing about it; a page without a list is none."""

@@ -23,6 +23,7 @@ from urllib.parse import quote, unquote, urlsplit
 from src.utils.entry_checks import check_line, check_text
 from src.utils.job_lists import ListedJob
 from src.utils.job_places import countries_of, is_remote
+from src.utils.job_sites import site_of
 from src.utils.page_reader import ListLimits, read_list, read_page
 from src.utils.page_values import prose_of
 from src.utils.running_work import raise_if_stopped
@@ -288,6 +289,11 @@ def _board_at(url: str) -> tuple[str, _ReadAnswer] | None:
     return None
 
 
+def is_board(url: str) -> bool:
+    """Whether a list belongs to one employer, whose jobs a job system gives to programs."""
+    return _board_at(url) is not None
+
+
 # -- Reading --------------------------------------------------------------------------------------
 
 
@@ -298,13 +304,50 @@ def _data_in(answer: Answer) -> Any:
         raise UnreadablePageError(NOT_A_LIST) from exc
 
 
+# What a card says about itself, and not about the job.
+_ABOUT_THE_CARD = re.compile(
+    r"viewed|promoted|saved|applied|easy apply|sponsored|new|actively (?:recruiting|reviewing)\b.*"
+    r"|be an early applicant|over \d+ applicants|vus?|sauvegardée?|sponsorisée?"
+    r"|candidature simplifiée|nouveau",
+    re.IGNORECASE,
+)
+_HOW_OLD = re.compile(
+    r"\s*\b(?:posted |publiée? )?(?:\d+\+? (?:minute|hour|day|week|month)s? ago"
+    r"|(?:il y a|há|vor) \d+ \w+)$",
+    re.IGNORECASE,
+)
+# Some cards say the title once more, to those who listen to the page.
+_SAID_TWICE = re.compile(r"(.{4,}) \1(?: with verification)?")
+
+
+def _title_of(job: ListedJob) -> str:
+    twice = _SAID_TWICE.fullmatch(job.title)
+    return twice[1] if twice else job.title
+
+
+def _details_of(job: ListedJob) -> list[str]:
+    """What a card says besides the title."""
+    title = _title_of(job).casefold()
+    said = (_HOW_OLD.sub("", one) for one in job.details if not one.casefold().startswith(title))
+    return [one for one in said if one and not _ABOUT_THE_CARD.fullmatch(one)]
+
+
+# The cards of these sites have the company right below the title, and then the place.
+_COMPANY_FIRST: Final = frozenset(
+    {"linkedin.com", "indeed.com", "welcometothejungle.com", "workable.com"}
+)
+
+
 def _from_page(job: ListedJob) -> OpenJob:
     """
     A job of a page that lists some. Its card says where the job is and for whom, but not which
     is which, so what is no place counts as the kind of contract.
     """
-    company, places, others = "", [], []
-    for detail in job.details:
+    company: str = ""
+    places: list[str] = []
+    others: list[str] = []
+    details = _details_of(job)
+    for detail in details:
         # "Acme · Lyon"
         parts = re.split(r"\s[·•|]\s", detail)
         there = [part for part in parts if countries_of([part]) or is_remote([part])]
@@ -313,7 +356,12 @@ def _from_page(job: ListedJob) -> OpenJob:
         if there and rest and not company:
             company = rest.pop(0)
         others += rest
-    return OpenJob(job.title, job.url, company, tuple(places), contract=" | ".join(others))
+    is_named = bool(details) and details[0] in others
+    if is_named and not company and site_of(urlsplit(job.url)) in _COMPANY_FIRST:
+        company = others.pop(others.index(details[0]))
+        if not places and others:
+            places = [others.pop(0)]
+    return OpenJob(_title_of(job), job.url, company, tuple(places), contract=" | ".join(others))
 
 
 _FACT = re.compile(r"^(Company|Place|Contract): (.{1,300})$", re.MULTILINE)
@@ -334,6 +382,21 @@ def _tidied(jobs: Iterable[OpenJob]) -> tuple[OpenJob, ...]:
 def jobs_on(listed: Iterable[ListedJob]) -> tuple[OpenJob, ...]:
     """The jobs that a page lists."""
     return _tidied(map(_from_page, listed))
+
+
+def completed(job: OpenJob, text: str) -> OpenJob:
+    """
+    A job with the text of its page, and with what is said there that its list did not say: the
+    page reader writes the facts of a job above its text.
+    """
+    facts = dict(_FACT.findall(text[:_HEAD_CHARS]))
+    return replace(
+        job,
+        text=text,
+        company=job.company or facts.get("Company", ""),
+        places=job.places or tuple(filter(None, [facts.get("Place", "")])),
+        contract=job.contract or facts.get("Contract", ""),
+    )
 
 
 class JobReader:
@@ -423,12 +486,4 @@ class JobReader:
     def read_job(self, job: OpenJob) -> OpenJob:
         """A job with its text, and with what its page says that its list did not."""
         text = self.read_text(job)
-        # The page reader writes the facts of a job above its text.
-        facts = dict(_FACT.findall(text[:_HEAD_CHARS])) if not (job.text or job.text_at) else {}
-        return replace(
-            job,
-            text=text,
-            company=job.company or facts.get("Company", ""),
-            places=job.places or tuple(filter(None, [facts.get("Place", "")])),
-            contract=job.contract or facts.get("Contract", ""),
-        )
+        return replace(job, text=text) if job.text or job.text_at else completed(job, text)

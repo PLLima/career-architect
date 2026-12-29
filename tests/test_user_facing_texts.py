@@ -86,7 +86,7 @@ def _server_texts() -> list[tuple[str, str]]:
 
 
 class TestUserFacingTexts(unittest.TestCase):
-    """What users read is plain, correct English, and setup details stay in the README."""
+    """What users read is plain, correct English, and setup details stay in the documents."""
 
     def test_counts_agree_with_their_noun(self) -> None:
         """One is singular; anything else, zero included, takes the plural."""

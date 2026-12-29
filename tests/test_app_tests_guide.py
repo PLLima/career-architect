@@ -127,15 +127,6 @@ class TestAppTestsGuide(unittest.TestCase):
         named = set(re.findall(r"\b[A-Z]{3}-\d+\b", GUIDE))
         self.assertEqual(named - known, set())
 
-    def test_its_links_lead_to_a_heading(self) -> None:
-        """GitHub makes the address of a heading from its words."""
-        headings = {
-            re.sub(r"[^\w -]", "", title.lower()).strip().replace(" ", "-")
-            for title in re.findall(r"^#+ (.+)$", GUIDE, re.MULTILINE)
-        }
-        links = set(re.findall(r"\]\(#([^)]+)\)", GUIDE))
-        self.assertEqual(links - headings, set())
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -113,10 +113,11 @@ class SettingsTemplateTest(unittest.TestCase):
         for key, value in notes:
             self.assertEqual(value, defaults.get(key), key)
 
-    def test_it_is_named_in_the_readme(self) -> None:
-        """The setup steps point to it."""
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn(".env.example", readme)
+    def test_the_setup_steps_explain_every_setting(self) -> None:
+        """Whoever fills in the file finds each of its settings in the guide."""
+        guide = (ROOT / "docs" / "install.md").read_text(encoding="utf-8")
+        self.assertIn(".env.example", guide)
+        self.assertEqual([key for key in self.keys if f"`{key}`" not in guide], [])
 
 
 if __name__ == "__main__":

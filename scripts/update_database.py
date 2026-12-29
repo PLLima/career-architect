@@ -1,6 +1,7 @@
 """
 Gives every record of the database the structure of today, instead of waiting for its next
-change. By default it only reads, and reports what it would do; README.md says how to use it.
+change. By default it only reads, and reports what it would do; docs/install.md says
+how to use it.
 
     python -m scripts.update_database --report FILE --questions FILE
     python -m scripts.update_database --make-copy FOLDER

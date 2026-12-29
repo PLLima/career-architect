@@ -73,7 +73,8 @@ def _percent_of(halves: int, points: int) -> int:
     return (100 * halves + points) // (2 * points)
 
 
-def _level_of(score: int) -> MatchLevel:
+def level_of(score: int) -> MatchLevel:
+    """The word for a number."""
     return next(level for least, level in _LEVELS if score >= least)
 
 
@@ -110,4 +111,4 @@ def count_match(judged: Iterable[tuple[str, str]]) -> MatchCount:
     if not whole:
         return MatchCount(None, None, parts)
     score = (sum(part.share * (part.percent or 0) for part in parts) + 50) // 100
-    return MatchCount(score, _level_of(score), parts)
+    return MatchCount(score, level_of(score), parts)

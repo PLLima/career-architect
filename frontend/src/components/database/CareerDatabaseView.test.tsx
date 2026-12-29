@@ -8,7 +8,6 @@ import type {
   ProfileSectionName,
 } from '../../api/profileTypes';
 import { keptDraftOf } from '../../hooks/useKeptDraft';
-import { ENTRY_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CareerDatabaseView } from './CareerDatabaseView';
 import {
   PROFILE_SECTIONS,
@@ -19,6 +18,7 @@ import {
 } from './sectionMeta';
 import { fillRequired } from '../../test/fillRequired';
 import { chooseOption } from '../../test/selectMenu';
+import { ENTRY_DRAFT_KEY } from '../../utils/workKeys';
 
 function makeSeedProfile(): ProfessionalProfile {
   return {

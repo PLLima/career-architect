@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepAttachments, loadKeptAttachments } from './keptAttachments';
 import { loadStoredObject, saveStoredRecord } from './storedRecord';
 import { LAST_CHANGES_KEY, forgetOldWork, goesOn, noteChange, saveWork } from './workAge';
-import { APPLICATION_DRAFT_KEY, UNSAVED_DOCUMENTS_KEY } from './workKeys';
-import { ENTRY_DRAFT_KEY } from './unsavedForms';
+import { APPLICATION_DRAFT_KEY, ENTRY_DRAFT_KEY, UNSAVED_DOCUMENTS_KEY } from './workKeys';
 
 const DRAFT = { kind: 'new', id: '', draft: { role: 'TEST Intern' } };
 const inDays = (days: number) => new Date(Date.UTC(2027, 0, 1 + days, 12));

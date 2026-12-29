@@ -19,7 +19,7 @@ import { announce } from '../../utils/announce';
 import { currentLabel, stepLabel } from '../../utils/applicationStatus';
 import { errorMessage } from '../../utils/errorMessage';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
-import { APPLICATION_DRAFT_KEY, APPLICATION_FORMS } from '../../utils/unsavedForms';
+import { APPLICATION_FORMS } from '../../utils/unsavedForms';
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -33,6 +33,7 @@ import { PostingDialog } from './PostingDialog';
 import { SituationFilter } from './SituationFilter';
 import { StageOrderDialog } from './StageOrderDialog';
 import { StatusDialog } from './StatusDialog';
+import { APPLICATION_DRAFT_KEY } from '../../utils/workKeys';
 
 interface OpenDialog {
   action: ApplicationAction | 'new';

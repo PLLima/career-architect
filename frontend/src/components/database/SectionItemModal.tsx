@@ -7,12 +7,12 @@ import type {
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { errorMessage } from '../../utils/errorMessage';
 import { isRecord } from '../../utils/storedRecord';
-import { ENTRY_DRAFT_KEY } from '../../utils/unsavedForms';
 import { FormDialog } from '../ui/FormDialog';
 import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import { LocaleToggleGroup } from './LocalizedFields';
 import { SectionFormFields } from './SectionModalForms';
 import { PROFILE_SECTIONS, createEmptySectionItem } from './sectionMeta';
+import { ENTRY_DRAFT_KEY } from '../../utils/workKeys';
 
 interface SectionItemModalProps {
   section: ProfileSectionName;

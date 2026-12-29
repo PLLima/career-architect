@@ -2,25 +2,23 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { CompileResponse } from './api/types';
-import { UNSAVED_INTAKE_KEY, loadUnsavedIntake } from './components/intake/unsavedIntake';
+import { loadUnsavedIntake } from './components/intake/unsavedIntake';
 import { keptDraftOf } from './hooks/useKeptDraft';
 import { makeDigest } from './test/digest';
 import { createMockApi } from './test/mockStudioApi';
 import { INITIAL_FORM } from './utils/studioRequests';
-import {
-  UNSAVED_DOCUMENTS_KEY,
-  collectUnsavedDocuments,
-  restoreStudio,
-} from './utils/unsavedDocuments';
+import { collectUnsavedDocuments, restoreStudio } from './utils/unsavedDocuments';
+import { unsavedForms } from './utils/unsavedForms';
+import { LAST_CHANGES_KEY } from './utils/workAge';
+import { createInitialWorkspaces } from './utils/workspaceState';
 import {
   APPLICATION_DRAFT_KEY,
   DIGEST_DRAFT_KEY,
   ENTRY_DRAFT_KEY,
   PROFILE_DRAFT_KEY,
-  unsavedForms,
-} from './utils/unsavedForms';
-import { LAST_CHANGES_KEY } from './utils/workAge';
-import { createInitialWorkspaces } from './utils/workspaceState';
+  UNSAVED_DOCUMENTS_KEY,
+  UNSAVED_INTAKE_KEY,
+} from './utils/workKeys';
 
 const LATEX = '\\documentclass{article}';
 const FORM = { ...INITIAL_FORM, role: 'Engineer', company: 'Acme', country: 'France' };

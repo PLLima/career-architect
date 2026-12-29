@@ -11,7 +11,7 @@ import { STAGE_ORDERS } from '../../utils/stageTrack';
 import { loadStoredObject } from '../../utils/storedRecord';
 import { NO_BRIEF } from './applicationMeta';
 import { ApplicationsView } from './ApplicationsView';
-import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
+import { APPLICATION_DRAFT_KEY } from '../../utils/workKeys';
 
 const ENGLISH = {
   englishRuns: {},

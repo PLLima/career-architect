@@ -1,8 +1,8 @@
 import type { IntakeDraft, IntakeTarget } from '../../api/profileTypes';
 import { isRecord, loadStoredObject } from '../../utils/storedRecord';
+import { UNSAVED_INTAKE_KEY } from '../../utils/workKeys';
 
 /** Notes and drafts of an unfinished intake, kept on this computer until they are saved. */
-export const UNSAVED_INTAKE_KEY = 'career-architect:unsaved-intake:v1';
 
 /** The entries one draft request produced, each reviewed in its own card. */
 export interface DraftRound {

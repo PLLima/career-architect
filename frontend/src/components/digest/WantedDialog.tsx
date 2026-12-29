@@ -1,7 +1,6 @@
 import type { Digest, DigestSettings, WantedLevel } from '../../api/digestTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { listOf } from '../../utils/listOf';
-import { DIGEST_DRAFT_KEY } from '../../utils/unsavedForms';
 import { MAX_WORDS_TEXT, findWordError, wordsIn } from '../../utils/wantedWords';
 import { CheckedArea } from '../ui/CheckedField';
 import { choiceCardClass } from '../ui/choiceCard';
@@ -10,6 +9,7 @@ import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import { CountriesField } from './CountriesField';
 import { WANTED_LEVELS, WANTED_LEVEL_LABELS } from './digestMeta';
 import { OwnChoice } from './OwnChoice';
+import { DIGEST_DRAFT_KEY } from '../../utils/workKeys';
 
 interface WantedDraft {
   starts_by_itself: boolean;

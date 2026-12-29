@@ -10,7 +10,6 @@ import type {
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { type ReadLink, usePostingLinks } from '../../hooks/useLinkReader';
 import { checkOptional, tooLong } from '../../utils/contactChecks';
-import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CheckedArea, CheckedField } from '../ui/CheckedField';
 import { CollapsibleFields } from '../ui/CollapsibleFields';
 import { FormDialog } from '../ui/FormDialog';
@@ -25,6 +24,7 @@ import {
 } from './applicationMeta';
 import { PositionFields } from './PositionFields';
 import { PostingTextField } from './PostingTextField';
+import { APPLICATION_DRAFT_KEY } from '../../utils/workKeys';
 
 const MAX_REFERENCE_CHARS = 100;
 const MAX_BRIEF_LINES = 40;

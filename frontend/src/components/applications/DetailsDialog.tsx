@@ -12,7 +12,6 @@ import { applyingStep, canHaveSent, dayAfter, dayBefore } from '../../utils/appl
 import { checkRequired } from '../../utils/contactChecks';
 import { languageName } from '../../utils/languageNames';
 import { localIsoDate } from '../../utils/localTime';
-import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CheckedArea, CheckedField } from '../ui/CheckedField';
 import { CollapsibleFields } from '../ui/CollapsibleFields';
 import { DayField } from '../ui/DayField';
@@ -31,6 +30,7 @@ import {
 import { FoundThroughFields } from './FoundThroughFields';
 import { HistoryFields } from './HistoryFields';
 import { ChannelField, SentDocumentsField } from './SentFields';
+import { APPLICATION_DRAFT_KEY } from '../../utils/workKeys';
 
 const MAX_ANSWERS = 100;
 const checkQuestion = checkRequired('the question', 1_000);

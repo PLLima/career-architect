@@ -14,7 +14,6 @@ import {
   statusOf,
 } from '../../utils/applicationStatus';
 import { today } from '../../utils/days';
-import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { choiceCardClass } from '../ui/choiceCard';
 import { CheckedArea, FieldError } from '../ui/CheckedField';
 import { DayField } from '../ui/DayField';
@@ -23,6 +22,7 @@ import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import { MAX_TEXT_CHARS, documentsOf } from './applicationMeta';
 import { ChannelField, SentDocumentsField } from './SentFields';
 import { StatusField } from './StatusField';
+import { APPLICATION_DRAFT_KEY } from '../../utils/workKeys';
 
 const OTHER = 'other';
 

@@ -5,8 +5,8 @@ import { makeApplication, makeStep } from '../../test/applications';
 import { accessibilityProblems } from '../../test/axe';
 import { STAGE_ORDERS } from '../../utils/stageTrack';
 import { loadStoredObject } from '../../utils/storedRecord';
-import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { StageOrderDialog } from './StageOrderDialog';
+import { APPLICATION_DRAFT_KEY } from '../../utils/workKeys';
 
 function renderDialog(application: Application = makeApplication()) {
   const onSave = vi.fn();

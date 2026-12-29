@@ -24,7 +24,6 @@ import { UNSAVED_DOCUMENTS_KEY } from './workKeys';
  * nobody has published yet, which take minutes and may cost money to write again, and the
  * details of a position that somebody typed.
  */
-export { UNSAVED_DOCUMENTS_KEY };
 
 type KeptDocument = Pick<
   DocumentSlotState,

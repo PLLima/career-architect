@@ -3,7 +3,6 @@ import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { type ReadLink, usePostingLinks } from '../../hooks/useLinkReader';
 import { STATUS_KEYS, statusOf } from '../../utils/applicationStatus';
 import { today } from '../../utils/days';
-import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CheckedArea } from '../ui/CheckedField';
 import { DayField } from '../ui/DayField';
 import { FormDialog } from '../ui/FormDialog';
@@ -13,6 +12,7 @@ import { FoundThroughFields } from './FoundThroughFields';
 import { PositionFields } from './PositionFields';
 import { PostingTextField } from './PostingTextField';
 import { StatusField } from './StatusField';
+import { APPLICATION_DRAFT_KEY } from '../../utils/workKeys';
 
 interface NewDraft
   extends FoundThrough,

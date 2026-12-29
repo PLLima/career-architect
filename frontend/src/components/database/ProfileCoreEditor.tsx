@@ -11,7 +11,6 @@ import {
   isHttpUrl,
   normalizeDisplayHref,
 } from '../../utils/displayLinks';
-import { PROFILE_DRAFT_KEY } from '../../utils/unsavedForms';
 import { getShownWebsiteProjects, getWebsiteMaxProjects } from '../../utils/websiteSlots';
 import { LocaleToggleGroup } from './LocalizedFields';
 import { ProfileCoreForm } from './ProfileCoreForm';
@@ -19,6 +18,7 @@ import { AUTO_PAGE_CAP_LABEL, CORE_CARD_CLASS, CORE_GRID_CLASS } from './profile
 import { FormattedCareerText } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
 import { FORM_GRID_2_CLASS } from './SectionModalHelpers';
+import { PROFILE_DRAFT_KEY } from '../../utils/workKeys';
 
 interface ProfileCoreEditorProps {
   profile: ProfessionalProfile;

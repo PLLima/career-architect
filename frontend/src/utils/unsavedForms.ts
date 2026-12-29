@@ -4,13 +4,12 @@ import {
 } from '../components/database/sectionMeta';
 import { forgetDraft, keptDraftOf } from '../hooks/useKeptDraft';
 import { goesOn } from './workAge';
-import { APPLICATION_DRAFT_KEY } from './workKeys';
-
-/** Where each form keeps what was not saved yet, on this computer. */
-export { APPLICATION_DRAFT_KEY };
-export const ENTRY_DRAFT_KEY = 'career-architect:unsaved-entry:v1';
-export const PROFILE_DRAFT_KEY = 'career-architect:unsaved-profile:v1';
-export const DIGEST_DRAFT_KEY = 'career-architect:unsaved-digest:v1';
+import {
+  APPLICATION_DRAFT_KEY,
+  DIGEST_DRAFT_KEY,
+  ENTRY_DRAFT_KEY,
+  PROFILE_DRAFT_KEY,
+} from './workKeys';
 
 /** The forms of an application, by the name its draft is kept under. */
 export const APPLICATION_FORMS = ['new', 'status', 'stages', 'details', 'posting'] as const;

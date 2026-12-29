@@ -72,16 +72,12 @@ import { GitHubImportDialog } from './GitHubImportDialog';
 import { IntakeDeleteCard } from './IntakeDeleteCard';
 import { IntakeDraftCard } from './IntakeDraftCard';
 import { CommitAllBar } from './CommitAllBar';
-import {
-  type DraftRound,
-  UNSAVED_INTAKE_KEY,
-  loadUnsavedIntake,
-  withEdits,
-} from './unsavedIntake';
+import { type DraftRound, loadUnsavedIntake, withEdits } from './unsavedIntake';
 import { useCommitAll } from './useCommitAll';
 import { errorMessage as describeError } from '../../utils/errorMessage';
 import { DismissButton } from '../ui/DismissButton';
 import { togglePillClass } from '../ui/togglePill';
+import { UNSAVED_INTAKE_KEY } from '../../utils/workKeys';
 
 const INTAKE_SECTIONS: ReadonlyArray<{
   value: IntakeTarget;

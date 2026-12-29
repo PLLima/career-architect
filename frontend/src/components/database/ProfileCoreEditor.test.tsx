@@ -8,7 +8,7 @@ import type {
 import { ProfileCoreEditor } from './ProfileCoreEditor';
 import { chooseOption } from '../../test/selectMenu';
 import { keptDraftOf } from '../../hooks/useKeptDraft';
-import { PROFILE_DRAFT_KEY } from '../../utils/unsavedForms';
+import { PROFILE_DRAFT_KEY } from '../../utils/workKeys';
 
 function buildProfile(
   overrides: Partial<ProfessionalProfile> = {},

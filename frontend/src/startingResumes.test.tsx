@@ -4,7 +4,8 @@ import { App } from './App';
 import type { StartingResume } from './api/types';
 import { createMockApi } from './test/mockStudioApi';
 import { chooseCountry, chooseOption } from './test/selectMenu';
-import { UNSAVED_DOCUMENTS_KEY, restoreStudio } from './utils/unsavedDocuments';
+import { restoreStudio } from './utils/unsavedDocuments';
+import { UNSAVED_DOCUMENTS_KEY } from './utils/workKeys';
 
 const RESUMES: StartingResume[] = [
   {

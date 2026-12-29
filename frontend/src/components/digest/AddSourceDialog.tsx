@@ -4,10 +4,10 @@ import type { Digest } from '../../api/digestTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { type Check, checkLink, checkOptional } from '../../utils/contactChecks';
 import { errorMessage } from '../../utils/errorMessage';
-import { DIGEST_DRAFT_KEY } from '../../utils/unsavedForms';
 import { CheckedField } from '../ui/CheckedField';
 import { FormDialog } from '../ui/FormDialog';
 import { RestoredDraftNote } from '../ui/RestoredDraftNote';
+import { DIGEST_DRAFT_KEY } from '../../utils/workKeys';
 
 const MAX_NAME_CHARS = 100;
 const checkListName = checkOptional(MAX_NAME_CHARS);

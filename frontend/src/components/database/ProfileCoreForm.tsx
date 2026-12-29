@@ -13,7 +13,6 @@ import {
   checkWebsite,
 } from '../../utils/contactChecks';
 import { buildCoreDraft } from '../../utils/profileCore';
-import { PROFILE_DRAFT_KEY } from '../../utils/unsavedForms';
 import { WEBSITE_MAX_PROJECTS_LIMIT, getShownWebsiteProjects } from '../../utils/websiteSlots';
 import { CheckedField, FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { PhoneField } from '../ui/PhoneField';
@@ -23,6 +22,7 @@ import { WholeNumberField } from '../ui/WholeNumberField';
 import { LocalizedStringInput } from './LocalizedFields';
 import { AUTO_PAGE_CAP_LABEL, CORE_CARD_CLASS, CORE_GRID_CLASS } from './profileCoreLayout';
 import { FORM_GRID_2_CLASS, FORM_GRID_3_CLASS } from './SectionModalHelpers';
+import { PROFILE_DRAFT_KEY } from '../../utils/workKeys';
 
 /** Mirrors `SENIOR_RESUME_YOE_THRESHOLD` in `src/utils/pdf_compiler.py`. */
 const AUTO_TWO_PAGE_MIN_YEARS = 8;

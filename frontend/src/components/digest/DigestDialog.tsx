@@ -5,12 +5,13 @@ import type { JobDigest } from '../../hooks/useJobDigest';
 import { forgetDraft } from '../../hooks/useKeptDraft';
 import { announce } from '../../utils/announce';
 import { errorMessage } from '../../utils/errorMessage';
-import { DIGEST_DRAFT_KEY, type DigestForm } from '../../utils/unsavedForms';
+import { type DigestForm } from '../../utils/unsavedForms';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { AddSourceDialog } from './AddSourceDialog';
 import { CopiedPageDialog } from './CopiedPageDialog';
 import { PostingTextDialog } from './PostingTextDialog';
 import { WantedDialog } from './WantedDialog';
+import { DIGEST_DRAFT_KEY } from '../../utils/workKeys';
 
 export type OpenDialog =
   | { [Form in DigestForm]: { form: Form } }[DigestForm]

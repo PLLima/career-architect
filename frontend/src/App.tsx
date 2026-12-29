@@ -31,7 +31,6 @@ import type { DatabaseNavKey } from './components/database/sectionMeta';
 import { DigestView } from './components/digest/DigestView';
 import { ErrorAlertBanner } from './components/ErrorAlertBanner';
 import { MultimodalIntakeView } from './components/intake/MultimodalIntakeView';
-import { UNSAVED_INTAKE_KEY } from './components/intake/unsavedIntake';
 import { JobConfigSidebar } from './components/JobConfigSidebar';
 import { MainMenuHome } from './components/MainMenuHome';
 import type { DocumentTab } from './components/DocumentSwitcher';
@@ -114,7 +113,6 @@ import {
   workspaceHasOutput,
 } from './utils/workspaceState';
 import {
-  UNSAVED_DOCUMENTS_KEY,
   collectUnsavedDocuments,
   hasJobDetails,
   restoreStudio,
@@ -138,6 +136,7 @@ import { saveStoredRecord } from './utils/storedRecord';
 import { goesOn } from './utils/workAge';
 import type { UnsavedForms } from './utils/unsavedForms';
 import { handleTabListKeys } from './utils/tabListKeys';
+import { UNSAVED_DOCUMENTS_KEY, UNSAVED_INTAKE_KEY } from './utils/workKeys';
 
 /** Where a document stands when nothing is done with it any more. */
 const restingStatus = (doc: DocumentSlotState): ProcessItemStatus =>

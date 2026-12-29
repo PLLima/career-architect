@@ -9,12 +9,12 @@ import {
   isPossibleOrder,
   isSameOrder,
 } from '../../utils/stageTrack';
-import { APPLICATION_DRAFT_KEY } from '../../utils/unsavedForms';
 import { choiceCardClass } from '../ui/choiceCard';
 import { FormDialog } from '../ui/FormDialog';
 import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import { OwnOrderFields } from './OwnOrderFields';
 import { StageIcons } from './StageIcons';
+import { APPLICATION_DRAFT_KEY } from '../../utils/workKeys';
 
 const OWN = 'own';
 /** What can be chosen. */

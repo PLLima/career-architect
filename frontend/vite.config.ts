@@ -14,7 +14,8 @@ export default defineConfig({
     strictPort: true,
   },
   build: {
-    chunkSizeWarningLimit: 600,
+    // The app reads its files from the disk, where a larger one costs next to nothing.
+    chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
         manualChunks(id) {

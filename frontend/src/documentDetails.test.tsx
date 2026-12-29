@@ -12,8 +12,9 @@ import {
 } from './utils/documentDetails';
 import { applicationIdOf } from './utils/formValidation';
 import { INITIAL_FORM } from './utils/studioRequests';
-import { UNSAVED_DOCUMENTS_KEY, restoreStudio } from './utils/unsavedDocuments';
+import { restoreStudio } from './utils/unsavedDocuments';
 import { createEmptyDocSlot, createInitialWorkspaces } from './utils/workspaceState';
+import { UNSAVED_DOCUMENTS_KEY } from './utils/workKeys';
 
 const LATEX = '\\documentclass{article}';
 const ACME = { role: 'Engineer', company: 'Acme', country: 'France' };

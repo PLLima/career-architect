@@ -8,8 +8,8 @@ import {
   loadKeptAttachments,
 } from '../utils/keptAttachments';
 import { noteChange } from '../utils/workAge';
-import { UNSAVED_DOCUMENTS_KEY } from '../utils/workKeys';
 import type { AttachmentList } from './useAttachmentList';
+import { UNSAVED_DOCUMENTS_KEY } from '../utils/workKeys';
 
 /** What a kept copy holds: another value means that it has to be written again. */
 const contentOf = (items: readonly KeptAttachment[]): string =>

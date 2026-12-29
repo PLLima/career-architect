@@ -70,8 +70,8 @@ import {
 } from './sectionMeta';
 import { forgetDraft, keptDraftOf } from '../../hooks/useKeptDraft';
 import { errorMessage } from '../../utils/errorMessage';
-import { ENTRY_DRAFT_KEY } from '../../utils/unsavedForms';
 import { saveArchivedDocuments } from '../../utils/localExport';
+import { ENTRY_DRAFT_KEY } from '../../utils/workKeys';
 
 interface CareerDatabaseViewProps {
   api: StudioApiClient;

@@ -145,7 +145,6 @@ export interface DigestProgress {
   total: number;
   source: string;
   read_jobs: number;
-  fitting: number;
   new_jobs: number;
 }
 

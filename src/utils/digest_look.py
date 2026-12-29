@@ -136,7 +136,7 @@ class Look:  # pylint: disable=too-many-instance-attributes
         self._pages = _Pages(MAX_PAGES)
         self._news: queue.SimpleQueue[LookProgress] = queue.SimpleQueue()
         self._progress = LookProgress(
-            done=0, total=len(plan.sources), source="", read_jobs=0, fitting=0, new_jobs=0
+            done=0, total=len(plan.sources), source="", read_jobs=0, new_jobs=0
         )
         self._counting = threading.Lock()
         # The sources that were not reached, as long as no other one was, either.
@@ -183,7 +183,6 @@ class Look:  # pylint: disable=too-many-instance-attributes
             update={
                 "done": len(done),
                 "read_jobs": sum(state.read for state in read),
-                "fitting": sum(state.fitting for state in read),
                 "new_jobs": sum(not self._judge.judge(job).left_out for job in new),
             }
         )
@@ -271,7 +270,7 @@ class Look:  # pylint: disable=too-many-instance-attributes
                     self._digests.save_state(key, unreached)
                 self._unreached = None
                 self._digests.save_state(found.source.key, state)
-        self._tell(found.source, done=1, fitting=found.fitting)
+        self._tell(found.source, done=1)
 
     # -- The pages of new jobs --------------------------------------------------------------------
 

@@ -344,7 +344,6 @@ class LookProgress(BaseModel):
     total: int
     source: str
     read_jobs: int
-    fitting: int
     new_jobs: int
 
 

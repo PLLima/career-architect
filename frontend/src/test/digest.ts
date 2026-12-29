@@ -134,7 +134,6 @@ export const makeProgress = (
     total: 4,
     source: 'Acme Robotics',
     read_jobs: 1200,
-    fitting: 3,
     new_jobs: 2,
     ...patch,
   },

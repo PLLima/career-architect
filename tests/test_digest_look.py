@@ -126,9 +126,7 @@ class LookTest(unittest.TestCase):
         self.assertTrue(all(job.text for job in jobs.values()))
         self.assertEqual((steps[0].done, steps[0].total), (0, 3))
         last = steps[-1]
-        self.assertEqual(
-            (last.done, last.read_jobs, last.fitting, last.new_jobs), (3, 5, 3, 3), last
-        )
+        self.assertEqual((last.done, last.read_jobs, last.new_jobs), (3, 5, 3), last)
         self.assertIsNotNone(digest.stored.look and digest.stored.look.finished_at)
         acme = digest.stored.states["acme"]
         self.assertEqual((acme.status, acme.total, acme.read, acme.fitting), ("read", 3, 3, 1))

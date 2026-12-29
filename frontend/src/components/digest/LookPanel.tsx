@@ -42,12 +42,11 @@ function Introduction({ digest: { sources } }: { digest: Digest }) {
 }
 
 function Progress({ progress }: { progress: DigestProgress | null }) {
-  const { done, total, source, read_jobs: read, fitting, new_jobs: found } = progress ?? {
+  const { done, total, source, read_jobs: read, new_jobs: found } = progress ?? {
     done: 0,
     total: 0,
     source: '',
     read_jobs: 0,
-    fitting: 0,
     new_jobs: 0,
   };
   const share = total > 0 ? Math.min(1, done / total) : 0;
@@ -73,7 +72,6 @@ function Progress({ progress }: { progress: DigestProgress | null }) {
       <p className="flex cursor-text select-text flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-secondary">
         <span className="font-medium text-text-primary">{lists}</span>
         <span>{countOfJobs(read)} read</span>
-        <span>{fitting === 1 ? '1 fits' : `${fitting} fit`}</span>
         <span>{found} new</span>
       </p>
       {source && (

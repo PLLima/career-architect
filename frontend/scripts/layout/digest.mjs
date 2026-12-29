@@ -182,7 +182,6 @@ export const lookProgress = {
     total: 63,
     source: 'Gamma Robotics and Autonomous Systems International',
     read_jobs: 31_212,
-    fitting: 38,
     new_jobs: 14,
   },
 };

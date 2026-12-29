@@ -53,12 +53,10 @@ describe('the look for jobs', () => {
     expect(bar).toHaveAttribute('aria-valuemax', '4');
     expect(panel()).toHaveTextContent('1 of 4 lists read');
     expect(panel()).toHaveTextContent('1,200 jobs read');
-    expect(panel()).toHaveTextContent('3 fit');
     expect(panel()).toHaveTextContent('2 new');
     expect(panel()).toHaveTextContent('Reading Acme Robotics');
     expect(screen.getByText('25% of the lists are read.')).toHaveAttribute('role', 'status');
-    act(() => look.say(makeProgress({ fitting: 1, source: '' })));
-    expect(panel()).toHaveTextContent('1 fits');
+    act(() => look.say(makeProgress({ source: '' })));
     expect(panel()).not.toHaveTextContent('Reading');
 
     fetchDigest.mockResolvedValue(makeDigest({ look: { state: 'unfinished', waiting_pages: 1 } }));

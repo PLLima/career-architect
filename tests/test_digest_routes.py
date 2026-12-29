@@ -157,7 +157,7 @@ class FirstLookTest(DigestApiTest):
         self.assertEqual({name for name, _ in events[:-1]}, {"progress"})
         self.assertEqual(
             events[-2][1],
-            {**events[-2][1], "done": 2, "total": 2, "read_jobs": 4, "fitting": 2, "new_jobs": 2},
+            {**events[-2][1], "done": 2, "total": 2, "read_jobs": 4, "new_jobs": 2},
         )
         name, data = events[-1]
         self.assertEqual(name, "done")

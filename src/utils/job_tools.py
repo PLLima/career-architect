@@ -73,10 +73,10 @@ class _Name:
 
 
 @lru_cache(maxsize=8)
-def _names_for(skills: tuple[str, ...]) -> Mapping[str, Sequence[_Name]]:
+def _names_for(skills: tuple[str, ...], *, are_alone: bool = False) -> Mapping[str, list[_Name]]:
     """
-    The names to look for, by their first word: those that are known, and the skills of a person
-    that are not.
+    The names to look for, by their first word: those that are known, unless the skills are
+    looked for alone, and the skills of a person that are not.
     """
     taken = {nfkd_key(name) for names in _KNOWN for name in names}
     own = [
@@ -85,7 +85,7 @@ def _names_for(skills: tuple[str, ...]) -> Mapping[str, Sequence[_Name]]:
         if taken.isdisjoint(map(nfkd_key, spellings_of(skill)))
     ]
     names: dict[str, list[_Name]] = {}
-    for tool in (*_KNOWN, *own):
+    for tool in own if are_alone else (*_KNOWN, *own):
         for name in dict.fromkeys(tool):
             key = nfkd_key(name)
             if first := _WORD_RE.search(key):
@@ -104,12 +104,10 @@ def tool_skills(profile: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(filter(None, names))
 
 
-def tools_in(text: str, skills: tuple[str, ...]) -> tuple[str, ...]:
-    """The tools and methods that a text names, in the order in which it does."""
+def _named_in(text: str, names: Mapping[str, Sequence[_Name]]) -> tuple[str, ...]:
     # Line by line, because to look for each name in a whole text takes much longer.
     lines = [(line, nfkd_key(line)) for line in text[:_MAX_CHARS].split("\n")]
     words = {word for _, plain in lines for word in _WORD_RE.findall(plain)}
-    names = _names_for(skills)
     named: dict[str, tuple[int, int]] = {}
     for tool in (tool for first in words & names.keys() for tool in names[first]):
         for number, (line, plain) in enumerate(lines):
@@ -120,6 +118,21 @@ def tools_in(text: str, skills: tuple[str, ...]) -> tuple[str, ...]:
                 named[tool.shown] = min(place, named.get(tool.shown, place))
                 break
     return tuple(sorted(named, key=lambda shown: (named[shown], shown)))
+
+
+def tools_in(text: str, skills: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """The tools and methods that a text names, in the order in which it does."""
+    return _named_in(text, _names_for(skills))
+
+
+def has_own_tools(skills: tuple[str, ...]) -> bool:
+    """Whether somebody has skills that are none of the known tools."""
+    return bool(_names_for(skills, are_alone=True))
+
+
+def own_tools_in(text: str, skills: tuple[str, ...]) -> tuple[str, ...]:
+    """The skills of a person that a text names, and that are none of the known tools."""
+    return _named_in(text, _names_for(skills, are_alone=True))
 
 
 def proven_by(career: Career, tools: Sequence[str]) -> frozenset[str]:

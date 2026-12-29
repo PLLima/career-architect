@@ -13,20 +13,18 @@ one is for hundreds of jobs, costs nothing, and gives only a first idea.
 from __future__ import annotations
 
 import re
-from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 
-from src.utils.job_fields import CLEAR_HITS, FIELDS, fields_in, fields_in_text
-from src.utils.job_levels import JobLevel, level_in_text, levels_of
+from src.utils.job_fields import FIELDS, fields_in
+from src.utils.job_levels import JobLevel, levels_of
 from src.utils.job_places import countries_of, is_remote
+from src.utils.job_text import TextFacts
 from src.utils.job_tools import tools_in
 from src.utils.latex_formatting import nfkd_key
 from src.utils.match_score import MatchLevel, level_of
 
-# Whoever changes how a job is judged or counted raises it.
-FIT_VERSION: Final = 1
 _FIELD_SHARE: Final = 50
 _SKILLS_SHARE: Final = 50
 # With fewer tools in a text, their share would say more than the text does.
@@ -60,7 +58,8 @@ class SeenJob:
     department: str = ""
     places: tuple[str, ...] = ()
     workplace: str = ""
-    text: str = ""
+    # What its text says, once that is known.
+    says: TextFacts | None = None
 
 
 @dataclass(frozen=True)
@@ -104,7 +103,9 @@ def _reason_to_leave_out(
 
 def judge(job: SeenJob, wanted: Wanted) -> Judgment:
     """Whether a job is what somebody looks for. Without a clear answer, it is not left out."""
-    levels = level_in_text(levels_of(job.title, job.contract, job.department), job.text)
+    levels = levels_of(job.title, job.contract, job.department)
+    if levels == ("unclear",) and job.says and job.says.is_internship:
+        levels = ("internship",)
     known = Judgment(levels, countries_of(job.places))
     if reason := _reason_to_leave_out(job, wanted, levels, known.countries):
         return replace(known, left_out=reason)
@@ -115,137 +116,45 @@ def judge(job: SeenJob, wanted: Wanted) -> Judgment:
     if not named.says_nothing:
         return replace(known, left_out="field")
     by_department = _names_of(fields_in(job.department).fields, wanted, job.department)
-    if not job.text:
+    if job.says is None:
         return replace(known, fields=by_department, needs_text=not by_department)
     # In doubt, a job of the right level is shown.
-    least = CLEAR_HITS if "unclear" in levels else 1
-    names = _names_of(fields_in_text(job.text, least), wanted, "") or by_department
+    about = job.says.main_fields if "unclear" in levels else job.says.fields
+    names = _names_of(about, wanted, "") or by_department
     return replace(known, fields=names, left_out="" if names else "field")
 
 
-# What a posting asks for that a number cannot weigh, because it can rule a person out. Only
-# sentences that say it clearly count.
+# What the title of a job asks for that a number cannot weigh, because it can rule a person out.
 _PHD_TITLE = re.compile(r"\b(?:ph\.?d|doctora(?:te|l)|postdoc)", re.IGNORECASE)
 _BELOW_PHD = re.compile(
     r"\b(?:b\.?sc?|m\.?sc?|m[12]|bachelor|master|undergrad\w*|bac ?\+ ?[3-5])\b",
     re.IGNORECASE,
 )
-_PHD_TEXT = re.compile(
-    r"(?:pursuing|enrolled in|completing|working towards?) (?:an? |your )?"
-    r"(?:[\w-]+ ){0,2}ph\.?d(?!\w)(?![^.\n]{0,60}\b(?:or|master|bachelor|ms|msc)\b)",
-    re.IGNORECASE,
-)
-_US_ONLY = re.compile(
-    r"\bITAR\b|\bU\.?S\.? (?:citizen(?:ship)?s?|persons?)\b(?! or equivalent)"
-    r"|(?:active|obtain|eligib\w+ for) (?:an? )?(?:[\w/.]+ ){0,3}security clearance",
-    re.IGNORECASE,
-)
-_NO_VISA = re.compile(
-    r"(?:not|unable|cannot|can't|won't|no)\b[^.\n]{0,60}\b(?:sponsor\w*)\b[^.\n]{0,40}"
-    r"|without (?:the need for |requiring )?(?:visa |employer )?sponsorship",
-    re.IGNORECASE,
-)
 _HIGH_SCHOOL = re.compile(r"\bhigh[ -]school (?:intern\w*|students?|program\w*)", re.IGNORECASE)
-_LANGUAGES: Final = {
-    "German": "german|deutsch|allemand|alemao|deutschkenntnisse",
-    "Dutch": "dutch|nederlands|neerlandais",
-    "Spanish": "spanish|espagnol|espanhol|espanol",
-    "Italian": "italian|italien|italiano",
-    "French": "french|francais|frances",
-    "Portuguese": "portuguese|portugais|portugues",
-    "English": "english|anglais|ingles|englisch",
-    "Mandarin": "mandarin|chinese|cantonese",
-    "Japanese": "japanese|japonais",
-    "Korean": "korean",
-    "Polish": "polish",
-    "Swedish": "swedish",
-    "Danish": "danish",
-    "Arabic": "arabic",
-    "Hebrew": "hebrew",
-}
-_ASKS_WELL = (
-    r"fluen\w+|proficien\w+|native|mother tongue|business[ -]level|c1|c2|courante?s?|couramment|"
-    r"bilingu\w+|maitrise\w*|fliessend\w*|verhandlungssicher\w*|very good|excellent|strong"
-)
-_ANY_LANGUAGE = re.compile(rf"\b(?:{'|'.join(_LANGUAGES.values())})\b")
-_NOT_NEEDED = re.compile(
-    r"\b(?:plus|bonus|nice to have|advantage\w*|asset|preferred|preferably|desirable|ideally|"
-    r"beneficial|atout|souhaite\w*|apprecie\w*|von vorteil|or another|other)\b"
-)
-# Common words of a language that no other one here has.
-_COMMON_WORDS: Final = {
-    "German": "und|der|die|das|mit|für|wir|sie|oder|bei|werden|deine|ihre",
-    "Dutch": "het|een|van|voor|wij|je|jij|zijn|onze|naar|bij",
-    "Spanish": "los|las|para|con|una|más|nuestro|trabajo|experiencia|equipo|del",
-    "Italian": "gli|della|delle|che|per|sono|lavoro|esperienza|nostro|con",
-    "French": "les|des|vous|nous|une|dans|pour|avec|votre|est|sur",
-    "Portuguese": "você|para|com|uma|não|dos|nossa|em|experiência|trabalho|são",
-    "Polish": "jest|oraz|się|dla|pracy|będzie|nas|przez",
-    "Swedish": "och|att|som|för|med|vi|är|din|ett|av",
-    "Danish": "og|at|til|med|vi|er|du|af|for|den",
-}
-_WORDS_OF: Final = {name: frozenset(words.split("|")) for name, words in _COMMON_WORDS.items()}
-_ENGLISH_WORDS: Final = ("the", "and", "you", "with", "our")
-_MIN_COMMON_WORDS = 25
-_NOTE_CHARS = 20_000
 
 
-def _written_in(text: str) -> str:
-    """The language of a text other than English, or nothing."""
-    words = Counter(re.findall(r"[^\W\d_]+", text.lower()))
-    if words.total() < _MIN_COMMON_WORDS * 3:
-        return ""
-    counts = {
-        language: sum(words[word] for word in common) for language, common in _WORDS_OF.items()
-    }
-    language = max(counts, key=counts.__getitem__)
-    is_english = sum(words[word] for word in _ENGLISH_WORDS)
-    return language if counts[language] > max(_MIN_COMMON_WORDS, 2 * is_english) else ""
-
-
-def _languages_asked(text: str) -> list[str]:
-    """The languages that a posting asks to speak well, in a sentence that says so."""
-    asked: dict[str, None] = {}
-    for sentence in re.split(r"[.\n;•]", nfkd_key(text)):
-        if not _ANY_LANGUAGE.search(sentence) or _NOT_NEEDED.search(sentence):
-            continue
-        for language, names in _LANGUAGES.items():
-            near = (
-                rf"(?:{_ASKS_WELL})\b.{{0,40}}\b(?:{names})\b"
-                rf"|\b(?:{names})\b.{{0,25}}\b(?:{_ASKS_WELL})\b"
-            )
-            if language not in asked and re.search(near, sentence):
-                asked[language] = None
-    return list(asked)
-
-
-def notes_on(title: str, text: str, *, spoken: Collection[str], has_doctorate: bool) -> list[str]:
+def notes_on(
+    title: str, says: TextFacts, *, spoken: Collection[str], has_doctorate: bool
+) -> list[str]:
     """
     What can rule somebody out, in sentences. `spoken` are the languages they speak, by their
     English names; without any, nothing is said about languages.
     """
-    part = text[:_NOTE_CHARS]
-    small = part.lower()
-
-    def says(form: re.Pattern[str], *signs: str) -> bool:
-        """Whether a text says something, which it cannot without one of the signs."""
-        return any(sign in small for sign in signs) and form.search(part) is not None
-
     notes = []
     asks_for_phd = _PHD_TITLE.search(title) and not _BELOW_PHD.search(title)
-    if not has_doctorate and (asks_for_phd or says(_PHD_TEXT, "phd", "ph.d")):
+    if not has_doctorate and (asks_for_phd or says.asks_for_phd):
         notes.append("Asks for a PhD, or for studies that lead to one.")
     if _HIGH_SCHOOL.search(title):
         notes.append("Is for high-school students.")
-    if says(_US_ONLY, "itar", "citizen", "s person", "s. person", "clearance"):
+    if says.is_for_us_only:
         notes.append("Asks for US citizenship, permanent residence or a security clearance.")
-    elif says(_NO_VISA, "sponsor"):
+    elif says.has_no_visa:
         notes.append("Does not sponsor a work visa.")
-    language = _written_in(part)
-    asked = [name for name in _languages_asked(part) if spoken and name not in spoken]
-    if spoken and language and language not in spoken:
-        notes.append(f"The job posting is in {language}.")
-        asked = [name for name in asked if name != language]
+    if not spoken:
+        return notes
+    if says.language and says.language not in spoken:
+        notes.append(f"The job posting is in {says.language}.")
+    asked = [name for name in says.languages if name not in spoken and name != says.language]
     if asked:
         notes.append(f"Asks for {' and '.join(asked[:2])}.")
     return notes
@@ -279,6 +188,8 @@ def _field_part(judged: Judgment, share: int) -> FitPart:
         return FitPart("field", 100, share, judged.fields, reason=reason)
     if judged.fields:
         return FitPart("field", 50, share, judged.fields, reason="Only the text is about it.")
+    if judged.left_out == "field":
+        return FitPart("field", 0, share, reason="It is in none of the fields that you look for.")
     return FitPart("field", 0, share, reason="Its field of work is not known yet.")
 
 
@@ -304,6 +215,11 @@ def count_fit(judged: Judgment, tools: Sequence[str], proven: Collection[str]) -
     return Fit(score, level_of(score), parts)
 
 
-def tools_named(job: SeenJob, skills: tuple[str, ...]) -> tuple[str, ...]:
-    """The tools and methods that a job names in its title or text."""
-    return tools_in(f"{job.title}\n{job.text}", skills)
+def tools_named(
+    title: str, says: TextFacts, skills: tuple[str, ...], more: Sequence[str] = ()
+) -> tuple[str, ...]:
+    """
+    The tools and methods that a job names in its title or text. `more` are the skills of the
+    person that its text names, and that the app does not know.
+    """
+    return tuple(dict.fromkeys((*tools_in(title, skills), *says.tools, *more)))

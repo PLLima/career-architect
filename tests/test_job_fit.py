@@ -17,7 +17,14 @@ from src.utils.job_fit import (
 )
 from src.utils.job_levels import JobLevel, level_in_text, levels_of
 from src.utils.job_places import countries_of, is_remote
-from src.utils.job_tools import proven_by, tool_skills, tools_in
+from src.utils.job_text import read_facts
+from src.utils.job_tools import (
+    has_own_tools,
+    own_tools_in,
+    proven_by,
+    tool_skills,
+    tools_in,
+)
 from src.utils.match_career import read_career
 
 WANTED = Wanted(frozenset({"quant", "software", "machine_learning"}), frozenset({"internship"}))
@@ -272,15 +279,25 @@ class JudgmentTest(unittest.TestCase):
     def test_the_text_decides_when_the_title_says_nothing(self) -> None:
         """Then the field is only known from the text."""
         text = "You will write software with our traders. "
-        judged = judge(SeenJob("Intern 2027", text=text), WANTED)
+        judged = judge(SeenJob("Intern 2027", says=read_facts(text)), WANTED)
         self.assertEqual(judged.fields, ("Quantitative Finance", "Software Engineering"))
         self.assertFalse(judged.is_in_title)
-        self.assertEqual(self._reason(SeenJob("Intern 2027", text="You sell shoes.")), "field")
+        about_shoes = SeenJob("Intern 2027", says=read_facts("You sell shoes."))
+        self.assertEqual(self._reason(about_shoes), "field")
         by_department = judge(SeenJob("Intern 2027", department="Software"), WANTED)
         self.assertEqual(
             (by_department.fields, by_department.needs_text),
             (("Software Engineering",), False),
         )
+
+    def test_the_text_settles_the_level(self) -> None:
+        """A program for students is an internship, and then one word about the field is enough."""
+        text = "During this internship, you will write software."
+        judged = judge(SeenJob("Launchpad Program 2027", says=read_facts(text)), WANTED)
+        self.assertEqual(judged.levels, ("internship",))
+        self.assertEqual(judged.fields, ("Software Engineering",))
+        unclear = judge(SeenJob("Launchpad Program 2027", says=read_facts("Our software.")), WANTED)
+        self.assertEqual((unclear.levels, unclear.left_out), (("unclear",), "field"))
 
     def test_own_words_and_own_focus_areas(self) -> None:
         """They can bring a job back that no field of the app names."""
@@ -332,6 +349,15 @@ class ToolTest(unittest.TestCase):
         )
         self.assertEqual(tool_skills({"skills": None}), ())
 
+    def test_the_skills_that_the_app_does_not_know_are_looked_for_alone(self) -> None:
+        """What a text says about the known tools is stored with it, and theirs are not."""
+        skills = tool_skills(PROFILE)
+        self.assertTrue(has_own_tools(skills))
+        self.assertFalse(has_own_tools(("Python", "C++")))
+        self.assertEqual(
+            own_tools_in("Python, C++ and formal verification.", skills), ("Formal Verification",)
+        )
+
     def test_what_the_career_database_proves(self) -> None:
         """By a skill, a link or a text, under any name of the tool."""
         career = read_career(PROFILE)
@@ -367,14 +393,15 @@ class FitTest(unittest.TestCase):
         self.assertIn("own words", count_fit(by_word, (), set()).parts[0].reason)
 
     def test_the_title_names_tools_too(self) -> None:
-        """Some titles say more than the text."""
-        self.assertEqual(
-            tools_named(SeenJob("C++ Intern", text="You know Rust."), ()),
-            ("C++", "Rust"),
-        )
+        """Some titles say more than the text, and the skills of the person come last."""
+        says = read_facts("You know Rust and C++.")
+        self.assertEqual(tools_named("C++ Intern", says, ()), ("C++", "Rust"))
+        more = ("Formal Verification",)
+        self.assertEqual(tools_named("Intern", says, more, more), ("Rust", "C++", *more))
 
     def _notes(self, title: str, text: str = "", **known: Any) -> list[str]:
-        return notes_on(title, text, **{"spoken": SPOKEN, "has_doctorate": False, **known})
+        about = {"spoken": SPOKEN, "has_doctorate": False, **known}
+        return notes_on(title, read_facts(text), **about)
 
     def test_a_phd_is_noted_unless_other_studies_do(self) -> None:
         """Only when it is asked for, and the person has none."""

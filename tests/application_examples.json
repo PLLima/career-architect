@@ -9,8 +9,8 @@
   },
   "choices": {
     "source": [
-      "company_site", "job_board", "social_network", "search", "event", "recruiter", "referral",
-      "school", "other"
+      "company_site", "job_board", "job_digest", "social_network", "search", "event",
+      "recruiter", "referral", "school", "other"
     ],
     "postingStatus": ["open", "closed", "none", "unknown"],
     "channel": ["online_form", "email", "in_person", "through_someone", "mail", "other"],

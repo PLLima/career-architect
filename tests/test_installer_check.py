@@ -54,7 +54,15 @@ from scripts.smoke_desktop_backend import TEMPLATE
 from src.utils.health_probes import run_health_probes
 
 ROOT = Path(__file__).resolve().parent.parent
-PROBLEM = checks._PROBLEM  # pylint: disable=protected-access
+VERSION = '[data-testid="app-version-badge"]'
+PROBLEM = '[data-testid="system-diagnostics-trigger"]'
+# In a narrow window, the header itself has no words to see.
+TEXTS = {
+    "header": " ",
+    VERSION: "v3.0.0",
+    '[role="dialog"]': "The database connection is not set up. Not set up (Cloud Mode needs it).",
+    '[data-testid="main-menu-home"]': "Ada Lovelace\nProjects\n2\n",
+}
 
 
 class _Folder(unittest.TestCase):
@@ -196,28 +204,32 @@ class _Driver(httpx.BaseTransport):
     """The driver of a window that shows the pages of the app."""
 
     def __init__(self) -> None:
-        self.texts = {
-            "header": "v3.0.0",
-            PROBLEM: "1 issue: MongoDB",
-            '[role="dialog"]': (
-                "The database connection is not set up. Not set up (Cloud Mode needs it)."
-            ),
-            '[data-testid="main-menu-home"]': "Ada Lovelace\nProjects\n2\n",
-        }
-        self.title = "Main Menu · Career Architect"
+        # What the app does not have, among what Cloud Mode needs.
+        self.missing: Callable[[], list[str]] = lambda: ["MongoDB"]
+        self.opens_on = "Main Menu"
+        self.view = ""
         self.size = [1440, 900, 1440]
         self.smallest = 480
         self.refuses = ""
         self.asked: list[str] = []
 
+    def _problem(self) -> str:
+        """What the header says, as `StudioHeader.tsx` does it."""
+        needed = {"Main Menu": ["MongoDB"], "Document Studio": ["MongoDB", "pdflatex"]}
+        issues = [name for name in self.missing() if name in needed.get(self.view, [])]
+        if len(issues) > 1:
+            return f"{len(issues)} system issues"
+        return f"1 issue: {issues[0]}" if issues else ""
+
     def _said_by(self, script: str, values: list[str]) -> Any:
         if "KeyboardEvent" in script:
-            view = checks._VIEWS[int(values[0]) - 1]  # pylint: disable=protected-access
-            self.title = f"{view} · Career Architect"
+            self.view = checks._VIEWS[int(values[0]) - 1]  # pylint: disable=protected-access
             return None
         if "innerWidth" in script:
             return self.size
-        return self.texts.get(values[0], "") if values else self.title
+        if not values:
+            return f"{self.view} · Career Architect"
+        return self._problem() if values[0] == f"{PROBLEM} span" else TEXTS.get(values[0], "")
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/session/one")
@@ -225,7 +237,10 @@ class _Driver(httpx.BaseTransport):
         said = json.loads(request.read() or b"{}")
         if self.refuses and path == self.refuses:
             return httpx.Response(500, json={"value": {"error": "no such thing"}})
-        value: Any = {"sessionId": "one"} if path == "/session" else {"element-1": "e"}
+        value: Any = {"element-1": "e"}
+        if path == "/session":
+            value = {"sessionId": "one"}
+            self.view = self.opens_on
         if path == "/execute/sync":
             value = self._said_by(said["script"], said["args"])
         if path == "/window/rect":
@@ -370,6 +385,10 @@ class TestPlans(_Folder):
         self.driver = _Driver()
         self.release = Release("3.0.0", self.write("new", "3.0.0"))
         self.people: list[Any] = []
+        self.driver.missing = lambda: [
+            *([] if self.people else ["MongoDB"]),
+            *([] if self.system.tex else ["pdflatex"]),
+        ]
         client = httpx.Client(transport=self.driver, base_url="http://driver.example")
         self.windows = windows.Windows(client)
 
@@ -411,16 +430,7 @@ class TestPlans(_Folder):
     def test_a_new_installation(self) -> None:
         """Every test passes, under the number that it has in `MANUAL_TESTS.md`."""
         self.system.wrong = "slow"
-        opened = self.driver.texts
-        real = self.driver.handle_request
-
-        def answer(request: httpx.Request) -> httpx.Response:
-            # With its settings filled in, the header names no problem.
-            opened[PROBLEM] = "" if self.people else "1 issue: MongoDB"
-            return real(request)
-
-        with patch.object(self.driver, "handle_request", answer):
-            problems = self._problems(self._new())
+        problems = self._problems(self._new())
         numbers = ["INS-1", "INS-6", "SAF-6", "INS-2", "NAV-5", "INS-4", "UPD-2"]
         self.assertEqual(problems, dict.fromkeys(numbers, ""))
         settings = self.system.settings.read_text(encoding="utf-8")
@@ -430,19 +440,26 @@ class TestPlans(_Folder):
             self.assertRegex(guide, rf"(?m)^\| ☐ \| {number} ")
 
     def test_a_computer_without_tex(self) -> None:
-        """The app says that it is missing, and nothing else is."""
+        """The Document Studio says that it is missing, and nothing else is."""
         self.system.tex = False
         self.system.brings_tools = False
-        self.driver.texts[PROBLEM] = "1 issue: pdflatex"
+        self.assertEqual(set(self._problems(self._new()).values()), {""})
+        self.setUp()
+        self.system.tex = False
+        self.system.brings_tools = False
+        self.driver.missing = list
         problems = self._problems(self._new())
-        self.assertEqual(problems["INS-4"], "")
-        self.assertIn("MongoDB", problems["INS-2"])
+        self.assertEqual(problems["INS-2"], "The window does not say 'MongoDB'")
+        self.assertEqual(problems["INS-4"], "The header does not say '1 issue: pdflatex'")
 
     def test_the_app_calls_its_parts_like_this(self) -> None:
         """What is left out, or may be missing, is found by the names that the service gives."""
         parts = run_health_probes(cloudinary_client=MagicMock(), github_deploy=MagicMock())
         self.assertLessEqual({"gemini", "ollama"}, {part.component_id for part in parts})
         self.assertLessEqual({"MongoDB", "pdflatex"}, {part.name for part in parts})
+        shown = (ROOT / "frontend/src/components/StudioHeader.tsx").read_text(encoding="utf-8")
+        for part in (VERSION, PROBLEM):
+            self.assertIn(part.strip("[]"), shown)
 
     def test_without_a_window_or_modes(self) -> None:
         """What a system cannot do is not tried."""
@@ -464,7 +481,6 @@ class TestPlans(_Folder):
             with self.subTest(wrong=wrong):
                 self.setUp()
                 self.system.wrong = wrong
-                self.driver.texts[PROBLEM] = "" if number == "INS-4" else "1 issue: MongoDB"
                 self.assertIn(said, self._problems(self._new())[number])
         self.setUp()
         self.system.wrong = "install"
@@ -473,7 +489,7 @@ class TestPlans(_Folder):
     def test_what_is_wrong_with_the_window(self) -> None:
         """It opens elsewhere, stays large, is too small, or scrolls sideways."""
         for change, number, said in (
-            ({"title": "Applications · Career Architect"}, "INS-2", "does not open on the Main"),
+            ({"opens_on": "Applications"}, "INS-2", "does not open on the Main Menu"),
             ({"smallest": 900}, "NAV-5", "does not become 480 pixels small"),
             ({"smallest": 300}, "NAV-5", "The window became 300 × 300 pixels small."),
         ):

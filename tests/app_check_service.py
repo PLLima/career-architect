@@ -61,17 +61,7 @@ from tests.app_check_github import ScriptedGitHub
 from tests.app_check_google import InventedGoogle
 from tests.app_check_internet import Internet, close_the_door, strays
 from tests.app_check_storage import CLOUD, ScriptedStorage, pictures
-from tests.app_check_website import (
-    ADDRESS,
-    JOB_SYSTEM,
-    JOB_SYSTEM_ADDRESS,
-    LINKEDIN,
-    LINKEDIN_ADDRESS,
-    SITE,
-    answer_for_employer,
-    answer_visit,
-    visits,
-)
+from tests.app_check_website import WEBSITES, visits
 from tests.fake_mongo import FakeDB
 from tests.shared_fixtures import choice_answer, trilingual_profile
 
@@ -337,15 +327,9 @@ def main() -> None:
             "generativelanguage.googleapis.com": google.answer,
             "api.cloudinary.com": storage.answer,
             "res.cloudinary.com": storage.answer,
-            SITE: answer_visit,
-            LINKEDIN: answer_visit,
-            JOB_SYSTEM: answer_for_employer,
+            **{name: answer for name, (_, answer) in WEBSITES.items()},
         },
-        addresses={
-            SITE: ADDRESS,
-            LINKEDIN: LINKEDIN_ADDRESS,
-            JOB_SYSTEM: JOB_SYSTEM_ADDRESS,
-        },
+        addresses={name: address for name, (address, _) in WEBSITES.items()},
     )
     search: Any = ScriptedSearch(internet)
     services = InventedServices(

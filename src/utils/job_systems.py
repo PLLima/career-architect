@@ -5,6 +5,9 @@ The programs of such a page ask the job system for its jobs, and the app asks th
 a key or a name. Only an address that somebody pasted leads to a question, or the one job system
 that its page names, and what is asked is in that address: the employer, the number of a job,
 and the filters.
+
+Greenhouse shows its jobs without a browser, and is only asked for them when its page does not:
+many employers have it lead to a site of their own, which often shows nothing.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from src.utils.page_values import values_in
 _NO_FILTER = re.compile(
     r"utm_.*|source|src|ref(?:errer)?|gh_src|lever-.*|trk.*|fbclid|gclid|lng|lang|locale|hl"
     r"|sort.*|order.*|page|start|offset|limit|mode|pid|embed|lastselectedfacet|locationlevel"
-    r"|domain|microsite|triggergobuttons?",
+    r"|domain|microsite|triggergobuttons?|gh_jid|error",
     re.IGNORECASE,
 )
 _LANGUAGE = r"(?:/[a-z]{2}(?:-[a-z]{2})?)?"
@@ -150,6 +153,29 @@ def question_for(url: str) -> Question | None:
     here = f"{address.netloc}{address.path.rstrip('/')}"
     matches = ((form.fullmatch(here), question) for form, question in _SYSTEMS)
     return next((question(address, found) for found, question in matches if found), None)
+
+
+_GREENHOUSE = re.compile(
+    r"(?P<host>(?:job-)?boards(?:\.eu)?\.greenhouse\.io)/(?P<name>(?!embed(?:/|$))[\w-]+)"
+    r"(?:/jobs/(?P<job>\d+))?",
+    re.IGNORECASE,
+)
+
+
+def question_instead(url: str) -> Question | None:
+    """
+    What a job system is asked when its page at `url` leads somewhere else or shows nothing. It
+    has one interface for all its regions.
+    """
+    address = urlsplit(url)
+    found = _GREENHOUSE.fullmatch(f"{address.netloc}{address.path.rstrip('/')}")
+    if not found:
+        return None
+    at = f"https://boards-api.greenhouse.io/v1/boards/{found['name']}/jobs"
+    if job := found["job"]:
+        return Question(f"{at}/{job}", is_job=True)
+    page = f"https://{found['host']}/{found['name']}/jobs/{{id}}"
+    return Question(at, page=page, left_out=frozenset(_filters(address)))
 
 
 def _data_of(root: Element, name: str) -> Mapping[str, Any]:

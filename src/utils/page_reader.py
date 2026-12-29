@@ -24,7 +24,7 @@ from src.utils.attached_files import MAX_EXTRACTED_CHARS, read_pdf_text
 from src.utils.entry_checks import check_line, check_text
 from src.utils.job_lists import ListedJob, list_text, that_fit
 from src.utils.job_sites import is_job_page, names_no_employer, site_of
-from src.utils.job_systems import Question, data_beside, question_for
+from src.utils.job_systems import Question, data_beside, question_for, question_instead
 from src.utils.page_content import (
     ListPart,
     PageContent,
@@ -63,7 +63,8 @@ MAX_LIST_PARTS = 60
 
 # What a job system answers that says more than its page, which shows nothing: that the job is
 # gone, or that it wants a pause.
-_SAID_BY_SYSTEM = frozenset({404, 410, 429})
+_NOT_THERE = frozenset({404, 410})
+_SAID_BY_SYSTEM = _NOT_THERE | {429}
 
 TOO_LONG = "This link is too long to be opened: paste the text of the page instead."
 NO_EMPLOYER = (
@@ -141,6 +142,37 @@ def _is_gone(asked: SplitResult, led_to: SplitResult) -> bool:
     return bool(was_job or was_known) and not is_known
 
 
+class _JobSystems:
+    """The job systems that are asked about one page, and why they had nothing to use."""
+
+    def __init__(self, reading: _Reading) -> None:
+        self._reading = reading
+        self._problems: list[UnreadablePageError] = []
+
+    def told(self, asked: Question | None, url: str) -> PageContent | None:
+        """What a system says about the page at `url`, when there is a question for it."""
+        try:
+            if asked and may_ask(asked.asked_at, self._reading.ask):
+                return self._reading.answer_to(asked, url)
+        except UnreadablePageError as exc:
+            self._problems.append(exc)
+        return None
+
+    def told_instead(self, url: str) -> PageContent | None:
+        """What the system says whose own page at `url` led to nothing, or somewhere else."""
+        asked = question_instead(url)
+        content = self.told(asked, url)
+        # The site of the employer shows something else in place of a job that is gone.
+        if asked and self._problems and self._problems[-1].status in _NOT_THERE:
+            raise self._problems[-1]
+        return content
+
+    @property
+    def known_problem(self) -> UnreadablePageError | None:
+        """That there is no such job, or that a system asks for a pause, if one said so."""
+        return next((p for p in self._problems if p.status in _SAID_BY_SYSTEM), None)
+
+
 @dataclass(frozen=True)
 class _Reading:
     """One link that is read: since when, and how sites are reached."""
@@ -148,10 +180,11 @@ class _Reading:
     started: float
     network: Network
 
-    def _ask(self, address: str, wanted: str = PAGE) -> Answer:
+    def ask(self, address: str, wanted: str = PAGE) -> Answer:
+        """What is at an address, while there is time for it."""
         return ask_site(address, self.started + MAX_SECONDS, self.network, wanted=wanted)
 
-    def _answer_to(self, asked: Question, url: str) -> PageContent | None:
+    def answer_to(self, asked: Question, url: str) -> PageContent | None:
         """What a job system says about the page at `url`; None when that is nothing to use."""
         ends_at = self.started + (MAX_LIST_SECONDS if asked.start else MAX_SECONDS)
         answer = ask_site(asked.asked_at, ends_at, self.network, wanted=DATA, sends=asked.sent)
@@ -167,7 +200,7 @@ class _Reading:
         if not board or urlsplit(board).netloc == urlsplit(url).netloc:
             return None
         try:
-            if not may_ask(board, self._ask):
+            if not may_ask(board, self.ask):
                 return None
             found = self.content_at(board, is_named=True)
         except UnreadablePageError:
@@ -184,43 +217,47 @@ class _Reading:
     def content_at(self, url: str, is_named: bool = False) -> PageContent:
         """
         What the page at `url` is about. Its job system is asked first when the address is that
-        of one, and after the page when only the page says which one it is. A page that is named
-        by another one (`is_named`) leads to no third.
+        of one, and after the page when only the page says which one it is, or when the system
+        leads to a site of the employer. A page that is named by another one (`is_named`) leads
+        to no third.
         """
-        problems: list[UnreadablePageError] = []
-
-        def told(asked: Question | None, about: str) -> PageContent | None:
-            try:
-                if asked and may_ask(asked.asked_at, self._ask):
-                    return self._answer_to(asked, about)
-            except UnreadablePageError as exc:
-                problems.append(exc)
-            return None
-
-        if content := told(question_for(url), url):
+        systems = _JobSystems(self)
+        if content := systems.told(question_for(url), url):
             return content
-        answer = self._ask(url)
-        if _is_gone(urlsplit(url), urlsplit(answer.url)):
+        try:
+            answer = self.ask(url)
+        except UnreadablePageError:
+            if content := systems.told_instead(url):
+                return content
+            raise
+        here, there = urlsplit(url), urlsplit(answer.url)
+        if _is_gone(here, there):
             raise UnreadablePageError(GONE)
+        if site_of(here) != site_of(there) and (content := systems.told_instead(url)):
+            return content
         page = _read_answer(answer)
         # A short address can lead to that of a job system.
         moved = question_for(answer.url) if answer.url != url else None
-        if content := told(moved or page.elsewhere.asks, answer.url):
-            return content
-        if not is_named and (at_board := self._at_board(page, url)):
-            return at_board
+        content = systems.told(moved or page.elsewhere.asks, answer.url)
+        if not (content or is_named):
+            content = self._at_board(page, url)
+        return content or self._shown_by(page, answer.url, systems)
+
+    @staticmethod
+    def _shown_by(page: PageContent, url: str, systems: _JobSystems) -> PageContent:
+        """The page at `url` itself, or the data beside it when it shows nothing."""
         if not page.needs_browser:
             return page
-        # The job system knows that there is no such job, or asks for a pause.
-        known = [problem for problem in problems if problem.status in _SAID_BY_SYSTEM]
-        if content := told(data_beside(answer.url), answer.url):
+        # What was said about the job counts, and not whether there is data beside its page.
+        known = systems.known_problem
+        if content := systems.told(data_beside(url), url):
             return content
-        raise next(iter(known), UnreadablePageError(BROWSER_ONLY))
+        raise known or UnreadablePageError(BROWSER_ONLY)
 
     def next_part(self, following: str | Question, first: ListPart, url: str) -> ListPart | None:
         """The part of the list at `url` that comes after others."""
         if isinstance(following, Question):
-            content = self._answer_to(following, url)
+            content = self.answer_to(following, url)
             return content.listed if content else None
         part = ask_site(following, self.started + MAX_LIST_SECONDS, self.network)
         return _read_answer(part, first).listed

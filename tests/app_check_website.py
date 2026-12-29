@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Mapping
 from typing import Final
 
 import httpx
 
 SITE: Final = "pages.invalid"
-# An address of the public internet that belongs to nobody, so that the app accepts it.
-ADDRESS: Final = "3ffe::1"
 # The app knows how this site shows a job next to a list. Here it is as invented as the other.
 LINKEDIN: Final = "www.linkedin.com"
-LINKEDIN_ADDRESS: Final = "3ffe::2"
-# An invented employer at a job system whose pages show nothing without a browser.
+# An invented employer at a job system whose pages show nothing without a browser, and at one
+# whose pages lead to a site of the employer.
 JOB_SYSTEM: Final = "test-robotics.bamboohr.com"
-JOB_SYSTEM_ADDRESS: Final = "3ffe::3"
+BOARDS: Final = "job-boards.greenhouse.io"
+BOARDS_INTERFACE: Final = "boards-api.greenhouse.io"
 
 
 def _page(title: str, text: str) -> str:
@@ -66,6 +66,8 @@ _PAGES: Final = {
         f"<a href='https://{JOB_SYSTEM}/careers'>Our open positions</a>",
     ),
     "/login": _page("Sign in", '<input type="password">'),
+    # Where the job system leads to. Only a browser shows something here.
+    "/openings": "<html><body><script>start()</script></body></html>",
     # Its text is only there for search engines, and in a browser.
     "/jobs/in-a-browser": (
         f"<html><head><title>{_POSTING['title']}</title><script type='application/ld+json'>"
@@ -119,6 +121,23 @@ def answer_for_employer(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, html="<html><body><script>start()</script></body></html>")
 
 
+def answer_for_boards(request: httpx.Request) -> httpx.Response:
+    """What the other job system says: its page leads away, and its interface has the jobs."""
+    path = request.url.path
+    visits.append({"path": request.url.raw_path.decode(), "headers": dict(request.headers)})
+    if path == "/robots.txt":
+        return httpx.Response(200, text="User-agent: *\nDisallow: /embed/\n")
+    if path == "/test-robotics":
+        return httpx.Response(302, headers={"Location": f"https://{SITE}/openings"})
+    if path != "/v1/boards/test-robotics/jobs":
+        return httpx.Response(404, json={"status": 404})
+    jobs = [
+        {"id": int(number), "title": job["jobOpeningName"], "internal_job_id": 1, **job}
+        for number, job in _OPENINGS.items()
+    ]
+    return httpx.Response(200, json={"jobs": jobs, "meta": {"total": len(jobs)}})
+
+
 # Which pages the app asked for, and what it said about itself.
 visits: list[dict[str, object]] = []
 
@@ -155,3 +174,20 @@ def answer_visit(request: httpx.Request) -> httpx.Response:
     if path not in _PAGES:
         return httpx.Response(404, html="<h1>Nothing here</h1>")
     return httpx.Response(200, html=_PAGES[path], headers={"Set-Cookie": "visitor=1"})
+
+
+# Every invented site, by name: its address, and what it says. The addresses are on the public
+# internet and belong to nobody, so that the app accepts them.
+WEBSITES: Final[Mapping[str, tuple[str, Callable[[httpx.Request], httpx.Response]]]] = {
+    name: (f"3ffe::{number}", answer)
+    for number, (name, answer) in enumerate(
+        (
+            (SITE, answer_visit),
+            (LINKEDIN, answer_visit),
+            (JOB_SYSTEM, answer_for_employer),
+            (BOARDS, answer_for_boards),
+            (BOARDS_INTERFACE, answer_for_boards),
+        ),
+        start=1,
+    )
+}

@@ -13,6 +13,8 @@ const NO_POSTING = /^This page is a list of 9 jobs, not the posting of one, so i
 const WAITING = 'Waiting for the page of a link…';
 /** An invented employer at a job system whose pages show nothing without a browser. */
 const JOB_SYSTEM = 'https://test-robotics.bamboohr.com/careers';
+/** One at a job system whose page leads to a site of the employer that shows nothing. */
+const BOARD = 'https://job-boards.greenhouse.io/test-robotics';
 
 const links = (app) => app.page.getByRole('list', { name: 'Links in the text' });
 const readFirst = (app) => app.button(/^Read This Link/).first().click();
@@ -238,6 +240,18 @@ export const linkTests = {
     await app.sees(/You will work with people who build robots/, text);
     const rules = '/robots.txt';
     await expectOpened(app, ['/careers', rules, rules, '/careers/list']);
+  },
+  'APP-25': async (app) => {
+    await openHandout(app, `${BOARD}\n${BOARD}/jobs/7`);
+    await readFirst(app);
+    await app.sees('List of 2 jobs, all read', links(app));
+    await app.button(/^Show Text/).click();
+    await app.sees(/TEST Gripper Trainee\n- TEST Balance Trainee/, links(app).getByRole('region'));
+    const rules = '/robots.txt';
+    const list = '/v1/boards/test-robotics/jobs';
+    await expectOpened(app, ['/test-robotics', '/openings', rules, list]);
+    await readFirst(app);
+    await app.sees(/^This page no longer exists: /, links(app));
   },
   'NET-2': async (app) => {
     const notes = await openHandout(app, `They hire: ${JOB_LINK}`);

@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 
 from src.utils.job_sites import board_on
-from src.utils.job_systems import Question, question_for
+from src.utils.job_systems import Question, question_for, question_instead
 from src.utils.page_content import read_data
 from src.utils.page_reader import NO_JOBS, ReadPage, read_page
 from src.utils.site_answers import (
@@ -570,13 +570,14 @@ class TestPagesThatNameABoard(unittest.TestCase):
         """The page is read as it is: the board is closed, empty, not allowed, or leads on."""
         names = "<a href='https://boards.greenhouse.io/acme'>Open positions</a>"
         third = EMPTY.replace("<body>", "<body><a href='https://jobs.lever.co/acme'>Jobs</a>")
-        for board in (404, EMPTY, third):
+        for board, count in ((404, 3), (EMPTY, 2), (third, 2)):
             with self.subTest(board=board):
                 page, asked = _read(
                     self.LINK, {"acme.example/careers": self._page(names), self.BOARD: board}
                 )
                 self.assertIn("You build engines", page.text)
-                self.assertEqual((page.jobs, page.read_at, len(asked)), (None, "", 2))
+                # The system itself is asked, too, when its page is not there.
+                self.assertEqual((page.jobs, page.read_at, len(asked)), (None, "", count))
         closed = httpx.Response(200, text="User-agent: *\nDisallow: /acme")
         _, asked = _read(
             self.LINK,
@@ -609,6 +610,124 @@ class TestPagesThatNameABoard(unittest.TestCase):
                 replies = {link.removeprefix("https://"): body, self.BOARD: self.LISTED}
                 page, asked = _read(link, replies)
                 self.assertEqual((page.jobs, len(asked)), (None, 1))
+
+
+class TestAPageThatLeadsAway(unittest.TestCase):
+    """Greenhouse is asked itself when its page leads to a site of the employer."""
+
+    BOARD = "job-boards.greenhouse.io/acme"
+    INTERFACE = "boards-api.greenhouse.io/v1/boards/acme/jobs"
+    OWN = "acme.example/careers"
+
+    def _replies(self, own: Reply, answer: Reply, behind: str = "") -> Replies:
+        """The page of the system leads to one of the employer, and its interface has `answer`."""
+        away = _moved(f"https://{self.OWN}")
+        return {
+            f"{self.BOARD}{behind}": away,
+            self.OWN: own,
+            f"{self.INTERFACE}{behind.removeprefix('/jobs')}": answer,
+        }
+
+    @staticmethod
+    def _job(number: int) -> dict[str, Any]:
+        return {
+            "id": number,
+            "title": f"Test Engineer {number}",
+            "company_name": "Acme",
+            "location": {"name": "Lyon"},
+            "internal_job_id": number + 1,
+            "absolute_url": f"https://acme.example/careers?gh_jid={number}",
+        }
+
+    def test_its_list(self) -> None:
+        """Whatever the site of the employer shows, also when it shows nothing or an error."""
+        answer = {"jobs": [self._job(4200), self._job(4201)], "meta": {"total": 2}}
+        for own in (EMPTY, 403, 404, 429, 520, EMPTY.replace("<body>", f"<body>{PROSE * 9}")):
+            with self.subTest(own=own):
+                page, asked = _read(f"https://{self.BOARD}", self._replies(own, answer))
+                listed = [
+                    (f"Test Engineer {n}", f"https://{self.BOARD}/jobs/{n}") for n in (4200, 4201)
+                ]
+                self.assertEqual(_listed(page), listed)
+                assert page.jobs
+                self.assertEqual((page.jobs.is_whole, page.read_at), (True, ""))
+                self.assertEqual(asked[-1], f"GET {self.INTERFACE}")
+
+    def test_its_filters_are_left_out(self) -> None:
+        """And what says how somebody found the list is no filter."""
+        answer = {"jobs": [self._job(4200)]}
+        for query, is_unfiltered in (("departments[]=5", True), ("gh_src=x&error=true", False)):
+            with self.subTest(query=query):
+                page, _ = _read(f"https://{self.BOARD}?{query}", self._replies(EMPTY, answer))
+                assert page.jobs
+                self.assertEqual(page.jobs.is_unfiltered, is_unfiltered)
+
+    def test_one_job(self) -> None:
+        """With its whole text, whose marks are masked in the answer."""
+        content = PROSE.replace("<", "&lt;").replace(">", "&gt;")
+        answer = {**self._job(4200), "content": content}
+        for region in ("", ".eu"):
+            with self.subTest(region=region):
+                board = self.BOARD.replace(".greenhouse", f"{region}.greenhouse")
+                link = f"https://{board}/jobs/4200?gh_jid=4200"
+                replies = {
+                    f"{board}/jobs/4200": _moved(f"https://{self.OWN}"),
+                    self.OWN: EMPTY,
+                    f"{self.INTERFACE}/4200": answer,
+                }
+                page, _ = _read(link, replies)
+                self.assertEqual(page.title, "Test Engineer 4200 | Acme")
+                self.assertIn("Place: Lyon\n\nYou build engines for small rockets", page.text)
+                self.assertFalse(page.jobs or page.has_no_posting)
+
+    def test_a_job_that_is_gone(self) -> None:
+        """The site of the employer shows its list, itself or an error instead."""
+        for own in (EMPTY.replace("<body>", f"<body>{PROSE * 9}"), EMPTY, 520):
+            with self.subTest(own=own), self.assertRaises(UnreadablePageError) as caught:
+                _read(f"https://{self.BOARD}/jobs/42", self._replies(own, 404, "/jobs/42"))
+            self.assertEqual(str(caught.exception), GONE)
+
+    def test_an_employer_without_open_jobs(self) -> None:
+        """Its site can be about anything else."""
+        with self.assertRaises(UnreadablePageError) as caught:
+            _read(f"https://{self.BOARD}", self._replies(EMPTY, {"jobs": [], "meta": {"total": 0}}))
+        self.assertEqual(str(caught.exception), NO_JOBS)
+
+    def test_a_system_that_says_nothing_to_use(self) -> None:
+        """The page of the employer is read as before, or its own problem is said."""
+        text = EMPTY.replace("<body>", f"<body>{PROSE * 9}")
+        closed = httpx.Response(200, text="User-agent: *\nDisallow: /v1/")
+        for answer in (500, "Hello", {"error": "none"}):
+            for own, problem in ((text, ""), (EMPTY, BROWSER_ONLY), (429, TOO_OFTEN)):
+                with self.subTest(answer=answer, problem=problem):
+                    replies = self._replies(own, answer)
+                    if problem:
+                        with self.assertRaises(UnreadablePageError) as caught:
+                            _read(f"https://{self.BOARD}", replies)
+                        self.assertEqual(str(caught.exception), problem)
+                    else:
+                        self.assertIn("rockets", _read(f"https://{self.BOARD}", replies)[0].text)
+        rules = {"boards-api.greenhouse.io/robots.txt": closed}
+        page, asked = _read(f"https://{self.BOARD}", {**self._replies(text, {}), **rules})
+        self.assertIn("rockets", page.text)
+        self.assertEqual(asked, [f"GET {self.BOARD}", f"GET {self.OWN}"])
+
+    def test_a_page_that_shows_its_jobs(self) -> None:
+        """Nothing else is asked for, and other addresses at the system are no list."""
+        jobs = "".join(f"<a href='/acme/jobs/420{n}'>Test Engineer {n}</a><br>" for n in range(4))
+        page, asked = _read(f"https://{self.BOARD}", {self.BOARD: jobs})
+        self.assertEqual((len(_listed(page)), asked), (4, [f"GET {self.BOARD}"]))
+        for other in ("embed/job_board?for=acme", "acme/jobs", "acme/jobs/x", "", "embed"):
+            with self.subTest(other=other):
+                self.assertIsNone(question_instead(f"https://boards.greenhouse.io/{other}"))
+
+    def test_a_careers_page_whose_board_leads_back(self) -> None:
+        """The page shows some of the jobs, and the system has all of them."""
+        some = "".join(f"<a href='/jobs/420{n}'>Test Engineer 420{n}</a><br>" for n in range(3))
+        own = f"{some}<a href='/x'>View all jobs</a><script src='https://{self.BOARD}'></script>"
+        answer = {"jobs": [self._job(4200 + n) for n in range(9)]}
+        page, _ = _read(f"https://{self.OWN}", self._replies(own, answer))
+        self.assertEqual((len(_listed(page)), page.read_at), (9, f"https://{self.BOARD}"))
 
 
 class TestWhatAnInterfaceDoesNotSay(unittest.TestCase):
@@ -666,15 +785,6 @@ class TestWhatAnInterfaceDoesNotSay(unittest.TestCase):
                     f"{there.host}{there.path}": EMPTY.replace("<body>", f"<body>{jobs}{PROSE}"),
                 }
                 self.assertEqual(self._problem(link, replies), GONE)
-        # The site of the employer can show the job itself.
-        page, _ = _read(
-            "https://job-boards.greenhouse.io/acme/jobs/4200",
-            {
-                "job-boards.greenhouse.io/acme/jobs/4200": _moved("https://acme.example/jobs/4200"),
-                "acme.example/jobs/4200": EMPTY.replace("<body>", f"<body>{PROSE * 3}"),
-            },
-        )
-        self.assertIn("small rockets", page.text)
 
     def test_a_part_that_does_not_come(self) -> None:
         """What was read until then is used, and it is said that there is more."""

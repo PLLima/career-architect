@@ -1,21 +1,29 @@
-import { Loader2, SlidersHorizontal } from 'lucide-react';
-import { type ReactNode, useCallback, useState } from 'react';
+import { BriefcaseBusiness, ListChecks, Loader2, SlidersHorizontal } from 'lucide-react';
+import { type ReactNode, useCallback, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Application } from '../../api/applicationTypes';
 import type { StudioApiClient } from '../../api/client';
-import type { Digest } from '../../api/digestTypes';
+import type { Digest, DigestSource } from '../../api/digestTypes';
+import { useBrowse } from '../../hooks/useBrowse';
 import { useFoundJobs } from '../../hooks/useFoundJobs';
 import type { JobDigest } from '../../hooks/useJobDigest';
 import { forgetDraft } from '../../hooks/useKeptDraft';
+import { useSourceSwitches } from '../../hooks/useSourceSwitches';
 import { announce } from '../../utils/announce';
 import { errorMessage } from '../../utils/errorMessage';
+import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { DIGEST_DRAFT_KEY, type DigestForm, keptDigestForm } from '../../utils/unsavedForms';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { secondaryButtonClass } from '../ui/dialogButtons';
+import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
 import { SortControls } from '../ui/SortControls';
+import { AddSourceDialog } from './AddSourceDialog';
+import { SOURCE_BROWSE, sourceText } from './digestBrowse';
 import { describeWanted } from './digestMeta';
 import { FoundJobsPanel } from './FoundJobsPanel';
 import { LookPanel } from './LookPanel';
 import { PostingTextDialog } from './PostingTextDialog';
+import { SourcesPanel } from './SourcesPanel';
 import { WantedDialog } from './WantedDialog';
 
 export interface DigestViewProps {
@@ -27,7 +35,14 @@ export interface DigestViewProps {
   onApplicationAdded: () => void;
 }
 
-type OpenDialog = { form: DigestForm } | { form: 'posting'; id: string };
+type OpenDialog =
+  | { [Form in DigestForm]: { form: Form } }[DigestForm]
+  | { form: 'posting'; id: string }
+  | { form: 'remove'; source: DigestSource };
+
+type DigestTab = 'jobs' | 'sources';
+
+const NO_SOURCES: DigestSource[] = [];
 
 /** The form that was open when the app ended, if there is one. */
 function keptDialog(): OpenDialog | null {
@@ -38,7 +53,7 @@ function keptDialog(): OpenDialog | null {
 const whenEmpty = ({ look }: Digest): string =>
   look.state === 'never'
     ? 'The jobs that fit appear here after the first look.'
-    : 'No job fits what you look for yet. Under What You Look For you can add fields of work, kinds of jobs or countries.';
+    : 'No job fits what you look for yet. Under What You Look For you can add fields of work, kinds of jobs or countries, and Where to Look shows what was left out of each list.';
 
 /** New jobs that fit: read from public lists when the view is opened, without any AI. */
 export function DigestView({
@@ -50,10 +65,22 @@ export function DigestView({
   onApplicationAdded,
 }: DigestViewProps) {
   const { digest, loadError, load, replace, replaceJob } = jobDigest;
+  const tabsId = useId();
   const [dialog, setDialog] = useState<OpenDialog | null>(keptDialog);
+  const [tab, setTab] = useState<DigestTab>(dialog?.form === 'source' ? 'sources' : 'jobs');
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const found = useFoundJobs({ api, digest, replaceJob, onWriteResume, onApplicationAdded });
+  const sources = digest?.sources ?? NO_SOURCES;
+  const switches = useSourceSwitches(api, replace);
+  const sourceBrowse = useBrowse({
+    items: sources,
+    config: SOURCE_BROWSE,
+    ctx: null,
+    searchText: sourceText,
+    // Its groups are easier to survey on one page.
+    initialPageSize: PAGE_SIZE_OPTIONS[PAGE_SIZE_OPTIONS.length - 1],
+  });
   const loadDetails = useCallback(
     (id: string, signal: AbortSignal) => api.fetchFoundJob(id, signal),
     [api],
@@ -95,6 +122,35 @@ export function DigestView({
         />
       );
     }
+    if (open.form === 'source') {
+      return (
+        <AddSourceDialog
+          api={api}
+          sources={now.sources}
+          onAdded={(next) => {
+            replace(next);
+            closeDialog();
+            announce('List added.');
+          }}
+          onClose={closeDialog}
+        />
+      );
+    }
+    if (open.form === 'remove') {
+      const { key, name } = open.source;
+      return (
+        <ConfirmDialog
+          title="Remove this list?"
+          confirmLabel="Remove List"
+          busy={isSaving}
+          onConfirm={() => void save(() => api.removeDigestSource(key), 'List removed.')}
+          onCancel={closeDialog}
+        >
+          {error ??
+            `The app no longer reads “${name}”. Jobs that you saved or added to Applications stay.`}
+        </ConfirmDialog>
+      );
+    }
     const job = now.jobs.find(({ id }) => id === open.id);
     return (
       job && (
@@ -123,17 +179,14 @@ export function DigestView({
             </p>
           </div>
           {digest && (
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <SortControls {...found.sortProps} />
-              <button
-                type="button"
-                onClick={() => openDialog({ form: 'wanted' })}
-                className={`${secondaryButtonClass} h-8`}
-              >
-                <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
-                What You Look For
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => openDialog({ form: 'wanted' })}
+              className={`${secondaryButtonClass} h-8`}
+            >
+              <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+              What You Look For
+            </button>
           )}
         </header>
 
@@ -151,14 +204,40 @@ export function DigestView({
         {digest ? (
           <>
             <LookPanel jobDigest={jobDigest} digest={digest} />
-            <FoundJobsPanel
-              found={found}
-              whenEmpty={whenEmpty(digest)}
-              isStudioBusy={isStudioBusy}
-              loadDetails={loadDetails}
-              onRead={({ id }) => openDialog({ form: 'posting', id })}
-              onOpenApplication={onOpenApplication}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <SegmentedTabs<DigestTab>
+                label="Parts of the Job Digest"
+                idBase={tabsId}
+                value={tab}
+                onChange={setTab}
+                tabs={[
+                  { value: 'jobs', label: 'Found Jobs', icon: BriefcaseBusiness },
+                  { value: 'sources', label: 'Where to Look', icon: ListChecks },
+                ]}
+              />
+              <SortControls {...{ jobs: found, sources: sourceBrowse }[tab].sortProps} />
+            </div>
+            <TabPanel idBase={tabsId} value={tab}>
+              {tab === 'jobs' && (
+                <FoundJobsPanel
+                  found={found}
+                  whenEmpty={whenEmpty(digest)}
+                  isStudioBusy={isStudioBusy}
+                  loadDetails={loadDetails}
+                  onRead={({ id }) => openDialog({ form: 'posting', id })}
+                  onOpenApplication={onOpenApplication}
+                />
+              )}
+              {tab === 'sources' && (
+                <SourcesPanel
+                  sources={sources}
+                  browse={sourceBrowse}
+                  switches={switches}
+                  onAdd={() => openDialog({ form: 'source' })}
+                  onRemove={(source) => openDialog({ form: 'remove', source })}
+                />
+              )}
+            </TabPanel>
           </>
         ) : (
           !loadError && (

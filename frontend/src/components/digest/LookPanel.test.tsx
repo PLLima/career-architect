@@ -118,7 +118,8 @@ describe('the look for jobs', () => {
     expect(screen.getByRole('heading', { name: 'No new jobs' })).toBeInTheDocument();
     expect(panel()).toHaveTextContent(
       'The last look was today at 2:05 PM. 1 job was read. 12 pages of jobs could not be opened ' +
-        'yet and wait for the next look. 2 lists could not be read, or only in part. ' +
+        'yet and wait for the next look. 2 lists could not be read, or only in part: ' +
+        'Where to Look says why. ' +
         'Both looks of today are done, so the next one is possible tomorrow.',
     );
     expect(button('Look Again')).not.toBeInTheDocument();

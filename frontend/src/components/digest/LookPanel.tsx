@@ -25,7 +25,8 @@ function Introduction({ digest: { sources } }: { digest: Digest }) {
       <p className={TEXT_CLASS}>
         The app reads public lists of open jobs, on the pages of employers and on job sites, and
         keeps the jobs that fit what you look for. At the moment it reads{' '}
-        {countOf(lists, 'list')}. What you look for can be changed before you start.
+        {countOf(lists, 'list')}. Under What You Look For and Where to Look you can change both
+        before you start.
       </p>
       <p className={TEXT_CLASS}>
         Nothing about you is sent to these sites. No AI is asked, so looking for jobs costs
@@ -141,7 +142,7 @@ function LastLook({
             look.waiting_pages === 1 ? 'waits' : 'wait'
           } for the next look. `}
         {problems > 0 &&
-          `${countOf(problems, 'list')} could not be read, or only in part. `}
+          `${countOf(problems, 'list')} could not be read, or only in part: Where to Look says why. `}
         {isFinished &&
           look.left_today === 0 &&
           'Both looks of today are done, so the next one is possible tomorrow.'}

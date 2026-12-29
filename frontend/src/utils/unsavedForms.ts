@@ -16,6 +16,7 @@ export const APPLICATION_FORMS = ['new', 'status', 'stages', 'details', 'posting
 /** The forms of the Job Digest, by the name its draft is kept under, and what each is about. */
 export const DIGEST_FORMS = {
   wanted: 'what you look for',
+  source: 'a new list of jobs',
 } as const;
 export type DigestForm = keyof typeof DIGEST_FORMS;
 

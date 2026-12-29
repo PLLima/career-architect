@@ -16,7 +16,13 @@ import { RestoredDraftNote } from './components/ui/RestoredDraftNote';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { makeApplication, makeMatch } from './test/applications';
 import { accessibilityProblems } from './test/axe';
-import { makeDigest, makeFoundJob, makeFoundJobDetails, makeProgress } from './test/digest';
+import {
+  makeDigest,
+  makeFoundJob,
+  makeFoundJobDetails,
+  makeProgress,
+  makeSource,
+} from './test/digest';
 import { EXPORT_PROFILE } from './test/exportProfile';
 import { createMockApi } from './test/mockStudioApi';
 import { chooseOption } from './test/selectMenu';
@@ -136,6 +142,27 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Data' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Choices' }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('has no known problem in the lists of jobs, what was left out and a new list', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    const left_out = [{ title: 'Welder', url: 'https://jobs.example/7', why: 'field' as const }];
+    vi.spyOn(api, 'fetchDigest').mockResolvedValue(
+      makeDigest({
+        sources: [makeSource({ left_out }), makeSource({ key: 'own', name: 'Mine', group: 'own' })],
+      }),
+    );
+    render(<App api={api} initialView="digest" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Where to Look' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 job left out here' }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a List' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add List' }));
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(await accessibilityProblems()).toEqual([]);
   });

@@ -227,7 +227,7 @@ Stages, postings and what belongs to them.
 
 Which pages and lists are read, and how.
 
-- **Buttons Instead of the Titles of Jobs.** A button that repeats the title for people who hear the page ("Voir l'offre : Data Engineer") is longer than the title, so it was taken for it. Buttons to keep a job or to prepare an application count as buttons now, too.<br><sub>December 29, 2026 · `test_page_content.py`, APP-28</sub>
+- **Buttons Instead of the Titles of Jobs.** A button that repeats the title for people who hear the page ("Voir l'offre : Data Engineer") is longer than the title, so it was taken for it. Buttons to keep a job or to prepare an application count as buttons now, too.<br><sub>December 29, 2026 · `abd3bd4` · `test_page_content.py`, APP-28</sub>
 - **A Welcome Page Instead of the Jobs.** Jobs behind "See all openings" were not read.<br><sub>December 29, 2026 · `35be0e5`, `3b14520` · `test_page_content.py`, `test_job_systems.py`, APP-27</sub>
 - **Workable's Own Job Search.** Workable's own search was said to need a browser.<br><sub>December 29, 2026 · `6644431` · `test_job_systems.py`, `test_job_data.py`, APP-26</sub>
 - **Jobs Behind a Page That Leads Away.** Jobs were lost when the page at Greenhouse led to the employer's own site.<br><sub>December 29, 2026 · `98a6b09` · `test_job_systems.py`, APP-25</sub>

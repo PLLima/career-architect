@@ -141,6 +141,8 @@ class Network:
 
     find: FindAddresses | None = None
     transport: httpx.BaseTransport | None = None
+    # Called with the name of a site before each request to it, to wait for its turn.
+    before: Callable[[str], None] | None = None
 
 
 def is_public_address(raw: str) -> bool:
@@ -239,6 +241,8 @@ def _follow(
     for _ in range(MAX_REDIRECTS + 1):
         if time.monotonic() > ends_at:
             raise UnreadablePageError(TOO_SLOW)
+        if network.before:
+            network.before(url.host)
         with _answer_of(url, network, headers, sends) as answer:
             if answer.has_redirect_location:
                 if wanted == DATA:

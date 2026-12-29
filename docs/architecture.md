@@ -141,6 +141,15 @@ The rules are in `latex_formatting.py`, which the Master CV, the plans and the p
 | Find the next page of a list, or the list behind a careers page | `list_pages.py` |
 | Say whether a text looks like a posting | `posting_signs.py` |
 
+The Job Digest looks through many lists without a model:
+
+| Step | Module |
+| :--- | :--- |
+| Where to look, and searches for the sites that no program may read | `job_sources.py` |
+| Read a whole list slowly, within the rules of its site | `job_harvest.py`, `site_answers.py` |
+| Say for whom a job is, what it is about, where it is, and what it asks for | `job_levels.py`, `job_fields.py`, `job_places.py`, `job_tools.py` |
+| Say whether a job fits, and how well | `job_fit.py` |
+
 [Links to job postings](guide/job-links.md) says what a person sees of this, and [Security](data-safety.md#security) which addresses are opened.
 
 Some interfaces of job systems are open but not documented. That is why the page itself is read when one of them says nothing to use.

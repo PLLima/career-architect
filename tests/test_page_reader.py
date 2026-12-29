@@ -20,6 +20,7 @@ from src.utils.page_reader import (
     NO_PDF_TEXT,
     NO_TEXT,
     TOO_LONG,
+    ListLimits,
     ReadPage,
     read_page,
 )
@@ -469,10 +470,10 @@ class TestListsOfJobs(unittest.TestCase):
     def test_a_list_that_takes_too_long_or_has_too_many_parts(self) -> None:
         """The first parts are used."""
         parts = [self._part(n * 3, n * 3 + 1, n * 3 + 2, following=n + 2) for n in range(5)]
-        with patch.object(page_reader, "MAX_LIST_PARTS", 2):
+        with patch.object(page_reader, "FOR_A_MODEL", ListLimits(parts=2)):
             page, asked = self._read_list(*parts)
         self.assertEqual(asked, 3)
-        with patch.object(page_reader, "MAX_LIST_SECONDS", -1.0):
+        with patch.object(page_reader, "FOR_A_MODEL", ListLimits(seconds=-1.0)):
             page, asked = self._read_list(*parts)
         self.assertEqual(asked, 1)
         assert page.jobs is not None

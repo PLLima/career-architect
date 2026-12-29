@@ -111,6 +111,7 @@ class LevelTest(unittest.TestCase):
         self.assertEqual(levels_of("Software Engineer", "Full-Time: New Grad"), ("graduate",))
         self.assertEqual(levels_of("Trading Program: May 2027", "Intern"), ("internship",))
         self.assertEqual(levels_of("Analyst", "", "Students & Graduates"), ("unclear",))
+        self.assertEqual(levels_of("Candidature spontanée", "CDI"), ("regular",))
         # What the title says counts more than a contract that was filled in carelessly.
         self.assertEqual(levels_of("Operations Intern", "FullTime"), ("internship",))
 

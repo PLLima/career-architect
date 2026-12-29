@@ -5,6 +5,7 @@ How to run Career Architect from its source code, change it, and check it. Read 
 - [Set up from source](#set-up-from-source)
 - [Run it](#run-it)
 - [Checks before a commit](#checks-before-a-commit)
+- [Check where the Job Digest looks](#check-where-the-job-digest-looks)
 - [The checks in a real browser](#the-checks-in-a-real-browser)
 - [Tests and coverage](#tests-and-coverage)
 - [What CI does](#what-ci-does)
@@ -94,6 +95,14 @@ npm --prefix frontend run check:app      # after any change that a person can no
 cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
+
+## Check where the Job Digest looks
+
+```bash
+.venv/bin/python -m scripts.check_job_sources
+```
+
+It asks every employer and job site of `job_sources.py` for its list, and says how many jobs came back and which source needs a look: a list that is gone, empty, or belongs to somebody else. It takes about three minutes, costs nothing, and is the only check that needs the internet. Run it before a release, and after a source was added.
 
 ## The checks in a real browser
 

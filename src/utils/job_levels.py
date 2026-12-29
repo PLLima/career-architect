@@ -99,6 +99,7 @@ _EXPERIENCED = _any_of(
     r"vice president", r"chief", r"experienced", r"confirm[ée]e?s?", r"exp[ée]riment[ée]e?s?",
     r"s[êe]nior", r"pleno", r"manager", r"responsable", r"directeur", r"directrice",
 )  # fmt: skip
+_PERMANENT = _any_of(r"cdi", r"permanent", r"unbefristet\w*")
 _FULL_TIME = _any_of(r"full[ -]?time", r"cdi", r"permanent")
 # What the text of a job says about it when its title does not.
 _IN_TEXT = _any_of(
@@ -138,7 +139,8 @@ def levels_of(title: str, contract: str = "", department: str = "") -> tuple[Job
         named = named or by_contract
     if "graduate" in named:
         return ("graduate",)
-    if _EXPERIENCED.search(title):
+    # "Candidature spontanée" with a permanent contract
+    if _EXPERIENCED.search(title) or _PERMANENT.search(contract):
         return ("regular",)
     if named and _FULL_TIME.search(title):
         # "Campus Quantitative Trader (Full-Time)"

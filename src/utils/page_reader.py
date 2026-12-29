@@ -83,6 +83,19 @@ NO_JOBS = (
 
 
 @dataclass(frozen=True)
+class ListLimits:
+    """How much of a list of jobs is read."""
+
+    # What a model can read of it; `None` when no model does.
+    chars: int | None = MAX_PAGE_CHARS
+    seconds: float = MAX_LIST_SECONDS
+    parts: int = MAX_LIST_PARTS
+
+
+FOR_A_MODEL = ListLimits()
+
+
+@dataclass(frozen=True)
 class ReadJobs:
     """The jobs of a list that were read."""
 
@@ -182,6 +195,7 @@ class _Reading:
 
     started: float
     network: Network
+    limits: ListLimits
 
     def ask(self, address: str, wanted: str = PAGE) -> Answer:
         """What is at an address, while there is time for it."""
@@ -189,7 +203,7 @@ class _Reading:
 
     def answer_to(self, asked: Question, url: str) -> PageContent | None:
         """What a job system says about the page at `url`; None when that is nothing to use."""
-        ends_at = self.started + (MAX_LIST_SECONDS if asked.start else MAX_SECONDS)
+        ends_at = self.started + (self.limits.seconds if asked.start else MAX_SECONDS)
         answer = ask_site(asked.asked_at, ends_at, self.network, wanted=DATA, sends=asked.sent)
         return read_data(answer.text, url, asked)
 
@@ -270,8 +284,12 @@ class _Reading:
         if isinstance(following, Question):
             content = self.answer_to(following, url)
             return content.listed if content else None
-        part = ask_site(following, self.started + MAX_LIST_SECONDS, self.network)
+        part = ask_site(following, self.started + self.limits.seconds, self.network)
         return _read_answer(part, first).listed
+
+    def all_jobs(self, first: ListPart, url: str) -> ReadJobs:
+        """The jobs of the list at `url` that begins with `first`."""
+        return _all_jobs(first, lambda after: self.next_part(after, first, url), self.limits)
 
 
 def _by_page(part: ListPart | None) -> dict[str, ListedJob]:
@@ -280,7 +298,7 @@ def _by_page(part: ListPart | None) -> dict[str, ListedJob]:
 
 
 def _all_jobs(
-    first: ListPart, read_part: Callable[[str | Question], ListPart | None]
+    first: ListPart, read_part: Callable[[str | Question], ListPart | None], limits: ListLimits
 ) -> ReadJobs:
     """
     The jobs of a list with those of its next parts, until there are no more or the text is
@@ -289,8 +307,8 @@ def _all_jobs(
     jobs, is_new = _by_page(first), True
     others = iter(first.others)
     following, seen = first.following or next(others, None), set[str | Question]()
-    while following and following not in seen and len(seen) < MAX_LIST_PARTS:
-        if len(list_text(tuple(jobs.values()))) > MAX_PAGE_CHARS:
+    while following and following not in seen and len(seen) < limits.parts:
+        if limits.chars and len(list_text(tuple(jobs.values()))) > limits.chars:
             break
         seen.add(following)
         try:
@@ -303,7 +321,9 @@ def _all_jobs(
         # A site can show the same part under two numbers, and count on after the last one.
         following = part.following if part and (is_new or was_new) else None
         following = following or next(others, None)
-    listed = tuple(that_fit(tuple(jobs.values()), MAX_PAGE_CHARS))
+    listed = tuple(jobs.values())
+    if limits.chars:
+        listed = tuple(that_fit(listed, limits.chars))
     # Without a word of the site, their number is known at the end of the list.
     total = max(first.said, len(jobs) if following is None else 0)
     is_whole = following is None and len(listed) == total and not first.goes_on
@@ -340,16 +360,8 @@ def _page_meant(url: httpx.URL) -> httpx.URL:
     return url
 
 
-def read_page(
-    link: str,
-    *,
-    find: FindAddresses | None = None,
-    transport: httpx.BaseTransport | None = None,
-) -> ReadPage:
-    """
-    The page at `link`, or an `UnreadablePageError` that says why not. It ends when nobody waits
-    for it any more (`run_for_page`).
-    """
+def _checked(link: str) -> httpx.URL:
+    """The address that a link means, when it is that of a page that can be asked for."""
     if len(link) > MAX_LINK_CHARS:
         raise UnreadablePageError(TOO_LONG)
     if re.search(r"\s", link):
@@ -360,15 +372,39 @@ def read_page(
         raise UnreadablePageError(NO_LINK) from exc
     if names_no_employer(urlsplit(str(asked))):
         raise UnreadablePageError(NO_EMPLOYER)
+    return asked
+
+
+def read_list(link: str, network: Network, limits: ListLimits) -> ReadJobs | None:
+    """All jobs that the page at `link` lists, for a program; None when it lists none."""
+    url = str(_page_meant(_checked(link)))
+    reading = _Reading(time.monotonic(), network, limits)
+    content = reading.content_at(url)
+    if not (first := content.listed):
+        return None
+    return reading.all_jobs(first, content.read_at or url)
+
+
+def read_page(
+    link: str,
+    *,
+    find: FindAddresses | None = None,
+    transport: httpx.BaseTransport | None = None,
+    before: Callable[[str], None] | None = None,
+) -> ReadPage:
+    """
+    The page at `link`, or an `UnreadablePageError` that says why not. It ends when nobody waits
+    for it any more (`run_for_page`). `before` is called with the name of each site that is asked.
+    """
+    asked = _checked(link)
     url = _page_meant(asked)
-    reading = _Reading(time.monotonic(), Network(find, transport))
+    reading = _Reading(time.monotonic(), Network(find, transport, before), FOR_A_MODEL)
     content = reading.content_at(str(url))
     jobs, text = None, content.text
     if first := content.listed:
         if not first.jobs:
             raise UnreadablePageError(NO_JOBS)
-        at = content.read_at or str(url)
-        jobs = _all_jobs(first, lambda following: reading.next_part(following, first, at))
+        jobs = reading.all_jobs(first, content.read_at or str(url))
         text = f"{list_text(jobs.listed)}\n\n{text}"
     is_other = url.path.strip("/") != asked.path.strip("/")
     # Without characters that the database cannot store.

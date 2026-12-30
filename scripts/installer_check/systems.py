@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import plistlib
@@ -10,10 +11,12 @@ import shutil
 import subprocess
 import tempfile
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from ctypes import byref, c_int, c_uint, c_ulong, c_void_p, c_wchar_p
 from dataclasses import dataclass
 from io import BytesIO
+from itertools import repeat
 from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
@@ -240,16 +243,27 @@ _WEBVIEW_ARGUMENTS = (
     r"HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
 )
 _AS_JSON = "\nConvertTo-Json -Compress -InputObject @($found)"
-_MAKE_SMALLEST = """
-$window = Add-Type -PassThru -Name Window -Namespace Check -MemberDefinition @'
-[DllImport("user32.dll")]
-public static extern bool SetWindowPos(
-  IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
-'@
-Get-Process career-architect | Where-Object MainWindowHandle -ne 0 | ForEach-Object {
-  [void]$window::SetWindowPos($_.MainWindowHandle, [IntPtr]::Zero, 0, 0, 1, 1, 4)
-}
-"""
+# Its place among the other windows stays, and it does not get the keyboard.
+_ONLY_MOVE = 0x0004 | 0x0010
+
+
+def shrink_window(user32: Any, programs: Collection[int]) -> None:
+    """
+    Ask the window of a program for one pixel, so that it becomes as small as it allows. A
+    program can have other windows that nobody sees: this one has the name of the app.
+    """
+    user32.FindWindowExW.argtypes = (c_void_p, c_void_p, c_wchar_p, c_wchar_p)
+    user32.FindWindowExW.restype = c_void_p
+    user32.GetWindowThreadProcessId.argtypes = (c_void_p, c_void_p)
+    user32.SetWindowPos.argtypes = (c_void_p, c_void_p, *repeat(c_int, 4), c_uint)
+    window = None
+    while window := user32.FindWindowExW(None, window, None, APP):
+        program = c_ulong()
+        user32.GetWindowThreadProcessId(window, byref(program))
+        if program.value in programs:
+            user32.SetWindowPos(window, None, 0, 0, 1, 1, _ONLY_MOVE)
+            return
+    raise CheckError("No window has the name of the app.")
 
 
 def _long(path: str) -> Path:
@@ -355,7 +369,12 @@ class Windows(System):
 
     def make_smallest(self, resize: Callable[[int, int], None]) -> None:
         # The driver of Edge cannot change the window of another program.
-        self._powershell(_MAKE_SMALLEST)
+        shrink_window(self.user32(), self.running())
+
+    @staticmethod
+    def user32() -> Any:
+        """The part of Windows that knows its windows."""
+        return vars(ctypes)["WinDLL"]("user32")
 
 
 def this_system(name: str, home: Path) -> System:

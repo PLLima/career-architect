@@ -6,25 +6,22 @@ with systems, windows and services that exist only here.
 import io
 import json
 import os
-import plistlib
 import re
 import subprocess
 import sys
-import tempfile
 import textwrap
 import unittest
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from functools import partial
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, call, patch
-from zipfile import ZipFile
+from unittest.mock import MagicMock, patch
 
 import httpx
 
 from scripts import check_installers
-from scripts.installer_check import checks, systems
+from scripts.installer_check import checks
 from scripts.installer_check import window as windows
 from scripts.installer_check.checks import (
     NewInstallation,
@@ -40,12 +37,7 @@ from scripts.installer_check.checks import (
 from scripts.installer_check.systems import (
     CheckError,
     Entry,
-    Linux,
-    MacOS,
     System,
-    Windows,
-    run_command,
-    this_system,
 )
 from scripts.installer_check.window import (
     Window,
@@ -55,6 +47,7 @@ from scripts.installer_check.window import (
 )
 from scripts.smoke_desktop_backend import TEMPLATE
 from src.utils.health_probes import run_health_probes
+from tests.installer_fixtures import FolderTest
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = '[data-testid="app-version-badge"]'
@@ -68,249 +61,9 @@ TEXTS = {
 }
 
 
-class _Folder(unittest.TestCase):
-    """Every test has a folder of its own."""
-
-    def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
-        self.addCleanup(folder.cleanup)
-        self.folder = Path(folder.name)
-
-    def write(self, name: str, text: str = "") -> Path:
-        """A file in the folder."""
-        file = self.folder / name
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(text, encoding="utf-8")
-        return file
-
-
-class _Commands:
-    """Remembers what a system was asked to run, and answers with what a test gives it."""
-
-    def __init__(self, *answers: str) -> None:
-        self.asked: list[list[str]] = []
-        self.answers = list(answers)
-
-    def __call__(self, command: Sequence[str]) -> str:
-        self.asked.append(list(command))
-        return self.answers.pop(0) if self.answers else ""
-
-
-class TestSystems(_Folder):
-    """How each system installs, finds and removes the app."""
-
-    def test_commands_have_to_succeed(self) -> None:
-        """Windows also ends with 3010 when it wants to start again some time."""
-        self.assertEqual(run_command(["python3", "-c", "print('hello')"]).strip(), "hello")
-        with self.assertRaisesRegex(CheckError, r"^python3 ended with 3: no such package$"):
-            run_command(["python3", "-c", "print('no such'); print('package'); exit(3)"])
-
-    def test_commands_can_write_in_any_character_set(self) -> None:
-        """A letter that cannot be read costs that letter, and not the test."""
-        said = "import sys; sys.stdout.buffer.write(b'caf\\x82, \\x81 and 3.0.0')"
-        self.assertEqual(run_command(["python3", "-c", said]), "caf\ufffd, \ufffd and 3.0.0")
-
-    def test_ubuntu(self) -> None:
-        """The package manager installs a file by its whole path, and the menu has its name."""
-        run = _Commands("", "", "3.0.0\n")
-        system = Linux(self.folder / "home", run, self.folder)
-        self.assertEqual(system.menu(), [])
-        self.write("usr/share/applications/other.desktop", "[Desktop Entry]\nName=Other\n")
-        named = "[Desktop Entry]\nExec=career-architect %U\nName=Career Architect\n"
-        self.write("usr/share/applications/Career Architect.desktop", f"{named}[Other]\nName=X\n")
-        program = self.folder / "usr/bin/career-architect"
-        self.assertEqual(system.menu(), [Entry((str(program),), program)])
-        system.install(Path("app.deb"))
-        system.uninstall()
-        self.assertEqual(system.version(), "3.0.0")
-        self.assertEqual(run.asked[0][:3], ["sudo", "apt-get", "install"])
-        self.assertEqual(run.asked[0][-1], str(Path("app.deb").resolve()))
-        self.assertEqual(run.asked[1], ["sudo", "apt-get", "remove", "-y", "career-architect"])
-        settings = ".config/com.pllima.career-architect/.env"
-        self.assertEqual(system.settings, self.folder / "home" / settings)
-        if sys.platform == "linux":
-            here = Path("/proc/self/exe").readlink()
-            self.assertEqual(system.running().get(os.getpid()), here)
-
-    def test_macos(self) -> None:
-        """The app is a folder that takes the place of the older one."""
-        disk = self.write("disk/Career Architect.app/Contents/new").parent.parent
-        apps = self.folder / "Applications"
-        self.write("Applications/Career Architect.app/Contents/old")
-
-        def run(command: Sequence[str]) -> str:
-            asked.append(command[0])
-            if command[:2] == ["hdiutil", "attach"]:
-                Path(command[-2], disk.name).mkdir()
-            if command[0] == "ditto":
-                facts = {
-                    "CFBundleName": "Career Architect",
-                    "CFBundleExecutable": "career-architect",
-                    "CFBundleShortVersionString": "3.0.0",
-                }
-                place = Path(command[2], "Contents")
-                place.mkdir(parents=True)
-                (place / "Info.plist").write_bytes(plistlib.dumps(facts))
-            if command[:2] == ["hdiutil", "detach"]:
-                Path(command[-1], disk.name).rmdir()
-            return "  7 /Applications/Career Architect.app/Contents/MacOS/career-architect\n 8 \n"
-
-        asked: list[str] = []
-        system = MacOS(self.folder, run, apps)
-        system.install(Path("app.dmg"))
-        self.assertEqual(asked, ["hdiutil", "ditto", "hdiutil"])
-        app = apps / "Career Architect.app"
-        self.assertFalse((app / "Contents/old").exists())
-        program = app / "Contents/MacOS/career-architect"
-        self.assertEqual(system.menu(), [Entry(("open", "-a", str(app)), program)])
-        self.assertEqual(system.version(), "3.0.0")
-        self.assertEqual([path.name for path in system.running().values()], ["career-architect"])
-        system.uninstall()
-        self.assertEqual((system.menu(), app.exists()), ([], False))
-
-    def test_windows(self) -> None:
-        """Both installers, and what Windows says about them."""
-        app = {"PSChildName": "Career Architect", "DisplayVersion": "3.0.0"}
-        uninstall = {"UninstallString": '"C:\\App\\uninstall.exe"'}
-        link = {"Link": "C:\\Menu\\Career Architect.lnk", "Program": "career-architect.exe"}
-        run = _Commands(
-            "",
-            "",
-            json.dumps([{**app, **uninstall}, {**app, "PSChildName": "{4-2}"}]),
-            "",
-            "",
-            json.dumps([link]),
-            json.dumps([app]),
-            json.dumps([{"ProcessId": 7, "ExecutablePath": "career-architect.exe"}]),
-        )
-        places = {"APPDATA": str(self.folder), "LOCALAPPDATA": str(self.folder / "local")}
-        system = Windows(places, run)
-        system.install(Path("setup.exe"))
-        system.install(Path("app.msi"))
-        system.uninstall()
-        start = ("cmd", "/c", "start", "", link["Link"])
-        self.assertEqual(system.menu(), [Entry(start, Path(link["Program"]))])
-        self.assertEqual(system.version(), "3.0.0")
-        self.assertEqual(system.running(), {7: Path("career-architect.exe")})
-        resize = MagicMock()
-        system.make_smallest(resize)
-        resize.assert_not_called()
-        self.assertEqual(run.asked[0], [str(Path("setup.exe").resolve()), "/S"])
-        self.assertEqual(run.asked[1][:2], ["msiexec", "/i"])
-        self.assertEqual(run.asked[3], ["C:\\App\\uninstall.exe", "/S"])
-        self.assertEqual(run.asked[4], ["msiexec", "/x", "{4-2}", "/qn", "/norestart"])
-        self.assertIn("SetWindowPos", run.asked[-1][-1])
-
-    def test_windows_with_short_names(self) -> None:
-        """The app is found by its real name, also when the menu and the processes shorten it."""
-        program = self.write("Career Architect/career-architect.exe")
-        short = self.folder / "CAREER~1.EXE"
-        short.symlink_to(program)
-        link = json.dumps([{"Link": "Career Architect.lnk", "Program": str(short)}])
-        (entry,) = self._windows(link).menu()
-        self.assertEqual(entry.program, program.resolve())
-        process = json.dumps([{"ProcessId": 7, "ExecutablePath": str(short)}])
-        self.assertEqual(self._windows(process).running(), {7: program.resolve()})
-
-    def test_windows_without_the_app(self) -> None:
-        """Nothing is there before it is installed, and its uninstaller has an end."""
-        self.assertEqual(self._windows("[]").menu(), [])
-        self.assertEqual(self._windows("[null]").menu(), [])
-        link = json.dumps([{"Link": "Career Architect.lnk", "Program": "career-architect.exe"}])
-        listed = json.dumps([{"PSChildName": "Career Architect", "DisplayVersion": "3.0.0"}])
-        self.assertFalse(self._windows(link).is_gone())
-        self.assertFalse(self._windows("[]", listed).is_gone())
-        self.assertTrue(self._windows("[]", "[]").is_gone())
-
-    def _windows(self, *answers: str, **places: str) -> Windows:
-        return Windows({"APPDATA": "a", "LOCALAPPDATA": "b", **places}, _Commands(*answers))
-
-    def test_the_driver_of_edge(self) -> None:
-        """Whatever letters GitHub writes the name of its folder in, or the one on the PATH."""
-        driver = self.write("Edge Driver/msedgedriver.exe")
-        for name in ("EdgeWebDriver", "EDGEWEBDRIVER"):
-            with self.subTest(name=name):
-                system = self._windows("[]", **{name: str(driver.parent)})
-                self.assertEqual(system.native_driver(), str(driver))
-        for on_path in ("C:\\Drivers\\msedgedriver.exe", None):
-            with (
-                self.subTest(on_path=on_path),
-                patch.object(systems.shutil, "which", return_value=on_path),
-            ):
-                system = self._windows("[]", EdgeWebDriver=str(self.folder))
-                self.assertEqual(system.native_driver(), on_path or "")
-                self.assertEqual(self._windows("[]").native_driver(), on_path or "")
-        self.assertEqual(Linux(self.folder).native_driver(), "")
-
-    def test_the_driver_of_edge_fits_webview(self) -> None:
-        """It opens only windows of its own main version, and Edge can have a newer one."""
-        driver = self.write("msedgedriver.exe")
-        webview = json.dumps([{"pv": "0.0.0.0"}, {"pv": "158.0.4370.45"}])
-        for said, fetched in (
-            ("Microsoft Edge WebDriver 158.0.4370.61 (933a6f1fcbad)", 0),
-            ("Microsoft Edge WebDriver 159.0.4402.78 (933a6f1fcbad)", 1),
-            ("It does not say.", 1),
-        ):
-            with (
-                self.subTest(said=said),
-                patch.object(systems, "fetch_edge_driver", return_value=Path("new")) as fetch,
-            ):
-                system = self._windows(webview, said, EdgeWebDriver=str(self.folder))
-                self.assertEqual(system.native_driver(), "new" if fetched else str(driver))
-                self.assertEqual(fetch.call_args_list, [call("158")] * fetched)
-
-    def _fetch_driver(self, newest: str) -> tuple[Path, list[str]]:
-        """Fetch a driver from a stand-in of Microsoft, and what it was asked for."""
-        driver = io.BytesIO()
-        with ZipFile(driver, "w") as archive:
-            archive.writestr("Driver_Notes/LICENSE", "")
-            archive.writestr("msedgedriver.exe", "the driver")
-        asked: list[str] = []
-
-        def answer(request: httpx.Request) -> httpx.Response:
-            asked.append(str(request.url))
-            said = newest.encode("utf-16") if "LATEST" in asked[-1] else driver.getvalue()
-            return httpx.Response(200, content=said)
-
-        client = partial(httpx.Client, transport=httpx.MockTransport(answer))
-        with (
-            patch.object(systems.httpx, "Client", client),
-            patch.object(systems.tempfile, "mkdtemp", return_value=str(self.folder)),
-        ):
-            return systems.fetch_edge_driver("158"), asked
-
-    def test_a_driver_of_edge_from_microsoft(self) -> None:
-        """Its list of versions is written in UTF-16, and nothing but a version is asked for."""
-        driver, asked = self._fetch_driver("158.0.4370.61\r\n")
-        self.assertEqual(driver, self.folder / "msedgedriver.exe")
-        self.assertEqual(driver.read_text(encoding="utf-8"), "the driver")
-        address = "https://msedgedriver.microsoft.com"
-        self.assertEqual(asked[0], f"{address}/LATEST_RELEASE_158_WINDOWS")
-        self.assertEqual(asked[1:], [f"{address}/158.0.4370.61/edgedriver_win64.zip"])
-        with self.assertRaisesRegex(CheckError, "names no driver of Edge for version 158"):
-            self._fetch_driver("../../other")
-
-    def test_the_driver_gets_into_the_window(self) -> None:
-        """Windows needs a port for it, only for this program and only as long as it is used."""
-        run = _Commands()
-        system = Windows({"APPDATA": "a", "LOCALAPPDATA": "b"}, run)
-        with self.assertRaises(KeyError), system.open_to_driver(Path("App/career-architect.exe")):
-            self.assertEqual(len(run.asked), 1)
-            raise KeyError
-        self.assertEqual([command[1] for command in run.asked], ["add", "delete"])
-        self.assertIn("--remote-debugging-port=0", run.asked[0])
-        for command in run.asked:
-            self.assertRegex(command[2], r"^HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\")
-            self.assertEqual(command[3:5], ["/v", "career-architect.exe"])
-        run = _Commands()
-        with Linux(self.folder, run).open_to_driver(Path("career-architect")):
-            self.assertEqual(run.asked, [])
-
-    def test_the_system_of_this_computer(self) -> None:
-        """By the name that Python has for it."""
-        with patch.dict(os.environ, {"APPDATA": "a", "LOCALAPPDATA": "b"}):
-            for name, kind in (("win32", Windows), ("darwin", MacOS), ("linux", Linux)):
-                self.assertIsInstance(this_system(name, self.folder), kind)
+def _late(missing: str) -> str:
+    """What is said when something was not there in time, where nothing takes any."""
+    return f"{missing} (waited for 0 seconds)"
 
 
 class _Driver(httpx.BaseTransport):
@@ -543,7 +296,7 @@ class _FakeSystem(System):
     tex = True
 
 
-class TestPlans(_Folder):
+class TestPlans(FolderTest):
     """What is tried on a computer, and what is said when something is wrong."""
 
     def setUp(self) -> None:
@@ -564,8 +317,7 @@ class TestPlans(_Folder):
         """The invented computer in the place of this one, where nothing takes time."""
 
         def wait(look: Callable[[], object], missing: str, *_: float) -> None:
-            if not (look() or look()):
-                raise CheckError(missing)
+            wait_for(lambda: look() or look(), missing, 0, 0)
 
         people = MagicMock()
         people.find_one.side_effect = lambda: self.people
@@ -616,8 +368,8 @@ class TestPlans(_Folder):
         self.system.brings_tools = False
         self.driver.missing = list
         problems = self._problems(self._new())
-        self.assertEqual(problems["INS-2"], "The window does not say 'MongoDB'")
-        self.assertEqual(problems["INS-4"], "The header does not say '1 issue: pdflatex'")
+        self.assertEqual(problems["INS-2"], _late("The window does not say 'MongoDB'"))
+        self.assertEqual(problems["INS-4"], _late("The header does not say '1 issue: pdflatex'"))
 
     def test_the_app_calls_its_parts_like_this(self) -> None:
         """What is left out, or may be missing, is found by the names that the service gives."""
@@ -712,7 +464,7 @@ class TestPlans(_Folder):
         """It opens elsewhere, stays large, is too small, or scrolls sideways."""
         for change, number, said in (
             ({"opens_on": "Applications"}, "INS-2", "does not open on the Main Menu"),
-            ({"smallest": 900}, "NAV-5", "does not become 480 pixels small"),
+            ({"smallest": 900}, "NAV-5", "pixels small: It has 900 × 900 pixels."),
             ({"smallest": 300}, "NAV-5", "The window became 300 × 300 pixels small."),
         ):
             with self.subTest(said=said):
@@ -782,7 +534,7 @@ class TestPlans(_Folder):
             Plan(self.system, self.release).steps()
 
 
-class TestCommand(_Folder):
+class TestCommand(FolderTest):
     """The command that the workflow runs."""
 
     def _run(self, *arguments: str, results: Iterable[Result] = ()) -> tuple[int, str]:
@@ -910,7 +662,7 @@ sys.exit(check_installers.main(sys.argv[1:]))
         self.assertEqual(page.count("is not an installer of the app. |\n"), 2)
 
 
-class TestWorkflow(_Folder):
+class TestWorkflow(FolderTest):
     """The workflow cannot change a release, or stop one."""
 
     def _text(self, name: str) -> str:

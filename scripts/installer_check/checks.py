@@ -197,7 +197,9 @@ def fits_when_smallest(window: Window) -> None:
 
     def is_smallest() -> bool:
         width, height, *_ = window.run(_SIZE)
-        return bool(max(width, height) <= _SMALLEST + _FRAME)
+        if max(width, height) > _SMALLEST + _FRAME:
+            raise CheckError(f"It has {width} × {height} pixels.")
+        return True
 
     wait_for(is_smallest, f"The window does not become {_SMALLEST} pixels small", 10)
     for number, name in enumerate(_VIEWS, start=1):

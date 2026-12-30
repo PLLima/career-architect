@@ -14,44 +14,34 @@ The [quick check](app-tests.md#quick-check) and the tests marked 💻 have to be
 
 | System | By hand | By [a program on GitHub](#the-installer-test-on-github) |
 | :--- | :--- | :--- |
-| Ubuntu, `.deb` | Done, last on December 29, 2026 | Passes, except for a mistake of the test, which is fixed |
+| Ubuntu, `.deb` | Done, last on December 29, 2026 | Passes |
 | Fedora, `.rpm` | **Open**, also that it installs TeX Live and Poppler | Not tried |
 | `.AppImage` | **Open** | Not tried |
-| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | **Open:** the test stopped too early. It is fixed, and has to run again |
+| Windows, `.msi` and `.exe` | **Open:** SmartScreen, MiKTeX, Poppler in `PATH` | Passes, except for a mistake of the test, which is fixed |
 | macOS, `.dmg` | **Open:** Gatekeeper, and MacTeX and Homebrew found from the Finder | Passes |
 
 The window on Linux and macOS draws its pages with WebKit, another engine than that of the browser in which the program tests.
 
 ## The installer test on GitHub
 
-**Try the Installers** ran for the first time on December 29, 2026, with `v3.1.0`. 5 of 12 jobs passed. It found no mistake of the app, but nothing is known about the installed app on Windows yet.
+**Try the Installers** ran for the second time on December 30, 2026, with `v3.2.0`. 10 of 12 jobs passed, among them every update. For the first time, the app was tried on a real Windows: it installs, starts, knows the person, updates from `v2.3.0` and `v3.1.0`, and leaves nothing behind.
 
-| | New installation | Over `v3.0.0` | Over `v2.3.0` |
+| | New installation | Over `v3.1.0` | Over `v2.3.0` |
 | :--- | :---: | :---: | :---: |
 | macOS `.dmg` | ✅ | ✅ | ✅ |
-| Ubuntu `.deb` | ❌ INS-4 only | ✅ | ✅ |
-| Windows `.exe` and `.msi` | ❌ no table | ❌ no table | ❌ no table |
+| Ubuntu `.deb` | ✅ | ✅ | ✅ |
+| Windows `.exe` and `.msi` | ❌ NAV-5 only | ✅ | ✅ |
 
-All that failed was in the test, not in the app, and is fixed:
+**NAV-5 failed because of the test,** and is fixed. On Windows, the app has a second window that nobody sees, which its framework uses for messages. The test asked Windows for "the main window", got that one, and made it smaller instead of the app. It looks for the window with the name of the app now, and says which size it found when a window stays large. This was tried in Wine with two windows of the same kind.
 
-1. **Ubuntu, INS-4:** the computers of GitHub have no Ollama, and the test counted that as a problem. Only Local Mode needs it, so Cloud Mode leaves it out.
-2. **Windows, new installation:** the workflow asked for `EDGEWEBDRIVER`, but the computer has `EdgeWebDriver`, and the shell tells the two apart. The program looks for the driver itself now.
-3. **Windows, updates:** Python writes to a log of Windows in `cp1252`, which has no ✅. The program writes UTF-8 everywhere now.
-4. **Windows, INS-4:** without TeX, the header names pdflatex in the Document Studio and not on the Main Menu, so the test looks there.
-5. **One run says more:** an unexpected error ends only its own test, each result is in the table at once, and each failure is also an annotation, which can be read without a login.
+**To do:** once this is on GitHub, select **Actions → Try the Installers → Run workflow** again, and note here whether NAV-5 passes on Windows.
 
-**Found on the way**, before a run could reach it:
+**The first run** was on December 29, 2026, with `v3.1.0`. 5 of 12 jobs passed, and all that failed was in the test, too. What is worth knowing from it:
 
-- All programs on GitHub's Windows computers have the rights of an administrator, and WebView2 has ignored the variable of the driver for such programs since version 150. No window would have opened to the test. A policy of that computer allows it now, only while a window is tested.
+- All programs on GitHub's Windows computers have the rights of an administrator, and WebView2 has ignored the variable of the driver for such programs since version 150. A policy of that computer allows it, only while a window is tested.
 - The driver opens only windows of its own version, and WebView2 is updated apart from Edge. If the two differ, the program fetches the driver that fits from Microsoft.
 - The `.msi` writes short names such as `CAREER~1.EXE` into its shortcut, and the `.exe` uninstaller goes on after its command has ended.
-- An app that one test left open could have answered in the next one.
-
-**Tried here** (December 29, 2026): a new installation of the `.deb` of `v3.1.0` without Ollama, with and without TeX, and on a screen of 1024 × 768. All seven tests passed. The `.exe` and the `.msi` were updated from `v2.3.0` to `v3.1.0` in Wine.
-
-**To do:** once these changes are on GitHub, select **Actions → Try the Installers → Run workflow** again, and note the result here. INS-2, INS-4 and NAV-5 have never run on a real Windows, so more can come up there.
-
-**Tried on Linux before that** (December 28, 2026): the same program with the `.deb` files of `v2.3.0`, `v2.5.0` and `v3.0.0`, in a folder of its own and with a real, empty database. All tests passed.
+- The computers of GitHub have no Ollama and no TeX. Cloud Mode does not count the first as a problem, and the header names pdflatex only in the Document Studio.
 
 ## App tests to do by hand
 

@@ -377,6 +377,15 @@ class SettingsTest(DigestApiTest):
         )
         self.assertEqual(self._save(countries=["france"])["settings"]["countries"], ["France"])
 
+    def test_kinds_of_jobs_that_an_older_version_does_not_know(self) -> None:
+        """It finds those that it knows, and what it stored itself keeps its meaning."""
+        self._save(levels=["senior", "volunteering"])
+        [stored] = self.db.jobDigests.docs
+        self.assertEqual(stored["settings"]["levels"], ["regular"])
+        self.assertEqual(self._digest()["settings"]["levels"], ["senior", "volunteering"])
+        del stored["settings"]["kinds"]
+        self.assertEqual(self._digest()["settings"]["levels"], ["regular", "senior", "lead"])
+
     def test_a_focus_area_that_is_gone_is_not_looked_for(self) -> None:
         """Without another choice, the settings follow the Career Database again."""
         area = {"_id": ObjectId(), "title": {"en": "Underwater Basketry"}}
@@ -394,8 +403,8 @@ class SettingsTest(DigestApiTest):
             ({"fields": [5]}, "Choose the fields from the list."),
             ({"fields": []}, "Choose at least one field"),
             ({"fields": "quant"}, "Enter the fields as a list."),
-            ({"levels": []}, "Choose at least one level."),
-            ({"levels": ["unclear"]}, "Choose the levels from the list."),
+            ({"levels": []}, "Choose at least one kind of job."),
+            ({"levels": ["unclear"]}, "Choose the kinds of jobs from the list."),
             ({"countries": ["Atlantis"]}, "country"),
             ({"countries": [7]}, "country"),
             ({"also": "quant"}, "Enter the words as a list."),

@@ -1,21 +1,50 @@
 """
-For whom a job is: an internship, an apprenticeship, a job for graduates, or any other one.
+What kind of job a job is: an internship, a job for students or graduates, one with experience,
+one that leads others, a doctorate, or volunteering.
 
 Its title says so, or the kind of contract next to it, in the languages in which jobs are
-offered in Europe and the Americas. The words are tricky: "Internal Audit", "Stage 0 Welder" and
-"Campus Recruiter" are no internships. A title that only hints at students or beginners is
+offered. The words are tricky: "Internal Audit", "Stage 0 Welder" and "Campus Recruiter" are no
+internships, and "Senior Living" is a home. A title that only hints at students or beginners is
 `unclear`, and never left out without a look at the text.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Final, Literal, get_args
 
-JobLevel = Literal["internship", "apprenticeship", "graduate", "regular", "unclear"]
-# What a person can look for. `unclear` always passes, and says so.
-ChosenLevel = Literal["internship", "apprenticeship", "graduate", "regular"]
+# What a person can look for.
+ChosenLevel = Literal[
+    "internship", "apprenticeship", "student_job", "graduate", "regular", "senior", "lead",
+    "doctoral", "volunteering",
+]  # fmt: skip
+# `unclear` always passes, and says so.
+JobLevel = ChosenLevel | Literal["unclear"]
 CHOSEN_LEVELS: Final[tuple[ChosenLevel, ...]] = get_args(ChosenLevel)
+EVERY_LEVEL: Final[frozenset[JobLevel]] = frozenset((*CHOSEN_LEVELS, "unclear"))
+# Until v3.2.0, there were four. What was chosen then means these now, so that nobody loses a job.
+_SINCE_THEN: Final[dict[ChosenLevel, tuple[ChosenLevel, ...]]] = {
+    "graduate": ("graduate", "doctoral"),
+    "regular": ("regular", "senior", "lead"),
+}
+_KNOWN_THEN: Final[tuple[ChosenLevel, ...]] = (
+    "internship", "apprenticeship", "graduate", "regular",
+)  # fmt: skip
+_BEFORE_THEN: Final[dict[ChosenLevel, ChosenLevel]] = {
+    now: before for before, levels in _SINCE_THEN.items() for now in levels
+}
+
+
+def levels_since(levels: Iterable[ChosenLevel]) -> list[ChosenLevel]:
+    """The levels of today for those that an older version of the app stored."""
+    return [now for level in levels for now in _SINCE_THEN.get(level, (level,))]
+
+
+def levels_before(levels: Iterable[ChosenLevel]) -> list[ChosenLevel]:
+    """The levels that an older version of the app knows for those of today."""
+    before: list[ChosenLevel] = [_BEFORE_THEN.get(level, level) for level in levels]
+    return [level for level in _KNOWN_THEN if level in before]
 
 
 def _any_of(*forms: str) -> re.Pattern[str]:
@@ -24,7 +53,10 @@ def _any_of(*forms: str) -> re.Pattern[str]:
 
 # People who look after interns and students, and buildings that are called a campus.
 _ABOUT_THEM = _any_of(
-    r"(?:interns?|internships?) program(?:me)?s? (?:manager|lead|coordinator|specialist)",
+    r"(?:interns?|internships?|volunteers?) program(?:me)?s?"
+    r" (?:manager|lead|coordinator|specialist|administrator)",
+    r"(?:volunteers?|student) (?:coordinator|manager|engagement|services|success|affairs|support"
+    r"|counsell?or|life|experience|housing|finance|advis\w+|wellbeing)",
     (
         r"(?:campus|university|universities|early[ -](?:careers?|talents?)|graduates?|ph\.?d|"
         r"students?|interns?|internships?)\b.{0,40}?\b(?:recruit\w*|sourc\w+|talent acquisition|"
@@ -35,8 +67,8 @@ _ABOUT_THEM = _any_of(
         r"(?:recruit\w*|recrut\w*)\b.{0,30}\b(?:campus|university|universit[ée]s?|[ée]coles|"
         r"ph\.?ds?|graduates?|students?|interns?)"
     ),
-    r"academy recruit\w*",
-)
+    r"academy recruit\w*", r"freiwilligenmanagement",
+)  # fmt: skip
 # "Stage" is an internship in French, Dutch and Italian, and a part of a rocket, a theater or the
 # life of a company in English.
 _STAGE = (
@@ -45,60 +77,104 @@ _STAGE = (
     r"(?<!mid-)stages?(?![ -]?(?:\d|[ivx]+\b|manag|hand|system|structur|light|produc|technic|direct"
     r"|test|engineer\b|separat|company|compani|startup|design|set|fluids?\b))"
 )
-_LEVEL_WORDS: Final[tuple[tuple[JobLevel, re.Pattern[str]], ...]] = (
-    (
-        "internship",
-        _any_of(
-            r"interns?", r"internships?", _STAGE, r"stagiaires?", r"stagiair", r"c[ée]sures?",
-            r"off[ -]?cycle", r"gap[ -]year", r"summer (?:analyst|associate)s?",
-            r"(?:industrial|student|summer|year(?:[ -]long)?|\d+[ -]months?) placements?",
-            r"placements? (?:students?|year)", r"co-?ops?", r"praktik(?:um|a|ant\w*)",
-            r"praktikant(?:in|:in|\*in|/in)?", r"pflichtpraktikum", r"est[áa]gios?",
-            r"estagi[áa]ri[oa]s?", r"tirocini[oa]", r"tirocinante", r"pr[áa]cticas",
-            r"becari[oa]s?",
-            r"pasant[ií]as?", r"pasantes?", r"fin d['’][ée]tudes", r"pfe", r"praktyk(?:i|ant\w*)",
-        ),
+_LEVEL_WORDS: Final[Mapping[JobLevel, re.Pattern[str]]] = {
+    "internship": _any_of(
+        r"interns?", r"internships?", _STAGE, r"stagiaires?", r"stagiair", r"c[ée]sures?",
+        r"off[ -]?cycle", r"gap[ -]year", r"summer (?:analyst|associate|student)s?",
+        r"(?:industrial|student|summer|year(?:[ -]long)?|\d+[ -]months?) placements?",
+        r"placements? (?:students?|year)", r"co-?ops?", r"\w*prakti(?:k(?:um|a)|kant\w*)",
+        r"\w*praktikant(?:in|:in|\*in|/in)?", r"praxissemester", r"famulatur",
+        r"praktikplats\w*", r"est[áa]gios?", r"estagi[áa]ri[oa]s?", r"tirocini[oa]",
+        r"tirocinante", r"stagist[aei]", r"pr[áa]cticas", r"practicantes?", r"becari[oa]s?",
+        r"pasant[ií]as?", r"pasantes?", r"fin d['’][ée]tudes", r"pfe", r"praktyk(?:i|ant\w*)",
+        r"sta[żz]yst\w*", r"st[áa]ž\w*", r"\w*harjoittelija\w*", r"gyakornok\w*",
+        r"(?:meewerk|afstudeer|student|snuffel)stages?",
     ),
-    (
-        "apprenticeship",
-        _any_of(
-            r"apprentices?(?:hips?)?", r"apprenti(?:e|s|es|\(e\)|\.e|·e)?", r"apprentissages?",
-            r"altern(?:ances?|ant(?:e|s|es|\(e\)|\.e|·e)?)", r"contrat pro(?:fessionnalisation)?",
-            r"ausbildung\w*", r"azubis?", r"duales? studi\w+", r"jovem aprendiz", r"werkend leren",
-        ),
+    "apprenticeship": _any_of(
+        r"apprentices?(?:hips?)?", r"apprenti(?:e|s|es|\(e\)|\.e|·e)?", r"apprentissages?",
+        r"altern(?:ances?|ant(?:e|s|es|\(e\)|\.e|·e)?)", r"contrat pro(?:fessionnalisation)?",
+        r"ausbildung\w*", r"auszubildende\w*", r"azubis?", r"duales? studi\w+", r"lehrlinge?",
+        r"lehrstellen?", r"umschulung\w*", r"aprendi(?:z|zes|ces)", r"apprendist[ai]",
+        r"werkend leren", r"opleidings?plaats\w*", r"leerling\w*", r"l[äæ]rlinge?\w*",
+        r"oppisopimus\w*",
     ),
-    (
-        "graduate",
-        _any_of(
-            r"(?:new|recent|young|university|college)[ -]grad(?:uate)?s?", r"graduates?", r"grads?",
-            r"trainees?(?:ship)?", r"early[ -]careers?", r"entry[ -]level", r"juniors?", r"jr\.?",
-            r"jeunes? dipl[ôo]m[ée](?:s|e|es)?", r"nouvellement dipl[ôo]m[ée]s?",
-            r"premier emploi", r"rotational program(?:me)?", r"ph\.?ds?", r"docto(?:ral|rat)\w*",
-            r"postdocs?", r"rec[ée]m[ -]formad[oa]s?", r"berufseinsteiger\w*", r"absolvent\w*",
-        ),
+    "student_job": _any_of(
+        r"werkstudent\w*", r"(?:working|summer|part[ -]time) students?", r"jobstudent\w*",
+        r"studentische\w*", r"student (?:workers?|assistants?|associates?|jobs?|employees?)",
+        r"studenten?(?:job|bijbaan|aushilfe)\w*", r"bijbaan\w*", r"ferienjobs?",
+        r"jobs? (?:[ée]tudiants?|d['’][ée]t[ée])", r"studenter?med\w+",
     ),
-    (
-        "unclear",
-        _any_of(
-            r"students?", r"[ée]tudiant(?:e|s|es)?", r"estudantes?", r"werkstudent\w*",
-            r"studentische\w*", r"campus", r"early[ -]talents?", r"fellows?(?:hips?)?",
-            r"talent (?:pool|community)", r"academy", r"(?:master'?s?|bachelor'?s?)[ -]thesis",
-            r"masterarbeit", r"spring weeks?", r"(?:insight|discovery|open|sneak peek)"
-            r" (?:day|week|program(?:me)?)s?", r"stud\.", r"candidature spontan[ée]e",
-            r"spontaneous application", r"open application", r"interest form",
-            # A job that begins in a certain year is mostly one for students or graduates.
-            r"20(?:2[6-9]|3\d)", r"['’]2[6-9](?:/['’]?2[7-9])?",
-        ),
+    "doctoral": _any_of(
+        r"(?:ph\.?d|doctoral) (?:positions?|students?|candidates?|thes[ie]s|projects?"
+        r"|scholarships?|studentships?|researchers?|fellow\w*|residents?|residency)",
+        r"doctorante?s?", r"doktorand\w*", r"promovend\w*", r"promotionsstelle\w*",
+        r"dottorand[oaie]", r"doutorand[oa]s?", r"th[èe]ses? (?:cifre|de doctorat)", r"cifre",
+        r"(?:post|pre)[ -]?doc\w*",
     ),
-)  # fmt: skip
+    "volunteering": _any_of(
+        r"(?:e-)?volunteer(?:s|ing)?", r"b[ée]n[ée]vol\w*", r"volunt[áa]ri\w*", r"ehrenamt\w*",
+        r"vrijwillig\w*", r"frivillig\w*", r"service civique", r"freiwilliges \w+ jahr",
+        r"fsj\w*", r"bfd\w*", r"bundesfreiwilligendienst\w*", r"zivildienst\w*",
+    ),
+    "graduate": _any_of(
+        r"(?:new|recent|fresh|young|university|college)[ -]grad(?:uate)?s?", r"graduates?",
+        r"grads?", r"trainees?(?:ship)?", r"early[ -]careers?", r"entry[ -]level", r"juniors?",
+        r"jr\.?", r"jeunes? dipl[ôo]m[ée](?:s|e|es)?", r"nouve(?:llement|aux) dipl[ôo]m[ée]s?",
+        r"premier emploi", r"primer empleo", r"rotational program(?:me)?", r"ph\.?ds?",
+        r"docto(?:ral|rat)\w*", r"rec[ée]m[ -]formad[oa]s?",
+        r"reci[ée]n (?:graduad|titulad|egresad)[oa]s?",
+        r"berufseinsteiger\w*", r"absolvent\w*", r"referendar\w*", r"neolaureat[oaie]",
+        r"startersfunctie", r"nyutexaminera\w*", r"nyuddanne\w*",
+    ),
+    "unclear": _any_of(
+        r"students?", r"[ée]tudiant(?:e|s|es)?", r"estudantes?", r"campus",
+        r"early[ -]talents?", r"fellows?(?:hips?)?", r"talent (?:pool|community)", r"academy",
+        r"(?:master'?s?|bachelor'?s?)[ -]thesis", r"masterarbeit", r"abschlussarbeit\w*",
+        r"spring weeks?", r"(?:insight|discovery|open|sneak peek)"
+        r" (?:day|week|program(?:me)?)s?", r"stud\.", r"candidature spontan[ée]e",
+        r"spontaneous application", r"open application", r"interest form",
+        # A job that begins in a certain year is mostly one for students or graduates.
+        r"20(?:2[6-9]|3\d)", r"['’]2[6-9](?:/['’]?2[7-9])?",
+    ),
+}  # fmt: skip
+# Languages that put no space between words.
+_EAST_ASIAN: Final[Mapping[JobLevel, re.Pattern[str]]] = {
+    "internship": re.compile(r"インターン(?!ナ)|实习|實習|인턴"),
+    "graduate": re.compile(r"新卒|校招|应届|應屆|신입"),
+}
 # A French contract for graduates abroad. In small letters it is a word like any other.
-_VIE = re.compile(r"(?<!\w)V\.?I\.?E\.?(?!\w)")
-# Nobody begins with these, whatever year the title names.
-_EXPERIENCED = _any_of(
-    r"senior", r"sr\.?", r"staff\+?", r"principal", r"lead", r"head", r"director", r"vp",
-    r"vice president", r"chief", r"experienced", r"confirm[ée]e?s?", r"exp[ée]riment[ée]e?s?",
-    r"s[êe]nior", r"pleno", r"manager", r"responsable", r"directeur", r"directrice",
+_ABROAD: Final[Mapping[JobLevel, re.Pattern[str]]] = {
+    "graduate": re.compile(r"(?<!\w)V\.?I\.?E\.?(?!\w)")
+}
+
+_SENIOR = _any_of(
+    # Not "Senior Living", which is a home.
+    r"seniors?(?! (?:living|care|services|centers?|citizens?|homes?|housing|residences?|day))",
+    r"sr\.?", r"sênior", r"principal", r"experienced", r"confirm[ée]e?s?", r"berufserfahren\w*",
+    r"exp[ée]riment[ée]e?s?",
+    # Not "Staff Nurse"
+    r"staff\+?(?= (?:\w+ ){0,3}(?:engineer|scientist|developer|designer|researcher|architect"
+    r"|manager|analyst))",
+    r"(?:engineer|developer|scientist|analyst|designer|technician) (?:iii|iv|v|[345])",
 )  # fmt: skip
+_LEADS = _any_of(
+    r"heads?(?! (?:office|start|hunt\w*))", r"director[ae]?s?", r"direct(?:eur|rice)s?",
+    r"diret(?:or|ora|tore|trice)", r"direktor\w*", r"vp", r"vice[ -]president", r"chief",
+    r"c[eftio]o",
+    r"(?:general|engineering) manager", r"team ?lead(?:er)?s?", r"superintendent", r"jef[ea]",
+    r"(?:team|abteilungs|bereichs|filial|gruppen|markt|standort|betriebs|personal|schicht)leit\w*",
+    r"responsables?(?! (?:ai|ia)\b)", r"responsabile", r"gerente", r"capo(?:area| \w+)",
+    r"chef(?:fe)? (?:de |d['’])(?:service|[ée]quipe|d[ée]partement|rayon|secteur)",
+)  # fmt: skip
+# "Lead Engineer" is about experience, and often about people, too. Not "Lead Generation".
+_LEAD = _any_of(r"leads?(?! (?:gen\w*|manag\w+|nurtur\w+|time|qualif\w+|free))", r"leader")
+# These look after other people, and are named like any other job.
+_MANAGES = _any_of(
+    r"(?:store|shop|branch|restaurant|hotel|plant|area|regional|district|office|shift|floor|duty"
+    r"|night|department|kitchen|warehouse|site) manager", r"supervisor\w*", r"fore(?:man|woman)",
+)  # fmt: skip
+# Nobody begins with these, whatever year the title names.
+_NO_BEGINNER = _any_of(r"manager", r"pleno", r"staff\+?")
 _PERMANENT = _any_of(r"cdi", r"permanent", r"unbefristet\w*")
 _FULL_TIME = _any_of(r"full[ -]?time", r"cdi", r"permanent")
 _EMPLOYED = _any_of(r"full[ -]?time", r"regular", r"employee-regular")
@@ -114,18 +190,38 @@ _IN_TEXT = _any_of(
 _TEXT_CHARS = 6_000
 
 
+# Those that a title names on purpose, the ones first that say more than the others:
+# "Graduate Engineer Internship", "Working Student or Intern", "PhD Intern".
+_FOR_STUDENTS: Final[Sequence[JobLevel]] = ("internship", "apprenticeship", "student_job")
+_NAMED_FIRST: Sequence[Sequence[JobLevel]] = (
+    _FOR_STUDENTS, ("doctoral", "volunteering"), ("graduate",), ("unclear",),
+)  # fmt: skip
+
+
 def _named_in(text: str) -> tuple[JobLevel, ...]:
-    """The levels that a title or a kind of contract names, without `regular`."""
+    """The levels that a title or a kind of contract names, without those with experience."""
     plain = _ABOUT_THEM.sub(" ", text)
-    named: list[JobLevel] = [level for level, words in _LEVEL_WORDS if words.search(plain)]
-    if _VIE.search(plain):
-        named.append("graduate")
-    if "internship" in named:
-        # "Graduate Engineer Internship", "Campus Researcher (Intern)", "PhD Intern"
-        return tuple(level for level in named if level in {"internship", "apprenticeship"})
-    if "graduate" in named or "apprenticeship" in named:
-        return tuple(level for level in named if level != "unclear")
-    return tuple(named)
+
+    def names(level: JobLevel) -> bool:
+        forms = (_LEVEL_WORDS[level], _EAST_ASIAN.get(level), _ABROAD.get(level))
+        return any(form.search(plain) for form in forms if form)
+
+    for levels in _NAMED_FIRST:
+        found: tuple[JobLevel, ...] = tuple(level for level in levels if names(level))
+        if found:
+            return found
+    return ()
+
+
+def _with_experience(title: str) -> tuple[JobLevel, ...]:
+    """The levels of a job that is not for beginners: "Senior Director" is of two."""
+    is_both = _LEAD.search(title)
+    is_senior = is_both or _SENIOR.search(title)
+    if is_both or _LEADS.search(title):
+        return ("senior", "lead") if is_senior else ("lead",)
+    if _MANAGES.search(title):
+        return ("senior", "lead") if is_senior else ("regular", "lead")
+    return ("senior",) if is_senior else ("regular",)
 
 
 def _levels_of_contract(contract: str) -> tuple[JobLevel, ...]:
@@ -150,17 +246,19 @@ def levels_of(title: str, contract: str = "", department: str = "") -> tuple[Job
     It can be for several: "Stage ou alternance".
     """
     in_title = _named_in(title)
-    if "internship" in in_title or "apprenticeship" in in_title:
+    if in_title and in_title[0] in _FOR_STUDENTS:
         return in_title
     by_contract = _levels_of_contract(contract)
     if by_contract and by_contract != ("unclear",):
         return by_contract
     named = in_title or by_contract
-    if "graduate" in named:
-        return ("graduate",)
+    if named and named != ("unclear",):
+        return named
+    experience = _with_experience(title)
     # "Candidature spontanée" with a permanent contract
-    if _EXPERIENCED.search(title) or _PERMANENT.search(contract):
-        return ("regular",)
+    is_no_beginner = _NO_BEGINNER.search(title) or _PERMANENT.search(contract)
+    if experience != ("regular",) or is_no_beginner:
+        return experience
     if named and _FULL_TIME.search(title):
         # "Campus Quantitative Trader (Full-Time)"
         return ("graduate",)

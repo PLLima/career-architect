@@ -14,7 +14,13 @@ from src.utils.job_fit import (
     notes_on,
     tools_named,
 )
-from src.utils.job_levels import JobLevel, level_in_text, levels_of
+from src.utils.job_levels import (
+    JobLevel,
+    level_in_text,
+    levels_before,
+    levels_of,
+    levels_since,
+)
 from src.utils.job_places import countries_of, is_remote
 from src.utils.job_text import read_facts
 from src.utils.job_tools import (
@@ -63,8 +69,7 @@ class LevelTest(unittest.TestCase):
 
     def test_words_that_only_look_like_an_internship(self) -> None:
         """Part of a rocket, of a company or of a building, and people who look after interns."""
-        self._check(
-            "regular",
+        for title in (
             "Senior Software Engineer (Internal Developer Platform team)",
             "Internal Audit Manager",
             "International Policy Lead",
@@ -82,7 +87,63 @@ class LevelTest(unittest.TestCase):
             "Senior Territory Account Executive - 2027",
             "Senior Stage Fluid Systems Engineer II",
             "Test Engineer II – Stage Fluids",
-        )
+        ):
+            with self.subTest(title=title):
+                self.assertLessEqual(set(levels_of(title)), {"regular", "senior", "lead"})
+
+    def test_jobs_with_experience(self) -> None:
+        """Senior ones and those that lead others, and the jobs that only sound like them."""
+        for title, levels in (
+            ("Accountant", ("regular",)),
+            ("Senior Nurse", ("senior",)),
+            ("Principal Engineer", ("senior",)),
+            ("Mechanical Engineer III", ("senior",)),
+            ("Développeur confirmé H/F", ("senior",)),
+            ("Head of Marketing", ("lead",)),
+            ("Filialleiter (m/w/d)", ("lead",)),
+            ("Directeur de magasin H/F", ("lead",)),
+            ("Lead Data Engineer", ("senior", "lead")),
+            ("Senior Director, Sales", ("senior", "lead")),
+            ("Store Manager", ("regular", "lead")),
+            ("Staff Nurse", ("regular",)),
+            ("Senior Living Caregiver", ("regular",)),
+            ("Lead Generation Specialist", ("regular",)),
+            ("Head Office Receptionist", ("regular",)),
+        ):
+            with self.subTest(title=title):
+                self.assertEqual(levels_of(title), levels)
+
+    def test_jobs_for_students_doctorates_and_volunteering(self) -> None:
+        """Each is a kind of its own, and not a job for graduates."""
+        self._check(
+            "student_job", "Werkstudent (m/w/d) Marketing", "Working Student - Tech",
+            "Student Assistant - Microbiology", "Auxiliaire de vie - job étudiant H/F",
+            "Bijbaan Keukenhulp", "Studentenjob als Koordinator",
+        )  # fmt: skip
+        self._check(
+            "doctoral", "Postdoctoral Fellow, Neuroimaging", "PhD Position in Marine Biology",
+            "Doctorant en géomécanique", "Doktorand (m/w/d)", "Thèse CIFRE - Batteries",
+        )  # fmt: skip
+        self._check(
+            "volunteering", "Shop Volunteer", "Mission de bénévolat", "Vrijwilliger Gasthuis",
+            "Ehrenamtliche Betreuer:innen", "Freiwilliges Soziales Jahr",
+        )  # fmt: skip
+        self.assertEqual(levels_of("Volunteer Coordinator"), ("regular",))
+        self.assertEqual(levels_of("Student Success Coach"), ("regular",))
+        both = levels_of("Quantum Intern / Working Student")
+        self.assertEqual(both, ("internship", "student_job"))
+
+    def test_beginners_in_east_asian_languages(self) -> None:
+        """Which put no space between words."""
+        self._check("internship", "长期实习生", "インターン", "마케팅 인턴")
+        self._check("graduate", "【27届校招】工程师", "【新卒採用】営業職")
+
+    def test_the_kinds_that_an_older_version_knew(self) -> None:
+        """What was chosen then keeps its meaning, in both directions."""
+        self.assertEqual(levels_since(["internship"]), ["internship"])
+        self.assertEqual(levels_since(["regular"]), ["regular", "senior", "lead"])
+        self.assertEqual(levels_before(["senior", "lead", "graduate"]), ["graduate", "regular"])
+        self.assertEqual(levels_before(["volunteering"]), [])
 
     def test_apprenticeships_and_jobs_for_graduates(self) -> None:
         """Each is a level of its own, and one job can be for two."""
@@ -108,7 +169,7 @@ class LevelTest(unittest.TestCase):
         self._check(
             "unclear", "2027 Launchpad Quant Trading Program",
             "Quantitative Trader/Researcher - 2027",
-            "Working Student - Tech", "Anthropic Fellows Program",
+            "Anthropic Fellows Program",
             "Women in Technology Spring Week",
         )  # fmt: skip
 

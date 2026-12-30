@@ -28,10 +28,10 @@ Without a choice of yours, the digest follows your Career Database:
 | Question | What it uses |
 | :--- | :--- |
 | Fields of work | Your active focus areas, and quantitative finance |
-| Kinds of jobs | Internships while a degree is ongoing, or else regular jobs |
+| Kinds of jobs | Internships while a degree is ongoing, or else regular, senior and management jobs |
 | Countries | All |
 
-**What You Look For** changes each of them. You can also name words that always fit, and words that never do.
+**What You Look For** changes each of them. There are 45 fields of work, from nursing to truck driving, and nine kinds of jobs: internships, apprenticeships, jobs for students, for graduates, regular, senior and management jobs, doctorates and postdocs, and volunteering. You can also name words that always fit, and words that never do.
 
 **What is not clear is kept.** A job that does not say its country, or for which students it is, stays in the list. When a title says too little, such as "Summer Analyst", the app reads the posting before it decides.
 

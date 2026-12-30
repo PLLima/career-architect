@@ -149,8 +149,13 @@ SOURCES: Final = (*EMPLOYERS, *JOB_SITES)
 _LEVEL_WORDS: Final[dict[JobLevel, tuple[str, ...]]] = {
     "internship": ("intern", "internship", "stage", "stagiaire"),
     "apprenticeship": ("apprentice", "alternance", "apprenti"),
+    "student_job": ("working student", "student job", "Werkstudent"),
     "graduate": ("graduate", "junior", "VIE"),
     "regular": (),
+    "senior": ("senior",),
+    "lead": ("head", "director", "lead"),
+    "doctoral": ("PhD", "doctoral", "postdoc"),
+    "volunteering": ("volunteer", "bénévole"),
 }
 _SEARCH_WORDS: Final = {
     "quant": ("quantitative", "quant", "trading"),

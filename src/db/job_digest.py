@@ -21,10 +21,13 @@ from pydantic.alias_generators import to_camel
 from src.api.digest_schemas import DigestSettings, SourceStatus
 from src.db.professional_crud import MAX_WRITE_ATTEMPTS, ProfileBusyError
 from src.utils.found_jobs import Moment, Stored
+from src.utils.job_levels import levels_before, levels_since
 from src.utils.local_time import stored_now
 
 logger = logging.getLogger(__name__)
 
+# The kinds of jobs that are looked for, all of them. `levels` holds those that v3.2.0 knows.
+_KINDS: Final = "kinds"
 LOOKS_PER_DAY: Final = 2
 MAX_OWN_SOURCES: Final = 50
 NO_LOOK_LEFT = "You have looked for new jobs twice today. The next look is possible tomorrow."
@@ -144,9 +147,26 @@ def _every[T: Stored](kind: type[T], records: Any) -> tuple[T, ...]:
     return tuple(part for part in (_one(kind, record) for record in held) if part is not None)
 
 
+def _in_todays_form(record: Any) -> dict[str, Any]:
+    """The stored settings, in which v3.2.0 and older ones knew only four kinds of jobs."""
+    held = dict(record) if isinstance(record, Mapping) else {}
+    if _KINDS in held:
+        held["levels"] = held[_KINDS]
+    elif isinstance(held.get("levels"), list):
+        held["levels"] = levels_since(held["levels"])
+    return held
+
+
+def _in_every_form(settings: DigestSettings) -> dict[str, Any]:
+    """The settings as they are stored, so that v3.2.0 can still read what it knows of them."""
+    fields = {to_camel(name): value for name, value in settings.model_dump().items()}
+    levels = settings.levels
+    return {**fields, _KINDS: levels, "levels": levels and levels_before(levels)}
+
+
 def _settings(record: Any) -> DigestSettings:
     """The stored settings. One that cannot be read counts as not chosen."""
-    held = record if isinstance(record, Mapping) else {}
+    held = _in_todays_form(record)
     settings = DigestSettings()
     for name in settings.model_dump():
         if (stored := to_camel(name)) in held:
@@ -200,8 +220,7 @@ class DigestStore:
 
     def save_settings(self, settings: DigestSettings) -> None:
         """Replace the settings."""
-        fields = {to_camel(name): value for name, value in settings.model_dump().items()}
-        self._update({"$set": {"settings": fields}})
+        self._update({"$set": {"settings": _in_every_form(settings)}})
 
     def switch(self, keys: Iterable[str], *, is_on: bool) -> None:
         """Have the next look read some sources, or not."""

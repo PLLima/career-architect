@@ -6,6 +6,7 @@ import { makeDigest } from '../../test/digest';
 import { renderDigest } from '../../test/renderDigest';
 import { countryName, countryOptions } from '../../utils/countries';
 import { keptDigestForm } from '../../utils/unsavedForms';
+import { WANTED_LEVELS } from './digestMeta';
 
 const { settings: DEFAULTS } = makeDigest();
 const OWN: DigestSettings = {
@@ -106,7 +107,7 @@ describe('what a person looks for', () => {
   it('shows what was chosen before, without what is gone, and can go back', async () => {
     const { update } = await openSettings(makeDigest({ settings: OWN }));
     expect(inDialog().getByRole('checkbox', { name: 'Data' })).toBeChecked();
-    expect(inDialog().getByRole('checkbox', { name: 'All other jobs' })).toBeChecked();
+    expect(inDialog().getByRole('checkbox', { name: 'Regular jobs' })).toBeChecked();
     expect(words(/that never fit/)).toHaveValue('sales');
     choose('Fields of work', /^Follow my Career Database/);
     fireEvent.click(button('Save Choices'));
@@ -129,8 +130,8 @@ describe('what a person looks for', () => {
     expect(inDialog().queryByRole('alert')).not.toBeInTheDocument();
     // Leaving the list says it, too.
     check('Jobs for graduates');
-    check('All other jobs');
-    fireEvent.blur(inDialog().getByRole('checkbox', { name: 'All other jobs' }), {
+    check('Regular jobs');
+    fireEvent.blur(inDialog().getByRole('checkbox', { name: 'Regular jobs' }), {
       relatedTarget: button('Save Choices'),
     });
     expect(inDialog().getByRole('alert')).toHaveTextContent('Choose at least one kind of job.');
@@ -143,7 +144,7 @@ describe('what a person looks for', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith({ ...OWN, fields: [] }));
     expect(
       await screen.findByText(
-        /^You look for jobs for graduates and all other jobs whose title has one of your words, in/,
+        /^You look for jobs for graduates and regular jobs whose title has one of your words, in/,
       ),
     ).toBeInTheDocument();
   });
@@ -193,7 +194,7 @@ describe('what a person looks for', () => {
         settings: {
           ...OWN,
           countries,
-          levels: ['internship', 'apprenticeship', 'graduate', 'regular'],
+          levels: [...WANTED_LEVELS],
         },
       }),
     );

@@ -36,17 +36,27 @@ export const FIT_PART_LABELS: Record<FitPart['name'], string> = {
 export const WANTED_LEVEL_LABELS: Record<WantedLevel, string> = {
   internship: 'Internships',
   apprenticeship: 'Apprenticeships',
+  student_job: 'Jobs for students',
   graduate: 'Jobs for graduates',
-  regular: 'All other jobs',
+  regular: 'Regular jobs',
+  senior: 'Senior jobs',
+  lead: 'Management jobs',
+  doctoral: 'Doctorates and postdocs',
+  volunteering: 'Volunteering',
 };
 export const WANTED_LEVELS = Object.keys(WANTED_LEVEL_LABELS) as WantedLevel[];
 
 export const LEVEL_LABELS: Record<JobLevel, string> = {
   internship: 'Internship',
   apprenticeship: 'Apprenticeship',
+  student_job: 'Student job',
   graduate: 'For graduates',
   unclear: 'For students or beginners',
   regular: 'Regular job',
+  senior: 'Senior',
+  lead: 'Management',
+  doctoral: 'Doctorate or postdoc',
+  volunteering: 'Volunteering',
 };
 
 export const GROUP_LABELS: Record<SourceGroup, string> = {
@@ -149,13 +159,7 @@ export function describeWanted({ settings, defaults, fields }: Digest): string {
   const kinds =
     levels.length === WANTED_LEVELS.length
       ? 'jobs of every kind'
-      : listOf(
-          levels.map((level) =>
-            level === 'regular' && levels.length === 1
-              ? 'jobs that are not for students or graduates'
-              : WANTED_LEVEL_LABELS[level].toLowerCase(),
-          ),
-        );
+      : listOf(levels.map((level) => WANTED_LEVEL_LABELS[level].toLowerCase()));
   const names = (settings.fields ?? defaults.fields).map(
     (key) => fields.find((field) => field.key === key)?.name ?? key,
   );

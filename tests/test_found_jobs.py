@@ -328,7 +328,7 @@ class DigestStoreTest(unittest.TestCase):
         record["look"]["count"] = "many"
         with self.assertLogs("src.db.job_digest", "WARNING"):
             stored = self.store.read()
-        self.assertEqual(stored.settings, DigestSettings(levels=["regular"]))
+        self.assertEqual(stored.settings, DigestSettings(levels=["regular", "senior", "lead"]))
         self.assertEqual([own.key for own in stored.own_sources], ["own-2"])
         self.assertEqual((stored.states, stored.look), ({}, None))
         # The next look begins, whatever the last one was.

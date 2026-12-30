@@ -11,7 +11,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Final, get_args
+from typing import Any, Final
 
 from src.utils.digest_person import Person
 from src.utils.found_jobs import FoundJob
@@ -24,7 +24,7 @@ from src.utils.job_fit import (
     notes_on,
     tools_named,
 )
-from src.utils.job_levels import JobLevel
+from src.utils.job_levels import EVERY_LEVEL, JobLevel
 from src.utils.job_text import NO_TEXT, TextFacts, read_facts
 from src.utils.job_tools import has_own_tools, own_tools_in, proven_by
 from src.utils.match_career import PROOF_SECTIONS, hash_of
@@ -145,7 +145,7 @@ class JobJudge:
         self._wish = _Wish.of(wanted)
         # What the person kept is shown whatever they look for now, with the same number.
         self._any_wish = _Wish.of(
-            replace(wanted, levels=frozenset(get_args(JobLevel)), countries=frozenset(), never=())
+            replace(wanted, levels=EVERY_LEVEL, countries=frozenset(), never=())
         )
         self._person_key = hash_of(
             [sorted(person.spoken), person.has_doctorate, list(person.skills)]

@@ -80,8 +80,10 @@ class PersonTest(unittest.TestCase):
         ):
             with self.subTest(studies=studies):
                 person = self._person(education=[studies])
-                self.assertEqual(person.default_levels, (level,))
-        self.assertEqual(self._person(education=None).default_levels, ("regular",))
+                self.assertIn(level, person.default_levels)
+        self.assertEqual(
+            self._person(education=None).default_levels, ("regular", "senior", "lead")
+        )
 
     def test_languages_that_are_spoken_well(self) -> None:
         """By a level of the framework, or by words. Without a level, it counts."""

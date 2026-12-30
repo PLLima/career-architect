@@ -13,7 +13,7 @@ from typing import Any, Final, Literal
 
 from src.utils.job_fields import FIELDS, fields_of_focus
 from src.utils.job_fit import Wanted
-from src.utils.job_levels import ChosenLevel
+from src.utils.job_levels import ChosenLevel, levels_since
 from src.utils.job_text import spoken_language
 from src.utils.job_tools import tool_skills
 from src.utils.latex_formatting import nfkd_key
@@ -186,7 +186,9 @@ def read_person(profile: Mapping[str, Any], month: str) -> Person:
     return Person(
         choices=(*known, *own),
         default_fields=(*in_focus, *extra),
-        default_levels=("internship",) if _is_studying(profile, month) else ("regular",),
+        default_levels=(
+            ("internship",) if _is_studying(profile, month) else tuple(levels_since(["regular"]))
+        ),
         spoken=_spoken(profile),
         has_doctorate=_has_doctorate(profile),
         skills=tool_skills(profile),

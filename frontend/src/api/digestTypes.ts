@@ -1,7 +1,17 @@
 import type { MatchLevel } from './applicationTypes';
 
 /** For whom a job is. `unclear`: for students or beginners, but nobody says which of them. */
-export type JobLevel = 'internship' | 'apprenticeship' | 'graduate' | 'regular' | 'unclear';
+export type JobLevel =
+  | 'internship'
+  | 'apprenticeship'
+  | 'student_job'
+  | 'graduate'
+  | 'regular'
+  | 'senior'
+  | 'lead'
+  | 'doctoral'
+  | 'volunteering'
+  | 'unclear';
 /** What a person can look for. A job whose level is not clear is always shown. */
 export type WantedLevel = Exclude<JobLevel, 'unclear'>;
 

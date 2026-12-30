@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable
-from typing import Annotated, Any, Final, Literal, Self, get_args
+from typing import Annotated, Any, Final, Literal, Self
 
 from pydantic import BaseModel, BeforeValidator, Field, StrictBool, model_validator
 
@@ -12,7 +12,7 @@ from src.utils.countries import COUNTRY_HINT, country_name, find_country
 from src.utils.digest_person import FieldOrigin
 from src.utils.entry_checks import check_line
 from src.utils.found_jobs import MAX_NAME_CHARS, Decision
-from src.utils.job_levels import ChosenLevel, JobLevel
+from src.utils.job_levels import CHOSEN_LEVELS, ChosenLevel, JobLevel
 from src.utils.job_sources import SEARCH_SITES, SourceGroup
 from src.utils.latex_formatting import nfkd_key
 from src.utils.match_score import MatchLevel
@@ -26,9 +26,9 @@ MAX_FIELDS: Final = 100
 MAX_SWITCHED: Final = 200
 MAX_SOURCE_NAME: Final = 100
 
-LEVEL_HINT = "Choose the levels from the list."
+LEVEL_HINT = "Choose the kinds of jobs from the list."
 FIELD_HINT = "Choose the fields from the list."
-NO_LEVEL = "Choose at least one level."
+NO_LEVEL = "Choose at least one kind of job."
 NO_FIELD = "Choose at least one field, or add a word that a title can have."
 WORD_HINT = "Enter words with letters or numbers."
 ONE_WORD_HINT = "Enter each word or expression on its own, without commas or semicolons."
@@ -85,7 +85,7 @@ def _country(raw: object) -> str:
 
 
 def _level(raw: object) -> str:
-    if raw not in get_args(ChosenLevel):
+    if raw not in CHOSEN_LEVELS:
         raise ValueError(LEVEL_HINT)
     return str(raw)
 
@@ -118,7 +118,7 @@ class DigestSettings(BaseModel):
     # Whether the first opening of a day looks for new jobs, once the person did it by hand.
     starts_by_itself: StrictBool = True
     fields: Annotated[list[str], _list_of(_field, MAX_FIELDS, "fields")] | None = None
-    levels: Annotated[list[ChosenLevel], _list_of(_level, 4, "levels")] | None = None
+    levels: Annotated[list[ChosenLevel], _list_of(_level, 9, "kinds of jobs")] | None = None
     # None is everywhere.
     countries: Annotated[list[str], _list_of(_country, MAX_COUNTRIES, "countries")] = Field(
         default_factory=list

@@ -23,7 +23,9 @@
       "PhD Intern, Behavior Post-training",
       "Stage - Chef de Projets IA H/F",
       "Stage - Déploiement de Solutions IA pour la Logistique H/F",
-      "Research Scientist, Computer Vision"
+      "Research Scientist, Computer Vision",
+      "AIエンジニア",
+      "ＡＩエンジニア"
     ],
     "architecture": [
       "Site Reliability Engineer",
@@ -165,7 +167,8 @@
       "Production Operator",
       "Soudeur H/F",
       "CNC Machinist",
-      "Operador de Producción"
+      "Operador de Producción",
+      "Sicherheitsingenieur (m/w/d)"
     ],
     "chemical": [
       "Process Chemical Engineer",
@@ -215,14 +218,16 @@
       "Infirmier/ère H/F",
       "Medizinische/r Fachangestellte/r (m/w/d)",
       "Physiotherapist",
-      "Enfermeiro"
+      "Enfermeiro",
+      "Blood Bank Technician"
     ],
     "social_care": [
       "Social Worker",
       "Aide à Domicile H/F",
       "Sozialpädagoge (m/w/d)",
       "Childminder",
-      "Fundraising Officer"
+      "Fundraising Officer",
+      "Food Bank Coordinator"
     ],
     "education": [
       "Primary School Teacher",
@@ -366,6 +371,18 @@
     [
       "Driver Assistance Software Engineer",
       "driving"
+    ],
+    [
+      "Blood Bank Technician",
+      "banking_investment"
+    ],
+    [
+      "Food Bank Coordinator",
+      "banking_investment"
+    ],
+    [
+      "Cell Culture Media Scientist",
+      "media_writing"
     ]
   ]
 }

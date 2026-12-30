@@ -11,6 +11,7 @@ What somebody does counts more than what it is about: an accountant in a hospita
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -45,6 +46,10 @@ _ENDINGS = re.compile(
     r"|[/·.*:_-](?:n?e|r|euse|se|trice|rice|ere|re|iere|a|in|innen|ne)s?(?![\w/])|/-?in\b)"
 )
 _EAST_ASIAN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+# Between "AI" and "エンジニア", which are written without a space.
+_NEXT_SCRIPT = re.compile(
+    rf"(?<=[a-zA-Z0-9+#])(?={_EAST_ASIAN.pattern})|(?<={_EAST_ASIAN.pattern})(?=[a-zA-Z])"
+)
 
 # In a text, a job that is named has two points, and what work is about has one. A text is about a
 # field only when it is more than the name of the company's product.
@@ -260,6 +265,7 @@ def _counts_too(key: str, strength: int, first: str) -> bool:
 def fields_in(title: str) -> NamedFields:
     """The fields that a title names."""
     named: dict[str, int] = {}
+    title = _NEXT_SCRIPT.sub(" ", unicodedata.normalize("NFKC", title))
     for entry in _all_words().entries_in(_words_of(title)):
         for key, strength in entry.fields.items():
             named[key] = max(named.get(key, 0), strength)

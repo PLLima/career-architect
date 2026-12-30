@@ -19,7 +19,7 @@ from src.utils.job_text import (
 # Belongs to `FIT_VERSION`. When the test below fails, the words that a text is read with changed:
 # raise the version by one, and put the new value here. Else the jobs that are stored already
 # keep what the old words found.
-_WORDS_OF_THIS_VERSION = "84806c981a0cc837"
+_WORDS_OF_THIS_VERSION = "7bbdd846d2ed1c05"
 
 
 def _words_of_the_app() -> str:

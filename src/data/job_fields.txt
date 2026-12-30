@@ -468,7 +468,8 @@ job:
   qa qc*, qc *, qhse*, hse*, ehs*, (health|occupational) safety*, safety
   (engineer*|manager*|officer*|specialist*|coordinator*|advisor*|supervisor*|director*|technician*),
   seguranca trabalho, seguridad (industrial|salud), prevention risque*, prevencao riscos,
-  prevencion riesgos, tecnic* seguranca trabalho, fachkraft* arbeitssicherheit*, six sigma*,
+  prevencion riesgos, tecnic* seguranca trabalho, fachkraft* arbeitssicherheit*,
+  sicherheitsingenieur*, six sigma*,
   lean*, toolmaker*, tool die*, welder*, fabricator*, sheet metal*, press operator*, injection
   mold*, sewing*, tailor*, seamstress*, garment*, textile*, printer* operator*, printing*, packag*
   (operator*|technician*), test technician*, quality*,
@@ -1103,6 +1104,7 @@ job:
   biolog*, microbiolog*, biochem*, biotech*, bioinformatic*, bioprocess*, biomedical
   (engineer*|scien*|technician*|research*), bioengineer*, genetic*, genomic*, immunolog*,
   virolog*, neuroscien*, pharmacolog*, toxicolog*, molecular*, cell (culture*|therapy*|biolog*),
+  cell culture media*,
   protein*, clinical
   (research*|trial*|data*|study*|project*|operations|scien*|development|affairs|monitor*|programmer*|supply),
   cra, crc, medical (device*|affairs|writer*|science*|information|liaison*|advisor*|monitor*),
@@ -1137,7 +1139,7 @@ cjk:
 = health_care | Hospitals and Health Care | Science and Health
 job:
   veterinar* (nurse*|technician*|assistant*|surgeon*|receptionist*|hospital*),
-  psykolog*, paraveterinair*, bcba, behavior (analyst*|technician*), behaviour
+  blood bank*, psykolog*, paraveterinair*, bcba, behavior (analyst*|technician*), behaviour
   (analyst*|support*), medizinisch* fachangestellt*, neonatolog*, health care assistant*, ablation
   specialist*, nurse*, nursing*, registered nurse*, rn, lpn, lvn, cna, midwi*, physician*, doctor,
   doctors, surgeon*, psychiatr*, pediatric*, paediatric*, cardiolog*, radiolog*, radiograph*,
@@ -1192,7 +1194,7 @@ cjk:
 
 = social_care | Social Work and Care | Science and Health
 job:
-  jeugdwerker*, zivildienst*, bundesfreiwilligendienst*, fsj, bfd, freiwillig* sozial* jahr, youth
+  food bank*, jeugdwerker*, zivildienst*, bundesfreiwilligendienst*, fsj, bfd, freiwillig* sozial* jahr, youth
   worker*, residential (care|support)*, social
   (work*|care*|service*|assistant*|support*|educator*), case (manager*|worker*), caseworker*,
   support worker*, care (assistant*|worker*|coordinator*|manager*|home*|giver*|aide*|support*),

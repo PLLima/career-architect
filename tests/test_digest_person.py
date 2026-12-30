@@ -35,13 +35,13 @@ class PersonTest(unittest.TestCase):
         person = self._person(
             focusAreas=[
                 _area("Machine Learning"),
-                _area("Biology & Genomics"),
+                _area("Origami & Tarot"),
                 _area("Web Pages", metadata={"isActive": False}),
                 _area(""),
                 "nonsense",
             ]
         )
-        own = "focus-biology & genomics"
+        own = "focus-origami & tarot"
         self.assertEqual(person.default_fields, ("machine_learning", "data", own, "quant"))
         choices = {choice.key: choice for choice in person.choices}
         self.assertEqual(choices["data"].origin, "focus_area")
@@ -49,11 +49,18 @@ class PersonTest(unittest.TestCase):
         self.assertEqual(choices["security"].origin, "extra")
         self.assertEqual(
             choices[own],
-            FieldChoice(own, "Biology & Genomics", "focus_area", ("Biology", "Genomics")),
+            FieldChoice(own, "Origami & Tarot", "focus_area", ("Origami", "Tarot")),
         )
         wanted = person.wanted(["quant", own], ["internship"], never=["chess"])
         self.assertEqual(wanted.fields, {"quant"})
-        self.assertEqual(wanted.own_fields, (("Biology & Genomics", ("Biology", "Genomics")),))
+        self.assertEqual(wanted.own_fields, (("Origami & Tarot", ("Origami", "Tarot")),))
+
+    def test_an_area_that_the_app_knows_by_now(self) -> None:
+        """Settings of an older version name the area itself, and keep what they meant."""
+        person = self._person(focusAreas=[_area("Nursing"), _area("Origami")])
+        kept = person.fields_now(["focus-nursing", "quant", "health_care", "focus-origami"])
+        self.assertEqual(kept, ["health_care", "quant", "focus-origami"])
+        self.assertEqual(person.fields_now(["focus-gone", "nonsense"]), [])
 
     def test_quant_is_there_once(self) -> None:
         """Also for somebody whose focus area it is."""

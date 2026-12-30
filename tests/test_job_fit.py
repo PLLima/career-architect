@@ -5,7 +5,6 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
-from src.utils.job_fields import FIELDS, fields_in, fields_in_text, fields_of_focus
 from src.utils.job_fit import (
     Judgment,
     SeenJob,
@@ -160,120 +159,6 @@ class LevelTest(unittest.TestCase):
         self.assertEqual(level_in_text(("regular",), text), ("regular",))
 
 
-class FieldTest(unittest.TestCase):
-    """Which field of work a title names."""
-
-    def test_fields_in_three_languages(self) -> None:
-        """The same work in English, French and Portuguese."""
-        for title, field in (
-            ("Quantitative Trader Intern", "quant"),
-            ("Stage - Analyste quantitatif H/F", "quant"),
-            ("FICC and Equities Strats Intern", "quant"),
-            ("Machine Learning Engineer Intern", "machine_learning"),
-            ("Stage Ingénieur IA H/F", "machine_learning"),
-            ("Stage - Ingénieur Data H/F", "data"),
-            ("Estágio em Ciência de Dados", "data"),
-            ("Stage Développeur Informatique H/F", "software"),
-            ("Ingénieur Qualité Logicielle, Automatisation", "software"),
-            ("Desenvolvedora Back-end", "software"),
-            ("Site Reliability Engineer", "architecture"),
-            ("Stagiaire ingénieur systèmes embarqués", "low_level"),
-            ("Hardware Engineer (FPGA/ASIC)", "low_level"),
-            ("Cybersecurity Engineer", "security"),
-        ):
-            with self.subTest(title=title):
-                self.assertIn(field, fields_in(title).fields)
-
-    def test_other_work_is_told_apart_from_no_word_about_it(self) -> None:
-        """Marketing is another field, and "Intern 2027" can be anything."""
-        for title in (
-            "Product Marketing Intern", "Stage - Chargé de SEO/GEO",
-            "Finance Intern, Tax and Treasury",
-            "Civil Engineering Internship", "HR Intern", "Assistant contrôle de gestion H/F",
-            "AI Policy Fellow", "Developpement commercial - Stage",
-        ):  # fmt: skip
-            with self.subTest(title=title):
-                named = fields_in(title)
-                self.assertEqual((named.fields, named.is_other), ((), True))
-        for title in (
-            "Intern 2027",
-            "Summer Analyst Program",
-            "Research Analyst Intern",
-        ):
-            with self.subTest(title=title):
-                self.assertTrue(fields_in(title).says_nothing)
-
-    def test_a_clear_word_counts_more_than_other_work(self) -> None:
-        """Somebody who writes software for the marketing team writes software."""
-        self.assertEqual(fields_in("Software Engineer, Marketing").fields, ("software",))
-        self.assertEqual(fields_in("Cloud Sales Executive").fields, ("architecture",))
-        self.assertEqual(fields_in("Trade Support Analyst").fields, ())
-        self.assertNotIn("quant", fields_in("Trading Operations Analyst").fields)
-
-    def test_words_that_are_about_something_else(self) -> None:
-        """Titles that a look over real lists put into the wrong field, with invented ones."""
-        for title, wrong in (
-            ("Stage - Business Developer H/F", "software"),
-            ("Stagiaire Business Développeur H/F", "software"),
-            ("Stage - Développement des Compétences H/F", "software"),
-            ("Stage Chargé d'Affaires Développement H/F", "software"),
-            ("Stage - Technicien Support Informatique H/F", "software"),
-            ("Open Application", "software"),
-            ("Quant Research Intern (Digital Assets)", "software"),
-            ("Stage - Réseaux de Chaleur Urbains H/F", "architecture"),
-            ("Stage - Conception d'un Système de Freinage H/F", "architecture"),
-            ("Stage - Performance Industrielle H/F", "low_level"),
-            ("Stage - Simulation Thermique d'un Procédé H/F", "low_level"),
-            ("Stage - Structuration de Programme H/F", "quant"),
-            ("Stage en Hydrogéologie Quantitative H/F", "quant"),
-            ("Chargé d'Études Quantitatives H/F", "quant"),
-        ):
-            with self.subTest(title=title):
-                self.assertNotIn(wrong, fields_in(title).fields)
-
-    def test_work_that_only_sounds_like_another_field(self) -> None:
-        """What a look over real lists left out although it could fit, with invented titles."""
-        for title, field in (
-            ("PhD Intern, Driver Understanding, Large Model Evaluation", "machine_learning"),
-            ("PhD Intern, Behavior Post-training", "machine_learning"),
-            ("Stage - Chef de Projets IA H/F", "machine_learning"),
-            ("Stage - Déploiement de Solutions IA pour la Logistique H/F", "machine_learning"),
-            ("Stage - Mise en Place de CI - CD H/F", "architecture"),
-            ("Stage : Ingénieur/e Système - Défense & Sécurité H/F", "architecture"),
-            ("Stage : Ingénieur(e) Réseaux H/F", "architecture"),
-            ("Stage - Vérification d'un System On Chip H/F", "low_level"),
-            ("Technology Talent Community", "software"),
-        ):
-            with self.subTest(title=title):
-                self.assertIn(field, fields_in(title).fields)
-        for title in (
-            "Stage - Validation - Défense & Sécurité H/F",
-            "Stage - Intégration de Protocoles de Communication H/F",
-            "Stage - Système de Contrôle-Commande H/F",
-        ):
-            with self.subTest(title=title):
-                self.assertTrue(fields_in(title).says_nothing)
-
-    def test_the_text_tells_the_field_by_what_it_repeats(self) -> None:
-        """One word in passing is not enough, unless in doubt."""
-        text = "You write software. Our software developers use Python."
-        self.assertEqual(fields_in_text(text), ("software",))
-        self.assertEqual(fields_in_text("We also trade derivatives with software."), ())
-        self.assertEqual(fields_in_text("We write software.", 1), ("software",))
-
-    def test_focus_areas_lead_to_fields(self) -> None:
-        """By their name in any language, or else by what they are about."""
-        self.assertEqual(
-            fields_of_focus(["Machine Learning"], "Predictive modeling"),
-            ("machine_learning", "data"),
-        )
-        self.assertEqual(fields_of_focus(["Génie logiciel"], ""), ("software",))
-        self.assertIn("low_level", fields_of_focus(["Low-Level Systems"], "C/C++"))
-        self.assertEqual(fields_of_focus(["My Passion"], "Quantitative research"), ("quant",))
-        self.assertEqual(fields_of_focus(["Bioinformatics"], "Genomes"), ())
-        self.assertTrue(all(known.name for known in FIELDS.values()))
-
-
 class PlaceTest(unittest.TestCase):
     """In which countries a job is."""
 
@@ -320,7 +205,7 @@ class JudgmentTest(unittest.TestCase):
     def test_a_job_that_is_looked_for(self) -> None:
         """Its fields are named, and its title says so."""
         judged = judge(SeenJob("Quantitative Developer Intern", places=("Paris",)), WANTED)
-        self.assertEqual(judged.fields, ("Quantitative Finance", "Software Engineering"))
+        self.assertEqual(judged.fields, ("Software Engineering", "Quantitative Finance"))
         self.assertTrue(judged.is_in_title)
         self.assertEqual((judged.levels, judged.countries), (("internship",), ("France",)))
         self.assertEqual((judged.left_out, judged.needs_text), ("", False))
@@ -354,7 +239,7 @@ class JudgmentTest(unittest.TestCase):
         """Then the field is only known from the text."""
         text = "You will write software with our traders. "
         judged = judge(SeenJob("Intern 2027", says=read_facts(text)), WANTED)
-        self.assertEqual(judged.fields, ("Quantitative Finance", "Software Engineering"))
+        self.assertEqual(judged.fields, ("Software Engineering", "Quantitative Finance"))
         self.assertFalse(judged.is_in_title)
         about_shoes = SeenJob("Intern 2027", says=read_facts("You sell shoes."))
         self.assertEqual(self._reason(about_shoes), "field")

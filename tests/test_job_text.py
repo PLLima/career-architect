@@ -7,7 +7,7 @@ import re
 import unittest
 
 from src.utils import job_levels, job_text, job_tools
-from src.utils.job_fields import CLEAR_HITS, FIELDS
+from src.utils.job_fields import CLEAR_POINTS, FIELDS_FILE, NAMED_POINTS
 from src.utils.job_text import (
     FIT_VERSION,
     NO_TEXT,
@@ -19,7 +19,7 @@ from src.utils.job_text import (
 # Belongs to `FIT_VERSION`. When the test below fails, the words that a text is read with changed:
 # raise the version by one, and put the new value here. Else the jobs that are stored already
 # keep what the old words found.
-_WORDS_OF_THIS_VERSION = "f092facc3eb67454"
+_WORDS_OF_THIS_VERSION = "84806c981a0cc837"
 
 
 def _words_of_the_app() -> str:
@@ -37,8 +37,8 @@ def _words_of_the_app() -> str:
         job_tools._KNOWN,
         job_tools._NO_TOOL.pattern,
         sorted((name, form.pattern) for name, form in job_tools._ONLY_WITH.items()),
-        [(key, known.clear.pattern) for key, known in FIELDS.items()],
-        CLEAR_HITS,
+        FIELDS_FILE.read_text(encoding="utf-8"),
+        (CLEAR_POINTS, NAMED_POINTS),
         job_levels._IN_TEXT.pattern,
     )
     return hashlib.sha256(repr(parts).encode()).hexdigest()[:16]

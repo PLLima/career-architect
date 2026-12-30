@@ -1,0 +1,1487 @@
+# The fields of work that the Job Digest knows, with the words that name them in the title of a job.
+# Read by src/utils/job_fields.py, which says how. Whoever changes a word raises FIT_VERSION.
+#
+# = key | name | chapter
+# job:   what somebody does, which counts more than anything else in the title: "accountant*"
+# area:  what the work is about, which counts when no job is named: "accounting"
+# hint:  counts only when nothing else does: "pricing"
+# cjk:   Japanese, Chinese and Korean words, which are found anywhere in a title
+#
+# A word ends with * when more letters may follow, and begins with * when some may be before it.
+# (a|b) is one of these words. No accents, no capitals, and without small words such as "de".
+# The longest entry wins: "business develop*" is about sales, and not about software.
+
+= software | Software Engineering | Computers and Data
+job:
+  (ingenieur*|responsable*|technicien*) (qualite|test*) logiciel*, (qualite|test*) logiciel*,
+  quality software, software
+  (engineer*|develop*|programm*|craft*|architect*|test*|intern*|apprentice*|consultant*|associate*|specialist*|lead*|manager*|graduate*),
+  (developer|developers), programmer*, coder, swe, sde, sdet, sre software, computer programm*,
+  computer scien*, developpeu*
+  (informatique|web|mobile|logiciel*|full|fullstack|back|backend|front|frontend|java|javascript|python|php|net|dotnet|c++|c#|application*|sap|android|ios|embarque|ia|cobol|abap|salesforce|vba|sql|bi|etl|data|jeu*|web*|unity|si|angular|react|node|symfony|wordpress|drupal|mainframe|rpa|low),
+  developpeu*, ingenieur* (logiciel*|informatique|developpement logiciel*|etude*
+  developpement|developpement informatique|application*), concepteur* developpeu*, analyste*
+  programmeu*, programmeu*, desenvolvedor*, programador*, desarrollador*, engenheir*
+  (software|computacao|sistemas computacao), engenharia (software|computacao), ingenier*
+  (software|informatic*|sistemas computacion*), analista (programador*|desenvolvedor*),
+  sviluppator*, programmator*, ontwikkelaar*, softwareontwikkel*, softwareentwickl*,
+  softwareingenieur*, software entwickl*, entwickler*, anwendungsentwickl*, webentwickl*,
+  programmierer*, fachinformatiker* anwendungsentwicklung, informatiker*, frontend*
+  (develop*|engineer*|entwickl*), backend* (develop*|engineer*|entwickl*), full stack
+  (develop*|engineer*|entwickl*), fullstack*, qa
+  (engineer*|automation*|analyst*|test*|tester*|lead*), test automation*, automation test*,
+  (web|mobile|ios|android|app|java|python|php|react|net|c++|c#|golang|go|ruby|rust|scala|kotlin|swift|node|javascript|typescript|salesforce|sap|abap|wordpress|shopify|application|applications|blockchain|smart
+  contract) (develop*|engineer*|programm*), forward deployed engineer*, product engineer*, web
+  master*, webmaster*, testeu* logiciel*, software quality, *utvecklare*, utvecklare*,
+  systemutvecklare*, *utvikler*, utvikler*, udvikler*, *udvikler*, programista*, programistka*,
+  kehittaj*, ohjelmisto*, mjukvaru*, programvare*, vyvojar*, programator*, fejleszto*, yazilim*,
+  gelistirici*
+area:
+  software, logiciel*, back end, front end, backend, frontend, full stack, web develop*,
+  developpement
+  (informatique|web|mobile|applicatif|logiciel*|full|embarque|java|python|application*),
+  desenvolvimento (software|sistemas|web|sistema), desarrollo (software|web|aplicaciones),
+  sviluppo (software|web|applicazioni), informatique*, informatica, informatik, informatics,
+  computer science, computer engineering, ciencia* computacao, ciencia* computacion, programming,
+  programmation, programacao, programacion, formal (methods|verification), devtools, developer
+  (tools|experience|productivity), typescript, javascript, python, java, golang, react, .net,
+  android, ios
+hint:
+  tech, technology, technologie, tecnologia, computing, applications, web, mobile, digital,
+  (quantitative|trading|quant) (develop*|engineer*)
+cjk:
+  ソフトウェア, プログラマ, 软件, 開発エンジニア, 前端, 后端, 開發, 软件工程师, 軟體, 소프트웨어, 개발자
+cjk_hint:
+  エンジニア, 工程师
+
+= data | Data | Computers and Data
+job:
+  data
+  (scien*|engineer*|analy*|architect*|develop*|steward*|model*|manage*|intern*|specialist*|consultant*|lead*|entry|operations|strateg*|researcher*|governance|annotat*|labeler*|label*|quality),
+  datascien*, (ingenieur*|analyste*|architecte*|scientifique*|consultant*|chef
+  projet*|gestionnaire*|responsable*|charge*) (data|donnee*|big data|bi|decisionnel*), analista
+  (dados|datos|bi|business intelligence|dati), cientista* dados, cientific* datos, engenheir*
+  dados, ingenier* datos, data ingenieur*, datenanalyst*, datenwissenschaft*, business
+  intelligence (analyst*|develop*|engineer*|consultant*|manager*), bi
+  (analyst*|develop*|engineer*|consultant*|specialist*), analytics
+  (engineer*|consultant*|manager*|analyst*|lead*|specialist*), statistic*, statisti*, biostatist*,
+  estatistic*, estadistic*, statistik*, database
+  (admin*|engineer*|develop*|architect*|analyst*|manager*), dba, administrateur* base* donnee*,
+  administrador* base* (dados|datos), datenbank*, web analy*, actuarial data, insight*
+  (analyst*|manager*)
+area:
+  data, donnee*, dados, datos, daten, dati, big data, science donnee*, ciencia* dados, ciencia*
+  datos, business intelligence, database*, base* donnee*, base* dados, analytics, data analytics,
+  bi
+hint:
+  insights
+cjk:
+  データ, 数据, 數據, 데이터
+
+= machine_learning | Machine Learning and AI | Computers and Data
+job:
+  (large|foundation|world|language) model*, driver understanding, machine learning
+  (engineer*|scientist*|research*|intern*|develop*|specialist*|architect*|lead*|ops),
+  (ai|ia|ki|ml|nlp|llm|genai|cv)
+  (engineer*|research*|scien*|develop*|resident*|architect*|intern*|specialist*|safety|infrastructure|platform|trainer*|consultant*|ingenieur*|entwickl*|spezialist*|agent*|solution*),
+  applied (scientist*|science|ai|ml|researcher*), research (scientist*|engineer*)
+  (ai|ml|machine|deep|nlp|language|vision|reinforcement|perception|robot*|alignment|pretraining|pre|post),
+  (ingenieur*|developpeu*|consultant*|expert*|chef
+  projet*|stage*|stagiaire*|chercheu*|responsable*) (ia|ai|machine learning|intelligence
+  artificielle|deep learning|vision ordinateur|nlp),
+  (engenheir*|especialista|estagi*|analista|desenvolvedor*|ingenier*|cientific*) (ia|ai|machine
+  learning|inteligencia artificial|aprendizado maquina), (computer vision|deep
+  learning|perception|reinforcement learning|natural language processing)
+  (engineer*|scientist*|research*|intern*|develop*), modeling engineer*, modelling engineer*,
+  mlops engineer*, mlops, prompt engineer*
+area:
+  machine learning, deep learning, reinforcement learning, computer vision, vision ordinateur,
+  visao computacional, natural language, nlp, llm*, genai, generative ai, gen ai, ia generative,
+  ia generativa, ia agentique, agentic, apprentissage (automatique|profond), aprendizado maquina,
+  aprendizaje automatico, maschinelles lernen, kunstliche intelligenz, reseau* neurones, spatial
+  ai, ml, rl, perception, pretraining, pre training, post training, rag, graphrag, autonomy,
+  applied ai, frontier (ai|model*)
+hint:
+  ai, ia, ki, artificial intelligence, intelligence artificielle, inteligencia artificial,
+  intelligenza artificiale, research engineer*, research scientist*,
+  (foundation|language|large|world) model*
+cjk:
+  機械学習, 机器学习, 算法, 人工智能, 머신러닝
+
+= architecture | Systems, Cloud and IT Support | Computers and Data
+job:
+  (support|assistance|maintenance|technicien*|helpdesk) informatique, technicien*
+  (support|assistance|maintenance) informatique, devops*, devsecops*, sre, site reliability*,
+  cloud
+  (engineer*|architect*|consultant*|admin*|operations|develop*|specialist*|ops|security|support),
+  platform engineer*, infrastructure
+  (engineer*|architect*|develop*|specialist*|software|platform), systems engineer*, system
+  engineer*, production engineer*, reliability engineer* software, network
+  (engineer*|admin*|architect*|technician*|specialist*|operations|develop*|reliability|analyst*),
+  (solution|solutions|enterprise|technical|cloud|system|systems|it|integration|platform|migration*|application*|infrastructure|salesforce|aws|azure|gcp|sap|information|functional|domain|api|ai|ml|consulting|customer
+  success|product|software|data|network) architect*, system* admin*, sysadmin*, it
+  (support|admin*|technician*|manager*|specialist*|operations|infrastructure|systems|system|service*|consultant*|engineer*|analyst*|director*|officer*|project*|help*|asset*|security|trainee*|auditor*|coordinator*|intern*|leiter*|administrator*|berater*|techniker*|systemadmin*|systemkauf*),
+  help desk*, helpdesk*, service desk*, desktop support*, technical support engineer*, linux
+  (engineer*|admin*), windows (engineer*|admin*), storage engineer*, virtualization*, data center
+  (technician*|engineer*|operations|operator*), datacenter*, administrateur*
+  (systeme*|reseau*|infrastructure*|cloud|si), technicien*
+  (informatique|support|helpdesk|systeme*|reseau*|proximite|maintenance
+  informatique|deploiement|micro*|exploitation informatique|assistance informatique), ingenieur*
+  (systeme*|reseau*|cloud|devops|infrastructure*|production informatique|exploitation),
+  architecte*
+  (logiciel*|solution*|technique|cloud|si|systeme*|reseau*|infrastructure*|informatique|entreprise),
+  support (informatique|utilisateur*), responsable* (informatique|infrastructure*|si|systeme*
+  information), directeur* systeme* information, dsi, chef projet*
+  (informatique|si|it|infrastructure*), consultant*
+  (it|si|erp|sap|informatique|salesforce|servicenow), administrador* (sistemas|redes), analista
+  (sistemas|suporte|infraestrutura|ti|soporte|redes|requisitos), tecnico*
+  (informatica|suporte|soporte|sistemas|ti|redes), arquitet*
+  (solucoes|software|sistemas|nuvem|ti), arquitecto* (soluciones|software|sistemas|nube),
+  engenheir* (infraestrutura|redes|sistemas|devops|cloud), soporte tecnico, suporte tecnico,
+  systemadministrat*, netzwerk*, fachinformatiker*, it systemelektroniker*, systeembeheerder*,
+  netwerkbeheerder*, sistemist*, (sap|erp|servicenow|salesforce|oracle|dynamics)
+  (consultant*|admin*|analyst*|specialist*|architect*|manager*|berater*|lead*|basis), telecom*
+  engineer*, ingenieur* telecom*, voip*, systemforvalt*, driftstekniker*, it tekniker*,
+  administrator systemow*
+area:
+  cloud, aws, azure, gcp, kubernetes, servicenow, salesforce, distributed system*, ci/cd, it
+  operations, it, systeme* information, sistemas informacao, sistemas informacion, tecnologia
+  informacao, tecnologias informacion, information technology, information systems,
+  informationstechnik, wirtschaftsinformatik*, systeme* reseau*, reseau* (informatique*|telecom*),
+  telecom*, trading system*, erp, sap
+hint:
+  infrastructure*, platform*, systems, network*, ti
+cjk:
+  インフラ, ネットワーク, 运维, 社内SE, 情シス
+
+= low_level | Embedded, Chips and Robotics | Computers and Data
+job:
+  (embedded|firmware|fpga|asic|rtl|kernel|compiler*|gpu|graphics|driver|bios|bootloader|soc|silicon|vlsi|dsp|robotic*|simulation|controls|gnc|avionics|low
+  level|low latency|performance|rust|c++|drone*|autonomous*|rendering|hpc)
+  (engineer*|develop*|architect*|programm*|intern*|software|research*|scientist*|specialist*),
+  hardware (engineer*|design*|develop*|architect*|verification|validation|intern*|test*), design
+  verification*, verification engineer*, physical design*, analog (design*|engineer*|layout*),
+  mixed signal*, layout (engineer*|design*), digital design*, roboticist*, robotics
+  (technician*|engineer*), ingenieur* (embarque*|electronique
+  embarque*|robotique*|fpga|firmware|microelectronique|systeme*
+  embarque*|simulation|automatisme*|automaticien*|calculateur*), developpeu*
+  (embarque*|firmware|c++|temps reel), engenheir*
+  (embarcado*|robotica|automacao|mecatronic*|hardware|firmware), ingenier*
+  (robotica|mecatronic*|automatizacion|automatica|hardware), mecatronic*, mechatronic*,
+  mechatroniking*, automaticien*, embedded software*, entwickler* embedded, hardwareentwickl*,
+  flight software*
+area:
+  embedded, firmware, fpga, asic, rtl, silicon, semiconductor*, semi conducteur*, semicondutor*,
+  halbleiter*, low latency, low level, kernel, compiler*, c++, rust, operating system*, real time
+  system*, temps reel, robotic*, robotique*, robotica, robotik, gpu, cuda, hpc, high performance
+  computing, embarque*, embarcado*, embarcada*, embebido*, avionic*, avionique*, gnc, drone*,
+  uav*, autonomous (system*|vehicle*|driving), systems on chip, system on chip, microelectroni*,
+  electronique numerique, graphics, rendering, mecatronica
+hint:
+  hardware, algorithm*, algorithme*, control system*
+
+= security | Cybersecurity | Computers and Data
+job:
+  cyber*
+  (engineer*|analyst*|consultant*|specialist*|architect*|manager*|intern*|expert*|officer*|lead*),
+  cyber, cybersecurit*, cybersecurite*, cyberseguranca, ciberseguranca, ciberseguridad,
+  cybersicherheit, cyberdefen*, (security|appsec|infosec|soc)
+  (engineer*|research*|architect*|develop*|software|operations center|analyst*), information
+  security*, (application|product|cloud|network|software|offensive|data) security*, red team*,
+  blue team*, pentest*, penetration test*, ethical hack*, vulnerability*, threat
+  (intelligence|hunt*|analyst*|detect*), incident respon*, cryptograph*, cryptologie*, crypto
+  engineer*, malware*, forensic* (cyber|digital), digital forensic*, ingenieur* cyber*, ingenieur*
+  securite (informatique|systeme*|reseau*|si), analyste* (soc|cyber*), securite
+  (informatique|si|systeme* information|systeme*|reseau*|donnee*|application*), rssi, ciso,
+  seguranca informacao, seguridad (informatica|informacion), it sicherheit*, it security*,
+  informationssicherheit*, sicurezza informatica
+area:
+  cyber security, cyber securite, cyber defense, cyber defence, trust security
+hint:
+  security
+cjk:
+  セキュリティ, 网络安全
+
+= games | Games | Computers and Data
+job:
+  game
+  (design*|develop*|programm*|artist*|engineer*|producer*|tester*|director*|writer*|economy|analyst*|master*|animator*|balance*|play*|audio|test*|product*),
+  gameplay*, games (design*|programm*|artist*|producer*|tester*), level (design*|artist*),
+  (unity|unreal|engine) (develop*|programm*|engineer*|artist*), tools programmer*, technical
+  artist*, (environment|character|vfx|3d|2d|concept|lighting|ui) artist*,
+  (combat|quest|narrative|system|systems|world|encounter|mission) designer*,
+  (3d|character|technical|gameplay) animat*, rigger*, vfx*, qa tester* game*, playtest*, esport*,
+  live ops*, liveops*, developpeu* jeu*, jeu* video*, desenvolvedor* jogos, designer jogos,
+  desarrollador* videojuego*, videojuego*, spieleentwickl*, gamemaster*
+area:
+  game*, gaming, jogos, animation 3d, spiele
+cjk:
+  ゲーム, 游戏, 게임
+
+= product | Product Management | Computers and Data
+job:
+  product
+  (manager*|owner*|management|lead*|director*|analyst*|strateg*|operations|ops|specialist*|head*|vp|officer*|associate*|intern*),
+  apm, chief product*, head product*, (chef*|responsable*|directeur*|directrice*|assistant*)
+  produit*, (gerente|analista|dono|coordenador*|jefe|responsable*) produto*,
+  (gerente|jefe|responsable*) producto*, produktmanage*, product management, scrum master*, agile
+  coach*, coach agile*, scrum*, technical program manag*, technical product*, group product*,
+  produkt manager*
+area:
+  product, produto, produit, agile
+cjk:
+  プロダクトマネージャー, 产品经理
+
+= mechanical | Mechanical, Aerospace and Automotive Engineering | Engineering and Science
+job:
+  mechanical (engineer*|design*|draft*|technician*|intern*|analyst*|lead*|test*|integration),
+  (aerospace|aeronautic*|aerodynamic*|propulsion|structur*
+  analysis|thermal|fluid*|hydraulic*|pneumatic*|automotive|vehicle|powertrain|chassis|engine|turbine|marine|naval|cad|cae|fea|cfd|stress|mechanism*|tooling|mold|body|packaging|piping|spacecraft|satellite|launch|rocket|flight
+  test|flight|space systems|payload|wind tunnel|combustion|design release|crash|nvh)
+  (engineer*|design*|analyst*|technician* engineer*|specialist*|intern*|research*|lead*), naval
+  architect*, engineer* mechanical, ingenieur*
+  (mecanique*|mecanicien*|aeronautique*|aerospatial*|aerodynamique*|structure* aero*|calcul*
+  (structure*|mecanique*)|thermicien*|thermique*|propulsion|fluide*|hydraulique*
+  mecan*|automobile|conception mecanique|bureau etude* mecanique|moteur*|essais|naval*),
+  (dessinateur*|projeteur*|technicien*|concepteur*) (mecanique*|cao|bureau etude*
+  mecanique|aeronautique*|industriel*), engenheir*
+  (mecanic*|aeronautic*|aeroespacial*|automotiv*|naval), ingenier*
+  (mecanic*|aeronautic*|aeroespacial*|industrial mecan*|automotriz|naval), maschinenbau*,
+  konstrukteur*, konstruktionsingenieur*, konstruktionsmechan*, fahrzeugtechnik*, luft raumfahrt*,
+  entwicklungsingenieur*, berechnungsingenieur*, versuchsingenieur*, ingegner*
+  (meccanic*|aerospazial*|aeronautic*), progettista* (meccanic*|cad), disegnatore*
+  (meccanic*|cad), werktuigbouw*, werktuigkundig*, maskiningenjor*, maskiningenior*, konstruktor*,
+  konstruktorka*
+area:
+  mechanical, mecanique*, mecanica, mechanik, meccanica, aerospace, aeronautic*, aeronautique*,
+  aeroespacial, aerodynamic*, aerodynamique*, propulsion, automotive, automobile, thermal,
+  thermique*, fluid*, hydraulic*, structures, structural (analysis|dynamics), space system*,
+  spacecraft, satellite*, powertrain, vehicle*
+hint:
+  cad, mechanism*, design engineer*, flight, launch, space
+cjk:
+  機械設計, 机械, 機構設計, 기계
+
+= electrical | Electrical and Electronics Engineering | Engineering and Science
+job:
+  electrical (engineer*|design*|draft*|estimator*|project*|test*|intern*|lead*|inspector*),
+  electronic* (engineer*|design*|technician*|test*|assembler*|intern*), (power|rf|radio
+  frequency|antenna|signal integrity|pcb|instrumentation|control*|automation|plc|scada|high
+  voltage|battery|photonic*|optical|optics|laser|radar|microwave|substation|protection|grid|semiconductor*|process
+  integration|yield|telecommunication*|signal processing|sensor*|power electronic*|electro)
+  (engineer*|design*|technician*|specialist*|scientist*|programmer*|research*|architect*),
+  ingenieur*
+  (electri*|electroni*|electrotechni*|automaticien*|automatisme*|instrumentation|radiofrequence*|rf|optique*|photonique*|puissance|traitement
+  signal|hyperfrequence*|courant*), technicien* (electroni*|automat*|instrumentation|essai*
+  electri*), automaticien*, (dessinateur*|projeteur*) (electri*|electroni*), charge* etude*
+  electri*, engenheir* (eletric*|eletronic*|controle|automacao|telecomunicac*|eletricista),
+  ingenier* (electric*|electronic*|control|automatizacion|telecomunicac*), tecnic*
+  (eletronic*|electronic*|automacao|instrumentacao), projetista* eletric*, elektroingenieur*,
+  elektrotechnik*, elektronikentwickl*, elektrokonstrukt*, automatisierungs*, sps programm*,
+  nachrichtentechnik*, ingegner* (elettric*|elettronic*|automazione|telecomunicazion*),
+  progettista* (elettric*|elettronic*), perito elettro*, elektrotechnisch*, electrical
+  engineering*, elektroingenjor*, elingenjor*, elektronik*
+area:
+  electrical, electronic*, electronique*, eletrica, eletronica, electrica, electronica, elektro*,
+  elettric*, elettronic*, automatisme*, automatisierung, instrumentation, rf, photonics, optics,
+  optique, power electronics, battery, signal processing, traitement signal, microelectronics
+hint:
+  circuit*, sensor*, power, automation, automacao, automatizacion
+cjk:
+  電気, 電子, 电气, 电子, 回路, 전기
+
+= chemical | Chemistry and Process Engineering | Engineering and Science
+job:
+  chemical (engineer*|process*|operator*|technician*|analyst*|plant*), chemist*, chemistry
+  (technician*|analyst*|teacher technician*|intern*), process
+  (engineer*|chemist*|technician*|development engineer*|safety*),
+  (materials|material|polymer*|metallurg*|corrosion|coating*|formulation|ceramic*|composite*|petroleum|reservoir|drilling|refinery)
+  (engineer*|scientist*|specialist*|technician*|chemist*|analyst*|geologist*), metallurgist*,
+  ingenieur* (chimi*|procede*|genie*
+  procede*|materiaux|metallurg*|petrol*|formulation|polymere*|gisement*|raffinage),
+  (technicien*|chef*|responsable*|operateur*) (chimi*|formulation|laboratoire chimi*|procede*),
+  chimiste*, metallurgiste*, engenheir* (quimic*|processo*|materiais|metalurg*|petroleo),
+  quimico*, quimica (industrial|analista*), analista quimic*, tecnic* quimic*, ingenier*
+  (quimic*|proceso*|material*|metalurg*|petroleo*), chemieingenieur*, verfahrens*, chemiker*,
+  chemielaborant*, chemikant*, chemietechnik*, werkstoff*, prozessingenieur*, ingegner*
+  (chimic*|process*|material*), chimico*, perito chimico, procesoperator*, procestechnolog*,
+  chemisch*, scheikund*, ingenieur* process
+area:
+  chemical*, chemistry, chimie, chimique*, quimica, chemie, chimica, materials, materiaux,
+  materiais, materiales, process engineering, procede*, metallurg*, polymer*, petroleum
+hint:
+  process, material*
+cjk:
+  化学, 化工
+
+= energy_environment | Energy and Environment | Engineering and Science
+job:
+  (energy|renewable*|solar|wind|environmental|sustainability|climate|carbon|nuclear|water|waste|recycling|hydrogen|geothermal|biogas|esg|ecology|conservation|air
+  quality|remediation|grid)
+  (engineer*|analyst*|consultant*|specialist*|manager*|technician*|scientist*|officer*|advisor*|coordinator*|intern*|associate*|director*|research*|auditor*|operator*|trader
+  analyst*|planner*|installer*|adviser*|modeler*|modeller*|lead*), environmental
+  (health|scien*|complian*), sustainab*, ecologist*, power plant*, wind turbine*, solar install*,
+  waste (collector*|operative*),
+  (ingenieur*|charge*|technicien*|responsable*|consultant*|chef*|animateur*|animatrice*|coordinat*|conseiller*|directeur*|directrice*)
+  (energ*|environnement*|nucleaire*|surete
+  nucleaire|radioprotection|eolien*|solaire*|photovolta*|rse|developpement
+  durable|dechet*|eau|assainissement|biodiversite|climat*|carbone|ecolog*|hydrogene|genie
+  climatique|efficacite energetique|transition ecologique), ecologue*, hydrogeolog*, hydrolog*,
+  engenheir* (ambient*|energia*|sanitarist*|florestal),
+  (analista|tecnic*|gerente|coordenador*|consultor*|ingenier*|responsable|auxiliar) (ambient*|meio
+  ambiente|medio ambiente|medioambient*|sustentabilidade|sostenibilidad|energia*|energias
+  renovables|residuos), gestor* ambient*, umwelt*, energieberat*, energiemanag*, energietechnik*,
+  windenergie*, solar*, photovoltaik*, nachhaltigkeit*, klimaschutz*, abfall*, abwasser*,
+  wasserwirtschaft*, naturschutz*, ingegner* (ambiental*|energetic*), tecnico* ambiental*, energy
+  manager*, milieu*, energieadvis*, duurzaam*, ecoloog*, adviseur* (milieu|duurzaam*|energie),
+  miljo*, energikonsult*
+area:
+  energy, energie*, energia, renewable*, renouvelable*, environment*, environnement*, ambient*,
+  sustainab*, durable, rse, esg, climate, climat, nuclear, nucleaire, solar, solaire, wind,
+  eolien, oil gas, hydrogen, hydrogene, sostenib*, sustentab*, nachhaltig*, umwelt, water,
+  dechets, ecolog*, medio ambiente, meio ambiente
+hint:
+  power, green
+cjk:
+  エネルギー, 环境, 新能源, 環境
+
+= science | Science and Research | Engineering and Science
+job:
+  quantum*, physicist*, physicien*, fisico*, physiker*, astronom*, astrophysic*, mathematic*,
+  geolog*, geophysic*, geoscien*, geograph*, gis*, meteorolog*, climatolog*, oceanograph*, marine
+  scien*, researcher*, promotionsstelle*, research
+  (fellow*|assistant*|associate*|scientist*|engineer*|technician*|officer*|manager*|coordinator*|intern*|director*|lead*|student*|specialist*),
+  scientist*, scientific (officer*|advisor*|director*|manager*|project*), postdoc*, post doc*,
+  postdoctora*, doctora*, doctoral*, archaeolog*, archeolog*, anthropolog*, sociolog*, econom*
+  (research*|analyst*|consultant*|intern*), economist*, psychometric*, historian*, chercheu*,
+  ingenieur* recherche*, ingenieur* etude* (recherche|labo*|cnrs), post doctorant*, these,
+  thesard*, geomaticien*, sigiste*, geologue*, geophysicien*, economiste*, sociologue*,
+  archeologue*, mathematicien*, metrolog*, pesquisador*, bolsista*, geologo*, matematico*,
+  economista*, investigador*, cientific*, becari* investigacion, wissenschaftlich*, forscher*,
+  forschungs*, doktorand*, physik*, geologe*, geoinformatik*, mathematiker*, volkswirt*, okonom*,
+  ricercator*, dottorand*, assegnist*, borsa ricerca, onderzoek*, promovend*, wetenschappelijk*,
+  geoloog*, econoom*, hoogleraar*, forskare*, forsker*, stipendiat*, badacz*, tutkij*
+area:
+  research*, recherche*, pesquisa, investigacion, forschung, ricerca, onderzoek, science*,
+  scientific, physics, physique*, fisica, mathematics, mathematique*, geoscience*, economics,
+  economie*, economia, laboratory research, r&d, rd, geomatique
+cjk:
+  研究, 연구
+hint:
+  phd*
+
+= logistics | Purchasing and Logistics | Building, Making and Moving
+job:
+  logistic*
+  (manager*|coordinator*|specialist*|analyst*|assistant*|operator*|officer*|supervisor*|engineer*|clerk*|associate*|director*|planner*|technician*),
+  logistician*, supply chain*, supply (planner*|manager*|analyst*), demand plan*, procurement*,
+  purchas*, buyer*, sourcing (manager*|specialist*|analyst*|lead*), inventory*, material*
+  (planner*|handler*|manager*|coordinator*|management), stock control*, warehouse*, storekeeper*,
+  forklift*, picker*, packer*, order pick*, shipping*, freight*, dispatch*, customs*, import
+  export*, fleet (manager*|coordinator*|technician*), transport
+  (manager*|planner*|coordinator*|operator*|clerk*|supervisor*), transportation
+  (manager*|planner*|analyst*|coordinator*), fulfillment*, fulfilment*, distribution
+  (center*|centre*|manager*|supervisor*|associate*), expeditor*, port (operator*|worker*),
+  stevedore*, mover*, approvisionneu*, acheteu*,
+  (responsable*|charge*|assistant*|gestionnaire*|chef*|directeur*|directrice*|technicien*|coordinat*|agent*|ingenieur*|employe*|operateur*|preparateur*|pilote*|planificateur*)
+  (logistique|achat*|approvisionnement*|supply|stock*|transport*|entrepot*|flux|quai|expedition*|commande*|magasin
+  logistique|douane*|exploitation transport*), magasinier*, cariste*, preparateur* commande*,
+  preparatrice* commande*, manutentionnaire*, declarant* douane*, affreteu*, agent* quai,
+  exploitant* transport*, logisticien*,
+  (analista|assistente|auxiliar|gerente|coordenador*|supervisor*|operador*|encarregado*|conferente|tecnic*|jef*|estagi*|encargad*|mozo|ayudante|director*)
+  (logistica|estoque*|almoxarifado|armazem|compras|suprimentos|expedicao|almacen|bodega|cadena
+  suministro|comercio exterior|importacao|exportacao|empilhadeira|carga|transporte*|inventario*),
+  almoxarife*, estoquista* deposito, comprador*, conferente*, operador* empilhadeira*, mozo*
+  almacen, carretillero*, montacarguista*, bodeguero*, almacener*, separador* mercadoria*,
+  despachante*, logistik*, lagerist*, lagerlogist*, lagerarbeit*, lagermitarbeit*, lagerhelf*,
+  lagerleit*, lagerfach*, fachkraft* lager*, fachlagerist*, staplerfahr*, gabelstapler*,
+  kommission*, versandmitarbeit*, einkauf*, einkaufer*, disponent*, speditionskauf*, speditions*,
+  zollsachbearbeit*, zolldeklarant*, supply chain manag*, magazzin*, mulettist*, carrellist*,
+  addett* (magazzino|logistica|acquisti|spedizion*), buyer, ufficio acquisti, logistiek*,
+  magazijn*, heftruck*, reachtruck*, orderpick*, inkoper*, inkoop*, planner* transport,
+  expediteur*, transportplanner*, lagermedarbetare*, lagermedarbeid*, truckforare*, inkopare*,
+  innkjop*, indkob*, magazynier*, logistyk*, varasto*, skladnik*, raktaros*, spedytor*
+area:
+  logistic*, logistik*, logistiek, supply chain, purchasing, procurement, achat*, achats, compras,
+  acquisti, warehouse*, transport*, supply, entrepot*, lager*, approvisionnement*, import*,
+  distribution, shipping, freight, inventory
+cjk:
+  物流, 倉庫, 仓库, 購買, 調達, 采购, ピッキング, 물류
+
+= civil | Construction and Civil Engineering | Building, Making and Moving
+job:
+  civil (engineer*|design*|technician*|draft*|works*|inspector*|estimator*|superintendent*),
+  structural (engineer*|design*|draft*|technician*|steel*),
+  (geotechnical|highway*|bridge*|tunnel*|transportation|traffic|water
+  resources|wastewater|hydraulic|drainage|railway|rail|roadway|pavement|surveying|site|building
+  services|mep|hvac|fire protection|construction|coastal|municipal|building) (engineer*|design*
+  engineer*|inspector*), construction
+  (manager*|supervisor*|superintendent*|worker*|labor*|labour*|project*|estimator*|coordinator*|director*|planner*|scheduler*|foreman*|management*|operative*|trade*),
+  site (manager*|supervisor*|superintendent*|engineer*|foreman*|agent*), quantity survey*,
+  surveyor*, land survey*, estimator*, foreman*, foreperson*, labourer*, laborer*, bricklayer*,
+  mason*, roofer*, plaster*, concrete*, scaffold*, tiler*, glazier*, crane operator*, excavator*,
+  equipment operator*, bim*, building control*, health safety construction,
+  (ingenieur*|technicien*|charge*|responsable*|directeur*|directrice*|conducteur*|chef*|assistant*|dessinateur*|projeteur*|metreur*|economiste*|coordinateur*|coordonnateur*|manager*)
+  (genie civil|travaux*|chantier*|btp|batiment*|structure*|construction*|vrd|ouvrage*|beton|etude*
+  prix|etudes prix|geotechni*|voirie*|routes|cvc|bim|infrastructure*
+  transport|topograph*|hydraulique*), conducteur* travaux, chef* chantier, metreur*, geometre*,
+  topograph*, macon*, couvreur*, platrier*, plaquiste*, carreleur*, coffreur*, ferrailleur*,
+  grutier*, conducteur* engin*, ouvrier* (batiment|btp|tp|voirie|polyvalent batiment), peintre*
+  (batiment|interieur*), etancheur*, facadier*, terrassier*, economiste* construction,
+  dessinateur* (btp|batiment|projeteur*), engenheir* civil*, engenheir*
+  (obras|civis|estrutur*|seguranca trabalho), mestre obras, pedreiro*, servente*, azulejista*,
+  armador*, carpinteiro* obra*,
+  (tecnic*|encarregado*|gerente|coordenador*|assistente|auxiliar|estagi*|jef*|residente|encargad*|director*)
+  (edificacoes|obra*|construcao|construccion|topografia), ingenier*
+  (civil*|obra*|estructur*|caminos), albanil*, aparejador*, delineante*, peon*
+  (construccion|obra*), operador* (retroescavadeira|escavadeira|maquinaria), bauingenieur*,
+  bauleit*, baufacharbeit*, bauzeichn*, bautechnik*, bauhelf*, bauprojekt*, maurer*, dachdeck*,
+  fliesenleg*, stahlbeton*, gerustbau*, tiefbau*, hochbau*, strassenbau*, trockenbau*, polier*,
+  kalkulator*, vermessung*, baggerfahr*, kranfahr*, statiker*, tragwerksplan*, tga *, ingegner*
+  (civil*|edil*|struttural*|cantier*), geometra*, capocantiere*, murator*, carpentier* edil*,
+  gruista*, operaio edile*, bouwkundig*, uitvoerder*, werkvoorbereid*, metselaar*, timmerman*,
+  tegelzetter*, stratenmaker*, civiel*, constructeur* bouw, landmeter*, kraanmachinist*,
+  stukadoor*, byggled*, byggnads*, anlaggnings*, byggeled*, tomrer*, snickare*, murare*,
+  platschef*, arbetsledare* bygg*, betong*, kierownik* budowy, inzynier* budowy, murarz*,
+  rakennus*, stavbyved*
+area:
+  civil, construction*, btp, genie civil, batiment*, travaux, chantier*, building, obras,
+  construccion, construcao, edificacoes, bau, bauwesen, tiefbau, hochbau, edilizia, cantiere,
+  bouw*, geotechnical, geotechnique, infrastructure transport*, bygg, byggeri, budowa, budowlan*
+hint:
+  structure*, site*
+cjk:
+  施工管理, 建築, 土木, 施工, 建筑, 건설, 工事
+
+= manufacturing | Manufacturing and Quality | Building, Making and Moving
+job:
+  manufactur*
+  (engineer*|technician*|operator*|associate*|manager*|supervisor*|specialist*|assembl*|intern*|planner*|lead*|test*),
+  production
+  (operator*|worker*|supervisor*|manager*|planner*|technician*|associate*|assembler*|lead*|control*|assistant*
+  factory|scheduler*|specialist*|inspector*), industrial (engineer*|technician*|operator*),
+  assembl* (technician*|operator*|worker*|line*|mechanic*), assembler*, machine operator*,
+  machinist*, cnc*, (process|plant|factory|continuous
+  improvement|lean|npi|industrialization|industrialisation|reliability|validation|commissioning|packaging
+  line) (operator*|manager*|engineer*|supervisor*|specialist*|technician*|worker*), quality
+  (engineer*|control*|assurance*|inspector*|manager*|technician*|specialist*|auditor*|analyst*|coordinator*|supervisor*|assistant*|officer*|associate*|director*|lead*),
+  qa qc*, qc *, qhse*, hse*, ehs*, (health|occupational) safety*, safety
+  (engineer*|manager*|officer*|specialist*|coordinator*|advisor*|supervisor*|director*|technician*),
+  seguranca trabalho, seguridad (industrial|salud), prevention risque*, prevencao riscos,
+  prevencion riesgos, tecnic* seguranca trabalho, fachkraft* arbeitssicherheit*, six sigma*,
+  lean*, toolmaker*, tool die*, welder*, fabricator*, sheet metal*, press operator*, injection
+  mold*, sewing*, tailor*, seamstress*, garment*, textile*, printer* operator*, printing*, packag*
+  (operator*|technician*), test technician*, quality*,
+  (ingenieur*|technicien*|responsable*|directeur*|directrice*|chef*|assistant*|agent*|operateur*|operatrice*|conducteur*|ouvrier*|manager*|charge*|controleur*|animateur*|animatrice*|pilote*|alternant*|gestionnaire*)
+  (production*|qualite*|methode*|industriel*|industrialisation|fabrication*|usine*|ligne*|atelier*|qhse|qse|hse|amelioration
+  continue|montage|assemblage|usinage|conditionnement|commande
+  numerique|regleur*|machine*|maintenance production), operateur*
+  (regleur*|production*|cn|commande* numerique*|machine*), soudeur*, chaudronnier*, tourneur*,
+  fraiseur*, usineur*, ajusteur*, tolier*, monteur* (assemb*|cableur*), cableur*, couturier*,
+  regleur*, metrologue*, metrologie*, qualiticien*, controleu* qualite, agent*
+  (fabrication|production|montage|conditionnement), engenheir*
+  (producao|qualidade|manufatura|industrial*),
+  (operador*|auxiliar|analista|supervisor*|tecnic*|gerente|coordenador*|inspetor*|inspector*|encarregado*|lider|jef*|assistente|estagi*|operario*|ayudante)
+  (producao|qualidade|maquina*|industrial*|produccion|calidad|pcp|processos
+  industriais|linha|fabrica|manufatura|manufactura|planta), torneiro*, fresador*, soldador*,
+  montador*, costureir*, ingenier* (industrial*|produccion|calidad|manufactura), operari*,
+  mecanizado*, tornero*, costurer*, produktions*, fertigungs*, qualitats*, industriemechanik*,
+  zerspanung*, schweiss*, dreher*, fraser*, werkzeugmechan*, maschinen (bedien*|fuhr*),
+  maschinenbedien*, maschinenfuhr*, anlagenfuhr*, maschinenfuhrer*, monteur* industrie*,
+  montagemitarbeit*, montagehelf*, arbeitsvorbereit*, arbeitssicherheit*, werkleit*, schichtleit*,
+  naher*, schneider*, verpackung*, drucker*, medientechnolog*, prufingenieur*, prozessoptimier*,
+  operai* (specializz*|produzione|generic*|metalmecc*|assembla*|confezion*), addett*
+  (produzione|qualita|macchin*|assemblaggio|confezionamento|controllo qualita), saldator*,
+  tornitor*, fresator*, capoturno, caporeparto, tecnologo* (produzione|industrial*), ingegner*
+  (gestional*|produzione|qualita|industrial*), responsabile (produzione|qualita),
+  productiemedewerk*, productieleid*, productie*, kwaliteits*, lasser*, verspan*, monteur*
+  productie, operator* (productie|proces*), inpakker*, assemblage*, produksjons*, svetsare*,
+  sveiser*, svejser*, cnc operator*, operator* produkcji, operator* maszyn*, pracownik* produkcji,
+  spawacz*, slusarz*, tuotanto*, hitsaaj*, montor*, kvalitets*, jakosci, automechanik* produk*
+area:
+  manufactur*, production*, producao, produccion, produktion*, fertigung, produzione, productie,
+  quality*, qualite, qualidade, calidad, qualitat, qualita, industriel*, industrial*, industrie,
+  usine, fabrication, factory, assembly, fabrik*, usinage, atelier, plant, methodes, hse, qhse,
+  machining, tooling, welding
+hint:
+  industry, plant*
+cjk:
+  製造, 生産, 品質, 工場, 质量, 生产, 制造, 工艺, 生產, 생산, 품질
+
+= trades | Skilled Trades and Maintenance | Building, Making and Moving
+job:
+  electrician*, plumber*, pipefitter*, steamfitter*, carpenter*, joiner*, cabinet maker*,
+  painter*, locksmith*, handyman*, handyperson*, hvac*, refrigerat*, boilermaker*, millwright*,
+  elevator (technician*|mechanic*|install*), (mechanic|mechanics), auto*
+  (mechanic*|technician*|body*|electrician*), (diesel|aircraft|vehicle|bus|bicycle|marine|heavy
+  equipment|truck|motorcycle) (mechanic*|technician*), service technician*, field service*, field
+  technician*, maintenance
+  (technician*|engineer*|mechanic*|worker*|electrician*|supervisor*|manager*|operative*|assistant*|planner*|specialist*|person*|fitter*|lead*),
+  gas (engineer*|fitter*|technician*), installer*, installation (technician*|engineer*), fitter*,
+  fiber (technician*|splicer*), fibre (technician*|optic*), cable technician*, appliance repair*,
+  repair*, watchmaker*, jeweler*, jeweller*, goldsmith*, upholster*, instrument maker*,
+  (technicien*|agent*|responsable*|ingenieur*|mecanicien*|electricien*|operateur*|chef*|assistant*|alternant*|adjoint*)
+  (maintenance*|sav|service
+  apres|itinerant*|frigorist*|cvc|chauffag*|climaticien*|reparat*|fibre|installation*|ascenseur*|intervention*|depannage|atelier*|electromecani*|technique*),
+  electricien*, plombier*, chauffagiste*, frigoriste*, climaticien*, menuisier*, ebeniste*,
+  charpentier*, serrurier*, metallier*, mecanicien*, mecano*, carrossier*, electromecanicien*,
+  electrotechnicien*, ascensoriste*, peintre* (carross*|industriel*), monteur*
+  (reseau*|cvc|electri*), horloger*, bijoutier*, tapissier*, eletricista*, encanador*, bombeiro*
+  hidraulic*, mecanico*, marceneir*, carpinteir*, serralheir*, pintor*,
+  (tecnic*|auxiliar|oficial|supervisor*|ajudante|meio
+  oficial|encarregado*|analista|planejador*|jef*|ayudante|operario*)
+  (manutencao|mantenimiento|refrigerac*|eletric*|electric*|eletrotecnic*|mecanic*|instalac*|electromecanic*|climatizac*|campo),
+  electricista*, fontaner*, plomero*, gasfiter*, carpinter*, cerrajer*, electromecanic*, soldador*
+  tuber*, instalador*, chapista*, elektriker*, elektroniker* (betriebstechnik|energie*|gebaude*),
+  elektroinstallat*, betriebselektr*, anlagenmechanik*, sanitar*, heizung*, klimatechnik*,
+  kaltetechnik*, schreiner*, tischler*, zimmerer*, zimmermann*, maler*, lackierer*, schlosser*,
+  metallbau*, mechaniker*, kfz*, *mechatroniker, *mechatronikerin, mechatroniker*, karosserie*,
+  instandhalt*, servicetechnik*, wartungs*, monteur*, haustechnik*, aufzug*, glaser*, uhrmacher*,
+  elettricist*, idraulic*, falegnam*, fabbr*, meccanic*, manutentor*, tecnic*
+  (manutenzione|riparat*|assistenza), frigorist*, termoidraulic*, carrozzier*, imbianchin*,
+  elektromonteur*, loodgieter*, installatiemonteur*, cv monteur*, onderhouds*, servicemonteur*,
+  automonteur*, schilder*, meubelmaker*, elektricien*, storingsmonteur*, technicus*, monteurs,
+  *elektriker*, elektryk*, elektryczk*, rormokar*, rorlegger*, vvs*, mekaniker*, *mekaniker*,
+  tekniker*, servicetekniker*, fordonstekniker*, maskinist, hydraulik*, mechanik*, serwisant*,
+  stolarz*, sahkoasentaj*, asentaj*, elektrikar*, malare*, underhallstekniker*, vedligehold*
+area:
+  maintenance*, manutencao, mantenimiento, manutenzione, wartung, instandhaltung, onderhoud,
+  plumbing, plomberie, carpentry, menuiserie, electricite, reparation*, installation*
+hint:
+  repairs, technician*, technicien*, techniker*
+cjk:
+  メンテナンス, 保全, 设备, 维修, 整備, 정비
+
+= agriculture_animals | Farming, Nature and Animals | Building, Making and Moving
+job:
+  veterinar* (nurse*|technician*|assistant*|surgeon*|receptionist*|hospital*),
+  animal care*, farm, farms, farmer*, farming*, farmhand*, farmwork*, agricultur*, agronom*,
+  crop*, livestock*, dairy*, herds*, harvest*, tractor*, greenhouse*, horticultur*, garden*,
+  landscap* (worker*|labor*|laborer*|crew*|technician*|gardener*), landscaper*, groundskeep*,
+  grounds (keeper*|person*|maintenance*), arborist*, tree surgeon*, forest*, ranger*, fish*
+  (farm*|er|erman*), fisher*, aquacultur*, animal*, zookeep*, zoo, zoos, kennel*, dog
+  (walker*|trainer*|groomer*|handler*), pet (groom*|sitter*|care*), groomer*, vineyard*,
+  viticultur*, winemaker*, beekeep*, irrigation*, park ranger*, food
+  (scientist*|technolog*|safety*|process*), agriculteu*, agricole*,
+  (ouvrier*|technicien*|ingenieur*|conducteur*|conseiller*|chef*|responsable*|salarie*|agent*)
+  (agricole*|agronom*|viticole*|horticole*|forest*|elevage|cultures*|espace*
+  vert*|paysag*|arboricol*|maraich*|agroalimentaire*|exploitation agricole|tracteur*), jardinier*,
+  paysagiste* ouvrier*, eleveu*, berger*, vacher*, maraicher*, viticulteu*, vigneron*, oenolog*,
+  bucheron*, elagueu*, garde* (forestier*|chasse|nature), forestier*, soigneur* animal*,
+  toiletteu*, apicult*, pecheu*, marin* pecheur*,
+  (engenheir*|tecnic*|trabalhador*|operador*|auxiliar|ingenier*|operario*|peon*|ayudante)
+  (agronom*|agricol*|agropecuari*|florestal|forestal|rural|zootecni*|agricola*|agrari*|campo|ganader*),
+  agronomo*, zootecnist*, tratorist*, jardineir*, vaqueir*, caseir*, agricultor*, jardiner*,
+  ganader*, tractorista*, viticultor*, enolog*, pescador*, landwirt*, agrar*, gartner*,
+  landschaftsgartner*, landschaftsbau*, forstwirt*, forster*, tierpfleg*, winzer*, erntehelf*,
+  tierwirt*, pferdewirt*, melker*, baumpfleg*, agricoltor*, giardinier*, bracciant*, operaio
+  agricolo, allevator*, boscaiol*, agrarisch*, hovenier*, boer*, tuinder*, dierenverzorg*,
+  boswachter*, medewerk* (kas|tuinbouw|groenvoorziening), tradgards*, djurskotare*, rolnik*,
+  ogrodnik*, skogs*
+area:
+  agriculture, agricole*, agricultura, landwirtschaft, agro*, agri*, animal*, animaux, animals,
+  viticulture, horticulture, forestry, foret, espaces verts, paysagisme, landbouw, garten, tiere,
+  veterinary, agroalimentaire*
+hint:
+  nature, rural*, food industry
+cjk:
+  農業, 农业, 動物, 畜牧
+
+= driving | Driving, Aviation and Shipping | Building, Making and Moving
+job:
+  buschauf*, *chauffeur, taxi*, driver*, (truck|bus|delivery|van|taxi|hgv|lgv|cdl|forklift
+  truck|lorry|coach|shuttle|school bus|uber|class a|class 1|tram|train) (driver*|operator*),
+  chauffeur*, courier*, delivery (driver*|rider*|associate*|person*|partner*), postal*, mail
+  carrier*, postman*, train (driver*|conductor*|operator*), locomotive*, conductor*, pilot*, first
+  officer*, (ship|vessel|flight|airline|boat|ferry|tug) captain*, flight
+  (instructor*|dispatcher*|operations officer*), air traffic*, airline
+  (agent*|customer*|operations), airport (agent*|operations*|service*|security*), ground handl*,
+  ramp agent*, baggage*, aircraft (handler*|pilot*|dispatch*), deckhand*, ship, ships, shipboard,
+  seafar*, seaman*, boat*, marine (engineer officer*|pilot*|officer*), chauffeu*
+  (pl|spl|vl|livreu*|poids|bus|taxi|car*|routier*|super|vtc), chauffeu*, conducteu*
+  (routier*|bus|car*|pl|spl|poids|livreu*|receveu*|tram*|train*|metro|voyageu*|transport*|autocar*),
+  livreu*, coursier*, facteu*, ambulancier* chauffeur*, pilote* (ligne|avion|helicoptere*|drone*),
+  matelot*, marin, marins, agent* (piste|trafic|escale aeroport*), motorist*, caminhoneir*,
+  motoboy*, entregador*, carteiro*, piloto*, marinheiro*, maquinista*, ajudante motorista,
+  chofer*, camionero*, repartidor*, mensajero*, cartero*, transportista*, marinero*, *fahrer,
+  *fahrerin, fahrer*, kraftfahrer*, berufskraftfahr*, lkw*, busfahr*, kurier*, zustell*, postbot*,
+  lokfuhr*, triebfahrzeug*, zugbegleit*, matrose*, schiffs*, flugzeugfuhr*, fluglots*, autist*,
+  corrier*, conducent*, macchinist*, marinai*, postino, postini, koerier*, bezorg*, postbode*,
+  machinist*, stuurman*, matroos*, piloot*, *forare, *chauffor*, chauffor*, lastbil*, bussforare*,
+  sjafor*, sjofor*, *sjafor*, budbil*, kierowc*, kierowca*, kuljettaj*, ridic*, sofor,
+  brevbarare*, lokforare*
+area:
+  aviation, airport*, airline*, aviacao, aviacion, maritime, driving, conduite, shipping vessel*,
+  delivery driver, luftfahrt, airline, seefahrt, rail operations
+hint:
+  fleet, vehicles, captain*, capitaine*
+cjk:
+  ドライバー, 運転, 司机, 配送, 기사, 運轉
+
+= quant | Quantitative Finance | Money and Business
+job:
+  (quant|quants|quantitative) (trader*|research*|develop*|analyst*|engineer*|intern*|strateg*),
+  quant, quants, quantitative
+  (research*|trad*|develop*|analy*|strateg*|engineer*|finance|risk|model*|intern*|portfolio*),
+  (analyste*|chercheu*|developpeu*|ingenieur*|stage*|stagiaire*|recherche|trader*|finance)
+  quantitati*, strat, strats, (quant|quants), trader, traders, tradeur*, tradeuse*, trading
+  (analyst*|intern*|associate*|engineer*|strateg*|system*|assistant trader), assistant* trad*,
+  algorithm develop*, algo* trading, algorithmic trad*, market mak*, financial engineer*,
+  ingenier* financ*, ingenieur* financ*, ingenierie financ*, engenharia financeira, alpha
+  research*, signal research*, sales trad*, derivative*
+  (pricing|model*|analyst*|research*|quant*), modelisation (financiere|quantitative|risque*),
+  modelagem financeira, pricing (model*|quant*), (market|model|credit|counterparty) risk
+  (model*|quant*|analy*), risk (model*|quant*), systematic
+  (trad*|research*|strateg*|macro|equit*), off cycle (market*|global market*), execution trad*,
+  operador* mercado financeiro, handler* quant*
+area:
+  quantitative, quantitati*, systematic, trading, derivative*, derive*, structuring, structurer*,
+  structureur*, ficc, global market*, salle* marche*, marche* financier*, mercado* financeiro*,
+  mercado* financiero*, capital market*, hedge fund*, mercado capitais, mercados capitales
+hint:
+  front office, equity, equities, fixed income, commodit*, macro, crypto, pricing
+
+= finance | Finance, Accounting and Tax | Money and Business
+job:
+  collections (specialist*|agent*|officer*|associate*|manager*), cobrador*, cobranza*, internal
+  control*, performance control*, accountant*, accounting*, account* payable*, account*
+  receivable*, bookkeep*, controller* (finan*|plant|cost|group|business), financial
+  (analyst*|controller*|control*|accountant*|report*|planning|manager*|director*|officer*|assistant*|specialist*|operations|administrator*|associate*|crime
+  analyst*), finance
+  (manager*|director*|analyst*|assistant*|business*|officer*|intern*|associate*|lead*|specialist*|operations|administrator*|graduate*|clerk*|apprentice*|partner*|controller*),
+  cfo, chief financial*, fp&a, treasur*, tax
+  (analyst*|associate*|manager*|consultant*|specialist*|accountant*|advis*|director*|intern*|preparer*|senior|counsel),
+  auditor*, internal audit*, external audit*, audit
+  (associate*|manager*|senior*|intern*|assistant*|analyst*|junior*), payroll*, credit controller*,
+  credit control, cost (controller*|control*|account*|analyst*), billing*, invoic*, comptable*,
+  comptabilit*, expert* comptable*, controleu* (gestion|financier*|interne*|budgetaire*), controle
+  (gestion|financier*|interne*|budgetaire*|interno|gestao), auditeu*,
+  (assistant*|responsable*|directeur*|directrice*|charge*|gestionnaire*|analyste*)
+  (financ*|comptab*|tresorerie|fiscal*|facturation|recouvrement|paie), gestionnaire* paie*,
+  tresorier*, fiscaliste*, daf, contador*, contabil*, analista
+  (financeir*|financier*|contab*|fiscal|custos|controladoria|tesouraria|tributari*),
+  (assistente|auxiliar|gerente|coordenador*|supervisor*) (financeir*|contab*|fiscal|tesouraria),
+  controladoria*, faturista*, contable*, auxiliar contab*, tesorer*, controller, auditoria*,
+  buchhalt*, finanzbuchhalt*, bilanzbuchhalt*, lohnbuchhalt*, steuerfach*, steuerberat*,
+  wirtschaftspruf*, controlling*, finanzcontroll*, ragionier*, commercialist*, amministrazione
+  contab*, addett* contab*, boekhoud*, accountantsassisten*, revisor* fiscal*,
+  salarisadministrat*, ekonom, redovisning*, redovisningsekonom*, regnskap*, regnskab*,
+  bogholder*, ekonomiassistent*, lonekonsult*, lonnskonsulent*, okonomimedarbeid*, kirjanpita*,
+  ksiegow*, ucetni*, konyvel*, muhasebe*, okonomiansvarlig*, controllere
+area:
+  finance*, financial, financeir*, financier*, finanza, finanzen, finanz*, accounting,
+  comptabilite, contabilidade, contabilidad, contabilita, tax, taxation, fiscal*, fiscalite,
+  steuer*, audit*, treasury, tresorerie, tesouraria, tesoreria, payroll, paie, controlling,
+  controle gestion, financas, finanzas
+cjk:
+  経理, 財務, 会计, 会計, 财务, 監査, 税務, 审计, 회계, 재무
+
+= banking_investment | Banking and Investment | Money and Business
+job:
+  money laundering*, financial crime*, (fraud|aml|kyc)
+  (analyst*|specialist*|manager*|strateg*|officer*|investigat*), introducing broker*, forex*,
+  investment
+  (bank*|analyst*|associate*|manager*|director*|advisor*|adviser*|professional*|officer*|specialist*|partner*|consultant*|intern*|counselor*),
+  private equity*, venture capital*, m&a*, mergers acquisitions*, fusions acquisitions*, portfolio
+  (manager*|analyst*|associate*|assistant*), asset manag*, wealth (manag*|advis*|plan*), fund
+  (manager*|account*|analyst*|admin*|operations), corporate (finance|bank*|development), equity
+  (research*|analyst*|capital*), credit
+  (analyst*|risk*|officer*|manager*|specialist*|advisor*|research*), loan*, mortgage*, bank
+  teller*, teller*, banker*, private bank*, personal banker*, branch manager* bank*, relationship
+  manager*, financial (advis*|planner*|consultant*), actuarial bank*, stockbroker*,
+  (securities|settlement*|custody) (analyst*|officer*|specialist*|operations), trade support*,
+  trading operations, trade operations, middle office*, back office (bank*|market*|titre*), kyc*,
+  aml*, anti money*, transaction (services|advisory|banking), restructuring*,
+  (charge*|conseiller*|directeur*|directrice*) clientele
+  (banque|bancaire|particulier*|professionnel*|patrimonial*),
+  (charge*|conseiller*|directeur*|directrice*) (bancaire*|financier*|affaire*
+  entreprise*|patrimoine*|marche* professionnel*), conseiller* (banque|bancaire|clientele
+  banque|gestion patrimoine), gestionnaire* (patrimoine|portefeuille|actif*|back office),
+  analyste* (credit|risque*|investissement*|m&a|financier* sell|buy side|private equity),
+  banquier*, guichetier*, gerant* portefeuille*, capital investissement,
+  (analista|gerente|assessor*|consultor*|estagi*)
+  (investimento*|credito|banc*|m&a|fusoes|riscos|inversion*|riesgo*), caixa bancario,
+  escriturario*, asesor* (financier*|inversion*|bancari*), cajer* bancari*, bankkauf*, bankberat*,
+  kundenberat* bank*, firmenkundenberat*, vermogensberat*, finanzberat*, anlageberat*,
+  fondsmanag*, bankangestellt*, consulente (finanziari*|bancari*|investimenti), gestore
+  patrimoni*, bankier*, beleggings*, hypotheekadvis*, financieel adviseur*, bankradgivare*,
+  kundradgivare* bank*, radgiver* bank*, doradca* (finansow*|klienta bank*)
+area:
+  investment*, investissement*, investimento*, inversion*, investor*, banking, banque, banques,
+  bancair*, bancari*, wealth, patrimoine, bank*, credit, credito, payments, paiement*, pagamentos,
+  fintech, risk*, risque*, risco*, riesgo*, corporate finance, esg invest*
+hint:
+  fund, funds, securities
+cjk:
+  銀行, 银行, 投资, 投資, 证券
+
+= insurance | Insurance | Money and Business
+job:
+  adjuster*, (injury|claims|loss) adjuster*, actuar*, atuari*, underwrit*, insurance*, claims
+  (adjust*|handler*|specialist*|manager*|examiner*|analyst*|associate*|assessor*|processor*|representative*),
+  claim* adjust*, loss adjust*, reinsurance*, broker* (insurance|assurance*), risk engineer*,
+  souscripteur*,
+  (gestionnaire*|conseiller*|charge*|expert*|courtier*|agent*|redacteur*|inspecteur*)
+  (assurance*|sinistre*|prevoyance|contrat* sante|indemnisation*), actuaire*, actuariat*,
+  inspecteur* indemnisation, corretor* seguro*,
+  (analista|consultor*|perito*|agente|asesor*|corredor*|inspector*)
+  (seguro*|sinistro*|siniestro*), subscritor*, versicherungs*, schadenregulier*, sachbearbeiter*
+  (schaden|versicherung*), assicura*, liquidatore sinistri, verzekering*, schadebehandel*,
+  acceptant*, forsikring*, forsakring*
+area:
+  assurance*, reassurance, seguro*, reaseguro*, versicherung*, claims, actuarial, sinistre*
+cjk:
+  保険, 保险
+
+= consulting | Consulting and Strategy | Money and Business
+job:
+  consultant*
+  (strateg*|management|business|transformation|organisation|conseil|junior|senior|manager*|associe*),
+  (management|strategy|business|transformation|junior|senior|associate|principal|lead|technology|functional|implementation|process|change|sustainability|esg)
+  consult*, consultant*, strateg*
+  (consult*|manager*|analyst*|associate*|director*|lead*|intern*|operations), strategist*, chief
+  staff, chief strategy*, corporate strateg*, business analyst*, business
+  (transformation*|process*|excellence), change manag*, conduite changement*, conseil
+  (strategie|management|organisation), charge* mission* strateg*, analyste*
+  (business|affaire*|metier*), business analyse*, analista
+  (negocios|negocio|processos|procesos|estrateg*), consultor*
+  (negocio*|estrateg*|gestao|empresarial*|organizacion*), consultor, consultora,
+  unternehmensberat*, managementberat*, strategieberat*, inhouse consult*, consulente
+  (aziendal*|direzion*|strateg*), organisatieadvis*, bedrijfsadvis*, adviseur*, consulente*,
+  berater*, konsult, konsulent, konsultti*, radgivare*, radgiver*
+area:
+  consulting, consultoria, consultancy, strateg*, estrateg*, transformation, beratung*, business
+  operations
+hint:
+  advisory, conseil
+cjk:
+  コンサルタント, 咨询, 컨설턴트
+
+= project | Project Management | Money and Business
+job:
+  project
+  (manager*|coordinator*|management*|lead*|officer*|director*|admin*|support*|analyst*|planner*|assistant*|control*|specialist*|scheduler*|expedit*),
+  (program|programme)
+  (manager*|coordinator*|officer*|director*|management*|lead*|specialist*|assistant*|associate*|analyst*|admin*),
+  pmo*,
+  (chef*|cheffe*|directeur*|directrice*|responsable*|charge*|coordinat*|assistant*|gestionnaire*)
+  projet*, chef* programme*, conduct* projet*,
+  (gerente|coordenador*|analista|gestor*|lider|assistente|director*|jef*|coordinador*|responsable*|tecnic*)
+  (projeto*|proyecto*), planner* project*, planificateur*, planificador*, projektleit*,
+  projektmanag*, projektassist*, projektkoordinat*, projektingenieur*, project
+  (leider*|medewerker*), projectleider*, projectmanager*, projectmedewerker*, project manager*,
+  (capo|responsabile|coordinatore*) (progett*|commess*), portfolio manag* project*, delivery
+  (manager*|lead*), service delivery*, implementation (manager*|specialist*|lead*),
+  projektledare*, prosjektleder*, projektleder*, projektipaallikko*, kierownik* projekt*
+area:
+  project*, projet*, projeto*, proyecto*, projekt*, progett*, pmo
+hint:
+  delivery
+cjk:
+  プロジェクトマネージャー, 项目经理, 専案
+
+= administration | Administration and Operations | Money and Business
+job:
+  managementondersteun*, medewerker binnendienst*, binnendienst*, administrat*
+  (assistant*|officer*|coordinator*|manager*|clerk*|specialist*|support|associate*|director*|professional*|trainee*|apprentice*),
+  administrator*, admin (assistant*|officer*|clerk*|manager*|coordinator*|support), office
+  (manager*|assistant*|admin*|coordinator*|clerk*|support|management*|associate*|apprentice*|services),
+  executive (assistant*|admin*|secretar*|support), personal assistant*, virtual assistant*,
+  secretar*, receptionist*, front desk*, clerk*, clerical*, typist*, data entry*, business
+  (support|administrat*), operations
+  (manager*|associate*|coordinator*|analyst*|specialist*|director*|lead*|assistant*|officer*|intern*|supervisor*|admin*|support|executive*|head),
+  operational excellence*, chief operating*, coo, head operations, general manager*, records
+  manag*, document control*, archivist* document*, assistant*
+  (administrat*|direction|gestion|polyvalent*|executive|equipe|de direction), agent*
+  (administrat*|accueil|bureau|gestion|saisie), employe* (administrat*|bureau|polyvalent* bureau),
+  gestionnaire* administrat*, responsable* (administrat*|exploitation|operation*|site), directeur*
+  (administrat*|general*|operation*|exploitation|site), directrice*
+  (administrat*|general*|operation*|exploitation|site), hote* accueil*, hotesse* accueil*,
+  standardiste*, secretaire*, charge* accueil*, office manager*,
+  (assistente|auxiliar|analista|tecnic*|gerente|coordenador*|supervisor*|agente|estagi*|aprendiz|jovem
+  aprendiz|auxiliar*|gestor*) (administrat*|escritorio|operac*|operaciones|administraci*),
+  recepcionist*, (secretaria|secretario)*, telefonista*, digitador*, director*
+  (operac*|general|geral|ejecutiv*), sachbearbeit*, burokauf*, kaufleute buro*, kaufmann* buro*,
+  kauffrau* buro*, verwaltungs*, sekretar*, assistenz*, assistent*
+  (geschaftsfuhr*|geschaftsleit*|vorstand*), empfang*, burohilf*, burofach*, teamassist*,
+  geschaftsfuhr*, betriebsleit*, industriekauf*, impiegat*, segretari*, addett*
+  (segreteria|amministra*|reception|ufficio|data), administratief*, administratie*, secretaresse*,
+  managementassistent*, officemanag*, receptioniste*, kantoormedewerk*, directiesecretar*,
+  kontorsassistent*, kontormedarbeid*, sekreterare*, asystent*, asystentka*, pracownik*
+  (biurow*|administrac*), specjalista* administrac*, assistentti*, ugyintezo*, asistent*
+  (manager*|administrativ*)
+area:
+  administrat*, administrac*, administraci*, verwaltung*, amministrazion*, office, bureautique,
+  secretariat, business administration, operations, operation*, operac*, operaciones, back office
+hint:
+  assistant direction
+cjk:
+  事務, 総務, 秘書, 行政, 受付, 文员, 사무
+
+= hr | People and Recruiting | Money and Business
+job:
+  relaciones laborales, relacoes trabalhistas, resourcing*, hr
+  (manager*|business*|specialist*|assistant*|generalist*|coordinator*|officer*|director*|partner*|analyst*|admin*|intern*|associate*|consultant*|advisor*|operations|lead*|bp|trainee*),
+  human resource*, recruit*, talent
+  (acquisition*|partner*|manage*|sourc*|scout*|associate*|advisor*|specialist*|coordinator*|development|lead*),
+  sourcer*, headhunt*, people
+  (operations|partner*|manager*|business*|ops|team|culture|lead*|director*|analyst*|experience|specialist*|advisor*|coordinator*|associate*|officer*),
+  chief people*, (compensation|benefits|total rewards|employee relations|labor relations|labour
+  relations|learning development|employee experience|workforce planning|diversity|dei|employer
+  brand*), employer brand*, staffing (specialist*|coordinator*|manager*|consultant*), training
+  (development|coordinator* hr),
+  (charge*|assistant*|responsable*|gestionnaire*|directeur*|directrice*|consultant*|generaliste*|juriste*)
+  (rh|ressources humaines|recrutement*|formation|relations sociales|talent*|developpement
+  rh|personnel|gpec|marque employeur|paie rh), recruteu*, drh, rrh,
+  (analista|assistente|auxiliar|gerente|coordenador*|consultor*|estagi*|business
+  partner|tecnic*|responsable*|director*) (rh|recursos humanos|recrutamento*|departamento
+  pessoal|gente|dp|seleccion|rrhh|personal|talento*), reclutador*, recrutador*, selecao, personal
+  (referent*|sachbearbeit*|leit*|manag*|berat*|entwickl*|recruit*), personalreferent*,
+  personalsachbearbeit*, personalberat*, personalleit*, personalmanag*, personalentwickl*,
+  personaldisponent*, personalvermittl*, hr manag*, (addett*|responsabile|specialist*) (risorse
+  umane|selezione|personale|payroll), risorse umane, personeels*, hr adviseur*, recruiter*,
+  intercedent*, werving*, campus (recruit*|ambassador*), early careers recruit*, rekryter*,
+  rekrutter*, hr konsult*, personalansvarig*, rekrutacj*, specjalista* rekrutac*
+area:
+  hr, rh, rrhh, human resources, ressources humaines, recursos humanos, talent, recrutement,
+  recrutamento, reclutamiento, personalwesen, personnel
+hint:
+  people, culture
+cjk:
+  人事, 採用担当, 招聘, 인사, 労務
+
+= legal | Law and Compliance | Money and Business
+job:
+  lawyer*, attorney*, solicitor*, barrister*, paralegal*,
+  (legal|general|corporate|senior|associate|litigation|privacy|commercial|product|employment|patent|ip|regulatory|deputy)
+  counsel*, counsel, legal
+  (assistant*|advis*|officer*|manager*|director*|secretar*|intern*|associate*|specialist*|operations|analyst*|clerk*|trainee*|consultant*|admin*),
+  judge*, magistrat*, notar*, contract (manager*|admin*|specialist*|analyst*|negotiat*|officer*),
+  contracts (manager*|admin*|specialist*), compliance*, regulatory
+  (affairs*|compliance*|counsel*|analyst*|specialist*), privacy
+  (officer*|analyst*|manager*|specialist*|engineer legal), dpo, data protection officer*, patent*,
+  trademark*, conveyanc*, court (clerk*|reporter*|officer*), juriste*, avocat*, notaire*,
+  huissier*, greffier*, clerc*, assistant* juridique*, responsable* (juridique*|conformite),
+  charge* (conformite|affaire* juridique*|contentieux), advogad*, abogad*,
+  (assistente|analista|estagi*|auxiliar|asesor*|gerente|coordenador*)
+  (juridic*|compliance|legal|contratos), procurador*, juez*, juiz*, escrivao*, escribano*,
+  tabeliao*, rechtsanwalt*, jurist*, syndikus*, rechtsreferendar*, rechtsfachwirt*,
+  rechtsanwaltsfach*, notarfach*, richter*, vertragsmanag*, justizfach*, avvocat*, praticante*
+  legal*, legale, giurista*, advocaat*, bedrijfsjurist*, juridisch*, rechter*, gerechtsdeurwaard*,
+  advokat*, jurista*, jurist, prawnik*, radca* prawn*, pravnik*
+area:
+  legal, juridique*, juridic*, law, droit, direito, derecho, recht, compliance, conformite,
+  regulatory, contentieux, litigation, intellectual property, propriete intellectuelle, contratos,
+  giuridic*
+hint:
+  contract*, policy
+cjk:
+  法務, 法务, 弁護士, 律师, 법무
+
+= real_estate | Real Estate and Facilities | Money and Business
+job:
+  escrow*, teknisk forvaltare*, real estate*, realtor*, estate agent*, letting*
+  (agent*|negotiat*|manager*), leasing (agent*|consultant*|manager*|specialist*|professional*),
+  property (manager*|manage*|develop*|admin*|consultant*|assistant*|valu*|surveyor*|coordinator*),
+  apprais*, valuer*, facilit*
+  (manager*|manage*|coordinator*|technician*|assistant*|maintenance*|director*|specialist*|supervisor*|engineer*),
+  caretaker*, building (manager*|superintendent*|caretaker*), workplace
+  (manager*|coordinator*|experience*|operations|specialist*), community manager*
+  (apartment*|residential|leasing), housing officer*,
+  (agent*|negociat*|conseiller*|gestionnaire*|charge*|responsable*|directeur*|mandataire*|promoteur*|expert*|chasseur*)
+  (immobil*|location*|copropriete*|patrimoine immobil*|locati*|syndic|foncier*), gestionnaire*
+  (copropriete*|locati*|syndic), responsable* (service* genera*|facilit*|patrimoine immobil*),
+  gardien* immeuble*, concierge* immeuble*,
+  (corretor*|consultor*|gestor*|agente|asesor*|administrador*|agente*)
+  (imove*|imobiliari*|inmobiliari*|condominio*|fincas), sindico*, zelador*, porteiro*, portero*,
+  conserje*, immobilien*, hausverwalt*, hausmeister*, objektleit*, facility manag*,
+  liegenschafts*, makler*, agente immobiliar*, amministratore (immobil*|condomin*), makelaar*,
+  vastgoed*, huismeester*, conciërge*, verhuurmakelaar*, fastighet*, *maklare*, maklare*,
+  eiendom*, ejendom*, kiinteisto*, nieruchomosc*
+area:
+  immobilier*, imobiliari*, inmobiliari*, immobiliar*, property, facilities, facility, workplace,
+  housing, leasing
+cjk:
+  不動産, 房地产, 物业
+
+= sales | Sales and Business Development | Selling and Service
+job:
+  field (representative*|sales), automobilkauf*, promotor*, brand ambassador*, sales
+  (manager*|representative*|rep|reps|executive*|associate
+  enterprise|director*|engineer*|specialist*|consultant*|development*|coordinator*|assistant*|support|operations|admin*|agent*|advisor*|trainee*|intern*|lead*|account*|analyst*|enablement*|planner*|officer*|strateg*|partner*|professional*|apprentice*|graduate*),
+  salesperson*, salesman*, seller*, inside sales*, field sales*, account
+  (executive*|manager*|management|director*|partner*|coordinator*|representative*|development*),
+  key account*, business develop*, bdr, sdr, bdm, gtm*, go market, presales*, pre sales*,
+  solution* (consultant*|engineer*), (territory|regional|area|national|district)
+  (manager*|sales*|account*), partnership* (manager*|lead*|director*|associate*), alliance*,
+  telesales*, telemarket*, estimator* sales, commercial
+  (manager*|director*|executive*|officer*|assistant*|agent*|associate*), chief revenue*, revenue
+  operations, commercial, commerciale, commerciaux, commercial*
+  (sedentaire*|itinerant*|terrain|export|btob|b2b|btoc|grand*), technico commercial*,
+  technicocommercial*, ingenieur* (commercial*|affaire*|avant vente*|vente*), charge*
+  (affaire*|developpement|clientele|compte*), developpeu* (commercial*|vente*|affaire*),
+  responsable* (commercial*|vente*|secteur|compte*|developpement|affaire*|grand* compte*),
+  directeur* (commercial*|vente*|regional*), directrice* (commercial*|vente*|regional*), attache*
+  commercial*, assistant* (commercial*|vente*|adv), administration vente*, adv, chef*
+  (secteur|vente*), delegue* (commercial*|medical*), visiteu* medical*, vrp, televendeu*,
+  teleprospect*, vendeu* (domicile|terrain),
+  (representante|consultor*|executiv*|gerente|analista|assistente|asesor*|agente|ejecutiv*|auxiliar|coordenador*|supervisor*|promotor*|estagi*|director*|tecnic*)
+  (comercial*|venda*|venta*|contas|cuentas), vendedor* (externo*|interno*|tecnic*), hunter,
+  closer, pre venda*, key account manag*, vertrieb*, aussendienst*, innendienst*, verkaufsleit*,
+  verkaufsberat*, verkaufsinnen*, verkaufsaussen*, kundenberat*, gebietsleit*, account manag*,
+  agente commercial*, commerciale (estero|italia|interno|esterno|junior|senior), venditor*, area
+  manager*, (responsabile|direttore|addett*|tecnico) (vendite|commercial*), accountmanag*,
+  verkoopmedewerk*, verkoopadvis*, commercieel*, verkoper* buitendienst, vertegenwoordiger*,
+  medical representative*, pharmaceutical sales*, territoriaal*, merchandis* field, saljare*,
+  innesaljare*, utesaljare*, selger*, saelger*, salgs*, salgskonsulent*, forsaljnings*, myynti*,
+  myyja*, handlowiec*, przedstawiciel* handlow*, sprzedaz*, obchodni*, ertekesit*, satis
+  (temsilci*|danisman*|uzman*)
+area:
+  sales, vente*, vendas, ventas, vendite, verkauf*, verkoop, comercial, commercial*, business
+  development, developpement commercial, developpement affaire*, partnership*, partenariat*,
+  export*
+hint:
+  revenue, growth, accounts
+cjk:
+  営業, 销售, 業務代表, 영업, セールス
+
+= marketing | Marketing and Communication | Selling and Service
+job:
+  etude* quantitativ*, etude* (marche|marketing), marketing
+  (manager*|specialist*|assistant*|coordinator*|director*|executive*|analyst*|intern*|associate*|lead*|officer*|consultant*|operations|automation|strateg*|advisor*|trainee*|apprentice*|project*|communication*),
+  marketer*, brand
+  (manager*|ambassador*|strateg*|marketing|specialist*|executive*|director*|assistant*|partnership*),
+  chief marketing*, cmo,
+  (digital|product|growth|content|performance|event|field|email|influencer|affiliate|trade|channel|partner|lifecycle|social
+  media|crm|web|retail|shopper|b2b) market*, social media*, community manager*, seo, sea, sem
+  (specialist*|manager*), ppc*, paid (media|search|social)*, media
+  (buyer*|planner*|plan*|strateg*), advertis*, copywrit*, content
+  (creator*|strateg*|manager*|specialist*|producer*|editor*|writer*|marketing|lead*|designer*),
+  communication*
+  (manager*|officer*|specialist*|assistant*|director*|coordinator*|advisor*|intern*|consultant*|executive*|lead*|associate*),
+  corporate communication*, public relation*, pr
+  (manager*|officer*|specialist*|executive*|assistant*|consultant*|intern*|account*), press
+  officer*, spokes*, event*
+  (manager*|coordinator*|planner*|assistant*|specialist*|producer*|executive*|organi*|intern*|staff),
+  market research*, (assistant*|assistent*|charge*) social media,
+  (charge*|responsable*|assistant*|chef*|directeur*|directrice*|consultant*|coordinat*|alternant*)
+  (marketing|communication|evenement*|marque*|contenu*|digital|trafic|acquisition|influence|relation*
+  presse|crm|webmarketing|seo|publicite|mecenat), chef* (pub|publicite), traffic manager*, trafic
+  manager*, attache* presse, redacteu* web, concepteu* redacteu*, publicitaire*,
+  (analista|assistente|auxiliar|gerente|coordenador*|estagi*|especialista|director*|tecnic*|responsable|asesor*)
+  (marketing|comunicacao|comunicacion|eventos|conteudo|midias|redes sociais|redes
+  sociales|publicidade|publicidad|marca|marketing digital), publicitari*, redator* publicit*,
+  social seller*, marketing manag*, marketingmanag*, onlinemarket*, werbe*, mediaberat*,
+  mediaplan*, eventmanag*, veranstaltungskauf*, pr referent*, referent*
+  (offentlichkeit*|kommunikation*|marketing), offentlichkeitsarbeit, kommunikationsmanag*,
+  (addett*|responsabile|specialista) (marketing|comunicazione|eventi|stampa), ufficio stampa,
+  marketingmedewerk*, communicatie*, marketeer*, evenement* (manager*|coordinator*),
+  eventmanager*, marknads*, markedsforing*, kommunikator*, kommunikations*, kommunikasjons*,
+  markkinointi*
+area:
+  marketing, communication*, comunicacao, comunicacion, comunicazione, kommunikation*, branding,
+  brand, advertising, publicite, publicidade, publicidad, evenementiel*, event*, eventos, content,
+  contenu*, public relations, ecommerce, e commerce, crm, growth
+hint:
+  social, media, campaign*, brand, brands, branded
+cjk:
+  マーケティング, 市场营销, 广告, 広報, 마케팅
+
+= customer_service | Customer Service | Selling and Service
+job:
+  customer
+  (service*|support*|care*|success*|experience*|relation*|operations|advocate*|advisor*|assistant*|engagement|onboarding*|representative*|agent*|engineer*|happiness*|solution*|specialist*|contact*),
+  client
+  (service*|support*|success*|relation*|advisor*|manager*|care*|onboarding*|partner*|associate*|solution*|coordinator*|engagement|experience*),
+  call center*, call centre*, contact center*, contact centre*, csr, csm, support
+  (specialist*|agent*|representative*|associate*|advocate*|analyst*|consultant*|advisor*),
+  technical support*, product support*, community (support|operations|moderator*), content
+  moderat*, complaint*, help line*, guest support*, trust safety*,
+  (charge*|conseiller*|teleconseiller*|agent*|responsable*|gestionnaire*|assistant*|technicien*|manager*)
+  (relation* client*|service* client*|clientele|support client*|reclamation*|service apres
+  vente|sav|experience client*|client*), teleconseiller*, teleoperat*, teleagent*, customer
+  success*, centre appel*,
+  (atendente|operador*|assistente|analista|auxiliar|agente|supervisor*|asesor*|gestor*|ejecutiv*|representante)
+  (atendimento|telemarketing|sac|relacionamento|cliente*|atencion*|servicio|servicios|call|suporte
+  cliente*|sucesso cliente*|callcenter), atendente*, atencion cliente*, teleoperador*, servicio
+  cliente*, kundenservice*, kundenbetreu*, kundendienst*, kundensupport*, kundenmanag*,
+  kundenerfolg*, callcenter*, call center agent*, servicemitarbeit*, servicecenter*,
+  beschwerdemanag*, (addett*|operator*|consulente|responsabile) (customer*|clienti|assistenza
+  client*|call*), assistenza clienti, klantenservice*, klantcontact*, klantadvis*, medewerker*
+  (klantenservice|klant*|callcenter), kundtjanst*, kundeservice*, kundservice*, kundeveileder*,
+  kundeservicemedarbeid*, asiakaspalvelu*, obsluga* klient*, zakaznick*
+area:
+  customer*, client*, atendimento, atencion, relation client*, service client*, experience
+  client*, support client*, call*
+hint:
+  support, service
+cjk:
+  カスタマーサポート, カスタマーサクセス, 客服, コールセンター, 고객
+
+= retail | Shops and Retail | Selling and Service
+job:
+  stock (manager*|assistant*|associate*|controller*), stockroom*, lot attendant*, retail
+  (assistant*|associate*|sales*|manager*|supervisor*|advisor*|specialist*|team*|worker*|clerk*|cashier*|merchandis*|store*|operations|consultant*),
+  sales (assistant* store|associate*|clerk*|floor|advisor* store|assistant*), store
+  (manager*|associate*|assistant*|supervisor*|clerk*|lead*|leader*|team*|director*|keeper*
+  shop|staff|planner*), shop (assistant*|manager*|supervisor*|keeper*|worker*|floor*),
+  shopkeeper*, cashier*, stocker*, shelf (stack*|fill*), stock
+  (associate*|assistant*|clerk*|replenish*), grocery*, supermarket*, visual merchandis*,
+  merchandiser*, merchandising*, personal shopper*, beauty advisor*, client advisor*, key holder*,
+  keyholder*, florist*, butcher*, baker*, fishmonger*, greengrocer*, buyer*
+  (retail|fashion|merchandise), category manager*, vendeu*, conseiller*
+  (vente*|mode|beaute|magasin), hote* caisse, hotesse* caisse, caissier*, employe*
+  (libre|rayon|commerce|magasin|caisse|mise rayon), chef* rayon,
+  (responsable*|directeur*|directrice*|adjoint*|manager*|gerant*|assistant*)
+  (magasin*|boutique*|rayon*|point* vente|commerce), magasin*, boutique*, boulanger*, patissier*,
+  boucher*, charcut*, poissonnier*, fleuriste*, fromager*, primeur*, elsc, opticien* vendeu*,
+  vendedor*, balconista*, operador* (caixa|loja), repositor*, estoquista*, fiscal loja,
+  (gerente|encarregado*|subgerente|supervisor*|atendente|auxiliar|encargad*|dependient*)
+  (loja|tienda|supermercado|comercio), dependient*, cajer*, reponedor*, carnicer*, panader*,
+  padeiro*, acougueiro*, confeiteir*, florista*, verkaufer*, verkauferin, verkaufsmitarbeit*,
+  verkaufshilf*, einzelhandel*, filialleit*, marktleit*, kassier*, warenverraum*, regalauffull*,
+  fleischer*, backer*, backerei*, metzger*, konditor*, storemanag*, commess*, cassier*,
+  scaffalist*, repartist*, macellai*, panettier*, pasticcer*, winkelmedewerk*, verkoopmedewerk*
+  winkel, filiaalmanag*, vakkenvull*, kassamedewerk*, verkoper*, bakker*, slager*, butiks*,
+  butikk*, butiksmedarbetare*, butikssaljare*, butikkmedarbeid*, kassamedarbetare*, sprzedawc*,
+  sprzedawca*, kasjer*, kasjerka*, myymala*, prodavac*, elado*, magaziner* sklep*
+area:
+  retail, store*, shop*, boutique*, loja*, varejo, tienda*, commerce, comercio, handel*,
+  merchandising, supermarket*, supermercado*, grocery
+cjk:
+  店長, 店員, 店舗, 販売, 接客, 店长, 店员, 导购, 매장
+
+= hospitality | Hotels, Restaurants and Travel | Selling and Service
+job:
+  sous chef*, souschef*, skiftledar*, restaurang*, bobarista*, (back|front) house,
+  (kitchen|cafe|restaurant|crew) (member*|lead|leader*|team), crew member*, food prep*, cafe,
+  chef, chefs, chef* (cuisine|partie|rang|patissier*|de partie|garde manger), sous chef*, head
+  chef*, executive chef*, pastry chef*, cook, cooks, (line|prep|short order|grill|commis)
+  (cook*|chef*), kitchen (assistant*|porter*|staff|helper*|manager*|hand*|team*|steward*),
+  dishwash*, waiter*, waitress*, waitstaff*, server*, bartender*, barista*, bar
+  (staff|manager*|back|supervisor*|person*), barback*, busser*, host, hostess*, sommelier*,
+  restaurant*, food beverage*, f&b*, food service*, catering*, banquet*, crew member*, hotel*,
+  front office (agent*|manager*|supervisor*|receptionist*|associate*), guest
+  (service*|relation*|experience*), concierge*, bellhop*, bell (attendant*|person*), porter*,
+  night audit*, housekeep*, room attendant*, chambermaid*, travel
+  (agent*|consultant*|advisor*|manager*|specialist*|coordinator*), tour
+  (guide*|manager*|operator*|leader*|director*), tourism*, cabin crew*, flight attendant*,
+  casino*, dealer* casino, croupier*, cruise*, resort*, cleaner*, cleaning*, janitor*, custodian*,
+  laundry*, cuisinier*, commis* (cuisine|salle|bar|chef), second* cuisine, plongeu*, serveu*,
+  (responsable*|directeur*|directrice*|manager*|assistant*|employe*|adjoint*|agent*|equipier*|chef*|gerant*)
+  (restaura*|hotel*|hebergement|salle|etage*|cuisine|bar|entretien|nettoyage|proprete|polyvalent*|tourisme|voyage*),
+  barman*, barmaid*, pizzaiolo*, receptionniste*, veilleur* nuit, valet* chambre*, femme*
+  chambre*, gouvernant*, majordome*, equipier* (polyvalent*|cuisine|restauration), traiteur*,
+  restauration, conseiller* (voyage*|sejour*), guide* (touristi*|conferenc*|accompagnat*),
+  hotesse* air*, steward*, agent* (escale|voyage*|entretien|proprete), cozinheir*, garcom*,
+  garconete*, auxiliar (cozinha|limpeza|cocina|limpieza), ajudante cozinha, copeir*, camareir*,
+  atendente (restaurante|lanchonete|bar), servicos gerais, faxineir*, recepcionista* hotel,
+  agente* viagem*, comissari* (bordo|voo), guia* turi*, cociner*, camarer*, mesero*, mesera*,
+  meser*, ayudante* cocina, pinche*, lavaplatos*, limpiador*, limpieza, limpeza, gobernanta*,
+  jefe* (cocina|sala|partida), agente* viaje*, azafat*, tripulante* cabina, koch, kochin, kuchen*,
+  *koch, *kochin, kellner*, servicekraft*, restaurantfach*, restaurantleit*, hotelfach*,
+  hotelkauf*, hotelmanag*, rezeption*, barkeeper*, spulkraft*, zimmermadchen*, reinigungs*,
+  gebaudereinig*, gastronomie*, reisebur*, tourismuskauf*, reiseverkehr*, reiseleit*,
+  flugbegleit*, cuoc*, camerier*, barist*, lavapiatti, aiuto cuoc*, receptionist hotel, addett*
+  (pulizie|ristorazione|sala), pizzaiol*, governante, animator* turistic*, kok, koks, keukenhulp*,
+  bediening*, horeca*, ober, gastvrouw*, gastheer*, schoonma*, afwasser*, reisadvis*, medewerk*
+  (bediening|horeca|keuken|housekeeping|schoonmaak), kock, kockar, kokk, kokker, kjokken*, koks*,
+  servitor*, servitris*, bartendere*, stadare*, lokalvard*, renhold*, rengoring*, husfru*,
+  kucharz*, kucharka*, kelner*, kelnerka*, sprzatan*, sprzatacz*, pokojow*, siivooj*, tarjoilij*,
+  kokki*, resepsjonist*, *kokk
+area:
+  hospitality, front office, hotel*, hotellerie, restaurant*, restaurante*, kitchen, cuisine,
+  cocina, cozinha, catering, tourism*, tourisme, turismo, tourismus, travel, voyage*, food,
+  culinary, housekeeping, gastronom*, ristorazione, hosteleria, hotelaria
+hint:
+  guest*, beverage, cook*
+cjk:
+  ホテル, レストラン, キッチン, ホール, 清掃, 調理, 厨师, 餐饮, 酒店, 服务员, 호텔, 주방
+
+= life_sciences | Biology, Pharmacy and Medical Devices | Science and Health
+job:
+  biolog*, microbiolog*, biochem*, biotech*, bioinformatic*, bioprocess*, biomedical
+  (engineer*|scien*|technician*|research*), bioengineer*, genetic*, genomic*, immunolog*,
+  virolog*, neuroscien*, pharmacolog*, toxicolog*, molecular*, cell (culture*|therapy*|biolog*),
+  protein*, clinical
+  (research*|trial*|data*|study*|project*|operations|scien*|development|affairs|monitor*|programmer*|supply),
+  cra, crc, medical (device*|affairs|writer*|science*|information|liaison*|advisor*|monitor*),
+  pharmac* (scien*|develop*|research*|manufactur*|quality*|regulatory), drug
+  (discovery|safety|development|delivery), pharmacovigilance*, regulatory affairs*, gmp*,
+  laboratory (technician*|scientist*|analyst*|manager*|assistant*|technologist*), lab
+  (technician*|manager*|assistant*|scientist*|analyst*|associate*|operations), research associate*
+  (bio*|cell|protein|molecular|assay|immun*|chem*), assay*, scientist*
+  (bio*|cell|protein|molecular|assay|immun*|genom*),
+  (technicien*|ingenieur*|chercheu*|responsable*|charge*|attache*|assistant*|chef*)
+  (biolog*|laboratoire*|recherche clinique|biomedical*|biotechnolog*|pharmacovigilance|affaire*
+  reglementaire*|bioproduction|microbiolog*|essai* clinique*|galenique|validation
+  pharma*|bioinformatique), arc, attache* recherche clinique, preparateur* pharmacie industrielle,
+  bioinformaticien*,
+  (analista|tecnic*|auxiliar|pesquisador*|coordenador*|monitor*|especialista|investigador*)
+  (laboratorio*|pesquisa clinica|assuntos
+  regulatorios|farmacovigilancia|biotecnolog*|clinical|investigacion clinica|asuntos
+  regulatorios), biomedic*, laborant*, biologielaborant*, biotechnolog*, pharmakant*,
+  pharmareferent*, medizintechnik*, klinische* (forschung*|studien*|monitor*), zulassungs*,
+  tecnico* (laboratorio|biomedical*), informatore scientifico*, laboratorium*, laboratorio,
+  analist* (laborator*|microbiolog*|chemisch*), biomedisch*, medical device*, lakemedel*,
+  bioanalytik*
+area:
+  biology, biologie, biologia, biomedical, biomedicale, pharma*, pharmaceutical*, clinical*,
+  clinique*, clinica, laboratory*, laboratoire*, laboratorio*, life science*, sciences vie,
+  bioinformatics, medical devices, dispositif* medica*, regulatory affairs, immunology
+hint:
+  lab, medical*, assay*
+cjk:
+  創薬, 医药, 临床, 生物, 臨床開発, 醫藥
+
+= health_care | Hospitals and Health Care | Science and Health
+job:
+  veterinar* (nurse*|technician*|assistant*|surgeon*|receptionist*|hospital*),
+  psykolog*, paraveterinair*, bcba, behavior (analyst*|technician*), behaviour
+  (analyst*|support*), medizinisch* fachangestellt*, neonatolog*, health care assistant*, ablation
+  specialist*, nurse*, nursing*, registered nurse*, rn, lpn, lvn, cna, midwi*, physician*, doctor,
+  doctors, surgeon*, psychiatr*, pediatric*, paediatric*, cardiolog*, radiolog*, radiograph*,
+  sonograph*, anesthe*, anaesthe*, oncolog*, dentist*, dental*, orthodont*, pharmacist*,
+  pharmacy*, optometr*, optician*, audiolog*, dermatolog*, neurolog*, general practitioner*, gp,
+  resident physician*, medical
+  (assistant*|director*|secretar*|coder*|coding*|billing*|laborator*|technologist*|receptionist*|officer*|scribe*|record*|doctor*|imaging*|student*|lab*|social*),
+  physiotherap*, physical therap*, occupational therap*, speech (language*|therap*|patholog*),
+  respiratory therap*, radiation therap*, massage therap*, therapist*, psycholog*, psychotherap*,
+  dietitian*, dietician*, nutritionist*, paramedic*, emt, emergency medical*, ambulance*, health
+  care assistant*, healthcare
+  (assistant*|support*|professional*|worker*|practitioner*|scientist*), patient
+  (care*|service*|access*|coordinator*|transport*|advocate*), phlebotom*, surgical tech*,
+  operating room*, or tech*, hospital (porter*|orderl*|attendant*|physician*), clinical
+  (nurse*|psycholog*|pharmac*|coordinator*|manager*|director*|educator*|assistant*|technician*|lead*|supervisor*|specialist*
+  nurse*|dietit*), clinician*, veterinar*, vet, vet (nurse*|tech*), hospice*, telehealth*,
+  infirm*, (aide*|cadre*) soignant*, aide* soignant*, sage* femme*, medecin*, chirurgien*,
+  pharmacien*, preparateur* pharmacie, kinesitherapeute*, masseur* kine*, ergotherapeute*,
+  orthophoniste*, psychomotricien*, psychologue*, psychiatre*, dieteticien*, dentiste*,
+  chirurgien* dentiste*, assistant* dentaire*, prothesiste*, opticien*, orthoptiste*,
+  audioprothesiste*, manipulateur* (radio*|imagerie*|electroradio*), ambulancier*, brancardier*,
+  secretaire* medical*, assistant* medical*, ash, agent* service* hospitalier*, auxiliaire*
+  puericulture, puericult*, veterinaire*, auxiliaire* veterinaire*, osteopathe*, podolog*,
+  radiologue*, generaliste* medecin*, ide, idel, enfermeir*, enfermer*, tecnic*
+  (enfermagem|enfermeria|radiologia|farmacia|saude|saude bucal|sanitari*), auxiliar
+  (enfermagem|enfermeria|farmacia|saude|dental|veterinari*|clinica), medic*, cirurgia*, cirujan*,
+  farmaceutic*, fisioterapeut*, psicolog*, nutricionist*, odontolog*, fonoaudiolog*, terapeut*,
+  parteir*, matron*, biomedico*, veterinari*, socorrista*, celador* hospital*, krankenpfleg*,
+  krankenschwester*, gesundheits*, pflegefach*, pflegekraft*, pflegehelf*, pflegedienst*,
+  pflegeassist*, *pfleger, *pflegerin, altenpfleg*, stationsleit*, arzt, arztin, *arzt, *arztin,
+  oberarzt*, assistenzarzt*, hebamme*, apothek*, pta, mfa, medizinisch* fach*, zahnmed*,
+  zahnarzt*, zahntechnik*, physiotherapeut*, ergotherapeut*, logopad*, rettungssanitat*,
+  notfallsanitat*, radiologietechnolog*, mtra, tierarzt*, tiermedizin*, augenoptik*, horakustik*,
+  orthopadie*, infermier*, oss, operator* socio sanitari*, ostetric*, farmacist*, fisioterapist*,
+  logopedist*, medico*, dietist*, odontoiatr*, assistente (studio odontoiatrico|poltrona),
+  igienista*, tecnico* radiolog*, verpleegkundig*, verpleeghulp*, zorg*, arts, huisarts*,
+  tandarts*, fysiotherap*, ergotherap*, apotheker*, doktersassisten*, verloskundig*, dierenarts*,
+  logoped*, psycholoog*, operatieassisten*, wijkverpleeg*, verzorgend*, helpende*, sjukskoters*,
+  sjukepleier*, sykepleier*, sygeplejerske*, underskoters*, helsefagarbeid*, lakare*, *lakare,
+  overlakare*, lege, leger, overlege*, tandlakare*, tannlege*, tandlaege*, tandhygienist*,
+  tandskoters*, barnmorsk*, jordmor*, arbetsterapeut*, sjukgymnast*, optiker*, apotekare*,
+  pielegniar*, lekarz*, lekark*, stomatolog*, farmaceut*, ratownik* medyczn*, polozn*,
+  sairaanhoitaj*, laakar*, lahihoitaj*, sestra*, lekar*, apolo*, orvos*, hemsire*
+area:
+  health*, healthcare, sante, medical*, medicina, medizin, hospital*, hopital*, saude, salud,
+  pflege*, sanita, clinic, pharmacie, farmacia, soins, dentaire*, emergency, icu, zorg,
+  gesundheit*, rehabilitation
+hint:
+  care, patient*, clinical*
+cjk:
+  看護, 医師, 薬剤師, 理学療法士, 护士, 医生, 介護, 간호, 의사, 歯科
+
+= social_care | Social Work and Care | Science and Health
+job:
+  jeugdwerker*, zivildienst*, bundesfreiwilligendienst*, fsj, bfd, freiwillig* sozial* jahr, youth
+  worker*, residential (care|support)*, social
+  (work*|care*|service*|assistant*|support*|educator*), case (manager*|worker*), caseworker*,
+  support worker*, care (assistant*|worker*|coordinator*|manager*|home*|giver*|aide*|support*),
+  caregiver*, carer*, personal care*, home (health*|care*), residential (support*|care*|child*),
+  youth (work*|support*|counsel*|care*), child (care*|welfare*|protection*|minder*), childcare*,
+  childminder*, nanny*, nannies, babysit*, au pair*, counselor*, counsellor*, welfare*, elderly*,
+  disability (support*|service*), direct support*, foster*, community
+  (support*|outreach*|worker*|health*), outreach*, refugee*, humanitarian*, protection officer*
+  humanitar*, volunteer coordinat*, fundrais*, grant* (manager*|writer*|officer*), charity*,
+  (assistant*|travailleu*|educateur*|educatrice*|moniteur*|monitrice*|accompagnant*|intervenant*|conseiller*|mediateur*|mediatrice*)
+  (social*|specialise*|famil*|vie|educatif*|eductrice|jeune*|enfant*|insertion|service
+  social|autonomie), auxiliaire* (vie|vie sociale|parental*), aide* (domicile|menager*|medico
+  psycho*), aes, avs, aesh*, amp, assistant* maternel*, garde* (enfant*|domicile), baby sitter*,
+  nounou*, tisf, conseiller* insertion*, charge* (insertion|accompagnement*), chef* service*
+  (educatif|social*), animateur* (social*|gerontolog*), assistente social*, assistentes socia*,
+  cuidador*, baba, monitor* (criancas|social*), educador* social*, trabajador* social*, asistente
+  social*, integrador* social*, ninera*, canguro*, auxiliar (ayuda
+  domicilio|geriatri*|sociosanitari*), gerocultor*, acompanante*, sozialarbeit*, sozialpadagog*,
+  sozialassist*, sozialbetreu*, betreuungskraft*, betreuungsassist*, heilerziehungs*, erziehungs*,
+  jugendhilfe*, jugendbetreu*, kinderbetreu*, tagesmutter*, schulbegleit*, alltagsbegleit*,
+  haushaltshilf*, assistent* sociale*, educator* professional*, badant*, assistent*
+  (anziani|domiciliar*), operatore sociale, maatschappelijk*, jeugdzorg*, begeleid*, pedagogisch
+  medewerk*, thuiszorg*, welzijn*, gastouder*, sociaal*, fondsenwerv*, fundraising*, personlig*
+  assistent*, socialsekreter*, socionom*, sosionom*, vernepleier*, behandlingsassistent*,
+  stodassistent*, boendestod*, miljoarbeid*, miljoterapeut*, paedagog*, opiekun*, opiekunka*,
+  kurator* skol*
+area:
+  social, social*, sozial*, soziale*, humanitaire*, humanitarian, ngo, ong, ess, solidarite*,
+  handicap, childcare, petite enfance, care home, fundraising, insertion, assistenza
+hint:
+  community, volunteer*, impact
+cjk:
+  福祉, 保育, 社工, 복지
+
+= education | Education and Training | People and Public Life
+job:
+  forskol*, early years (practitioner*|educator*|teacher*|assistant*), nursery
+  (nurse*|practitioner*|assistant*), pedagogisk*, teacher*, teaching*, lecturer*, professor*,
+  tutor*, instructor*, educator*, school (counselor*|principal*|admin*|psycholog*|nurse
+  teacher*|social*), principal* school, headteacher*, head teacher*, headmaster*, faculty*, dean*,
+  academic (advis*|coordinator*|manager*|director*|support*|affairs*|success*), curriculum*,
+  instructional*, trainer*, training
+  (specialist*|manager*|coordinator*|officer*|instructor*|consultant*|facilitator*), learning
+  (specialist*|designer*|coordinator*|manager*|support*|mentor*|partner*|consultant*|assistant*),
+  student (advis*|support*|success*|affairs*|service*), admissions*, enrollment*, preschool*,
+  nursery*, kindergarten*, early childhood*, paraprofessional*, substitute teacher*, librarian*,
+  library*, exam, exams, examination*, examiner*, invigilat*, camp (counselor*|leader*|director*),
+  education (assistant*|officer*|manager*|coordinator*|consultant*|specialist*), professeu*,
+  enseignant*, institut* (ecole*|primaire*), instituteu*, maitre* (conference*|ecole*), formateu*,
+  (charge*|responsable*|ingenieur*|assistant*|coordinat*|conseiller*|directeur*|directrice*|animateur*|animatrice*)
+  (formation*|pedagog*|enseignement*|periscolaire*|scolaire*|education*|orientation|ecole*|cours|centre
+  loisirs|enfance|jeunesse), ater, cpe, surveillant* (ecole|college|lycee|internat|scolaire),
+  animateur* (enfant*|centre*|bafa|perisco*|jeunesse), accompagnant* (scolaire|eleve*), atsem,
+  eje, educateur* jeunes enfants, educatrice* jeunes enfants, bibliothecaire*, documentaliste*,
+  professora*, docente*, docencia, instrutor*, monitor* (ensino|educa*|escolar|comedor|ocio),
+  (coordenador*|orientador*|diretor*|auxiliar|assistente|analista|supervisor*|director*|jef*)
+  (pedagogic*|educacional|escolar|ensino|sala|educacao|treinamento|estudios|educativo*|formacion),
+  pedagogo*, pedagoga*, bibliotecari*, alfabetizador*, maestr*, profesor*, formador*, educador*
+  infantil, orientador* (educativo|laboral), lehrer*, *lehrer, *lehrerin, lehrkraft*, lehramt*,
+  dozent*, ausbilder*, erzieher*, kinderpfleger*, kita*, schulleit*, padagog*, nachhilfe*,
+  bibliothekar*, hochschul*, bildungs*, insegnant*, docent*, formator*, educator*
+  (asilo|infanzia), leerkracht*, leraar*, onderwijs*, opleid*, pedagog*, bibliothecaris*, intern
+  begeleider*, larare*, *larare, laerer*, *laerer, forskollarare*, barnskotare*, barnehage*,
+  fritidsledare*, nauczyciel*, opettaj*, ucitel*, tanar*, ogretmen*, pedagogista*
+area:
+  education, enseignement, formation*, training, educacao, educacion, ensino, ensenanza, bildung,
+  istruzione, onderwijs, school*, ecole*, escola*, escuela*, schule*, scuola*, university,
+  universite*, e learning, elearning, learning, academic, pedagog*, academy
+hint:
+  teach*, students, campus
+cjk:
+  教師, 講師, 老师, 教师, 塾, 교사, 강사
+
+= public_service | Public Service and Policy | People and Public Life
+job:
+  policy
+  (analyst*|advis*|officer*|manager*|director*|research*|associate*|specialist*|intern*|lead*|consultant*|counsel
+  public), public policy*, public affairs*, government (affairs*|relation*|officer*), diplomat*,
+  civil servant*, public (administrat*|service*|servant*|sector*|health*), city
+  (manager*|council*|clerk*), municipal*, legislat*, parliament*, political*, lobbyist*,
+  election*, tax officer*, customs officer*, immigration*, consular*, programme officer*, program
+  officer*, economic development*, community development*, regional development*, international
+  (development*|relation*|affairs*|cooperation*), monitoring evaluation*, attache*
+  (administration|territorial*|parlementaire*|politique*),
+  (charge*|responsable*|directeur*|directrice*|assistant*|conseiller*|agent*|secretaire*|gestionnaire*|collaborateur*)
+  (affaire* publique*|politique* publique*|mission*
+  publique*|mairie|territorial*|collectivite*|etat civil|parlementaire*|cooperation*|marche*
+  public*|affaire* europeenne*|affaire* generale*|urbanisme mairie|relation*
+  international*|developpement (local|territorial|economique)), fonctionnaire*, adjoint*
+  (administratif*|territorial*), inspecteur* (finance* publique*|travail|douane*|impot*),
+  controleu* (finance* publique*|travail|impot*), secretaire* mairie, dgs, servidor* public*,
+  funcionari* public*, concurso*, (analista|tecnic*|gestor*|assessor*|asesor*|consultor*)
+  (politicas publicas|judiciari*|legislativ*|parlamentar*|gestion publica|gobierno|gestao
+  publica), relacoes (governamentais|internacionais), relaciones
+  (institucionales|internacionales), diplomatic*, vereador*, politolog*, beamt*, verwaltungsfach*,
+  verwaltungsbeamt*, offentliche* (dienst|verwaltung), burgermeister*, stadtverwaltung*,
+  sachbearbeit* (offentlich*|burgerburo|bauamt|sozialamt), politikberat*, politikwissenschaft*,
+  zollbeamt*, finanzbeamt*, funzionar*, istruttor* amministrativ*, beleidsmedewerk*,
+  beleidsadvis*, ambtenaar*, gemeente*
+area:
+  policy, policies, public affairs, government, gouvernement*, governo, gobierno, affaires
+  publiques, politique*, politica*, diplomat*, public sector, secteur public, fonction publique,
+  setor publico, sector publico, collectivite*, international relations, relations
+  internationales, cooperation internationale, european affairs
+hint:
+  public, regulation*, institution*
+
+= protection | Security Guards, Police and Emergency Services | People and Public Life
+job:
+  police*, detective*, sheriff*, firefight*, fire (fighter*|officer*|marshal*|inspector*
+  officer*|safety officer*), security (guard*|officer* site|officer*|supervisor*|agent*|manager*
+  site|driver*|patrol*|staff|steward*|concierge*), guard*, door supervisor*, bouncer*, loss
+  prevention*, correction*, prison*, probation*, bailiff*, soldier*, military*, army*, navy*, air
+  force*, marine corps*, sergeant*, emergency
+  (management*|dispatch*|response*|planning*|preparedness*), 911 *, border
+  (force|guard*|control*|patrol*), private investigat*, surveillance*, search rescue*, agent*
+  (securite*|surete*|surveillance|ssiap|prevention securite|cynophile*|penitentiaire*), ssiap*,
+  vigile*, gardien* (paix|prison|nuit), policier*, gendarme*, pompier*, sapeur* pompier*,
+  militaire*, surveillant* penitentiaire*, convoyeur* fonds, maitre* chien*, responsable*
+  (surete|securite site|securite incendie), vigilante*, vigia*, seguranca patrimonial,
+  (agente|supervisor*|fiscal|inspetor*) (seguranca|penitenciari*|portaria|seguridad), policial*,
+  bombeiro*, delegado* policia, soldado*, vigilant*, guardia*, policia*, bombero*, escolta*,
+  sicherheits* (mitarbeit*|kraft*|dienst*|fach*), sicherheitsmitarbeit*, sicherheitskraft*,
+  sicherheitsdienst*, wachmann*, wachdienst*, werkschutz*, polizist*, polizei*, feuerwehr*,
+  soldat*, justizvollzug*, turstehe*, objektschutz*, brandschutz*, guardia* (giurata|sicurezza),
+  addett* (sicurezza|vigilanza|antincendio), vigil* fuoco, poliziott*, beveilig*, politie*,
+  brandweer*, militair*, bewaker*, portier*, vaktare*, vektere, vekter*, ordningsvakt*, polis,
+  poliser, brandman*, ochroniarz*, pracownik* ochrony, vartija*
+area:
+  police, defense force*, armed forces, armee, forces armees, surete, vigilance, sicherheit,
+  vigilancia, polizei, military, militaire*, emergency services, law enforcement, public safety,
+  fire safety
+hint:
+  securite, seguranca, seguridad, sicurezza, safety, defence, defense
+cjk:
+  警備, 保安
+
+= design | Design and User Experience | Arts, Media and Design
+job:
+  interieurontwerp*, concepter*, (ux|ui|ux/ui|ui/ux|user experience|user interface)
+  (design*|research*|writer*|engineer*|lead*|architect*|intern*|manager*),
+  (product|graphic|graphics|visual|brand|web|motion|interaction|industrial|interior|service|experience|creative|packaging|digital|fashion|textile|jewel*|jewellery|furniture|footwear|apparel|exhibition|set|lighting|sound|instructional|multimedia|communication*|presentation|editorial|store|retail|concept|print|3d|2d|cad
+  kitchen|kitchen|color|colour) design*, art director*, creative director*, illustrat*,
+  graphiste*, infographiste*, maquettiste*, directeur* artistique*, directrice* artistique*,
+  webdesign*, web design*, styliste*, modeliste*, architecte* interieur*, decorat*, design
+  graphique*, designer* (grafico|produto|producto|interiores|interni), disenador*, diseno
+  (grafico|industrial|producto|web), desenhista industrial*, grafikdesign*, grafiker*,
+  mediengestalter*, innenarchitekt*, mode design*, grafico, grafisch vormgever*, vormgever*,
+  interieurarchitect*, stilist*, arredat*
+area:
+  ux, ui, ux/ui, ui/ux, user experience, user research, designer*
+hint:
+  design, creative, creatif*, criativ*, creativ*
+cjk:
+  デザイナー, 设计师, 디자이너
+
+= architecture_urban | Architecture and Urban Planning | Arts, Media and Design
+job:
+  architectural (design*|draft*|assistant*|technician*|technologist*|project*|intern*|engineer*),
+  landscape (architect*|design*), urban (plan*|design*), town planner*, city planner*, planning
+  officer*, land use*, architecte*
+  (hmonp|batiment*|dplg|desa|projet*|urbaniste*|paysagiste*|patrimoine), urbaniste*, paysagiste*,
+  (dessinateur*|projeteur*|assistant*|collaborateur*) (architect*|urbanisme),
+  (charge*|responsable*|instructeur*) (urbanisme|amenagement|operation* amenagement|planification
+  urbaine), instructeur* (droit sol*|autorisation*), urbanist*, paisagist*, paisajist*,
+  projetista* arquitet*, stadtplan*, landschaftsarchitekt*, landschaftsplan*, raumplan*,
+  bauzeichner*, urbanistic*, stedenbouwkundig*, bouwkundig tekenaar*, planoloog*, arkitekt*,
+  landskapsarkitekt*, architekt* krajobraz*
+area:
+  architect, architects, architecte*, architekt*, architett*, arquitet*, arquitect*, architecture
+  batiment*, architettura, urbanisme, urbanismo, urban, landscape, paysage*, amenagement*,
+  architektur
+cjk:
+  意匠設計
+
+= sport_beauty | Sport, Beauty and Wellness | Arts, Media and Design
+job:
+  hairdress*, hair stylist*, stylist* hair, barber*, beautician*, esthetic*, aesthetic*,
+  cosmetolog*, nail tech*, make up artist*, makeup artist*, spa
+  (therapist*|manager*|attendant*|receptionist*|supervisor*|assistant*), masseu*, massage*,
+  fitness*, personal train*, gym*, yoga*, pilates*, lifeguard*, swimming*, swim
+  (teacher*|instructor*|coach*), coach, coaches,
+  (sport*|football|soccer|tennis|basketball|swimming|athletic*|strength|head|assistant|rugby|volleyball|performance)
+  coach*, athlet*, sport* (scien*|manager*|coordinator*|instructor*|therap*|director*), referee*,
+  tattoo*, coiffeu*, barbier*, estheticien*, socio esthetic*, prothesiste* ongulaire*, spa
+  praticien*, praticien* (spa|bien etre), maquilleu*,
+  (educateur*|moniteur*|coach*|entraineur*|animateur*|preparateur*|professeur* sport*)
+  (sporti*|sport*|physique*|fitness|aquatique*|equitation|ski|apa), entraineur*, maitre* nageur*,
+  mns, bnssa, cabeleireir*, barbeir*, manicure*, esteticist*, maquiador*, personal, educador*
+  fisic*, professor* (educacao fisica|musculacao|natacao), treinador*, salva vidas, peluquer*,
+  esteticien*, manicurist*, maquillador*, entrenador*, socorrista* (piscina|acuatic*), monitor*
+  (deportiv*|fitness|natacion), friseur*, frisor*, kosmetik*, masseur*, fitnesstrain*,
+  sporttherap*, bademeister*, rettungsschwimm*, sportlehr*, parrucchier*, estetist*,
+  massaggiator*, istruttor* (sportiv*|fitness|nuoto|palestra), bagnin*, allenator*, kapper*,
+  schoonheidsspecialist*, sportinstruct*, zweminstruct*, badmeester*, hudterapeut*, massor*,
+  fryzjer*, kosmetyczk*, trener*
+area:
+  spa, spas, sport, sports, beauty, beaute, beleza, belleza, wellness, fitness, bien etre,
+  esthetique, estetica, kosmetik, cosmetic*
+cjk:
+  美容, トレーナー, 健身
+
+= media_writing | Writing, Media and Languages | Arts, Media and Design
+job:
+  announcer*, writer*, editor*, journalist*, reporter*, copy editor*, proofread*, technical writ*,
+  technical author*, documentation*, editorial*, publish*, correspondent*, news*, broadcast*,
+  presenter*, anchor*, podcast*, radio (producer*|host*|presenter*), translat*, interpret*,
+  locali*ation*, localization*, localisation*, linguist*, subtitl*, transcri*, lexicograph*,
+  literary*, screenwriter*, redacteu* (technique|chef|en chef|medica*), redacteu*, journaliste*,
+  traducteu*, interprete*, correcteu*, secretaire* redaction, editeu*,
+  (charge*|assistant*|responsable*) (edition*|editorial*|traduction*|redaction|localisation),
+  chroniqueu*, relecteu*, linguiste*, jornalist*, redator*, tradutor*, revisor* texto*,
+  roteirist*, editor* (texto*|livro*|libros), periodista*, redactor*, traductor*, corrector*,
+  locutor*, guionista*, redakteur*, ubersetz*, dolmetsch*, lektor*, texter*, autor, autora,
+  autoren, volontar*, technische* redakt*, sprachmittl*, giornalist*, redattor*, traduttor*,
+  copywriter*, vertaler*, tolk*, redacteur*, tekstschrijver*, eindredact*, verslaggever*,
+  oversatt*, tlumacz*, dziennikarz*, redaktor*
+area:
+  editorial, journalis*, publishing, edition*, translation*, traduction*, traducao, traduccion,
+  press, presse, media, medias, news, writing, redaction, redacao, redaccion, language*,
+  languages, linguisti*, verlag, uitgeverij, documentation, technical documentation
+hint:
+  story*, stories
+cjk:
+  編集, 翻訳, 编辑, 翻译, 記者, 번역, ライター
+
+= arts | Film, Music, Arts and Culture | Arts, Media and Design
+job:
+  photograph*, videograph*, video
+  (editor*|producer*|edit*|content*|operator*|engineer*|journalist*), film*, cinematograph*,
+  camera*, sound (engineer*|technician*|design*|editor*), audio
+  (engineer*|visual*|technician*|video*|producer*), audiovisual*, av technician*, musician*, music
+  (teacher*|producer*|director*|supervis*|licens*), singer*, actor*, actress*, dancer*,
+  choreograph*, theater*, theatre*, stage (manager*|hand*|technician*|director*), stagehand*,
+  lighting technician*, animator*, artist*, sculptor*, painter* artist*, curator*, museum*,
+  gallery*, archivist*, conservator*, art (handler*|teacher*|historian*|gallery*|department*),
+  producer*, production (assistant*|coordinator*|designer*) (film|tv|media), post production*,
+  costume*, tv, television*, dj, performer*, photographe*, video*, cadreu*, monteu*
+  (video*|son|image|film), chef* (operateur*|monteur*), ingenieur* son, technicien*
+  (son|lumiere|audiovisuel*|plateau|spectacle|video), regisseu*, comedien*, musicien*, danseu*,
+  chanteu*, realisateu*, artiste*, animateur* (3d|2d|radio), sculpteur*, conservateur*,
+  (charge*|assistant*|responsable*|mediateur*|mediatrice*) (production
+  audiovisuelle|production|culturel*|collection*|exposition*|musee*|patrimoine
+  culturel|spectacle*|programmation|mediation culturelle|archives*), archiviste*, producteu*,
+  fotograf*, videomaker*, cinegraf*, editor* (video|videos|audiovisual), produtor*
+  (cultural|audiovisual|video|eventos), ator, atriz, music*, artista*, animador* (3d|2d),
+  camarograf*, montador* video, realizador*, tecnico*
+  (sonido|som|audio|iluminacao|iluminacion|audiovisual*), museolog*, musikl*, musiker*,
+  schauspiel*, tontechnik*, veranstaltungstechn*, mediendesign*, kamera*, videoedit*, kunstler*,
+  buhnen*, kurator*, archivar*, maskenbild*, tecnic* (audio|luci|suono), attore, attori, attric*,
+  musicist*, regista, registi, montagg*, kunstenaar*, muzik*, geluidstechn*, cameraman*,
+  regisseur*
+area:
+  art, arts, music, musique, musica, musik, film, cinema, theatre, theater, video, audiovisuel*,
+  audiovisual, culture, culturel*, cultura, kultur, museum*, musee*, museu*, photo, photos,
+  photographi*, entertainment, spectacle*, animation, studio
+hint:
+  production studio, artistic, artistique*
+cjk:
+  映像, 音楽, 视频, 影视, 영상
+
+# Words that name no field. The common ones do not count in a text: every company has customers,
+# and every other one asks for a degree in physics or economics.
+= -
+job:
+  driver (understanding|assist*|monitoring|software|behavio*), research analyst*, defense
+  securite, protocole* communication*, communication* (protocol*|system*), digital asset*, chef*
+  (equipe|service|departement|groupe|file|agence|pole|division|entreprise), team
+  (lead*|member*|leader*), supervisor*, manager*, director*, assistant*, analyst*, engineer*,
+  specialist*, coordinator*, associate*, officer*, consultant* stage, trade show*, stage (manager*
+  fund*|company|companies), customer (facing), all hands, internal communication system*, security
+  clearance*, health insurance*, equal opportunity, social security*, art law
+area:
+  spontaneous application*, open application*, candidature spontanee*, general application*,
+  talent (pool|community|network), expression interest, all locations
+common:
+  physics, physique*, mathematic*, mathematique*, economics, economie*, statistic*, chemistry, chimie, biology, biologie,
+  customer*, client*, training, learning, people, health*, content, event*, social*, brand*,
+  communication*, language*, languages, media*, insurance*, benefit*, legal, law, compliance,
+  project*, projet*, projeto*, program, programme, product, produit, produto, quality*, qualite,
+  qualidade, design*, operation*, operations, strateg*, transformation, support*, service*,
+  services, business, sales, vente*, commercial*, marketing, hr, rh, talent, recruit*, recrut*,
+  recruiter*, office, environment*, environnement*, energy, education, formation*, school*,
+  university*, universite*, hospital*, retail, store*, shop*, travel, food, sport, sports, art,
+  arts, music, video, government, policy, policies, police, security*, securite*, cloud, data,
+  donnee*, dados, digital, financ*, finance, financial, investment*, invest*, tax, audit*, bank*,
+  credit, payment*, payments, research*, recherche*, science*, sciences, scientific, technical,
+  experience*, industry, industriel*, industrial*, production*, manufactur*, construction*,
+  logistic*, transport*, medical*, sante, animal*, animaux, games, game*, gaming, doctor, doctors,
+  parent*, cook*, driver*, driving, coach, coaches, mentor*, chef, family, volunteer*, aviation,
+  automotive, aerospace, automobile, consulting, consultant*, it, area*, building, property,
+  facilities, benefits, emergency

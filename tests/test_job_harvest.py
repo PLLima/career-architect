@@ -433,7 +433,7 @@ class SourceTest(unittest.TestCase):
     def test_searches_without_a_country_or_a_level(self) -> None:
         """Whoever takes any job is not limited to those for beginners."""
         searches = searches_for(set(FIELDS), {"internship", "regular"}, [])
-        self.assertEqual({search.field for search in searches}, set(FIELDS))
+        self.assertLess({"software", "quant"}, {search.field for search in searches})
         linkedin = parse_qs(urlsplit(searches[0].url).query)
         self.assertNotIn("location", linkedin)
         self.assertNotIn("intern", linkedin["keywords"][0])

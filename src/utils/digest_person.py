@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
 from src.utils.job_fields import FIELDS, fields_of_focus
@@ -38,7 +38,7 @@ class FieldChoice:
 
 
 @dataclass(frozen=True)
-class Person:
+class Person:  # pylint: disable=too-many-instance-attributes
     """What the Career Database says about somebody, as far as jobs are compared with it."""
 
     choices: tuple[FieldChoice, ...]
@@ -50,6 +50,15 @@ class Person:
     # The skills that are tools or methods.
     skills: tuple[str, ...]
     career: Career
+    # The fields that the app knows for a focus area by now. Settings can still name the area
+    # itself, from a version that knew none for it.
+    fields_of_area: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+
+    def fields_now(self, keys: Iterable[str]) -> list[str]:
+        """The chosen fields that are there, in the form that this version has for them."""
+        there = {choice.key for choice in self.choices}
+        named = (now for key in keys for now in self.fields_of_area.get(key, (key,)))
+        return [key for key in dict.fromkeys(named) if key in there]
 
     def wanted(
         self,
@@ -97,20 +106,25 @@ def _phrases(names: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(part for part in parts if len(part) > 2))
 
 
-def _focus_choices(profile: Mapping[str, Any]) -> list[FieldChoice]:
-    """The fields that the active focus areas mean."""
+def _focus_choices(
+    profile: Mapping[str, Any],
+) -> tuple[list[FieldChoice], dict[str, tuple[str, ...]]]:
+    """The fields that the active focus areas mean, and those of each area that has some."""
     choices: dict[str, FieldChoice] = {}
+    known_of: dict[str, tuple[str, ...]] = {}
     for number, area in enumerate(_entries(profile, "focusAreas")):
         names = _texts(area.get("title"))
         if not names or _part(area, "metadata").get("isActive") is False:
             continue
+        own_key = f"focus-{area.get('_id') or number}"
         known = fields_of_focus(names, " ".join(_texts(area.get("description"))[:1]))
         for key in known:
             choices.setdefault(key, FieldChoice(key, FIELDS[key].name, "focus_area"))
-        if not known and (words := _phrases(names)):
-            key = f"focus-{area.get('_id') or number}"
-            choices[key] = FieldChoice(key, names[0], "focus_area", words)
-    return list(choices.values())
+        if known:
+            known_of[own_key] = known
+        elif words := _phrases(names):
+            choices[own_key] = FieldChoice(own_key, names[0], "focus_area", words)
+    return list(choices.values()), known_of
 
 
 def _is_studying(profile: Mapping[str, Any], month: str) -> bool:
@@ -164,7 +178,7 @@ def _spoken(profile: Mapping[str, Any]) -> frozenset[str]:
 
 def read_person(profile: Mapping[str, Any], month: str) -> Person:
     """What a profile says about the jobs that fit, in a month such as 2026-12."""
-    focus = _focus_choices(profile)
+    focus, fields_of_area = _focus_choices(profile)
     in_focus = {choice.key: choice for choice in focus}
     known = [in_focus.get(key, FieldChoice(key, one.name, "extra")) for key, one in FIELDS.items()]
     own = [choice for choice in focus if choice.words]
@@ -177,4 +191,5 @@ def read_person(profile: Mapping[str, Any], month: str) -> Person:
         has_doctorate=_has_doctorate(profile),
         skills=tool_skills(profile),
         career=read_career(profile),
+        fields_of_area=fields_of_area,
     )

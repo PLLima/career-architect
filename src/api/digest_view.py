@@ -70,8 +70,7 @@ class DigestNow:
         settings = self.stored.settings
         if settings.fields is None:
             return settings
-        there = {choice.key for choice in self.person.choices}
-        fields = [key for key in settings.fields if key in there]
+        fields = self.person.fields_now(settings.fields)
         is_lost = not fields and not settings.also
         return settings.model_copy(update={"fields": None if is_lost else fields})
 

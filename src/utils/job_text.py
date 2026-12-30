@@ -14,14 +14,14 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from src.utils.job_fields import fields_in_text
+from src.utils.job_fields import NAMED_POINTS, fields_in_text
 from src.utils.job_levels import level_in_text
 from src.utils.job_tools import tools_in
 from src.utils.latex_formatting import nfkd_key
 
 # Whoever changes what is read from a text raises it, and every stored text is read again: a new
 # tool, a word of a field or of a level, or a sentence below.
-FIT_VERSION: Final = 1
+FIT_VERSION: Final = 2
 
 
 class TextFacts(BaseModel):
@@ -168,7 +168,7 @@ def read_facts(text: str) -> TextFacts:
     return TextFacts(
         version=FIT_VERSION,
         tools=tools_in(text),
-        fields=fields_in_text(text, 1),
+        fields=fields_in_text(text, NAMED_POINTS),
         main_fields=fields_in_text(text),
         is_internship=level_in_text(("unclear",), text) == ("internship",),
         asks_for_phd=says(_PHD_TEXT, "phd", "ph.d"),

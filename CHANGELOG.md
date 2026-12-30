@@ -7,7 +7,7 @@ What each version brought, the newest first. The numbers follow [Semantic Versio
 
 | Version | Date | In short |
 | :--- | :--- | :--- |
-| [v3.2.0](#v320) | December 29, 2026 | The Job Digest, a match for every application, readable previews |
+| [v3.2.0](#v320) | December 30, 2026 | The Job Digest, a match for every application, readable previews |
 | [v3.1.0](#v310) | December 29, 2026 | Links to many more job sites, and whole lists of jobs |
 | [v3.0.0](#v300) | December 28, 2026 | Match, stages in any order, learning from earlier applications |
 | [v2.5.0](#v250) | December 25, 2026 | Applications |
@@ -23,7 +23,7 @@ What each version brought, the newest first. The numbers follow [Semantic Versio
 
 ## v3.2.0
 
-December 29, 2026
+December 30, 2026
 
 ### Added
 

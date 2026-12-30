@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 
 from src.api.application_schemas import ApplicationSchema
 from src.api.digest_schemas import (
@@ -17,20 +18,23 @@ from src.api.digest_schemas import (
     CopiedPageResult,
     DecisionRequest,
     Digest,
-    DigestSettings,
     FoundJobDetails,
     FoundJobSchema,
     LookRequest,
     NewSource,
+    RegionsOfCountry,
     SourcesSwitch,
 )
 from src.api.digest_service import JobDigest, NoLookError
+from src.api.digest_wishes import DigestSettings
 from src.api.profile_routes import profile_mutation_errors
 from src.api.safe_to_stop import run_for_page
 from src.api.service import DocumentStudioService
 from src.api.sse import EventStreamResponse, stream_with_keepalive
 from src.db.job_digest import NoLookLeftError
+from src.utils.countries import country_name
 from src.utils.looks_under_way import LookUnderWayError
+from src.utils.places import region_names
 
 LOOK_STOPPED = "The look for new jobs was stopped. You can go on with it."
 SOURCE_STOPPED = "The reading was stopped, so the list was not added."
@@ -76,6 +80,11 @@ def register_digest_routes(api: FastAPI, studio: DocumentStudioService) -> None:
     def save_settings(settings: DigestSettings, professional_id: str | None = None) -> Digest:
         with _digest_errors():
             return _digest(professional_id).save_settings(settings)
+
+    @api.get("/api/digest/regions", response_model=RegionsOfCountry)
+    def read_regions(country: Annotated[str, Query(max_length=100)]) -> RegionsOfCountry:
+        """The regions that can be chosen inside a country, none for one that nobody knows."""
+        return RegionsOfCountry(country=country_name(country), regions=region_names(country))
 
     @api.post("/api/digest/sources", response_model=Digest)
     def add_source(

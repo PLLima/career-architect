@@ -163,7 +163,8 @@ export function describeWanted({ settings, defaults, fields }: Digest): string {
   const names = (settings.fields ?? defaults.fields).map(
     (key) => fields.find((field) => field.key === key)?.name ?? key,
   );
-  const places = settings.countries.length > 0 ? `in ${someOf(settings.countries)}` : 'anywhere';
+  const countries = settings.places.map(({ country }) => country);
+  const places = countries.length > 0 ? `in ${someOf(countries)}` : 'anywhere';
   // Without a field, only the words that always fit are left.
   const what = names.length > 0 ? `in ${someOf(names)}` : 'whose title has one of your words';
   return `You look for ${kinds} ${what}, ${places}.`;

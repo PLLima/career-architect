@@ -16,6 +16,7 @@ from pydantic.alias_generators import to_camel
 
 from src.utils.job_fields import NAMED_POINTS, fields_in_text
 from src.utils.job_levels import level_in_text
+from src.utils.job_terms import NO_TERMS, JobTerms, terms_in
 from src.utils.job_tools import tools_in
 from src.utils.latex_formatting import nfkd_key
 
@@ -44,6 +45,8 @@ class TextFacts(BaseModel):
     # The language that it is written in, when it is not English, and those that it asks for.
     language: str = ""
     languages: tuple[str, ...] = ()
+    # Where the work is done, the contract, the pay, and the like.
+    terms: JobTerms = NO_TERMS
 
 
 NO_TEXT: Final = TextFacts()
@@ -176,4 +179,5 @@ def read_facts(text: str) -> TextFacts:
         has_no_visa=says(_NO_VISA, "sponsor"),
         language=_written_in(part),
         languages=tuple(_languages_asked(part)),
+        terms=terms_in(part),
     )

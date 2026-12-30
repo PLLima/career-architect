@@ -15,28 +15,84 @@ export type JobLevel =
 /** What a person can look for. A job whose level is not clear is always shown. */
 export type WantedLevel = Exclude<JobLevel, 'unclear'>;
 
+export type Workplace = 'on_site' | 'hybrid' | 'remote';
+export type ContractKind = 'permanent' | 'fixed_term' | 'temporary' | 'freelance';
+export type WorkingHours = 'full_time' | 'part_time';
+export type PayPeriod = 'hour' | 'day' | 'week' | 'month' | 'year';
+
+/** A whole country, or some regions of it, by their English names. */
+export interface WantedPlace {
+  country: string;
+  regions: string[];
+}
+
+/** A number of months. */
+export interface MonthSpan {
+  least: number;
+  most: number;
+}
+
+/** What a person looks for. Everything that is empty or `null` does not matter. */
 export interface DigestSettings {
   /** Whether the first opening of a day looks for new jobs. */
   starts_by_itself: boolean;
   /** `null` follows the Career Database. */
   fields: string[] | null;
   levels: WantedLevel[] | null;
-  /** English names; none is everywhere. */
-  countries: string[];
+  /** None is everywhere. */
+  places: WantedPlace[];
+  workplaces: Workplace[];
+  /** How many days ago a job was posted at most. */
+  posted_within: number | null;
   /** Words of a title that always fit, and that never do. */
   also: string[];
   never: string[];
+  /** Names of companies whose jobs are not shown. */
+  not_at: string[];
+  contracts: ContractKind[];
+  hours: WorkingHours[];
+  /** What a job pays at least. */
+  pay: { amount: number; currency: string; per: PayPeriod } | null;
+  /** Months such as `2027-03`, or "" for no limit. */
+  starts: { first: string; last: string } | null;
+  lasts: MonthSpan | null;
+  /** The most years of experience that a job asks for. */
+  experience: number | null;
+  only_my_languages: boolean;
+  needs_permit: boolean;
 }
 
 export interface DigestField {
   key: string;
   name: string;
+  /** The group of fields that it is in, or "" for one of the person's own. */
+  chapter: string;
   from: 'focus_area' | 'extra';
 }
 
 export type SourceGroup = 'quant' | 'technology' | 'industry' | 'job_sites' | 'own';
 export type SourceStatus = 'never' | 'read' | 'partly' | 'refused' | 'failed' | 'gone';
 export type LeftOutReason = 'field' | 'word' | 'country';
+
+/** A detail that does not fit. The job is kept, and shown as soon as that wish changes. */
+export type HiddenReason =
+  | 'region'
+  | 'workplace'
+  | 'age'
+  | 'contract'
+  | 'hours'
+  | 'pay'
+  | 'start'
+  | 'duration'
+  | 'experience'
+  | 'language'
+  | 'permit';
+/** What a job does not say, although the person asked for it. */
+export type OpenPoint =
+  | Exclude<HiddenReason, 'language' | 'permit'>
+  | 'country'
+  | 'currency'
+  | 'remote_from';
 
 /** A job of a wanted level that is not shown, and why. */
 export interface LeftOutJob {
@@ -81,8 +137,22 @@ export interface FoundJob {
   company: string;
   places: string[];
   countries: string[];
+  /** Those countries with their regions, as far as they are known. */
+  where: { country: string; region: string }[];
+  /** As the site of the employer writes them. */
   workplace: string;
   contract: string;
+  /** What the list and the text say, or nothing. */
+  works: Workplace | null;
+  contracts: ContractKind[];
+  hours: WorkingHours[];
+  pay: { least: number; most: number; currency: string; per: PayPeriod } | null;
+  /** A month such as `2027-03`, or `now`. */
+  starts: string;
+  lasts: MonthSpan | null;
+  /** The years of experience that it asks for at least. */
+  experience: number | null;
+  open: OpenPoint[];
   level: JobLevel;
   /** Names of fields. */
   fields: string[];
@@ -146,6 +216,8 @@ export interface Digest {
   searches: PreparedSearch[];
   /** Open and closed ones. */
   jobs: FoundJob[];
+  /** How many of the found jobs a detail hides, the most first. */
+  hidden: { why: HiddenReason; count: number }[];
   look: DigestLook;
 }
 

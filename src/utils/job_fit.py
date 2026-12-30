@@ -1,10 +1,7 @@
 """
-Which of the jobs that were found fit a person, and how well, without asking a model.
-
-Two questions are kept apart. Whether a job is shown at all is decided by what somebody looks
-for: the level, the field, the country and their own words. It says why a job is left out, so
-that nothing disappears without a word. How well it fits is a number that can be worked out
-again by hand: the field of the work, and how many of the named tools the Career Database proves.
+How well a job fits a person, without asking a model: a number that can be worked out again by
+hand, from the field of the work and from how many of the named tools the Career Database proves.
+Whether a job is shown at all is another question (`job_wishes.py`).
 
 The match of an application (`match_check.py`) reads every line of a posting with a model. This
 one is for hundreds of jobs, costs nothing, and gives only a first idea.
@@ -14,15 +11,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Final, Literal
 
-from src.utils.job_fields import FIELDS, fields_in
-from src.utils.job_levels import JobLevel, levels_of
-from src.utils.job_places import countries_of, is_remote
 from src.utils.job_text import TextFacts
 from src.utils.job_tools import tools_in
-from src.utils.latex_formatting import nfkd_key
+from src.utils.job_wishes import Judgment
 from src.utils.match_score import MatchLevel, level_of
 
 _FIELD_SHARE: Final = 50
@@ -31,98 +25,6 @@ _SKILLS_SHARE: Final = 50
 MIN_TOOLS: Final = 3
 # A job whose text names too few tools, or was not read, has little to prove that it fits.
 _MOST_WITHOUT_TOOLS: Final = 70
-
-LeftOutReason = Literal["level", "field", "word", "country"]
-
-
-@dataclass(frozen=True)
-class Wanted:
-    """What somebody looks for."""
-
-    # Keys of `FIELDS`, and the words of the focus areas that are none of them.
-    fields: frozenset[str]
-    levels: frozenset[JobLevel]
-    own_fields: Sequence[tuple[str, Collection[str]]] = ()
-    # English names; none is everywhere.
-    countries: frozenset[str] = frozenset()
-    also: tuple[str, ...] = ()
-    never: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class SeenJob:
-    """What a list says about a job, and its page once that was read."""
-
-    title: str
-    contract: str = ""
-    department: str = ""
-    places: tuple[str, ...] = ()
-    workplace: str = ""
-    # What its text says, once that is known.
-    says: TextFacts | None = None
-
-
-@dataclass(frozen=True)
-class Judgment:
-    """Whether a job is shown, and what is known about it."""
-
-    levels: tuple[JobLevel, ...]
-    countries: tuple[str, ...]
-    # The names of the wanted fields that it is in, and whether its title says so.
-    fields: tuple[str, ...] = ()
-    is_in_title: bool = False
-    # Why it is left out; empty when it is shown.
-    left_out: LeftOutReason | Literal[""] = ""
-    # Only its text can tell, and that was not read yet.
-    needs_text: bool = False
-
-
-def _has_word(words: Collection[str], title: str) -> bool:
-    plain = nfkd_key(title)
-    return any(re.search(rf"(?<!\w){re.escape(nfkd_key(word))}(?!\w)", plain) for word in words)
-
-
-def _names_of(keys: Collection[str], wanted: Wanted, title: str) -> tuple[str, ...]:
-    """The wanted fields among these, by name, with the own ones that a title names."""
-    own = [name for name, words in wanted.own_fields if _has_word(words, title)]
-    known = (one.name for key, one in FIELDS.items() if key in keys and key in wanted.fields)
-    return (*known, *own)
-
-
-def _reason_to_leave_out(
-    job: SeenJob, wanted: Wanted, levels: tuple[JobLevel, ...], countries: tuple[str, ...]
-) -> LeftOutReason | Literal[""]:
-    """Why a job is not looked for, whatever its field is."""
-    if "unclear" not in levels and wanted.levels.isdisjoint(levels):
-        return "level"
-    if _has_word(wanted.never, job.title):
-        return "word"
-    is_elsewhere = countries and wanted.countries and wanted.countries.isdisjoint(countries)
-    return "country" if is_elsewhere and not is_remote(job.places, job.workplace) else ""
-
-
-def judge(job: SeenJob, wanted: Wanted) -> Judgment:
-    """Whether a job is what somebody looks for. Without a clear answer, it is not left out."""
-    levels = levels_of(job.title, job.contract, job.department)
-    if levels == ("unclear",) and job.says and job.says.is_internship:
-        levels = ("internship",)
-    known = Judgment(levels, countries_of(job.places))
-    if reason := _reason_to_leave_out(job, wanted, levels, known.countries):
-        return replace(known, left_out=reason)
-    named = fields_in(job.title)
-    names = _names_of(named.fields, wanted, job.title)
-    if names or _has_word(wanted.also, job.title):
-        return replace(known, fields=names, is_in_title=True)
-    if not named.says_nothing:
-        return replace(known, left_out="field")
-    by_department = _names_of(fields_in(job.department).fields, wanted, job.department)
-    if job.says is None:
-        return replace(known, fields=by_department, needs_text=not by_department)
-    # In doubt, a job of the right level is shown.
-    about = job.says.main_fields if "unclear" in levels else job.says.fields
-    names = _names_of(about, wanted, "") or by_department
-    return replace(known, fields=names, left_out="" if names else "field")
-
 
 # What the title of a job asks for that a number cannot weigh, because it can rule a person out.
 _PHD_TITLE = re.compile(r"\b(?:ph\.?d|doctora(?:te|l)|postdoc)", re.IGNORECASE)

@@ -2,98 +2,30 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable
-from typing import Annotated, Any, Final, Literal, Self
+from typing import Annotated, Any, Final, Literal
 
-from pydantic import BaseModel, BeforeValidator, Field, StrictBool, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, StrictBool
 
+from src.api.digest_wishes import DigestSettings
 from src.api.entered_values import entered_value
-from src.utils.countries import COUNTRY_HINT, country_name, find_country
 from src.utils.digest_person import FieldOrigin
 from src.utils.entry_checks import check_line
 from src.utils.found_jobs import MAX_NAME_CHARS, Decision
-from src.utils.job_levels import CHOSEN_LEVELS, ChosenLevel, JobLevel
+from src.utils.job_levels import ChosenLevel, JobLevel
 from src.utils.job_sources import SEARCH_SITES, SourceGroup
-from src.utils.latex_formatting import nfkd_key
+from src.utils.job_terms import ContractKind, Hours, Months, Pay, Workplace
+from src.utils.job_wishes import LeftOutReason, OpenPoint
 from src.utils.match_score import MatchLevel
 
-# `tests/digest_words_examples.json` keeps these rules and those of the interface alike
-# (`frontend/src/utils/wantedWords.ts`).
-MAX_WORDS: Final = 30
-MAX_WORD_CHARS: Final = 60
-MAX_COUNTRIES: Final = 50
-MAX_FIELDS: Final = 100
 MAX_SWITCHED: Final = 200
 MAX_SOURCE_NAME: Final = 100
 
-LEVEL_HINT = "Choose the kinds of jobs from the list."
-FIELD_HINT = "Choose the fields from the list."
-NO_LEVEL = "Choose at least one kind of job."
-NO_FIELD = "Choose at least one field, or add a word that a title can have."
-WORD_HINT = "Enter words with letters or numbers."
-ONE_WORD_HINT = "Enter each word or expression on its own, without commas or semicolons."
 SITE_HINT = "Choose the site from the list."
 SOURCES_HINT = "Choose the lists again, and try again."
 ADDRESS_HINT = "Enter the whole address of the list, such as https://example.com/jobs."
 
 SourceStatus = Literal["never", "read", "partly", "refused", "failed", "gone"]
 LookStateName = Literal["never", "running", "unfinished", "finished"]
-
-
-def _list_of[T: Hashable](read: Callable[[object], T], most: int, what: str) -> BeforeValidator:
-    """A list of at most `most` values, each of them checked, and each of them once."""
-
-    def validate(raw: object) -> list[T]:
-        with entered_value():
-            if not isinstance(raw, list):
-                raise ValueError(f"Enter the {what} as a list.")  # noqa: TRY004
-            values = list(dict.fromkeys(map(read, raw)))
-            if len(values) > most:
-                raise ValueError(f"Use at most {most} {what}.")
-            return values
-
-    return BeforeValidator(validate)
-
-
-def _word(raw: object) -> str:
-    word = check_line(raw, MAX_WORD_CHARS)
-    if not any(map(str.isalnum, word)):
-        raise ValueError(WORD_HINT)
-    if "," in word or ";" in word:
-        raise ValueError(ONE_WORD_HINT)
-    return word
-
-
-def _words(raw: object) -> list[str]:
-    """The words of a title that somebody entered, none of them twice."""
-    with entered_value():
-        if not isinstance(raw, list):
-            raise ValueError("Enter the words as a list.")  # noqa: TRY004
-        if len(raw) > MAX_WORDS:
-            raise ValueError(f"Use at most {MAX_WORDS} words or expressions.")
-        words: dict[str, str] = {}
-        for word in map(_word, raw):
-            if words.setdefault(nfkd_key(word), word) is not word:
-                raise ValueError(f"“{word}” is there twice: remove one of them.")
-        return list(words.values())
-
-
-def _country(raw: object) -> str:
-    if not isinstance(raw, str) or find_country(raw) is None:
-        raise ValueError(COUNTRY_HINT)
-    return country_name(raw)
-
-
-def _level(raw: object) -> str:
-    if raw not in CHOSEN_LEVELS:
-        raise ValueError(LEVEL_HINT)
-    return str(raw)
-
-
-def _field(raw: object) -> str:
-    if not isinstance(raw, str) or not 0 < len(raw) <= MAX_NAME_CHARS:
-        raise ValueError(FIELD_HINT)
-    return raw
 
 
 def _line(most: int, needed: str = "") -> BeforeValidator:
@@ -107,37 +39,6 @@ def _line(most: int, needed: str = "") -> BeforeValidator:
             return line
 
     return BeforeValidator(validate)
-
-
-_Words = Annotated[list[str], BeforeValidator(_words)]
-
-
-class DigestSettings(BaseModel):
-    """What somebody looks for. `None` follows the Career Database."""
-
-    # Whether the first opening of a day looks for new jobs, once the person did it by hand.
-    starts_by_itself: StrictBool = True
-    fields: Annotated[list[str], _list_of(_field, MAX_FIELDS, "fields")] | None = None
-    levels: Annotated[list[ChosenLevel], _list_of(_level, 9, "kinds of jobs")] | None = None
-    # None is everywhere.
-    countries: Annotated[list[str], _list_of(_country, MAX_COUNTRIES, "countries")] = Field(
-        default_factory=list
-    )
-    # A title with one of the first fits, and one with one of the others does not.
-    also: _Words = Field(default_factory=list)
-    never: _Words = Field(default_factory=list)
-
-    @model_validator(mode="after")
-    def _fits_together(self) -> Self:
-        never = set(map(nfkd_key, self.never))
-        with entered_value():
-            if self.levels is not None and not self.levels:
-                raise ValueError(NO_LEVEL)
-            if self.fields is not None and not (self.fields or self.also):
-                raise ValueError(NO_FIELD)
-            if both := next((word for word in self.also if nfkd_key(word) in never), ""):
-                raise ValueError(f"“{both}” is in both lists of words: remove it from one of them.")
-        return self
 
 
 def _source_keys(raw: object) -> list[str]:
@@ -205,6 +106,8 @@ class DigestField(BaseModel):
 
     key: str
     name: str
+    # The group of fields that it is in, or nothing for one of the person's own.
+    chapter: str
     origin: FieldOrigin = Field(serialization_alias="from")
 
 
@@ -215,12 +118,19 @@ class DigestDefaults(BaseModel):
     levels: list[ChosenLevel]
 
 
+class RegionsOfCountry(BaseModel):
+    """What can be chosen inside a country."""
+
+    country: str
+    regions: list[str]
+
+
 class LeftOutJob(BaseModel):
     """A job of the right level that was left out, and why."""
 
     title: str
     url: str
-    why: Literal["field", "word", "country"]
+    why: LeftOutReason
 
 
 class DigestSource(BaseModel):
@@ -257,6 +167,13 @@ class JobFit(BaseModel):
     level: MatchLevel
 
 
+class JobPlace(BaseModel):
+    """A country in which a job is, and the region of it, or nothing."""
+
+    country: str
+    region: str
+
+
 class FoundJobSchema(BaseModel):
     """A job in the list."""
 
@@ -265,8 +182,22 @@ class FoundJobSchema(BaseModel):
     company: str
     places: list[str]
     countries: list[str]
+    # Those countries with their regions, as far as they are known.
+    where: list[JobPlace]
+    # As the site of the employer writes them.
     workplace: str
     contract: str
+    # What the list and the text say about the terms, or nothing.
+    works: Workplace | None
+    contracts: list[ContractKind]
+    hours: list[Hours]
+    pay: Pay | None
+    # A month such as `2027-03`, or `now`.
+    starts: str
+    lasts: Months | None
+    experience: int | None
+    # What somebody asked for, and the job does not say.
+    open: list[OpenPoint]
     level: JobLevel
     fields: list[str]
     url: str
@@ -302,6 +233,13 @@ class FoundJobDetails(FoundJobSchema):
     fit_parts: list[JobFitPart]
 
 
+class HiddenJobs(BaseModel):
+    """How many of the found jobs a detail of the wishes hides."""
+
+    why: LeftOutReason
+    count: int
+
+
 class LookState(BaseModel):
     """Where the last look for new jobs stands."""
 
@@ -323,6 +261,8 @@ class Digest(BaseModel):
     sources: list[DigestSource]
     searches: list[DigestSearch]
     jobs: list[FoundJobSchema]
+    # The most first. They are there again as soon as that wish changes.
+    hidden: list[HiddenJobs]
     look: LookState
 
 

@@ -18,11 +18,13 @@ from uuid import uuid4
 from pydantic import ValidationError
 from pydantic.alias_generators import to_camel
 
-from src.api.digest_schemas import DigestSettings, SourceStatus
+from src.api.digest_schemas import SourceStatus
+from src.api.digest_wishes import DigestSettings
 from src.db.professional_crud import MAX_WRITE_ATTEMPTS, ProfileBusyError
 from src.utils.found_jobs import Moment, Stored
 from src.utils.job_levels import levels_before, levels_since
 from src.utils.local_time import stored_now
+from src.utils.places import region_names
 
 logger = logging.getLogger(__name__)
 
@@ -147,9 +149,21 @@ def _every[T: Stored](kind: type[T], records: Any) -> tuple[T, ...]:
     return tuple(part for part in (_one(kind, record) for record in held) if part is not None)
 
 
+def _with_todays_regions(place: Any) -> Any:
+    """A stored place without the regions that are gone, because borders change."""
+    if not isinstance(place, Mapping) or not isinstance(place.get("regions"), list):
+        return place
+    known = region_names(str(place.get("country")))
+    return {**place, "regions": [region for region in place["regions"] if region in known]}
+
+
 def _in_todays_form(record: Any) -> dict[str, Any]:
-    """The stored settings, in which v3.2.0 and older ones knew only four kinds of jobs."""
+    """The stored settings, in which v3.2.0 knew only whole countries and four kinds of jobs."""
     held = dict(record) if isinstance(record, Mapping) else {}
+    if isinstance(held.get("places"), list):
+        held["places"] = [_with_todays_regions(place) for place in held["places"]]
+    elif isinstance(held.get("countries"), list):
+        held["places"] = [{"country": country} for country in held["countries"]]
     if _KINDS in held:
         held["levels"] = held[_KINDS]
     elif isinstance(held.get("levels"), list):
@@ -161,7 +175,12 @@ def _in_every_form(settings: DigestSettings) -> dict[str, Any]:
     """The settings as they are stored, so that v3.2.0 can still read what it knows of them."""
     fields = {to_camel(name): value for name, value in settings.model_dump().items()}
     levels = settings.levels
-    return {**fields, _KINDS: levels, "levels": levels and levels_before(levels)}
+    return {
+        **fields,
+        _KINDS: levels,
+        "levels": levels and levels_before(levels),
+        "countries": [place.country for place in settings.places],
+    }
 
 
 def _settings(record: Any) -> DigestSettings:

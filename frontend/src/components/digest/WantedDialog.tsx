@@ -44,7 +44,7 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
       fields: settings.fields ?? defaults.fields,
       followsLevels: settings.levels === null,
       levels: settings.levels ?? defaults.levels,
-      countries: settings.countries,
+      countries: settings.places.map(({ country }) => country),
       also: settings.also.join('\n'),
       never: settings.never.join('\n'),
     },
@@ -67,10 +67,14 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
       isChanged={isChanged}
       onSave={() =>
         onSave({
+          ...settings,
           starts_by_itself: draft.starts_by_itself,
           fields: draft.followsFields ? null : chosenFields,
           levels: draft.followsLevels ? null : chosenLevels,
-          countries: draft.countries,
+          places: draft.countries.map(
+            (country) =>
+              settings.places.find((place) => place.country === country) ?? { country, regions: [] },
+          ),
           also: wordsIn(draft.also),
           never: wordsIn(draft.never),
         })

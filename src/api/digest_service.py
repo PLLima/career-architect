@@ -14,19 +14,18 @@ from urllib.parse import urlsplit
 from src.api.application_schemas import ApplicationSchema, PostingInput
 from src.api.digest_schemas import (
     ADDRESS_HINT,
-    FIELD_HINT,
     MAX_SOURCE_NAME,
     ApplicationRequest,
     CopiedPage,
     CopiedPageResult,
     Digest,
-    DigestSettings,
     FoundJobDetails,
     FoundJobSchema,
     NewSource,
     as_answer,
 )
 from src.api.digest_view import DigestNow
+from src.api.digest_wishes import FIELD_HINT, DigestSettings
 from src.api.sse import format_sse_event
 from src.db.applications import ApplicationRepository
 from src.db.client import DatabaseClient
@@ -214,9 +213,11 @@ class JobDigest:
                 continue
             there = known.find(job)
             its = seen_again(there, job) if there else job
-            if there is None and judge.judge(job).left_out:
+            judged = judge.judge(its)
+            if there is None and judged.left_out:
                 left_out += 1
-                continue
+                if judged.is_something_else:
+                    continue
             if there is None or its.identity in added:
                 added[its.identity] = its
             else:
@@ -228,7 +229,7 @@ class JobDigest:
         return CopiedPageResult(
             digest=self.digest(),
             read=len(copied.jobs),
-            added=len(added),
+            added=sum(not judge.judge(job).left_out for job in added.values()),
             known=len(again),
             left_out=left_out,
         )
@@ -270,7 +271,7 @@ class JobDigest:
         company = job.company or also.company
         if not company:
             raise ValueError(NO_COMPANY)
-        chosen = self._digests.read().settings.countries
+        chosen = [place.country for place in self._digests.read().settings.places]
         # A job in several countries is one position: the country that they look for counts.
         its = next((one for one in job.countries if one in chosen), next(iter(job.countries), ""))
         if not (country := also.country or its):

@@ -1,0 +1,50 @@
+{
+  "limits": {
+    "countries": 50,
+    "pay": 100000000,
+    "duration": 60,
+    "experience": 40,
+    "ages": [1, 3, 7, 14, 30, 60]
+  },
+  "valid": [
+    { "places": [{ "country": "Canada", "regions": ["Quebec", "Ontario"] }, { "country": "Brazil", "regions": [] }] },
+    { "workplaces": ["remote"] },
+    { "workplaces": ["remote", "hybrid"], "hours": ["part_time"], "contracts": ["permanent", "fixed_term"] },
+    { "posted_within": 7 },
+    { "pay": { "amount": 1200, "currency": "EUR", "per": "month" } },
+    { "pay": { "amount": 100000000, "currency": "JPY", "per": "year" } },
+    { "starts": { "first": "2027-03", "last": "2027-06" } },
+    { "starts": { "first": "2027-03", "last": "" } },
+    { "starts": { "first": "2027-03", "last": "2027-03" } },
+    { "lasts": { "least": 4, "most": 6 } },
+    { "lasts": { "least": 1, "most": 60 } },
+    { "experience": 0 },
+    { "experience": 40 },
+    { "not_at": ["Acme"], "only_my_languages": true, "needs_permit": true }
+  ],
+  "invalid": [
+    { "wishes": { "places": [{ "country": "Atlantis", "regions": [] }] }, "error": "country" },
+    { "wishes": { "places": [{ "country": "France", "regions": ["Bavaria"] }] }, "error": "Choose the regions from the list of their country." },
+    { "wishes": { "places": [{ "country": "France", "regions": [""] }] }, "error": "Choose the regions from the list of their country." },
+    { "wishes": { "places": [{ "country": "France" }, { "country": "FR" }] }, "error": "France is there twice: remove one of them." },
+    { "wishes": { "workplaces": ["moon"] }, "error": "Choose one of the values in the list." },
+    { "wishes": { "contracts": ["forever"] }, "error": "Choose one of the values in the list." },
+    { "wishes": { "hours": "full_time" }, "error": "Enter the values as a list." },
+    { "wishes": { "posted_within": 2 }, "error": "Choose one of the values in the list." },
+    { "wishes": { "posted_within": true }, "error": "Choose one of the values in the list." },
+    { "wishes": { "pay": { "amount": 0, "currency": "EUR", "per": "month" } }, "error": "Enter a whole number from 1 to 100000000." },
+    { "wishes": { "pay": { "amount": "1,200", "currency": "EUR", "per": "month" } }, "error": "Enter a whole number from 1 to 100000000." },
+    { "wishes": { "pay": { "amount": 12.5, "currency": "EUR", "per": "hour" } }, "error": "Enter a whole number from 1 to 100000000." },
+    { "wishes": { "pay": { "amount": 1200, "currency": "Euro", "per": "month" } }, "error": "Choose one of the values in the list." },
+    { "wishes": { "pay": { "amount": 1200, "currency": "EUR", "per": "decade" } }, "error": "Choose one of the values in the list." },
+    { "wishes": { "starts": { "first": "2027-06", "last": "2027-03" } }, "error": "The last month comes before the first one: change one of them." },
+    { "wishes": { "starts": { "first": "2027-13", "last": "" } }, "error": "Choose the first and the last month from the calendar." },
+    { "wishes": { "starts": { "first": "now", "last": "" } }, "error": "Choose the first and the last month from the calendar." },
+    { "wishes": { "lasts": { "least": 6, "most": 4 } }, "error": "The longest duration is shorter than the shortest one: change one of them." },
+    { "wishes": { "lasts": { "least": 0, "most": 4 } }, "error": "Enter a whole number from 1 to 60." },
+    { "wishes": { "lasts": { "least": 4, "most": 61 } }, "error": "Enter a whole number from 1 to 60." },
+    { "wishes": { "experience": 41 }, "error": "Enter a whole number from 0 to 40." },
+    { "wishes": { "experience": -1 }, "error": "Enter a whole number from 0 to 40." },
+    { "wishes": { "experience": 2.5 }, "error": "Enter a whole number from 0 to 40." }
+  ]
+}

@@ -31,9 +31,9 @@ from src.utils.found_jobs import (
     with_page,
     without_lists,
 )
-from src.utils.job_fit import Judgment
 from src.utils.job_harvest import JobReader, OpenJob
 from src.utils.job_sources import Source
+from src.utils.job_wishes import Judgment
 from src.utils.local_time import stored_now
 from src.utils.running_work import (
     WORK,
@@ -222,8 +222,8 @@ class Look:  # pylint: disable=too-many-instance-attributes
 
     def _store_jobs(self, found: SourceFind) -> None:
         """
-        Store what the lists of a source say: the jobs that fit, the known ones that are still
-        there, and those that are gone.
+        Store what the lists of a source say: the jobs that fit, or that only miss a detail, the
+        known ones that are still there, and those that are gone.
         """
         new: dict[str, FoundJob] = {}
         same: list[FoundJob] = []
@@ -236,7 +236,7 @@ class Look:  # pylint: disable=too-many-instance-attributes
                 found.judged[job.identity] = judged = self._judge.judge(now)
                 for key in job.lists:
                     there.setdefault(key, set()).add(now.identity)
-                if known is None and (judged.left_out or judged.needs_text):
+                if known is None and (judged.is_something_else or judged.needs_text):
                     continue
                 if known is None or now.identity in new:
                     new[now.identity] = now = now.with_facts()
@@ -249,7 +249,8 @@ class Look:  # pylint: disable=too-many-instance-attributes
                 self._known.put(job)
             self._jobs.saw(same, stored_now())
             self._close_missing(found, there)
-        self._tell(found.source, read_jobs=len(found.jobs), new_jobs=len(new))
+        shown = sum(not self._judge.judge(job).left_out for job in new.values())
+        self._tell(found.source, read_jobs=len(found.jobs), new_jobs=shown)
 
     def _close_missing(self, found: SourceFind, there: dict[str, set[str]]) -> None:
         """Close the jobs that no list shows any more."""

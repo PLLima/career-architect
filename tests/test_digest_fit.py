@@ -16,6 +16,7 @@ from src.utils.digest_fit import FittingJob, JobJudge, Memory
 from src.utils.digest_person import read_person
 from src.utils.found_jobs import FoundJob, found_job
 from src.utils.job_text import FIT_VERSION
+from src.utils.job_wishes import WantedPlace
 from src.utils.local_time import stored_now
 from tests.digest_fixtures import QUANT_TEXT, SALES_TEXT, opening, student
 from tests.fake_mongo import FakeDB
@@ -76,7 +77,7 @@ class FittingTest(unittest.TestCase):
         skills = shown[UNCLEAR.title].fit.parts[1]
         self.assertEqual(skills.met, ("Python", "C++"))
         self.assertEqual(skills.missing, ("Probability", "Statistics", "Machine Learning"))
-        self.assertEqual(self._compare(countries=["Germany"]), {})
+        self.assertEqual(self._compare(places=(WantedPlace("Germany"),)), {})
         self.assertEqual(self.asked, [])
 
     def test_nothing_about_the_person_is_stored(self) -> None:

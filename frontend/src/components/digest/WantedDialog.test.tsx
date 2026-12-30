@@ -2,21 +2,21 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import type { Digest, DigestSettings } from '../../api/digestTypes';
-import { makeDigest } from '../../test/digest';
+import { makeDigest, makeSettings, wholeCountries } from '../../test/digest';
 import { renderDigest } from '../../test/renderDigest';
 import { countryName, countryOptions } from '../../utils/countries';
 import { keptDigestForm } from '../../utils/unsavedForms';
 import { WANTED_LEVELS } from './digestMeta';
 
 const { settings: DEFAULTS } = makeDigest();
-const OWN: DigestSettings = {
+const OWN: DigestSettings = makeSettings({
   starts_by_itself: false,
   fields: ['data', 'gone'],
   levels: ['graduate', 'regular'],
-  countries: ['Brazil', 'France', 'Germany'],
+  places: [{ country: 'Brazil', regions: ['Bahia'] }, ...wholeCountries('France', 'Germany')],
   also: ['compiler'],
   never: ['sales'],
-};
+});
 
 const dialog = () => screen.getByRole('dialog', { name: 'What You Look For' });
 const inDialog = () => within(dialog());
@@ -88,14 +88,16 @@ describe('what a person looks for', () => {
     check(/^Look for jobs once a day by itself/);
     fireEvent.click(button('Save Choices'));
     await waitFor(() =>
-      expect(update).toHaveBeenCalledExactlyOnceWith({
-        starts_by_itself: false,
-        fields: ['machine_learning', 'data'],
-        levels: ['internship', 'graduate'],
-        countries: ['France', 'Brazil'],
-        also: ['compiler', 'summer analyst'],
-        never: ['sales'],
-      }),
+      expect(update).toHaveBeenCalledExactlyOnceWith(
+        makeSettings({
+          starts_by_itself: false,
+          fields: ['machine_learning', 'data'],
+          levels: ['internship', 'graduate'],
+          places: wholeCountries('France', 'Brazil'),
+          also: ['compiler', 'summer analyst'],
+          never: ['sales'],
+        }),
+      ),
     );
     expect(
       await screen.findByText(
@@ -180,7 +182,7 @@ describe('what a person looks for', () => {
     const countries = countryOptions('en')
       .slice(0, 50)
       .map(({ label }) => label);
-    await openSettings(makeDigest({ settings: { ...OWN, countries } }));
+    await openSettings(makeDigest({ settings: { ...OWN, places: wholeCountries(...countries) } }));
     expect(button('Countries: Add a country')).toBeDisabled();
     expect(inDialog().getByText(/You can choose at most 50 countries\.$/)).toBeInTheDocument();
     fireEvent.click(button(`Remove ${countries[0]}`));
@@ -193,7 +195,7 @@ describe('what a person looks for', () => {
       makeDigest({
         settings: {
           ...OWN,
-          countries,
+          places: wholeCountries(...countries),
           levels: [...WANTED_LEVELS],
         },
       }),

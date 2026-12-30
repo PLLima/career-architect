@@ -1,5 +1,6 @@
 import type {
   Digest,
+  DigestSettings,
   DigestSource,
   FoundJob,
   FoundJobDetails,
@@ -13,8 +14,17 @@ export const makeFoundJob = (patch: Partial<FoundJob> = {}): FoundJob => ({
   company: 'Acme Robotics',
   places: ['Toulouse, France'],
   countries: ['France'],
+  where: [{ country: 'France', region: 'Occitanie' }],
   workplace: '',
   contract: 'Internship',
+  works: null,
+  contracts: [],
+  hours: [],
+  pay: null,
+  starts: '',
+  lasts: null,
+  experience: null,
+  open: [],
   level: 'internship',
   fields: ['Machine Learning'],
   url: 'https://jobs.example/acme/1',
@@ -73,23 +83,47 @@ export const makeSource = (patch: Partial<DigestSource> = {}): DigestSource => (
   ...patch,
 });
 
+/** Whole countries, as somebody chose them. */
+export const wholeCountries = (...names: string[]) =>
+  names.map((country) => ({ country, regions: [] }));
+
+/** Settings without any wish. */
+export const makeSettings = (patch: Partial<DigestSettings> = {}): DigestSettings => ({
+  starts_by_itself: true,
+  fields: null,
+  levels: null,
+  places: [],
+  workplaces: [],
+  posted_within: null,
+  also: [],
+  never: [],
+  not_at: [],
+  contracts: [],
+  hours: [],
+  pay: null,
+  starts: null,
+  lasts: null,
+  experience: null,
+  only_my_languages: false,
+  needs_permit: false,
+  ...patch,
+});
+
 /** A digest whose look of the day is done. */
 export const makeDigest = ({ look, ...patch }: Partial<Omit<Digest, 'look'>> & {
   look?: Partial<Digest['look']>;
 } = {}): Digest => ({
-  settings: {
-    starts_by_itself: true,
-    fields: null,
-    levels: null,
-    countries: [],
-    also: [],
-    never: [],
-  },
+  settings: makeSettings(),
   defaults: { fields: ['machine_learning', 'quant'], levels: ['internship'] },
   fields: [
-    { key: 'machine_learning', name: 'Machine Learning', from: 'focus_area' },
-    { key: 'quant', name: 'Quantitative Finance', from: 'extra' },
-    { key: 'data', name: 'Data', from: 'extra' },
+    {
+      key: 'machine_learning',
+      name: 'Machine Learning',
+      chapter: 'Computers and Data',
+      from: 'focus_area',
+    },
+    { key: 'quant', name: 'Quantitative Finance', chapter: 'Money and Business', from: 'extra' },
+    { key: 'data', name: 'Data', chapter: 'Computers and Data', from: 'extra' },
   ],
   sources: [
     makeSource(),
@@ -111,6 +145,7 @@ export const makeDigest = ({ look, ...patch }: Partial<Omit<Digest, 'look'>> & {
     },
   ],
   jobs: [makeFoundJob()],
+  hidden: [],
   ...patch,
   look: {
     state: 'finished',

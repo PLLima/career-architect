@@ -5,15 +5,7 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
-from src.utils.job_fit import (
-    Judgment,
-    SeenJob,
-    Wanted,
-    count_fit,
-    judge,
-    notes_on,
-    tools_named,
-)
+from src.utils.job_fit import count_fit, notes_on, tools_named
 from src.utils.job_levels import (
     JobLevel,
     level_in_text,
@@ -30,9 +22,9 @@ from src.utils.job_tools import (
     tool_skills,
     tools_in,
 )
+from src.utils.job_wishes import Judgment
 from src.utils.match_career import read_career
 
-WANTED = Wanted(frozenset({"quant", "software", "machine_learning"}), frozenset({"internship"}))
 SPOKEN = ("English", "French", "Portuguese")
 
 
@@ -257,79 +249,6 @@ class PlaceTest(unittest.TestCase):
         self.assertFalse(is_remote(["Paris"], "Hybrid"))
 
 
-class JudgmentTest(unittest.TestCase):
-    """Whether a job is shown, and why it is not."""
-
-    def _reason(self, job: SeenJob, wanted: Wanted = WANTED) -> str:
-        return judge(job, wanted).left_out
-
-    def test_a_job_that_is_looked_for(self) -> None:
-        """Its fields are named, and its title says so."""
-        judged = judge(SeenJob("Quantitative Developer Intern", places=("Paris",)), WANTED)
-        self.assertEqual(judged.fields, ("Software Engineering", "Quantitative Finance"))
-        self.assertTrue(judged.is_in_title)
-        self.assertEqual((judged.levels, judged.countries), (("internship",), ("France",)))
-        self.assertEqual((judged.left_out, judged.needs_text), ("", False))
-
-    def test_every_reason_to_leave_a_job_out(self) -> None:
-        """The level, the field, the country and the words of the person."""
-        in_france = Wanted(WANTED.fields, WANTED.levels, countries=frozenset({"France"}))
-        never = Wanted(WANTED.fields, WANTED.levels, never=("Défense",))
-        self.assertEqual(self._reason(SeenJob("Software Engineer")), "level")
-        self.assertEqual(self._reason(SeenJob("HR Intern")), "field")
-        self.assertEqual(self._reason(SeenJob("Data Engineer Intern")), "field")
-        intern = "Software Intern"
-        self.assertEqual(self._reason(SeenJob(intern, places=("Berlin",)), in_france), "country")
-        self.assertEqual(self._reason(SeenJob(f"{intern} - Defense"), never), "word")
-
-    def test_nothing_is_left_out_in_doubt(self) -> None:
-        """A place that is not known, a remote job, and a title that says nothing."""
-        in_france = Wanted(WANTED.fields, WANTED.levels, countries=frozenset({"France"}))
-        for places in ((), ("Hybrid",), ("Remote - Germany",), ("Berlin; Paris",)):
-            with self.subTest(places=places):
-                self.assertEqual(
-                    self._reason(SeenJob("Software Intern", places=places), in_france),
-                    "",
-                )
-        vague = judge(SeenJob("Summer Analyst Program 2027"), WANTED)
-        self.assertEqual((vague.left_out, vague.needs_text), ("", True))
-        unclear = judge(SeenJob("Quant Trading Program 2027"), WANTED)
-        self.assertEqual((unclear.levels, unclear.left_out), (("unclear",), ""))
-
-    def test_the_text_decides_when_the_title_says_nothing(self) -> None:
-        """Then the field is only known from the text."""
-        text = "You will write software with our traders. "
-        judged = judge(SeenJob("Intern 2027", says=read_facts(text)), WANTED)
-        self.assertEqual(judged.fields, ("Software Engineering", "Quantitative Finance"))
-        self.assertFalse(judged.is_in_title)
-        about_shoes = SeenJob("Intern 2027", says=read_facts("You sell shoes."))
-        self.assertEqual(self._reason(about_shoes), "field")
-        by_department = judge(SeenJob("Intern 2027", department="Software"), WANTED)
-        self.assertEqual(
-            (by_department.fields, by_department.needs_text),
-            (("Software Engineering",), False),
-        )
-
-    def test_the_text_settles_the_level(self) -> None:
-        """A program for students is an internship, and then one word about the field is enough."""
-        text = "During this internship, you will write software."
-        judged = judge(SeenJob("Launchpad Program 2027", says=read_facts(text)), WANTED)
-        self.assertEqual(judged.levels, ("internship",))
-        self.assertEqual(judged.fields, ("Software Engineering",))
-        unclear = judge(SeenJob("Launchpad Program 2027", says=read_facts("Our software.")), WANTED)
-        self.assertEqual((unclear.levels, unclear.left_out), (("unclear",), "field"))
-
-    def test_own_words_and_own_focus_areas(self) -> None:
-        """They can bring a job back that no field of the app names."""
-        wanted = Wanted(
-            frozenset(), frozenset({"internship"}),
-            own_fields=(("Bioinformatics", ("bioinformatics", "genomics")),), also=("chess",),
-        )  # fmt: skip
-        self.assertEqual(judge(SeenJob("Genomics Intern"), wanted).fields, ("Bioinformatics",))
-        by_word = judge(SeenJob("Chess Academy Intern"), wanted)
-        self.assertEqual((by_word.fields, by_word.is_in_title, by_word.left_out), ((), True, ""))
-
-
 PROFILE: dict[str, Any] = {
     "skills": [
         {"_id": "s1", "category": "hard_skill", "name": {"en": "Python"}},
@@ -392,24 +311,24 @@ class FitTest(unittest.TestCase):
 
     def test_field_and_tools_make_half_of_the_number_each(self) -> None:
         """With a calculator: 100 and 67 are 84."""
-        judged = Judgment(("internship",), (), ("Software Engineering",), is_in_title=True)
+        judged = Judgment(("internship",), fields=("Software Engineering",), is_in_title=True)
         fit = count_fit(judged, ("Python", "C++", "Rust"), {"Python", "C++"})
         self.assertEqual((fit.score, fit.level), (84, "strong"))
         self.assertEqual([(part.percent, part.share) for part in fit.parts], [(100, 50), (67, 50)])
         self.assertEqual((fit.parts[1].met, fit.parts[1].missing), (("Python", "C++"), ("Rust",)))
-        only_text = Judgment(("internship",), (), ("Software Engineering",))
+        only_text = Judgment(("internship",), fields=("Software Engineering",))
         self.assertEqual(count_fit(only_text, ("Python", "C++", "Rust"), set()).score, 25)
 
     def test_a_text_that_names_few_tools_proves_little(self) -> None:
         """Only the field counts, and the number stays below a strong fit."""
-        judged = Judgment(("internship",), (), ("Software Engineering",), is_in_title=True)
+        judged = Judgment(("internship",), fields=("Software Engineering",), is_in_title=True)
         fit = count_fit(judged, ("Python",), {"Python"})
         self.assertEqual((fit.score, fit.level), (70, "good"))
         self.assertIsNone(fit.parts[1].percent)
         self.assertIn("too few", fit.parts[1].reason)
-        unknown = Judgment(("internship",), (), needs_text=True)
+        unknown = Judgment(("internship",), needs_text=True)
         self.assertEqual(count_fit(unknown, (), set()).score, 0)
-        by_word = Judgment(("internship",), (), is_in_title=True)
+        by_word = Judgment(("internship",), is_in_title=True)
         self.assertIn("own words", count_fit(by_word, (), set()).parts[0].reason)
 
     def test_the_title_names_tools_too(self) -> None:

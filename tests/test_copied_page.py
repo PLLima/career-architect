@@ -201,6 +201,18 @@ class CopiedPageApiTest(DigestApiTest):
             self.assertEqual((result["added"], result["known"]), (0, 3))
         self.assertEqual(len(self.db.foundJobs.docs), 3)
 
+    def test_jobs_that_only_miss_a_detail_are_kept(self) -> None:
+        """They are told with those that do not fit, and shown once the wish changes."""
+        settings = self.client.get("/api/digest").json()["settings"]
+        elsewhere = {"places": [{"country": "France", "regions": ["Brittany"]}]}
+        self.client.put("/api/digest/settings", json={**settings, **elsewhere})
+        result = self._paste(page_of(linkedin))
+        self.assertEqual((result["added"], result["digest"]["jobs"]), (0, []))
+        self.assertEqual(result["digest"]["hidden"][0]["why"], "region")
+        self.assertEqual(result["left_out"], result["read"])
+        shown = self.client.put("/api/digest/settings", json=settings).json()["jobs"]
+        self.assertEqual(len(shown), len(self.db.foundJobs.docs))
+
     def test_stopped_between_the_new_jobs_and_the_others(self) -> None:
         """The new ones are there, and pasting the page again does the rest."""
         first, *others = CARDS

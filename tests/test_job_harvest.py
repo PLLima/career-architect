@@ -16,7 +16,6 @@ import httpx
 
 from scripts import check_job_sources
 from src.utils.job_fields import FIELDS
-from src.utils.job_fit import SeenJob, Wanted, judge
 from src.utils.job_harvest import (
     MAX_TEXT_CHARS,
     NOT_A_LIST,
@@ -31,6 +30,7 @@ from src.utils.job_harvest import (
 )
 from src.utils.job_lists import ListedJob
 from src.utils.job_sources import SOURCES, Source, searches_for
+from src.utils.job_wishes import SeenJob, Wanted, judge
 from src.utils.running_work import RunStoppedError, stoppable_run
 from src.utils.site_answers import (
     NOT_FOUND,
@@ -96,9 +96,11 @@ class BoardTest(unittest.TestCase):
         self.assertEqual((found.contract, found.department), ("Intern", "Research"))
         self.assertEqual((found.posted_at, found.closes_at), ("2026-12-07", "2027-01-31"))
         self.assertEqual(reader.read_text(found), "You know Rust.")
-        seen = SeenJob(found.title, found.contract, found.department, found.places)
+        seen = SeenJob(found.title, found.contract, found.department, places=found.places)
         judged = judge(seen, Wanted(frozenset({"quant"}), frozenset({"internship"})))
-        self.assertEqual((judged.left_out, judged.countries), ("", ("France", "United Kingdom")))
+        self.assertEqual(judged.left_out, "")
+        there = [place.country for place in judged.where]
+        self.assertEqual(there, ["France", "United Kingdom"])
 
     def test_lever_and_ashby_have_the_texts_in_the_list(self) -> None:
         """So no page is opened for them."""

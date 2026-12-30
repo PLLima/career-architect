@@ -22,6 +22,7 @@ import {
   makeFoundJobDetails,
   makeProgress,
   makeSource,
+  wholeCountries,
 } from './test/digest';
 import { EXPORT_PROFILE } from './test/exportProfile';
 import { createMockApi } from './test/mockStudioApi';
@@ -135,7 +136,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     const { settings } = makeDigest();
     const api = createMockApi(undefined, EXPORT_PROFILE);
     vi.spyOn(api, 'fetchDigest').mockResolvedValue(
-      makeDigest({ settings: { ...settings, fields: ['data'], countries: ['Brazil', 'France'] } }),
+      makeDigest({ settings: { ...settings, fields: ['data'], places: wholeCountries('Brazil', 'France') } }),
     );
     render(<App api={api} initialView="digest" />);
     fireEvent.click(await screen.findByRole('button', { name: 'What You Look For' }));

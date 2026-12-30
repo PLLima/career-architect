@@ -11,7 +11,7 @@ from unittest.mock import patch
 from bson.objectid import ObjectId
 from pymongo.errors import BulkWriteError, ConnectionFailure, OperationFailure
 
-from src.api.digest_schemas import DigestSettings
+from src.api.digest_wishes import DigestSettings, WishedPlace
 from src.db.found_jobs import FoundJobStore
 from src.db.job_digest import (
     MAX_OWN_SOURCES,
@@ -303,7 +303,8 @@ class DigestStoreTest(unittest.TestCase):
         """In one record, with the names of the database."""
         settings = DigestSettings(
             starts_by_itself=False, fields=["quant"], levels=["internship"],
-            countries=["France"], also=["C++"], never=["senior"],
+            places=[WishedPlace(country="France", regions=["Normandy"])],
+            also=["C++"], never=["senior"],
         )  # fmt: skip
         self.store.save_settings(settings)
         self.store.switch(["acme", "globex"], is_on=False)

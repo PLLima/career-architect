@@ -18,17 +18,22 @@ from pymongo.errors import ConnectionFailure
 
 from src.api import digest_service
 from src.api.app import create_app
-from src.api.digest_schemas import (
-    MAX_SWITCHED,
+from src.api.digest_schemas import MAX_SWITCHED, ApplicationRequest
+from src.api.digest_service import JobDigest
+from src.api.digest_wishes import (
+    AGES,
+    MAX_COUNTRIES,
+    MAX_DURATION,
+    MAX_EXPERIENCE,
+    MAX_PAY,
     MAX_WORD_CHARS,
     MAX_WORDS,
     ONE_WORD_HINT,
     WORD_HINT,
-    ApplicationRequest,
 )
-from src.api.digest_service import JobDigest
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
+from src.utils.countries import COUNTRY_NAMES
 from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED, Harvest
 from src.utils.looks_under_way import LooksUnderWay
 from src.utils.page_reader import ReadPage
@@ -59,14 +64,29 @@ MANAGER = opening("Senior Software Engineer", "acme.example.com/j/senior", text=
 WORDS: dict[str, Any] = json.loads(
     Path(__file__).with_name("digest_words_examples.json").read_text(encoding="utf-8")
 )
+WISHES: dict[str, Any] = json.loads(
+    Path(__file__).with_name("digest_wishes_examples.json").read_text(encoding="utf-8")
+)
 SETTINGS: dict[str, Any] = {
     "starts_by_itself": True,
     "fields": None,
     "levels": None,
-    "countries": [],
+    "places": [],
+    "workplaces": [],
+    "posted_within": None,
     "also": [],
     "never": [],
+    "not_at": [],
+    "contracts": [],
+    "hours": [],
+    "pay": None,
+    "starts": None,
+    "lasts": None,
+    "experience": None,
+    "only_my_languages": False,
+    "needs_permit": False,
 }
+ITALY = {"country": "Italy", "regions": []}
 
 
 class DigestApiTest(unittest.TestCase):
@@ -185,6 +205,8 @@ class FirstLookTest(DigestApiTest):
             },
         )
         self.assertEqual((job["is_new"], job["is_closed"], job["has_text"]), (True, False, True))
+        self.assertEqual(job["where"], [{"country": "France", "region": "Île-de-France"}])
+        self.assertEqual((job["works"], job["pay"], job["open"]), (None, None, []))
         self.assertNotIn("text", job)
 
     def test_the_third_look_of_a_day_is_refused(self) -> None:
@@ -348,11 +370,26 @@ class SettingsTest(DigestApiTest):
         both = {ENGINEER.title, TRADER.title}
         self.assertEqual(self._titles(self._save(fields=["software"])), {ENGINEER.title})
         self.assertEqual(self._titles(self._save(never=["Trading"])), {ENGINEER.title})
-        self.assertEqual(self._titles(self._save(countries=["Italy"])), set())
+        self.assertEqual(self._titles(self._save(places=[ITALY])), set())
         self.assertEqual(self._titles(self._save(levels=["regular"])), set())
         self.assertEqual(self._titles(self._save()), both)
         self.client.put("/api/digest/sources", json={"keys": ["acme"], "is_on": False})
         self.assertEqual(self._titles(self._digest()), {TRADER.title})
+
+    def test_a_job_that_only_misses_a_detail_is_kept(self) -> None:
+        """It is counted, and there as soon as the wish changes, without another look."""
+        normandy = [{"country": "France", "regions": ["Normandy"]}]
+        self._save(places=normandy, never=["Trading"])
+        self._look()
+        digest = self._digest()
+        self.assertEqual(digest["jobs"], [])
+        self.assertEqual(digest["hidden"], [{"why": "region", "count": 1}])
+        self.assertEqual(digest["look"]["read_jobs"], 4)
+        digest = self._save(places=[{"country": "France"}], never=["Trading"])
+        self.assertEqual((self._titles(digest), digest["hidden"]), ({ENGINEER.title}, []))
+        job = self._job(ENGINEER.title)
+        self.client.put(f"/api/digest/jobs/{job['id']}/decision", json={"decision": "dismissed"})
+        self.assertEqual(self._save(places=normandy)["hidden"], [])
 
     def test_what_the_person_kept_is_always_shown(self) -> None:
         """With the number that it has."""
@@ -361,21 +398,78 @@ class SettingsTest(DigestApiTest):
         path = f"/api/digest/jobs/{job['id']}/decision"
         saved = self.client.put(path, json={"decision": "saved"}).json()
         self.assertEqual(saved, {**job, "decision": "saved"})
-        [shown] = self._save(countries=["Italy"], levels=["regular"], fields=["quant"])["jobs"]
+        [shown] = self._save(places=[ITALY], levels=["regular"], fields=["quant"])["jobs"]
         self.assertEqual((shown["title"], shown["level"]), (ENGINEER.title, "internship"))
-        self.assertEqual(self._save(countries=["Italy"])["jobs"][0]["fit"], job["fit"])
+        self.assertEqual(self._save(places=[ITALY])["jobs"][0]["fit"], job["fit"])
 
     def test_the_settings_come_back_as_they_were_chosen(self) -> None:
         """Only their form changes."""
         chosen = {
+            **SETTINGS,
             "starts_by_itself": False, "fields": ["quant", "data"], "levels": ["graduate"],
-            "countries": ["France", "Italy"], "also": ["C++"], "never": ["night shift"],
+            "places": [{"country": "France", "regions": ["Normandy"]}, ITALY],
+            "also": ["C++"], "never": ["night shift"],
         }  # fmt: skip
         self.assertEqual(self._save(**chosen)["settings"], chosen)
         self.assertEqual(
             self._save(**{**chosen, "also": [" C++  17 "]})["settings"]["also"], ["C++ 17"]
         )
-        self.assertEqual(self._save(countries=["france"])["settings"]["countries"], ["France"])
+        named = self._save(places=[{"country": "italie"}])["settings"]["places"]
+        self.assertEqual(named, [ITALY])
+
+    def test_wishes_follow_the_examples_of_both_sides(self) -> None:
+        """`tests/digest_wishes_examples.json` is read by the interface, too."""
+        self.assertEqual(
+            WISHES["limits"],
+            {
+                "countries": MAX_COUNTRIES, "pay": MAX_PAY, "duration": MAX_DURATION,
+                "experience": MAX_EXPERIENCE, "ages": list(AGES),
+            },
+        )  # fmt: skip
+        for wishes in WISHES["valid"]:
+            with self.subTest(wishes=wishes):
+                self.assertEqual(self._save(**wishes)["settings"], {**SETTINGS, **wishes})
+        for wrong in WISHES["invalid"]:
+            with self.subTest(wrong=wrong):
+                body = {**SETTINGS, **wrong["wishes"]}
+                self.assertIn(wrong["error"], self._refused("PUT", "/settings", body))
+        self.assertEqual(self._digest()["settings"], {**SETTINGS, **WISHES["valid"][-1]})
+
+    def test_too_many_places(self) -> None:
+        """The last country that fits, and the first one that does not."""
+        names = [name for name, *_ in COUNTRY_NAMES.values()][: MAX_COUNTRIES + 1]
+        places = [{"country": name, "regions": []} for name in names]
+        self.assertEqual(len(self._save(places=places[:-1])["settings"]["places"]), MAX_COUNTRIES)
+        body = {**SETTINGS, "places": places}
+        self.assertIn("Use at most 50 countries.", self._refused("PUT", "/settings", body))
+        body = {**SETTINGS, "places": "France"}
+        self.assertIn("Enter the countries as a list.", self._refused("PUT", "/settings", body))
+
+    def test_the_regions_of_a_country(self) -> None:
+        """What can be chosen, and nothing for a country that has none or that nobody knows."""
+        for country, name, count in (("france", "France", 13), ("Singapore", "Singapore", 0)):
+            answer = self.client.get("/api/digest/regions", params={"country": country}).json()
+            self.assertEqual((answer["country"], len(answer["regions"])), (name, count))
+        answer = self.client.get("/api/digest/regions", params={"country": "Atlantis"})
+        self.assertEqual(answer.json(), {"country": "Atlantis", "regions": []})
+        answer = self.client.get("/api/digest/regions", params={"country": "x" * 101})
+        self.assertEqual(answer.status_code, 422)
+
+    def test_places_that_an_older_version_does_not_know(self) -> None:
+        """It finds the countries, and what it stored itself keeps its meaning."""
+        france = {"country": "France", "regions": ["Normandy"]}
+        self._save(places=[france, ITALY])
+        [stored] = self.db.jobDigests.docs
+        self.assertEqual(stored["settings"]["countries"], ["France", "Italy"])
+        # A region that is no longer there leaves the country, and not everywhere.
+        stored["settings"]["places"][0]["regions"].append("Lower Normandy")
+        stored["settings"]["places"].append("Spain")
+        self.assertEqual(self._digest()["settings"]["places"], [])
+        stored["settings"]["places"].pop()
+        self.assertEqual(self._digest()["settings"]["places"], [france, ITALY])
+        del stored["settings"]["places"]
+        whole = {"country": "France", "regions": []}
+        self.assertEqual(self._digest()["settings"]["places"], [whole, ITALY])
 
     def test_kinds_of_jobs_that_an_older_version_does_not_know(self) -> None:
         """It finds those that it knows, and what it stored itself keeps its meaning."""
@@ -405,8 +499,7 @@ class SettingsTest(DigestApiTest):
             ({"fields": "quant"}, "Enter the fields as a list."),
             ({"levels": []}, "Choose at least one kind of job."),
             ({"levels": ["unclear"]}, "Choose the kinds of jobs from the list."),
-            ({"countries": ["Atlantis"]}, "country"),
-            ({"countries": [7]}, "country"),
+            ({"places": [{"country": 7}]}, "country"),
             ({"also": "quant"}, "Enter the words as a list."),
             ({"starts_by_itself": "yes"}, "starts_by_itself"),
         ):
@@ -738,7 +831,8 @@ class FoundJobTest(DigestApiTest):
         """A job in several countries is one position."""
         doc = next(d for d in self.db.foundJobs.docs if d["title"] == ENGINEER.title)
         doc["countries"] = ["Italy", "France"]
-        self.client.put("/api/digest/settings", json={**SETTINGS, "countries": ["France"]})
+        france = {**SETTINGS, "places": [{"country": "France"}]}
+        self.client.put("/api/digest/settings", json=france)
         self.assertEqual(self._post(f"{self.path}/application")["posting"]["country"], "France")
 
 

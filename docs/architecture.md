@@ -157,6 +157,7 @@ flowchart LR
     J -->|"fits"| K[("foundJobs")]
     J -->|"says too little"| P["Open its page"]
     P --> K
+    J -->|"only misses a detail"| K
     J -->|"does not fit"| L["Left out, with the reason"]
     K --> V["Fit, worked out<br/>when the list is shown"]
 ```
@@ -165,10 +166,12 @@ No model is asked anywhere, and nothing about the person is sent.
 
 - **A look** (`digest_look.py`) reads four lists at once, opens at most 200 pages of new jobs, and takes at most ten minutes. What is left waits for the next look. `looks_under_way.py` allows one look at a time for each person.
 - **Reading** (`job_harvest.py`, `digest_reading.py`): one question at a time for each site, with a pause between them. `robots.txt` counts for the lists, too, because nobody clicked on them. The first `429` ends that site for this look.
-- **Judging** (`job_levels.py`, `job_fields.py`, `job_places.py`, `job_tools.py`, `job_text.py`, `job_fit.py`) works with words only. What is not clear is kept.
+- **Judging** (`job_wishes.py`) works with words only (`job_levels.py`, `job_fields.py`, `job_places.py`, `job_terms.py`, `job_tools.py`, `job_text.py`), and has three answers instead of two. A job fits, does not fit, or does not say it. What is not said never leaves a job out: it is an open point, which the list shows.
+- **Two kinds of "does not fit".** A job of another field, kind or country is not kept. One that only misses a detail, such as its pay, its region or its age, is stored and hidden, so it is there again as soon as that wish changes.
+- **The terms of a job** (`job_terms.py`): workplace, contract, hours, pay, start, length and experience, in the languages in which most jobs are offered. Pay is only compared within one currency, because the app knows no rates, and by the year with 35 hours a week.
 - **Fields of work** (`job_fields.py`, `src/data/job_fields.txt`): 45 fields for every kind of work, in eight groups, with thousands of entries in some twenty languages. A title is read word by word, and the longest entry wins, so "business development" is sales and "software development" is not. What somebody does counts more than what it is about: an accountant in a hospital is in finance. The file says how to add a word.
 - **Places** (`places.py`, `src/data/places.tsv`): the regions of every country and 70,000 towns, from the open data of GeoNames, written by `scripts/build_places.py`. The script also redraws the regions that have changed since (eastern Denmark, Jeonnam-Gwangju in South Korea, Negros in the Philippines) and knows the names that older postings use, such as the regions of France before 2016. `job_places.py` reads a place from its parts: "Cambridge, MA" is in Massachusetts, and "Dover, DE" in Delaware, but "Berlin, DE" is in Germany. A name alone means the largest place that has it, and nothing when two countries have one of a similar size, because a wrong country would leave a job out without a word.
-- **The fit is never stored as truth.** `digest_fit.py` works it out when the list is asked for, so it follows every change of the Career Database at once. What a text says (its tools, fields and languages) is stored with the job, together with `FIT_VERSION`. Whoever changes the words raises that number, or a test fails.
+- **The fit is never stored as truth.** `digest_fit.py` works it out when the list is asked for, so it follows every change of the Career Database at once. What a text says (its tools, fields, terms and languages) is stored with the job, together with `FIT_VERSION`. Whoever changes the words raises that number, or a test fails.
 - **The same job twice** (`found_jobs.py`): the same number at the same job system, the same address, the same company with the same title and country, or the same text under the same title.
 - **When a job closes:** its list was read to the end without it, its date passed, or its own page is gone. A refusal says nothing, and a list that suddenly has less than half of its jobs closes none until the next look finds the same.
 - **Two looks a day** are counted in the same write that begins a look, so two windows, a restart or a second computer cannot get around it.

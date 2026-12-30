@@ -7,15 +7,15 @@ computer: the lists of all jobs are read, and compared here.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
 from src.utils.job_fields import FIELDS, fields_of_focus
-from src.utils.job_fit import Wanted
 from src.utils.job_levels import ChosenLevel, levels_since
 from src.utils.job_text import spoken_language
 from src.utils.job_tools import tool_skills
+from src.utils.job_wishes import Wanted
 from src.utils.latex_formatting import nfkd_key
 from src.utils.match_career import Career, read_career
 
@@ -61,23 +61,15 @@ class Person:  # pylint: disable=too-many-instance-attributes
         return [key for key in dict.fromkeys(named) if key in there]
 
     def wanted(
-        self,
-        fields: Collection[str],
-        levels: Collection[ChosenLevel],
-        *,
-        countries: Collection[str] = (),
-        also: Sequence[str] = (),
-        never: Sequence[str] = (),
+        self, fields: Collection[str], levels: Collection[ChosenLevel], **others: Any
     ) -> Wanted:
-        """What they look for, with these fields and levels."""
+        """What they look for, with these fields and levels, and what else matters to them."""
         chosen = [choice for choice in self.choices if choice.key in fields]
         return Wanted(
             fields=frozenset(choice.key for choice in chosen if not choice.words),
             levels=frozenset(levels),
             own_fields=tuple((choice.name, choice.words) for choice in chosen if choice.words),
-            countries=frozenset(countries),
-            also=tuple(also),
-            never=tuple(never),
+            **others,
         )
 
 

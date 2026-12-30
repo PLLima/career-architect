@@ -18,7 +18,6 @@ from src.db.job_digest import LeftOut, ListMemory, SourceState
 from src.utils.count_of import count_of
 from src.utils.found_jobs import FoundJob, found_job, seen_again
 from src.utils.job_fields import FIELDS
-from src.utils.job_fit import Judgment, Wanted
 from src.utils.job_harvest import (
     NOT_A_LIST,
     NOT_ALLOWED,
@@ -28,6 +27,7 @@ from src.utils.job_harvest import (
 )
 from src.utils.job_levels import CHOSEN_LEVELS, JobLevel
 from src.utils.job_sources import Source
+from src.utils.job_wishes import Judgment, Wanted
 from src.utils.local_time import stored_now
 from src.utils.site_answers import (
     BROWSER_ONLY,
@@ -211,12 +211,12 @@ def read_source(
 
 
 def _left_out_of(found: SourceFind) -> Iterator[LeftOut]:
-    """The jobs of a wanted level that do not fit, because somebody could miss one of them."""
+    """The jobs of a wanted level that are not kept, because somebody could miss one of them."""
     for identity, judged in found.judged.items():
         job, _ = found.jobs[identity]
         # Everything about all sources is one record, which has a limit.
         is_short = len(job.url) <= MAX_LEFT_OUT_URL
-        if is_short and judged.left_out and judged.left_out != "level":
+        if is_short and judged.left_out in ("field", "word", "country"):
             yield LeftOut(title=job.title, url=job.url, why=judged.left_out)
 
 

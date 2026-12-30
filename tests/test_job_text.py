@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import re
 import unittest
+from collections.abc import Mapping
+from typing import Any
 
-from src.utils import job_levels, job_text, job_tools
+from src.utils import job_levels, job_terms, job_text, job_tools
 from src.utils.job_fields import CLEAR_POINTS, FIELDS_FILE, NAMED_POINTS
 from src.utils.job_text import (
     FIT_VERSION,
@@ -19,7 +21,16 @@ from src.utils.job_text import (
 # Belongs to `FIT_VERSION`. When the test below fails, the words that a text is read with changed:
 # raise the version by one, and put the new value here. Else the jobs that are stored already
 # keep what the old words found.
-_WORDS_OF_THIS_VERSION = "7bbdd846d2ed1c05"
+_WORDS_OF_THIS_VERSION = "0c89d1b0d0041517"
+
+
+def _forms_in(value: Any) -> Any:
+    """The patterns and the numbers of a module, or of a part of it."""
+    if isinstance(value, re.Pattern):
+        return value.pattern
+    if isinstance(value, Mapping):
+        return [(str(key), _forms_in(part)) for key, part in value.items() if _forms_in(part)]
+    return value if isinstance(value, int | tuple) else None
 
 
 def _words_of_the_app() -> str:
@@ -30,6 +41,11 @@ def _words_of_the_app() -> str:
         for name, value in sorted(vars(job_text).items())
         if isinstance(value, (re.Pattern, tuple, int)) and name.startswith("_")
     ]
+    own_of_terms = {
+        name: value
+        for name, value in vars(job_terms).items()
+        if name.startswith("_") and not name.startswith("__")
+    }
     parts = (
         constants,
         sorted((name, sorted(words)) for name, words in job_text._WORDS_OF.items()),
@@ -40,6 +56,7 @@ def _words_of_the_app() -> str:
         FIELDS_FILE.read_text(encoding="utf-8"),
         (CLEAR_POINTS, NAMED_POINTS),
         job_levels._IN_TEXT.pattern,
+        _forms_in(own_of_terms),
     )
     return hashlib.sha256(repr(parts).encode()).hexdigest()[:16]
 

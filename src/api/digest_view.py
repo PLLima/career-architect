@@ -6,6 +6,8 @@ and the Career Database, so that it never says something that is not so any more
 from __future__ import annotations
 
 import datetime
+from collections import Counter
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
@@ -15,15 +17,17 @@ from src.api.digest_schemas import (
     DigestDefaults,
     DigestField,
     DigestSearch,
-    DigestSettings,
     DigestSource,
     FoundJobDetails,
     FoundJobSchema,
+    HiddenJobs,
     JobFit,
     JobFitPart,
+    JobPlace,
     LeftOutJob,
     LookState,
 )
+from src.api.digest_wishes import DigestSettings, wanted_by
 from src.db.found_jobs import FoundJobStore
 from src.db.job_digest import OwnSource, StoredDigest
 from src.utils.digest_fit import FittingJob, JobJudge
@@ -33,6 +37,7 @@ from src.utils.found_jobs import FoundJob
 from src.utils.job_fields import FIELDS
 from src.utils.job_harvest import is_board
 from src.utils.job_sources import SOURCES, Source, searches_for
+from src.utils.job_wishes import LeftOutReason
 from src.utils.local_time import ENGLISH_MONTHS
 
 _WAS_READ = frozenset({"read", "partly"})
@@ -88,30 +93,34 @@ class DigestNow:
     def relevance(self) -> Relevance:
         """What decides whether a job is shown."""
         person, chosen = self.person, self.settings
-        wanted = person.wanted(
-            person.default_fields if chosen.fields is None else chosen.fields,
-            person.default_levels if chosen.levels is None else chosen.levels,
-            countries=chosen.countries,
-            also=chosen.also,
-            never=chosen.never,
-        )
+        wanted = wanted_by(person, chosen, self.today)
         keys = frozenset(source.key for source in self.chosen)
         return Relevance(JobJudge(person, wanted), keys, self.followed)
 
     def digest(self, store: FoundJobStore) -> Digest:
         """Everything that the view shows."""
-        person = self.person
+        person, relevance = self.person, self.relevance
+        jobs = [
+            job for job in store.every() if relevance.is_kept(job) or relevance.is_looked_at(job)
+        ]
         return Digest(
             settings=self.settings,
             defaults=DigestDefaults(
                 fields=list(person.default_fields), levels=list(person.default_levels)
             ),
             fields=[
-                DigestField(key=one.key, name=one.name, origin=one.origin) for one in person.choices
+                DigestField(
+                    key=one.key,
+                    name=one.name,
+                    chapter=FIELDS[one.key].chapter if one.key in FIELDS else "",
+                    origin=one.origin,
+                )
+                for one in person.choices
             ],
             sources=[self._source(source) for source in self.sources],
             searches=self._searches(),
-            jobs=self._jobs(store),
+            jobs=self._jobs(jobs, store),
+            hidden=self._hidden(jobs),
             look=self._look(),
         )
 
@@ -145,7 +154,8 @@ class DigestNow:
 
     def _searches(self) -> list[DigestSearch]:
         wanted = self.relevance.judge.wanted
-        found = searches_for(wanted.fields, wanted.levels, self.settings.countries)
+        countries = [place.country for place in self.settings.places]
+        found = searches_for(wanted.fields, wanted.levels, countries)
         return [
             DigestSearch(
                 site=one.site, field=FIELDS[one.field].name, country=one.country, url=one.url
@@ -173,12 +183,21 @@ class DigestNow:
 
     # -- The jobs ---------------------------------------------------------------------------------
 
-    def _jobs(self, store: FoundJobStore) -> list[FoundJobSchema]:
+    def _hidden(self, jobs: Iterable[FoundJob]) -> list[HiddenJobs]:
+        """The open jobs that only miss a detail, by what it is."""
+        relevance, today = self.relevance, self.today.isoformat()
+        reasons: Counter[LeftOutReason] = Counter()
+        for job in jobs:
+            judged = relevance.judge.judge(job)
+            is_shown = relevance.is_kept(job) or not judged.left_out
+            is_over = job.is_closed(today) or job.decision == "dismissed"
+            if judged.left_out and not (is_shown or is_over or judged.is_something_else):
+                reasons[judged.left_out] += 1
+        return [HiddenJobs(why=why, count=count) for why, count in reasons.most_common()]
+
+    def _jobs(self, jobs: Sequence[FoundJob], store: FoundJobStore) -> list[FoundJobSchema]:
         """The jobs that fit, and those that the person did something with, the best first."""
         relevance = self.relevance
-        jobs = [
-            job for job in store.every() if relevance.is_kept(job) or relevance.is_looked_at(job)
-        ]
         fitting = relevance.judge.compare(jobs, store.texts_of, is_kept=relevance.is_kept)
         fitting.sort(key=lambda one: (one.fit.score, one.job.first_seen_at), reverse=True)
         return [FoundJobSchema(**self._fields_of(one)) for one in fitting]
@@ -189,7 +208,7 @@ class DigestNow:
 
     def _fields_of(self, fitting: FittingJob) -> dict[str, Any]:
         """A job as the view shows it."""
-        job, look = fitting.job, self.stored.look
+        job, look, terms = fitting.job, self.stored.look, fitting.judged.terms
         sites = [
             key.removeprefix(COPIED) if key.startswith(COPIED) else self._names.get(key, "")
             for key in job.sources
@@ -200,8 +219,20 @@ class DigestNow:
             "company": job.company,
             "places": list(job.places),
             "countries": list(job.countries),
+            "where": [
+                JobPlace(country=place.country, region=place.region)
+                for place in fitting.judged.where
+            ],
             "workplace": job.workplace,
             "contract": job.contract,
+            "works": terms.workplace,
+            "contracts": list(terms.contracts),
+            "hours": list(terms.hours),
+            "pay": terms.pay,
+            "starts": terms.starts,
+            "lasts": terms.lasts,
+            "experience": terms.experience,
+            "open": list(fitting.judged.open),
             "level": fitting.level,
             "fields": list(fitting.judged.fields),
             "url": job.url,

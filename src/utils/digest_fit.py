@@ -10,23 +10,16 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import astuple, dataclass, replace
 from typing import Any, Final
 
 from src.utils.digest_person import Person
 from src.utils.found_jobs import FoundJob
-from src.utils.job_fit import (
-    Fit,
-    Judgment,
-    Wanted,
-    count_fit,
-    judge,
-    notes_on,
-    tools_named,
-)
+from src.utils.job_fit import Fit, count_fit, notes_on, tools_named
 from src.utils.job_levels import EVERY_LEVEL, JobLevel
 from src.utils.job_text import NO_TEXT, TextFacts, read_facts
 from src.utils.job_tools import has_own_tools, own_tools_in, proven_by
+from src.utils.job_wishes import Judgment, SeenJob, Wanted, judge
 from src.utils.match_career import PROOF_SECTIONS, hash_of
 
 # Several times as many as there are jobs, because the settings go back and forth.
@@ -81,14 +74,17 @@ class FittingJob:
     level: JobLevel
 
 
-def _facts_of(job: FoundJob) -> tuple[Hashable, ...]:
-    """Everything of a job that is judged."""
-    return (job.title, job.contract, job.department, job.places, job.workplace, job.text_hash)
+def _facts_of(job: SeenJob) -> tuple[Hashable, ...]:
+    """Everything of a job that is judged, but for its text."""
+    return (
+        job.title, job.contract, job.department, job.company, job.places, job.workplace,
+        job.posted_at, job.seen_at,
+    )  # fmt: skip
 
 
-def _depends_on_text(judged: Judgment) -> bool:
-    """Whether the text of a job can still change what its list says."""
-    return judged.needs_text or (not judged.left_out and judged.levels == ("unclear",))
+def _in_order(part: object) -> object:
+    """A part of what somebody looks for, in the same order each time."""
+    return sorted(part) if isinstance(part, frozenset) else part
 
 
 @dataclass(frozen=True)
@@ -101,8 +97,9 @@ class _Wish:
     @classmethod
     def of(cls, wanted: Wanted) -> _Wish:
         """The same key for the same wishes, in whatever order they are."""
-        sets = (wanted.fields, wanted.levels, wanted.countries, wanted.also, wanted.never)
-        return cls(wanted, hash_of([*(sorted(part) for part in sets), repr(wanted.own_fields)]))
+        places = sorted((place.country, sorted(place.regions)) for place in wanted.places)
+        parts = [_in_order(part) for part in astuple(replace(wanted, places=()))]
+        return cls(wanted, hash_of(repr((parts, places))))
 
 
 type _ReadTexts = Callable[[Iterable[FoundJob]], Mapping[Any, str]]
@@ -145,7 +142,7 @@ class JobJudge:
         self._wish = _Wish.of(wanted)
         # What the person kept is shown whatever they look for now, with the same number.
         self._any_wish = _Wish.of(
-            replace(wanted, levels=EVERY_LEVEL, countries=frozenset(), never=())
+            Wanted(wanted.fields, EVERY_LEVEL, wanted.own_fields, also=wanted.also)
         )
         self._person_key = hash_of(
             [sorted(person.spoken), person.has_doctorate, list(person.skills)]
@@ -161,11 +158,13 @@ class JobJudge:
 
     @staticmethod
     def _judged(job: FoundJob, wish: _Wish, texts: _Texts) -> Judgment:
-        key = (wish.key, *_facts_of(job))
+        seen = job.as_seen()
+        key = (wish.key, job.text_hash, *_facts_of(seen))
         if (known := _JUDGED.get(key)) is not None:
             return known
-        judged = judge(job.as_seen(), wish.wanted)
-        if job.text_hash and _depends_on_text(judged):
+        judged = judge(seen, wish.wanted)
+        # A text never brings back what the list of a job rules out, except for its level.
+        if job.text_hash and not judged.left_out:
             says = texts.facts_of(job)
             if says is None:
                 return judged

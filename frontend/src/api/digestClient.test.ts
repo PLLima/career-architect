@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { makeDigest, makeFoundJob, makeFoundJobDetails, makeProgress } from '../test/digest';
+import {
+  makeDigest,
+  makeFoundJob,
+  makeFoundJobDetails,
+  makeProgress,
+  wholeCountries,
+} from '../test/digest';
 import { ApiError, StudioApiClient } from './client';
 import type { LookEvent } from './digestTypes';
 
@@ -22,7 +28,7 @@ describe('the requests of the Job Digest', () => {
   const client = new StudioApiClient('');
   const digest = makeDigest();
   const page = { html: '<ul></ul>', text: 'Jobs', source: 'Example Network' };
-  const settings = { ...digest.settings, countries: ['France'] };
+  const settings = { ...digest.settings, places: wholeCountries('France') };
 
   afterEach(() => vi.unstubAllGlobals());
 

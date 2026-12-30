@@ -20,11 +20,11 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from src.utils.entry_checks import check_line, check_text
-from src.utils.job_fit import SeenJob
 from src.utils.job_harvest import MAX_TEXT_CHARS, OpenJob
 from src.utils.job_places import countries_of, is_remote
 from src.utils.job_sites import UUID, is_job_page, site_of
 from src.utils.job_text import FIT_VERSION, TextFacts, read_facts
+from src.utils.job_wishes import SeenJob
 from src.utils.latex_formatting import nfkd_key
 
 # As much of a name as an application holds.
@@ -111,8 +111,11 @@ class FoundJob(Stored):
             title=self.title,
             contract=self.contract,
             department=self.department,
+            company=self.company,
             places=self.places,
             workplace=self.workplace,
+            posted_at=self.posted_at,
+            seen_at=self.first_seen_at.date().isoformat(),
             says=says,
         )
 

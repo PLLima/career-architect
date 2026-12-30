@@ -1,6 +1,6 @@
 # Regions and towns of the world, for the Job Digest. Written by scripts/build_places.py.
 # Source: GeoNames (https://www.geonames.org), CC BY 4.0. Changed: selected, shortened, and the
-# towns of England put in its nine regions.
+# towns of England put in its nine regions, and regions redrawn that have changed since.
 # A region: "COUNTRY.CODE", name, short forms, other names. What is in it comes after it, with the
 # people in thousands, the name and other names; "=" is before a province or county, and the rest
 # are towns. The code of a region that is not known is empty.
@@ -20486,64 +20486,6 @@ DJ.07	Djibouti		djibouti city
 5	Damêrdjôg
 DJ.08	Arta		arta region|regiao de arta|regione di arta|region de arta
 17	Arta
-DK.17	Capital Region		hovedstaden|region hovedstaden|hauptstadtregion|region capital|regiao da capital
-1154	Copenhagen	kobenhavn|copenhague|kopenhagen|copenaghen|copenhaga
-95	Frederiksberg	frederiksberg kommune
-54	Hvidovre
-53	Avedøre
-48	Hørsholm
-46	Valby
-41	Rødovre	rodovre municipality|rodovre kommune
-40	Ballerup	ballerup municipality|ballerup kommune
-40	Charlottenlund
-37	Vanløse
-35	Helsingør	elsinore|elsinor|elseneur
-35	Hillerød
-35	Taastrup	tastrup
-30	Albertslund
-26	Allerød	allerod kommune|allerod municipality
-26	Indre By	inner city of copenhagen
-23	Glostrup	glostrup kommune|glostrup municipality
-21	Birkerød
-20	Brøndbyvester	brondby
-20	Farum
-20	Stenløse
-19	Hellerup
-19	Ishøj
-19	Karlebo
-18	Hedehusene
-17	Frederikssund
-17	Lillerød
-17	Vallensbæk
-15	Gammel Virum	old virum
-15	Skovlunde
-15	Virum
-14	Rønne
-13	Frederiksværk
-13	Værløse
-12	Brøndby Strand
-12	Dragør
-12	Espergærde
-11	Fløng
-11	Kongens Lyngby
-10	Christianshavn
-10	Mørkhøj
-10	Smørumnedre
-10	Tårnby
-9	Fredensborg
-9	Helsinge
-9	Humlebæk
-9	Hundested
-9	Måløv
-9	Trørød
-8	Nivå
-8	Vigerslev
-7	Gilleleje
-7	Slangerup
-6	Hellebæk
-6	Stavnsholt
-6	Ålsgårde
-5	Ølstykke
 DK.18	Central Jutland		jutland-central|region midtjylland|region central jutland|midtjylland|central denmark region|jutlandia central|jutland centrale|midden-jutland|region mitteljutland
 285	Århus	aarhus
 63	Randers
@@ -20608,33 +20550,6 @@ DK.19	North Denmark		jutland-du-nord|region nordjylland|north denmark region|nor
 6	Åbybro
 5	Hadsund
 5	Hirtshals
-DK.20	Zealand		sjaelland|region sjaelland|region zealand|region de selandia|selandia|seeland|zelandia|region seeland
-53	Klinteby Frihed
-52	Roskilde
-48	Greve Strand
-44	Næstved
-38	Køge
-32	Slagelse
-30	Holbæk
-23	Ringsted
-20	Nykøbing Falster
-18	Vordingborg
-17	Solrød Strand
-16	Kalundborg
-14	Korsør
-12	Haslev
-12	Nakskov
-11	Jyllinge
-10	Alholm
-8	Sorø
-7	Svinninge
-6	Maribo
-6	Skælskør
-6	Tune
-5	Borup
-5	Borup
-5	Nykøbing Sjælland
-5	Viby
 DK.21	South Denmark		danemark-du-sud|region syddanmark|region south denmark|region of southern denmark|dinamarca meridional|danimarca meridionale|zuid-denemarken|dinamarca do sul|region suddanemark
 181	Odense	ottensee
 72	Esbjerg
@@ -20668,6 +20583,90 @@ DK.21	South Denmark		danemark-du-sud|region syddanmark|region south denmark|regi
 5	Give
 5	Otterup
 5	Strib
+DK.E	Eastern Denmark		region ostdanmark|ostdanmark|region of eastern denmark|capital region|hovedstaden|region hovedstaden|hauptstadtregion|region capital|regiao da capital|zealand|sjaelland|region sjaelland|region zealand|region de selandia|selandia|seeland|zelandia|region seeland
+1154	Copenhagen	kobenhavn|copenhague|kopenhagen|copenaghen|copenhaga
+95	Frederiksberg	frederiksberg kommune
+54	Hvidovre
+53	Avedøre
+53	Klinteby Frihed
+52	Roskilde
+48	Greve Strand
+48	Hørsholm
+46	Valby
+44	Næstved
+41	Rødovre	rodovre municipality|rodovre kommune
+40	Ballerup	ballerup municipality|ballerup kommune
+40	Charlottenlund
+38	Køge
+37	Vanløse
+35	Helsingør	elsinore|elsinor|elseneur
+35	Hillerød
+35	Taastrup	tastrup
+32	Slagelse
+30	Albertslund
+30	Holbæk
+26	Allerød	allerod kommune|allerod municipality
+26	Indre By	inner city of copenhagen
+23	Glostrup	glostrup kommune|glostrup municipality
+23	Ringsted
+21	Birkerød
+20	Brøndbyvester	brondby
+20	Farum
+20	Nykøbing Falster
+20	Stenløse
+19	Hellerup
+19	Ishøj
+19	Karlebo
+18	Hedehusene
+18	Vordingborg
+17	Frederikssund
+17	Lillerød
+17	Solrød Strand
+17	Vallensbæk
+16	Kalundborg
+15	Gammel Virum	old virum
+15	Skovlunde
+15	Virum
+14	Korsør
+14	Rønne
+13	Frederiksværk
+13	Værløse
+12	Brøndby Strand
+12	Dragør
+12	Espergærde
+12	Haslev
+12	Nakskov
+11	Fløng
+11	Jyllinge
+11	Kongens Lyngby
+10	Alholm
+10	Christianshavn
+10	Mørkhøj
+10	Smørumnedre
+10	Tårnby
+9	Fredensborg
+9	Helsinge
+9	Humlebæk
+9	Hundested
+9	Måløv
+9	Trørød
+8	Nivå
+8	Sorø
+8	Vigerslev
+7	Gilleleje
+7	Slangerup
+7	Svinninge
+6	Hellebæk
+6	Maribo
+6	Skælskør
+6	Stavnsholt
+6	Tune
+6	Ålsgårde
+5	Borup
+5	Borup
+5	Nykøbing Sjælland
+5	Viby
+5	Ølstykke
 DM.02	Saint Andrew Parish		saint andrew|saint-andrew|parrocchia di saint andrew|parroquia de saint andrew
 3	Marigot
 2	Wesley
@@ -24432,7 +24431,7 @@ FR.24	Centre-Val de Loire		centro-valle della loira|centro-valle de loira|region
 5	Saint-Germain-du-Puy
 5	Saint-Pryvé-Saint-Mesmin
 5	Épernon
-FR.27	Bourgogne-Franche-Comté		borgogna-franca contea|borgonha-franco-condado|borgona-franco condado
+FR.27	Bourgogne-Franche-Comté		borgogna-franca contea|borgonha-franco-condado|borgona-franco condado|bourgogne|burgundy|franche-comte
 299	=Cote d'Or	cote-d'or|cote d or
 269	=Saône-et-Loire	saona y loira|saona e loira
 247	=Doubs	departement du doubs|departamento de doubs|departement doubs|dipartimento del doubs
@@ -24517,7 +24516,7 @@ FR.27	Bourgogne-Franche-Comté		borgogna-franca contea|borgonha-franco-condado|b
 5	Tonnerre
 5	Valdahon
 5	Valdoie
-FR.28	Normandy		normandie|normandia
+FR.28	Normandy		normandie|normandia|basse-normandie|haute-normandie
 794	=Seine-Maritime	sena maritimo|departement de la seine-maritime|senna marittima
 267	=Calvados	departement du calvados
 186	Le Havre	el havre
@@ -24608,7 +24607,7 @@ FR.28	Normandy		normandie|normandia
 5	Pacy-sur-Eure
 5	Saint-Marcel
 5	Saint-Valery-en-Caux
-FR.32	Hauts-de-France		nord-passo di calais-piccardia|altos da franca|alta francia
+FR.32	Hauts-de-France		nord-passo di calais-piccardia|altos da franca|alta francia|nord-pas-de-calais|picardie|picardy
 1940	=Département du Nord	norte|nord|north|noorderdepartement
 887	=Pas-de-Calais	departement du pas-de-calais|paso de calais|passo di calais
 325	=Oise
@@ -24836,7 +24835,7 @@ FR.32	Hauts-de-France		nord-passo di calais-piccardia|altos da franca|alta franc
 5	Saint-Étienne-au-Mont
 5	Santes
 5	Wormhout
-FR.44	Grand Est		grande leste|gran este|lotharingen
+FR.44	Grand Est		grande leste|gran este|lotharingen|alsace|lorraine|champagne-ardenne
 595	=Bas-Rhin	departement du bas-rhin|bajo rin|baixo reno|basso reno|bas-rhin (unterelsass)|elsass
 559	=Moselle	mosela|mosella|departement de la moselle
 424	=Meurthe et Moselle	departement de meurthe-et-moselle|meurthe y mosela|meurthe-et-moselle|meurthe e mosella
@@ -25231,7 +25230,7 @@ FR.53	Brittany		bretana|bretagne|region bretagne|bretagna|bretanha|brittany regi
 5	Quiberon
 5	Saint-Martin-des-Champs
 5	Theix
-FR.75	Nouvelle-Aquitaine		new aquitaine|aquitania-limosino-poitou-charentes|nueva aquitania|neuguitanien|nova aquitania
+FR.75	Nouvelle-Aquitaine		new aquitaine|aquitania-limosino-poitou-charentes|nueva aquitania|neuguitanien|nova aquitania|aquitaine|limousin|poitou-charentes
 967	=Gironde	departement de la gironde|gironda
 368	=Pyrénées-Atlantiques	departement des basses-pyrenees|pirineos atlanticos|pirineus atlanticos|pirenei atlantici
 265	Bordeaux	burdeos|bordeus
@@ -25401,7 +25400,7 @@ FR.75	Nouvelle-Aquitaine		new aquitaine|aquitania-limosino-poitou-charentes|nuev
 5	Saint-Georges-de-Didonne
 5	Salies-de-Béarn
 5	Égletons
-FR.76	Occitanie		region occitanie|region occitanie (pyrenees-mediterranee)|occitania|okzitanien
+FR.76	Occitanie		region occitanie|region occitanie (pyrenees-mediterranee)|occitania|okzitanien|midi-pyrenees|languedoc-roussillon
 890	=Upper Garonne	departement de la haute-garonne|alto garona|haute-garonne|alta garonna|haute garonne
 679	=Hérault
 512	Toulouse	tolosa|tolosa de francia
@@ -25575,7 +25574,7 @@ FR.76	Occitanie		region occitanie|region occitanie (pyrenees-mediterranee)|occit
 5	Saint-Clément-de-Rivière
 5	Valence
 5	Vic-en-Bigorre
-FR.84	Auvergne-Rhône-Alpes		alvernia-rodano-alpi|auvernia-rodano-alpes
+FR.84	Auvergne-Rhône-Alpes		alvernia-rodano-alpi|auvernia-rodano-alpes|rhone-alpes|auvergne
 1873	=Rhône	departement du rhone|rodano|nouveau-rhone
 617	=Isère
 521	Lyon	lione
@@ -44136,25 +44135,6 @@ KR.14	Gyeongsangbuk-do		gyeongbuk
 KR.15	Daegu		daegu-si
 2366	Daegu	daegu-si
 65	Hwawŏn
-KR.16	Jeollanam-do		jeonnam
-276	Suncheon
-269	Yeosu
-268	Mokpo	mogpo
-154	Gwangyang
-92	Muan
-89	Kwangyang
-60	Hwasun
-53	Sinan
-52	Yeongam
-52	Yeonggwang
-45	Damyang
-42	Jangseong
-42	Naju
-37	Boseong
-35	Jangheung
-30	Kurye
-24	Haenam
-20	Beolgyo
 KR.17	Chungcheongnam-do		chungnam
 659	Cheonan
 98	Asan
@@ -44170,9 +44150,6 @@ KR.17	Chungcheongnam-do		chungnam
 25	Kinzan
 25	Yŏnmu
 23	Taesal-li
-KR.18	Gwangju		gwangju-si
-1401	Gwangju	kwangju|gwangju-si
-434	Masan
 KR.19	Daejeon		
 1441	Daejeon	taejon|daejeon-si
 15	Sintansin
@@ -44196,6 +44173,27 @@ KR.21	Ulsan
 1098	Ulsan	ulsan-si
 KR.22	Sejong-si		sejong
 395	Sejong	sejong special self-governing city
+KR.JG	Jeonnam-Gwangju		gwangju special city|jeonnam-gwangju integrated special city|gwangju|gwangju-si|jeollanam-do|jeonnam
+1401	Gwangju	kwangju|gwangju-si
+434	Masan
+276	Suncheon
+269	Yeosu
+268	Mokpo	mogpo
+154	Gwangyang
+92	Muan
+89	Kwangyang
+60	Hwasun
+53	Sinan
+52	Yeongam
+52	Yeonggwang
+45	Damyang
+42	Jangseong
+42	Naju
+37	Boseong
+35	Jangheung
+30	Kurye
+24	Haenam
+20	Beolgyo
 KW.02	Al Asimah		capital governorate
 60	Kuwait City	ciudad de kuwait|kuwait-stadt|al-kuwait|madinat al-kuwait|koeweit|kuwait|koweit
 36	Ar Rābiyah
@@ -52052,147 +52050,55 @@ PH.05	Bicol Region		bicol-region|regiao de bicol|bicol|bicolandia
 5	Santo Domingo
 PH.06	Western Visayas		bisayas occidentales|visayas occidentales|visayas occidentale|visayas ocidentais
 474	Iloilo	iloilo city
-455	Bacolod City	bacolod
-454	Mansilingan
-211	Kabankalan
-193	Bago City	bago
 185	Roxas City
-129	Cadiz
-117	Himamaylan
-109	Talisay
-97	Escalante	escalante city
 93	Kalibo	kalibo town|pueblo de calivo
-87	Victorias	victorias city
-84	Binonga
-74	Sipalay
-72	Sagay	sagay city
-68	La Carlota
-64	Enrique B. Magalona
-62	Tinongan
-61	Ualog
 55	Estancia
 43	Passi
-40	Hinigaran
-39	Binalbagan
 37	Pandan
-34	Manapla
-30	Paraiso
-27	Pulupandan
-26	Maao
-24	Asia
-24	La Castellana
 20	Pacol
-20	Taloc
-19	Sumag	sum-ag
-17	Murcia
-16	Isabela
-15	Guiljungan
 14	Belison
-14	Carabalan
-14	Eustaquio Lopez
 14	Oton
-13	Codcod
 13	Janiuay
 13	Tigbauan
-13	Toboso
-12	Aguisan
 12	Balabag
 12	Barotac Nuevo
-12	Buluangan
-12	Quezon
 12	Trapiche
 11	Dao
-11	Guadalupe
-11	Luna
-11	Tuyum
-10	Dancalan
-10	Inayauan
 10	Pilar
 10	Pototan
-10	San Enrique
 9	Ajuy
-9	Alicante
 9	Barotac Viejo
-9	Calatrava
-9	Cauayan
-9	Concepcion
-9	Dos Hermanas
 9	Dumangas
 9	Miagao
-9	Palampas
-9	Payao
 9	Santa Barbara
-8	Bacuyangan
-8	Bolanon
-8	Buenavista
-8	Camingawan
-8	Colipapa
 8	Jordan
-8	Minuyan
-8	Miranda
-8	Pontevedra
-8	Sagang
 8	San Miguel
-8	San Pablo
-8	Su-ay
-8	Talaban
 7	Alimodian
-7	Antipolo
-7	Biao
-7	Cabacungan
 7	Concepcion
-7	Dulao
 7	Gibong
 7	Guimbal
 7	Guinticgan
-7	Ilog
 7	Lanot
-7	Mabini
-7	Minapasoc
-7	Nabulao
-7	Orong
 7	President Roxas
 7	Sibalom
-7	Tiglauigan
-7	Tortosa
-6	Andres Bonifacio
-6	Bato
 6	Bilao
 6	Buga
-6	Bugang
-6	Busay
-6	Cabadiangan
 6	Cabano
 6	Cabatuan
 6	Calinog
-6	Candoni
 6	Dingle
 6	Lambunao
-6	Lopez Jaena
-6	Mambagaton
 6	Mambusao
 6	Manoc-Manoc
 6	New Washington
 6	Patnongon
 6	Pavia
-6	Punao
 6	Salvacion
-6	Santol
-6	Tabu
 6	Ungca
-6	Vito
-5	Bulata
-5	Camindangan
-5	Canturay
 5	Dulangan
 5	Ivisan
-5	La Granja
 5	Leon
-5	Libacao
-5	Manlucahoc
-5	Napoles
 5	Panitan
-5	Plaridel
 5	San Pedro
 5	Semirara
 5	Tabuc Pontevedra
@@ -52204,13 +52110,9 @@ PH.07	Central Visayas		bisayas centrales|visayas centrales|visayas centrale|visa
 207	Toledo	toledo city
 139	Naga	naga city
 133	Talisay	talisay city
-127	Bayawan
-114	Dumaguete	dumaguete city
 95	Daanbantayan
-88	Bais
 87	Bantayan
 86	Tagbilaran City	tagbilaran|city of tagbilaran
-85	Tanjay	tanjay city
 70	Danao
 62	Minglanilla
 60	Cogan
@@ -52218,17 +52120,13 @@ PH.07	Central Visayas		bisayas centrales|visayas centrales|visayas centrale|visa
 49	Consolacion
 49	Inabanga
 49	Liloan
-45	Canlaon
 41	Carcar
 33	Jagna
 33	Jetafe	getafe
 29	Cordova
-28	Sibulan
-26	Santa Catalina
 24	Bogo	bogo city
 24	San Fernando
 23	Apas
-23	Guihulñgan
 23	Pinamungahan
 22	Balamban
 20	Danao
@@ -52236,21 +52134,14 @@ PH.07	Central Visayas		bisayas centrales|visayas centrales|visayas centrale|visa
 16	Loboc
 14	Ocaña
 12	Medellin
-12	Pamplona
 11	Buanoy
 11	Guadalupe
 11	Perrelos
 11	Talibon
 11	Tibigan
 10	Jaclupan
-10	Nalundan
-10	Nangka
-10	Siquijor
-10	Vallehermoso
 9	Bogo
-9	Bonawon
 9	Loon
-9	Manalongon
 9	San Francisco
 9	San Isidro
 8	Asturias
@@ -52265,40 +52156,26 @@ PH.07	Central Visayas		bisayas centrales|visayas centrales|visayas centrale|visa
 7	Can-asujan
 7	Inayagan
 7	Lipayran
-7	Malaiba
-7	Mayabon
 7	Moalboal
 7	Nangka
 7	Panglao
-7	Siaton
 6	Anonang
 6	Argao
 6	Bonbon
 6	Cayang
-6	Enrique Villanueva
 6	Kauit
-6	La Libertad
 6	Langtad
 6	Lunas
-6	Mabinay
 6	Mabini
 6	Madridejos
-6	Maninihon
 6	Mantalongon
-6	Novallas
 6	Obong
 6	Patao
 6	Tinaan
-6	Zamboanguita
-5	Bacong
 5	Bien Unido
 5	Esperanza
-5	Hibaiyo
-5	Maloh
-5	Nagbalaye
 5	Nailong
 5	San Francisco
-5	Tabuan
 5	Tajao
 5	Tapon
 5	Valencia
@@ -52762,6 +52639,128 @@ PH.15	Cordillera		la cordillera|region administrative de la cordillere|regione a
 6	Loacan
 5	Liwan
 5	Monamon
+PH.18	Negros Island Region		nir|negros|negros island
+455	Bacolod City	bacolod
+454	Mansilingan
+211	Kabankalan
+193	Bago City	bago
+129	Cadiz
+127	Bayawan
+117	Himamaylan
+114	Dumaguete	dumaguete city
+109	Talisay
+97	Escalante	escalante city
+88	Bais
+87	Victorias	victorias city
+85	Tanjay	tanjay city
+84	Binonga
+74	Sipalay
+72	Sagay	sagay city
+68	La Carlota
+64	Enrique B. Magalona
+62	Tinongan
+61	Ualog
+45	Canlaon
+40	Hinigaran
+39	Binalbagan
+34	Manapla
+30	Paraiso
+28	Sibulan
+27	Pulupandan
+26	Maao
+26	Santa Catalina
+24	Asia
+24	La Castellana
+23	Guihulñgan
+20	Taloc
+19	Sumag	sum-ag
+17	Murcia
+16	Isabela
+15	Guiljungan
+14	Carabalan
+14	Eustaquio Lopez
+13	Codcod
+13	Toboso
+12	Aguisan
+12	Buluangan
+12	Pamplona
+12	Quezon
+11	Guadalupe
+11	Luna
+11	Tuyum
+10	Dancalan
+10	Inayauan
+10	Nalundan
+10	Nangka
+10	San Enrique
+10	Siquijor
+10	Vallehermoso
+9	Alicante
+9	Bonawon
+9	Calatrava
+9	Cauayan
+9	Concepcion
+9	Dos Hermanas
+9	Manalongon
+9	Palampas
+9	Payao
+8	Bacuyangan
+8	Bolanon
+8	Buenavista
+8	Camingawan
+8	Colipapa
+8	Minuyan
+8	Miranda
+8	Pontevedra
+8	Sagang
+8	San Pablo
+8	Su-ay
+8	Talaban
+7	Antipolo
+7	Biao
+7	Cabacungan
+7	Dulao
+7	Ilog
+7	Mabini
+7	Malaiba
+7	Mayabon
+7	Minapasoc
+7	Nabulao
+7	Orong
+7	Siaton
+7	Tiglauigan
+7	Tortosa
+6	Andres Bonifacio
+6	Bato
+6	Bugang
+6	Busay
+6	Cabadiangan
+6	Candoni
+6	Enrique Villanueva
+6	La Libertad
+6	Lopez Jaena
+6	Mabinay
+6	Mambagaton
+6	Maninihon
+6	Novallas
+6	Punao
+6	Santol
+6	Tabu
+6	Vito
+6	Zamboanguita
+5	Bacong
+5	Bulata
+5	Camindangan
+5	Canturay
+5	Hibaiyo
+5	La Granja
+5	Libacao
+5	Maloh
+5	Manlucahoc
+5	Nagbalaye
+5	Napoles
+5	Plaridel
+5	Tabuan
 PH.40	Calabarzon		
 914	Antipolo	antipolo city
 575	Calamba	calamba city
@@ -73268,7 +73267,7 @@ VN.04	Cao Bằng Province		cao bang|provincia di cao bang
 9	Thị Trấn Đông Khê	thi tran gjong khe
 7	Thị Trấn Nguyên Bình
 6	Thị Trấn Tĩnh Túc
-VN.08	Tuyen Quang		
+VN.08	Tuyen Quang		ha giang
 119	Bắc Quang
 105	Tuyên Quang
 56	Hà Giang
@@ -73300,7 +73299,7 @@ VN.14	Sơn La Province		son la|provincia di son la
 106	Sơn La
 23	Chiềng Cơi
 16	Ít Ong
-VN.15	Lao Cai		
+VN.15	Lao Cai		yen bai
 131	Lào Cai	laos
 101	Yên Bái
 68	Nghĩa Lộ
@@ -73313,7 +73312,7 @@ VN.15	Lao Cai
 7	Thị Trấn Khánh Yên
 6	Si Ma Cai
 5	Nông Trường Trần Phú
-VN.19	Thai Nguyen		
+VN.19	Thai Nguyen		bac kan
 420	Thái Nguyên
 231	Phổ Yên
 179	Thị Trấn Đại Từ	thi tran gjai tu
@@ -73344,7 +73343,7 @@ VN.22	Quảng Ninh		provincia di quang ninh
 13	Thị Trấn Bình Liêu
 7	Cô Tô
 7	Thị Trấn Cái Rồng
-VN.24	Bac Ninh		
+VN.24	Bac Ninh		bac giang
 450	Bắc Giang
 288	Bắc Ninh
 206	Việt Yên	viet yen district|distretto di viet yen
@@ -73358,7 +73357,7 @@ VN.24	Bac Ninh
 8	Nhã Nam
 7	Bắc Lũng
 6	Cao Thượng
-VN.25	Phu Tho		
+VN.25	Phu Tho		vinh phuc|hoa binh
 415	Việt Trì
 180	Phúc Yên
 119	Vĩnh Yên
@@ -73373,20 +73372,20 @@ VN.25	Phu Tho
 7	Thị Trấn Thanh Hà
 6	Bích Chu
 6	Vĩnh Tường
-VN.31	Hai Phong		
+VN.31	Hai Phong		hai duong
 2625	Haiphong	hai phong
 241	Hải Dương
 220	Chí Linh
 118	Kiến An
 51	Đố Sơn	gjo son
 30	Cát Bà
-VN.33	Hưng Yên Province		
+VN.33	Hưng Yên Province		hung yen|thai binh
 119	Hưng Yên
 116	Mỹ Hào
 53	Thái Bình
 39	Lương Bằng
 25	Ecopark
-VN.37	Ninh Binh		
+VN.37	Ninh Binh		ha nam|nam dinh
 448	Nam Định	nam gjinh
 319	Hoa Lư	ninh binh
 137	Phủ Lý
@@ -73442,7 +73441,7 @@ VN.42	Hà Tĩnh Province		ha tinh|provincia di ha tinh
 6	Sơn Lộc
 6	Đồng Lộc	gjong loc
 5	Phú Lộc
-VN.44	Quang Tri		
+VN.44	Quang Tri		quang binh
 164	Ðông Hà	dong ha
 134	Đồng Hới	gjong hoi
 106	Ba Đồn	ba gjon
@@ -73462,7 +73461,7 @@ VN.46	Thừa Thiên Huế Province		provincia de thua thien hue|province de thua
 73	Hương Trà
 11	Lăng Cô
 5	A Lưới
-VN.48	Da Nang City		
+VN.48	Da Nang		da nang city|quang nam
 1276	Da Nang	danang
 227	Điện Bàn	gjien ban
 201	Thanh Khê
@@ -73486,7 +73485,7 @@ VN.48	Da Nang City
 8	Đại Cường	gjai cuong
 7	Trà My
 6	Đại Tân	gjai tan
-VN.51	Quang Ngai		
+VN.51	Quang Ngai		kon tum
 278	Quảng Ngãi	thanh pho quang ngai
 206	Kon Tum
 156	Đức Phổ	gjuc pho
@@ -73494,21 +73493,21 @@ VN.51	Quang Ngai
 24	Mỹ Lại
 22	Lý Sơn
 7	Măng Đen	mang gjen
-VN.52	Gia Lai		
+VN.52	Gia Lai		binh dinh
 519	Qui Nhon	quy nhon
 308	An Nhơn
 114	Pleiku	plei cu
 82	An Khê
 35	A Yun Pa
 12	Phú Túc
-VN.56	Khanh Hoa		
+VN.56	Khanh Hoa		ninh thuan
 579	Nha Trang
 231	Ninh Hòa
 208	Phan Rang-Tháp Chàm	phan rang
 147	Cam Ranh
 30	Tu Bông
 16	Khánh Hải
-VN.66	Dak Lak		
+VN.66	Dak Lak		phu yen
 434	Buôn Ma Thuột
 156	Tuy Hòa
 128	Buôn Hồ
@@ -73525,7 +73524,7 @@ VN.66	Dak Lak
 8	Buôn Tur
 7	Ea Súp
 5	Liên Sơn
-VN.68	Lam Dong		
+VN.68	Lam Dong		dak nong|binh thuan
 258	Ðà Lạt	da lat
 229	Phan Thiết
 171	Bảo Lộc
@@ -73538,7 +73537,7 @@ VN.68	Lam Dong
 16	Đinh Văn	gjinh van
 15	Ea T’ling	ea t'ling
 12	Ea Pô
-VN.75	Dong Nai		
+VN.75	Dong Nai		binh phuoc
 1272	Biên Hòa
 253	Xuân Lộc
 171	Long Khánh
@@ -73550,8 +73549,8 @@ VN.75	Dong Nai
 15	Bình Long
 15	Phước Hòa
 11	Lộc Ninh
-VN.79	Ho Chi Minh City (HCMC)		
-14003	Ho Chi Minh City	ho chi minh ville|ho-chi-minh-ville|ho-chi-minh-stadt|ciudad ho chi minh|ho chi minh|ho chi minhstad|cidade de ho chi minh|hcmv
+VN.79	Ho Chi Minh City		ho chi minh city (hcmc)|binh duong|ba ria-vung tau|hcmc
+14003	Ho Chi Minh City	ho chi minh ville|ho-chi-minh-ville|ho-chi-minh-stadt|ciudad ho chi minh|ho chi minh|ho chi minhstad|cidade de ho chi minh|hcmv|hcmc|saigon
 589	Thuận An
 561	Chợ Lớn
 552	Bình Thạnh
@@ -73589,7 +73588,7 @@ VN.79	Ho Chi Minh City (HCMC)
 9	Ấp Xuân Sơn
 7	Côn Sơn
 6	Xã An Ngãi
-VN.80	Tay Ninh		
+VN.80	Tay Ninh		long an
 215	Tân An
 162	Trảng Bàng
 152	Cần Giuộc
@@ -73599,7 +73598,7 @@ VN.80	Tay Ninh
 48	Phú Khương
 36	Dương Minh Châu
 5	Xóm Bến Củi
-VN.82	Dong Thap		
+VN.82	Dong Thap		tien giang
 271	Mỹ Tho
 215	Sa Dec
 212	Cao Lãnh
@@ -73612,7 +73611,7 @@ VN.82	Dong Thap
 9	Sa Rài
 9	Ấp Tân Mỹ
 8	Tân Ninh
-VN.86	Vinh Long		
+VN.86	Vinh Long		ben tre|tra vinh
 160	Trà Vinh	thanh pho tra vinh
 138	Vĩnh Long
 124	Bến Tre
@@ -73620,7 +73619,7 @@ VN.86	Vinh Long
 70	Duyên Hải
 10	Thạnh Phú
 9	Ấp Tân Ngãi
-VN.91	An Giang		
+VN.91	An Giang		kien giang
 460	Rạch Giá
 294	Phu Quoc	koh trol
 286	Long Xuyên
@@ -73644,7 +73643,7 @@ VN.91	An Giang
 12	Nhà Bàng
 12	Ấp Phú Hòa
 10	Ấp Bình Chánh
-VN.92	Can Tho City		
+VN.92	Can Tho		can tho city|soc trang|hau giang
 1507	Cần Thơ
 221	Sóc Trăng
 184	Vĩnh Châu
@@ -73663,7 +73662,7 @@ VN.92	Can Tho City
 24	Vị Thanh
 15	Phú Lộc
 6	Khu Vực Chín
-VN.96	Ca Mau		
+VN.96	Ca Mau		bac lieu
 226	Cà Mau
 156	Bạc Liêu
 145	Giá Rai

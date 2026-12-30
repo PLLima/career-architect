@@ -49,7 +49,19 @@ _WRITTEN = {
     "United States/New York",
     "Trinidad and Tobago": "Trinidad and Tobago/",
     "Milano (MI)": "Italy/Lombardy",
-    "Kobenhavn": "Denmark/Capital Region",
+    "Kobenhavn": "Denmark/Eastern Denmark",
+    "Region Sjælland": "Denmark/Eastern Denmark",
+    "Gwangju, South Korea": "South Korea/Jeonnam-Gwangju",
+    "Bacolod, Philippines": "Philippines/Negros Island Region",
+    "Iloilo City, Philippines": "Philippines/Western Visayas",
+    "Perth, WA": "Australia/Western Australia",
+    "Portland, OR": "United States/Oregon",
+    "São Luís, MA": "Brazil/Maranhão",
+    "Bern, BE": "Switzerland/Bern",
+    "Hoi An": "Vietnam/Da Nang",
+    "Bình Dương": "Vietnam/Ho Chi Minh City",
+    "Saigon": "Vietnam/Ho Chi Minh City",
+    "Rhône-Alpes": "France/Auvergne-Rhône-Alpes",
     "Tbilisi, Georgia": "Georgia/Tbilisi",
     "Atlanta, Georgia": "United States/Georgia",
     "Cape Town, Western Cape, South Africa": "South Africa/Western Cape",
@@ -148,6 +160,8 @@ class BuildTest(unittest.TestCase):
         self._write("admin1CodesASCII.txt", [
             _row("DE.02", "Bavaria", "Bavaria", "1"), _row("GB.ENG", "England", "England", "2"),
             _row("XX.01", "Nowhere", "Nowhere", "3"),
+            _row("DK.17", "Capital Region", "Capital Region", "11"),
+            _row("DK.20", "Zealand", "Zealand", "12"), _row("PH.06", "Western", "Western", "13"),
         ])  # fmt: skip
         self._write("admin2Codes.txt", [
             _row("GB.ENG.G5", "Kent", "Kent", "4"), _row("DE.02.091", "Upper", "Upper", "5"),
@@ -158,6 +172,9 @@ class BuildTest(unittest.TestCase):
             _town("8", "Aying", "Aying", "DE", "02", "091", people=5_100),
             _town("9", "Monaco", "Monaco", "MC", "00", "", people=32_000),
             _town("10", "Lost", "Lost", "XX", "01", "", people=90_000),
+            _town("14", "Sorø", "Soro", "DK", "20", "340", people=8_000),
+            _town("15", "Bacolod", "Bacolod", "PH", "06", "H3", people=600_000),
+            _town("16", "Iloilo", "Iloilo", "PH", "06", "30", people=457_000),
         ])  # fmt: skip
         self._write("alternateNamesV2.txt", [
             _row("1", "1", "abbr", "BY", "", "", "", ""), _row("2", "1", "de", "Bayern", "1"),
@@ -166,6 +183,7 @@ class BuildTest(unittest.TestCase):
             _row("6", "6", "en", "Мюнхен", "", "", "", ""),
             _row("7", "8", "en", "Eying", "", "", "", ""),
             _row("8", "99", "en", "Elsewhere", "", "", "", ""),
+            _row("9", "12", "da", "Region Sjælland", "", "", "", ""),
         ])  # fmt: skip
 
     def _write(self, name: str, rows: list[str]) -> None:
@@ -190,9 +208,12 @@ class BuildTest(unittest.TestCase):
             "DE.02\tBavaria\tBY\tbayern\n1505\tMünchen\tmunich\n50\tCampus\tthe campus\n5\tAying",
             "GB.SE\tSouth East England\t\t\n108\t=Kent\n108\tMaidstone",
             "MC.\t\t\t\n32\tMonaco",
+            "of eastern denmark|capital region|zealand|region sjaelland\n8\tSorø",
+            "PH.06\tWestern\t\t\n457\tIloilo\nPH.18\tNegros Island Region\t\t",
         ):
             self.assertIn(part, text)
         self.assertNotIn("Lost", "".join(written))
+        self.assertNotIn("DK.20", text)
 
 
 if __name__ == "__main__":

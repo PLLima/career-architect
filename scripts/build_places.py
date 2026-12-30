@@ -24,7 +24,7 @@ from src.utils.safe_files import write_file
 _HEADER: Final = """\
 # Regions and towns of the world, for the Job Digest. Written by scripts/build_places.py.
 # Source: GeoNames (https://www.geonames.org), CC BY 4.0. Changed: selected, shortened, and the
-# towns of England put in its nine regions.
+# towns of England put in its nine regions, and regions redrawn that have changed since.
 # A region: "COUNTRY.CODE", name, short forms, other names. What is in it comes after it, with the
 # people in thousands, the name and other names; "=" is before a province or county, and the rest
 # are towns. The code of a region that is not known is empty.
@@ -54,10 +54,32 @@ _ENGLAND: Final[Mapping[str, tuple[str, str]]] = {
 _ENGLISH_REGION: Final = {
     county: code for code, (_, counties) in _ENGLAND.items() for county in counties.split()
 }
+# Regions that have changed since, by their new code: the name, other names, and the regions or
+# provinces of the data that are in them now. The names of a whole region go on naming the new one.
+_REDRAWN: Final[Mapping[str, tuple[str, str, str]]] = {
+    # Two regions became one on January 1, 2027 (law 699 of 2025).
+    "DK.E": (
+        "Eastern Denmark", "region ostdanmark|ostdanmark|region of eastern denmark",
+        "DK.17 DK.20",
+    ),
+    # A province and a city became one on July 1, 2026.
+    "KR.JG": (
+        "Jeonnam-Gwangju", "gwangju special city|jeonnam-gwangju integrated special city",
+        "KR.16 KR.18",
+    ),
+    # Made of provinces of two other regions in June 2024 (Republic Act 12000).
+    "PH.18": ("Negros Island Region", "nir|negros|negros island", "PH.06.H3 PH.07.46 PH.07.69"),
+}  # fmt: skip
+_NEW_REGION: Final = {
+    part: code.partition(".")[2]
+    for code, (_, _, parts) in _REDRAWN.items()
+    for part in parts.split()
+}
 # How a region is called in the app, where the name in the data is not the usual one.
 _NAMES: Final[Mapping[str, str]] = {
     "DE.16": "Berlin", "DE.08": "Rhineland-Palatinate", "FR.75": "Nouvelle-Aquitaine",
-    "BR.07": "Distrito Federal", "DE.01": "Baden-Württemberg",
+    "BR.07": "Distrito Federal", "DE.01": "Baden-Württemberg", "VN.48": "Da Nang",
+    "VN.79": "Ho Chi Minh City", "VN.92": "Can Tho",
 }  # fmt: skip
 # Short names and areas that people write, and that the data does not have.
 _ALSO: Final[Mapping[str, str]] = {
@@ -72,7 +94,7 @@ _ALSO: Final[Mapping[str, str]] = {
     "IN.16 Mumbai": "bombay|navi mumbai",
     "IN.10 Gurugram": "gurgaon",
     "IN.19 Bengaluru": "bangalore",
-    "VN.20 Ho Chi Minh City": "hcmc|saigon",
+    "VN.79 Ho Chi Minh City": "hcmc|saigon",
     "IL.05 Tel Aviv": "tel aviv-yafo|tel aviv-jaffa",
     "PL.77 Kraków": "cracow|krakow",
     "RS.SE Belgrade": "beograd",
@@ -80,6 +102,38 @@ _ALSO: Final[Mapping[str, str]] = {
     "US.MA Boston": "greater boston",
     "US.IL Chicago": "greater chicago|chicagoland",
     "CA.08 Toronto": "gta|greater toronto",
+    # The regions of France until 2016, which postings still name.
+    "FR.27": "bourgogne|burgundy|franche-comte",
+    "FR.28": "basse-normandie|haute-normandie",
+    "FR.32": "nord-pas-de-calais|picardie|picardy",
+    "FR.44": "alsace|lorraine|champagne-ardenne",
+    "FR.75": "aquitaine|limousin|poitou-charentes",
+    "FR.76": "midi-pyrenees|languedoc-roussillon",
+    "FR.84": "rhone-alpes|auvergne",
+    # The provinces of Vietnam until July 2025.
+    "VN.08": "ha giang",
+    "VN.15": "yen bai",
+    "VN.19": "bac kan",
+    "VN.25": "vinh phuc|hoa binh",
+    "VN.24": "bac giang",
+    "VN.33": "hung yen|thai binh",
+    "VN.31": "hai duong",
+    "VN.37": "ha nam|nam dinh",
+    "VN.44": "quang binh",
+    "VN.48": "quang nam",
+    "VN.51": "kon tum",
+    "VN.52": "binh dinh",
+    "VN.56": "ninh thuan",
+    "VN.68": "dak nong|binh thuan",
+    "VN.66": "phu yen",
+    "VN.79": "binh duong|ba ria-vung tau|hcmc",
+    "VN.75": "binh phuoc",
+    "VN.80": "long an",
+    "VN.92": "soc trang|hau giang",
+    "VN.86": "ben tre|tra vinh",
+    "VN.82": "tien giang",
+    "VN.96": "bac lieu",
+    "VN.91": "kien giang",
 }
 # Places of work that are no town, with the region they are in.
 _MORE_TOWNS: Final = (
@@ -103,8 +157,11 @@ def _is_latin(name: str) -> bool:
 
 
 def _region_of(country: str, region: str, county: str) -> str:
-    """The region of a town; one in England is in one of the nine."""
-    return _ENGLISH_REGION.get(county, "") if (country, region) == ("GB", "ENG") else region
+    """The region of a town today; one in England is in one of the nine."""
+    if (country, region) == ("GB", "ENG"):
+        return _ENGLISH_REGION.get(county, "")
+    whole = f"{country}.{region}"
+    return _NEW_REGION.get(f"{whole}.{county}") or _NEW_REGION.get(whole, region)
 
 
 class _Names:
@@ -146,8 +203,12 @@ def build(folder: Path) -> str:
 
     lines: dict[str, list[tuple[int, str]]] = {}
     heads: dict[str, str] = {}
+    former: dict[str, list[str]] = defaultdict(list)
     for code, (name, number) in regions.items():
         if code[:2] not in COUNTRY_NAMES or code == "GB.ENG":
+            continue
+        if code in _NEW_REGION:
+            former[f"{code[:2]}.{_NEW_REGION[code]}"] += [name, *names.other[number]]
             continue
         shown = _NAMES.get(code, name)
         own = code.partition(".")[2]
@@ -157,6 +218,9 @@ def build(folder: Path) -> str:
         heads[code] = f"{shown}\t{'|'.join(dict.fromkeys(known))}\t{_joined(others, [shown])}"
     for own, (shown, _) in _ENGLAND.items():
         heads[f"GB.{own}"] = f"{shown}\t\t"
+    for code, (shown, new_names, _) in _REDRAWN.items():
+        known_as = [*new_names.split("|"), *former[code]]
+        heads[code] = f"{shown}\t\t{_joined(known_as, [shown])}"
 
     people_in: dict[str, int] = defaultdict(int)
     for row in towns:

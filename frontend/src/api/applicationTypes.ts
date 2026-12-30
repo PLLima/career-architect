@@ -119,6 +119,8 @@ export interface FoundThrough {
   source: PostingSource | null;
   /** Only when the source is an event. */
   event_name: string;
+  /** What it was, only when the source is "Something else". */
+  source_detail: string;
 }
 
 /** What can be edited in an application, besides its posting. */

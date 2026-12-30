@@ -279,6 +279,13 @@ export const applicationTests = {
     await app.field('Search').fill('forum test');
     await app.sees('Showing 1 of 2 applications');
     await app.sees(app.application('Robot Engineer'));
+    const again = await openDialog(app, 'Edit Application');
+    await app.choose('Found through', 'Something else', again);
+    await app.field('What it was (optional)', again).fill('A poster TEST');
+    await save(app, again, 'Save Application');
+    await app.field('Search').fill('poster test');
+    await app.sees('A poster TEST', app.application('Robot Engineer'));
+    await app.seesNo('Forum TEST 2026');
   },
   'TRK-9': async (app) => {
     await app.addApplication();

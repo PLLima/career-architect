@@ -368,6 +368,7 @@ class ApplicationRepository:
                 stage_order=read_stage_order(application),
                 source=application["source"],
                 event_name=application["eventName"],
+                source_detail=read_text(application, "sourceDetail"),
                 applied_at=read_applied_at(application["statusHistory"]),
                 channel=read_text(application, "channel") or None,
                 sent_documents=[str(name) for name in application.get("sentDocuments") or []],
@@ -489,6 +490,7 @@ class ApplicationRepository:
                 ),
                 "source": details.source,
                 "eventName": details.event_name,
+                "sourceDetail": details.source_detail,
                 "sentDocuments": list(details.sent_documents),
                 "channel": details.channel,
                 "answeredQuestions": [_stored_answer(item) for item in details.answered_questions],
@@ -745,6 +747,7 @@ class ApplicationRepository:
         fields = {
             "source": entered.source,
             "eventName": entered.event_name,
+            "sourceDetail": entered.source_detail,
             "statusHistory": [_stored_step(entered.step)],
         }
         with _CREATING:

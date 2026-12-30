@@ -493,6 +493,7 @@ describe('ApplicationsView', () => {
       channel: 'in_person',
       source: 'event',
       event_name: 'Forum',
+      source_detail: '',
       history: [
         { stage: 'preparation', state: 'to_do', date: '2026-11-30', note: '' },
         { stage: 'documents', state: 'waiting', date: '2026-12-02', note: '' },
@@ -763,6 +764,30 @@ describe('ApplicationsView', () => {
     expect(loadStoredObject(APPLICATION_DRAFT_KEY).draft).toEqual({ company: 'Acme SA' });
   });
 
+  it('says in your words how you found a position when nothing on the list fits', async () => {
+    const user = userEvent.setup();
+    const other = makeApplication({ source: 'other', source_detail: 'A poster in the library' });
+    const { api } = await renderView([other, SECOND]);
+    const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(other);
+    press(card(), 'Details');
+    expect(card().getByText('A poster in the library')).toBeInTheDocument();
+    press(card(), 'Edit Application');
+    const field = () => dialog().queryByRole('textbox', { name: 'What it was (optional)' });
+    expect(field()).toHaveValue('A poster in the library');
+    chooseOption(dialog().getByRole('combobox', { name: 'Found through' }), 'A recruiter');
+    expect(field()).toBeNull();
+    chooseOption(dialog().getByRole('combobox', { name: 'Found through' }), 'Something else');
+    await user.clear(field()!);
+    await user.type(field()!, 'x'.repeat(201));
+    press(dialog(), 'Save Application');
+    expect(dialog().getByText('Use at most 200 characters.')).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.change(field()!, { target: { value: 'A radio ad' } });
+    press(dialog(), 'Save Application');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(update.mock.calls[0][1]).toMatchObject({ source: 'other', source_detail: 'A radio ad' });
+  });
+
   it('says so when the application of a kept form is gone', async () => {
     window.localStorage.setItem(
       APPLICATION_DRAFT_KEY,
@@ -883,6 +908,7 @@ describe('ApplicationsView', () => {
         },
         source: 'event',
         event_name: 'Career Day',
+        source_detail: '',
         step: { stage: 'assessment', state: 'to_do', date: '2026-12-24', note: 'In the town hall.' },
       });
       // The last one by its title, so it is on the last page.

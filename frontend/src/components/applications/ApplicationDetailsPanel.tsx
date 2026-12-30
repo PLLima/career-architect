@@ -26,7 +26,7 @@ import {
   DOCUMENT_NAMES,
   ORIGIN_LABELS,
   POSTING_STATUS_LABELS,
-  SOURCE_LABELS,
+  foundThrough,
   documentsOf,
   hasBrief,
 } from './applicationMeta';
@@ -128,7 +128,7 @@ export function ApplicationDetailsPanel({
   const facts = [
     ['Applied on', application.applied_at],
     ['How you applied', application.channel && CHANNEL_LABELS[application.channel]],
-    ['Found through', application.source && SOURCE_LABELS[application.source]],
+    ['Found through', foundThrough(application)],
     ['Event', application.event_name],
     ["Employer's reference", posting.external_id],
     ['Job posting', posting.status !== 'unknown' && POSTING_STATUS_LABELS[posting.status]],

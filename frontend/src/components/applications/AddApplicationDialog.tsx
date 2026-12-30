@@ -48,13 +48,15 @@ export function AddApplicationDialog({
       country: '',
       source: null,
       event_name: '',
+      source_detail: '',
       description: '',
       status: 'preparation/to_do',
       date: today(),
       note: '',
     },
   });
-  const { title, company, country, source, event_name, description, status, date, note } = draft;
+  const { title, company, country, description, status, date, note } = draft;
+  const { source, event_name, source_detail } = draft;
 
   const { links, waitsFor } = usePostingLinks(readLink, edit);
 
@@ -82,6 +84,7 @@ export function AddApplicationDialog({
             },
             source,
             event_name,
+            source_detail,
             step: { ...statusOf(key), date, note },
           });
         }

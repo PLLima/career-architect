@@ -81,8 +81,9 @@ _POSTING_NAMES: Final = {
     "external_id": "externalId", "status": "status", "brief": "brief",
 }  # fmt: skip
 _DETAIL_NAMES: Final = {
-    "source": "source", "event_name": "eventName", "sent_documents": "sentDocuments",
-    "channel": "channel", "company_research": "companyResearchSummary", "notes": "notes",
+    "source": "source", "event_name": "eventName", "source_detail": "sourceDetail",
+    "sent_documents": "sentDocuments", "channel": "channel",
+    "company_research": "companyResearchSummary", "notes": "notes",
 }  # fmt: skip
 _STEP_NAMES: Final = {name: name for name in ("stage", "state", "date", "note")}
 _ANSWER_NAMES: Final = {

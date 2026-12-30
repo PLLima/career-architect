@@ -3,6 +3,7 @@ import type {
   Application,
   BriefPart,
   Channel,
+  FoundThrough,
   PostingBrief,
   PostingSource,
   PostingStatus,
@@ -22,6 +23,10 @@ export const SOURCE_LABELS: Record<PostingSource, string> = {
   school: 'My school',
   other: 'Something else',
 };
+
+/** How a position was found, in the person's own words if none of the others fits, or "". */
+export const foundThrough = ({ source, source_detail: detail }: FoundThrough): string =>
+  (source === 'other' && detail) || (source ? SOURCE_LABELS[source] : '');
 
 /** The options of a list from its labels, in their order. */
 export const optionsOf = <T extends string>(labels: Record<T, string>): SelectOption<T>[] =>

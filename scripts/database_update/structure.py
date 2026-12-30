@@ -373,6 +373,7 @@ _APPLICATION: dict[str, Shape] = {
     "coverLetterId": _or_nothing(_ID),
     "source": _or_nothing(_one_of(*get_args(PostingSource))),
     "eventName": _TEXT,
+    "sourceDetail?": _TEXT,
     "sentDocuments": [_one_of("resume", COVER_LETTER)],
     "channel": _or_nothing(_one_of(*get_args(Channel))),
     "stageOrder?": [_one_of(*get_args(Stage))],

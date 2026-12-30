@@ -156,6 +156,7 @@ export function makeApplication({
     },
     source: 'company_site',
     event_name: '',
+    source_detail: '',
     history,
     status: history[history.length - 1],
     stage_order: [],

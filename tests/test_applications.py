@@ -577,11 +577,18 @@ class ChangingTest(ApplicationsTest):
         )
         self.assertEqual((len(saved["history"]), saved["applied_at"]), (2, "2026-12-01"))
 
-    def test_only_an_event_has_a_name(self) -> None:
-        """It goes with a source that is none."""
-        details = {"source": "job_board", "event_name": "Career Fair 2026"}
-        saved = self.client.put(f"/api/applications/{self.app_id}", json=details).json()
-        self.assertEqual((saved["source"], saved["event_name"]), ("job_board", ""))
+    def test_only_an_event_and_something_else_have_a_name(self) -> None:
+        """It goes with a source that is none of them."""
+        names = {"event_name": "Career Fair 2026", "source_detail": " A poster "}
+        for source, *expected in (
+            ("job_board", "", ""), ("event", "Career Fair 2026", ""), ("other", "", "A poster"),
+        ):  # fmt: skip
+            with self.subTest(source):
+                details = {"source": source, **names}
+                self.client.put(f"/api/applications/{self.app_id}", json=details)
+                saved = self.listed()[0]
+                found = [saved[name] for name in ("source", *names)]
+                self.assertEqual(found, [source, *expected])
 
     def test_wrong_details_are_refused(self) -> None:
         """Each with a sentence that says what to do."""

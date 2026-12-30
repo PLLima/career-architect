@@ -120,11 +120,15 @@ class FoundThrough(BaseModel):
 
     source: PostingSource | None = None
     event_name: Annotated[str, _text(check_line, MAX_NAME_CHARS)] = ""
+    # What it was, when the source is none of the others.
+    source_detail: Annotated[str, _text(check_line, MAX_NAME_CHARS)] = ""
 
     @model_validator(mode="after")
-    def _only_an_event_has_a_name(self) -> Self:
+    def _each_text_has_its_source(self) -> Self:
         if self.source != "event":
             self.event_name = ""
+        if self.source != "other":
+            self.source_detail = ""
         return self
 
 
@@ -360,6 +364,7 @@ class ApplicationSchema(BaseModel):
     stage_order: list[str] = Field(default_factory=list)
     source: str | None = None
     event_name: str = ""
+    source_detail: str = ""
     applied_at: str = ""
     channel: str | None = None
     sent_documents: list[str] = Field(default_factory=list)

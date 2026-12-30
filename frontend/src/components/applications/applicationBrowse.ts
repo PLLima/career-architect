@@ -30,6 +30,7 @@ export const applicationText = ({ posting, notes, ...application }: Application)
     posting.company,
     posting.country,
     application.event_name,
+    application.source_detail,
     posting.external_id,
     ...posting.brief.tools,
     currentLabel(application),

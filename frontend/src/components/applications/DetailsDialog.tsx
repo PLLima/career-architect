@@ -94,6 +94,7 @@ export function DetailsDialog({
       channel: application.channel,
       source: application.source,
       event_name: application.event_name,
+      source_detail: application.source_detail,
       history: application.history,
       company_research: application.company_research,
       answered_questions: application.answered_questions,

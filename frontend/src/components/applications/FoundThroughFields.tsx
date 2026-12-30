@@ -4,11 +4,11 @@ import { CheckedField } from '../ui/CheckedField';
 import { ListField } from '../ui/ListField';
 import { MAX_NAME_CHARS, SOURCE_LABELS, optionsOf } from './applicationMeta';
 
-const checkEvent = checkOptional(MAX_NAME_CHARS);
+const checkName = checkOptional(MAX_NAME_CHARS);
 
-/** How somebody heard of the position, and the event when it was one. */
+/** How somebody heard of the position: also which event, or what it was if nothing else fits. */
 export function FoundThroughFields({
-  value: { source, event_name: eventName },
+  value: { source, event_name: eventName, source_detail: detail },
   onChange,
 }: {
   value: FoundThrough;
@@ -26,8 +26,16 @@ export function FoundThroughFields({
         <CheckedField
           label="Event (optional)"
           value={eventName}
-          check={checkEvent}
+          check={checkName}
           onChange={(name) => onChange({ event_name: name })}
+        />
+      )}
+      {source === 'other' && (
+        <CheckedField
+          label="What it was (optional)"
+          value={detail}
+          check={checkName}
+          onChange={(what) => onChange({ source_detail: what })}
         />
       )}
     </>

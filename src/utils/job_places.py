@@ -1,192 +1,196 @@
 """
-In which countries a job is, from places as sites write them: "London", "Austin, TX | Remote",
-"Amsterdam, Netherlands; Remote - Europe". A place that is not known gives no country, and such
-a job is never left out because of it.
+Where a job is, from places as sites write them: "London", "Austin, TX | Remote",
+"Amsterdam, Netherlands; Remote - Europe". A place that is not known, or that can be in two
+countries, gives nothing, and such a job is never left out because of it.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from functools import lru_cache
 from typing import Final
 
-from src.utils.countries import country_name, find_country
-from src.utils.latex_formatting import nfkd_key
+from src.utils.places import (
+    Place,
+    name_of_country,
+    place_key,
+    places_named,
+    region_name,
+)
 
-_CITIES: Final[Mapping[str, str]] = {
-    "FR": (
-        "paris|lyon|marseille|toulouse|nantes|lille|bordeaux|nice|rennes|strasbourg|grenoble|"
-        "montpellier|sophia antipolis|la defense|ile-de-france|idf|courbevoie|puteaux|saclay|"
-        "palaiseau|massy|velizy|velizy-villacoublay|boulogne-billancourt|issy-les-moulineaux|"
-        "levallois-perret|neuilly-sur-seine|nanterre|montreuil|saint-denis|versailles|orleans|"
-        "amiens|annecy|chambery|aix-en-provence|brest|tours|angers|clermont-ferrand|dijon|reims|"
-        "rouen|caen|metz|nancy|pau|niort|guyancourt|montrouge|clichy|suresnes|elancourt|region "
-        "parisienne|paris area|greater paris"
-    ),
-    "GB": (
-        "london|greater london|manchester|edinburgh|glasgow|bristol|cambridge|oxford|birmingham|"
-        "leeds|belfast|cardiff|liverpool|reading|sheffield|nottingham|southampton|newcastle|"
-        "england|scotland|wales|harlow"
-    ),
-    "DE": (
-        "berlin|munich|munchen|hamburg|frankfurt|frankfurt am main|cologne|koln|stuttgart|"
-        "dusseldorf|leipzig|dresden|karlsruhe|nuremberg|nurnberg|hannover|bonn|aachen|mannheim|"
-        "heidelberg|leonberg|walldorf|wuppertal|bremen|darmstadt"
-    ),
-    "NL": "amsterdam|rotterdam|the hague|den haag|utrecht|eindhoven|delft|groningen|veldhoven",
-    "BE": "brussels|bruxelles|brussel|antwerp|antwerpen|ghent|gent|leuven|liege|namur",
-    "CH": "zurich|geneva|geneve|genf|lausanne|zug|basel|bern|lugano|winterthur",
-    "LU": "luxembourg|luxembourg city",
-    "IE": "dublin|cork|galway|limerick",
-    "ES": "madrid|barcelona|valencia|sevilla|seville|bilbao|malaga",
-    "PT": "lisbon|lisboa|porto|braga|coimbra|aveiro",
-    "IT": "milan|milano|rome|roma|turin|torino|bologna|florence|firenze|naples|napoli"
-    "|reggio emilia",
-    "AT": "vienna|wien|graz|linz|salzburg|innsbruck",
-    "DK": "copenhagen|kobenhavn|aarhus|odense|aalborg",
-    "SE": "stockholm|gothenburg|goteborg|malmo|linkoping|lund|uppsala|vasteras",
-    "NO": "oslo|bergen|trondheim|stavanger",
-    "FI": "helsinki|espoo|tampere|oulu|turku",
-    "PL": "warsaw|warszawa|krakow|cracow|wroclaw|gdansk|poznan|lodz|katowice",
-    "CZ": "prague|praha|brno|ostrava",
-    "HU": "budapest",
-    "RO": "bucharest|bucuresti|cluj|cluj-napoca|iasi|timisoara",
-    "BG": "sofia|plovdiv|varna",
-    "RS": "belgrade|beograd|novi sad",
-    "GR": "athens|thessaloniki",
-    "EE": "tallinn|tartu",
-    "LT": "vilnius|kaunas",
-    "LV": "riga",
-    "UA": "kyiv|kiev|lviv",
-    "TR": "istanbul|ankara|izmir",
-    "MC": "monaco|monte carlo",
-    "AM": "yerevan",
-    "IL": "tel aviv|tel aviv-yafo|herzliya|haifa|jerusalem|ramat gan",
-    "AE": "dubai|abu dhabi",
-    "SA": "riyadh|jeddah",
-    "QA": "doha",
-    "EG": "cairo",
-    "MA": "casablanca|rabat|tanger|tangier",
-    "TN": "tunis",
-    "ZA": "johannesburg|cape town",
-    "NG": "lagos",
-    "KE": "nairobi",
-    "US": (
-        "new york|new york city|nyc|ny|manhattan|brooklyn|san francisco|sf|south san francisco|"
-        "bay area|chicago|boston|seattle|austin|houston|dallas|los angeles|san diego|san jose|"
-        "palo alto|mountain view|menlo park|sunnyvale|cupertino|redmond|bellevue|denver|boulder|"
-        "atlanta|miami|philadelphia|pittsburgh|washington|washington dc|detroit|greenwich|"
-        "old greenwich|stamford|irvine|santa clara|santa monica|long beach|hawthorne|starbase|"
-        "bastrop|cape canaveral|mclean|arlington|raleigh|charlotte|minneapolis|phoenix|portland|"
-        "salt lake city|las vegas|nashville|new jersey|jersey city|princeton|west palm beach|"
-        "california|texas|massachusetts|virginia|maryland|illinois|colorado|florida|oklahoma|"
-        "washington state|west coast|minnesota|michigan|pennsylvania|ohio|north carolina"
-    ),
-    "CA": (
-        "toronto|montreal|vancouver|ottawa|calgary|quebec|quebec city|waterloo|edmonton|ontario|"
-        "british columbia|alberta"
-    ),
-    "MX": "mexico city|ciudad de mexico|cdmx|guadalajara|monterrey",
-    "BR": (
-        "sao paulo|rio de janeiro|porto alegre|belo horizonte|curitiba|florianopolis|brasilia|"
-        "campinas|recife|salvador|fortaleza|sao jose dos campos|rio grande do sul"
-    ),
-    "AR": "buenos aires|cordoba",
-    "CL": "santiago",
-    "CO": "bogota|medellin",
-    "UY": "montevideo",
-    "SG": "singapore",
-    "HK": "hong kong",
-    "CN": "shanghai|beijing|shenzhen|guangzhou|hangzhou",
-    "TW": "taipei|hsinchu|hsinchu city|taipei city",
-    "JP": "tokyo|osaka|kyoto|fukuoka",
-    "KR": "seoul|busan",
-    "IN": (
-        "bangalore|bengaluru|mumbai|new delhi|delhi|gurgaon|gurugram|hyderabad|pune|chennai|"
-        "kolkata|noida|ahmedabad|gift city"
-    ),
-    "VN": "hanoi|ho chi minh city",
-    "TH": "bangkok",
-    "MY": "kuala lumpur|penang",
-    "ID": "jakarta",
-    "PH": "manila",
-    "AU": "sydney|melbourne|brisbane|perth|canberra|adelaide|queensland",
-    "NZ": "auckland|wellington",
-}
-_CODE_OF_CITY = {city: code for code, names in _CITIES.items() for city in names.split("|")}
-# The states of the USA, which two letters after a city mean. "Berlin, DE" is no Delaware,
-# because its city is known.
-_US_STATES: Final = frozenset(
-    re.findall(
-        r"\w+",
-        "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ "
-        "NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC",
-    )
-)
-# Without New York and Washington, which are cities in a list such as "London, New York, Paris".
-_STATE_NAMES: Final = frozenset(
-    re.findall(
-        r"[^|]+",
-        "alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|"
-        "hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|"
-        "michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|"
-        "new mexico|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|"
-        "rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|"
-        "west virginia|wisconsin|wyoming|district of columbia",
-    )
-)
-_APART = re.compile(
-    r"\s*(?:[;|/&•·\n]|\s(?:or|and|ou|et|e|und)\s|\s[-–]\s|(?<=\bUS)[-–])\s*",
-    re.IGNORECASE,
-)
+# Between two places of a list. The words are also in names, such as "Trinidad and Tobago".
+_APART: Final = re.compile(r"\s*[;|/&•·\n]\s*")
+_WORDS_APART: Final = re.compile(r"\s(?:or|and|ou|et|e|und|o|y|oder)\s", re.IGNORECASE)
+# Between the parts of one place: "Lyon (France)", "USA - Texas - Austin", "US-CA-San Jose".
+_WITHIN: Final = re.compile(r"\s*[,()\[\]:]\s*|\s+[-–—]\s+|(?<=\b[A-Z]{2})-(?=[A-Z0-9])")
 # "Paris 15e Arrondissement", "75008 Paris", "Lyon (69)"
-_NUMBERS = re.compile(
+_NUMBERS: Final = re.compile(
     r"\b(?:cedex )?\d+(?:e|er|[èe]me)?(?: arr(?:ondissement)?\.?)?\b", re.IGNORECASE
 )
-_NO_PLACE = re.compile(
-    r"\b(?:remote(?:[ -]friendly)?|hybrid|on-?site|in-office|office|t[ée]l[ée]travail|remoto|"
-    r"h[íi]brido|distributed|virtual|greater|area|metropolitan|region)\b|\([^)]*\)",
+_NO_PLACE: Final = re.compile(
+    r"\b(?:(?:fully |100% )?remote(?:[ -](?:friendly|first|only))?|hybrid|on-?site|in-office"
+    r"|offices?|headquarters|hq|t[ée]l[ée]travail|remoto|h[íi]brido|distributed|virtual|greater"
+    r"|metropolitan|metro|(?<!bay )area|region|multiple locations|various)\b",
     re.IGNORECASE,
 )
-_REMOTE = re.compile(r"\bremote\b|t[ée]l[ée]travail (?:complet|total)|\bremoto\b", re.IGNORECASE)
+# Larger than a country, and written with the name of one.
+_WIDE: Final = re.compile(
+    r"\b(?:(?:north|south|latin|central)(?:ern)? america|am[ée]rica latina|am[ée]rique"
+    r" (?:du nord|du sud|latine)|the americas|central african?|southern africa)\b",
+    re.IGNORECASE,
+)
+_REMOTE: Final = re.compile(
+    r"\bremote\b|t[ée]l[ée]travail (?:complet|total)|\bremoto\b", re.IGNORECASE
+)
+# The only short forms that are a country also when they do not fit what is before them. Others
+# are the provinces of Italy, which the data does not have: "Milano (MI)".
+_SHORT_COUNTRIES: Final = frozenset({"US", "UK"})
+# What a name means that is large in two places, by the codes.
+_USUAL: Final = {
+    "cambridge": ("GB", "E"),
+    "washington": ("US", "DC"),
+    "valencia": ("ES", "60"),
+    "newcastle": ("GB", "NE"),
+    "brest": ("FR", "53"),
+    "san jose": ("US", "CA"),
+    "santa clara": ("US", "CA"),
+    "greenwich": ("US", "CT"),
+    "waterloo": ("CA", "08"),
+    "salvador": ("BR", "05"),
+}
+# A name alone means the largest place that has it, if the next one abroad is this much smaller,
+# and if it has some people, in thousands: more to look for it among other words.
+_CLEARLY: Final = 2.5
+_KNOWN_ALONE: Final = 15
+_KNOWN_AMONG_WORDS: Final = 100
+_MAX_WORDS: Final = 7
 
 
-def _code_of(name: str) -> str | None:
-    """The country that one name means: a city or state that is known, or else a country."""
-    key = nfkd_key(name).strip(" .")
-    is_state = key in _STATE_NAMES and key != "georgia"
-    return _CODE_OF_CITY.get(key) or ("US" if is_state else find_country(name))
+@dataclass(frozen=True, order=True)
+class Where:
+    """A country, and the region in it when that is known, by their English names."""
+
+    country: str
+    region: str = ""
 
 
-def _codes_in(place: str, is_far: bool) -> Iterable[str]:
-    """The countries of one place, or of several places with commas between them."""
-    plain = _NUMBERS.sub(" ", _NO_PLACE.sub(" ", place))
-    parts = [" ".join(raw.split()).strip(" .") for raw in plain.split(",")]
-    first, *others = [part for part in parts if part] or [""]
-    if not others:
-        # "Seattle WA", or "TX" for a job that is done from there.
-        name, _, last = first.rpartition(" ")
-        is_state = (name or is_far) and last in _US_STATES
-        return filter(None, [_code_of(first) or ("US" if is_state else None)])
-    if any(nfkd_key(part) in _STATE_NAMES for part in others):
-        # "Cambridge, Massachusetts" is not the Cambridge that is known.
-        return ["US"]
-    if any(part.replace(".", "") in _US_STATES for part in others):
-        return [_CODE_OF_CITY.get(nfkd_key(first)) or "US"]
-    if nfkd_key(others[-1]) not in _CODE_OF_CITY and (country := find_country(others[-1])):
-        return [country]
-    return filter(None, map(_code_of, [first, *others]))
+@dataclass(frozen=True)
+class _Unit:
+    """One place in a text, with every meaning that fits its parts."""
+
+    meanings: tuple[Place, ...]
+    # Two parts say it together, such as a town and its country.
+    is_sure: bool = False
+
+
+def _together(one: Iterable[Place], other: Sequence[Place]) -> tuple[Place, ...]:
+    """The meanings in which one name is in the other: "Paris" and "Texas"."""
+    finer = {
+        second if first.holds(second) else first
+        for first in one
+        for second in other
+        if first.holds(second) or second.holds(first)
+    }
+    return tuple(sorted(finer, key=lambda place: (-place.people, place.country, place.region)))
+
+
+def _among_words(text: str) -> _Unit | None:
+    """A place in a longer text: "Seattle WA", "Downtown Toronto", "Paris La Villette"."""
+    words = text.split()
+    if not 1 < len(words) <= _MAX_WORDS:
+        return None
+    name, short = " ".join(words[:-1]), words[-1]
+    if short.isupper() and (both := _together(places_named(name), places_named(short))):
+        return _Unit(both, is_sure=True)
+    for count in range(len(words) - 1, 0, -1):
+        for part in (words[:count], words[-count:]):
+            found = places_named(" ".join(part))
+            if found and found[0].people >= _KNOWN_AMONG_WORDS and len(" ".join(part)) > 3:
+                return _Unit(found)
+    return None
+
+
+def _units_in(text: str) -> list[_Unit]:
+    """The places of one part of a list, in their order."""
+    units: list[_Unit] = []
+    for raw in _WITHIN.split(text):
+        # As it is first: "Région parisienne" and "Greater London" have names of their own.
+        part = " ".join(raw.split())
+        found = places_named(part)
+        if not found:
+            part = " ".join(_NUMBERS.sub(" ", _NO_PLACE.sub(" ", part)).split()).strip(" .-–")
+            found = places_named(part)
+        if not part:
+            continue
+        unit = _Unit(found) if found else _among_words(part)
+        if unit is None:
+            continue
+        both = _together(units[-1].meanings, unit.meanings) if units else ()
+        if both:
+            units[-1] = _Unit(both, is_sure=True)
+        elif not units or len(part.replace(".", "")) > 2 or part in _SHORT_COUNTRIES:
+            units.append(unit)
+    return units
+
+
+def _usual(unit: _Unit, text: str) -> Place | None:
+    """What a name alone means for most people."""
+    country, region = _USUAL.get(place_key(text), ("", ""))
+    return next(
+        (one for one in unit.meanings if (one.country, one.region) == (country, region)), None
+    )
+
+
+def _meaning_of(unit: _Unit) -> tuple[str, str] | None:
+    """The country and the region that a place means, or nothing when it can be two countries."""
+    first, *others = unit.meanings
+    if not unit.is_sure and first.kind == "town" and first.people < _KNOWN_ALONE:
+        return None
+    if first.kind == "country":
+        # A country is larger than what else has its name, unless that is Georgia in the USA.
+        return first.country, ""
+    abroad = [place.people for place in others if place.country != first.country]
+    if abroad and first.people < _CLEARLY * max(abroad):
+        return None
+    elsewhere = [place.people for place in others if place.region not in ("", first.region)]
+    is_clear = not elsewhere or first.people >= _CLEARLY * max(elsewhere)
+    return first.country, first.region if is_clear else ""
+
+
+def _listed(text: str) -> list[str]:
+    """The places of a list, each with its country or region if it has one."""
+    pieces = [
+        piece if places_named(piece) else _WORDS_APART.sub(";", piece)
+        for piece in _WIDE.sub(" ", text).split(",")
+    ]
+    return _APART.split(",".join(pieces))
+
+
+@lru_cache(maxsize=20_000)
+def _where(text: str) -> tuple[Where, ...]:
+    codes = []
+    for part in _listed(text):
+        for unit in _units_in(part):
+            usual = None if unit.is_sure else _usual(unit, part)
+            codes.append((usual.country, usual.region) if usual else _meaning_of(unit))
+    return tuple(
+        dict.fromkeys(
+            Where(name_of_country(country), region_name(country, region))
+            for country, region in filter(None, codes)
+        )
+    )
+
+
+def where_is(places: Iterable[str]) -> tuple[Where, ...]:
+    """The countries and regions of some places; none when no place is known."""
+    return tuple(dict.fromkeys(where for place in places for where in _where(place)))
 
 
 def countries_of(places: Iterable[str]) -> tuple[str, ...]:
     """The countries of some places, by their English names; none when no place is known."""
-    codes = [
-        code
-        for place in places
-        for part in _APART.split(place)
-        for code in _codes_in(part, _REMOTE.search(place) is not None)
-    ]
-    return tuple(dict.fromkeys(country_name(code) for code in codes))
+    return tuple(dict.fromkeys(where.country for where in where_is(places)))
 
 
 def is_remote(places: Iterable[str], workplace: str = "") -> bool:

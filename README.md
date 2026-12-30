@@ -118,4 +118,4 @@ npm --prefix frontend run tauri:dev
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The names of regions and towns come from [GeoNames](https://www.geonames.org), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

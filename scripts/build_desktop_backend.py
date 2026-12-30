@@ -55,6 +55,8 @@ def pyinstaller_command(python: str, work_dir: Path) -> list[str]:
         "uvicorn",
         "--collect-submodules",
         "src",
+        "--add-data",
+        f"{ROOT / 'src' / 'data'}:src/data",
         str(ENTRY),
     ]
 

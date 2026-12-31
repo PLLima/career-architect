@@ -7,7 +7,6 @@ import {
   domToRichRuns,
   formatEnumLabel,
   getSelectionFormat,
-  getSkillBadgeClasses,
   isSoftSkillCategory,
   parseCareerRichText,
   serializeRichRuns,
@@ -134,13 +133,10 @@ describe('careerRichText utilities', () => {
     expect(formatted.caret).toBe('🚀 🎉 won'.length);
   });
 
-  it('distinguishes soft skills from hard skills and returns distinct pill styles', () => {
+  it('distinguishes soft skills from hard skills', () => {
     expect(isSoftSkillCategory('soft_skill')).toBe(true);
     expect(isSoftSkillCategory('Soft Skill')).toBe(true);
     expect(isSoftSkillCategory('hard_skill')).toBe(false);
     expect(isSoftSkillCategory(undefined)).toBe(false);
-
-    expect(getSkillBadgeClasses(false)).toContain('bg-accent/10');
-    expect(getSkillBadgeClasses(true)).toContain('bg-surface-elevated');
   });
 });

@@ -168,8 +168,9 @@ export const studioTests = {
     await app.button('Save & Publish Resume').click();
     await app.sees('Saved Resume to Saved Documents.');
     await app.openSection(/^Saved Documents/);
-    await app.sees(new RegExp(`^${JOB.company} • France`));
-    await app.expect('The new name', () => app.page.getByText(/^Another Company •/).count(), 0);
+    const saved = app.page.getByRole('article', { name: JOB.role, exact: true });
+    await app.sees(JOB.company, saved);
+    await app.expect('The new name', () => app.page.getByText('Another Company').count(), 0);
   },
   'APP-6': async (app) => {
     await app.goTo(2);
@@ -319,7 +320,7 @@ export const studioTests = {
     await app.restart();
     await app.openSection(/^Saved Documents/);
     await app.button(`Delete ${JOB.role}`).click();
-    await app.button('Confirm', true).click();
+    await app.confirm('Delete Resume');
     await app.sees('No saved resumes yet.');
     await app.goTo(2);
     await app.sees(app.button(`Entries: ${JOB.role} at ${JOB.company}`));
@@ -388,6 +389,7 @@ export const studioTests = {
     await app.describeJob(JOB);
     await app.generate();
     await app.button(/^1\. Blueprint/).click();
+    await app.sees('TARGET MATCH', app.page.getByTestId('blueprint-markdown-preview'));
     const why = app.button(/^Model rationale:/);
     await why.first().hover();
     const reason = app.page.getByRole('tooltip');

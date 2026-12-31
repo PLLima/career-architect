@@ -1,33 +1,28 @@
-import {
-  Eye,
-  FileText,
-  LayoutGrid,
-  List,
-  Mail,
-  Trash2,
-} from 'lucide-react';
+import { FileText, LayoutGrid, List, Mail, Trash2 } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
 import { useBrowse } from '../../hooks/useBrowse';
+import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import { useLocalSave } from '../../hooks/useLocalSave';
 import { type LocalExportResult, hasArchivedPdf } from '../../utils/localExport';
-import { StatusPill } from '../applications/StatusPill';
 import { BrowseBar } from '../ui/BrowseBar';
+import { deleteHoverClass, iconButtonClass } from '../ui/dialogButtons';
 import { DownloadAllButton, DownloadButton } from '../ui/DownloadButtons';
 import { LayoutToggle, type LayoutOption } from '../ui/LayoutToggle';
 import { DocumentLightbox } from '../ui/DocumentLightbox';
 import { LocalSaveNotice } from '../ui/LocalSaveNotice';
-import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
 import { SortControls } from '../ui/SortControls';
 import type {
   ArchivedDocument,
   DocumentArchiveCollection,
 } from '../../api/profileTypes';
-import { languageName } from '../../utils/languageNames';
+import { errorMessage } from '../../utils/errorMessage';
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { PaginationControls } from '../PaginationControls';
 import { ArchiveDocumentCard } from './ArchiveDocumentCard';
-import { DOCUMENT_BROWSE, documentFacts, documentText, documentType } from './documentBrowse';
+import { DeleteDocumentDialog } from './DeleteDocumentDialog';
+import { DOCUMENT_BROWSE, documentText, documentTitle } from './documentBrowse';
+import { DocumentRow } from './DocumentRow';
 
 type ArchiveViewMode = 'list' | 'cards';
 
@@ -64,6 +59,7 @@ interface ArchivedDocumentsViewProps {
     dpi: number,
   ) => string;
   fetchPageCount?: (collection: DocumentArchiveCollection, docId: string) => Promise<number>;
+  /** Rejects when the document is still there. */
   onDelete: (
     collection: DocumentArchiveCollection,
     docId: string,
@@ -89,8 +85,12 @@ export function ArchivedDocumentsView({
   const [activeCollection, setActiveCollection] =
     useState<DocumentArchiveCollection>(initialCollection);
   const [viewMode, setViewMode] = useState<ArchiveViewMode>('list');
-  const [confirmKey, setConfirmKey] = useState<string | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<ArchivedDocument | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // The button that asked is gone with its document.
+  useFocusWhenGone(toDelete !== null, headingRef);
   const [enlarged, setEnlarged] = useState<{ doc: ArchivedDocument; pageCount: number } | null>(
     null,
   );
@@ -128,25 +128,25 @@ export function ArchivedDocumentsView({
 
   const switchCollection = (collection: DocumentArchiveCollection) => {
     setActiveCollection(collection);
-    setConfirmKey(null);
     // Only one page of rows or cards, and their pictures, is there at once.
     (collection === 'resumes' ? browseResumes : browseLetters).paginationProps.onPageChange(1);
   };
 
   const goToPage = (nextPage: number) => {
     paginationProps.onPageChange(nextPage);
-    setConfirmKey(null);
     resultsTopRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   };
 
-  const handleConfirmDelete = async (doc: ArchivedDocument) => {
-    const key = `${doc.collection}:${doc.id}`;
-    setBusyKey(key);
+  const handleDelete = async (doc: ArchivedDocument) => {
+    setDeleting(true);
+    setDeleteError(null);
     try {
       await onDelete(doc.collection, doc.id);
-      setConfirmKey(null);
+      setToDelete(null);
+    } catch (err) {
+      setDeleteError(errorMessage(err, 'The document could not be deleted.'));
     } finally {
-      setBusyKey(null);
+      setDeleting(false);
     }
   };
 
@@ -171,48 +171,33 @@ export function ArchivedDocumentsView({
     }
   };
 
-  const renderDeleteControls = (doc: ArchivedDocument) => {
-    const key = `${doc.collection}:${doc.id}`;
-    const confirming = confirmKey === key;
-    const deleting = busyKey === key;
-    if (confirming) {
-      return (
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={() => void handleConfirmDelete(doc)}
-            className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-          >
-            {deleting ? 'Deleting...' : 'Confirm'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmKey(null)}
-            className="rounded-lg border border-border-subtle px-2 py-1 text-[11px] text-text-secondary"
-          >
-            Cancel
-          </button>
-        </div>
-      );
-    }
-    return (
+  const renderControls = (doc: ArchivedDocument) => (
+    <>
+      {renderDownloadControl(doc)}
       <button
         type="button"
         aria-label={`Delete ${doc.target_role || doc.id}`}
-        onClick={() => setConfirmKey(key)}
-        className="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-red-500/40 hover:text-danger"
+        title={`Delete ${doc.target_role || doc.id}`}
+        onClick={() => {
+          setDeleteError(null);
+          setToDelete(doc);
+        }}
+        className={`${iconButtonClass} ${deleteHoverClass}`}
       >
-        <Trash2 className="h-3.5 w-3.5" />
+        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
       </button>
-    );
-  };
+    </>
+  );
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
         <div>
-          <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="cursor-text select-text text-base font-semibold text-text-primary"
+          >
             Saved Documents Archive
           </h2>
           <p className="cursor-text select-text text-xs text-text-muted">
@@ -271,90 +256,32 @@ export function ArchivedDocumentsView({
               : 'No documents match the current filters.'}
           </p>
         ) : viewMode === 'list' ? (
-          <div className="space-y-2" data-testid="archive-list-view">
-            {pageItems.map((doc) => {
-              const key = `${doc.collection}:${doc.id}`;
-              const typeLabel = documentType(doc);
-              const metaLine = documentFacts(doc);
-              return (
-                <div
-                  key={key}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-panel p-3.5 transition hover:border-accent/40"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-accent" />
-                      <span className="cursor-text select-text text-xs font-semibold text-text-primary">
-                        {doc.target_role || 'Untitled Document'}
-                      </span>
-                      {doc.target_language && (
-                        <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-secondary">
-                          {languageName(doc.target_language)}
-                        </span>
-                      )}
-                      {typeLabel && (
-                        <span className="cursor-text select-text rounded-full border border-border-subtle px-2 py-0.5 text-[10px] font-medium text-text-secondary">
-                          {typeLabel}
-                        </span>
-                      )}
-                      {doc.applications.map((application) => (
-                        <StatusPill key={application.id} status={application} />
-                      ))}
-                    </div>
-                    {metaLine && (
-                      <p className="cursor-text select-text text-[11px] text-text-muted">
-                        {metaLine}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {previewOf(doc) && (
-                      <button
-                        type="button"
-                        aria-label={`Preview: ${doc.target_role || 'document'}`}
-                        onClick={() => void enlarge(doc)}
-                        className="inline-flex cursor-zoom-in items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
-                      >
-                        <Eye aria-hidden="true" className="h-3 w-3" />
-                        Preview
-                      </button>
-                    )}
-                    {resolvePdfOpenUrl(doc) && (
-                      <OpenLinkButton
-                        href={resolvePdfOpenUrl(doc)}
-                        label="Open PDF"
-                        subject={doc.target_role || 'document'}
-                      />
-                    )}
-                    {renderDownloadControl(doc)}
-                    {renderDeleteControls(doc)}
-                  </div>
-                </div>
-              );
-            })}
+          <div className="space-y-2.5" data-testid="archive-list-view">
+            {pageItems.map((doc) => (
+              <DocumentRow
+                key={doc.id}
+                doc={doc}
+                pdfOpenUrl={resolvePdfOpenUrl(doc)}
+                onPreview={previewOf(doc) ? () => void enlarge(doc) : undefined}
+                controls={renderControls(doc)}
+              />
+            ))}
           </div>
         ) : (
           <div
             data-testid="archive-cards-view"
             className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4"
           >
-            {pageItems.map((doc) => {
-              const key = `${doc.collection}:${doc.id}`;
-              return (
-                <ArchiveDocumentCard
-                  key={key}
-                  doc={doc}
-                  typeLabel={documentType(doc)}
-                  metaLine={documentFacts(doc)}
-                  previewUrl={previewOf(doc)}
-                  pdfOpenUrl={resolvePdfOpenUrl(doc)}
-                  onEnlarge={() => void enlarge(doc)}
-                  downloadControl={renderDownloadControl(doc)}
-                  deleteControls={renderDeleteControls(doc)}
-                />
-              );
-            })}
+            {pageItems.map((doc) => (
+              <ArchiveDocumentCard
+                key={doc.id}
+                doc={doc}
+                previewUrl={previewOf(doc)}
+                pdfOpenUrl={resolvePdfOpenUrl(doc)}
+                onEnlarge={() => void enlarge(doc)}
+                controls={renderControls(doc)}
+              />
+            ))}
           </div>
         )}
 
@@ -368,9 +295,19 @@ export function ArchivedDocumentsView({
         )}
       </TabPanel>
 
+      {toDelete && (
+        <DeleteDocumentDialog
+          doc={toDelete}
+          busy={deleting}
+          error={deleteError}
+          onConfirm={() => void handleDelete(toDelete)}
+          onCancel={() => setToDelete(null)}
+        />
+      )}
+
       {enlarged && (
         <DocumentLightbox
-          title={enlarged.doc.target_role || 'Untitled Document'}
+          title={documentTitle(enlarged.doc)}
           pageCount={enlarged.pageCount}
           pdfUrl={
             hasArchivedPdf(enlarged.doc)

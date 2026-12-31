@@ -158,8 +158,11 @@ export const documentTests = {
     await app.restart();
     await openSavedDocuments(app);
     await app.button('Delete Simulation Engineer').click();
+    await app.confirm('Cancel');
+    await app.expectFocus('The button', app.button('Delete Simulation Engineer'));
+    await app.button('Delete Simulation Engineer').click();
     await app.expect('Before confirming', () => titlesOf(app), ['Simulation Engineer']);
-    await app.button('Confirm', true).click();
+    await app.confirm('Delete Resume');
     await app.sees('No saved resumes yet.');
     await app.expect('The documents still online', online, 1);
     await app.openApplications();
@@ -258,8 +261,10 @@ export const documentTests = {
     await app.button(/^Save & Publish/).click();
     await app.sees('Saved Resume to Saved Documents.');
     await openSavedDocuments(app);
-    await app.sees(`${JOB.company} • France • ${dayFromToday(0)}`);
-    await app.sees(JOB.role);
+    const saved = app.page.getByRole('article', { name: JOB.role, exact: true });
+    for (const fact of [JOB.company, 'France', `Saved ${dayFromToday(0)}`]) {
+      await app.sees(fact, saved);
+    }
   },
   'CLR-8': async (app) => {
     await app.goTo(2);

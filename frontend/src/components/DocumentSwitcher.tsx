@@ -46,12 +46,18 @@ function StatusIcon({ status }: { status: ProcessItemStatus }) {
   }
 }
 
+const BADGE_CLASSES = {
+  plain: 'bg-surface-elevated text-text-muted',
+  warning: 'bg-amber-500/20 text-warning',
+  error: 'bg-red-500/15 text-danger',
+};
+
 /** The page count, or what keeps a document from having one, shown and spoken. */
 function badgeOf(
   document: DocumentTab,
-): { text: string; spoken: string; tone: 'plain' | 'warning' } | null {
+): { text: string; spoken: string; tone: 'plain' | 'warning' | 'error' } | null {
   if (document.compileFailed) {
-    return { text: 'Errors', spoken: 'compilation errors', tone: 'warning' };
+    return { text: 'Errors', spoken: 'compilation errors', tone: 'error' };
   }
   if (document.pageCount === null) {
     return null;
@@ -111,9 +117,7 @@ export function DocumentSwitcher({ documents, activeKey, onSelect }: DocumentSwi
                 className={`rounded-full px-1.5 text-[10px] font-semibold ${
                   selected
                     ? 'bg-white/20 text-white'
-                    : badge.tone === 'warning'
-                      ? 'bg-amber-500/20 text-warning'
-                      : 'bg-surface-elevated text-text-muted'
+                    : BADGE_CLASSES[badge.tone]
                 }`}
               >
                 {badge.text}

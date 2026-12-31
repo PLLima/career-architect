@@ -1,5 +1,6 @@
 import { Link2 } from 'lucide-react';
 import { checkLink } from '../../utils/contactChecks';
+import { secondaryButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 
 interface LeftOutLinkProps {
@@ -27,11 +28,11 @@ export function LeftOutLink({ link, onUse }: LeftOutLinkProps) {
         </span>
         {address && (
           <span className="flex flex-wrap gap-2">
-            <OpenLinkButton href={address} label="Open Link" />
+            <OpenLinkButton href={address} label="Open Link" large />
             <button
               type="button"
               onClick={() => onUse(address)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-600/40 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-warning transition hover:border-amber-600"
+              className={secondaryButtonClass}
             >
               <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
               Use This Link

@@ -1,15 +1,16 @@
 import {
   AlertTriangle,
-  CheckCircle2,
+  CircleCheck,
+  CircleMinus,
+  CircleX,
   Cloud,
   Cpu,
   FolderOpen,
   Keyboard,
-  MinusCircle,
+  type LucideIcon,
   RefreshCw,
   WifiOff,
   X,
-  XCircle,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type {
@@ -21,6 +22,8 @@ import { APP_VIEWS, type AppView } from '../appViews';
 import { hasSettingsFolder, openSettingsFolder } from '../utils/desktopSettings';
 import { errorMessage } from '../utils/errorMessage';
 import { focusMainContent } from '../utils/mainContent';
+import { Pill } from './ui/Pill';
+import type { Tone } from './ui/tones';
 
 interface StudioHeaderProps {
   health: HealthResponse | null;
@@ -119,18 +122,17 @@ function StudioBrandIcon() {
   );
 }
 
-function ComponentStatusIcon({ status }: { status: ComponentHealth['status'] }) {
-  if (status === 'ok') {
-    return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />;
-  }
-  if (status === 'degraded') {
-    return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" />;
-  }
-  if (status === 'error') {
-    return <XCircle className="h-3.5 w-3.5 shrink-0 text-danger" />;
-  }
-  return <MinusCircle className="h-3.5 w-3.5 shrink-0 text-text-muted" />;
-}
+/** How each part of the app is, in words. Its sentence says what to do. */
+const COMPONENT_STATES: Record<
+  ComponentHealth['status'],
+  { label: string; icon: LucideIcon; tone: Tone }
+> = {
+  ok: { label: 'Ready', icon: CircleCheck, tone: 'good' },
+  degraded: { label: 'Needs attention', icon: AlertTriangle, tone: 'yours' },
+  error: { label: 'Not working', icon: CircleX, tone: 'bad' },
+  // Left out on purpose, or not needed.
+  unconfigured: { label: 'Not set up', icon: CircleMinus, tone: 'neutral' },
+};
 
 export function StudioHeader({
   health,
@@ -453,37 +455,27 @@ export function StudioHeader({
               </div>
             ) : (
               <ul className="space-y-1.5">
-                {componentsToDisplay.map((comp) => (
-                  <li
-                    key={comp.id}
-                    className="flex items-start gap-2 rounded-lg border border-border-subtle/70 bg-surface-elevated/60 px-2.5 py-2 text-xs"
-                  >
-                    <ComponentStatusIcon status={comp.status} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
+                {componentsToDisplay.map((comp) => {
+                  const { label, icon, tone } = COMPONENT_STATES[comp.status];
+                  return (
+                    <li
+                      key={comp.id}
+                      className="rounded-lg border border-border-subtle/70 bg-surface-elevated/60 px-2.5 py-2 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                         <span className="cursor-text select-text font-medium text-text-primary">
                           {comp.name}
                         </span>
-                        <span
-                          className={`cursor-text select-text rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                            comp.status === 'ok'
-                              ? 'bg-emerald-500/15 text-success'
-                              : comp.status === 'degraded'
-                                ? 'bg-amber-500/15 text-warning'
-                                : comp.status === 'error'
-                                  ? 'bg-red-500/15 text-danger'
-                                  : 'bg-surface-panel text-text-muted'
-                          }`}
-                        >
-                          {comp.status}
-                        </span>
+                        <Pill icon={icon} tone={tone}>
+                          {label}
+                        </Pill>
                       </div>
-                      <p className="mt-0.5 cursor-text select-text text-[11px] leading-snug text-text-muted">
+                      <p className="mt-1 cursor-text select-text text-[11px] leading-snug text-text-muted">
                         {comp.detail}
                       </p>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             )}
 

@@ -1,5 +1,7 @@
 import {
   AlertTriangle,
+  CircleCheck,
+  CircleX,
   ExternalLink,
   FileText,
   Loader2,
@@ -12,6 +14,7 @@ import { ZoomButtons } from './ui/ZoomButtons';
 import { addPdfLinks, buildPopplerPageUrl } from '../utils/pdfLinks';
 import { errorMessage } from '../utils/errorMessage';
 import { addPdfTextLayer, openPdf } from '../utils/pdfText';
+import { Pill } from './ui/Pill';
 
 interface PdfPreviewProps {
   pdfUrl: string | null;
@@ -264,33 +267,29 @@ export function PdfPreview({
   return (
     <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-3 py-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="cursor-text select-text text-xs font-semibold text-text-primary">
             PDF Preview
           </span>
           {effectivePages !== null && (
-            <span
-              data-testid="page-count-badge"
-              className={`inline-flex cursor-text select-text items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                pageOverflow
-                  ? 'bg-red-500/15 text-danger ring-1 ring-red-500/30'
-                  : resolvedMaxPages !== null
-                    ? 'bg-emerald-500/15 text-success'
-                    : 'bg-surface-elevated text-text-secondary'
-              }`}
-            >
-              {pageOverflow && <AlertTriangle className="h-3 w-3" />}
-              {countOf(effectivePages, 'page')}
-              {resolvedMaxPages !== null && !pageOverflow
-                ? ` / ${resolvedMaxPages} max`
-                : ''}
-              {pageOverflow ? ' • Overflow!' : ''}
+            <span data-testid="page-count-badge">
+              {pageOverflow ? (
+                <Pill icon={AlertTriangle} tone="bad">
+                  {`${countOf(effectivePages, 'page')} • Overflow!`}
+                </Pill>
+              ) : resolvedMaxPages !== null ? (
+                <Pill icon={CircleCheck} tone="good">
+                  {`${countOf(effectivePages, 'page')} / ${resolvedMaxPages} max`}
+                </Pill>
+              ) : (
+                <Pill>{countOf(effectivePages, 'page')}</Pill>
+              )}
             </span>
           )}
           {compileSuccess === false && (
-            <span className="cursor-text select-text rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-danger">
+            <Pill icon={CircleX} tone="bad">
               Compile errors
-            </span>
+            </Pill>
           )}
         </div>
 

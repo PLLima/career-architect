@@ -1,8 +1,10 @@
 import { CheckCheck, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import type { IntakeDraft } from '../../api/profileTypes';
-import { getSectionLabel, summarizeSectionItem } from '../database/sectionMeta';
+import { summarizeEntry } from '../database/entrySummary';
+import { getSectionLabel } from '../database/sectionMeta';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { primaryButtonClass } from '../ui/dialogButtons';
 import { countOf } from '../../utils/countOf';
 
 interface KeyedDraft {
@@ -21,7 +23,7 @@ interface CommitAllBarProps {
 function draftLabel(draft: IntakeDraft): string {
   return draft.section === 'profileCore'
     ? 'Tagline & About'
-    : draft.item_label || summarizeSectionItem(draft.section, draft.item).title;
+    : draft.item_label || summarizeEntry(draft.section, draft.item).title;
 }
 
 const plural = (count: number) => countOf(count, 'entry', 'entries');
@@ -43,7 +45,7 @@ export function CommitAllBar({ drafts, committing, stoppedAt, onCommitAll }: Com
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p role="status" className="min-w-0 flex-1 cursor-text select-text text-xs text-text-muted">
+      <p role="status" className="min-w-0 flex-1 basis-60 cursor-text select-text text-xs text-text-muted">
         {stopped && !committing
           ? `“${draftLabel(stopped.draft)}” needs your attention before the rest can be saved.`
           : `The assistant drafted ${drafts.length} entries from your notes. Review each one, then save them one by one or all at once.`}
@@ -52,7 +54,7 @@ export function CommitAllBar({ drafts, committing, stoppedAt, onCommitAll }: Com
         type="button"
         disabled={committing}
         onClick={() => (deletions.length > 0 ? setConfirming(true) : run())}
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className={primaryButtonClass}
       >
         {committing ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />

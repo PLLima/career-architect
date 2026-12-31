@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ProfileLocale, ProfileSectionName } from '../../api/profileTypes';
+import type { ProfileLocale, ProfileSectionName, SkillItem } from '../../api/profileTypes';
 import { chooseOption } from '../../test/selectMenu';
 import { ReferenceLocaleContext } from './referenceLocaleContext';
 import { SectionFormFields } from './SectionModalForms';
@@ -9,6 +9,7 @@ function renderForm(
   section: ProfileSectionName,
   draft: Record<string, unknown>,
   activeLocale: ProfileLocale = 'fr',
+  skills: SkillItem[] = [],
 ) {
   const onSetField = vi.fn();
   const onSetNested = vi.fn();
@@ -18,7 +19,7 @@ function renderForm(
         section={section}
         draft={draft}
         activeLocale={activeLocale}
-        skills={[]}
+        skills={skills}
         onSetField={onSetField}
         onSetNested={onSetNested}
       />
@@ -110,15 +111,33 @@ describe('SectionFormFields layout', () => {
     const header = screen.getByText('Highlights').parentElement as HTMLElement;
     const hint = within(header).getByText('*bold* • **italic**');
     expect(hint).toHaveAttribute('title', expect.stringMatching(/highlight text to format/));
-    expect(within(header).getByTitle('EN: filled')).toHaveAttribute('data-filled', 'true');
-    expect(within(header).getByTitle('FR: empty')).toHaveAttribute('data-filled', 'false');
-    expect(within(header).getByTitle('PT-BR: empty')).toBeInTheDocument();
+    expect(within(header).getByTitle('English: filled')).toHaveAttribute('data-filled', 'true');
+    expect(within(header).getByTitle('French: empty')).toHaveAttribute('data-filled', 'false');
+    expect(within(header).getByTitle('Portuguese (Brazil): empty')).toBeInTheDocument();
     // Hint and pills sit between the title and the Add bullet button.
     const addButton = within(header).getByRole('button', { name: /Add bullet/i });
     expect(hint.compareDocumentPosition(addButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const coursework = screen.getByText('Detailed Coursework & Projects').parentElement as HTMLElement;
-    expect(within(coursework).getByTitle('EN: empty')).toBeInTheDocument();
+    expect(within(coursework).getByTitle('English: empty')).toBeInTheDocument();
+  });
+
+  it('says without color which languages are filled and which skills are linked', () => {
+    const skills = [
+      { _id: 's1', name: { en: 'Python' }, category: 'hard_skill' },
+      { _id: 's2', name: { en: 'Docker' }, category: 'hard_skill' },
+      { _id: 's3', name: { en: 'Teamwork' }, category: 'soft_skill' },
+    ] as unknown as SkillItem[];
+    renderForm('projects', { name: { en: 'Kite' }, techStackRefs: ['s1'] }, 'en', skills);
+    const icons = (element: HTMLElement) => element.querySelectorAll('svg').length;
+    expect(icons(screen.getAllByRole('img', { name: 'English: filled' })[0])).toBe(1);
+    expect(icons(screen.getAllByRole('img', { name: 'French: empty' })[0])).toBe(0);
+    const skill = (name: string) => screen.getByRole('button', { name });
+    expect(skill('Python')).toHaveAttribute('aria-pressed', 'true');
+    expect(icons(skill('Python'))).toBe(1);
+    expect(icons(skill('Docker'))).toBe(0);
+    // Not linked, whatever kind of skill it is, looks alike.
+    expect(skill('Docker').className).toBe(skill('Teamwork').className);
   });
 
   it('keeps website-only copy inside the Portfolio Website panel', () => {

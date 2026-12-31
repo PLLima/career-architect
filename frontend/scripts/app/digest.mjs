@@ -127,6 +127,8 @@ export const digestTests = {
       const told = ['cookie', 'referer', 'origin', 'authorization', 'from'].filter((name) => headers[name]);
       await app.expect('What the sites were told', async () => told, []);
     }
+    await app.goTo(1);
+    await app.sees(/^Last look today at /);
   },
   // Stopped and gone on with, and left for another view and the desktop window.
   'DIG-2': async (app) => {

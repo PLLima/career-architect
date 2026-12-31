@@ -75,13 +75,15 @@ const pixels = (asset: ManagedMediaAsset) =>
   asset.width && asset.height ? asset.width * asset.height : null;
 
 const kindOf = (asset: ManagedMediaAsset) => describeAsset(asset).kind;
-const formatOf = (asset: ManagedMediaAsset) => asset.asset_format.toUpperCase();
+export const formatOf = (asset: ManagedMediaAsset) => asset.asset_format.toUpperCase();
+
+export const isInCloud = (asset: ManagedMediaAsset) => Boolean(asset.cloudinary_bytes);
 
 const cloudFilter = yesNoFilter<ManagedMediaAsset, null>(
   'cloud',
   'Cloud copy',
   'Any status',
-  (asset) => Boolean(asset.cloudinary_bytes),
+  isInCloud,
   'Saved in the cloud',
   'Not in the cloud',
 );

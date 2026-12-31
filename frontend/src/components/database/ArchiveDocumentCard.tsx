@@ -1,32 +1,31 @@
 import { FileText, RefreshCw } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ArchivedDocument } from '../../api/profileTypes';
-import { languageName } from '../../utils/languageNames';
 import { StatusPill } from '../applications/StatusPill';
+import { smallButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
+import { TONES } from '../ui/tones';
+import { DocumentFacts } from './DocumentFacts';
+import { documentTitle, documentTone, documentType } from './documentBrowse';
 
 interface ArchiveDocumentCardProps {
   doc: ArchivedDocument;
-  typeLabel: string;
-  metaLine: string;
   previewUrl: string;
   pdfOpenUrl: string;
   onEnlarge: () => void;
-  /** The download button, when the document has a PDF. */
-  downloadControl?: ReactNode;
-  deleteControls: ReactNode;
+  /** The smaller buttons, next to **Open PDF**. */
+  controls: ReactNode;
 }
 
+/** One saved document as a card with the picture of its first page. */
 export function ArchiveDocumentCard({
   doc,
-  typeLabel,
-  metaLine,
   previewUrl,
   pdfOpenUrl,
   onEnlarge,
-  downloadControl,
-  deleteControls,
+  controls,
 }: ArchiveDocumentCardProps) {
+  const titleId = useId();
   const cardRef = useRef<HTMLElement | null>(null);
   const [inView, setInView] = useState(
     () => typeof IntersectionObserver === 'undefined',
@@ -73,7 +72,8 @@ export function ArchiveDocumentCard({
   return (
     <article
       ref={cardRef}
-      className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel transition hover:border-accent/40"
+      aria-labelledby={titleId}
+      className={`flex flex-col overflow-hidden rounded-xl border border-l-4 border-border-subtle bg-surface-panel transition hover:border-y-accent/40 hover:border-r-accent/40 ${TONES[documentTone(doc)].edge}`}
     >
       <div className="group relative aspect-[1/1.35] w-full overflow-hidden border-b border-border-subtle bg-surface-elevated">
         {effectivePreviewSrc && !failed ? (
@@ -106,7 +106,7 @@ export function ArchiveDocumentCard({
           <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-text-muted">
             <FileText className="h-9 w-9 text-accent/60" />
             <span className="cursor-text select-text text-xs font-medium text-text-secondary">
-              {typeLabel || 'PDF Document'}
+              {documentType(doc) || 'PDF Document'}
             </span>
             <span className="cursor-text select-text text-[11px] text-text-muted">
               {previewUrl
@@ -119,9 +119,9 @@ export function ArchiveDocumentCard({
               <button
                 type="button"
                 onClick={handleRetry}
-                className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border-subtle bg-surface-panel px-2 py-1 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
+                className={`mt-1 bg-surface-panel ${smallButtonClass}`}
               >
-                <RefreshCw className="h-3 w-3" />
+                <RefreshCw aria-hidden="true" className="h-3 w-3" />
                 Retry preview
               </button>
             )}
@@ -131,28 +131,21 @@ export function ArchiveDocumentCard({
 
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5">
         <div className="space-y-1.5">
-          <h3 className="cursor-text select-text line-clamp-2 text-xs font-semibold text-text-primary">
-            {doc.target_role || 'Untitled Document'}
+          <h3
+            id={titleId}
+            className="line-clamp-2 cursor-text select-text text-sm font-semibold leading-snug wrap-anywhere text-text-primary"
+          >
+            {documentTitle(doc)}
           </h3>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {doc.target_language && (
-              <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-secondary">
-                {languageName(doc.target_language)}
-              </span>
-            )}
-            {typeLabel && (
-              <span className="cursor-text select-text rounded-full border border-border-subtle px-2 py-0.5 text-[10px] font-medium text-text-secondary">
-                {typeLabel}
-              </span>
-            )}
-            {doc.applications.map((application) => (
-              <StatusPill key={application.id} status={application} />
-            ))}
-          </div>
-          {metaLine && (
-            <p className="cursor-text select-text text-[11px] text-text-muted">
-              {metaLine}
-            </p>
+          <p className="flex cursor-text select-text flex-wrap items-center gap-x-3 gap-y-1 text-xs wrap-anywhere text-text-muted">
+            <DocumentFacts doc={doc} />
+          </p>
+          {doc.applications.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {doc.applications.map((application) => (
+                <StatusPill key={application.id} status={application} />
+              ))}
+            </div>
           )}
         </div>
 
@@ -162,16 +155,14 @@ export function ArchiveDocumentCard({
               href={pdfOpenUrl}
               label="Open PDF"
               subject={doc.target_role || 'document'}
+              large
             />
           ) : (
             <span className="cursor-text select-text text-[11px] text-text-muted">
-              No PDF URL
+              No PDF
             </span>
           )}
-          <span className="flex items-center gap-1.5">
-            {downloadControl}
-            {deleteControls}
-          </span>
+          <span className="flex items-center gap-1.5">{controls}</span>
         </div>
       </div>
     </article>

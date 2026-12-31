@@ -50,6 +50,7 @@ import type {
   MediaAssetsResponse,
   MediaSyncResponse,
   MediaUploadRequest,
+  Overview,
   ProfessionalCoreUpdateRequest,
   ProfessionalProfileResponse,
   ProfilePhotoUploadResponse,
@@ -978,6 +979,12 @@ export class StudioApiClient {
   public async deleteApplication(id: string): Promise<void> {
     const response = await this.performFetch(applicationPath(id), { method: 'DELETE' });
     await parseJsonResponse(response);
+  }
+
+  /** The few numbers of the Main Menu that are not in the profile. */
+  public async fetchOverview(signal?: AbortSignal): Promise<Overview> {
+    const response = await this.performFetch('/api/overview', { signal });
+    return parseJsonResponse<Overview>(response);
   }
 
   /** The Job Digest as it is now. Nothing is asked of any site. */

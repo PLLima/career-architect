@@ -400,14 +400,3 @@ export function isSoftSkillCategory(category: string | null | undefined): boolea
   const lower = (category ?? '').trim().toLowerCase();
   return lower.includes('soft');
 }
-
-/**
- * Match the pllima.com visual identity:
- * - Hard skills -> crimson-tinted pill
- * - Soft skills -> neutral slate/gray pill
- */
-export function getSkillBadgeClasses(isSoft: boolean): string {
-  return isSoft
-    ? 'border border-border-subtle bg-surface-elevated text-text-secondary'
-    : 'border border-accent/20 bg-accent/10 text-accent';
-}

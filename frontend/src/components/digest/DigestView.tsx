@@ -11,6 +11,7 @@ import { keptDigestForms } from '../../utils/unsavedForms';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
 import { SortControls } from '../ui/SortControls';
+import { TONES } from '../ui/tones';
 import { CopiedPageDialog } from './CopiedPageDialog';
 import { describeWanted } from './digestMeta';
 import { FoundJobsPanel } from './FoundJobsPanel';
@@ -198,7 +199,9 @@ export function DigestView({
                   </div>
                   <TabPanel idBase={tabsId} value={tab} className="space-y-4">
                     {hasUnsavedWish && (
-                      <p className="cursor-text select-text rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-info">
+                      <p
+                        className={`cursor-text select-text rounded-lg border px-3 py-2 text-xs ${TONES.neutral.pill}`}
+                      >
                         You changed what you look for, but did not save it yet.{' '}
                         <button
                           type="button"

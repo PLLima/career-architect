@@ -1,9 +1,11 @@
-import { ClipboardList, CheckCircle2, FolderDown, FolderOpen, X } from 'lucide-react';
+import { ClipboardList, CheckCircle2, FolderDown, FolderOpen } from 'lucide-react';
 import type { DocumentArchiveCollection } from '../api/profileTypes';
 import type { SaveDocumentResponse } from '../api/types';
 import { listOf } from '../utils/listOf';
 import { type LocalExportResult, localSaveText } from '../utils/localExport';
+import { DismissButton } from './ui/DismissButton';
 import { OpenFolderButton } from './ui/LocalSaveNotice';
+import { TONES } from './ui/tones';
 import {
   type BatchSaveSummary,
   type WorkspaceSlotKey,
@@ -160,23 +162,16 @@ export function WorkspaceBanners({
         <div
           role="status"
           data-testid="local-export-banner"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-info"
+          className={`flex items-start gap-2 border-b px-4 py-2 text-xs ${TONES.neutral.pill}`}
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <FolderDown aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span className="cursor-text select-text font-medium">
+          <FolderDown aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <span className="min-w-0 cursor-text select-text font-medium">
               {localSaveText(localExportSummary, 'PDFs')}
             </span>
             <OpenFolderButton result={localExportSummary} />
           </div>
-          <button
-            type="button"
-            aria-label="Dismiss local export banner"
-            onClick={onDismissLocalExport}
-            className="inline-flex h-5 w-5 shrink-0 cursor-pointer select-none items-center justify-center rounded opacity-70 transition-opacity hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          <DismissButton label="Dismiss local export banner" onClick={onDismissLocalExport} />
         </div>
       )}
     </>

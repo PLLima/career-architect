@@ -1,223 +1,175 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  ExternalLink,
-  Globe,
-  Pencil,
-  Trash2,
-} from 'lucide-react';
-import type { SkillItem } from '../../api/profileTypes';
-import {
-  getSkillBadgeClasses,
-  isSoftSkillCategory,
-} from '../../utils/careerRichText';
-import { FocusAreaIconDisplay } from './LucideIconPicker';
+import { ChevronDown, ExternalLink, Link2, Pencil } from 'lucide-react';
+import { Fragment, useId } from 'react';
+import type { ProfileLocale, ProfileSectionName, SkillItem } from '../../api/profileTypes';
+import { countOf } from '../../utils/countOf';
+import { compactLinkLabel, normalizeDisplayHref } from '../../utils/displayLinks';
+import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
+import { EntryCard } from '../ui/EntryCard';
+import { Fact } from '../ui/Fact';
+import { Pill } from '../ui/Pill';
+import { EntryDetails } from './EntryDetails';
+import { type RecordFacts, gapsOf } from './entryGaps';
+import { summarizeEntry } from './entrySummary';
+import { textsOf } from './entryTexts';
 import { FormattedCareerText } from './RichTextEditor';
-import type { CardBadge, ItemCardSummary } from './sectionMeta';
+import { SkillChips } from './SkillChips';
+
+/** Enough to recognize an entry; the details have all of them. */
+const SKILLS_SHOWN = 6;
 
 interface SectionItemCardProps {
-  id: string;
-  summary: ItemCardSummary;
+  section: ProfileSectionName;
+  item: Readonly<Record<string, unknown>>;
   /** Language the entry's own text is shown in. */
-  locale: string;
-  skillById: Map<string, SkillItem>;
-  skillNameById: Map<string, string>;
-  skillUsageCount: number | null;
-  websiteOpen: boolean;
-  isConfirmingDelete: boolean;
-  onToggleWebsite: () => void;
+  locale: ProfileLocale;
+  record: RecordFacts;
+  skillById: ReadonlyMap<string, SkillItem>;
+  isExpanded: boolean;
+  onToggle: () => void;
   onEdit: () => void;
-  onRequestDelete: () => void;
-  onConfirmDelete: () => void;
-  onCancelDelete: () => void;
+  onDelete: () => void;
 }
 
-function badgeClassFor(badge: CardBadge): string {
-  if (badge.tone === 'hard-skill') {
-    return getSkillBadgeClasses(false);
-  }
-  if (badge.tone === 'soft-skill') {
-    return getSkillBadgeClasses(true);
-  }
-  return 'border border-border-subtle text-text-secondary';
-}
-
+/** One entry of a section: what it is, what it still needs, and on request everything else. */
 export function SectionItemCard({
-  id,
-  summary,
+  section,
+  item,
   locale,
+  record,
   skillById,
-  skillNameById,
-  skillUsageCount,
-  websiteOpen,
-  isConfirmingDelete,
-  onToggleWebsite,
+  isExpanded,
+  onToggle,
   onEdit,
-  onRequestDelete,
-  onConfirmDelete,
-  onCancelDelete,
+  onDelete,
 }: SectionItemCardProps) {
-  return (
-    <article className="rounded-xl border border-border-subtle bg-surface-panel p-4 transition hover:border-accent/40">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          {summary.iconName && (
-            <span
-              data-testid={`focus-area-icon-${id}`}
-              title={summary.iconName}
-              className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent"
-            >
-              <FocusAreaIconDisplay
-                name={summary.iconName}
-                className="h-4 w-4"
-              />
-            </span>
-          )}
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 lang={locale} className="cursor-text select-text text-sm font-semibold text-text-primary">
-                {summary.title}
-              </h3>
-              {summary.period && (
-                <span className="cursor-text select-text rounded-full bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted">
-                  {summary.period}
-                </span>
-              )}
-              {summary.badges.map((badge) => (
-                <span
-                  key={badge.label}
-                  lang={locale}
-                  className={`cursor-text select-text rounded-full px-2 py-0.5 text-[10px] font-medium ${badgeClassFor(
-                    badge,
-                  )}`}
-                >
-                  {badge.label}
-                </span>
-              ))}
-              {skillUsageCount !== null && (
-                <span className="cursor-text select-text rounded-full border border-border-subtle bg-surface-base px-2 py-0.5 font-mono text-[10px] text-text-muted">
-                  {skillUsageCount === 1
-                    ? '1 linked item'
-                    : `${skillUsageCount} linked items`}
-                </span>
-              )}
-            </div>
-            {summary.subtitle && (
-              <p lang={locale} className="cursor-text select-text text-xs text-text-secondary">
-                {summary.subtitle}
-              </p>
-            )}
-            {summary.description && (
-              <p lang={locale} className="cursor-text select-text text-xs leading-relaxed text-text-muted">
-                <FormattedCareerText text={summary.description} />
-              </p>
-            )}
-            {summary.techStackRefs.length > 0 && (
-              <div className="flex flex-wrap gap-1 pt-1">
-                {summary.techStackRefs.map((refId) => {
-                  const skill = skillById.get(refId);
-                  const isSoft = isSoftSkillCategory(skill?.category);
-                  return (
-                    <span
-                      key={refId}
-                      className={`cursor-text select-text rounded-md px-1.5 py-0.5 text-[10px] font-medium ${getSkillBadgeClasses(
-                        isSoft,
-                      )}`}
-                    >
-                      {skillNameById.get(refId) ?? refId}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+  const titleId = useId();
+  const detailsId = useId();
+  const summary = summarizeEntry(section, item, locale);
+  const texts = textsOf(section, item, locale);
+  const gaps = gapsOf(section, item, record);
+  const uses = record.usesOfSkill.get(String(item._id)) ?? [];
+  const { mark: Mark, facts, states, skillIds, linkUrl } = summary;
+  const hasFacts = facts.length > 0 || uses.length > 0 || Boolean(linkUrl);
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {summary.linkUrl && (
-            <a
-              href={summary.linkUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Open link for ${summary.title}`}
-              className="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-accent hover:text-accent"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          )}
+  return (
+    <EntryCard
+      titleId={titleId}
+      title={summary.title}
+      titleLang={summary.titleLang}
+      tone={gaps.length > 0 ? 'yours' : 'neutral'}
+      mark={typeof Mark === 'string' ? Mark : <Mark className="h-4.5 w-4.5" />}
+      facts={
+        hasFacts && (
+          <>
+            {facts.map(({ text, icon, lang }, index) => (
+              <Fragment key={index}>
+                {icon ? (
+                  <Fact icon={icon} lang={lang}>
+                    {text}
+                  </Fact>
+                ) : (
+                  <span lang={lang} className="font-medium text-text-secondary">
+                    {text}
+                  </span>
+                )}
+              </Fragment>
+            ))}
+            {uses.length > 0 && (
+              <Fact icon={Link2}>{`Used in ${countOf(uses.length, 'entry', 'entries')}`}</Fact>
+            )}
+            {linkUrl && (
+              <a
+                href={normalizeDisplayHref(linkUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-describedby={titleId}
+                className="inline-flex items-start gap-1 underline decoration-border-subtle underline-offset-2 transition-colors hover:text-text-primary hover:decoration-current"
+              >
+                <ExternalLink aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
+                <span className="min-w-0">{compactLinkLabel(linkUrl)}</span>
+              </a>
+            )}
+          </>
+        )
+      }
+      pills={
+        (gaps.length > 0 || states.length > 0) && (
+          <>
+            {gaps.map(({ name, icon }) => (
+              <Pill key={name} icon={icon} tone="yours">
+                {name}
+              </Pill>
+            ))}
+            {states.map(({ text, icon, lang }) => (
+              <Pill key={text} icon={icon} lang={lang}>
+                {text}
+              </Pill>
+            ))}
+          </>
+        )
+      }
+      actions={
+        <>
           <button
             type="button"
             aria-label={`Edit ${summary.title}`}
             onClick={onEdit}
-            className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent"
+            className={primaryButtonClass}
           >
-            <Pencil className="h-3 w-3" />
+            <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
             Edit
           </button>
-          {isConfirmingDelete ? (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={onConfirmDelete}
-                className="rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700"
-              >
-                Confirm Delete
-              </button>
-              <button
-                type="button"
-                onClick={onCancelDelete}
-                className="rounded-lg border border-border-subtle px-2 py-1.5 text-[11px] text-text-secondary"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              aria-label={`Delete ${summary.title}`}
-              onClick={onRequestDelete}
-              className="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-red-500/40 hover:text-danger"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {summary.websiteSettings.length > 0 && (
-        <div className="mt-2.5 border-t border-border-subtle/70 pt-2">
           <button
             type="button"
-            aria-expanded={websiteOpen}
-            onClick={onToggleWebsite}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted transition hover:text-text-primary"
+            aria-expanded={isExpanded}
+            aria-controls={isExpanded ? detailsId : undefined}
+            aria-describedby={titleId}
+            onClick={onToggle}
+            className={secondaryButtonClass}
           >
-            {websiteOpen ? (
-              <ChevronDown className="h-3 w-3" />
-            ) : (
-              <ChevronRight className="h-3 w-3" />
-            )}
-            <Globe className="h-3 w-3" />
-            <span>Website settings</span>
+            Details
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+            />
           </button>
-          {websiteOpen && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {summary.websiteSettings.map((entry) => (
-                <span
-                  key={entry.label}
-                  className="cursor-text select-text rounded-md border border-border-subtle bg-surface-base px-2 py-0.5 text-[11px] text-text-secondary"
-                >
-                  <span className="font-medium text-text-muted">
-                    {entry.label}:
-                  </span>{' '}
-                  {entry.value}
-                  {entry.note && <span className="text-text-muted">. {entry.note}</span>}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        </>
+      }
+    >
+      {isExpanded ? (
+        <EntryDetails
+          id={detailsId}
+          titleId={titleId}
+          summary={summary}
+          texts={texts}
+          gaps={gaps}
+          uses={uses}
+          locale={locale}
+          skillById={skillById}
+          onDelete={onDelete}
+        />
+      ) : (
+        (texts.length > 0 || skillIds.length > 0) && (
+          <div className="mt-2.5 space-y-2 @sm:pl-13">
+            {texts.length > 0 && (
+              <p
+                lang={texts[0].lang}
+                className="line-clamp-2 cursor-text select-text text-xs leading-relaxed wrap-anywhere text-text-secondary"
+              >
+                <FormattedCareerText text={texts[0].lines.join(' ')} />
+              </p>
+            )}
+            {skillIds.length > 0 && (
+              <SkillChips
+                ids={skillIds}
+                skillById={skillById}
+                locale={locale}
+                limit={SKILLS_SHOWN}
+              />
+            )}
+          </div>
+        )
       )}
-    </article>
+    </EntryCard>
   );
 }

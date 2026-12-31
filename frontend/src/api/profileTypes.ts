@@ -179,6 +179,16 @@ export interface ProfileSectionCounts {
   applications: number;
 }
 
+/** What the Main Menu says besides the numbers of the profile. */
+export interface Overview {
+  /** Applications with something to do. */
+  your_turn: number;
+  /** Applications that wait for an answer. */
+  waiting: number;
+  /** When the last look for new jobs was done, or "". */
+  last_look_at: string;
+}
+
 export interface ProfessionalCoreUpdateRequest {
   name: string;
   contact: ProfessionalContact;

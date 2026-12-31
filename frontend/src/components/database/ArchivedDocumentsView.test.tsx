@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ArchivedDocument } from '../../api/profileTypes';
 import { ArchivedDocumentsView } from './ArchivedDocumentsView';
 import { browseItems, defaultState, type BrowseState } from '../../utils/browse';
-import { DOCUMENT_BROWSE, cleanName, documentText, documentType } from './documentBrowse';
+import {
+  DOCUMENT_BROWSE,
+  cleanName,
+  documentText,
+  documentTone,
+  documentType,
+} from './documentBrowse';
 import { accessibilityProblems } from '../../test/axe';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
 
@@ -220,10 +226,67 @@ describe('ArchivedDocumentsView', () => {
     expect(screen.getByText('Stage IA')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Delete Stage IA/i }));
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
-    await waitFor(() => {
-      expect(onDelete).toHaveBeenCalledWith('coverLetters', 'cl-airbus');
-    });
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      '“Stage IA” (Airbus) is deleted for good, and so is its published PDF.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete Cover Letter' }));
+    expect(onDelete).toHaveBeenCalledWith('coverLetters', 'cl-airbus');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  });
+
+  it('asks before it deletes, and says in the dialog why a document is still there', async () => {
+    const letter = {
+      ...SAMPLE_LETTERS[0],
+      pdf_url: '',
+      applications: [
+        { id: 'a-1', stage: 'documents', state: 'waiting' } as const,
+        { id: 'a-2', stage: 'preparation', state: 'to_do' } as const,
+      ],
+    };
+    const view = (letters: ArchivedDocument[]) => (
+      <ArchivedDocumentsView
+        initialCollection="coverLetters"
+        resumes={[]}
+        coverLetters={letters}
+        loading={false}
+        onDelete={onDelete}
+      />
+    );
+    const onDelete = vi.fn().mockRejectedValueOnce(new Error('Cloudinary did not answer.'));
+    const { rerender } = render(view([letter]));
+    const button = screen.getByRole('button', { name: 'Delete Quant Research Analyst' });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Delete this cover letter?' }));
+    expect(
+      dialog.getByText(/is deleted for good\. Its applications stay, and say that/),
+    ).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(button).toHaveFocus();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Cover Letter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cloudinary did not answer.');
+
+    onDelete.mockImplementation(async () => rerender(view([])));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Cover Letter' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    // The focus moves a moment after the dialog is gone.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Saved Documents Archive' })).toHaveFocus(),
+    );
+  });
+
+  it('marks whose turn it is with the applications of a document', () => {
+    const at = (state: 'waiting' | 'to_do' | 'rejected') =>
+      ({ id: state, stage: 'documents', state }) as const;
+    const toneOf = (...applications: ArchivedDocument['applications']) =>
+      documentTone({ ...SAMPLE_RESUMES[0], applications });
+    expect(toneOf()).toBe('neutral');
+    expect(toneOf(at('rejected'))).toBe('neutral');
+    expect(toneOf(at('rejected'), at('waiting'))).toBe('theirs');
+    expect(toneOf(at('waiting'), at('to_do'))).toBe('yours');
   });
 
   it('finds documents by where their applications stand, and by any word', async () => {

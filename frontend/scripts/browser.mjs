@@ -43,7 +43,8 @@ export async function inWindow(executablePath, work) {
     page.setDefaultTimeout(8000);
     // Loading the app's source files is slow on a busy computer, and is not what is checked.
     page.setDefaultNavigationTimeout(60_000);
-    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    const colorScheme = process.env.LAYOUT_COLORS === 'light' ? 'light' : 'dark';
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     return await work(page, context);
   } finally {
     await context.close();

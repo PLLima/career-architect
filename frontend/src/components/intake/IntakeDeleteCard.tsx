@@ -2,8 +2,12 @@ import { Loader2, Trash2 } from 'lucide-react';
 import { type Ref, useImperativeHandle, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { EmbeddedItemDeleteResponse, IntakeEntryDraft } from '../../api/profileTypes';
-import { getSectionLabel, summarizeSectionItem } from '../database/sectionMeta';
+import { summarizeEntry } from '../database/entrySummary';
+import { getSectionLabel } from '../database/sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
+import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
+import { TONES } from '../ui/tones';
+import { DraftBadges } from './DraftBadges';
 import type { IntakeCardHandle } from './useCommitAll';
 
 interface IntakeDeleteCardProps {
@@ -32,7 +36,7 @@ export function IntakeDeleteCard({
 }: IntakeDeleteCardProps) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const summary = summarizeSectionItem(draft.section, draft.item);
+  const summary = summarizeEntry(draft.section, draft.item);
   const label = draft.item_label || summary.title;
 
   const handleDelete = async (): Promise<boolean> => {
@@ -55,29 +59,15 @@ export function IntakeDeleteCard({
   return (
     <section
       data-testid="intake-delete-review"
-      className="space-y-3 rounded-2xl border border-red-500/40 bg-surface-panel p-5 shadow-sm"
+      className={`space-y-3 rounded-xl border border-l-4 border-border-subtle bg-surface-panel p-4 shadow-sm sm:p-5 ${TONES.bad.edge}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="cursor-text select-text rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-          {getSectionLabel(draft.section)}
-        </span>
-        <span className="cursor-text select-text rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">
-          Delete
-        </span>
-        {positionLabel && (
-          <span className="cursor-text select-text text-[11px] font-medium text-text-muted">
-            {positionLabel}
-          </span>
-        )}
-      </div>
+      <DraftBadges section={draft.section} action="delete" positionLabel={positionLabel} />
       <div className="cursor-text select-text space-y-1 text-xs">
         <p className="font-semibold text-text-primary">
           Remove “{label}” from {getSectionLabel(draft.section)}?
         </p>
-        {[summary.subtitle, summary.period].filter(Boolean).length > 0 && (
-          <p className="text-text-muted">
-            {[summary.subtitle, summary.period].filter(Boolean).join(' • ')}
-          </p>
+        {summary.facts.length > 0 && (
+          <p className="text-text-muted">{summary.facts.map(({ text }) => text).join(' • ')}</p>
         )}
         <p className="text-text-secondary">{draft.rationale}</p>
       </div>
@@ -94,7 +84,7 @@ export function IntakeDeleteCard({
           type="button"
           disabled={deleting}
           onClick={onDiscard}
-          className="inline-flex cursor-pointer items-center rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+          className={secondaryButtonClass}
         >
           Keep it
         </button>
@@ -102,7 +92,7 @@ export function IntakeDeleteCard({
           type="button"
           disabled={deleting || !draft.item_id}
           onClick={() => void handleDelete()}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className={primaryButtonClass}
         >
           {deleting ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

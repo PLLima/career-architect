@@ -147,7 +147,11 @@ async function addApplications(app) {
 
 /** Each picture, from the app with the invented career in it to the view that it shows. */
 const PICTURES = {
-  'main-menu': (app) => app.goTo(1),
+  // With applications, so that it says what waits.
+  'main-menu': async (app) => {
+    await addApplications(app);
+    await app.goTo(1);
+  },
   studio: async (app) => {
     await app.chooseBaseline('Master Reference CV');
     await app.generate();

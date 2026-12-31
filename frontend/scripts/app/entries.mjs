@@ -1,6 +1,8 @@
 /** The rest of "4. Career sections (SEC)" of docs/app-tests.md: what an entry is made of. */
 
 const PROJECT = 'TEST Rocket Simulator';
+/** What a filled language is called where its text is written. */
+const LANGUAGES = { FR: 'French', 'PT-BR': 'Portuguese (Brazil)' };
 const named = (scope, label) => scope.getByRole('textbox', { name: new RegExp(`^${label}`) });
 const create = (app) => app.button('Create Entry').click();
 const saved = (app) => app.page.getByRole('region', { name: 'Saved changes' });
@@ -94,7 +96,10 @@ export const entryTests = {
     for (const [language, text] of [['FR', 'Simule un lancement.'], ['PT-BR', 'Simula um lançamento.']]) {
       await app.showLanguage(language, form);
       await app.sees('Simulates a launch.', form);
+      const mark = form.getByRole('img', { name: `${LANGUAGES[language]}: filled` });
+      const filled = await mark.count();
       await brief.fill(text);
+      await app.expect('The texts with a check in this language', () => mark.count(), filled + 1);
       await app.sees('Simulates a launch.', form);
     }
     await create(app);
@@ -120,8 +125,7 @@ export const entryTests = {
     const linked = async () => (await projectCalled(app, PROJECT))[0].techStackRefs.length;
     await app.expect('The linked skills', linked, 2);
     await app.openSection(/^Skills/);
-    await app.button('Delete TEST Skill').click();
-    await app.button('Confirm Delete').click();
+    await app.deleteEntry('TEST Skill', 'Skill');
     await app.sees(/unlinked/i, saved(app));
     await app.expect('The linked skills', linked, 1);
   },
@@ -415,8 +419,7 @@ export const entryTests = {
     await app.button('Save Changes').click();
     await edited.waitFor({ state: 'hidden' });
     await app.expect('The label', () => app.page.getByRole('main').getByText('Took part only').count(), 0);
-    await app.button(`Delete ${contest}`).click();
-    await app.button('Confirm Delete').click();
+    await app.deleteEntry(contest, 'Achievement');
     await app.seesNo(app.button(`Edit ${contest}`));
   },
   'SEC-21': async (app) => {
@@ -424,11 +427,10 @@ export const entryTests = {
     const note = 'Interests are not shown on the website, so this changes nothing there.';
     const choice = (form) => form.getByRole('checkbox', { name: 'Show on website (pllima.com)' });
     const openWebsite = (form) => app.button(/Portfolio Website/, false, form).click();
-    /** What the first card with these words says about the website. */
-    const onCard = async (words) => {
-      const card = app.page.getByRole('article').filter({ hasText: words }).first();
-      await app.button('Website settings', false, card).click();
-      return card.getByText('Website Visibility:').locator('..').innerText();
+    /** What the details of an entry say about the website. */
+    const onCard = async (title) => {
+      const setting = (await app.openEntry(title)).getByText('Website Visibility', { exact: true });
+      return (await setting.locator('..').innerText()).replace(/\s+/g, ' ');
     };
     const form = await app.openForm('Interests', 'Interest');
     await named(form, 'Interest Title').fill(interest);
@@ -450,15 +452,14 @@ export const entryTests = {
         .showOnWebsite;
     await app.expect('What is stored', stored, false);
     const onInterest = await onCard(interest);
-    await app.expect('The card of the interest', async () => onInterest, `Website Visibility: Hidden. ${note}`);
+    await app.expect('The card of the interest', async () => onInterest, `Website Visibility Hidden. ${note}`);
     await app.button(`Edit ${interest}`).click();
     const edited = await app.entryForm();
     await openWebsite(edited);
     await app.expect('The switch', () => choice(edited).isChecked(), false);
     await app.button('Cancel', true, edited).click();
     await edited.waitFor({ state: 'hidden' });
-    await app.button(`Delete ${interest}`).click();
-    await app.button('Confirm Delete').click();
+    await app.deleteEntry(interest, 'Interest');
     await app.seesNo(app.button(`Edit ${interest}`));
     const project = await app.openForm('Projects', 'Project');
     await openWebsite(project);
@@ -467,6 +468,43 @@ export const entryTests = {
     await app.button('Cancel', true, project).click();
     await project.waitFor({ state: 'hidden' });
     const onProject = await onCard('UK Energy Forecasting');
-    await app.expect('The card of a project', async () => /^Website Visibility: (Visible|Hidden)$/.test(onProject), true);
+    await app.expect('The card of a project', async () => /^Website Visibility (Visible|Hidden)$/.test(onProject), true);
+  },
+  'SEC-22': async (app) => {
+    // Most texts of this record are in three languages, as those of its owner.
+    const description = { en: 'Every weekend.', fr: 'Chaque week-end.', 'pt-br': 'Todo fim de semana.' };
+    for (const title of ['Archery', 'Baking', 'Cycling', 'Drawing', 'Fencing', 'Gardening', 'Hiking', 'Judo']) {
+      await app.service.ask('/api/profile/sections/interests', { title: { en: title }, description });
+    }
+    const complete = {
+      name: { en: 'Kite Club' },
+      timeline: { startDate: '2024-01', endDate: '2024-02' },
+      briefDescription: description,
+    };
+    await app.service.ask('/api/profile/sections/projects', complete);
+    await app.restart();
+    const edit = await saveProject(app);
+    const card = app.page.getByRole('article', { name: PROJECT, exact: true });
+    const cards = () => app.page.getByRole('article').count();
+    await app.sees('No description yet', card);
+    await app.choose('Completeness', 'Something is missing');
+    await app.expect('The incomplete ones', cards, (await app.profile()).projects.length - 1);
+    await app.sees('A document can only name it.', await app.openEntry(PROJECT));
+    await app.button('Clear filters').click();
+    await edit.click();
+    const form = await app.entryForm();
+    await named(form, 'Brief Description').fill('Simulates a launch.');
+    await app.button('Save Changes').click();
+    await form.waitFor({ state: 'hidden' });
+    await app.sees('Text missing in French and Portuguese (Brazil)', card);
+    await edit.click();
+    const again = await app.entryForm();
+    for (const [language, text] of [['FR', 'Simule un lancement.'], ['PT-BR', 'Simula um lançamento.']]) {
+      await app.showLanguage(language, again);
+      await named(again, 'Brief Description').fill(text);
+    }
+    await app.button('Save Changes').click();
+    await again.waitFor({ state: 'hidden' });
+    await app.expect('What is missing in the end', () => card.getByText(/missing|No description/).count(), 0);
   },
 };

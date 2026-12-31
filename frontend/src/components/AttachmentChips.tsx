@@ -15,6 +15,7 @@ import { useState } from 'react';
 import type { AttachmentPhase } from '../hooks/useAttachmentList';
 import { formatByteSize } from '../utils/byteSize';
 import { getFileExtension, type AttachmentCategory } from '../utils/localAttachments';
+import { deleteHoverClass, iconButtonClass } from './ui/dialogButtons';
 import { Lightbox } from './ui/Lightbox';
 
 /** Lifecycle of an attachment: see {@link AttachmentPhase}. */
@@ -49,24 +50,12 @@ interface AttachmentChipsProps {
 
 const CATEGORY_STYLES: Record<
   Exclude<AttachmentCategory, 'image'>,
-  { icon: LucideIcon; tile: string; badge: string }
+  { icon: LucideIcon; badge: string }
 > = {
-  pdf: { icon: FileText, tile: 'bg-red-500/15 text-danger', badge: 'PDF' },
-  markdown: {
-    icon: FileType2,
-    tile: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300',
-    badge: 'MD',
-  },
-  code: {
-    icon: FileCode2,
-    tile: 'bg-emerald-500/15 text-success',
-    badge: 'CODE',
-  },
-  text: {
-    icon: FileText,
-    tile: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
-    badge: 'TXT',
-  },
+  pdf: { icon: FileText, badge: 'PDF' },
+  markdown: { icon: FileType2, badge: 'MD' },
+  code: { icon: FileCode2, badge: 'CODE' },
+  text: { icon: FileText, badge: 'TXT' },
 };
 
 function badgeFor(item: AttachmentChipItem): string {
@@ -98,57 +87,71 @@ function statusText(item: AttachmentChipItem, processingLabel: string): string {
   }
 }
 
-function RemoveButton({ item, onRemove }: { item: AttachmentChipItem; onRemove: (id: string) => void }) {
-  const verb = item.status === 'error' ? 'Dismiss' : 'Remove';
+/** For the corner of a picture, which has no room next to it: smaller, but not hard to hit. */
+const CORNER_BUTTON_CLASS =
+  'absolute -top-1 z-10 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface-panel text-text-muted shadow-xs transition-colors';
+
+interface ChipButtonProps {
+  item: AttachmentChipItem;
+  onPress: (id: string) => void;
+  /** Stands on the corner of a picture instead of next to the name of a file. */
+  onCorner?: boolean;
+}
+
+function RemoveButton({ item, onPress, onCorner = false }: ChipButtonProps) {
+  const name = `${item.status === 'error' ? 'Dismiss' : 'Remove'} ${item.name}`;
   return (
     <button
       type="button"
-      aria-label={`${verb} ${item.name}`}
-      title={`${verb} ${item.name}`}
-      onClick={() => onRemove(item.id)}
-      className="absolute -top-1.5 -right-1.5 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border-subtle bg-surface-panel text-text-muted shadow-xs transition hover:border-red-500/50 hover:text-danger"
+      aria-label={name}
+      title={name}
+      onClick={() => onPress(item.id)}
+      className={`${onCorner ? `${CORNER_BUTTON_CLASS} -right-1` : iconButtonClass} ${deleteHoverClass}`}
     >
-      <X className="h-3 w-3" />
+      <X aria-hidden="true" className="h-3.5 w-3.5" />
     </button>
   );
 }
 
-function RetryButton({
-  item,
-  onRetry,
-  compact,
-}: {
-  item: AttachmentChipItem;
-  onRetry: (id: string) => void;
-  compact: boolean;
-}) {
+function RetryButton({ item, onPress, onCorner = false }: ChipButtonProps) {
+  const name = `Retry ${item.name}`;
   return (
     <button
       type="button"
-      aria-label={`Retry ${item.name}`}
-      title={`Retry ${item.name}`}
-      onClick={() => onRetry(item.id)}
+      aria-label={name}
+      title={name}
+      onClick={() => onPress(item.id)}
       className={
-        compact
-          ? 'absolute -top-1.5 -left-1.5 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border-subtle bg-surface-panel text-text-muted shadow-xs transition hover:border-accent hover:text-accent'
-          : 'inline-flex shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-surface-panel px-1.5 py-0.5 text-[10px] font-medium text-text-secondary transition hover:border-accent hover:text-accent'
+        onCorner
+          ? `${CORNER_BUTTON_CLASS} -left-1 hover:border-accent/50 hover:text-text-primary`
+          : iconButtonClass
       }
     >
-      <RotateCw className="h-3 w-3" />
-      {!compact && 'Retry'}
+      <RotateCw aria-hidden="true" className="h-3.5 w-3.5" />
     </button>
   );
 }
 
-function StatusIcon({ status }: { status: AttachmentStatus }) {
+/** Without a color of its own on a picture, where everything on the dark strip is white. */
+function StatusIcon({ status, onPicture = false }: { status: AttachmentStatus; onPicture?: boolean }) {
   if (status === 'processing' || status === 'attaching') {
     return <Loader2 aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin" />;
   }
   if (status === 'error') {
-    return <AlertCircle aria-hidden="true" className="h-3 w-3 shrink-0 text-danger" />;
+    return (
+      <AlertCircle
+        aria-hidden="true"
+        className={`h-3 w-3 shrink-0 ${onPicture ? '' : 'text-danger'}`}
+      />
+    );
   }
   if (status === 'processed') {
-    return <CheckCircle2 aria-hidden="true" className="h-3 w-3 shrink-0 text-success" />;
+    return (
+      <CheckCircle2
+        aria-hidden="true"
+        className={`h-3 w-3 shrink-0 ${onPicture ? '' : 'text-success'}`}
+      />
+    );
   }
   return null;
 }
@@ -214,28 +217,29 @@ export function AttachmentChips({
                       failed ? 'bg-red-600/85' : 'bg-black/60'
                     }`}
                   >
-                    <StatusIcon status={item.status} />
+                    <StatusIcon status={item.status} onPicture />
                     <span className="truncate">{failed ? 'Failed' : status}</span>
                   </span>
                 )}
-                {failed && onRetry && <RetryButton item={item} onRetry={onRetry} compact />}
-                {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
+                {failed && onRetry && <RetryButton item={item} onPress={onRetry} onCorner />}
+                {item.removable !== false && (
+                  <RemoveButton item={item} onPress={onRemove} onCorner />
+                )}
               </li>
             );
           }
-          const style = CATEGORY_STYLES[item.category];
-          const Icon = style.icon;
+          const Icon = CATEGORY_STYLES[item.category].icon;
           return (
             <li
               key={item.id}
               data-testid={`attachment-chip-${item.id}`}
               data-status={item.status}
               title={`${item.name} — ${status}`}
-              className={`relative flex h-16 w-56 max-w-full items-center gap-2.5 rounded-xl border bg-surface-elevated p-2 pr-3 ${border}`}
+              className={`flex h-16 w-64 max-w-full items-center gap-2.5 rounded-xl border bg-surface-elevated p-2 ${border}`}
             >
               <span
                 aria-hidden="true"
-                className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg ${style.tile}`}
+                className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg border border-border-subtle bg-surface-panel text-text-secondary"
               >
                 {item.name.toLowerCase().endsWith('.csv') ? (
                   <FileSpreadsheet className="h-4.5 w-4.5" />
@@ -259,8 +263,12 @@ export function AttachmentChips({
                   <span className="truncate">{status}</span>
                 </span>
               </span>
-              {failed && onRetry && <RetryButton item={item} onRetry={onRetry} compact={false} />}
-              {item.removable !== false && <RemoveButton item={item} onRemove={onRemove} />}
+              {(item.removable !== false || (failed && onRetry)) && (
+                <span className="flex shrink-0 gap-1">
+                  {failed && onRetry && <RetryButton item={item} onPress={onRetry} />}
+                  {item.removable !== false && <RemoveButton item={item} onPress={onRemove} />}
+                </span>
+              )}
             </li>
           );
         })}

@@ -16,6 +16,7 @@ import { DiagnosticsDrawer } from './DiagnosticsDrawer';
 import { GenerationProgress } from './GenerationProgress';
 import { LatexEditor } from './LatexEditor';
 import { PdfPreview } from './PdfPreview';
+import { BlueprintTag } from './BlueprintTag';
 
 export interface WorkspaceContentProps {
   activeTab: WorkspaceTab;
@@ -95,13 +96,9 @@ export function WorkspaceContent({
                 ) : (
                   <>
                     Inspect or adjust{' '}
-                    <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.2 text-[10px] font-bold tracking-wide text-success">
-                      TARGET MATCH
-                    </span>{' '}
+                    <BlueprintTag variant="target" />{' '}
                     and{' '}
-                    <span className="inline-flex items-center rounded-full border border-border-subtle bg-surface-elevated px-1.5 py-0.2 text-[10px] font-bold tracking-wide text-text-secondary">
-                      SECONDARY ENTRY
-                    </span>{' '}
+                    <BlueprintTag variant="secondary" />{' '}
                     selections before generating LaTeX.
                   </>
                 )}

@@ -21,6 +21,7 @@ import {
   getSlotDisplayLabel,
 } from '../utils/workspaceState';
 import { type DocumentTab, DocumentSwitcher } from './DocumentSwitcher';
+import { Pill } from './ui/Pill';
 
 const SPLIT_LAYOUT_OPTIONS = [
   { id: 'editor', icon: Code2, label: 'Editor only' },
@@ -224,9 +225,8 @@ export function WorkspaceToolbar({
             <span
               data-testid="readonly-inspection-badge"
               title="Finished documents can be read, not changed, while the others are written."
-              className="inline-flex cursor-text select-text items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-success"
             >
-              Read-only ({getSlotDisplayLabel(activeSlot)})
+              <Pill icon={Eye}>{`Read-only (${getSlotDisplayLabel(activeSlot)})`}</Pill>
             </span>
           )}
           {isInspectingCompletedDuringRun &&

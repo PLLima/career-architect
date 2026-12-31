@@ -15,13 +15,16 @@ const SKILLS = [
   'Docker',
   'C++',
   'Embedded Linux',
+  'Team Leadership',
 ];
+const SOFT_SKILL = SKILLS.length - 1;
 const skillIds = SKILLS.map((_name, index) => `s${index}`);
 const PROJECT_NAMES = [
   'Analytical Engine Simulator',
   'Real-Time Multi-Agent Trading Platform for Distributed Markets',
   'Notes',
 ];
+const BULLETS = same(['Cut run time by *40%*.', 'Led three people.']);
 const TEXT = 'Simulates every column of the engine and *proves* the carry logic with exhaustive tests.';
 
 const profile = {
@@ -44,13 +47,14 @@ const profile = {
     _id: `f${i}`,
     icon: 'Brain',
     title: same(`Compilers and Formal Methods ${i}`),
-    description: same(TEXT),
-    metadata: { displayOrder: i, isActive: true },
+    description: i ? { en: TEXT } : same(TEXT),
+    metadata: { displayOrder: i, isActive: i === 0 },
   })),
   skills: SKILLS.map((name, i) => ({
     _id: `s${i}`,
-    category: 'hard_skill',
-    subCategory: i % 2 ? 'Tools & Environments' : 'Languages',
+    category: i === SOFT_SKILL ? 'soft_skill' : 'hard_skill',
+    subCategory:
+      i === SOFT_SKILL ? 'Soft Skills' : i % 2 ? 'Tools & Environments' : 'Languages',
     name: same(name),
     proficiencyLevel: 1 + (i % 5),
     metadata: { displayOrder: i },
@@ -70,9 +74,10 @@ const profile = {
     title: same('Software Engineering Intern'),
     company: same('International Institute for Computational Mathematics and Engineering'),
     location: same('London, UK'),
-    briefDescription: same(TEXT),
-    detailedDescription: { en: ['Cut run time by *40%*.', 'Led three people.'] },
-    techStackRefs: skillIds.slice(0, 6),
+    // One that is only named so far.
+    briefDescription: i === 1 ? {} : same(TEXT),
+    detailedDescription: i === 1 ? {} : BULLETS,
+    techStackRefs: skillIds.filter((_id, index) => index < 7 || index === SOFT_SKILL),
   })),
   education: list(2, (i) => ({
     _id: `ed${i}`,
@@ -83,8 +88,8 @@ const profile = {
     institution: same('University of London'),
     country: same('United Kingdom'),
     briefDescription: same(TEXT),
-    highlights: { en: ['First-class honours'] },
-    detailedDescription: { en: ['Thesis on series'] },
+    highlights: same(['First-class honours']),
+    detailedDescription: same(['Thesis on series']),
     resumeDescription: same(TEXT),
   })),
   projects: list(14, (i) => ({
@@ -94,7 +99,8 @@ const profile = {
     metadata: { showOnWebsite: i < 6, priorityScore: 90 - i },
     name: same(`${PROJECT_NAMES[i % 3]} ${i}`),
     briefDescription: same(TEXT),
-    detailedDescription: { en: ['Cut run time by *40%*.'], fr: ['Temps de calcul réduit.'] },
+    // One in five is only written in English.
+    detailedDescription: i % 5 === 2 ? { en: BULLETS.en } : BULLETS,
     techStackRefs: skillIds.slice(0, 6),
   })),
   volunteering: list(1, () => ({
@@ -137,14 +143,15 @@ const savedDocument = (collection) => (i) => ({
   collection,
   target_language: ['en', 'fr', 'pt-br'][i % 3],
   target_role: 'Software Engineering Intern, Distributed Low-Latency Systems',
-  target_company: i % 4 ? `International Research Laboratories ${i}` : 'Acme',
+  // A Master CV is for nobody in particular.
+  target_company: i % 3 === 1 ? 'none' : i % 4 ? `International Research Laboratories ${i}` : 'Acme',
   target_country: 'United Kingdom',
   template_used: ['targeted_resume', 'master_cv', 'generalist_online_resume'][i % 3],
   generated_at: `2026-10-0${1 + (i % 9)}T10:00:00Z`,
   pdf_url: i % 5 ? 'https://res.cloudinary.com/demo/a.pdf' : '',
   has_latex: true,
   applications: [
-    { id: 'application-1', stage: 'documents', state: 'waiting' },
+    { id: 'application-1', stage: 'documents', state: i % 4 ? 'waiting' : 'to_do' },
     { id: 'application-2', stage: 'interview', state: 'canceled' },
   ].slice(0, i % 3),
 });
@@ -166,7 +173,7 @@ const repository = (i) => ({
   project_label: i < 3 ? `Analytical Engine Simulator ${i}` : '',
 });
 
-const mediaFile = (local_filename) => ({
+const mediaFile = (local_filename, rest) => ({
   local_filename,
   cloudinary_name: local_filename.split('.')[0],
   asset_format: local_filename.split('.')[1],
@@ -177,6 +184,7 @@ const mediaFile = (local_filename) => ({
   width: 1000,
   height: 1000,
   uploaded_at: '2026-10-01T10:00:00Z',
+  ...rest,
 });
 
 const problem = (id, name, detail) => ({ id, name, status: 'error', detail, required: false });
@@ -290,7 +298,6 @@ const draft = (index, change) => ({
   suggested_new_skills: [],
   rationale: 'Drafted from the supplied career notes.',
   star_gaps: [],
-  requested: true,
   ...change,
 });
 
@@ -576,8 +583,19 @@ const ANSWERS = {
           'file is on a line that starts with "#", which the app ignores: delete the "#", save ' +
           'the file, and restart Career Architect.',
       ),
+      // Every other state, in the words of the header.
+      {
+        ...problem('ollama', 'Local Ollama', 'Ollama is running, but Local Mode needs 2 more models.'),
+        status: 'degraded',
+      },
+      { ...problem('github_deploy', 'Website Updates', 'Not set up.'), status: 'unconfigured' },
+      {
+        ...problem('pdflatex', 'pdflatex', 'The program that makes the PDFs is installed.'),
+        status: 'ok',
+      },
     ],
   },
+  '/api/overview': { your_turn: 5, waiting: 8, last_look_at: '2026-12-28T17:45:00+00:00' },
   '/api/profile': { profile, counts },
   // Entries came and went since, and one language has no summary to keep.
   '/api/profile/earlier-resume': {
@@ -620,7 +638,11 @@ const ANSWERS = {
   },
   '/api/media/assets': {
     cloudinary_configured: true,
-    assets: ['ProfilePhoto.jpg', 'ProfilePhoto_light.jpg', 'Signature.pdf'].map(mediaFile),
+    assets: [
+      mediaFile('ProfilePhoto.jpg'),
+      mediaFile('ProfilePhoto_light.jpg', { cached_locally: false }),
+      mediaFile('Signature.pdf', { cloudinary_url: '', cloudinary_bytes: null, uploaded_at: null }),
+    ],
   },
   '/api/github/status': { username: 'ada', username_source: 'profile', can_publish: true },
   '/api/github/repos': { username: 'ada', repositories: list(13, repository) },
@@ -638,8 +660,25 @@ const ANSWERS = {
         star_gaps: ['How many people used the simulator, and over which period?'],
         left_out_link: 'https://github.com/ada/analytical-engine-simulator-with-a-long-name',
       }),
-      draft(0, { action: 'update', item_id: 'p0', requested: false }),
+      draft(0, { action: 'update', item_id: 'p0', implied: true }),
+      // Its form has no list of skills, so they are named below it.
+      draft(0, {
+        section: 'achievements',
+        item: profile.achievements[0],
+        matched_skill_ids: profile.skills.map(({ _id }) => _id),
+        suggested_new_skills: [
+          ['hard_skill', 'Frameworks & Libraries', 'Real-Time Simulation of Distributed Control Systems'],
+          ['soft_skill', '', 'Teamwork'],
+        ].map(([category, subCategory, name]) => ({ category, subCategory, name: { en: name } })),
+        implied: true,
+      }),
       draft(2, { action: 'delete', item_id: 'p2' }),
+      draft(0, {
+        section: 'profileCore',
+        action: 'update',
+        item: { tagline: { en: 'Simulation engineer' }, about: { en: 'Builds simulators.' } },
+        matched_skill_ids: [],
+      }),
     ],
     message: 'Your projects are up to date, except for the simulator.',
     provider_used: 'gemini',

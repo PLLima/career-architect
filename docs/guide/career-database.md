@@ -40,6 +40,18 @@ The check compares names and links. It is dependable for repositories from GitHu
 
 ## Find entries
 
+Each entry is a card with what it is, where and when, and its state. **Details** shows all of its texts, its linked skills, what the website does with it, and **Delete**.
+
+An orange edge means one thing here: the entry still needs something from you. The card says what:
+
+| On the card | What it means |
+| :--- | :--- |
+| **No description yet** | A document can only name this experience, project or volunteering entry. |
+| **Text missing in** a language | At least half of your texts exist in that language, but not all texts of this entry. A document uses another language there. |
+| **Not linked yet** | No experience or project uses this hard skill. |
+
+**Completeness** finds them in a long list; for skills, it is **Usage**. The Main Menu says how many of each section are still to complete.
+
 Each section has a search, filters and an order of its own, and remembers them. One line of filters is shown, and the rest is under **More filters**. The number of entries is below the first field.
 
 ## After a change: next steps
@@ -73,13 +85,14 @@ Every document that you published is here, under **Resumes & CVs** and **Cover L
 
 - **Read it in the app:** select **Preview** in the list, or the picture of a card. You can turn and zoom its pages, copy its text and follow its links.
 - **Open PDF** opens the published copy, or the one on this computer when nothing is published or the internet is not there.
-- **Filters and orders** include where the application of a document stands.
+- **Filters and orders** include where the application of a document stands. The edge of a document says whose turn it is: orange for yours, blue while you wait for an answer.
+- **Deleting** asks first. It also removes the published PDF, and the application of the document stays.
 
 The Generalist Online Resume and the Master CV exist once per language. All other documents are kept.
 
 ## Visual Media
 
-Your photo and your signature. A new one is stored at Cloudinary first, and then replaces the one on this computer. The view shows the size of both.
+Your photo and your signature. A new one is stored at Cloudinary first, and then replaces the one on this computer. The view shows the size of the stored one, and says when a file is missing online or on this computer.
 
 ## Download documents and media
 

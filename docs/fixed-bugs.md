@@ -284,6 +284,7 @@ The profile README, repositories and texts to copy.
 
 What every view shares.
 
+- **A Sentence Squeezed Beside a Button.** In a narrow window, the sentence beside **Commit All to Database** had room for a few letters per line. It takes a line of its own now.<br><sub>December 31, 2026 · `694f08a` · layout views `drafts` and `draftSkills`, in their pictures at 320 px</sub>
 - **A Lost Connection to Gemini in Technical Words.** The message named the exception of a library.<br><sub>December 27, 2026 · `a4655f0` · `test_http_errors.py`, ERR-1</sub>
 - **Diagnostics in Technical Words.** System Diagnostics showed names of errors and settings.<br><sub>December 27, 2026 · `8c76d9b` · `test_health_probes.py`, `test_github_deploy.py`, INS-2, INS-5</sub>
 - **Filters Without Their Order.** 14 lists could be filtered by something that they could not be sorted by.<br><sub>December 27, 2026 · `dff8535` · `browseMenus.test.ts`, SEC-7, PUB-10</sub>
@@ -328,6 +329,8 @@ What every view shares.
 
 Keyboard, contrast and screen readers.
 
+- **Color as the Only Sign.** Only green said that a language had a text, and only red that a skill was linked. Both have a check now, and each state in Career Intake and the Document Studio has an icon.<br><sub>December 31, 2026 · `0687053`, `7d11ebf`, `694f08a` · `SectionModalForms.test.tsx`, `StudioComponents.test.tsx`, `PdfPreview.test.tsx`, SEC-3, EDT-8, INT-9</sub>
+- **The Focus Lost After a Deletion.** The button that asked for a deletion disappeared with the answer, and the keyboard went on at the top of the page. A dialog asks now, and gives the focus back to the button, or to the title of the list once the entry is gone.<br><sub>December 31, 2026 · `b7f193b`, `ce6b2a4` · `CareerDatabaseView.test.tsx`, `ArchivedDocumentsView.test.tsx`, SEC-8, PUB-8</sub>
 - **A Shortcut Lost Behind a Closed Dialog.** A shortcut pressed right after a dialog closed did nothing.<br><sub>December 25, 2026 · `728df25` · `useDialog.test.tsx`</sub>
 - **Labels of Each Drafted Entry.** The labels of a second draft led to the fields of the first.<br><sub>December 24, 2026 · `fc7105a` · `MultimodalIntakeView.test.tsx`</sub>
 - **Heading of the Failure Notice.** The notice about a failure skipped a level of headings.<br><sub>December 23, 2026 · `4cf8fef` · `accessibility.test.tsx`</sub>
@@ -368,6 +371,7 @@ The installed app and its settings file.
 
 The checks themselves.
 
+- **Looking for the Focus Too Early.** Three tests looked for the focus as soon as a dialog was gone. It moves a moment later, so they failed now and then on a busy computer.<br><sub>December 31, 2026 · `b2e8fed` · `CareerDatabaseView.test.tsx`, `ArchivedDocumentsView.test.tsx`, `ApplicationsView.test.tsx`</sub>
 - **The Wrong Window Made Small.** On Windows, the installer test resized an invisible window of the framework instead of the app, and NAV-5 failed. It looks for the window with the name of the app now.<br><sub>December 30, 2026 · `test_installer_systems.py`, NAV-5</sub>
 - **Counting Before the Page Was There.** Two app tests counted the entries of a section right after opening it. On a slow computer of GitHub, the profile was not there yet, so they expected none. Opening a section waits for the profile now.<br><sub>December 30, 2026 · LIN-5, SEC-7</sub>
 - **Manual Tests a Program Can Do.** A program does 177 of 190 tests, and the guide says what it does not see.<br><sub>December 27, 2026 · `8d0bcaa`, `c87c77b`, `d19558e`, `bc5ddc9`, `d82d5f4` · `test_app_check_internet.py`, `test_app_tests_guide.py`, `check:app`</sub>

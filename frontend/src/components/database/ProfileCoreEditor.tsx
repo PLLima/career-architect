@@ -19,6 +19,7 @@ import { FormattedCareerText } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
 import { FORM_GRID_2_CLASS } from './SectionModalHelpers';
 import { PROFILE_DRAFT_KEY } from '../../utils/workKeys';
+import { Pill } from '../ui/Pill';
 
 interface ProfileCoreEditorProps {
   profile: ProfessionalProfile;
@@ -107,10 +108,7 @@ export function ProfileCoreEditor({
               Profile Core &amp; Identity
             </h2>
             {!isEditing && (
-              <span className="cursor-text select-text inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-muted">
-                <Lock className="h-2.5 w-2.5" />
-                Locked
-              </span>
+              <Pill icon={Lock}>Locked</Pill>
             )}
           </div>
           <p className="cursor-text select-text text-xs text-text-muted">

@@ -1,4 +1,4 @@
-import { FolderGit2, Loader2, Search, Star } from 'lucide-react';
+import { Database, FolderGit2, Loader2, Search, Star } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { GitHubRepository } from '../../api/githubTypes';
@@ -6,6 +6,7 @@ import { errorMessage } from '../../utils/errorMessage';
 import { choiceCardClass } from '../ui/choiceCard';
 import { primaryButtonClass, quietButtonClass } from '../ui/dialogButtons';
 import { DialogFrame } from '../ui/DialogFrame';
+import { Pill } from '../ui/Pill';
 
 interface GitHubImportDialogProps {
   api: StudioApiClient;
@@ -266,8 +267,10 @@ export function GitHubImportDialog({
                       </span>
                     )}
                     {repo.project_id && (
-                      <span className="mt-1 inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-success">
-                        In Career Database · {repo.project_label}
+                      <span className="mt-1 block *:cursor-pointer *:select-none">
+                        <Pill icon={Database}>
+                          {`In Career Database · ${repo.project_label}`}
+                        </Pill>
                       </span>
                     )}
                   </span>

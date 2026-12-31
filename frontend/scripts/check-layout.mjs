@@ -10,7 +10,7 @@
  *   npm run check:layout -- --output layout.json  also writes the results to a file, as CI does
  *
  * It needs Chrome, Chromium or Edge; LAYOUT_BROWSER points at one that is not
- * found by itself.
+ * found by itself. The app is dark, or light with LAYOUT_COLORS=light.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';

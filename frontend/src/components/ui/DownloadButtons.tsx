@@ -1,4 +1,5 @@
 import { Download, Loader2 } from 'lucide-react';
+import { iconButtonClass } from './dialogButtons';
 
 interface DownloadButtonProps {
   /** What is downloaded, for the spoken name: "Download {subject}". */
@@ -17,7 +18,7 @@ export function DownloadButton({ subject, busy, disabled, onClick }: DownloadBut
       title={`Download ${subject}`}
       disabled={disabled}
       onClick={onClick}
-      className="cursor-pointer rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-text-muted hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+      className={iconButtonClass}
     >
       {busy ? (
         <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />

@@ -98,7 +98,7 @@ export function yesNoFilter<T, C>(
   key: string,
   label: string,
   allLabel: string,
-  read: (item: T) => boolean,
+  read: (item: T, ctx: C) => boolean,
   yes: string,
   no: string,
 ): FilterDef<T, C> {
@@ -110,7 +110,7 @@ export function yesNoFilter<T, C>(
       { value: 'yes', label: yes },
       { value: 'no', label: no },
     ],
-    matches: (item, value) => read(item) === (value === 'yes'),
+    matches: (item, value, ctx) => read(item, ctx) === (value === 'yes'),
   };
 }
 

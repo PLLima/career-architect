@@ -208,6 +208,7 @@ Drafts, files and pasted pictures.
 
 Stages, postings and what belongs to them.
 
+- **"Only You Can Tell" Was Blue.** In the reasons of a match, lines that only the person can judge used the blue tone reserved for work that is under way. They are neutral now, with their icon and label.<br><sub>December 31, 2026 · `MatchPart.test.tsx`</sub>
 - **Records in Older Forms.** Records kept the form of the version that stored them. A script converts them all.<br><sub>December 27, 2026 · `34e5345`, `73b109b` · `test_database_update.py`, `test_database_update_records.py`, `test_database_update_pages.py`, `test_database_update_files.py`</sub>
 - **A Typo Made the Form Out of Date.** A corrected typo made the form out of date for good.<br><sub>December 27, 2026 · `68bf1ae` · `test_outdated_form.py`, `PostingPart.test.tsx`, layout view `applicationFormFits`, TRK-35</sub>
 - **An Outdated Form Could Only Be Emptied.** An old form could only be emptied. It can be written again, and a stopped check asks no model any more.<br><sub>December 27, 2026 · `0578528` · `test_outdated_form.py`, `MatchPart.test.tsx`, `ApplicationsView.test.tsx`, TRK-36</sub>

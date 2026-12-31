@@ -144,7 +144,13 @@ describe('the match of an application', () => {
       expect(card().getByText(text)).toBeInTheDocument();
     }
     expect(card().getAllByText('Close to your focus areas')).toHaveLength(2);
-    expect(card().getAllByText('Only you can tell')).toHaveLength(2);
+    const onlyYou = card().getAllByText('Only you can tell');
+    expect(onlyYou).toHaveLength(2);
+    for (const label of onlyYou) {
+      const item = label.closest('li');
+      expect(item?.querySelector('svg')).toBeInTheDocument();
+      expect(item?.innerHTML).not.toMatch(/sky-|text-info/);
+    }
 
     // What is missing comes first, and what is met waits in a long list.
     const asked = within(

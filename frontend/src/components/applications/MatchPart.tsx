@@ -50,7 +50,7 @@ const TEXT_CLASS = 'cursor-text select-text text-xs leading-relaxed wrap-anywher
 
 const LINE_LOOKS: Record<MatchVerdict, { icon: LucideIcon; tone: string }> = {
   ...VERDICT_LOOKS,
-  only_you: { icon: UserRound, tone: 'text-info' },
+  only_you: { icon: UserRound, tone: 'text-text-secondary' },
   not_about_the_work: { icon: CircleMinus, tone: 'text-text-muted' },
   not_compared: { icon: CircleHelp, tone: 'text-text-muted' },
 };

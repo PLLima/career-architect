@@ -96,6 +96,7 @@ The tests below have no result by hand yet. A program does what it can of each.
 - **The first looks leave pages for later,** because a look opens at most 400. For nurses in the whole of Germany, 13,600 were left. The newest jobs come first, and the others are shown with what their list says.
 - **Large wishes fill the room:** the same look found more than the 3,000 jobs that are kept. The view says so. A region or fewer days help.
 - **Recruitee** asks for a key of the employer from February 10, 2027. The lists of its 206 employers have to be tried again then.
+- **Choisir le service public (French State)** answered HTTP 503 on both live checks on December 31, 2026 (while EURES returned 299 jobs and NHS Jobs returned 120). Check it again later; if it keeps refusing programs, move it to **Searches to Open Yourself**.
 - **After an update that changes the words,** the first list after each start takes 5 to 9 seconds, until the next look.
 - **Languages:** the words of the fields and the kinds of jobs are checked in 31 languages with 477 frequent occupations. Most of the real titles that were read by hand were in English and French, so other languages have more gaps.
 - **Some words mislead:** Databricks counts as a tool in the jobs of Databricks itself, and "as Excel, but more powerful" as Excel.

@@ -647,6 +647,15 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     }
   });
 
+  it('has no known problem in a Main Menu that says what waits', async () => {
+    const api = createMockApi(undefined, EXPORT_PROFILE);
+    const overview = { your_turn: 3, waiting: 12, last_look_at: '2026-12-28T12:00:00+00:00' };
+    vi.spyOn(api, 'fetchOverview').mockResolvedValue(overview);
+    render(<App api={api} initialView="home" />);
+    await screen.findByText('Your turn: 3');
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('has no known problem in the list of shortcuts', async () => {
     await renderApp('home');
     fireEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));

@@ -586,6 +586,7 @@ const ANSWERS = {
       ),
     ],
   },
+  '/api/overview': { your_turn: 5, waiting: 8, last_look_at: '2026-12-28T17:45:00+00:00' },
   '/api/profile': { profile, counts },
   // Entries came and went since, and one language has no summary to keep.
   '/api/profile/earlier-resume': {

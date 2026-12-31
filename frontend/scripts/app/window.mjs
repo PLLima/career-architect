@@ -191,4 +191,40 @@ export const windowTests = {
     await app.button('Edit Profile Core').click();
     await undoAndRedo(app, app.field('Website'));
   },
+  // The day of the last look for jobs is left out: a look takes most of a minute.
+  'NAV-11': async (app) => {
+    const menu = app.page.getByTestId('main-menu-home');
+    const applications = app.button(/^Applications/, false, menu);
+    /** The numbers on the tile, none of them before the profile is there. */
+    const projects = async () => {
+      const text = await app.button(/^Projects/, false, menu).innerText();
+      return (text.match(/\d+/g) ?? []).map(Number);
+    };
+    /** The states on the tile, once the numbers of this moment are there. */
+    const expectStates = (states) =>
+      app.expect(
+        'What waits',
+        async () =>
+          (await applications.innerText()).match(/(Your turn|Waiting for an answer): \d+/g) ?? [],
+        states,
+      );
+    await expectStates([]);
+    await app.addApplication();
+    await app.openApplications();
+    await app.goTo(1);
+    await expectStates(['Your turn: 1']);
+    await app.openApplications();
+    await app.updateStatus('I applied');
+    await app.goTo(1);
+    await expectStates(['Waiting for an answer: 1']);
+
+    await app.expect('A number on the tile', async () => (await projects()).length > 0, true);
+    const [count, gaps = 0] = await projects();
+    await app.service.ask('/api/profile/sections/projects', {
+      name: { en: 'TEST Kite' },
+      timeline: { startDate: '2024-01', endDate: '2024-02' },
+    });
+    await app.restart();
+    await app.expect('The projects with the new one', projects, [count + 1, gaps + 1]);
+  },
 };

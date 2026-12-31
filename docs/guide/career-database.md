@@ -50,7 +50,7 @@ An orange edge means one thing here: the entry still needs something from you. T
 | **Text missing in** a language | At least half of your texts exist in that language, but not all texts of this entry. A document uses another language there. |
 | **Not linked yet** | No experience or project uses this hard skill. |
 
-**Completeness** finds them in a long list; for skills, it is **Usage**.
+**Completeness** finds them in a long list; for skills, it is **Usage**. The Main Menu says how many of each section are still to complete.
 
 Each section has a search, filters and an order of its own, and remembers them. One line of filters is shown, and the rest is under **More filters**. The number of entries is below the first field.
 

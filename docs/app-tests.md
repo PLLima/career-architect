@@ -188,6 +188,7 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 | ☐ | NAV-8 🤖 💻 | Select any link that leaves the app, such as **Open my LinkedIn profile**. | It opens in your browser, and the app stays where it was. |
 | ☐ | NAV-9 🤖 💻 | On the Main Menu, drop a file onto the window. | The app says where files can be attached. It does not open the file. |
 | ☐ | NAV-10 🤖 💻 | Type a few words in fields without bold and italics: the **Company** of a job application, a search box, and a website in Profile Core. In each, press `Ctrl`+`Z` (`⌘`+`Z`) several times, then `Ctrl`+`Shift`+`Z` (`⌘`+`Shift`+`Z`). | The words go and come back in the same order, one by one. Each field has its own steps. |
+| ☐ | NAV-11 🤖 | Read the tiles of the Main Menu. Add an application that you have not sent yet, and come back. Then choose **I applied** for it, and come back. Add a project without a description, and come back once more. | **Applications** says how many wait for you and how many for an answer, and its colored edge says whose turn it is. The number of projects goes up by one, and so does the number **to complete** below it. |
 
 ### 3. Profile Core (COR)
 
@@ -538,6 +539,7 @@ First [let a program do](#let-a-program-do-it) the tests marked 🤖. Then do [w
 | The window, the installer or a system tool | The Quick check and everything marked 💻, on each system |
 | The settings file, or what the app says about a problem | INS-2 to INS-5 and ERR |
 | What the app asks of the system: a folder, a file or a link | INS-3, NAV-8, MED-1, EDT-5, EDT-6, PUB-1, PUB-2, PUB-6 and PUB-7 |
+| The Main Menu | NAV-1, NAV-11 and DIG-1 |
 | A form, a card or a layout | NAV-4 to NAV-7 and the section of that view |
 | What is kept or cleared | CLR, SAF, APP-13, TRK-9, TRK-25, TRK-28, GIT-8 and DIG-8 |
 | How an address, a phone number or a link is checked | COR-4 to COR-9, SEC-10, INT-13, INT-14, GIT-7 and LIN-8 |

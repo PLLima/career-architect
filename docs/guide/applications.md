@@ -83,7 +83,7 @@ The number says how much your entries prove. It does not say how likely you are 
 
 ## Find an application
 
-The numbers of all applications, of those waiting for you, of those waiting for an answer, and of closed ones are filters. What waits for you comes first.
+The numbers of all applications, of those waiting for you, of those waiting for an answer, and of closed ones are filters. What waits for you comes first. The Main Menu shows the same two numbers, for you and for an answer, before you open the list.
 
 You can filter and sort by status, match, company, country, source, event, stage, how you applied, the state of the posting and the day you applied.
 

@@ -20,6 +20,7 @@ from src.api.linkedin_routes import register_linkedin_routes
 from src.api.local_access import LOCAL_ALLOWED_ORIGINS, LocalAccessMiddleware
 from src.api.local_downloads import local_save_errors
 from src.api.media_routes import register_media_manager_routes
+from src.api.overview_routes import register_overview_routes
 from src.api.pipeline_helpers import export_pdf_paths_to_directory
 from src.api.profile_routes import register_profile_routes
 from src.api.question_suggestions import suggest_earlier_answers
@@ -287,6 +288,7 @@ def create_app(
     _register_media_and_save_routes(api, studio)
     register_profile_routes(api, studio)
     register_application_routes(api, studio)
+    register_overview_routes(api, studio)
     register_company_routes(api, studio)
     register_digest_routes(api, studio)
     register_starting_resume_routes(api, studio)

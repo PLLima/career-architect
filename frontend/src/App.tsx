@@ -55,6 +55,7 @@ import { useKeptCopy } from './hooks/useKeptCopy';
 import { useStudioHealth } from './hooks/useStudioHealth';
 import { useEnglishTexts } from './hooks/useEnglishTexts';
 import { useJobDigest } from './hooks/useJobDigest';
+import { useOverview } from './hooks/useOverview';
 import { useMatchChecks } from './hooks/useMatchChecks';
 import { useExternalLinks } from './hooks/useExternalLinks';
 import { useSystemTheme } from './hooks/useSystemTheme';
@@ -241,6 +242,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
   // Loaded once the background service answers: it may still be starting
   // when the window opens.
   const backendAnswered = health !== null;
+  const overview = useOverview(api, backendAnswered && activeView === 'home');
   useEffect(() => {
     let active = true;
     if (!backendAnswered || typeof api.fetchProfile !== 'function') {
@@ -2054,6 +2056,7 @@ export function App({ api = studioApi, initialView = 'home' }: AppProps) {
           <MainMenuHome
             profile={profileSummary}
             counts={profileCounts}
+            overview={overview}
             studioBusy={isBusy || isProcessingAttachments}
             onOpenStudio={() => openView('studio')}
             onOpenDatabase={handleOpenDatabase}

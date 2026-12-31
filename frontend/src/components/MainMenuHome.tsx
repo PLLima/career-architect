@@ -1,15 +1,21 @@
 import {
   ArrowRight,
   ClipboardList,
+  Clock,
   FileCode2,
+  Hourglass,
   type LucideIcon,
   MessageSquarePlus,
   Newspaper,
+  PencilLine,
 } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
-import type { ProfessionalProfile, ProfileSectionCounts } from '../api/profileTypes';
+import { type ReactNode, useId, useMemo } from 'react';
+import type { Overview, ProfessionalProfile, ProfileSectionCounts } from '../api/profileTypes';
+import { SITUATION_LABELS } from '../utils/applicationStatus';
 import { countOf } from '../utils/countOf';
+import { dayOrTime } from '../utils/localTime';
 import { DATABASE_NAV_ICONS } from './database/databaseNavIcons';
+import { countGaps } from './database/entryGaps';
 import { FormattedCareerText } from './database/RichTextEditor';
 import {
   type DatabaseNavKey,
@@ -17,10 +23,15 @@ import {
   PROFILE_SECTIONS,
   pickLocalized,
 } from './database/sectionMeta';
+import { Fact } from './ui/Fact';
+import { Pill } from './ui/Pill';
+import { TONES, type Tone } from './ui/tones';
 
 interface MainMenuHomeProps {
   profile: ProfessionalProfile | null;
   counts: ProfileSectionCounts | null;
+  /** What waits, and when jobs were last looked for; nothing until it is known. */
+  overview: Overview | null;
   studioBusy: boolean;
   onOpenStudio: () => void;
   onOpenIntake: () => void;
@@ -29,60 +40,121 @@ interface MainMenuHomeProps {
   onOpenDatabase: (section: DatabaseNavKey) => void;
 }
 
-const CoreIcon = DATABASE_NAV_ICONS.core;
+/** The card of a list, as a button: only what there is to see at a glance, and one way in. */
+const cardClass = (tone: Tone) =>
+  `group cursor-pointer rounded-xl border border-l-4 border-border-subtle bg-surface-panel text-left transition hover:border-y-accent/50 hover:border-r-accent/50 ${TONES[tone].edge}`;
 
-const CARD_CLASS =
-  'group rounded-xl border border-border-subtle bg-surface-panel text-left transition hover:border-accent';
-
-interface DestinationProps {
+interface PlaceProps {
   icon: LucideIcon;
   title: string;
   description: string;
-  /** The places where work starts are larger than the others. */
-  primary?: boolean;
-  badge?: string;
   onOpen: () => void;
 }
 
-/** A card that opens one place of the app and says what it is for. */
-function Destination({
+interface WorkPlaceProps extends PlaceProps {
+  /** Color of the left edge. A pill says the same. */
+  tone?: Tone;
+  /** What there is to know before it is opened: pills or a fact. */
+  children?: ReactNode;
+}
+
+/** One of the places where work starts, with what waits there. */
+function WorkPlace({
   icon: Icon,
   title,
   description,
-  primary = false,
-  badge,
+  tone = 'neutral',
+  children,
   onOpen,
-}: DestinationProps) {
+}: WorkPlaceProps) {
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`${CARD_CLASS} flex items-start gap-3 ${primary ? 'p-5' : 'p-3.5'}`}
+      className={`${cardClass(tone)} flex items-start gap-3 p-4 sm:p-5`}
     >
-      <span
-        className={`inline-flex shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent ${
-          primary ? 'h-10 w-10' : 'h-8 w-8'
-        }`}
-      >
-        <Icon className={primary ? 'h-5 w-5' : 'h-4 w-4'} />
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+        <Icon aria-hidden="true" className="h-5 w-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            className={`font-semibold text-text-primary ${primary ? 'text-base' : 'text-sm'}`}
-          >
-            {title}
-          </span>
-          {badge && (
-            <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
-              {badge}
-            </span>
-          )}
-        </span>{' '}
+        <span className="block text-base font-semibold text-text-primary">{title}</span>{' '}
+        {children && (
+          <>
+            <span className="mt-1.5 mb-2 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary *:cursor-pointer *:select-none">
+              {children}
+            </span>{' '}
+          </>
+        )}
         <span className="mt-1 block text-xs leading-relaxed text-text-muted">{description}</span>
       </span>
-      {primary && (
-        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" />
+      <ArrowRight
+        aria-hidden="true"
+        className="mt-1 h-4 w-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5"
+      />
+    </button>
+  );
+}
+
+/** A place that is looked at now and then: smaller, and without a color of its own. */
+function SmallPlace({ icon: Icon, title, description, onOpen }: PlaceProps) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`${cardClass('neutral')} flex items-start gap-3 p-3.5`}
+    >
+      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-elevated text-text-secondary">
+        <Icon aria-hidden="true" className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-text-primary">{title}</span>{' '}
+        <span className="mt-1 block text-xs leading-relaxed text-text-muted">{description}</span>
+      </span>
+    </button>
+  );
+}
+
+interface SectionPlaceProps {
+  section: DatabaseNavKey;
+  /** How many entries it has; nothing before they are loaded, or where there is only one. */
+  count?: ReactNode;
+  /** How many of them still need something. */
+  gaps: number;
+  onOpen: () => void;
+}
+
+/** One part of the Career Database: how much is in it, and how much of that is not complete. */
+function SectionPlace({ section, count, gaps, onOpen }: SectionPlaceProps) {
+  const Icon = DATABASE_NAV_ICONS[section];
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`${cardClass('neutral')} flex flex-col gap-1 px-3 py-2.5`}
+    >
+      <span className="flex min-h-5 w-full items-center gap-2">
+        <Icon aria-hidden="true" className="hidden h-4 w-4 shrink-0 text-text-muted sm:block" />
+        <span className="min-w-0 flex-1 text-xs font-medium wrap-anywhere text-text-secondary group-hover:text-text-primary">
+          {databaseNavLabel(section)}
+        </span>{' '}
+        {count !== undefined && (
+          <span className="text-base font-semibold leading-tight tabular-nums text-text-primary">
+            {count}
+          </span>
+        )}
+      </span>
+      {gaps > 0 && (
+        <>
+          {/* Two numbers in a row are hard to tell apart when they are read aloud. */}
+          <span className="sr-only">; </span>
+          <span className="flex items-center gap-2 text-[11px] leading-tight text-text-secondary">
+            {/* Below the icon, so that the words begin where the name does. */}
+            <span aria-hidden="true" className="flex shrink-0 justify-center sm:w-4">
+              <span className={`h-2 w-2 rounded-full ${TONES.yours.dot}`} />
+            </span>
+            {gaps} to complete
+          </span>
+        </>
       )}
     </button>
   );
@@ -111,6 +183,7 @@ function MenuGroup({ title, children }: { title: string; children: ReactNode }) 
 export function MainMenuHome({
   profile,
   counts,
+  overview,
   studioBusy,
   onOpenStudio,
   onOpenIntake,
@@ -119,6 +192,9 @@ export function MainMenuHome({
   onOpenDatabase,
 }: MainMenuHomeProps) {
   const tagline = pickLocalized(profile?.i18n_strings?.tagline, 'en');
+  const gaps = useMemo(() => profile && countGaps(profile), [profile]);
+  const yourTurn = overview?.your_turn ?? 0;
+  const waiting = overview?.waiting ?? 0;
   const savedDocuments = counts
     ? `${countOf(counts.resumes, 'resume')} and ${countOf(counts.coverLetters, 'cover letter')}.`
     : 'Every resume and cover letter you generated.';
@@ -151,58 +227,74 @@ export function MainMenuHome({
 
         <MenuGroup title="Start working">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Destination
-              primary
+            <WorkPlace
               icon={FileCode2}
               title="Document Studio"
               description="Write targeted resumes, cover letters, networking handouts and CVs in English, French and Portuguese, then edit them and check the PDF."
-              badge={studioBusy ? 'Generation running' : undefined}
+              tone={studioBusy ? 'theirs' : 'neutral'}
               onOpen={onOpenStudio}
-            />
-            <Destination
-              primary
+            >
+              {studioBusy && (
+                <Pill icon={Hourglass} tone="theirs">
+                  Generation running
+                </Pill>
+              )}
+            </WorkPlace>
+            <WorkPlace
               icon={MessageSquarePlus}
               title="Career Intake"
               description="Describe what is new in your own words, or add screenshots, files and GitHub repositories, and review the drafted entries before you save them."
               onOpen={onOpenIntake}
             />
-            <Destination
-              primary
+            <WorkPlace
               icon={ClipboardList}
               title="Applications"
               description={`${applications} stands, what happened since, and the documents, job posting, answers and notes that belong to it.`}
+              tone={yourTurn > 0 ? 'yours' : waiting > 0 ? 'theirs' : 'neutral'}
               onOpen={onOpenApplications}
-            />
-            <Destination
-              primary
+            >
+              {yourTurn + waiting > 0 && (
+                <>
+                  {yourTurn > 0 && (
+                    <Pill icon={PencilLine} tone="yours">
+                      {`${SITUATION_LABELS.mine}: ${yourTurn}`}
+                    </Pill>
+                  )}{' '}
+                  {waiting > 0 && (
+                    <Pill icon={Hourglass} tone="theirs">
+                      {`${SITUATION_LABELS.theirs}: ${waiting}`}
+                    </Pill>
+                  )}
+                </>
+              )}
+            </WorkPlace>
+            <WorkPlace
               icon={Newspaper}
               title="Job Digest"
-              description="New jobs that fit you, read from the lists of employers and job sites at most twice a day, without AI and without sending anything about you."
+              description="New jobs that fit what you look for, read from the public lists of employers and job sites. It needs no AI and costs nothing."
               onOpen={onOpenDigest}
-            />
+            >
+              {overview?.last_look_at && (
+                <Fact icon={Clock}>
+                  {`Last look ${dayOrTime(overview.last_look_at)}`}
+                </Fact>
+              )}
+            </WorkPlace>
           </div>
         </MenuGroup>
 
         <MenuGroup title="Career Database">
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
             {(['core', ...PROFILE_SECTIONS.map((section) => section.key)] as const).map((key) => (
-              <button
+              <SectionPlace
                 key={key}
-                type="button"
-                onClick={() => onOpenDatabase(key)}
-                className={`${CARD_CLASS} flex items-center justify-between gap-2 px-3.5 py-3`}
-              >
-                <span className="min-w-0 text-xs font-medium wrap-anywhere text-text-secondary group-hover:text-text-primary">
-                  {databaseNavLabel(key)}
-                </span>{' '}
-                {key === 'core' ? (
-                  <CoreIcon className="h-4 w-4 shrink-0 text-accent" />
-                ) : (
-                  <span className="font-mono text-base font-bold text-text-primary">
-                    {counts ? counts[key] : <span aria-hidden="true">–</span>}
-                  </span>
-                )}
-              </button>
+                section={key}
+                count={
+                  key === 'core' ? undefined : (counts?.[key] ?? <span aria-hidden="true">–</span>)
+                }
+                gaps={key === 'core' ? 0 : (gaps?.[key] ?? 0)}
+                onOpen={() => onOpenDatabase(key)}
+              />
             ))}
           </div>
         </MenuGroup>
@@ -210,7 +302,7 @@ export function MainMenuHome({
         <MenuGroup title="Documents, media and profiles">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {places.map(({ key, description }) => (
-              <Destination
+              <SmallPlace
                 key={key}
                 icon={DATABASE_NAV_ICONS[key]}
                 title={databaseNavLabel(key)}

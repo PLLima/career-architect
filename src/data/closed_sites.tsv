@@ -1,0 +1,966 @@
+# Job sites and employers that the app does not read, and that a person opens in the browser.
+# Read by src/utils/open_yourself.py. One line for each, with a tab between the cells:
+#
+# key, name      never change a key: the jobs of a copied page are stored under it
+# kind           job_site or employer
+# sectors        keys of the chapters of the lists; none is every one
+# fields         keys of `FIELDS`; none is every field
+# countries      two letters each; none is the whole world. `FR=fr.example.com` is the address of the
+#                site for this country, which takes the place of {site}
+# kinds          keys of `CHOSEN_LEVELS`; none is every kind of job
+# languages      of its searches; with several, the one of the country; none is that of every country
+# url            its start page
+# search         the address of a search: {words}, {words-} with hyphens, {words+} with plus signs,
+#                {country} (its English name), {site}; none when only its page can search
+# levels         what the address has for a kind of job, or an address of its own: `kind=...`
+# words          or: "(a OR b) (c OR d)" finds each of them; and: the same with AND between the two;
+#                one: only one profession; none: a few words, and all of them have to be there
+# why            closed: its rules, its terms or the site itself refuse programs; browser_only: its
+#                jobs appear only in a browser; account: people need one to see its jobs; unread: the
+#                app could not read it yet, or nobody has found its terms
+# is_tried       yes when the address has answered; no for one that nobody could try, because the
+#                site refuses programs
+# note           a sentence for people
+key	name	kind	sectors	fields	countries	kinds	languages	url	search	levels	words	why	is_tried	note
+LinkedIn	LinkedIn	job_site						https://www.linkedin.com/jobs/	https://www.linkedin.com/jobs/search/?keywords={words}&location={country}&f_TPR=r604800&sortBy=DD		and	closed	no	
+Indeed	Indeed	job_site			US=www.indeed.com AR=ar.indeed.com AU=au.indeed.com AT=at.indeed.com BH=bh.indeed.com BE=be.indeed.com BR=br.indeed.com CA=ca.indeed.com CL=cl.indeed.com CN=cn.indeed.com CO=co.indeed.com CR=cr.indeed.com CZ=cz.indeed.com DK=dk.indeed.com EC=ec.indeed.com EG=eg.indeed.com FI=fi.indeed.com FR=fr.indeed.com DE=de.indeed.com GR=gr.indeed.com HK=hk.indeed.com HU=hu.indeed.com IN=in.indeed.com ID=id.indeed.com IE=ie.indeed.com IL=il.indeed.com IT=it.indeed.com JP=jp.indeed.com KW=kw.indeed.com LU=lu.indeed.com MY=malaysia.indeed.com MX=mx.indeed.com MA=ma.indeed.com NL=nl.indeed.com NZ=nz.indeed.com NG=ng.indeed.com NO=no.indeed.com OM=om.indeed.com PK=pk.indeed.com PA=pa.indeed.com PE=pe.indeed.com PH=ph.indeed.com PL=pl.indeed.com PT=pt.indeed.com QA=qa.indeed.com RO=ro.indeed.com SA=sa.indeed.com SG=sg.indeed.com ZA=za.indeed.com KR=kr.indeed.com ES=es.indeed.com SE=se.indeed.com CH=ch.indeed.com TW=tw.indeed.com TH=th.indeed.com TR=tr.indeed.com UA=ua.indeed.com AE=ae.indeed.com GB=uk.indeed.com UY=uy.indeed.com VE=ve.indeed.com VN=vn.indeed.com			https://www.indeed.com/	https://{site}/jobs?q={words}&sort=date&fromage=7		or	closed	no	
+Welcome to the Jungle	Welcome to the Jungle	job_site			FR		fr en	https://www.welcometothejungle.com/fr/jobs	https://www.welcometothejungle.com/fr/jobs?query={words}&sortBy=mostRecent			closed	yes	
+Workable	Workable	job_site					en	https://jobs.workable.com/	https://jobs.workable.com/search?query={words}&location={country}			closed	no	
+mon-volontariat-international	Mon Volontariat International	job_site				graduate volunteering	fr	https://mon-vie-via.businessfrance.fr/	https://mon-vie-via.businessfrance.fr/offres/recherche?query={words}			browser_only	yes	Paid assignments abroad for people between 18 and 28 (VIE and VIA).
+hays	Hays	job_site			GB=www.hays.co.uk DE=www.hays.de FR=www.hays.fr AU=www.hays.com.au		en de fr	https://www.hays.co.uk/	https://{site}/job-search?q={words}			browser_only	yes	
+wellfound	Wellfound	job_site	software	software product design sales			en	https://wellfound.com/	https://wellfound.com/role/{words-}		one	closed	no	
+built-in	Built In	job_site	software	software data product sales marketing			en	https://builtin.com/	https://builtin.com/jobs?search={words}&daysSinceUpdated=7			closed	no	
+y-combinator	Y Combinator	job_site	software	software product data			en	https://www.ycombinator.com/jobs	https://www.ycombinator.com/jobs/role/{words-}		one	closed	yes	
+work-at-a-startup	Work at a Startup	job_site	software	software product data			en	https://www.workatastartup.com/	https://www.workatastartup.com/jobs?query={words}	internship=jobType=intern		account	no	
+idealist	Idealist	job_site	nonprofit	social_care education administration			en	https://www.idealist.org/	https://www.idealist.org/en/jobs?q={words}	internship=https://www.idealist.org/en/internships?q={words}		closed	yes	
+rigzone	Rigzone	job_site	energy industry	energy_environment mechanical			en	https://www.rigzone.com/	https://www.rigzone.com/oil/jobs/search/?sk={words}			closed	yes	
+80-000-hours	80,000 Hours	job_site	nonprofit research	science machine_learning public_service			en	https://jobs.80000hours.org/	https://jobs.80000hours.org/?query={words}			browser_only	yes	
+climatebase	Climatebase	job_site	energy	energy_environment			en	https://climatebase.org/	https://climatebase.org/jobs?q={words}			closed	no	
+tes	Tes	job_site	education	education			en	https://www.tes.com/jobs/	https://www.tes.com/jobs/search?keywords={words}			unread	yes	
+dezeen-jobs	Dezeen Jobs	job_site	building marketing	architecture_urban design			en	https://www.dezeenjobs.com/	https://www.dezeenjobs.com/?s={words}			closed	no	
+caterer-global	Caterer Global	job_site	travel	hospitality			en	https://www.catererglobal.com/	https://www.catererglobal.com/jobs/{words-}			closed	no	
+season-workers	Season Workers	job_site	travel	hospitality sport_beauty			en	https://www.seasonworkers.com/	https://www.seasonworkers.com/jobs?keywords={words}			closed	no	Seasonal jobs.
+yotspot	Yotspot	job_site	travel mobility	hospitality driving			en	https://www.yotspot.com/	https://www.yotspot.com/job-search.html?keywords={words}			closed	no	
+domestika	Domestika	job_site	marketing media	design arts media_writing	ES MX		es	https://www.domestika.org/es/jobs	https://www.domestika.org/es/jobs?query={words}			closed	yes	
+cake	Cake	job_site		software design marketing	TW		zh-tw	https://www.cake.me/	https://www.cake.me/jobs/{words}			closed	no	
+torre	Torre	job_site		software design customer_service	CO MX AR		es	https://torre.ai/	https://torre.ai/search/jobs?q={words}			closed	no	
+devex	Devex	job_site	nonprofit	social_care project health_care			en	https://www.devex.com/jobs	https://www.devex.com/jobs/search?filter%5Bkeywords%5D%5B%5D={words}			closed	no	
+un-careers	UN Careers	job_site	nonprofit public	public_service project legal			en	https://careers.un.org/jobopening?language=en				browser_only	yes	Search on its page.
+un-volunteers	UN Volunteers	job_site	nonprofit	social_care project health_care		volunteering	en	https://app.unv.org/				closed	no	You need a profile to see its assignments.
+impactpool	Impactpool	job_site	nonprofit public	public_service project social_care			en	https://www.impactpool.org/	https://www.impactpool.org/search?q={words}			closed	yes	
+euraxess	EURAXESS	job_site	research education	science education			en	https://euraxess.ec.europa.eu/	https://euraxess.ec.europa.eu/jobs/search?keywords={words}			closed	no	
+academic-positions	Academic Positions	job_site	research education	science education			en	https://academicpositions.com/	https://academicpositions.com/find-jobs?search={words}			closed	no	
+nature-careers	Nature Careers	job_site	research pharma	science life_sciences			en	https://www.nature.com/naturecareers/	https://www.nature.com/naturecareers/jobs/{words}/			closed	yes	
+theunijobs	THEunijobs	job_site	education research	education science			en	https://www.timeshighereducation.com/unijobs/	https://www.timeshighereducation.com/unijobs/jobs/?keywords={words}			closed	no	
+behance	Behance	job_site	marketing media	design arts			en	https://www.behance.net/joblist	https://www.behance.net/joblist?search={words}			closed	no	
+dribbble	Dribbble	job_site	marketing software	design product			en	https://dribbble.com/jobs	https://dribbble.com/jobs?keyword={words}&location={country}			closed	yes	
+coroflot	Coroflot	job_site	marketing media	design arts			en	https://www.coroflot.com/design-jobs	https://www.coroflot.com/design-jobs?keyword={words}			closed	yes	
+creativepool	Creativepool	job_site	marketing media	design marketing media_writing			en	https://jobs.creativepool.com/	https://jobs.creativepool.com/jobs/?q={words}			closed	no	
+artstation	ArtStation	job_site	media games marketing	arts games design			en	https://www.artstation.com/jobs	https://www.artstation.com/jobs/all?query={words}			closed	no	
+hosco	Hosco	job_site	travel	hospitality			en	https://www.hosco.com/	https://www.hosco.com/en/jobs?query={words}&location={country}			closed	yes	
+hitmarker	Hitmarker	job_site	games	games			en	https://hitmarker.net/	https://hitmarker.net/jobs?keyword={words}			closed	yes	
+work-with-indies	Work With Indies	job_site	games	games			en	https://www.workwithindies.com/	https://www.workwithindies.com/?search={words}			closed	yes	
+ingame-job	InGame Job	job_site	games	games			en	https://ingamejob.com/	https://ingamejob.com/en/jobs?q={words}			closed	yes	
+global-sports-jobs	Global Sports Jobs	job_site	media marketing	sport_beauty marketing			en	https://www.globalsportsjobs.com/	https://www.globalsportsjobs.com/jobs?keywords={words}			closed	yes	
+jobs-in-football	Jobs in Football	job_site	media	sport_beauty			en	https://jobsinfootball.com/	https://jobsinfootball.com/jobs/?search_keywords={words}			closed	no	
+remotive	Remotive	job_site	software marketing	software marketing customer_service			en	https://remotive.com/	https://remotive.com/remote-jobs?query={words}			closed	no	
+landing-jobs	Landing.jobs	job_site	software marketing	software data design			en	https://landing.jobs/	https://landing.jobs/jobs?q={words}			closed	yes	
+proz-com	ProZ.com	job_site	media	media_writing			en	https://www.proz.com/language-jobs				closed	no	Choose your languages on its page.
+findaphd	FindAPhD	job_site	research pharma education	science life_sciences education		doctoral	en	https://www.findaphd.com/	https://www.findaphd.com/phds/?Keywords={words}			closed	no	
+aupairworld	AuPairWorld	job_site	health	social_care			en	https://www.aupairworld.com/en				account	yes	Families that look for an au pair.
+aviationcv	AviationCV	job_site	aerospace travel	driving mechanical			en	https://www.aviationcv.com/jobs				closed	no	
+aviation-job-search	Aviation Job Search	job_site	aerospace travel	driving mechanical logistics			en	https://www.aviationjobsearch.com/	https://www.aviationjobsearch.com/en-GB/jobs?keyword={words}			unread	no	
+ieee-job-site	IEEE Job Site	job_site	industry chips software	electrical low_level software			en	https://jobs.ieee.org/	https://jobs.ieee.org/jobs?keywords={words}			closed	no	
+musicalchairs	musicalchairs	job_site	media	arts			en	https://www.musicalchairs.info/jobs				unread	yes	Choose your instrument on its page.
+conservation-careers	Conservation Careers	job_site	nonprofit energy	energy_environment agriculture_animals			en	https://www.conservation-careers.com/conservation-jobs/	https://www.conservation-careers.com/conservation-jobs/?search_keywords={words}			closed	yes	
+energy-jobline	Energy Jobline	job_site	energy industry	energy_environment electrical mechanical			en	https://www.energyjobline.com/	https://www.energyjobline.com/jobs?keywords={words}			closed	no	
+oil-and-gas-job-search	Oil and Gas Job Search	job_site	energy industry	energy_environment mechanical			en	https://www.oilandgasjobsearch.com/	https://www.oilandgasjobsearch.com/jobs?keywords={words}			unread	no	
+arc-dev	Arc.dev	job_site	software	software			en	https://arc.dev/	https://arc.dev/remote-jobs?keyword={words}			closed	yes	
+relocate-me	Relocate.me	job_site	software	software			en	https://relocate.me/	https://relocate.me/international-jobs?query={words}			browser_only	yes	
+pmi-job-board	PMI Job Board	job_site	consulting	project			en	https://jobs.pmi.org/	https://jobs.pmi.org/jobs?keywords={words}			unread	no	
+outer-join	Outer Join	job_site	software ai	data machine_learning			en	https://outerjoin.us/	https://outerjoin.us/?search={words}			unread	no	
+rustjobs-dev	RustJobs.dev	job_site	chips software	low_level architecture			en	https://rustjobs.dev/				closed	no	
+fpgajobs	FPGAjobs	job_site	chips industry trading	low_level electrical quant			en	https://www.fpgajobs.com/	https://www.fpgajobs.com/search/?q_keyword={words}			closed	no	
+coordination-sud	Coordination SUD	job_site	nonprofit	social_care project public_service			fr	https://www.coordinationsud.org/				unread	no	
+hellowork	HelloWork	job_site			FR		fr	https://www.hellowork.com/	https://www.hellowork.com/fr-fr/emploi/recherche.html?k={words}&st=date&d=w	internship=c=Stage apprenticeship=c=Alternance		closed	no	
+france-travail	France Travail	job_site			FR		fr	https://candidat.francetravail.fr/	https://candidat.francetravail.fr/offres/recherche?motsCles={words}&offresPartenaires=true&emission=7&tri=1			closed	no	
+l-etudiant	L'Étudiant	job_site			FR	internship apprenticeship student_job	fr	https://jobs-stages.letudiant.fr/	https://jobs-stages.letudiant.fr/offres?query={words}			closed	no	
+jobteaser	JobTeaser	job_site			FR DE BE ES GB	internship apprenticeship graduate	fr	https://www.jobteaser.com/	https://www.jobteaser.com/fr/job-offers?q={words}			closed	no	
+studyrama-emploi	Studyrama Emploi	job_site			FR	internship apprenticeship student_job	fr	https://www.studyrama-emploi.com/				unread	no	
+iquesta	iQuesta	job_site			FR	internship apprenticeship student_job	fr	https://www.iquesta.com/	https://www.iquesta.com/Offres-Stage-Emploi-Alternance.html?term={words}&order=1			closed	yes	
+l4m	L4M	job_site			FR		fr	https://www.l4m.fr/	https://www.l4m.fr/recherche?mot_cle={words}			closed	no	
+agefiph	Agefiph	job_site			FR		fr	https://espace-emploi.agefiph.fr/				browser_only	yes	For people with a disability.
+jobs-that-make-sense	Jobs that make sense	job_site			FR BE		fr	https://jobs.makesense.org/	https://jobs.makesense.org/fr/s/jobs?s={words}			closed	yes	
+jobaviz	Jobaviz	job_site			FR	student_job	fr	https://www.jobaviz.fr/				unread	no	Student jobs of the Crous.
+apec	APEC	job_site		software finance product sales project mechanical electrical hr	FR	regular senior lead	fr	https://www.apec.fr/	https://www.apec.fr/candidat/recherche-emploi.html/emploi?motsCles={words}&sortsType=DATE&sortsDirection=DESCENDING			closed	no	
+cadremploi	Cadremploi	job_site		finance sales project hr software	FR	regular senior lead	fr	https://www.cadremploi.fr/	https://www.cadremploi.fr/emploi/liste_offres?kw={words}			closed	no	
+leboncoin-emploi	Leboncoin Emploi	job_site			FR		fr	https://www.leboncoin.fr/	https://www.leboncoin.fr/recherche?category=33&text={words}&sort=time			closed	no	
+lesjeudis	LesJeudis	job_site	software	software data architecture	FR		fr	https://lesjeudis.com/offers				closed	yes	
+emploi-environnement	Emploi-Environnement	job_site	energy food	energy_environment agriculture_animals	FR		fr	https://www.emploi-environnement.com/	https://www.emploi-environnement.com/offres/?words={words}			closed	yes	
+fashionjobs	FashionJobs	job_site	retail marketing	retail design marketing	FR=fr.fashionjobs.com BE=be.fashionjobs.com		fr	https://fr.fashionjobs.com/	https://{site}/s/?q={words}			closed	yes	
+batiactu-emploi	Batiactu Emploi	job_site	building	civil trades architecture_urban	FR		fr	https://emploi.batiactu.com/	https://emploi.batiactu.com/offre-emploi-recherche.php?mot_cle={words}			closed	no	
+carrieres-juridiques	Carrières Juridiques	job_site	legal	legal	FR		fr	https://www.carrieres-juridiques.com/	https://www.carrieres-juridiques.com/emploi-juridique?metier={words-}		one	closed	yes	
+fhf-emploi	FHF Emploi	job_site	health public	health_care administration	FR		fr	https://emploi.fhf.fr/emploi/search				closed	yes	The jobs of the public hospitals.
+aerocontact	AeroContact	job_site	aerospace	mechanical electrical manufacturing	FR		fr	https://www.aerocontact.com/emploi-aeronautique/offres-emploi-aeronautique.php				unread	yes	
+sportyjob	Sportyjob	job_site	media retail	sport_beauty retail	FR		fr	https://sportyjob.com/	https://sportyjob.com/sport-jobs/?_keyword_search={words}			closed	yes	
+emploi-collectivites	Emploi-Collectivités	job_site	public	public_service	FR		fr	https://www.emploi-collectivites.fr/	https://www.emploi-collectivites.fr/offres-emploi-territorial-mobilite?qu={words}			closed	no	
+malt	Malt	job_site		software design marketing	FR	regular senior lead	fr	https://www.malt.fr/	https://www.malt.fr/s?q={words}			closed	no	For people who work freelance.
+apecita	Apecita	job_site	food energy	agriculture_animals energy_environment	FR		fr	https://www.apecita.com/	https://www.apecita.com/offres?offer_search%5Bkeyword%5D={words}			closed	yes	
+l-agriculture-recrute	L'Agriculture recrute	job_site	food	agriculture_animals	FR		fr	https://www.lagriculture-recrute.org/rechercher/offres				closed	yes	Jobs of the farm sector.
+appel-medical	Appel Médical	job_site	health	health_care social_care	FR		fr	https://www.appelmedical.com/	https://www.appelmedical.com/offres-emploi?motcle={words}			browser_only	yes	Temporary and permanent jobs.
+journal-des-palaces	Journal des Palaces	job_site	travel	hospitality	FR CH MC		fr	https://www.journaldespalaces.com/				browser_only	yes	
+abg	ABG	job_site	research pharma education	science life_sciences education	FR		fr	https://abg.asso.fr/espace-carriere/				browser_only	yes	
+adum	ADUM	job_site	research education	science education	FR	doctoral	fr	https://adum.fr/as/ed/propositionFR.pl				closed	no	
+consultor	Consultor	job_site	consulting	consulting	FR		fr	https://www.consultor.fr/carrieres/offre-d-emploi				closed	yes	
+vdab	VDAB	job_site			BE		nl	https://www.vdab.be/vindeenjob	https://www.vdab.be/vindeenjob/vacatures?trefwoord={words}&sort=date			closed	yes	
+le-forem	Le Forem	job_site			BE		fr	https://www.leforem.be/recherche-offres	https://www.leforem.be/recherche-offres/offres-emploi?query={words}			closed	no	
+actiris	Actiris	job_site			BE		fr	https://www.actiris.brussels/	https://www.actiris.brussels/fr/citoyens/offres-d-emploi/?keyword={words}			browser_only	yes	
+jobat	Jobat	job_site			BE		nl	https://www.jobat.be/	https://www.jobat.be/nl/jobs/results?keyword={words}			closed	no	
+references	Références	job_site			BE		fr	https://references.lesoir.be/				unread	no	
+horecajobs-be	Horecajobs.be	job_site	travel	hospitality	BE		nl	https://www.horecajobs.be/				unread	no	
+jobs-lu	Jobs.lu	job_site			LU		en	https://en.jobs.lu/	https://en.jobs.lu/Jobs.aspx?Keywords={words}			closed	yes	
+moovijob	Moovijob	job_site			LU		fr	https://www.moovijob.com/	https://www.moovijob.com/offres-emploi?query={words}			closed	no	
+nationale-vacaturebank	Nationale Vacaturebank	job_site			NL		nl	https://www.nationalevacaturebank.nl/	https://www.nationalevacaturebank.nl/vacature/zoeken?query={words}			closed	no	
+intermediair	Intermediair	job_site			NL		nl	https://www.intermediair.nl/	https://www.intermediair.nl/vacature/zoeken?query={words}			closed	no	
+jobbird	Jobbird	job_site			NL		nl	https://www.jobbird.com/	https://www.jobbird.com/nl/vacature?s={words}&rad=30			closed	no	
+werk-nl	Werk.nl	job_site			NL		nl	https://www.werk.nl/	https://www.werk.nl/werkzoekenden/vacatures/?q={words}			browser_only	no	
+magnet-me	Magnet.me	job_site			NL	internship graduate	en	https://magnet.me/	https://magnet.me/en/opportunities?query={words}			closed	no	
+stagemarkt	Stagemarkt	job_site			NL	internship apprenticeship	nl	https://stagemarkt.nl/stages				browser_only	yes	Only internships and apprenticeships for vocational students.
+werken-bij-de-overheid	Werken bij de Overheid	job_site	public	public_service legal administration	NL		nl	https://www.werkenbijdeoverheid.nl/	https://www.werkenbijdeoverheid.nl/vacatures?term={words}			browser_only	yes	
+architectenweb	Architectenweb	job_site	building	architecture_urban	NL BE		nl	https://architectenweb.nl/vacatures/				browser_only	yes	
+stepstone	StepStone	job_site			DE=www.stepstone.de AT=www.stepstone.at BE=www.stepstone.be NL=www.stepstone.nl		de nl fr	https://www.stepstone.de/	https://{site}/jobs/{words-}?sort=2&action=sort_publish&ag=age_7			closed	no	
+bundesagentur-fur-arbeit	Bundesagentur für Arbeit	job_site			DE		de	https://www.arbeitsagentur.de/	https://www.arbeitsagentur.de/jobsuche/suche?angebotsart=1&was={words}&veroeffentlichtseit=7	internship=https://www.arbeitsagentur.de/jobsuche/suche?angebotsart=34&was={words}&veroeffentlichtseit=7 apprenticeship=https://www.arbeitsagentur.de/jobsuche/suche?angebotsart=4&was={words}&veroeffentlichtseit=7		unread	yes	
+xing-jobs	XING Jobs	job_site			DE AT CH		de	https://www.xing.com/jobs	https://www.xing.com/jobs/search?keywords={words}&sort=date			closed	no	
+meinestadt-de	meinestadt.de	job_site			DE		de	https://jobs.meinestadt.de/	https://jobs.meinestadt.de/deutschland/suche?words={words}			browser_only	yes	
+stellenwerk	Stellenwerk	job_site			DE	student_job internship	de	https://www.stellenwerk.de/	https://www.stellenwerk.de/hamburg/jobs?q={words}			closed	no	
+azubiyo	Azubiyo	job_site			DE	apprenticeship	de	https://www.azubiyo.de/	https://www.azubiyo.de/stellenmarkt/?subject={words}			closed	yes	Apprenticeships and dual study programs.
+interamt	Interamt	job_site	public	public_service administration	DE		de	https://interamt.de/koop/app/				browser_only	no	
+service-bund-de	service.bund.de	job_site	public	public_service	DE		de	https://www.service.bund.de/				unread	no	
+jobvector	jobvector	job_site	research pharma industry software	science life_sciences mechanical software chemical	DE AT CH		de	https://www.jobvector.de/	https://www.jobvector.de/jobs/?q={words}			closed	no	
+academics-de	academics.de	job_site	research education	science education	DE AT CH		de	https://www.academics.de/	https://www.academics.de/stellenanzeigen?q={words}			closed	yes	
+goodjobs	GoodJobs	job_site	nonprofit energy	energy_environment social_care education product	DE AT		de	https://goodjobs.eu/	https://goodjobs.eu/jobs?search={words}			closed	yes	
+hotelcareer	Hotelcareer	job_site	travel	hospitality	DE AT CH		de	https://www.hotelcareer.de/	https://www.hotelcareer.de/jobs/{words-}			closed	yes	
+dasauge	DASAuge	job_site	marketing media	design arts marketing	DE AT CH		de	https://dasauge.de/	https://dasauge.de/jobs/q:{words}			closed	no	
+beck-stellenmarkt	beck-stellenmarkt	job_site	legal	legal	DE		de	https://www.beck-stellenmarkt.de/	https://www.beck-stellenmarkt.de/jobs?keywords={words}			closed	no	
+arzteblatt-stellenmarkt	Ärzteblatt Stellenmarkt	job_site	health	health_care	DE		de	https://aerztestellen.aerzteblatt.de/	https://aerztestellen.aerzteblatt.de/de/stellen?q={words}			closed	no	
+praktischarzt	praktischArzt	job_site	health	health_care	DE AT CH		de	https://www.praktischarzt.de/	https://www.praktischarzt.de/stellenangebote/?s={words}			closed	no	
+kulturmanagement-network	Kulturmanagement Network	job_site	media marketing public	arts marketing administration	DE AT CH		de	https://stellenmarkt.kulturmanagement.net/				unread	no	
+agrajo	agrajo	job_site	food industry	agriculture_animals mechanical	DE AT		de	https://www.agrajo.com/	https://www.agrajo.com/job?q={words}			closed	yes	
+karriere-at	Karriere.at	job_site			AT		de	https://www.karriere.at/	https://www.karriere.at/jobs/{words-}			closed	no	
+ams	AMS	job_site			AT		de	https://jobs.ams.at/	https://jobs.ams.at/public/emps/jobs?query={words}			closed	no	
+willhaben	willhaben	job_site			AT		de	https://www.willhaben.at/jobs	https://www.willhaben.at/jobs/suche?keyword={words}			closed	no	
+derstandard-jobs	derStandard Jobs	job_site			AT		de	https://jobs.derstandard.at/	https://jobs.derstandard.at/p/s/{words-}			closed	yes	
+myability-jobs	myAbility.jobs	job_site			AT DE CH		de	https://www.myability.jobs/	https://www.myability.jobs/at/jobs?q={words}			closed	no	For people with a disability.
+hokify	hokify	job_site		trades hospitality retail logistics	AT DE		de	https://hokify.at/	https://hokify.at/jobs/m/{words-}			closed	no	
+jobs-ch	Jobs.ch	job_site			CH		de	https://www.jobs.ch/	https://www.jobs.ch/en/vacancies/?term={words}&publication-date=7			closed	yes	
+jobup-ch	Jobup.ch	job_site			CH		fr	https://www.jobup.ch/	https://www.jobup.ch/en/jobs/?term={words}&publication-date=7			closed	yes	
+job-room	Job-Room	job_site			CH		de	https://www.job-room.ch/job-search				closed	yes	
+jobscout24	JobScout24	job_site			CH		de	https://www.jobscout24.ch/	https://www.jobscout24.ch/de/jobs/?term={words}			closed	yes	
+datacareer	DataCareer	job_site	software ai trading	data machine_learning quant	CH=www.datacareer.ch DE=www.datacareer.de GB=www.datacareer.co.uk		en de	https://www.datacareer.ch/	https://{site}/jobs/?q={words}			closed	no	
+totaljobs	Totaljobs	job_site			GB		en	https://www.totaljobs.com/	https://www.totaljobs.com/jobs/{words-}?sort=2&postedWithin=7			closed	no	
+cv-library	CV-Library	job_site			GB		en	https://www.cv-library.co.uk/	https://www.cv-library.co.uk/{words-}-jobs?posted=7&order=date			closed	no	
+milkround	Milkround	job_site			GB	graduate internship	en	https://www.milkround.com/	https://www.milkround.com/jobs/{words-}			closed	no	
+find-a-job	Find a Job	job_site			GB		en	https://findajob.dwp.gov.uk/	https://findajob.dwp.gov.uk/search?q={words}&sb=date&sd=down			closed	no	
+prospects	Prospects	job_site			GB	graduate internship	en	https://www.prospects.ac.uk/	https://www.prospects.ac.uk/graduate-jobs-results?keyword={words}			browser_only	yes	
+targetjobs	TARGETjobs	job_site			GB	graduate internship	en	https://targetjobs.co.uk/	https://targetjobs.co.uk/search/jobs?query={words}			browser_only	yes	
+bright-network	Bright Network	job_site			GB	graduate internship	en	https://www.brightnetwork.co.uk/	https://www.brightnetwork.co.uk/search/?content_types=jobs&q={words}			closed	no	
+higherin	Higherin	job_site			GB	internship graduate apprenticeship	en	https://higherin.com/	https://higherin.com/search-jobs?keyword={words}			browser_only	yes	Work placements, internships and apprenticeships.
+nijobs	NIJobs	job_site			GB		en	https://www.nijobs.com/	https://www.nijobs.com/jobs/{words-}?sort=2&postedWithin=7			closed	no	
+cwjobs	CWJobs	job_site	software cyber	software data architecture security	GB		en	https://www.cwjobs.co.uk/	https://www.cwjobs.co.uk/jobs/{words-}?sort=2&postedWithin=7			closed	no	
+caterer-com	Caterer.com	job_site	food travel	hospitality	GB		en	https://www.caterer.com/	https://www.caterer.com/jobs/{words-}?sort=2&postedWithin=7			closed	no	
+civil-service-jobs	Civil Service Jobs	job_site	public	public_service administration data	GB		en	https://www.civilservicejobs.service.gov.uk/csr/index.cgi				closed	no	
+bmj-careers	BMJ Careers	job_site	health	health_care	GB IE AU		en	https://jobs.bmj.com/	https://jobs.bmj.com/jobs/?keywords={words}			closed	no	
+eteach	eteach	job_site	education	education	GB		en	https://www.eteach.com/	https://www.eteach.com/jobs?keyword={words}			browser_only	yes	
+community-care-jobs	Community Care Jobs	job_site	health	social_care	GB		en	https://jobs.communitycare.co.uk/	https://jobs.communitycare.co.uk/jobs/?keywords={words}			closed	no	
+nursing-times-jobs	Nursing Times Jobs	job_site	health	health_care	GB		en	https://www.nursingtimesjobs.com/	https://www.nursingtimesjobs.com/jobs/?keywords={words}			closed	no	
+health-service-journal-jobs	Health Service Journal Jobs	job_site	health public	health_care administration	GB		en	https://www.hsjjobs.com/	https://www.hsjjobs.com/jobs/?keywords={words}			closed	yes	
+lgjobs	LGjobs	job_site	public	public_service social_care	GB		en	https://www.lgjobs.com/	https://www.lgjobs.com/jobs/?keywords={words}			closed	no	
+jobs-go-public	Jobs Go Public	job_site	public	public_service education social_care	GB		en	https://www.jobsgopublic.com/	https://www.jobsgopublic.com/jobs?q={words}			closed	no	
+new-civil-engineer-careers	New Civil Engineer Careers	job_site	building	civil architecture_urban	GB		en	https://www.newcivilengineercareers.com/	https://www.newcivilengineercareers.com/jobs/?keywords={words}			closed	no	
+the-engineer-jobs	The Engineer Jobs	job_site	industry	mechanical electrical manufacturing	GB		en	https://jobs.theengineer.co.uk/	https://jobs.theengineer.co.uk/jobs/?keywords={words}			closed	no	
+gradcracker	Gradcracker	job_site	industry building software	mechanical electrical civil chemical software	GB	graduate internship	en	https://www.gradcracker.com/				closed	yes	Choose your discipline on its page.
+arts-jobs	Arts Jobs	job_site	media	arts media_writing	GB		en	https://artsjobs.org.uk/	https://artsjobs.org.uk/jobs/search?keywords={words}			unread	no	
+the-stage-jobs	The Stage Jobs	job_site	media	arts	GB		en	https://jobs.thestage.co.uk/				browser_only	yes	
+countryside-jobs-service	Countryside Jobs Service	job_site	food energy	agriculture_animals energy_environment	GB		en	https://www.countryside-jobs.com/jobs/				closed	no	
+gumtree	Gumtree	job_site		trades hospitality driving customer_service	GB		en	https://www.gumtree.com/jobs	https://www.gumtree.com/search?search_category=jobs&q={words}&sort=date			closed	no	
+efinancialcareers	eFinancialCareers	job_site	banking trading	finance banking_investment quant insurance	US=www.efinancialcareers.com GB=www.efinancialcareers.co.uk FR=www.efinancialcareers.fr DE=www.efinancialcareers.de CH=www.efinancialcareers.ch SG=www.efinancialcareers.sg HK=www.efinancialcareers.hk AU=www.efinancialcareers.com.au		en fr de	https://www.efinancialcareers.com/	https://{site}/jobs/{words-}			browser_only	no	
+the-grocer-jobs	The Grocer Jobs	job_site	retail logistics	retail sales logistics	GB		en	https://jobs.thegrocer.co.uk/	https://jobs.thegrocer.co.uk/jobs/?keywords={words}			closed	yes	
+third-sector-jobs	Third Sector Jobs	job_site	nonprofit	social_care marketing administration	GB		en	https://jp.thirdsector.co.uk/	https://jp.thirdsector.co.uk/jobs/?keywords={words}			unread	yes	
+job-today	JOB TODAY	job_site	food retail	hospitality retail customer_service trades	GB=jobtoday.com/gb ES=jobtoday.com/es		en es	https://jobtoday.com/gb	https://{site}/jobs?query={words}			closed	yes	
+railwaypeople	RailwayPeople	job_site	mobility building	mechanical electrical civil driving	GB IE AU		en	https://www.railwaypeople.com/	https://www.railwaypeople.com/jobs?q={words}			closed	no	
+securityjobs-co-uk	SecurityJobs.co.uk	job_site	public	protection	GB		en	https://www.securityjobs.co.uk/	https://www.securityjobs.co.uk/jobs?keywords={words}			unread	no	
+hair-and-beauty-jobs	Hair and Beauty Jobs	job_site	travel	sport_beauty	GB IE		en	https://hairandbeautyjobs.com/	https://hairandbeautyjobs.com/jobs?keywords={words}			unread	no	
+engineeringjobs-co-uk	engineeringjobs.co.uk	job_site	industry building	mechanical electrical civil chemical manufacturing	GB		en	https://www.engineeringjobs.co.uk/	https://www.engineeringjobs.co.uk/jobs?keywords={words}			closed	no	
+selby-jennings	Selby Jennings	job_site	trading banking	quant finance banking_investment	GB US SG HK CH	regular senior lead	en	https://www.selbyjennings.com/	https://www.selbyjennings.com/job-search?keywords={words}			closed	no	
+windpower-careers	Windpower Careers	job_site	energy	energy_environment	GB DK DE US		en	https://www.windpowercareers.com/	https://www.windpowercareers.com/jobs?keywords={words}			unread	no	
+personnel-today-jobs	Personnel Today Jobs	job_site	staffing	hr	GB		en	https://jobs.personneltoday.com/	https://jobs.personneltoday.com/jobs?q={words}&sort=date			closed	no	
+supply-management-jobs	Supply Management Jobs	job_site	logistics	logistics	GB		en	https://jobs.supplymanagement.com/	https://jobs.supplymanagement.com/jobs/?keywords={words}			unread	no	
+consultancy-uk	Consultancy.uk	job_site	consulting	consulting	GB DE NL		en	https://www.consultancy.uk/jobs				closed	yes	
+cybersecurityjobsite	CyberSecurityJobsite	job_site	cyber	security	GB		en	https://www.cybersecurityjobsite.com/	https://www.cybersecurityjobsite.com/jobs/?keywords={words}			closed	no	
+lawcareers-net	LawCareers.Net	job_site	legal	legal	GB	internship apprenticeship graduate	en	https://www.lawcareers.net/	https://www.lawcareers.net/Search?qs={words}			browser_only	yes	Training contracts and vacation placements at law firms.
+insurance-times-jobs	Insurance Times Jobs	job_site	banking	insurance	GB		en	https://jobs.insurancetimes.co.uk/	https://jobs.insurancetimes.co.uk/jobs/?keywords={words}			unread	no	
+insurancejobs-co-uk	InsuranceJobs.co.uk	job_site	banking	insurance	GB		en	https://www.insurancejobs.co.uk/	https://www.insurancejobs.co.uk/jobs?keywords={words}			closed	no	
+hr-grapevine	HR Grapevine	job_site	staffing	hr	GB		en	https://www.hrgrapevine.com/				unread	no	
+workinstartups	WorkInStartups	job_site	software	software marketing sales product	GB		en	https://workinstartups.com/	https://workinstartups.com/job-board/jobs/?q={words}			closed	no	
+retail-choice	Retail Choice	job_site	retail	retail	GB		en	https://www.retailchoice.com/	https://www.retailchoice.com/jobs/{words-}		one	closed	no	
+logistics-job-shop	Logistics Job Shop	job_site	logistics	logistics driving	GB		en	https://www.logisticsjobshop.com/	https://www.logisticsjobshop.com/jobs?keywords={words}			unread	no	
+leisure-opportunities	Leisure Opportunities	job_site	media travel	sport_beauty hospitality	GB		en	https://www.leisureopportunities.co.uk/jobs				browser_only	yes	
+irishjobs	IrishJobs	job_site			IE		en	https://www.irishjobs.ie/	https://www.irishjobs.ie/jobs/{words-}?sort=2&postedWithin=7			closed	no	
+jobs-ie	Jobs.ie	job_site			IE		en	https://www.jobs.ie/	https://www.jobs.ie/jobs/{words-}?sort=2&postedWithin=7			closed	no	
+jobsireland	JobsIreland	job_site			IE		en	https://jobsireland.ie/en-US/browse-jobs				browser_only	yes	
+gradireland	gradireland	job_site			IE	graduate internship	en	https://gradireland.com/	https://gradireland.com/graduate-jobs?search={words}			browser_only	yes	
+activelink	Activelink	job_site	nonprofit	social_care education	IE		en	https://www.activelink.ie/vacancies				closed	yes	
+infojobs	InfoJobs	job_site			ES		es	https://www.infojobs.net/	https://www.infojobs.net/jobsearch/search-results/list.xhtml?keyword={words}&sortBy=PUBLICATION_DATE&sinceDate=_7_DAYS			closed	no	
+infoempleo	Infoempleo	job_site			ES		es	https://www.infoempleo.com/	https://www.infoempleo.com/trabajo/?search={words}			closed	yes	
+empleate	Empléate	job_site			ES		es	https://www.empleate.gob.es/	https://www.empleate.gob.es/empleo/#/ofertas?search={words}			browser_only	no	
+milanuncios	Milanuncios	job_site		trades hospitality driving agriculture_animals	ES		es	https://www.milanuncios.com/ofertas-de-empleo/	https://www.milanuncios.com/ofertas-de-empleo/?texto={words}&orden=date			closed	no	
+iefp-online	IEFP Online	job_site			PT		pt	https://iefponline.iefp.pt/	https://iefponline.iefp.pt/IEFP/pesquisas/search.do?cat=ofertaEmprego&texto={words}			browser_only	yes	
+itjobs	ITJobs	job_site	software	software data architecture	PT		pt	https://www.itjobs.pt/	https://www.itjobs.pt/emprego?q={words}			closed	no	
+carga-de-trabalhos	Carga de Trabalhos	job_site	marketing media	design marketing media_writing arts	PT		pt	https://cargadetrabalhos.pt/	https://cargadetrabalhos.pt/?s={words}			closed	yes	
+bolsa-de-emprego-publico	Bolsa de Emprego Público	job_site	public	public_service	PT		pt	https://www.bep.gov.pt/pages/oferta/Oferta_Pesquisa_basica.aspx				browser_only	yes	
+helplavoro	HelpLavoro	job_site			IT		it	https://www.helplavoro.it/				browser_only	yes	
+subito-lavoro	Subito Lavoro	job_site		trades hospitality retail driving	IT		it	https://www.subito.it/	https://www.subito.it/annunci-italia/vendita/offerte-lavoro/?q={words}&order=datedesc			browser_only	yes	
+inpa	inPA	job_site	public	public_service health_care education	IT		it	https://portale.inpa.gov.it/concorsi				closed	no	
+concorsi-pubblici	Concorsi Pubblici	job_site	public	public_service	IT		it	https://www.concorsipubblici.com/	https://www.concorsipubblici.com/search?keys={words}			browser_only	yes	
+jobsplus	Jobsplus	job_site			MT		en	https://jobsplus.gov.mt/	https://jobsplus.gov.mt/job-search?q={words}			closed	no	
+keepmeposted	Keepmeposted	job_site			MT		en	https://keepmeposted.com.mt/	https://keepmeposted.com.mt/?q={words}			browser_only	yes	
+kariera-gr	Kariera.gr	job_site			GR		el	https://www.kariera.gr/	https://www.kariera.gr/en/jobs?title={words}			closed	no	
+ergodotisi	Ergodotisi	job_site			CY		en	https://ergodotisi.com/	https://ergodotisi.com/en-CY/jobs?q={words+}			closed	yes	
+blocket-jobb	Blocket Jobb	job_site			SE		sv	https://jobb.blocket.se/	https://jobb.blocket.se/lediga-jobb?q={words}			unread	no	
+ledigajobb-se	Ledigajobb.se	job_site			SE		sv	https://ledigajobb.se/	https://ledigajobb.se/sok?s={words}			closed	no	
+jobbsafari	Jobbsafari	job_site			SE		sv	https://jobbsafari.se/	https://jobbsafari.se/lediga-jobb?q={words}			closed	no	
+offentliga-jobb	Offentliga Jobb	job_site	public	public_service health_care education	SE		sv	https://www.offentligajobb.se/				browser_only	yes	
+finn-no	Finn.no	job_site			NO		nb	https://www.finn.no/job/	https://www.finn.no/job/search?q={words}&sort=PUBLISHED_DESC			closed	no	
+karrierestart	Karrierestart	job_site			NO		nb	https://karrierestart.no/	https://karrierestart.no/jobb?keyword={words}			closed	no	
+ofir	Ofir	job_site			DK		da	https://www.ofir.dk/	https://www.ofir.dk/resultat?keyword={words}			closed	no	
+jobnet	Jobnet	job_site			DK		da	https://jobnet.dk/	https://jobnet.dk/find-job?searchString={words}			browser_only	yes	
+akademikernes-jobbank	Akademikernes Jobbank	job_site		science legal administration software	DK		da	https://jobbank.dk/	https://jobbank.dk/job/?key={words}			closed	no	
+duunitori	Duunitori	job_site			FI		fi	https://duunitori.fi/	https://duunitori.fi/tyopaikat?haku={words}			closed	no	
+tyomarkkinatori	Työmarkkinatori	job_site			FI		fi	https://tyomarkkinatori.fi/	https://tyomarkkinatori.fi/henkiloasiakkaat/avoimet-tyopaikat?q={words}			closed	yes	
+jobly	Jobly	job_site			FI		fi	https://www.jobly.fi/	https://www.jobly.fi/tyopaikat?search={words}			closed	no	
+kuntarekry	Kuntarekry	job_site	public	public_service health_care education social_care	FI		fi	https://kuntarekry.fi/	https://kuntarekry.fi/fi/tyopaikat/?q={words}			browser_only	yes	
+valtiolle	Valtiolle	job_site	public	public_service	FI		fi	https://valtiolle.fi/	https://valtiolle.fi/en/jobs/?s={words}			browser_only	yes	
+cvbankas	CVbankas	job_site			LT		lt	https://www.cvbankas.lt/	https://www.cvbankas.lt/?keyw={words}			unread	yes	
+pracuj-pl	Pracuj.pl	job_site			PL		pl	https://www.pracuj.pl/	https://www.pracuj.pl/praca/{words};kw/ostatnich%207%20dni;p,7			unread	yes	
+epraca	ePraca	job_site			PL		pl	https://oferty.praca.gov.pl/portal/lista-ofert				browser_only	yes	
+olx-praca	OLX Praca	job_site		trades hospitality retail driving logistics	PL		pl	https://www.olx.pl/praca/	https://www.olx.pl/praca/q-{words-}/?search%5Border%5D=created_at:desc			browser_only	yes	
+bulldogjob	Bulldogjob	job_site	software	software data	PL		pl	https://bulldogjob.com/	https://bulldogjob.com/companies/jobs/s/skills,{words}			unread	yes	
+jobs-cz	Jobs.cz	job_site			CZ		cs	https://www.jobs.cz/	https://www.jobs.cz/prace/?q%5B%5D={words}&date=7d			closed	no	
+prace-cz	Prace.cz	job_site			CZ		cs	https://www.prace.cz/	https://www.prace.cz/nabidky/{words-}/		one	browser_only	yes	
+profesia-cz	Profesia.cz	job_site			CZ		cs	https://www.profesia.cz/	https://www.profesia.cz/prace/?search_anywhere={words}			unread	yes	
+startupjobs	StartupJobs	job_site	software	software product marketing	CZ		cs	https://www.startupjobs.cz/	https://www.startupjobs.cz/nabidky?search={words}			browser_only	yes	
+profesia-sk	Profesia.sk	job_site			SK		sk	https://www.profesia.sk/	https://www.profesia.sk/praca/?search_anywhere={words}&sort_by=1			unread	yes	
+kariera-sk	Kariéra.sk	job_site			SK		sk	https://kariera.zoznam.sk/				closed	no	
+profession-hu	Profession.hu	job_site			HU		hu	https://www.profession.hu/	https://www.profession.hu/allasok/1,0,0,{words}			closed	yes	
+jobline	Jobline	job_site			HU		hu	https://jobline.hu/				browser_only	no	
+cvonline-hungary	CVOnline Hungary	job_site			HU		hu	https://www.cvonline.hu/	https://www.cvonline.hu/hu/allashirdetesek?search={words}			closed	no	
+ejobs	eJobs	job_site			RO		ro	https://www.ejobs.ro/	https://www.ejobs.ro/locuri-de-munca/{words-}/sort-publish			closed	no	
+bestjobs	BestJobs	job_site			RO		ro	https://www.bestjobs.eu/	https://www.bestjobs.eu/ro/locuri-de-munca/{words-}			closed	no	
+jobs-bg	Jobs.bg	job_site			BG		bg	https://www.jobs.bg/	https://www.jobs.bg/en/front_job_search.php?subm=1&keywords%5B%5D={words}			closed	no	
+zaplata-bg	Zaplata.bg	job_site			BG		bg	https://www.zaplata.bg/	https://www.zaplata.bg/search/?q={words}			closed	no	
+dev-bg	DEV.BG	job_site	software	software data	BG		bg	https://dev.bg/	https://dev.bg/?s={words}&post_type=job_listing			browser_only	yes	
+mojposao	MojPosao	job_site			HR		hr	https://mojposao.hr/	https://mojposao.hr/pretraga-poslova?q={words}			browser_only	yes	
+burza-rada	Burza rada	job_site			HR		hr	https://burzarada.hzz.hr/Posloprimac_RadnaMjesta.aspx				unread	no	
+mojedelo	MojeDelo	job_site			SI		sl	https://www.mojedelo.com/	https://www.mojedelo.com/prosta-delovna-mesta?q={words}			browser_only	yes	
+vrabotuvanje	Vrabotuvanje	job_site			MK		mk	https://www.vrabotuvanje.com.mk/				browser_only	no	
+duapune	Duapune	job_site			AL		sq	https://duapune.com/	https://duapune.com/search/advanced/filter?keyword={words}			closed	no	
+work-ua	Work.ua	job_site			UA		uk	https://www.work.ua/	https://www.work.ua/en/jobs-{words+}/			closed	no	
+robota-ua	robota.ua	job_site			UA		uk	https://robota.ua/	https://robota.ua/zapros/{words-}/ukraine			closed	no	
+rabota-md	Rabota.md	job_site			MD		ro	https://www.rabota.md/	https://www.rabota.md/ro/jobs-moldova-{words-}			closed	yes	
+headhunter	HeadHunter	job_site			RU=hh.ru KZ=hh.kz UZ=hh.uz BY=rabota.by GE=headhunter.ge KG=headhunter.kg AZ=hh1.az		ru	https://hh.ru/	https://{site}/search/vacancy?text={words}&order_by=publication_time&search_period=7		or	closed	no	
+superjob	SuperJob	job_site			RU		ru	https://www.superjob.ru/	https://www.superjob.ru/vacancy/search/?keywords={words}			closed	no	
+glassdoor	Glassdoor	job_site			US=www.glassdoor.com GB=www.glassdoor.co.uk IE=www.glassdoor.ie FR=www.glassdoor.fr DE=www.glassdoor.de AT=www.glassdoor.at CH=de.glassdoor.ch BE=fr.glassdoor.be NL=www.glassdoor.nl ES=www.glassdoor.es IT=www.glassdoor.it CA=www.glassdoor.ca AU=www.glassdoor.com.au NZ=www.glassdoor.co.nz IN=www.glassdoor.co.in SG=www.glassdoor.sg HK=www.glassdoor.com.hk BR=www.glassdoor.com.br MX=www.glassdoor.com.mx AR=www.glassdoor.com.ar			https://www.glassdoor.com/	https://{site}/Job/jobs.htm?sc.keyword={words}&fromAge=7&sortBy=date_desc	internship=jobType=internship		closed	no	
+monster	Monster	job_site			US		en	https://www.monster.com/	https://www.monster.com/jobs/search?q={words}&page=1&so=m.s.sh			closed	no	
+ziprecruiter	ZipRecruiter	job_site			US=www.ziprecruiter.com GB=www.ziprecruiter.co.uk IE=www.ziprecruiter.ie		en	https://www.ziprecruiter.com/	https://{site}/jobs-search?search={words}&days=5			closed	no	
+careerbuilder	CareerBuilder	job_site			US		en	https://www.careerbuilder.com/	https://www.careerbuilder.com/jobs?keywords={words}&sort=date_desc			closed	no	
+handshake	Handshake	job_site			US GB DE	internship student_job graduate	en	https://app.joinhandshake.com/	https://app.joinhandshake.com/job-search?query={words}			account	no	For students of the universities that take part.
+the-muse	The Muse	job_site			US		en	https://www.themuse.com/	https://www.themuse.com/search?q={words}			closed	no	
+abilityjobs	AbilityJOBS	job_site			US		en	https://jobs.abilityjobs.com/	https://jobs.abilityjobs.com/jobs?keywords={words}			unread	no	For people with a disability.
+college-recruiter	College Recruiter	job_site			US	internship student_job graduate	en	https://www.collegerecruiter.com/	https://www.collegerecruiter.com/job-search?keyword={words}			closed	no	
+wayup	WayUp	job_site			US	internship student_job graduate	en	https://www.wayup.com/s/internships/				browser_only	yes	
+dice	Dice	job_site	software cyber	software data security architecture	US		en	https://www.dice.com/	https://www.dice.com/jobs?q={words}&filters.postedDate=SEVEN		and	closed	no	
+snagajob	Snagajob	job_site	food retail	retail hospitality customer_service logistics	US		en	https://www.snagajob.com/	https://www.snagajob.com/search?q={words}			closed	no	Jobs that are paid by the hour.
+craigslist	Craigslist	job_site		trades hospitality customer_service arts	US CA		en	https://www.craigslist.org/about/sites				browser_only	yes	Choose your city first.
+governmentjobs-com	GovernmentJobs.com	job_site	public	public_service health_care protection administration	US		en	https://www.governmentjobs.com/	https://www.governmentjobs.com/jobs?keyword={words}			closed	yes	
+calcareers	CalCareers	job_site	public	public_service	US		en	https://calcareers.ca.gov/CalHRPublic/Search/JobSearchResults.aspx				browser_only	yes	
+health-ecareers	Health eCareers	job_site	health	health_care	US		en	https://www.healthecareers.com/	https://www.healthecareers.com/search-jobs/?keyword={words}			closed	no	
+vivian	Vivian	job_site	health	health_care	US		en	https://www.vivian.com/	https://www.vivian.com/browse-jobs/?query={words}			browser_only	yes	
+higheredjobs	HigherEdJobs	job_site	education research public	education science administration	US CA		en	https://www.higheredjobs.com/	https://www.higheredjobs.com/search/advanced_action.cfm?Keyword={words}&SortBy=1			closed	no	
+chronicle-of-higher-education-jobs	Chronicle of Higher Education Jobs	job_site	education research	education science	US		en	https://jobs.chronicle.com/	https://jobs.chronicle.com/jobs/?keywords={words}			closed	yes	
+schoolspring	SchoolSpring	job_site	education	education	US		en	https://www.schoolspring.com/				browser_only	no	
+edjoin	EdJoin	job_site	education	education	US		en	https://www.edjoin.org/	https://www.edjoin.org/Home/Jobs?keywords={words}			browser_only	yes	
+poached	Poached	job_site	food	hospitality	US		en	https://poachedjobs.com/	https://poachedjobs.com/jobs?search={words}			browser_only	yes	
+culinary-agents	Culinary Agents	job_site	food	hospitality	US CA		en	https://culinaryagents.com/	https://culinaryagents.com/search/jobs?search%5Bkeywords%5D={words}			closed	no	
+good-food-jobs	Good Food Jobs	job_site	food	agriculture_animals hospitality	US		en	https://www.goodfoodjobs.com/jobs/				unread	no	
+agcareers	AgCareers	job_site	food	agriculture_animals	US CA		en	https://www.agcareers.com/	https://www.agcareers.com/results.cfm?keyword={words}			closed	no	
+coolworks	CoolWorks	job_site	travel	hospitality sport_beauty	US		en	https://www.coolworks.com/	https://www.coolworks.com/search?q={words}			closed	no	Seasonal jobs in parks, camps and resorts.
+jsfirm	JSfirm	job_site	aerospace	mechanical driving	US		en	https://www.jsfirm.com/	https://www.jsfirm.com/jobs?keyword={words}			browser_only	yes	
+teamwork-online	TeamWork Online	job_site	media	sport_beauty	US		en	https://www.teamworkonline.com/	https://www.teamworkonline.com/jobs-in-sports?employment_opportunity_search%5Bquery%5D={words}			closed	no	
+entertainmentcareers-net	EntertainmentCareers.net	job_site	media	arts media_writing	US		en	https://www.entertainmentcareers.net/	https://www.entertainmentcareers.net/psearch/?zoom_query={words}			closed	no	
+mediabistro	MediaBistro	job_site	media marketing	media_writing marketing	US		en	https://www.mediabistro.com/	https://www.mediabistro.com/jobs?keywords={words}			closed	no	
+journalismjobs	JournalismJobs	job_site	media	media_writing	US		en	https://www.journalismjobs.com/	https://www.journalismjobs.com/job-listings?keywords={words}			browser_only	yes	
+work-for-good	Work for Good	job_site	nonprofit	social_care administration	US		en	https://app.workforgood.org/	https://app.workforgood.org/candidate?keywords={words}			browser_only	yes	
+clearancejobs	ClearanceJobs	job_site	cyber aerospace	security architecture protection	US		en	https://www.clearancejobs.com/	https://www.clearancejobs.com/jobs?keywords={words}			closed	no	
+discover-policing	Discover Policing	job_site	public	protection	US		en	https://www.discoverpolicing.org/	https://www.discoverpolicing.org/find-a-job/?keyword={words}			closed	no	
+lawjobs-com	LawJobs.com	job_site	legal	legal	US		en	https://lawjobs.com/	https://lawjobs.com/jobs?q={words}			closed	no	
+ihire	iHire	job_site	building industry	trades civil manufacturing	US		en	https://www.ihire.com/	https://www.ihire.com/search?k={words}			closed	no	
+conservation-job-board	Conservation Job Board	job_site	energy pharma	energy_environment life_sciences	US		en	https://www.conservationjobboard.com/	https://www.conservationjobboard.com/search?q={words}			closed	yes	
+care-com	Care.com	job_site	health education	social_care education	US=www.care.com/en-us CA=www.care.com/en-ca GB=www.care.com/en-gb DE=www.care.com/de-de CH=www.care.com/de-ch		en	https://www.care.com/en-us	https://{site}			account	no	
+cdljobs-com	CDLjobs.com	job_site	logistics	driving	US		en	https://www.cdljobs.com/truck-drivers-looking-for-jobs				browser_only	yes	
+truckersreport-jobs	TruckersReport Jobs	job_site	logistics	driving	US CA		en	https://www.thetruckersreport.com/jobs/				closed	no	
+jama-career-center	JAMA Career Center	job_site	health	health_care	US		en	https://careers.jamanetwork.com/	https://careers.jamanetwork.com/jobs/?keywords={words}			closed	yes	
+nejm-careercenter	NEJM CareerCenter	job_site	health	health_care	US		en	https://www.nejmcareercenter.org/	https://www.nejmcareercenter.org/jobs/?keywords={words}			closed	yes	
+ala-joblist	ALA JobLIST	job_site	education media	education arts	US		en	https://joblist.ala.org/	https://joblist.ala.org/jobs?keywords={words}			closed	no	
+practicelink	PracticeLink	job_site	health	health_care	US		en	https://www.practicelink.com/jobs/				closed	no	
+nurse-com-jobs	Nurse.com Jobs	job_site	health	health_care	US		en	https://www.nurse.com/jobs	https://www.nurse.com/jobs?keywords={words}			closed	no	
+dentalpost	DentalPost	job_site	health	health_care	US CA		en	https://www.dentalpost.net/	https://www.dentalpost.net/dental-jobs/?keyword={words}			closed	yes	
+avma-veterinary-career-center	AVMA Veterinary Career Center	job_site	food health	agriculture_animals health_care	US		en	https://jobs.avma.org/	https://jobs.avma.org/jobs?keywords={words}			closed	no	
+insurance-jobs	Insurance Jobs	job_site	banking	insurance	US		en	https://jobs.insurancejobs.com/	https://jobs.insurancejobs.com/jobs/?keywords={words}			closed	no	
+greatinsurancejobs	GreatInsuranceJobs	job_site	banking	insurance	US		en	https://www.greatinsurancejobs.com/	https://www.greatinsurancejobs.com/jobs/?keywords={words}			closed	no	
+accountingjobstoday	AccountingJobsToday	job_site	banking	finance	US		en	https://www.accountingjobstoday.com/	https://www.accountingjobstoday.com/jobs?keywords={words}			closed	no	
+wall-street-oasis	Wall Street Oasis	job_site	banking	banking_investment finance	US		en	https://www.wallstreetoasis.com/jobs	https://www.wallstreetoasis.com/jobs?keyword={words}			closed	no	
+aam-jobhq	AAM JobHQ	job_site	media education	arts education	US		en	https://aam-us-jobs.careerwebsite.com/	https://aam-us-jobs.careerwebsite.com/jobs?keywords={words}			browser_only	yes	
+cybersecurityjobs-com	CyberSecurityJobs.com	job_site	cyber	security	US		en	https://jobs.cybersecurityjobs.com/	https://jobs.cybersecurityjobs.com/jobs/?keywords={words}			closed	no	
+repvue	RepVue	job_site	retail software	sales	US		en	https://www.repvue.com/sales-jobs				closed	no	
+marketinghire	MarketingHire	job_site	marketing	marketing	US		en	https://jobs.marketinghire.com/	https://jobs.marketinghire.com/jobs?keywords={words}			browser_only	yes	
+shrm-hr-jobs	SHRM HR Jobs	job_site	staffing	hr	US		en	https://jobs.shrm.org/	https://jobs.shrm.org/jobs/?keywords={words}			closed	no	
+aia-career-center	AIA Career Center	job_site	building	architecture_urban	US		en	https://careercenter.aia.org/	https://careercenter.aia.org/jobs?keywords={words}			closed	no	
+planetizen-jobs	Planetizen Jobs	job_site	building public	architecture_urban public_service	US		en	https://www.planetizen.com/jobs				closed	no	
+manufacturingjobs-com	ManufacturingJobs.com	job_site	industry	manufacturing	US		en	https://www.manufacturingjobs.com/	https://www.manufacturingjobs.com/jobs?keywords={words}			closed	no	
+ihireconstruction	iHireConstruction	job_site	building	trades civil	US		en	https://www.ihireconstruction.com/	https://www.ihireconstruction.com/jobs?k={words}			closed	no	
+roadtechs	RoadTechs	job_site	building industry energy	trades electrical energy_environment	US		en	https://app.roadtechs.com/				browser_only	yes	
+policeapp	PoliceApp	job_site	public	protection public_service	US		en	https://www.policeapp.com/				closed	no	
+ncaa-market	NCAA Market	job_site	media education	sport_beauty education	US		en	https://ncaamarket.ncaa.org/	https://ncaamarket.ncaa.org/jobs?keywords={words}			closed	no	
+firecareers	FireCareers	job_site	public	protection	US		en	https://firecareers.com/				browser_only	yes	
+biospace	BioSpace	job_site	pharma research industry	life_sciences science chemical	US		en	https://jobs.biospace.com/	https://jobs.biospace.com/jobs/?keywords={words}			closed	no	
+acs-chemistry-careers	ACS Chemistry Careers	job_site	industry research	chemical science	US		en	https://chemistryjobs.acs.org/	https://chemistryjobs.acs.org/jobs?keywords={words}			closed	no	
+aiche-careerengineer	AIChE CareerEngineer	job_site	industry	chemical	US		en	https://careerengineer.aiche.org/	https://careerengineer.aiche.org/jobs?keywords={words}			closed	no	
+icrunchdata	icrunchdata	job_site	software ai	data machine_learning	US GB		en	https://icrunchdata.com/	https://icrunchdata.com/jobs/?q={words}			closed	no	
+semiconductorjobs	SemiconductorJobs	job_site	chips industry	low_level electrical manufacturing	US		en	https://semiconductorjobs.com/				closed	yes	
+clearedjobs-net	ClearedJobs.Net	job_site	cyber aerospace	security architecture software	US		en	https://clearedjobs.net/	https://clearedjobs.net/jobs?keywords={words}			closed	yes	
+goinhouse	GoInhouse	job_site	legal	legal	US		en	https://www.goinhouse.com/				closed	yes	
+hcareers	Hcareers	job_site	travel	hospitality	US CA		en	https://www.hcareers.com/	https://www.hcareers.com/jobs/search?keyword={words}			browser_only	yes	
+hospitality-online	Hospitality Online	job_site	travel	hospitality	US		en	https://www.hospitalityonline.com/	https://www.hospitalityonline.com/jobs?keywords={words}			closed	yes	
+k12jobspot	K12JobSpot	job_site	education	education	US		en	https://www.k12jobspot.com/en				browser_only	yes	
+nyfa-jobs	NYFA Jobs	job_site	media	arts	US		en	https://www.nyfa.org/jobs/				closed	no	
+jobboom	Jobboom	job_site			CA		fr	https://www.jobboom.com/	https://www.jobboom.com/fr/emploi/{words-}/_k-1			closed	no	
+jobillico	Jobillico	job_site			CA		fr	https://www.jobillico.com/	https://www.jobillico.com/recherche-emploi?skwd={words}			closed	no	
+quebec-emploi	Québec emploi	job_site			CA		fr	https://www.quebecemploi.gouv.qc.ca/	https://www.quebecemploi.gouv.qc.ca/?motsCles={words}			closed	yes	
+eluta	Eluta	job_site			CA		en	https://www.eluta.ca/	https://www.eluta.ca/search?q={words}			browser_only	yes	
+workbc	WorkBC	job_site			CA		en	https://www.workbc.ca/find-job/search-jobs				browser_only	yes	
+saskjobs	SaskJobs	job_site			CA		en	https://www.saskjobs.ca/				browser_only	no	
+talentegg	TalentEgg	job_site			CA	graduate internship student_job	en	https://talentegg.ca/				unread	no	
+gc-jobs	GC Jobs	job_site	public	public_service administration science	CA		en	https://emploisfp-psjobs.cfp-psc.gc.ca/psrs-srfp/applicant/page2440?fromMenu=true&toggleLanguage=en				unread	no	
+work-in-culture	Work in Culture	job_site	media	arts media_writing	CA		en	https://workinculture.ca/job-search/jobs/				browser_only	yes	
+clasificados-online	Clasificados Online	job_site			PR		es	https://www.clasificadosonline.com/Jobs.asp				unread	yes	
+occ-mundial	OCC Mundial	job_site			MX		es	https://www.occ.com.mx/	https://www.occ.com.mx/empleos/de-{words-}/			closed	no	
+portal-del-empleo	Portal del Empleo	job_site			MX		es	https://vacantes.empleo.gob.mx/				unread	no	
+talenteca	Talenteca	job_site			MX		es	https://www.talenteca.com/	https://www.talenteca.com/empleos?q={words}			unread	yes	
+tecoloco	Tecoloco	job_site			SV=www.tecoloco.com.sv GT=www.tecoloco.com.gt HN=www.tecoloco.com.hn NI=www.tecoloco.com.ni		es	https://www.tecoloco.com.sv/	https://{site}/empleos?kw={words}			closed	no	
+empleos-net	Empleos.net	job_site			CR		es	https://www.empleos.net/	https://www.empleos.net/buscar_vacantes.php?Claves={words}			closed	yes	
+ane	ANE	job_site			CR		es	https://www.ane.cr/				closed	no	
+konzerta	Konzerta	job_site			PA		es	https://www.konzerta.com/	https://www.konzerta.com/empleos-busqueda-{words-}.html			browser_only	yes	
+computrabajo	Computrabajo	job_site			CO=co.computrabajo.com AR=ar.computrabajo.com PE=pe.computrabajo.com MX=mx.computrabajo.com CL=cl.computrabajo.com EC=ec.computrabajo.com VE=ve.computrabajo.com UY=uy.computrabajo.com PY=py.computrabajo.com BO=bo.computrabajo.com CR=cr.computrabajo.com PA=pa.computrabajo.com GT=gt.computrabajo.com SV=sv.computrabajo.com HN=hn.computrabajo.com NI=ni.computrabajo.com DO=do.computrabajo.com		es	https://co.computrabajo.com/	https://{site}/trabajo-de-{words-}?pubdate=7			closed	yes	
+buscador-de-empleo	Buscador de Empleo	job_site			CO		es	https://www.buscadordeempleo.gov.co/	https://www.buscadordeempleo.gov.co/#/search?q={words}			browser_only	no	
+multitrabajos	Multitrabajos	job_site			EC		es	https://www.multitrabajos.com/	https://www.multitrabajos.com/empleos-busqueda-{words-}.html			browser_only	yes	
+encuentra-empleo	Encuentra Empleo	job_site			EC		es	https://encuentraempleo.trabajo.gob.ec/				unread	no	
+empleos-peru	Empleos Perú	job_site			PE		es	https://www.empleosperu.gob.pe/portal-mtpe/#/				browser_only	no	
+servir-talento-peru	SERVIR Talento Perú	job_site	public	public_service	PE		es	https://www.servir.gob.pe/talento-peru/				closed	no	
+trabajopolis	Trabajópolis	job_site			BO		es	https://www.trabajopolis.bo/	https://www.trabajopolis.bo/listado/?keyword={words}			closed	no	
+trabajando	Trabajando	job_site			CL=www.trabajando.cl PE=www.trabajando.pe CO=www.trabajando.com.co AR=www.trabajando.com.ar MX=www.trabajando.com.mx UY=www.trabajando.com.uy		es	https://www.trabajando.cl/	https://{site}/trabajo-empleo/{words-}			unread	yes	
+laborum	Laborum	job_site			CL		es	https://www.laborum.cl/	https://www.laborum.cl/empleos-busqueda-{words-}.html			browser_only	yes	
+empleos-publicos	Empleos Públicos	job_site	public	public_service health_care education	CL		es	https://www.empleospublicos.cl/				closed	no	
+bumeran	Bumeran	job_site			AR=www.bumeran.com.ar PE=www.bumeran.com.pe VE=www.bumeran.com.ve		es	https://www.bumeran.com.ar/	https://{site}/empleos-busqueda-{words-}.html			browser_only	yes	
+zonajobs	ZonaJobs	job_site			AR		es	https://www.zonajobs.com.ar/	https://www.zonajobs.com.ar/empleos-busqueda-{words-}.html			browser_only	yes	
+workana	Workana	job_site		software design marketing media_writing	AR BR MX CO	regular senior lead	es	https://www.workana.com/	https://www.workana.com/jobs?query={words}&language=es			unread	yes	For people who work freelance.
+el-gallito	El Gallito	job_site			UY		es	https://trabajo.gallito.com.uy/	https://trabajo.gallito.com.uy/buscar/palabra/{words-}			closed	no	
+uruguay-concursa	Uruguay Concursa	job_site	public	public_service	UY		es	https://www.uruguayconcursa.gub.uy/Portal/servlet/com.si.recsel.inicio				closed	no	
+clasipar	Clasipar	job_site			PY		es	https://clasipar.paraguay.com/				unread	no	
+infojobs-brasil	InfoJobs Brasil	job_site			BR		pt	https://www.infojobs.com.br/	https://www.infojobs.com.br/empregos.aspx?palabra={words}			closed	yes	
+vagas-com	Vagas.com	job_site			BR		pt	https://www.vagas.com.br/	https://www.vagas.com.br/vagas-de-{words-}?ordenar_por=mais_recentes			closed	no	
+ciee	CIEE	job_site			BR	internship apprenticeship	pt	https://portal.ciee.org.br/quero-uma-vaga/				closed	no	Internships and apprenticeships for students.
+nube	Nube	job_site			BR	internship	pt	https://www.nube.com.br/estudantes/vagas				browser_only	yes	Internships for students.
+emprega-brasil	Emprega Brasil	job_site			BR		pt	https://empregabrasil.mte.gov.br/				account	no	You need an account of gov.br.
+trampos	Trampos	job_site	marketing	design marketing software	BR		pt	https://trampos.co/	https://trampos.co/oportunidades/?tr={words}			closed	yes	
+aldaba	Aldaba	job_site			DO		es	https://www.aldaba.com/jobs				closed	no	
+jobpaw	Jobpaw	job_site			HT		fr	https://www.jobpaw.com/pont/index.php				unread	no	
+caribbeanjobs	CaribbeanJobs	job_site			JM TT BB BS KY		en	https://www.caribbeanjobs.com/	https://www.caribbeanjobs.com/ShowResults.aspx?Keywords={words}&SortBy=Date			closed	no	
+jobstt	JobsTT	job_site			TT		en	https://jobstt.com/				unread	yes	
+kariyer-net	Kariyer.net	job_site			TR		tr	https://www.kariyer.net/	https://www.kariyer.net/is-ilanlari?kw={words}			browser_only	yes	
+yenibiris	Yenibiris	job_site			TR		tr	https://www.yenibiris.com/	https://www.yenibiris.com/is-ilanlari?q={words}			closed	no	
+youthall	Youthall	job_site			TR	internship graduate	tr	https://www.youthall.com/	https://www.youthall.com/tr/is-ilanlari/?q={words}			browser_only	yes	
+eleman-net	Eleman.net	job_site		trades retail hospitality manufacturing	TR		tr	https://www.eleman.net/	https://www.eleman.net/is-ilanlari/{words-}		one	unread	yes	
+hr-ge	HR.ge	job_site			GE		en	https://www.hr.ge/	https://www.hr.ge/search-posting?q={words}			browser_only	yes	
+staff-am	Staff.am	job_site			AM		en	https://staff.am/	https://staff.am/en/jobs?key_word={words}			closed	no	
+boss-az	Boss.az	job_site			AZ		ru	https://boss.az/vacancies				browser_only	no	
+jobsearch-az	JobSearch.az	job_site			AZ		en	https://jobsearch.az/	https://jobsearch.az/vacancies?q={words}			browser_only	yes	
+enbek-kz	Enbek.kz	job_site			KZ		ru	https://www.enbek.kz/	https://www.enbek.kz/ru/search/vacancy?prof={words}			closed	no	
+drushim	Drushim	job_site			IL		he	https://www.drushim.co.il/	https://www.drushim.co.il/jobs/search/{words}/			unread	yes	
+alljobs	AllJobs	job_site			IL		he	https://www.alljobs.co.il/	https://www.alljobs.co.il/SearchResultsGuest.aspx?page=1&position=&type=&freetxt={words}			browser_only	yes	
+jobmaster	JobMaster	job_site			IL		he	https://www.jobmaster.co.il/	https://www.jobmaster.co.il/jobs/q-{words}/			unread	yes	
+jobs-ps	Jobs.ps	job_site			PS		en	https://www.jobs.ps/	https://www.jobs.ps/en/jobs?keyword={words}			closed	no	
+daleel-madani	Daleel Madani	job_site	nonprofit	social_care education project	LB		en	https://daleel-madani.org/	https://daleel-madani.org/jobs?search_api_fulltext={words}			closed	no	
+akhtaboot	Akhtaboot	job_site			JO		en	https://www.akhtaboot.com/en/	https://www.akhtaboot.com/en/jordan/jobs/search?keywords={words}			closed	no	
+jobinja	Jobinja	job_site			IR		fa	https://jobinja.ir/	https://jobinja.ir/jobs?filters%5Bkeywords%5D%5B%5D={words}			closed	no	
+jadarat	Jadarat	job_site			SA		ar	https://jadarat.sa/ar/ExploreJobs				closed	no	
+bayt	Bayt	job_site			AE=www.bayt.com/en/uae SA=www.bayt.com/en/saudi-arabia QA=www.bayt.com/en/qatar KW=www.bayt.com/en/kuwait BH=www.bayt.com/en/bahrain OM=www.bayt.com/en/oman EG=www.bayt.com/en/egypt JO=www.bayt.com/en/jordan LB=www.bayt.com/en/lebanon		en	https://www.bayt.com/en/uae	https://{site}/jobs/{words-}-jobs/			closed	no	
+gulftalent	GulfTalent	job_site			AE SA QA KW BH OM		en	https://www.gulftalent.com/	https://www.gulftalent.com/jobs/search?keyword={words}			closed	no	
+naukrigulf	Naukrigulf	job_site			AE SA QA KW BH OM		en	https://www.naukrigulf.com/	https://www.naukrigulf.com/{words-}-jobs			browser_only	yes	
+foundit-gulf	Foundit Gulf	job_site			AE SA QA KW		en	https://www.founditgulf.com/	https://www.founditgulf.com/search/{words-}-jobs			closed	yes	
+dubizzle-jobs	Dubizzle Jobs	job_site		trades hospitality driving sales	AE		en	https://dubai.dubizzle.com/	https://dubai.dubizzle.com/en/jobs/search/?keywords={words}			closed	no	
+naukri	Naukri	job_site			IN		en	https://www.naukri.com/	https://www.naukri.com/{words-}-jobs?jobAge=7			browser_only	no	
+foundit	Foundit	job_site			IN=www.foundit.in SG=www.foundit.sg MY=www.foundit.my PH=www.foundit.com.ph ID=www.foundit.id		en	https://www.foundit.in/	https://{site}/search/{words-}-jobs			closed	no	
+shine	Shine	job_site			IN		en	https://www.shine.com/	https://www.shine.com/job-search/{words-}-jobs			closed	no	
+internshala	Internshala	job_site			IN	internship graduate	en	https://internshala.com/internships/				closed	yes	Choose your field on its page.
+timesjobs	TimesJobs	job_site			IN		en	https://www.timesjobs.com/	https://www.timesjobs.com/job-search?txtKeywords={words}			browser_only	yes	
+apna	Apna	job_site			IN		en	https://apna.co/	https://apna.co/jobs?text={words}			browser_only	yes	
+freshersworld	Freshersworld	job_site			IN	graduate internship	en	https://www.freshersworld.com/	https://www.freshersworld.com/jobs/jobsearch/{words-}-jobs			closed	no	
+national-career-service	National Career Service	job_site			IN		en	https://www.ncs.gov.in/				browser_only	yes	
+hirist	Hirist	job_site	software	software data	IN		en	https://www.hirist.com/	https://www.hirist.com/search/{words-}			browser_only	yes	
+iimjobs	iimjobs	job_site	banking consulting marketing staffing	finance consulting marketing hr	IN	regular senior lead	en	https://www.iimjobs.com/	https://www.iimjobs.com/search/{words-}			browser_only	yes	
+cutshort	Cutshort	job_site	software marketing	software data design	IN		en	https://cutshort.io/	https://cutshort.io/jobs/{words-}-jobs			closed	yes	
+rozee-pk	Rozee.pk	job_site			PK		en	https://www.rozee.pk/	https://www.rozee.pk/job/jsearch/q/{words}			closed	no	
+mustakbil	Mustakbil	job_site			PK		en	https://www.mustakbil.com/jobs				closed	no	
+bdjobs	Bdjobs	job_site			BD		en	https://jobs.bdjobs.com/	https://jobs.bdjobs.com/jobsearch.asp?txtsearch={words}			closed	no	
+topjobs	TopJobs	job_site			LK		en	https://www.topjobs.lk/				browser_only	no	Choose your field on its page.
+xpressjobs	XpressJobs	job_site			LK		en	https://xpress.jobs/	https://xpress.jobs/jobs?KeyWord={words}			browser_only	yes	
+merojob	Merojob	job_site			NP		en	https://merojob.com/	https://merojob.com/search?q={words}			closed	yes	
+kumari-job	Kumari Job	job_site			NP		en	https://www.kumarijob.com/	https://www.kumarijob.com/search?keywords={words}			closed	yes	
+jobnet-myanmar	JobNet Myanmar	job_site			MM		en	https://www.jobnet.com.mm/	https://www.jobnet.com.mm/jobs?kw={words}			unread	no	
+camhr	CamHR	job_site			KH		en	https://www.camhr.com/	https://www.camhr.com/a/job?keyword={words}			browser_only	yes	
+108-jobs	108 Jobs	job_site			LA		en	https://108.jobs/	https://108.jobs/jobs?q={words}			closed	no	
+vietnamworks	VietnamWorks	job_site			VN		vi	https://www.vietnamworks.com/	https://www.vietnamworks.com/viec-lam?q={words}&sorting=lasted			browser_only	yes	
+careerviet	CareerViet	job_site			VN		vi	https://careerviet.vn/	https://careerviet.vn/viec-lam/{words-}-k-vi.html			browser_only	yes	
+topcv	TopCV	job_site			VN		vi	https://www.topcv.vn/	https://www.topcv.vn/tim-viec-lam-{words-}			closed	no	
+itviec	ITviec	job_site	software	software data	VN		en	https://itviec.com/	https://itviec.com/it-jobs/{words-}			closed	no	
+jobstreet	JobStreet	job_site			MY=my.jobstreet.com SG=sg.jobstreet.com PH=ph.jobstreet.com ID=id.jobstreet.com		en id	https://my.jobstreet.com/	https://{site}/{words-}-jobs?sortmode=ListedDate&daterange=7			closed	no	
+hiredly	Hiredly	job_site			MY		en	https://my.hiredly.com/	https://my.hiredly.com/jobs?search={words}			browser_only	yes	
+maukerja	Maukerja	job_site			MY		en	https://www.maukerja.my/	https://www.maukerja.my/en/jobsearch?q={words}			closed	no	
+myfuturejobs	MyFutureJobs	job_site			MY		en	https://candidates.myfuturejobs.gov.my/	https://candidates.myfuturejobs.gov.my/search-jobs/description?keyword={words}			browser_only	no	
+fastjobs	FastJobs	job_site	food retail	hospitality retail logistics customer_service	SG		en	https://www.fastjobs.sg/	https://www.fastjobs.sg/singapore-jobs/en/latest-jobs-search/?q={words}			closed	no	
+glints	Glints	job_site			ID=glints.com/id SG=glints.com/sg VN=glints.com/vn		en id	https://glints.com/id	https://{site}/opportunities/jobs/explore?keyword={words}&sortBy=LATEST	internship=jobTypes=INTERNSHIP		closed	no	
+karir-com	Karir.com	job_site			ID		id	https://karir.com/	https://karir.com/search-lowongan?keyword={words}			browser_only	yes	
+loker-id	Loker.id	job_site			ID		id	https://www.loker.id/	https://www.loker.id/lowongan-kerja?q={words}			closed	no	
+karirhub	KarirHub	job_site			ID		id	https://karirhub.kemnaker.go.id/	https://karirhub.kemnaker.go.id/lowongan-dalam-negeri/lowongan?keyword={words}			closed	no	
+philjobnet	PhilJobNet	job_site			PH		en	https://philjobnet.gov.ph/job-vacancies/				browser_only	no	
+onlinejobs-ph	OnlineJobs.ph	job_site		administration customer_service design marketing software	PH		en	https://www.onlinejobs.ph/	https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword={words}			closed	yes	Remote jobs for people in the Philippines.
+104-job-bank	104 Job Bank	job_site			TW		zh-tw	https://www.104.com.tw/	https://www.104.com.tw/jobs/search/?keyword={words}&order=16			closed	no	
+1111-job-bank	1111 Job Bank	job_site			TW		zh-tw	https://www.1111.com.tw/	https://www.1111.com.tw/search/job?ks={words}			closed	no	
+yourator	Yourator	job_site		software design marketing	TW		zh-tw	https://www.yourator.co/	https://www.yourator.co/jobs?term%5B%5D={words}			closed	no	
+jobsdb	JobsDB	job_site			HK=hk.jobsdb.com TH=th.jobsdb.com		en	https://hk.jobsdb.com/	https://{site}/{words-}-jobs?sortmode=ListedDate&daterange=7			closed	no	
+ctgoodjobs	CTgoodjobs	job_site			HK		en	https://jobs.ctgoodjobs.hk/	https://jobs.ctgoodjobs.hk/jobs/{words-}-jobs			closed	no	
+51job	51job	job_site			CN		zh	https://we.51job.com/	https://we.51job.com/pc/search?keyword={words}&sortType=1			browser_only	yes	
+zhaopin	Zhaopin	job_site			CN		zh	https://www.zhaopin.com/	https://www.zhaopin.com/sou/?kw={words}			closed	no	
+boss-zhipin	BOSS Zhipin	job_site			CN		zh	https://www.zhipin.com/	https://www.zhipin.com/web/geek/job?query={words}			closed	no	
+shixiseng	Shixiseng	job_site			CN	internship	zh	https://www.shixiseng.com/	https://www.shixiseng.com/interns?keyword={words}			browser_only	yes	
+liepin	Liepin	job_site		finance product software sales	CN	regular senior lead	zh	https://www.liepin.com/	https://www.liepin.com/zhaopin/?key={words}			closed	no	
+saramin	Saramin	job_site			KR		ko	https://www.saramin.co.kr/	https://www.saramin.co.kr/zf_user/search?searchword={words}&recruitSort=reg_dt			closed	yes	
+jobkorea	JobKorea	job_site			KR		ko	https://www.jobkorea.co.kr/	https://www.jobkorea.co.kr/Search/?stext={words}&ord=RegDtDesc			browser_only	yes	
+work24	Work24	job_site			KR		ko	https://www.work24.go.kr/	https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do?srcKeyword={words}			browser_only	yes	
+linkareer	Linkareer	job_site			KR	internship graduate	ko	https://linkareer.com/	https://linkareer.com/list/intern?q={words}			browser_only	yes	
+wanted	Wanted	job_site		software design marketing sales	KR		ko	https://www.wanted.co.kr/	https://www.wanted.co.kr/search?query={words}&tab=position			closed	no	
+rikunabi-next	Rikunabi NEXT	job_site			JP	regular senior lead	ja	https://next.rikunabi.com/	https://next.rikunabi.com/job_search/kw/{words}/			unread	no	
+mynavi-tenshoku	Mynavi Tenshoku	job_site			JP	regular senior lead	ja	https://tenshoku.mynavi.jp/	https://tenshoku.mynavi.jp/list/kw{words}/			unread	yes	
+doda	doda	job_site			JP	regular senior lead	ja	https://doda.jp/	https://doda.jp/DodaFront/View/JobSearchList.action?k={words}			closed	no	
+en-japan	en Japan	job_site			JP	regular senior lead	ja	https://employment.en-japan.com/	https://employment.en-japan.com/keyword/{words}/			closed	no	
+hello-work-japan	Hello Work (Japan)	job_site			JP		ja	https://www.hellowork.mhlw.go.jp/kensaku/GECA110010.do?action=initDisp&screenId=GECA110010				browser_only	yes	
+daijob	Daijob	job_site			JP		en	https://www.daijob.com/	https://www.daijob.com/en/jobs/search_result?job_search_form_hidden=1&keywords={words}			closed	no	
+careercross	CareerCross	job_site			JP		en	https://www.careercross.com/	https://www.careercross.com/en/job-search/result?keyword={words}			closed	no	
+wantedly	Wantedly	job_site		software design marketing product	JP		ja	https://www.wantedly.com/	https://www.wantedly.com/projects?new=true&page=1&keywords%5B%5D={words}			closed	no	
+green	Green	job_site		software design marketing	JP	regular senior lead	ja	https://www.green-japan.com/	https://www.green-japan.com/search_key?keyword={words}			closed	no	
+gaijinpot-jobs	GaijinPot Jobs	job_site		education hospitality software customer_service	JP		en	https://jobs.gaijinpot.com/	https://jobs.gaijinpot.com/en/job?keywords={words}			closed	no	
+jrec-in	JREC-IN	job_site	research education	science education	JP		ja	https://jrecin.jst.go.jp/seek/SeekTop?ln=1				browser_only	yes	
+zangia	Zangia	job_site			MN		mn	https://www.zangia.mn/	https://www.zangia.mn/job/list?q={words}			browser_only	yes	
+rekrute	ReKrute	job_site			MA		fr	https://www.rekrute.com/	https://www.rekrute.com/offres.html?s=1&p=1&o=1&keyword={words}			closed	yes	
+emploi-ma	Emploi.ma	job_site			MA=www.emploi.ma/recherche-jobs-maroc CI=www.emploi.ci/recherche-jobs-cote-ivoire CM=www.emploi.cm/recherche-jobs-cameroun SN=www.emploisenegal.com/recherche-jobs-senegal		fr	https://www.emploi.ma/recherche-jobs-maroc	https://{site}/{words}			closed	no	
+anapec	Anapec	job_site			MA		fr	https://www.anapec.org/sigec-app-rv/chercheurs/resultat_recherche				unread	no	
+marocannonces	MarocAnnonces	job_site		trades customer_service driving	MA		fr	https://www.marocannonces.com/	https://www.marocannonces.com/categorie/309/Offres-emploi.html?kw={words}			closed	no	
+emploi-public-ma	Emploi-Public.ma	job_site	public	public_service	MA		fr	https://www.emploi-public.ma/fr/concours-liste				unread	no	
+emploitic	Emploitic	job_site			DZ		fr	https://emploitic.com/	https://emploitic.com/offres-d-emploi?search={words}			closed	yes	
+emploi-partner	Emploi Partner	job_site			DZ		fr	https://www.emploipartner.com/fr/				browser_only	no	
+farojob	Farojob	job_site			TN		fr	https://www.farojob.net/	https://www.farojob.net/?s={words}			closed	yes	
+wuzzuf	Wuzzuf	job_site			EG		en	https://wuzzuf.net/	https://wuzzuf.net/search/jobs/?q={words}	internship=filters%5Bjob_types%5D%5B0%5D=Internship		closed	no	
+forasna	Forasna	job_site		trades retail driving manufacturing	EG		ar	https://forasna.com/	https://forasna.com/%D9%88%D8%B8%D8%A7%D8%A6%D9%81-%D8%AE%D8%A7%D9%84%D9%8A%D8%A9?query={words}			closed	no	
+emploi-dakar	Emploi Dakar	job_site			SN		fr	https://www.emploidakar.com/				closed	yes	
+go-africa-online	Go Africa Online	job_site			CI=www.goafricaonline.com/ci SN=www.goafricaonline.com/sn BJ=www.goafricaonline.com/bj TG=www.goafricaonline.com/tg CM=www.goafricaonline.com/cm BF=www.goafricaonline.com/bf ML=www.goafricaonline.com/ml		fr	https://www.goafricaonline.com/	https://{site}/emploi			closed	yes	The newest jobs of the country, without a search by words.
+jobberman	Jobberman	job_site			NG=www.jobberman.com GH=www.jobberman.com.gh		en	https://www.jobberman.com/	https://{site}/jobs?q={words}			closed	no	
+mediacongo-net	mediacongo.net	job_site			CD		fr	https://www.mediacongo.net/emplois.html				unread	yes	
+ezega	Ezega	job_site			ET		en	https://www.ezega.com/Jobs/Home				unread	no	
+brightermonday	BrighterMonday	job_site			KE=www.brightermonday.co.ke UG=www.brightermonday.co.ug		en	https://www.brightermonday.co.ke/	https://{site}/jobs?q={words}			closed	no	
+fuzu	Fuzu	job_site			KE		en	https://www.fuzu.com/	https://www.fuzu.com/kenya/job?filters%5Bterm%5D={words}			closed	yes	
+ajira	Ajira	job_site	public	public_service	TZ		en	https://portal.ajira.go.tz/				browser_only	yes	
+job-in-rwanda	Job in Rwanda	job_site			RW		en	https://www.jobinrwanda.com/	https://www.jobinrwanda.com/jobs/all?keys={words}			closed	yes	
+portaljob-madagascar	Portaljob Madagascar	job_site			MG		fr	https://www.portaljob-madagascar.com/				browser_only	no	
+ntchito	Ntchito	job_site			MW		en	https://ntchito.com/	https://ntchito.com/?s={words}			account	yes	
+jobs-botswana	Jobs Botswana	job_site			BW		en	https://jobsbotswana.info/	https://jobsbotswana.info/?s={words}			closed	yes	
+pnet	PNet	job_site			ZA		en	https://www.pnet.co.za/	https://www.pnet.co.za/jobs/{words-}?sort=2			closed	no	
+careerjunction	CareerJunction	job_site			ZA		en	https://www.careerjunction.co.za/	https://www.careerjunction.co.za/jobs/results?keywords={words}			closed	yes	
+sayouth	SAYouth	job_site			ZA		en	https://sayouth.mobi/Home/Index/EN				account	no	
+dpsa-vacancy-circular	DPSA Vacancy Circular	job_site	public	public_service	ZA		en	https://www.dpsa.gov.za/newsroom/psvc/				unread	yes	One document each week with the open jobs of the government.
+angoemprego	AngoEmprego	job_site			AO		pt	https://angoemprego.com/	https://angoemprego.com/?s={words}			closed	yes	
+seek	SEEK	job_site			AU=www.seek.com.au NZ=www.seek.co.nz		en	https://www.seek.com.au/	https://{site}/{words-}-jobs?sortmode=ListedDate&daterange=7			closed	no	
+careerone	CareerOne	job_site			AU		en	https://www.careerone.com.au/	https://www.careerone.com.au/{words-}-jobs		one	closed	yes	
+workforce-australia	Workforce Australia	job_site			AU		en	https://www.workforceaustralia.gov.au/individuals/jobs/search	https://www.workforceaustralia.gov.au/individuals/jobs/search?searchText={words}			closed	no	
+gradconnection	GradConnection	job_site			AU=au.gradconnection.com NZ=nz.gradconnection.com SG=sg.gradconnection.com MY=my.gradconnection.com HK=hk.gradconnection.com	graduate internship	en	https://au.gradconnection.com/	https://{site}/jobs/?title={words}	internship=https://{site}/internships/?title={words}		closed	no	
+prosple	Prosple	job_site			AU	graduate internship	en	https://au.prosple.com/	https://au.prosple.com/search-jobs?keywords={words}			closed	no	
+aps-jobs	APS Jobs	job_site	public	public_service administration data	AU		en	https://www.apsjobs.gov.au/s/job-search				browser_only	no	
+i-work-for-nsw	I Work for NSW	job_site	public	public_service health_care education	AU		en	https://iworkfor.nsw.gov.au/	https://iworkfor.nsw.gov.au/jobs/all-keywords/all-agencies/all-organisations/all-categories/all-locations/all-worktypes?keywords={words}			closed	no	
+careers-victoria	Careers Victoria	job_site	public	public_service health_care education	AU		en	https://www.careers.vic.gov.au/	https://www.careers.vic.gov.au/jobs?q={words}			browser_only	yes	
+i-work-for-sa	I Work for SA	job_site	public	public_service health_care education	AU		en	https://www.iworkfor.sa.gov.au/				unread	no	
+artshub	ArtsHub	job_site	media marketing	arts media_writing design	AU		en	https://www.artshub.com.au/jobs/	https://www.artshub.com.au/jobs/?s={words}			closed	no	
+gumtree-australia	Gumtree Australia	job_site		trades hospitality driving	AU		en	https://www.gumtree.com.au/	https://www.gumtree.com.au/s-jobs/{words-}/k0c9302			closed	no	
+harvest-trail	Harvest Trail	job_site	food	agriculture_animals	AU		en	https://www.workforceaustralia.gov.au/individuals/coming-to-australia/harvest-trail				closed	no	Choose a region to see its harvest jobs.
+student-job-search	Student Job Search	job_site			NZ	student_job internship	en	https://sjs.co.nz/				account	no	
+trade-me-jobs	Trade Me Jobs	job_site			NZ		en	https://www.trademe.co.nz/a/jobs	https://www.trademe.co.nz/a/jobs/search?search_string={words}&sort_order=expirydesc			closed	no	
+do-good-jobs	Do Good Jobs	job_site	nonprofit	social_care education administration	NZ		en	https://dogoodjobs.org/	https://dogoodjobs.org/jobs?search_keywords={words}			browser_only	no	
+kiwi-health-jobs	Kiwi Health Jobs	job_site	health	health_care	NZ		en	https://www.kiwihealthjobs.com/				closed	no	
+education-gazette	Education Gazette	job_site	education	education	NZ		en	https://gazette.education.govt.nz/vacancies/	https://gazette.education.govt.nz/vacancies/?Keyword={words}			closed	no	
+my-jobs-fiji	My Jobs Fiji	job_site			FJ		en	https://www.myjobsfiji.com/	https://www.myjobsfiji.com/jobs/search?q={words}			closed	no	
+stage.fr	stage.fr	job_site			FR	internship apprenticeship	fr	https://www.stage.fr/jobs/	https://www.stage.fr/jobs/?q={words}	internship=type=stage apprenticeship=type=alternance		closed	yes	Internships and work-study contracts.
+la-bonne-alternance	La bonne alternance	job_site			FR	apprenticeship	fr	https://labonnealternance.apprentissage.beta.gouv.fr/				closed	no	Work-study contracts, from the French government.
+1jeune1solution	1jeune1solution	job_site			FR	internship apprenticeship student_job	fr	https://www.1jeune1solution.gouv.fr/	https://www.1jeune1solution.gouv.fr/stages?motCle={words}			unread	yes	For people under 30, from the French government.
+walt	Walt	job_site			FR	apprenticeship	fr	https://walt.community/	https://walt.community/recherche?keyword={words}			closed	yes	Work-study contracts.
+choisir-le-service-public	Choisir le service public	job_site	public	public_service administration health_care education legal	FR		fr	https://choisirleservicepublic.gouv.fr/	https://choisirleservicepublic.gouv.fr/nos-offres/filtres/mot-cles/{words}/			unread	yes	
+village-de-la-justice	Village de la Justice	job_site	legal	legal	FR		fr	https://www.village-justice.com/annonces/				unread	yes	
+jobtransport	Jobtransport	job_site	logistics	driving logistics	FR		fr	https://www.jobtransport.com/				unread	yes	
+service-civique	Service Civique	job_site	nonprofit		FR	volunteering	fr	https://www.service-civique.gouv.fr/trouver-ma-mission				closed	yes	Paid volunteering for people between 16 and 25, or up to 30 with a disability.
+profilculture	ProfilCulture	job_site	media	arts media_writing	FR		fr	https://www.profilculture.com/				unread	yes	
+reseau-pro-sante	Réseau Pro Santé	job_site	health	health_care social_care	FR		fr	https://reseauprosante.fr/offres/recherche				unread	yes	
+ordre-des-architectes	Ordre des architectes	job_site	building	architecture_urban	FR		fr	https://www.architectes.org/annonces/emplois				unread	yes	
+jobware	Jobware	job_site			DE		de	https://www.jobware.de/	https://www.jobware.de/jobs--fuer-{words}			unread	yes	
+ingenieur-de	ingenieur.de	job_site	industry building	mechanical electrical civil energy_environment manufacturing	DE		de	https://jobs.ingenieur.de/	https://jobs.ingenieur.de/jobs?keywords={words}			unread	yes	
+medi-jobs	Medi-Jobs	job_site	health	health_care social_care	DE AT CH		de	https://www.medi-jobs.de/				unread	yes	
+competitionline	competitionline	job_site	building	architecture_urban civil	DE AT CH		de	https://www.competitionline.com/de/jobs				unread	yes	
+e-fellows-net	e-fellows.net	job_site	consulting banking legal	consulting banking_investment legal finance	DE	internship graduate regular senior lead	de	https://jobs.e-fellows.net/jobs				unread	yes	
+squeaker-net	squeaker.net	job_site	consulting banking	consulting banking_investment finance	DE	internship graduate regular senior lead	de	https://www.squeaker.net/jobs				unread	yes	
+yousty	Yousty	job_site			CH	apprenticeship	de	https://www.yousty.ch/de-CH/lehrstellen				unread	yes	Apprenticeships.
+publicjobs-ch	publicjobs.ch	job_site	public	public_service administration health_care education	CH		de	https://publicjobs.ch/jobs				unread	yes	
+cinfoposte	cinfoPoste	job_site	nonprofit	social_care project public_service health_care			en	https://www.cinfo.ch/en/jobs				unread	yes	Jobs in international cooperation.
+fashionunited-uk	FashionUnited UK	job_site	retail	retail design marketing	GB		en	https://fashionunited.uk/fashion-jobs				unread	yes	
+greenjobs-uk	GreenJobs UK	job_site	energy nonprofit	energy_environment agriculture_animals	GB		en	https://www.greenjobs.co.uk/uk/jobs/				unread	yes	
+rics-recruit	RICS Recruit	job_site	building	real_estate civil architecture_urban	GB		en	https://www.ricsrecruit.com/	https://www.ricsrecruit.com/jobs/?keywords={words}			closed	yes	
+uk-sport	UK Sport	job_site	media nonprofit	sport_beauty public_service	GB		en	https://www.uksport.gov.uk/jobs-in-sport				unread	yes	
+empleo-publico	Empleo público	job_site	public	public_service administration	ES		es	https://administracion.gob.es/empleopublico/resultados-empleo				unread	yes	
+tecnoempleo	Tecnoempleo	job_site	software telecom	software data architecture security	ES		es	https://www.tecnoempleo.com/	https://www.tecnoempleo.com/ofertas-trabajo/?te={words}			unread	yes	
+sapo-emprego	SAPO Emprego	job_site			PT		pt	https://emprego.sapo.pt/	https://emprego.sapo.pt/offers?pesquisa={words}&ordem=recentes			unread	yes	
+alfreð	Alfreð	job_site			IS		is	https://alfred.is/				unread	yes	
+cv-ee	CV.ee	job_site			EE		et	https://www.cv.ee/en/search?sorting=LATEST				unread	yes	
+cv-lv	CV.lv	job_site			LV		lv	https://www.cv.lv/en/search?sorting=LATEST				unread	yes	
+cvonline-lt	CVonline.lt	job_site			LT		lt	https://www.cvonline.lt/en/search?sorting=LATEST				unread	yes	
+rocket-jobs	Rocket Jobs	job_site			PL		pl	https://rocketjobs.pl/	https://rocketjobs.pl/oferty-pracy/wszystkie-lokalizacje?keyword={words}&orderBy=DESC&sortBy=published			unread	yes	
+praca-pl	Praca.pl	job_site			PL		pl	https://www.praca.pl/	https://www.praca.pl/s-{words}.html			unread	yes	
+just-join-it	Just Join IT	job_site	software	software data machine_learning architecture security	PL		en	https://justjoin.it/	https://justjoin.it/job-offers/all-locations?keyword={words}&orderBy=DESC&sortBy=published			unread	yes	
+no-fluff-jobs	No Fluff Jobs	job_site	software	software data machine_learning architecture security product	PL		en	https://nofluffjobs.com/				unread	yes	
+posturi-gov-ro	Posturi.gov.ro	job_site	public	public_service administration	RO		ro	https://posturi.gov.ro/				unread	yes	
+kosovajob	KosovaJob	job_site			XK		sq	https://kosovajob.com/				unread	yes	
+playbill-jobs	Playbill Jobs	job_site	media	arts	US CA		en	https://playbill.com/jobs				unread	yes	
+texas-a-m-natural-resources-job-board	Texas A&M Natural Resources Job Board	job_site	energy research	agriculture_animals energy_environment science	US		en	https://jobs.rwfm.tamu.edu/search/	https://jobs.rwfm.tamu.edu/search/?Keywords={words}			unread	yes	
+job-openings-for-economists	Job Openings for Economists	job_site	research banking	science education banking_investment			en	https://www.aeaweb.org/joe/listings				unread	yes	
+charityvillage	CharityVillage	job_site	nonprofit	social_care project administration marketing	CA		en	https://www.charityvillage.com/jobs				unread	yes	
+hireline	Hireline	job_site	software	software data architecture	MX		es	https://hireline.io/mx/empleos				unread	yes	
+magneto	Magneto	job_site			CO		es	https://www.magneto365.com/co	https://www.magneto365.com/co/trabajos/buscar/{words}			unread	yes	
+bolsa-nacional-de-empleo	Bolsa Nacional de Empleo	job_site			CL		es	https://www.bne.cl/ofertas				unread	yes	
+buscojobs	Buscojobs	job_site			UY		es	https://www.buscojobs.com.uy/ofertas				closed	yes	
+empregos-com-br	Empregos.com.br	job_site			BR		pt	https://www.empregos.com.br/	https://www.empregos.com.br/vagas/{words}			unread	yes	
+jobs-ge	Jobs.ge	job_site			GE		en	https://jobs.ge/en/				unread	yes	
+apprenticeship-india	Apprenticeship India	job_site			IN	apprenticeship	en	https://www.apprenticeshipindia.gov.in/				unread	yes	Apprenticeships of the Indian government.
+mycareersfuture	MyCareersFuture	job_site			SG		en	https://www.mycareersfuture.gov.sg/	https://www.mycareersfuture.gov.sg/search?search={words}&sortBy=new_posting_date			unread	no	
+kalibrr	Kalibrr	job_site			PH ID		en	https://www.kalibrr.com/	https://www.kalibrr.com/home/te/{words}			unread	yes	
+taiwanjobs	TaiwanJobs	job_site			TW		zh-tw	https://job.taiwanjobs.gov.tw/				unread	yes	
+japan-dev	Japan Dev	job_site	software	software data machine_learning architecture security product	JP		en	https://japan-dev.com/jobs				unread	yes	
+jobweb-ghana	JobWeb Ghana	job_site			GH		en	https://jobwebghana.com/				closed	yes	
+jobweb-kenya	JobWeb Kenya	job_site			KE		en	https://jobwebkenya.com/				unread	yes	
+qaran-jobs	Qaran Jobs	job_site			SO		en	https://qaranjobs.com/				unread	yes	
+ethiojobs	Ethiojobs	job_site			ET		en	https://ethiojobs.net/jobs				unread	yes	
+myjob-mu	MyJob.mu	job_site			MU		en	https://myjob.mu/jobs				closed	yes	
+jobs-wa	Jobs WA	job_site	public	public_service health_care education	AU		en	https://search.jobs.wa.gov.au/				unread	yes	The jobs of the government of Western Australia.
+jobs-govt-nz	Jobs.govt.nz	job_site	public	public_service administration health_care education	NZ		en	https://jobs.govt.nz/				unread	yes	The jobs of the government of New Zealand.
+pngworkforce	PNGworkForce	job_site			PG		en	https://www.pngworkforce.com/				unread	yes	
+archinect	Archinect	job_site	building	architecture_urban design	US GB CA		en	https://archinect.com/jobs				unread	yes	
+teach-away	Teach Away	job_site	education	education			en	https://www.teachaway.com/teaching-jobs-abroad				unread	yes	Teaching jobs abroad.
+dave-s-esl-cafe	Dave's ESL Cafe	job_site	education	education	KR CN		en	https://www.eslcafe.com/jobs/international				unread	yes	Jobs for teachers of English.
+eurotechjobs	EuroTechJobs	job_site	software	software data machine_learning security low_level	DE NL BE CH FR GB AT IE		en	https://www.eurotechjobs.com/				unread	yes	
+euroengineerjobs	EuroEngineerJobs	job_site	industry energy	mechanical electrical energy_environment civil	DE NL BE CH FR GB AT IE		en	https://www.euroengineerjobs.com/				unread	yes	
+findapostdoc	FindAPostDoc	job_site	research	science life_sciences	GB DE	doctoral	en	https://www.findapostdoc.com/	https://www.findapostdoc.com/search/?keywords={words}			unread	yes	Research jobs for people with a doctorate.
+gamejobs-co	GameJobs.co	job_site	games	games			en	https://gamejobs.co/				unread	yes	
+martide	Martide	job_site	logistics	driving			en	https://www.martide.com/en/jobs				unread	yes	Jobs at sea.
+artjobs	ArtJobs	job_site	media	arts design	US GB DE		en	https://www.artjobs.com/				unread	yes	
+usajobs	USAJOBS	job_site	public	public_service administration health_care science protection	US		en	https://www.usajobs.gov/	https://www.usajobs.gov/search/results/?k={words}&s=startdate			closed	yes	The jobs of the federal government.
+national-labor-exchange	National Labor Exchange	job_site			US		en	https://usnlx.com/	https://usnlx.com/jobs/?q={words}			closed	yes	
+apple	Apple	employer	software chips retail				en	https://jobs.apple.com/en-us/search	https://jobs.apple.com/en-us/search?search={words}&sort=newest			closed	yes	
+meta	Meta	employer	software ai				en	https://www.metacareers.com/jobsearch	https://www.metacareers.com/jobsearch?q={words}&sort_by_new=true			closed	no	
+oracle	Oracle	employer	software				en	https://careers.oracle.com/en/sites/jobsearch/jobs	https://careers.oracle.com/en/sites/jobsearch/jobs?sortBy=POSTING_DATES_DESC&keyword={words}			closed	yes	
+tiktok	TikTok	employer	software media				en	https://lifeattiktok.com/search	https://lifeattiktok.com/search?keyword={words}			closed	no	
+bytedance	ByteDance	employer	software ai				en	https://joinbytedance.com/search	https://joinbytedance.com/search?keyword={words}			unread	yes	
+valve	Valve	employer	games software		US			https://www.valvesoftware.com/en/jobs				closed	no	
+capcom-usa	Capcom (USA)	employer	games		US			https://www.capcomusa.com/careers/				closed	no	
+tesla	Tesla	employer	mobility energy				en	https://www.tesla.com/careers/search/	https://www.tesla.com/careers/search/?query={words}			closed	no	
+sncf	SNCF	employer	mobility public		FR			https://emploi.sncf.com/nos-offres				unread	yes	
+auchan	Auchan	employer	retail food		FR			https://www.auchan-recrute.fr/jobs				unread	yes	
+ap-hp	AP-HP	employer	health public		FR			https://recrutement.aphp.fr/jobs				unread	yes	
+vodafone	Vodafone	employer	telecom		GB		en	https://jobs.vodafone.com/careers	https://jobs.vodafone.com/careers?query={words}&sort_by=timestamp			unread	yes	
+who	WHO	employer	nonprofit health					https://careers.who.int/careersection/ex/jobsearch.ftl?lang=en				unread	yes	
+fao	FAO	employer	nonprofit food					https://jobs.fao.org/careersection/fao_external/jobsearch.ftl?lang=en				unread	yes	
+heineken	Heineken	employer	food					https://careers.theheinekencompany.com				closed	no	
+teva	Teva	employer	pharma					https://careers.teva/				closed	no	
+dentsu	Dentsu	employer	marketing					https://www.dentsu.com/careers				closed	no	
+bosch	Bosch	employer	industry mobility					https://jobs.bosch.com/en/				closed	no	
+leroy-merlin	Leroy Merlin	employer	retail		FR			https://recrute.leroymerlin.fr/jobs				unread	yes	
+millennium-management	Millennium Management	employer	trading				en	https://career.mlp.com/careers	https://career.mlp.com/careers?query={words}&sort_by=timestamp			unread	yes	
+sky	Sky	employer	media telecom		GB IT DE			https://careers.sky.com/jobs				browser_only	yes	
+inspired-education	Inspired Education	employer	education					https://careers.inspirededu.com				closed	no	
+iaea	IAEA	employer	nonprofit energy					https://iaea.taleo.net/careersection/ex/jobsearch.ftl?lang=en				unread	yes	
+wipo	WIPO	employer	nonprofit legal		CH			https://wipo.taleo.net/careersection/wp_2/jobsearch.ftl?lang=en				unread	yes	
+mahle	Mahle	employer	mobility					https://jobs.mahle.com				closed	no	
+gsk	GSK	employer	pharma				en	https://jobs.gsk.com/en-gb/search-results	https://jobs.gsk.com/en-gb/search-results?keywords={words}&sortBy=Most%20recent			unread	yes	
+intel	Intel	employer	chips				en	https://intel.wd1.myworkdayjobs.com/External	https://intel.wd1.myworkdayjobs.com/External?q={words}			browser_only	no	
+amd	AMD	employer	chips				en	https://careers.amd.com/careers-home/jobs	https://careers.amd.com/careers-home/jobs?keywords={words}&country={country}&sortBy=posted_date&descending=true			browser_only	no	
+spotify	Spotify	employer	media software		SE GB US			https://www.lifeatspotify.com/jobs				browser_only	yes	
+alibaba	Alibaba	employer	software retail					https://talent.alibaba.com/off-campus/position-list?lang=en				browser_only	yes	
+samsung-south-korea	Samsung (South Korea)	employer	chips telecom industry		KR			https://www.samsungcareers.com/hr/				browser_only	yes	
+bandai-namco-america	Bandai Namco (America)	employer	games media		US			https://www.bandainamcoent.com/careers				browser_only	yes	
+xbox-microsoft-gaming	Xbox (Microsoft Gaming)	employer	games				en	https://xboxgaming.wd1.myworkdayjobs.com/External	https://xboxgaming.wd1.myworkdayjobs.com/External?q={words}			browser_only	no	
+nintendo-of-europe	Nintendo of Europe	employer	games		DE FR GB			https://nintendoeurope.csod.com/ux/ats/careersite/1/home?c=nintendoeurope				browser_only	yes	
+saic	SAIC	employer	cyber aerospace public		US		en	https://jobs.saic.com/search/	https://jobs.saic.com/search/?q={words}&sortColumn=referencedate&sortDirection=desc			closed	no	
+kiewit	Kiewit	employer	building		US CA		en	https://kiewitcareers.kiewit.com/search/	https://kiewitcareers.kiewit.com/search/?q={words}&sortColumn=referencedate&sortDirection=desc			closed	no	
+givaudan	Givaudan	employer	industry food				en	https://jobs.givaudan.com/search/	https://jobs.givaudan.com/search/?sortColumn=referencedate&sortDirection=desc&q={words}&locationsearch={country}			browser_only	yes	
+canada-post	Canada Post	employer	logistics public		CA		en	https://jobs.canadapost.ca/search/	https://jobs.canadapost.ca/search/?sortColumn=referencedate&sortDirection=desc&q={words}			unread	yes	
+petronas	Petronas	employer	energy		MY		en	https://careers.petronas.com/search/	https://careers.petronas.com/search/?sortColumn=referencedate&sortDirection=desc&q={words}			browser_only	yes	
+safran	Safran	employer	aerospace chips					https://www.safran-group.com/jobs				closed	no	
+ratp	RATP	employer	mobility public		FR			https://www.ratp.fr/ratp-recrute/offres				closed	no	
+carrefour	Carrefour	employer	retail food					https://recrute.carrefour.fr/offres				closed	no	
+saint-gobain	Saint-Gobain	employer	building industry					https://joinus.saint-gobain.com/en/search-jobs				closed	no	
+veolia	Veolia	employer	energy industry					https://www.veolia.com/en/careers/job-offers				closed	no	
+nestle	Nestlé	employer	food				en	https://www.nestle.com/jobs/search-jobs	https://www.nestle.com/jobs/search-jobs?keyword={words}			closed	no	
+international-monetary-fund	International Monetary Fund	employer	nonprofit public banking					https://www.imf.org/en/About/Recruitment				closed	no	
+schiphol-airport	Schiphol Airport	employer	travel mobility		NL			https://www.schiphol.nl/en/careers/				closed	no	
+nbcuniversal	NBCUniversal	employer	media					https://www.nbcunicareers.com/find-a-job				closed	no	
+hca-healthcare	HCA Healthcare	employer	health		US			https://careers.hcahealthcare.com/jobs				closed	no	
+commonspirit-health	CommonSpirit Health	employer	health		US		en	https://www.commonspirit.careers/search-jobs	https://www.commonspirit.careers/search-jobs?k={words}			closed	no	
+ifrc-red-cross-and-red-crescent	IFRC (Red Cross and Red Crescent)	employer	nonprofit					https://www.ifrc.org/jobs				closed	no	
+wwf-united-states	WWF (United States)	employer	nonprofit					https://www.worldwildlife.org/about/careers				closed	no	
+rtx-raytheon-pratt-whitney-collins	RTX (Raytheon, Pratt & Whitney, Collins)	employer	aerospace cyber				en	https://careers.rtx.com/global/en/search-results	https://careers.rtx.com/global/en/search-results?keywords={words}			closed	no	
+arcelormittal	ArcelorMittal	employer	industry					https://corporate.arcelormittal.com/people-and-careers/jobs/				closed	no	
+ørsted	Ørsted	employer	energy					https://orsted.com/en/careers/vacancies-list				closed	no	
+e-on	E.ON	employer	energy					https://careers.eon.com/en/global/search				closed	no	
+national-grid	National Grid	employer	energy		GB US		en	https://careers.nationalgrid.com/search-jobs	https://careers.nationalgrid.com/search-jobs?k={words}			closed	no	
+foster-partners	Foster + Partners	employer	building					https://www.fosterandpartners.com/careers				closed	no	
+manpower-france	Manpower (France)	employer	staffing		FR			https://www.manpower.fr/offre-emploi/				closed	no	
+dentons	Dentons	employer	legal					https://www.dentons.com/en/careers				closed	no	
+citadel	Citadel	employer	trading					https://www.citadel.com/careers/open-opportunities/				closed	no	
+tsmc	TSMC	employer	chips		TW US JP DE		en	https://careers.tsmc.com/en_US/careers/SearchJobs/	https://careers.tsmc.com/en_US/careers/SearchJobs/{words}			closed	no	
+texas-instruments	Texas Instruments	employer	chips				en	https://careers.ti.com/en/sites/CX/jobs	https://careers.ti.com/en/sites/CX/jobs?keyword={words}&sortBy=POSTING_DATES_DESC			closed	no	
+verizon	Verizon	employer	telecom		US			https://mycareer.verizon.com/jobs/				closed	no	
+louis-dreyfus-company	Louis Dreyfus Company	employer	trading food					https://www.ldc.com/careers/				closed	no	
+sony-music	Sony Music	employer	media					https://careers.sonymusic.com/				closed	no	
+systeme-u	Système U	employer	retail food		FR			https://www.u-emploi.com/				closed	no	
+french-national-police	French National Police	employer	public		FR			https://www.police-nationale.interieur.gouv.fr/nous-rejoindre				closed	no	
+chu-toulouse	CHU Toulouse	employer	health		FR			https://chu-toulouse.nous-recrutons.fr/				closed	no	
+chu-bordeaux	CHU Bordeaux	employer	health		FR			https://chu-bordeaux.nous-recrutons.fr/				closed	no	
+goethe-institut	Goethe-Institut	employer	education nonprofit					https://www.goethe.de/en/uun/kar.html				closed	no	
+robert-walters	Robert Walters	employer	staffing					https://www.robertwalters.com/jobs.html				closed	no	
+kelly-services	Kelly Services	employer	staffing		US			https://www.mykelly.com/job-search/				closed	no	
+asian-development-bank	Asian Development Bank	employer	nonprofit banking		PH			https://www.adb.org/work-with-us/careers/current-opportunities				closed	no	
+african-development-bank	African Development Bank	employer	nonprofit banking		CI			https://www.afdb.org/en/about-us/careers/current-vacancies				closed	no	
+einstein-hospital-israelita	Einstein (Hospital Israelita)	employer	health		BR			https://www.einstein.br/trabalhe-conosco				closed	no	
+delta-air-lines	Delta Air Lines	employer	travel		US		en	https://delta.avature.net/en_US/careers/SearchJobs/	https://delta.avature.net/en_US/careers/SearchJobs/{words}			closed	no	
+jacobs	Jacobs	employer	building consulting				en	https://careers.jacobs.com/en_US/careers/SearchJobs/	https://careers.jacobs.com/en_US/careers/SearchJobs/{words}			closed	no	
+cbre	CBRE	employer	building				en	https://careers.cbre.com/en_US/careers/SearchJobs/	https://careers.cbre.com/en_US/careers/SearchJobs/{words}			closed	no	
+oxfam-great-britain	Oxfam (Great Britain)	employer	nonprofit					https://jobs.oxfam.org.uk/				closed	no	
+amnesty-international	Amnesty International	employer	nonprofit					https://careers.amnesty.org/				closed	no	
+cambridge-university-press-assessment	Cambridge University Press & Assessment	employer	education media		GB			https://careers.cambridge.org/				closed	no	
+imerys	Imerys	employer	industry					https://www.imerys.com/careers				closed	no	
+novartis	Novartis	employer	pharma				en	https://novartis.wd3.myworkdayjobs.com/Novartis_Careers	https://novartis.wd3.myworkdayjobs.com/Novartis_Careers?q={words}			browser_only	no	
+medtronic	Medtronic	employer	pharma health				en	https://medtronic.wd1.myworkdayjobs.com/MedtronicCareers	https://medtronic.wd1.myworkdayjobs.com/MedtronicCareers?q={words}			browser_only	no	
+thermo-fisher-scientific	Thermo Fisher Scientific	employer	pharma research industry				en	https://thermofisher.wd5.myworkdayjobs.com/ThermoFisherCareers	https://thermofisher.wd5.myworkdayjobs.com/ThermoFisherCareers?q={words}			browser_only	no	
+accenture	Accenture	employer	consulting software				en	https://accenture.wd103.myworkdayjobs.com/AccentureCareers	https://accenture.wd103.myworkdayjobs.com/AccentureCareers?q={words}			browser_only	no	
+linklaters	Linklaters	employer	legal				en	https://linklaters.wd3.myworkdayjobs.com/Linklaters	https://linklaters.wd3.myworkdayjobs.com/Linklaters?q={words}			browser_only	no	
+pwc	PwC	employer	consulting legal banking				en	https://pwc.wd3.myworkdayjobs.com/Global_Experienced_Careers	https://pwc.wd3.myworkdayjobs.com/Global_Experienced_Careers?q={words}			browser_only	no	
+pernod-ricard	Pernod Ricard	employer	food				en	https://pernodricard.wd3.myworkdayjobs.com/pernod-ricard	https://pernodricard.wd3.myworkdayjobs.com/pernod-ricard?q={words}			browser_only	no	
+kering	Kering	employer	retail				en	https://kering.wd3.myworkdayjobs.com/Kering	https://kering.wd3.myworkdayjobs.com/Kering?q={words}			browser_only	no	
+valeo	Valeo	employer	mobility industry				en	https://valeo.wd3.myworkdayjobs.com/valeo_jobs	https://valeo.wd3.myworkdayjobs.com/valeo_jobs?q={words}			browser_only	no	
+banque-de-france	Banque de France	employer	banking public		FR		en	https://bdf.wd103.myworkdayjobs.com/recrutement-banque-de-france	https://bdf.wd103.myworkdayjobs.com/recrutement-banque-de-france?q={words}			browser_only	no	
+commonwealth-bank	Commonwealth Bank	employer	banking		AU		en	https://cba.wd3.myworkdayjobs.com/CommBank_Careers	https://cba.wd3.myworkdayjobs.com/CommBank_Careers?q={words}			browser_only	no	
+renault-group	Renault Group	employer	mobility				en	https://alliancewd.wd3.myworkdayjobs.com/renault-group-careers	https://alliancewd.wd3.myworkdayjobs.com/renault-group-careers?q={words}			browser_only	no	
+air-liquide	Air Liquide	employer	industry energy				en	https://airliquidehr.wd3.myworkdayjobs.com/AirLiquideExternalCareer	https://airliquidehr.wd3.myworkdayjobs.com/AirLiquideExternalCareer?q={words}			browser_only	no	
+michelin	Michelin	employer	mobility industry				en	https://michelinhr.wd3.myworkdayjobs.com/Michelin	https://michelinhr.wd3.myworkdayjobs.com/Michelin?q={words}			browser_only	no	
+chanel	Chanel	employer	retail				en	https://cc.wd3.myworkdayjobs.com/ChanelCareers	https://cc.wd3.myworkdayjobs.com/ChanelCareers?q={words}			browser_only	no	
+arianegroup	ArianeGroup	employer	aerospace		FR DE		en	https://arianegroup.wd3.myworkdayjobs.com/EXTERNALALL	https://arianegroup.wd3.myworkdayjobs.com/EXTERNALALL?q={words}			browser_only	no	
+visa	Visa	employer	banking software				en	https://visa.wd5.myworkdayjobs.com/Visa	https://visa.wd5.myworkdayjobs.com/Visa?q={words}			browser_only	no	
+csl	CSL	employer	pharma				en	https://csl.wd1.myworkdayjobs.com/CSL_External	https://csl.wd1.myworkdayjobs.com/CSL_External?q={words}			browser_only	no	
+mcgill-university	McGill University	employer	education research		CA		en	https://mcgill.wd3.myworkdayjobs.com/McGill_Careers	https://mcgill.wd3.myworkdayjobs.com/McGill_Careers?q={words}			browser_only	no	
+unhcr	UNHCR	employer	nonprofit				en	https://unhcr.wd3.myworkdayjobs.com/External	https://unhcr.wd3.myworkdayjobs.com/External?q={words}			browser_only	no	
+embl	EMBL	employer	research health		DE GB FR IT ES		en	https://embl.wd103.myworkdayjobs.com/EMBL	https://embl.wd103.myworkdayjobs.com/EMBL?q={words}			browser_only	no	
+ipsen	Ipsen	employer	pharma				en	https://ipsen.wd103.myworkdayjobs.com/Ipsen_Careers	https://ipsen.wd103.myworkdayjobs.com/Ipsen_Careers?q={words}			browser_only	no	
+jll	JLL	employer	building consulting				en	https://jll.wd1.myworkdayjobs.com/jllcareers	https://jll.wd1.myworkdayjobs.com/jllcareers?q={words}			browser_only	no	
+kone	KONE	employer	industry building				en	https://kone.wd3.myworkdayjobs.com/Careers	https://kone.wd3.myworkdayjobs.com/Careers?q={words}			browser_only	no	
+lendlease	Lendlease	employer	building				en	https://lendlease.wd3.myworkdayjobs.com/lendleasecareers	https://lendlease.wd3.myworkdayjobs.com/lendleasecareers?q={words}			browser_only	no	
+trafigura	Trafigura	employer	trading energy				en	https://trafigura.wd3.myworkdayjobs.com/TrafiguraCareerSite	https://trafigura.wd3.myworkdayjobs.com/TrafiguraCareerSite?q={words}			browser_only	no	
+gunvor	Gunvor	employer	trading energy				en	https://gunvor.wd3.myworkdayjobs.com/Gunvor_Careers	https://gunvor.wd3.myworkdayjobs.com/Gunvor_Careers?q={words}			browser_only	no	
+nxp	NXP	employer	chips				en	https://nxp.wd3.myworkdayjobs.com/careers	https://nxp.wd3.myworkdayjobs.com/careers?q={words}			browser_only	no	
+cadence	Cadence	employer	chips software				en	https://cadence.wd1.myworkdayjobs.com/External_Careers	https://cadence.wd1.myworkdayjobs.com/External_Careers?q={words}			browser_only	no	
+trend-micro	Trend Micro	employer	cyber				en	https://trendmicro.wd3.myworkdayjobs.com/External	https://trendmicro.wd3.myworkdayjobs.com/External?q={words}			browser_only	no	
+proofpoint	Proofpoint	employer	cyber				en	https://proofpoint.wd5.myworkdayjobs.com/ProofpointCareers	https://proofpoint.wd5.myworkdayjobs.com/ProofpointCareers?q={words}			browser_only	no	
+f5	F5	employer	cyber software				en	https://ffive.wd5.myworkdayjobs.com/f5jobs	https://ffive.wd5.myworkdayjobs.com/f5jobs?q={words}			browser_only	no	
+telstra	Telstra	employer	telecom		AU		en	https://telstra.wd3.myworkdayjobs.com/Telstra_Careers	https://telstra.wd3.myworkdayjobs.com/Telstra_Careers?q={words}			browser_only	no	
+the-new-york-times	The New York Times	employer	media		US		en	https://nytimes.wd5.myworkdayjobs.com/NYT	https://nytimes.wd5.myworkdayjobs.com/NYT?q={words}			browser_only	no	
+thomson-reuters	Thomson Reuters	employer	media legal software				en	https://thomsonreuters.wd5.myworkdayjobs.com/External_Career_Site	https://thomsonreuters.wd5.myworkdayjobs.com/External_Career_Site?q={words}			browser_only	no	
+relx-elsevier-lexisnexis	RELX (Elsevier, LexisNexis)	employer	media legal software				en	https://relx.wd3.myworkdayjobs.com/relx	https://relx.wd3.myworkdayjobs.com/relx?q={words}			browser_only	no	
+wolters-kluwer	Wolters Kluwer	employer	media legal software				en	https://wk.wd3.myworkdayjobs.com/External	https://wk.wd3.myworkdayjobs.com/External?q={words}			browser_only	no	
+warner-music-group	Warner Music Group	employer	media		US		en	https://wmg.wd1.myworkdayjobs.com/WMGUS	https://wmg.wd1.myworkdayjobs.com/WMGUS?q={words}			browser_only	no	
+gates-foundation	Gates Foundation	employer	nonprofit health				en	https://gatesfoundation.wd1.myworkdayjobs.com/Gates	https://gatesfoundation.wd1.myworkdayjobs.com/Gates?q={words}			browser_only	no	
+bank-of-america	Bank of America	employer	banking trading				en	https://ghr.wd1.myworkdayjobs.com/lateral-us	https://ghr.wd1.myworkdayjobs.com/lateral-us?q={words}			browser_only	no	
+microchip-technology	Microchip Technology	employer	chips				en	https://wd5.myworkdaysite.com/recruiting/microchiphr/External	https://wd5.myworkdaysite.com/recruiting/microchiphr/External?q={words}			browser_only	no	
+world-food-programme	World Food Programme	employer	nonprofit food					https://www.wfp.org/careers				browser_only	no	
+stellantis	Stellantis	employer	mobility				en	https://careers.stellantis.com/job-search-results/	https://careers.stellantis.com/job-search-results/?keyword={words}			unread	yes	
+vanguard	Vanguard	employer	trading banking				en	https://www.vanguardjobs.com/job-search-results/	https://www.vanguardjobs.com/job-search-results/?keyword={words}			unread	yes	
+nyu-langone-health	NYU Langone Health	employer	health education research		US		en	https://jobs.nyulangone.org/job-search-results/	https://jobs.nyulangone.org/job-search-results/?keyword={words}			unread	yes	
+hyatt	Hyatt	employer	travel					https://careers.hyatt.com/en-US/careers/search-jobs				browser_only	yes	
+qantas	Qantas	employer	travel		AU			https://careers.qantas.com/jobs/				browser_only	yes	
+h-m	H&M	employer	retail					https://career.hm.com/search/				browser_only	yes	
+lvmh	LVMH	employer	retail					https://www.lvmh.com/en/join-us/our-job-offers				browser_only	yes	
+teleperformance	Teleperformance	employer	consulting					https://www.tp.com/en-us/careers/job-opportunities/				browser_only	yes	
+edf	EDF	employer	energy		FR			https://www.edf.fr/edf-recrute/rejoignez-nous/voir-les-offres/nos-offres				browser_only	yes	
+deutsche-telekom	Deutsche Telekom	employer	telecom					https://careers.telekom.com/en/jobs				browser_only	yes	
+mckinsey	McKinsey	employer	consulting					https://www.mckinsey.com/careers/search-jobs				browser_only	yes	
+bain-company	Bain & Company	employer	consulting					https://www.bain.com/careers/find-a-role/				browser_only	yes	
+swiss-federal-railways-sbb	Swiss Federal Railways (SBB)	employer	mobility public		CH			https://company.sbb.ch/en/jobs-careers/jobs/vacancies.html				browser_only	yes	
+infosys	Infosys	employer	consulting software					https://career.infosys.com/joblist				browser_only	yes	
+nato	NATO	employer	public nonprofit					https://nato.taleo.net/careersection/2/jobsearch.ftl				browser_only	yes	
+imperial-college-london	Imperial College London	employer	research education		GB			https://www.imperial.ac.uk/jobs/search-jobs/				browser_only	yes	
+ucl-university-college-london	UCL (University College London)	employer	research education		GB			https://www.ucl.ac.uk/work-at-ucl/search-ucl-jobs				browser_only	yes	
+epfl	EPFL	employer	research education		CH			https://www.epfl.ch/about/working/working-at-epfl/job-openings/				browser_only	yes	
+max-planck-society	Max Planck Society	employer	research		DE			https://www.mpg.de/jobboard				browser_only	yes	
+ku-leuven	KU Leuven	employer	research education		BE			https://www.kuleuven.be/personeel/jobsite/jobs/staff?lang=nl				browser_only	yes	
+wikimedia-foundation	Wikimedia Foundation	employer	nonprofit software					https://wikimediafoundation.org/jobs/				browser_only	yes	
+equinor	Equinor	employer	energy					https://www.equinor.com/careers/open-positions				browser_only	yes	
+evonik	Evonik	employer	industry					https://careers.evonik.com/en/jobs/				browser_only	yes	
+enel	Enel	employer	energy					https://jobs.enel.com/en_US/careers/JobOpeningsAll				browser_only	yes	
+australia-post	Australia Post	employer	logistics public		AU			https://jobs.auspost.com.au/en_US/careers/SearchJobs				browser_only	yes	
+strabag	Strabag	employer	building		AT DE			https://jobboerse.strabag.at/jobs-search.php				browser_only	yes	
+d-e-shaw	D. E. Shaw	employer	trading					https://www.deshaw.com/careers/choose-your-path				browser_only	yes	
+amadeus	Amadeus	employer	software travel					https://jobs.amadeus.com/en				browser_only	yes	
+glencore	Glencore	employer	trading industry					https://www.glencore.com/careers/jobs				browser_only	yes	
+shopee	Shopee	employer	retail software		SG BR ID MY PH TH VN TW			https://careers.shopee.sg/jobs				browser_only	yes	
+kakao	Kakao	employer	software		KR			https://careers.kakao.com/en/jobs				browser_only	yes	
+naver	Naver	employer	software		KR			https://recruit.navercorp.com/rcrt/list.do				browser_only	yes	
+rakuten	Rakuten	employer	software retail					https://global.rakuten.com/corp/careers/				browser_only	yes	
+yandex	Yandex	employer	software					https://yandex.com/jobs				browser_only	yes	
+city-of-paris	City of Paris	employer	public		FR			https://www.paris.fr/paris-recrute				browser_only	yes	
+credit-mutuel	Crédit Mutuel	employer	banking		FR			https://recrutement.creditmutuel.fr/fr/nos_offres.html				browser_only	yes	
+cic	CIC	employer	banking		FR			https://recrutement.cic.fr/fr/nos_offres.html				browser_only	yes	
+groupama	Groupama	employer	banking		FR			https://www.groupama-gan-recrute.com/nos-offres				browser_only	yes	
+transdev	Transdev	employer	mobility					https://www.transdev.com/en/join-us/our-jobs				browser_only	yes	
+amundi	Amundi	employer	banking trading					https://jobs.amundi.com/				browser_only	yes	
+bpce-banque-populaire-caisse-d-epargne-natixis	BPCE (Banque Populaire, Caisse d'Épargne, Natixis)	employer	banking trading		FR			https://recrutement.bpce.fr/				browser_only	yes	
+coursera	Coursera	employer	education software					https://careers.coursera.com/jobs/search/careers				browser_only	yes	
+teach-first	Teach First	employer	education nonprofit		GB			https://www.teachfirst.org.uk/working-teach-first/vacancies				browser_only	yes	
+synergie	Synergie	employer	staffing		FR			https://www.synergie.fr/toutes-nos-offres				browser_only	yes	
+gems-education	GEMS Education	employer	education		AE QA			https://careers.gemseducation.com/en/job-search-results/				browser_only	yes	
+osce	OSCE	employer	nonprofit public					https://vacancies.osce.org/				browser_only	yes	
+europol	Europol	employer	public		NL			https://www.europol.europa.eu/work-with-us/careers/open-vacancies				browser_only	yes	
+bundeswehr	Bundeswehr	employer	public		DE			https://www.bundeswehrkarriere.de/				browser_only	yes	
+greenpeace-international	Greenpeace International	employer	nonprofit					https://workfor.international.greenpeace.org/				browser_only	yes	
+care	CARE	employer	nonprofit					https://phg.tbe.taleo.net/phg02/ats/careers/v2/searchResults?org=CAREUSA&cws=52				browser_only	yes	
+hogan-lovells	Hogan Lovells	employer	legal					https://www.hoganlovells.com/en/careers				browser_only	yes	
+puma	Puma	employer	retail					https://about.puma.com/en/careers/job-openings				browser_only	yes	
+swatch-group	Swatch Group	employer	retail industry					https://www.swatchgroup.com/en/human-resources/jobs-swatch-group				unread	yes	
+santander	Santander	employer	banking					https://www.santander.com/en/careers				browser_only	yes	
+changi-airport	Changi Airport	employer	travel		SG			https://careers.changiairport.com				browser_only	yes	
+world-bank	World Bank	employer	nonprofit banking					https://worldbankgroup.csod.com/ats/careersite/search.aspx?site=1&c=worldbankgroup				browser_only	yes	
+lufthansa-group	Lufthansa Group	employer	travel					https://www.lufthansagroup.careers/en				browser_only	yes	
+la-poste	La Poste	employer	logistics public banking		FR			https://www.laposterecrute.fr/				browser_only	no	
+henkel	Henkel	employer	industry retail					https://www.henkel.com/careers/jobs-and-application				browser_only	no	
+porsche	Porsche	employer	mobility		DE			https://jobs.porsche.com/index.php?ac=search_result				account	no	
+schneider-electric	Schneider Electric	employer	industry energy					https://careers.se.com/				browser_only	no	
+axa	AXA	employer	banking					https://careers.axa.com/careers-home/jobs				browser_only	no	
+pepsico	PepsiCo	employer	food					https://www.pepsicojobs.com/main/jobs				browser_only	no	
+covestro	Covestro	employer	industry					https://career.covestro.com				browser_only	yes	
+goldman-sachs	Goldman Sachs	employer	banking trading				en	https://higher.gs.com/results	https://higher.gs.com/results?sort=POSTED_DATE&search={words}			closed	no	
+coca-cola-hbc	Coca-Cola HBC	employer	food		CH GR		en	https://careers.coca-colahellenic.com/en_US/careers/SearchJobs/	https://careers.coca-colahellenic.com/en_US/careers/SearchJobs/{words}			closed	no	
+walmart	Walmart	employer	retail logistics software		US		en	https://careers.walmart.com/us/en/results	https://careers.walmart.com/us/en/results?searchQuery={words}			unread	yes	
+inrae	INRAE	employer	research food		FR			https://jobs.inrae.fr/en				unread	yes	
+migros	Migros	employer	retail food		CH			https://jobs.migros.ch/de				unread	yes	
+boots	Boots	employer	retail health		GB			https://www.boots.jobs/				unread	yes	
+wpp	WPP	employer	marketing					https://www.wpp.com/en/careers/search-and-apply				browser_only	yes	
+jcdecaux	JCDecaux	employer	marketing					https://www.jcdecaux.com/talent/careers				browser_only	yes	
+baidu	Baidu	employer	ai software		CN			https://talent.baidu.com/jobs/social-list				browser_only	yes	
+publicis-groupe	Publicis Groupe	employer	marketing consulting					https://careers.publicisgroupe.com/jobs				browser_only	no	
+edelman	Edelman	employer	marketing				en	https://djeholdings.wd5.myworkdayjobs.com/edelman-careers-E200	https://djeholdings.wd5.myworkdayjobs.com/edelman-careers-E200?q={words}			browser_only	no	
+clear-channel-outdoor	Clear Channel Outdoor	employer	marketing		US		en	https://clearchanneloutdoor.wd5.myworkdayjobs.com/en-US/CCO	https://clearchanneloutdoor.wd5.myworkdayjobs.com/en-US/CCO?q={words}			browser_only	no	
+codelco	Codelco	employer	industry		CL			https://empleos.codelco.cl/				closed	no	
+petrobras	Petrobras	employer	energy		BR			https://petrobras.com.br/quem-somos/carreiras				browser_only	yes	
+magazine-luiza-magalu	Magazine Luiza (Magalu)	employer	retail software		BR			https://carreiras.magazineluiza.com.br/encontre-sua-vaga/				browser_only	yes	
+carrefour-brasil	Carrefour Brasil	employer	retail food		BR			https://grupocarrefourbrasil.com.br/				closed	no	
+votorantim	Votorantim	employer	industry building		BR			https://www.votorantimcimentos.com.br/				closed	no	
+weg	WEG	employer	industry energy					https://www.weg.net/institutional/BR/pt/career				closed	no	
+santander-brasil	Santander Brasil	employer	banking		BR			https://santander.wd3.myworkdayjobs.com/pt-BR/SantanderCareers				browser_only	no	
+falabella	Falabella	employer	retail banking		CL PE CO MX			https://www.falabella.com/falabella-cl/page/trabaja-con-nosotros				browser_only	yes	
+latam-airlines	LATAM Airlines	employer	travel		CL BR PE CO			https://carreras.latam.com				browser_only	yes	
+grupo-bimbo	Grupo Bimbo	employer	food					https://grupobimbo.csod.com/ux/ats/careersite/1/home?c=grupobimbo				browser_only	yes	
+bradesco	Bradesco	employer	banking		BR			https://bradesco.csod.com/ux/ats/careersite/1/home?c=bradesco				browser_only	yes	
+aeromexico	Aeroméxico	employer	travel		MX			https://www.aeromexico.com/				closed	no	
+alicorp	Alicorp	employer	food		PE			https://www.alicorp.com.pe/				closed	no	
+copa-airlines	Copa Airlines	employer	travel		PA			https://www.copaair.com/				closed	no	
+ecopetrol	Ecopetrol	employer	energy		CO			https://jobs.ecopetrol.com.co/				browser_only	yes	
+liverpool	Liverpool	employer	retail		MX			https://pcarrera.liverpool.com.mx/es				browser_only	no	
+tata-consultancy-services	Tata Consultancy Services	employer	consulting software					https://www.tcs.com/careers				browser_only	yes	
+hdfc-bank	HDFC Bank	employer	banking		IN			https://www.hdfcbank.com/personal/about-us/careers				closed	no	
+apollo-hospitals	Apollo Hospitals	employer	health		IN			https://www.apollohospitals.com/careers				closed	no	
+fortis-healthcare	Fortis Healthcare	employer	health		IN			https://www.fortishealthcare.com/careers				closed	no	
+icici-bank	ICICI Bank	employer	banking		IN			https://www.icicicareers.com/				browser_only	no	
+bharti-airtel	Bharti Airtel	employer	telecom		IN			https://careers.airtel.com/				browser_only	no	
+flipkart	Flipkart	employer	retail software		IN			https://www.flipkartcareers.com/				closed	no	
+reliance-industries	Reliance Industries	employer	energy retail telecom		IN			https://careers.ril.com/				account	no	
+larsen-toubro	Larsen & Toubro	employer	building industry		IN			https://larsentoubrocareers.peoplestrong.com/				browser_only	yes	
+axis-bank	Axis Bank	employer	banking		IN			https://www.axis.bank.in/careers				browser_only	yes	
+indigo	IndiGo	employer	travel		IN			https://www.goindigo.in/careers/job-search.html				closed	no	
+tech-mahindra	Tech Mahindra	employer	consulting software telecom					https://careers.techmahindra.com/CurrentOpportunity.aspx				browser_only	yes	
+brac	BRAC	employer	nonprofit education health		BD			https://careers.brac.net/				browser_only	yes	
+grameenphone	Grameenphone	employer	telecom		BD			https://career.grameenphone.com				browser_only	yes	
+dialog-axiata	Dialog Axiata	employer	telecom		LK			https://www.dialog.lk/careers				closed	no	
+dmart-avenue-supermarts	DMart (Avenue Supermarts)	employer	retail food		IN			https://www.dmartindia.com/careers				browser_only	yes	
+oberoi-hotels	Oberoi Hotels	employer	travel		IN			https://www.oberoigroup.com/careers/hosted-vacancies				browser_only	yes	
+pick-n-pay	Pick n Pay	employer	retail food		ZA			https://www.pnp.co.za/careers				browser_only	yes	
+transnet	Transnet	employer	logistics mobility		ZA			https://transnettalentportal.csod.com/ux/ats/careersite/1/home?c=transnettalentportal				browser_only	yes	
+netcare	Netcare	employer	health		ZA			https://netcare.wd103.myworkdayjobs.com/Netcareexternal				browser_only	no	
+firstrand-fnb	FirstRand (FNB)	employer	banking		ZA			https://firstrand.wd3.myworkdayjobs.com/FRB				browser_only	no	
+stellenbosch-university	Stellenbosch University	employer	education research		ZA			https://www.su.ac.za/en/careers				closed	no	
+woolworths-south-africa	Woolworths South Africa	employer	retail food		ZA			https://www.woolworths.co.za/corporate/careers				closed	no	
+south-african-airways	South African Airways	employer	travel		ZA			https://www.flysaa.com/about-us/saa-careers				closed	no	
+eskom	Eskom	employer	energy		ZA			https://eskomcareers.ci.hr/applicant/index.php				browser_only	yes	
+access-bank	Access Bank	employer	banking		NG GH KE			https://www.accessbankplc.com/careers				closed	no	
+zenith-bank	Zenith Bank	employer	banking		NG			https://www.zenithbank.com/career/				closed	no	
+equity-bank	Equity Bank	employer	banking		KE UG RW			https://equitygroupholdings.com/careers/				browser_only	yes	
+kcb-group	KCB Group	employer	banking		KE			https://ke.kcbgroup.com/about-us/careers				closed	no	
+kenya-airways	Kenya Airways	employer	travel		KE			https://careers.kenya-airways.com/				browser_only	yes	
+sun-international	Sun International	employer	travel		ZA			https://suninternationaljobs.mcidirecthire.com/Vacancy				browser_only	yes	
+ocp-group	OCP Group	employer	industry		MA			https://www.ocpgroup.ma/careers				closed	no	
+attijariwafa-bank	Attijariwafa Bank	employer	banking		MA TN SN			https://www.attijariwafabank.com/fr/carrieres				closed	no	
+ethiopian-airlines	Ethiopian Airlines	employer	travel		ET			https://corporate.ethiopianairlines.com/AboutEthiopian/careers/vacancies				browser_only	yes	
+commercial-international-bank	Commercial International Bank	employer	banking		EG			https://www.cibeg.com/en/about-cib/careers				browser_only	yes	
+sonatel-orange-senegal	Sonatel (Orange Senegal)	employer	telecom		SN			https://sonatel.sn/carrieres/				browser_only	yes	
+university-of-the-witwatersrand	University of the Witwatersrand	employer	education research		ZA			https://www.wits.ac.za/vacancies/				browser_only	yes	
+emirates-group	Emirates Group	employer	travel					https://www.emiratesgroupcareers.com/search-and-apply/				closed	no	
+flydubai	flydubai	employer	travel		AE			https://careers.flydubai.com/				browser_only	yes	
+al-futtaim	Al-Futtaim	employer	retail mobility		AE SA EG			https://www.alfuttaim.com/en/careers/				browser_only	yes	
+cleveland-clinic-abu-dhabi	Cleveland Clinic Abu Dhabi	employer	health		AE			https://www.clevelandclinicabudhabi.ae/en/careers				browser_only	yes	
+alshaya-group	Alshaya Group	employer	retail food		KW SA AE			https://careers.alshaya.com/				closed	no	
+saudi-telecom-company-stc	Saudi Telecom Company (stc)	employer	telecom		SA KW BH			https://careers.stc.com.sa/				closed	no	
+al-rajhi-bank	Al Rajhi Bank	employer	banking		SA			https://www.alrajhibank.com.sa/en/About-alrajhi-bank/Careers				closed	no	
+gulf-air	Gulf Air	employer	travel		BH			https://www.gulfair.com/about/careers				closed	no	
+omantel	Omantel	employer	telecom		OM			https://careers.omantel.om/				closed	no	
+almarai	Almarai	employer	food		SA EG			https://www.almarai.com/en/careers				closed	no	
+neom	NEOM	employer	building energy		SA			https://www.neom.com/en-us/be-part-of-neom/work-at-neom				browser_only	yes	
+qatar-foundation	Qatar Foundation	employer	education research		QA			https://www.qf.org.qa/careers				browser_only	yes	
+qatarenergy	QatarEnergy	employer	energy		QA			https://www.qatarenergy.qa/en/Careers/Pages/default.aspx				browser_only	yes	
+american-university-of-beirut	American University of Beirut	employer	education health research		LB			https://www.aub.edu.lb/Employment				browser_only	yes	
+sabancı-holding	Sabancı Holding	employer	banking energy retail		TR			https://www.sabanci.com/tr/kariyer				browser_only	yes	
+koc-holding-arcelik-beko	Koç Holding (Arçelik, Beko)	employer	industry mobility		TR			https://www.kockariyerim.com/jobad/search/				browser_only	yes	
+migros-turkiye	Migros Türkiye	employer	retail food		TR			https://www.migroskurumsal.com/kariyer/simdi-basvurun				browser_only	yes	
+acıbadem-healthcare	Acıbadem Healthcare	employer	health		TR BG			https://www.acibadem.com.tr/acibadem-kurumsal/kariyer/				browser_only	yes	
+limak	Limak	employer	building energy travel		TR			https://www.limak.com.tr/kariyer/kariyer-firsatlari				browser_only	yes	
+garanti-bbva	Garanti BBVA	employer	banking		TR			https://www.garantibbva.com.tr/yetenek-ve-kultur/garanti-bbva-kariyer-uyeligi				browser_only	yes	
+psa-international	PSA International	employer	logistics					https://www.globalpsa.com/careers/				closed	no	
+fairprice-group	FairPrice Group	employer	retail food		SG			https://www.fairpricegroup.com.sg/careers/				browser_only	yes	
+cimb	CIMB	employer	banking		MY SG ID TH			https://www.cimb.com/en/careers.html				closed	no	
+sime-darby	Sime Darby	employer	food industry		MY			https://sdguthrie.wd3.myworkdayjobs.com/SDGUTHRIEMINAMAS				browser_only	no	
+pertamina	Pertamina	employer	energy		ID			https://recruitment.pertamina.com/				browser_only	yes	
+genting-malaysia	Genting Malaysia	employer	travel		MY			https://careers.rwgenting.com/				closed	no	
+astra-international	Astra International	employer	mobility industry		ID			https://career.astra.co.id/				closed	no	
+maybank	Maybank	employer	banking		MY SG ID			https://www.maybank.com/en/careers.page				browser_only	no	
+garuda-indonesia	Garuda Indonesia	employer	travel		ID			https://career.garuda-indonesia.com/				account	no	
+ptt	PTT	employer	energy		TH			https://careers.pttplc.com/				closed	no	
+bank-mandiri	Bank Mandiri	employer	banking		ID			https://www.bankmandiri.co.id/en/mandiri-career				closed	no	
+bank-central-asia	Bank Central Asia	employer	banking		ID			https://karir.bca.co.id/				browser_only	yes	
+vingroup	Vingroup	employer	building health education mobility		VN			https://vingroup.net/en/career				closed	no	
+viettel	Viettel	employer	telecom		VN			https://tuyendung.viettel.vn/				browser_only	yes	
+sm-investments	SM Investments	employer	retail building banking		PH			https://www.sminvestments.com/careers/				closed	no	
+indofood	Indofood	employer	food		ID			https://career.indofood.com/				browser_only	yes	
+asian-institute-of-technology	Asian Institute of Technology	employer	education research		TH			https://ait.ac.th/careers/				closed	no	
+cebu-pacific	Cebu Pacific	employer	travel		PH			https://www.cebupacificair.com/careers				browser_only	yes	
+state-bank-of-india	State Bank of India	employer	banking		IN			https://sbi.bank.in/web/careers				browser_only	yes	
+tata-steel	Tata Steel	employer	industry		IN GB NL			https://www.tatasteel.com/careers/				browser_only	yes	
+absa	Absa	employer	banking		ZA KE GH			https://www.absa.africa/careers/				browser_only	yes	
+standard-bank	Standard Bank	employer	banking		ZA NG UG			https://www.standardbank.com/sbg/standard-bank-group/careers				browser_only	yes	
+ocbc-bank	OCBC Bank	employer	banking		SG MY ID			https://www.ocbc.com/group/careers				browser_only	yes	
+dbs-bank	DBS Bank	employer	banking		SG HK IN TW			https://www.dbs.com/careers/default.page				browser_only	yes	
+minor-international	Minor International	employer	travel food					https://minor.wd102.myworkdayjobs.com/Careers				browser_only	no	
+goto-gojek-tokopedia	GoTo (Gojek, Tokopedia)	employer	software mobility retail		ID SG			https://www.gotocompany.com/en/careers				browser_only	yes	
+telkom-indonesia	Telkom Indonesia	employer	telecom		ID			https://recruitment.telkom.co.id/				account	no	
+e-etisalat	e& (Etisalat)	employer	telecom		AE EG PK			https://www.eand.com/en/careers.html				browser_only	yes	
+senai-sao-paulo	SENAI São Paulo	employer	education		BR			https://sesisenaisp.empregare.com/pt-br/vagas				unread	yes	
+life-healthcare	Life Healthcare	employer	health		ZA			https://www.lifehealthcare.co.za/careers/vacancies/				unread	yes	
+mol-group	MOL Group	employer	energy retail		HU HR SK			https://molgroup.taleo.net/careersection/external/jobsearch.ftl?lang=en				unread	yes	
+huawei	Huawei	employer	telecom industry					https://career.huawei.com/reccampportal/portal5/social-recruitment.html				browser_only	yes	
+byd	BYD	employer	mobility industry		CN BR HU			https://job.byd.com/				closed	no	
+xiaomi	Xiaomi	employer	industry software		CN			https://hr.xiaomi.com/				browser_only	yes	
+jd-com	JD.com	employer	retail logistics		CN			https://zhaopin.jd.com/				browser_only	yes	
+meituan	Meituan	employer	software food		CN			https://zhaopin.meituan.com/				browser_only	yes	
+haier	Haier	employer	industry					https://maker.haier.net/client/job/index.html				browser_only	yes	
+icbc	ICBC	employer	banking		CN			https://job.icbc.com.cn/				browser_only	no	
+ping-an	Ping An	employer	banking health		CN			https://campus.pingan.com/				browser_only	yes	
+didi	DiDi	employer	mobility software		CN BR MX			https://talent.didiglobal.com/				browser_only	yes	
+trip-com-group	Trip.com Group	employer	travel software		CN SG			https://careers.ctrip.com/				browser_only	yes	
+peking-university	Peking University	employer	education research		CN			https://hr.pku.edu.cn/				browser_only	yes	
+midea	Midea	employer	industry		CN BR TH			https://careers.midea.com/				browser_only	yes	
+hkust	HKUST	employer	education research		HK			https://hkustcareers.hkust.edu.hk/				browser_only	no	
+mtr	MTR	employer	mobility		HK CN AU			https://www.mtr.com.hk/en/corporate/careers/recruitment.html				browser_only	yes	
+hospital-authority-hong-kong	Hospital Authority Hong Kong	employer	health public		HK			https://www.ha.org.hk/visitor/ha_visitor_index.asp?Content_ID=10131&Lang=ENG				browser_only	yes	
+aia-group	AIA Group	employer	banking		HK CN TH MY			https://www.aia.com/en/careers/overview				browser_only	no	
+foxconn-hon-hai	Foxconn (Hon Hai)	employer	industry		TW CN VN			https://recruit.foxconn.com/				browser_only	yes	
+eva-air	EVA Air	employer	travel		TW			https://www.evaair.com/en-fr/about-eva-air/careers/job-openings/				browser_only	yes	
+air-astana	Air Astana	employer	travel		KZ			https://airastana.com/global-en/About-Us/Careers				browser_only	yes	
+uzbekistan-airways	Uzbekistan Airways	employer	travel		UZ			https://www.uzairways.com/en/vacancies				closed	no	
+bank-of-georgia	Bank of Georgia	employer	banking		GE			https://bankofgeorgia.ge/en/about/career				browser_only	yes	
+pkn-orlen	PKN Orlen	employer	energy		PL CZ LT			https://www.orlen.pl/en/careers				browser_only	no	
+lot-polish-airlines	LOT Polish Airlines	employer	travel		PL			https://www.lot.com/pl/pl/kariera				closed	no	
+lpp-reserved	LPP (Reserved)	employer	retail		PL RO			https://www.lpp.com/kariera/oferty-pracy/				browser_only	yes	
+kghm	KGHM	employer	industry		PL CL			https://kghm.com/pl/kariera				browser_only	yes	
+medicover	Medicover	employer	health		PL RO IN			https://www.medicover.com/careers				browser_only	yes	
+pge	PGE	employer	energy		PL			https://www.gkpge.pl/grupa-pge/kariera				closed	no	
+pzu	PZU	employer	banking health		PL			https://www.pzu.pl/kariera				browser_only	yes	
+alza	Alza	employer	retail		CZ SK HU			https://kariera.alza.cz/				closed	no	
+slovenska-sporitelna	Slovenská sporiteľňa	employer	banking		SK			https://www.slsp.sk/sk/kariera				browser_only	yes	
+ceska-sporitelna	Česká spořitelna	employer	banking		CZ			https://csas.jobs.cz/				browser_only	yes	
+cez	ČEZ	employer	energy		CZ			https://kdejinde.jobs.cz/				browser_only	yes	
+czech-railways	Czech Railways	employer	mobility		CZ			https://ceskedrahy.jobs.cz/				browser_only	yes	
+dedeman	Dedeman	employer	retail building		RO			https://www.dedeman.ro/ro/cariere				closed	no	
+banca-transilvania	Banca Transilvania	employer	banking		RO			https://www.bancatransilvania.ro/cariere				browser_only	no	
+regina-maria	Regina Maria	employer	health		RO			https://cariere.reginamaria.ro/jobs				closed	no	
+emag	eMAG	employer	retail software		RO HU BG			https://careers.emag.ro/				browser_only	yes	
+digi-rcs-rds	Digi (RCS & RDS)	employer	telecom		RO ES			https://www.digi.ro/cariere				browser_only	yes	
+naftogaz	Naftogaz	employer	energy		UA			https://www.naftogaz.com/en/career				closed	yes	
+mhp	MHP	employer	food		UA			https://mhp.com.ua/uk/careers				browser_only	yes	
+kernel	Kernel	employer	food		UA			https://career.kernel.ua/				browser_only	yes	
+semmelweis-university	Semmelweis University	employer	education health research		HU			https://semmelweis.hu/human/category/karrier/				browser_only	yes	
+rohlik-group	Rohlik Group	employer	retail logistics		CZ HU RO			https://career.rohlik.group/				browser_only	yes	
+konzum	Konzum	employer	retail food		HR			https://www.konzum.hr/karijere				browser_only	yes	
+krka	Krka	employer	pharma		SI PL HR			https://www.krka.biz/employment/				browser_only	yes	
+maxima	Maxima	employer	retail food		LT LV EE			https://karjera.maxima.lt/				browser_only	yes	
+bulgaria-air	Bulgaria Air	employer	travel		BG			https://careers.air.bg/				browser_only	yes	
+airbaltic	airBaltic	employer	travel		LV EE LT			https://careers.airbaltic.com/en/vacancies				browser_only	yes	
+delhaize-serbia	Delhaize Serbia	employer	retail food		RS			https://careers.aholddelhaize.com				browser_only	yes	
+fpt	FPT	employer	software telecom education		VN JP			https://career.fpt-software.com/				closed	no	
+vietnam-airlines	Vietnam Airlines	employer	travel		VN			https://www.vietnamairlines.com/fr/fr/vietnam-airlines/career-with-us				browser_only	yes	
+mohammed-vi-polytechnic-university	Mohammed VI Polytechnic University	employer	education research		MA			https://career.um6p.ma/				browser_only	yes	
+engro	Engro	employer	industry food energy		PK			https://www.engro.com/join-us/				closed	no	
+ypf	YPF	employer	energy		AR			https://www.ypf.com/trabajaenypf				browser_only	yes	
+manipal-hospitals	Manipal Hospitals	employer	health		IN			https://careers.manipalhospitals.com/				browser_only	yes	
+ihh-healthcare	IHH Healthcare	employer	health		MY SG TR IN			https://www.ihhhealthcare.com/our-company/careers/jobs-spotlight				browser_only	yes	
+nova-poshta	Nova Poshta	employer	logistics		UA PL			https://novaposhta.ua/more/vacancies				browser_only	yes	
+biedronka-jeronimo-martins-polska	Biedronka (Jerónimo Martins Polska)	employer	retail food		PL			https://karierawjm.pl				closed	no	
+credicorp-bcp	Credicorp (BCP)	employer	banking		PE			https://www.viabcp.com/unete-al-equipo-bcp/equipo-digital				browser_only	yes	
+government-of-the-philippines	Government of the Philippines	employer	public		PH			https://csc.gov.ph/career/				closed	no	
+government-of-dubai	Government of Dubai	employer	public		AE			https://dubaicareers.ae/				browser_only	no	
+natura	Natura	employer	retail industry		BR AR MX			https://carreiras.natura.com.br/				browser_only	no	
+uob	UOB	employer	banking		SG MY TH VN			https://www.uobgroup.com/careers/index.html				browser_only	no	
+government-of-kenya	Government of Kenya	employer	public		KE			https://www.psckjobs.go.ke/ActiveJobsAdverts.aspx				browser_only	yes	
+western-cape-government	Western Cape Government	employer	public health education		ZA			https://www.westerncape.gov.za/jobs-bursaries-and-tenders				closed	no	
+metro-de-santiago	Metro de Santiago	employer	mobility public		CL			https://metro.trabajando.cl/trabajo-empleo				browser_only	yes	
+indian-railways	Indian Railways	employer	mobility public		IN			https://indianrailways.gov.in/				browser_only	no	
+gerdau	Gerdau	employer	industry		BR US			https://www2.gerdau.com.br/				closed	no	
+sabic	SABIC	employer	industry energy		SA NL			https://www.sabic.com/en/careers				closed	no	
+aditya-birla-group	Aditya Birla Group	employer	industry retail telecom		IN			https://careers.adityabirla.com/				closed	no	
+itc	ITC	employer	food travel industry		IN			https://www.itcportal.com/careers/				closed	no	
+turkcell	Turkcell	employer	telecom		TR UA			https://kariyerim.turkcell.com.tr/				browser_only	no	

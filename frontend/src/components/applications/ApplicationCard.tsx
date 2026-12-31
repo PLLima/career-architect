@@ -4,13 +4,16 @@ import type { Application, SentDocument } from '../../api/applicationTypes';
 import type { DocumentArchiveCollection } from '../../api/profileTypes';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import type { MatchRun } from '../../hooks/useMatchChecks';
-import { type Situation, canHaveSent, situationOf } from '../../utils/applicationStatus';
+import { canHaveSent, situationOf } from '../../utils/applicationStatus';
+import { initialsOf } from '../../utils/initials';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
+import { EntryCard } from '../ui/EntryCard';
 import { Fact } from '../ui/Fact';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { ApplicationDetailsPanel } from './ApplicationDetailsPanel';
 import { DOCUMENT_NAMES, documentsOf } from './applicationMeta';
 import { matchText } from './matchMeta';
+import { SITUATION_TONES } from './stateLook';
 import { StatusPill } from './StatusPill';
 
 /** What a dialog of an application is for. */
@@ -24,23 +27,10 @@ export type ApplicationAction =
   | 'undo'
   | 'delete';
 
-const EDGE_CLASS: Record<Situation, string> = {
-  mine: 'border-l-amber-500',
-  theirs: 'border-l-sky-500',
-  closed: 'border-l-border-subtle',
-};
-
 const COLLECTIONS: Record<SentDocument, DocumentArchiveCollection> = {
   resume: 'resumes',
   cover_letter: 'coverLetters',
 };
-
-/** The first letters of a company, instead of a logo that would have to be downloaded. */
-const initialsOf = (company: string): string =>
-  (company.match(/[\p{L}\p{N}]+/gu) ?? [])
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join('');
 
 export interface ApplicationCardProps {
   application: Application;
@@ -89,50 +79,35 @@ export function ApplicationCard(props: ApplicationCardProps) {
   };
 
   return (
-    <article
-      aria-labelledby={titleId}
-      className={`@container rounded-xl border border-l-4 border-border-subtle bg-surface-panel p-3.5 transition hover:border-y-accent/40 hover:border-r-accent/40 ${
-        EDGE_CLASS[situationOf(status)]
-      }`}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 basis-60 gap-3">
-          <span
-            aria-hidden="true"
-            className="hidden h-10 w-10 shrink-0 select-none items-center justify-center rounded-lg border border-border-subtle bg-surface-elevated text-xs font-semibold text-text-secondary @sm:flex"
+    <EntryCard
+      titleId={titleId}
+      title={posting.title || 'Untitled position'}
+      tone={SITUATION_TONES[situationOf(status)]}
+      mark={initialsOf(posting.company)}
+      facts={
+        <>
+          <span className="font-medium text-text-secondary">{posting.company}</span>
+          {posting.country && <Fact icon={MapPin}>{posting.country}</Fact>}
+          {application.applied_at && (
+            <Fact icon={CalendarDays}>{`Applied ${application.applied_at}`}</Fact>
+          )}
+          <button
+            type="button"
+            aria-describedby={titleId}
+            onClick={showMatch}
+            className="inline-flex cursor-pointer items-center gap-1 text-left underline decoration-border-subtle underline-offset-2 transition-colors hover:text-text-primary hover:decoration-current"
           >
-            {initialsOf(posting.company)}
-          </span>
-          <div className="min-w-0 space-y-1.5">
-            <h3
-              id={titleId}
-              className="cursor-text select-text text-sm font-semibold leading-snug wrap-anywhere text-text-primary"
-            >
-              {posting.title || 'Untitled position'}
-            </h3>
-            <p className="flex cursor-text select-text flex-wrap items-center gap-x-3 gap-y-1 text-xs wrap-anywhere text-text-muted">
-              <span className="font-medium text-text-secondary">{posting.company}</span>
-              {posting.country && <Fact icon={MapPin}>{posting.country}</Fact>}
-              {application.applied_at && (
-                <Fact icon={CalendarDays}>{`Applied ${application.applied_at}`}</Fact>
-              )}
-              <button
-                type="button"
-                aria-describedby={titleId}
-                onClick={showMatch}
-                className="inline-flex cursor-pointer items-center gap-1 text-left underline decoration-border-subtle underline-offset-2 transition-colors hover:text-text-primary hover:decoration-current"
-              >
-                <Scale aria-hidden="true" className="h-3 w-3 shrink-0" />
-                <span>
-                  {matchText(application)}
-                  <span className="sr-only"> (see the details)</span>
-                </span>
-              </button>
-            </p>
-            <StatusPill status={status} before={history.slice(0, -1)} />
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+            <Scale aria-hidden="true" className="h-3 w-3 shrink-0" />
+            <span>
+              {matchText(application)}
+              <span className="sr-only"> (see the details)</span>
+            </span>
+          </button>
+        </>
+      }
+      pills={<StatusPill status={status} before={history.slice(0, -1)} />}
+      actions={
+        <>
           <button
             type="button"
             aria-describedby={titleId}
@@ -156,9 +131,9 @@ export function ApplicationCard(props: ApplicationCardProps) {
               className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
             />
           </button>
-        </div>
-      </div>
-
+        </>
+      }
+    >
       {written.length > 0 && (
         <ul className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-text-muted @sm:pl-13">
           {written.map((name) => (
@@ -185,6 +160,6 @@ export function ApplicationCard(props: ApplicationCardProps) {
       {isExpanded && (
         <ApplicationDetailsPanel id={detailsId} matchHeadingRef={matchHeadingRef} {...props} />
       )}
-    </article>
+    </EntryCard>
   );
 }

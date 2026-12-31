@@ -11,7 +11,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import type { State, StatusStep } from '../../api/applicationTypes';
-import { situationOf } from '../../utils/applicationStatus';
+import { type Situation, situationOf } from '../../utils/applicationStatus';
+import type { Tone } from '../ui/tones';
 
 /** The same icon wherever a state is shown, so that color is never the only sign. */
 const STATE_ICONS: Record<State, LucideIcon> = {
@@ -26,19 +27,19 @@ const STATE_ICONS: Record<State, LucideIcon> = {
   no_answer: MailQuestion,
 };
 
-/** Text, border and background of a state. */
-export function stateTone({ state }: Pick<StatusStep, 'state'>): string {
+/** Whose turn it is, as a color. */
+export const SITUATION_TONES: Record<Situation, Tone> = {
+  mine: 'yours',
+  theirs: 'theirs',
+  closed: 'neutral',
+};
+
+/** What the color of a state says. */
+export function stateTone({ state }: Pick<StatusStep, 'state'>): Tone {
   if (state === 'accepted') {
-    return 'border-emerald-500/40 bg-emerald-500/10 text-success';
+    return 'good';
   }
-  if (state === 'rejected') {
-    return 'border-red-500/35 bg-red-500/10 text-danger';
-  }
-  return {
-    mine: 'border-amber-500/40 bg-amber-500/10 text-warning',
-    theirs: 'border-sky-500/40 bg-sky-500/10 text-info',
-    closed: 'border-border-subtle bg-surface-elevated text-text-secondary',
-  }[situationOf({ state })];
+  return state === 'rejected' ? 'bad' : SITUATION_TONES[situationOf({ state })];
 }
 
 export const stateIcon = ({ state }: Pick<StatusStep, 'state'>): LucideIcon =>

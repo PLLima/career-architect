@@ -1,5 +1,6 @@
 import type { StatusStep } from '../../api/applicationTypes';
 import { stepLabel } from '../../utils/applicationStatus';
+import { TONES } from '../ui/tones';
 import { stateIcon, stateTone } from './stateLook';
 
 /** Every step of an application, the oldest first, with its day and note. */
@@ -19,7 +20,7 @@ export function HistoryTimeline({ history }: { history: readonly StatusStep[] })
               />
             )}
             <span
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${stateTone(step)}`}
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${TONES[stateTone(step)].pill}`}
             >
               <Icon aria-hidden="true" className="h-3 w-3" />
             </span>

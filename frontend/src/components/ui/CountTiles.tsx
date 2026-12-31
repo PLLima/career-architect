@@ -1,9 +1,11 @@
+import { TONES, type Tone } from './tones';
+
 export interface CountTile<T extends string> {
   value: T;
   label: string;
   count: number;
-  /** A color next to the label, for a tile whose entries have it too. */
-  dotClass?: string;
+  /** The color next to the label, for a tile whose entries have it too. */
+  tone?: Tone;
 }
 
 interface CountTilesProps<T extends string> {
@@ -49,10 +51,10 @@ export function CountTiles<T extends string>({
                 {tile.count}
               </span>
               <span className="flex items-center gap-1.5 text-[11px] leading-tight text-text-secondary">
-                {tile.dotClass && (
+                {tile.tone && (
                   <span
                     aria-hidden="true"
-                    className={`h-2 w-2 shrink-0 rounded-full ${tile.dotClass}`}
+                    className={`h-2 w-2 shrink-0 rounded-full ${TONES[tile.tone].dot}`}
                   />
                 )}
                 {tile.label}

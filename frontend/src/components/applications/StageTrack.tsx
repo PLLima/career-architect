@@ -2,6 +2,7 @@ import type { Application } from '../../api/applicationTypes';
 import { STAGE_LABELS } from '../../utils/applicationStatus';
 import { type TrackedStage, stageTrack } from '../../utils/stageTrack';
 import { STAGE_ICONS } from './stageLook';
+import { TONES } from '../ui/tones';
 import { stateTone } from './stateLook';
 
 const AHEAD_CLASS = 'border-border-subtle text-text-muted';
@@ -50,7 +51,7 @@ export function StageTrack({ application }: StageTrackProps) {
             <span className="relative z-1 rounded-full bg-surface-panel">
               <span
                 className={`flex h-6 w-6 items-center justify-center rounded-full border ${
-                  isCurrent ? stateTone(status) : LOOK_CLASS[look]
+                  isCurrent ? TONES[stateTone(status)].pill : LOOK_CLASS[look]
                 }`}
               >
                 <Icon aria-hidden="true" className="h-3 w-3" />

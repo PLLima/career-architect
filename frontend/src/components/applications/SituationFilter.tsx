@@ -1,12 +1,8 @@
 import type { Application } from '../../api/applicationTypes';
 import { SITUATION_LABELS, type Situation, situationOf } from '../../utils/applicationStatus';
 import { CountTiles } from '../ui/CountTiles';
+import { SITUATION_TONES } from './stateLook';
 
-const DOT_CLASS: Record<Situation, string> = {
-  mine: 'bg-amber-500',
-  theirs: 'bg-sky-500',
-  closed: 'bg-text-muted',
-};
 const SITUATIONS = Object.keys(SITUATION_LABELS) as Situation[];
 
 interface SituationFilterProps {
@@ -32,7 +28,7 @@ export function SituationFilter({ applications, value, onChange }: SituationFilt
           value: situation,
           label: SITUATION_LABELS[situation],
           count: countOfSituation(situation),
-          dotClass: DOT_CLASS[situation],
+          tone: SITUATION_TONES[situation],
         })),
       ]}
     />

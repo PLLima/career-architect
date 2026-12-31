@@ -161,6 +161,7 @@ export const makeDigest = ({ look, ...patch }: Partial<Omit<Digest, 'look'>> & {
     state: 'finished',
     last_at: '2026-12-24T08:00:00+00:00',
     is_due: false,
+    needs_wish: false,
     left_today: 1,
     read_jobs: 1200,
     waiting_pages: 0,

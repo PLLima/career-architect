@@ -62,6 +62,10 @@ from src.utils.page_reader import read_page
 from src.utils.running_work import raise_if_stopped
 from src.utils.site_answers import UnreadablePageError
 
+NO_WISH_YET = (
+    "Choose at least one field of work under What You Look For, or add an active focus area to "
+    "your Career Database. Then look for jobs again."
+)
 NO_LOOK_YET = "There is no look to go on with yet: look for jobs first."
 JOB_GONE = "This job is no longer open: its page is gone."
 NO_PAUSE_YET = "The site asks for a pause: try again in a few minutes."
@@ -76,6 +80,13 @@ NO_COUNTRY = (
     "The list does not say in which country this job is: add it with Add Application in "
     "Applications."
 )
+
+
+class NoWishError(RuntimeError):
+    """Raised when nobody knows yet what to look for."""
+
+    def __init__(self) -> None:
+        super().__init__(NO_WISH_YET)
 
 
 class NoLookError(RuntimeError):
@@ -293,6 +304,8 @@ class JobDigest:
         end = LOOKS.begin(self._owner_id)
         try:
             raise_if_stopped()
+            if not self._now().relevance.judge.wanted.has_wish:
+                raise NoWishError
             if not goes_on:
                 self._digests.begin_look(local_now().date().isoformat())
             now = self._now()

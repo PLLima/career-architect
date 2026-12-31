@@ -89,11 +89,11 @@ Each of these was tried on December 29, 2026, or is from the studies of that day
 
 ### What the settings should ask
 
-Until there are settings, the digest looks for the active focus areas of the Career Database and for quantitative finance, and you can change that in the view itself. These are suggestions for the [first questions](#first-questions-for-each-view), to decide together:
+Until there are settings, the digest looks for the active focus areas of the Career Database, with quantitative finance next to those that are close to it, and you can change that in the view itself. These are suggestions for the [first questions](#first-questions-for-each-view), to decide together:
 
 | Question | Today | Suggestion |
 | :--- | :--- | :--- |
-| **Fields** | Active focus areas, and quantitative finance for everybody | Say for each focus area whether it steers the digest, and add fields that are in no focus area. Quantitative finance is no longer added by itself |
+| **Fields** | Active focus areas, with quantitative finance next to data, software and science; without any, the digest asks | Say for each focus area whether it steers the digest, and add fields that are in no focus area. Quantitative finance is no longer added by itself |
 | **Level** | Internships while a degree is ongoing, else regular jobs | Ask once, with the end of the degree as a hint |
 | **Length and start** | Not looked at | The shortest and longest length, and the months in which you can start |
 | **Places** | Everywhere, or a list of countries | Cities with a distance, remote work, and where you would move to |

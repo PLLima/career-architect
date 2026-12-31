@@ -25,7 +25,7 @@ from src.api.digest_schemas import (
     RegionsOfCountry,
     SourcesSwitch,
 )
-from src.api.digest_service import JobDigest, NoLookError
+from src.api.digest_service import JobDigest, NoLookError, NoWishError
 from src.api.digest_wishes import DigestSettings
 from src.api.profile_routes import profile_mutation_errors
 from src.api.safe_to_stop import run_for_page
@@ -50,7 +50,7 @@ def _digest_errors() -> Iterator[None]:
     with profile_mutation_errors():
         try:
             yield
-        except (LookUnderWayError, NoLookLeftError, NoLookError) as exc:
+        except (LookUnderWayError, NoLookLeftError, NoLookError, NoWishError) as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

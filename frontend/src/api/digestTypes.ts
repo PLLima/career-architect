@@ -202,6 +202,8 @@ export interface DigestLook {
   last_at: string | null;
   /** This is the first opening of a day. */
   is_due: boolean;
+  /** No field of work is known yet, so a look could find nothing. */
+  needs_wish: boolean;
   left_today: number;
   read_jobs: number;
   /** Pages of jobs that wait for the next look. */

@@ -99,6 +99,11 @@ class Wanted:  # pylint: disable=too-many-instance-attributes
     # Whether a job is left out that is only for citizens, or sponsors no visa.
     needs_permit: bool = False
 
+    @property
+    def has_wish(self) -> bool:
+        """Whether some field of work, or a word of a title, is looked for."""
+        return bool(self.fields or self.own_fields or self.also)
+
     @cached_property
     def countries(self) -> frozenset[str]:
         """The countries of the places."""

@@ -67,6 +67,8 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     digest: () => open(),
     // Before anything was asked of any site.
     digestFirst: () => open('first'),
+    // Nobody knows yet what to look for.
+    digestNoWish: () => open('noWish'),
     // By itself, because it is the first time on a day.
     digestLooking: async () => {
       await withLook([lookProgress], false);

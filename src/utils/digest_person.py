@@ -19,9 +19,12 @@ from src.utils.job_wishes import Wanted
 from src.utils.latex_formatting import nfkd_key
 from src.utils.match_career import Career, read_career
 
-# Looked for besides the focus areas, for everybody. User Settings will ask for it one day, and
-# this is the only place that says it until then.
-DEFAULT_EXTRA_FIELDS: Final = ("quant",)
+# Fields that are looked for, too, by whoever has one of these among their focus areas, because
+# much of the work is alike. User Settings will ask for it one day, and this is the only place
+# that says it until then.
+_ALSO_FIELDS: Final[Mapping[str, frozenset[str]]] = {
+    "quant": frozenset({"software", "data", "machine_learning", "science"}),
+}
 
 FieldOrigin = Literal["focus_area", "extra"]
 
@@ -174,10 +177,13 @@ def read_person(profile: Mapping[str, Any], month: str) -> Person:
     in_focus = {choice.key: choice for choice in focus}
     known = [in_focus.get(key, FieldChoice(key, one.name, "extra")) for key, one in FIELDS.items()]
     own = [choice for choice in focus if choice.words]
-    extra = [key for key in DEFAULT_EXTRA_FIELDS if key not in in_focus]
+    also = [
+        key for key, near in _ALSO_FIELDS.items() if key not in in_focus and near & in_focus.keys()
+    ]
     return Person(
         choices=(*known, *own),
-        default_fields=(*in_focus, *extra),
+        # None without an active focus area: nobody knows then what they look for.
+        default_fields=(*in_focus, *also),
         default_levels=(
             ("internship",) if _is_studying(profile, month) else tuple(levels_since(["regular"]))
         ),

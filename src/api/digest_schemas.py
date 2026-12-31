@@ -249,6 +249,8 @@ class LookState(BaseModel):
     state: LookStateName
     last_at: str | None = None
     is_due: bool = False
+    # Whether no field of work is known yet, so that a look could find nothing.
+    needs_wish: bool = False
     left_today: int
     read_jobs: int = 0
     # Pages that the next look opens, because one look opens only so many.

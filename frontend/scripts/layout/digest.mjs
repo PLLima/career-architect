@@ -178,6 +178,7 @@ const DIGEST = {
     state: 'finished',
     last_at: YESTERDAY,
     is_due: false,
+    needs_wish: false,
     left_today: 1,
     read_jobs: 48_212,
     waiting_pages: 12,
@@ -189,6 +190,11 @@ export const DIGEST_STATES = {
   first: {
     jobs: [],
     look: { state: 'never', last_at: null, is_due: true, left_today: 2, read_jobs: 0 },
+  },
+  noWish: {
+    jobs: [],
+    defaults: { fields: [], levels: ['regular', 'senior', 'lead'] },
+    look: { state: 'never', last_at: null, needs_wish: true, left_today: 2, read_jobs: 0 },
   },
   due: { look: { is_due: true, left_today: 2 } },
   elsewhere: { look: { state: 'running' } },

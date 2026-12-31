@@ -1,6 +1,7 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LookEvent } from '../../api/digestTypes';
+import { accessibilityProblems } from '../../test/axe';
 import { makeDigest, makeFoundJob, makeProgress, makeSource } from '../../test/digest';
 import { renderDigest } from '../../test/renderDigest';
 
@@ -39,6 +40,24 @@ describe('the look for jobs', () => {
     press('Look for Jobs');
     expect(spy).toHaveBeenCalledExactlyOnceWith(false, expect.anything(), expect.anything());
     expect(panel()).not.toHaveTextContent('started by itself');
+  });
+
+  it('begins with what somebody looks for when nobody knows it', async () => {
+    const { api } = await renderDigest(
+      makeDigest({
+        jobs: [],
+        defaults: { fields: [], levels: ['regular'] },
+        look: { state: 'never', last_at: null, needs_wish: true, left_today: 2, read_jobs: 0 },
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'First, say what you look for' })).toBeVisible();
+    expect(button('Look for Jobs')).toBeNull();
+    expect(await accessibilityProblems()).toEqual([]);
+    const { spy } = holdLook(api);
+    press('Choose What You Look For');
+    const dialog = within(screen.getByRole('dialog', { name: 'What You Look For' }));
+    expect(dialog.getByText('Now: none, because it has no active focus area yet.')).toBeVisible();
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('shows how far it is, says it now and then, and can be stopped', async () => {

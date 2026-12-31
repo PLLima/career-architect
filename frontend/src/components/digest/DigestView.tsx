@@ -142,7 +142,11 @@ export function DigestView({
         )}
         {digest ? (
           <>
-            <LookPanel jobDigest={jobDigest} digest={digest} />
+            <LookPanel
+              jobDigest={jobDigest}
+              digest={digest}
+              onChooseWish={() => setDialog({ form: 'wanted' })}
+            />
             <div
               ref={tabsRef}
               className="flex flex-wrap items-center justify-between gap-3"

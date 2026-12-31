@@ -27,7 +27,7 @@ Without a choice of yours, the digest follows your Career Database:
 
 | Question | What it uses |
 | :--- | :--- |
-| Fields of work | Your active focus areas, and quantitative finance |
+| Fields of work | Your active focus areas, with quantitative finance when one of them is close to it, such as data or software |
 | Kinds of jobs | Internships while a degree is ongoing, or else regular, senior and management jobs |
 | Countries | All |
 

@@ -31,7 +31,7 @@ class PersonTest(unittest.TestCase):
         return read_person(student(**sections), MONTH)
 
     def test_fields_come_from_the_focus_areas(self) -> None:
-        """The known ones by their names, an own one by its words, and quant for everybody."""
+        """The known ones by their names, and an own one by its words."""
         person = self._person(
             focusAreas=[
                 _area("Machine Learning"),
@@ -62,10 +62,16 @@ class PersonTest(unittest.TestCase):
         self.assertEqual(kept, ["health_care", "quant", "focus-origami"])
         self.assertEqual(person.fields_now(["focus-gone", "nonsense"]), [])
 
-    def test_quant_is_there_once(self) -> None:
-        """Also for somebody whose focus area it is."""
-        person = self._person(focusAreas=[_area("Quantitative Finance")])
-        self.assertEqual(person.default_fields.count("quant"), 1)
+    def test_quant_is_for_those_who_do_similar_work(self) -> None:
+        """Once for somebody whose focus area it is, and never for a nurse."""
+        for area, fields in (
+            ("Quantitative Finance", ("quant",)),
+            ("Software Engineering", ("software", "quant")),
+            ("Nursing", ("health_care",)),
+        ):
+            with self.subTest(area):
+                self.assertEqual(self._person(focusAreas=[_area(area)]).default_fields, fields)
+        self.assertEqual(self._person(focusAreas=[]).default_fields, ())
 
     def test_internships_while_somebody_studies(self) -> None:
         """A degree that goes on this month, and not a course or one that is over."""

@@ -48,9 +48,20 @@ const openTab = (app, name) => app.page.getByRole('tab', { name }).click();
 const seesEnd = (app, text) =>
   panel(app).getByText(text, { exact: true }).waitFor({ timeout: LOOK_MS });
 
+/** Says what the invented person looks for, who has no focus area that says it. */
+async function choose(app) {
+  await app.button('Choose What You Look For').click();
+  const dialog = app.page.getByRole('dialog', { name: 'What You Look For' });
+  await dialog.getByRole('radio', { name: /^Choose myself/ }).first().check();
+  await dialog.getByRole('checkbox', { name: 'Quantitative Finance' }).check();
+  await app.button('Save Choices', true, dialog).click();
+  await dialog.waitFor({ state: 'hidden' });
+}
+
 /** Opens the Job Digest for the first time, and has it look for jobs. */
 async function look(app) {
   await openDigest(app);
+  await choose(app);
   await app.button('Look for Jobs').click();
   await seesEnd(app, '3 new jobs today');
 }
@@ -63,6 +74,10 @@ export const digestTests = {
     // Long enough for a look that nobody asked for.
     await app.page.waitForTimeout(1000);
     await app.expect('The pages that were opened', () => opened(app), []);
+    await app.sees('First, say what you look for', panel(app));
+    await app.expect('A look for nothing', () => app.button('Look for Jobs').count(), 0);
+    await choose(app);
+    await app.expect('What was offered instead', () => app.button('Choose What You Look For').count(), 0);
     await app.button('Look for Jobs').click();
     await app.sees(/^\d of 4 lists read$/, panel(app));
     await app.sees(app.button('Stop', true, panel(app)));
@@ -80,6 +95,7 @@ export const digestTests = {
   'DIG-2': async (app) => {
     await app.openInWindow();
     await openDigest(app);
+    await choose(app);
     await app.button('Look for Jobs').click();
     await app.goTo(5);
     await app.closeWindow();
@@ -215,7 +231,7 @@ export const digestTests = {
     await openDigest(app);
     const dialog = app.page.getByRole('dialog', { name: 'What You Look For' });
     const never = dialog.getByLabel(/^Words that never fit/);
-    await app.button('What You Look For').click();
+    await app.button('What You Look For', true).click();
     await dialog
       .getByRole('group', { name: 'Fields of work', exact: true })
       .getByRole('radio', { name: /^Choose myself/ })
@@ -308,6 +324,7 @@ export const digestTests = {
   },
   'DIG-12': async (app) => {
     await openDigest(app);
+    await choose(app);
     await app.conditions({ offline: true });
     await app.button('Look for Jobs').click();
     await app.sees(/^None of the sites could be reached\./, panel(app).getByRole('alert'));

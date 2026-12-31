@@ -144,6 +144,12 @@ class DigestApiTest(unittest.TestCase):
         # The checks of a form name the field, too (`describeError` of the interface).
         return detail if isinstance(detail, str) else f"{detail[0]['loc'][-1]}: {detail[0]['msg']}"
 
+    def _save(self, **changed: Any) -> dict[str, Any]:
+        answer = self.client.put("/api/digest/settings", json={**SETTINGS, **changed})
+        self.assertEqual(answer.status_code, 200, answer.text)
+        digest: dict[str, Any] = answer.json()
+        return digest
+
     def _job(self, title: str) -> dict[str, Any]:
         return next(job for job in self._digest()["jobs"] if job["title"] == title)
 
@@ -233,6 +239,17 @@ class FirstLookTest(DigestApiTest):
             self.assertEqual(self._look()[-1][0], "done")
             self.assertEqual(self._digest()["look"]["left_today"], 1)
             self.assertFalse(any(job["is_new"] for job in self._digest()["jobs"]))
+
+    def test_a_look_for_nothing_is_refused(self) -> None:
+        """Nobody knows what to look for, so nothing is counted or asked of a site."""
+        self.db.professionals.docs[0]["focusAreas"] = []
+        look = self._digest()["look"]
+        self.assertEqual((look["needs_wish"], look["is_due"]), (True, False))
+        refused = self._refused("POST", "/look", {"goes_on": False}, status=409)
+        self.assertIn("Choose at least one field of work under What You Look For", refused)
+        self.assertEqual(self.db.jobDigests.docs, [])
+        self._save(also=["nurse"])
+        self.assertFalse(self._digest()["look"]["needs_wish"])
 
     def test_going_on_before_the_first_look(self) -> None:
         """There is nothing to go on with."""
@@ -354,12 +371,6 @@ class OneLookAtATimeTest(DigestApiTest):
 
 class SettingsTest(DigestApiTest):
     """What somebody looks for."""
-
-    def _save(self, **changed: Any) -> dict[str, Any]:
-        answer = self.client.put("/api/digest/settings", json={**SETTINGS, **changed})
-        self.assertEqual(answer.status_code, 200, answer.text)
-        digest: dict[str, Any] = answer.json()
-        return digest
 
     def _titles(self, digest: dict[str, Any]) -> set[str]:
         return {job["title"] for job in digest["jobs"]}

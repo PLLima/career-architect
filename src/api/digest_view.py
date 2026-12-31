@@ -167,8 +167,9 @@ class DigestNow:
     def _look(self) -> LookState:
         stored, look, today = self.stored, self.stored.look, self.today.isoformat()
         left = stored.looks_left(today)
+        needs_wish = not self.relevance.judge.wanted.has_wish
         if look is None:
-            return LookState(state="never", left_today=left)
+            return LookState(state="never", left_today=left, needs_wish=needs_wish)
         done = [stored.states[one.key] for one in self.chosen if stored.is_done(one.key)]
         # A list that was chosen after today's look is read by going on.
         is_whole = look.day != today or len(done) == len(self.chosen)
@@ -176,7 +177,8 @@ class DigestNow:
         return LookState(
             state="running" if self.is_looking else "finished" if is_finished else "unfinished",
             last_at=_moment(look.finished_at or look.started_at),
-            is_due=look.day != today and not self.is_looking,
+            is_due=look.day != today and not self.is_looking and not needs_wish,
+            needs_wish=needs_wish,
             left_today=left,
             read_jobs=sum(state.read for state in done if state.status in _WAS_READ),
             waiting_pages=sum(state.waiting for state in done),

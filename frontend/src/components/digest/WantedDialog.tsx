@@ -89,7 +89,11 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
         label="Fields of work"
         isFirst
         follows={draft.followsFields}
-        followed={`Now: ${listOf(defaults.fields.map(nameOf))}.`}
+        followed={
+          defaults.fields.length > 0
+            ? `Now: ${listOf(defaults.fields.map(nameOf))}.`
+            : 'Now: none, because it has no active focus area yet.'
+        }
         options={fields.map(({ key, name, from }) => ({
           value: key,
           label: name,

@@ -1,4 +1,4 @@
-import { ArrowRight, Loader2, Search, Square } from 'lucide-react';
+import { ArrowRight, Loader2, Search, SlidersHorizontal, Square } from 'lucide-react';
 import { type RefObject, useRef } from 'react';
 import type { Digest, DigestProgress } from '../../api/digestTypes';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
@@ -155,15 +155,36 @@ function LastLook({
   );
 }
 
+/** The first step of somebody whose Career Database does not say yet what they look for. */
+function WishFirst({ onChoose }: { onChoose: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+      <div className="min-w-0 flex-1 basis-60 space-y-1">
+        <h4 className="cursor-text select-text text-xs font-semibold text-text-primary">
+          First, say what you look for
+        </h4>
+        <p className={TEXT_CLASS}>
+          Choose at least one field of work, from nursing to software. The active focus areas of
+          your Career Database count, too, once you have some.
+        </p>
+      </div>
+      <ActionButton icon={SlidersHorizontal} className={primaryButtonClass} onClick={onChoose}>
+        Choose What You Look For
+      </ActionButton>
+    </div>
+  );
+}
+
 interface LookPanelProps {
   jobDigest: JobDigest;
   digest: Digest;
+  onChooseWish: () => void;
 }
 
 /** The look for jobs: what it is about, how far it is, and what the last one found. */
-export function LookPanel({ jobDigest, digest }: LookPanelProps) {
+export function LookPanel({ jobDigest, digest, onChooseWish }: LookPanelProps) {
   const { look, isElsewhere, start, stop } = jobDigest;
-  const { state, left_today: left } = digest.look;
+  const { state, left_today: left, needs_wish: needsWish } = digest.look;
   const titleRef = useRef<HTMLHeadingElement>(null);
   // The button to stop it.
   useFocusWhenGone(look.isRunning, titleRef);
@@ -194,7 +215,7 @@ export function LookPanel({ jobDigest, digest }: LookPanelProps) {
             <LastLook digest={digest} titleRef={titleRef} />
           )}
           <div className="flex flex-wrap items-center gap-2">
-            {canGoOn && (
+            {canGoOn && !needsWish && (
               <ActionButton
                 icon={ArrowRight}
                 className={primaryButtonClass}
@@ -203,7 +224,7 @@ export function LookPanel({ jobDigest, digest }: LookPanelProps) {
                 Go On
               </ActionButton>
             )}
-            {(isFirst || left > 0) && (
+            {(isFirst || left > 0) && !needsWish && (
               <ActionButton
                 icon={Search}
                 className={canGoOn ? secondaryButtonClass : primaryButtonClass}
@@ -215,6 +236,7 @@ export function LookPanel({ jobDigest, digest }: LookPanelProps) {
           </div>
         </div>
       )}
+      {needsWish && !look.isRunning && !isElsewhere && <WishFirst onChoose={onChooseWish} />}
       {look.error && (
         <p
           role="alert"

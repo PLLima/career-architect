@@ -182,6 +182,7 @@ Entries, their form and their checks.
 
 Drafts, files and pasted pictures.
 
+- **Ordinary Drafts Looked Like Deletions.** A draft card in Career Intake had a reddish border, almost like a deletion, and **Suggested** had a color although it only informs. Drafts now have an orange edge and say **To review**, **Suggested** is neutral, and only a deletion has a red edge.<br><sub>December 31, 2026 · `edb4bd7` · `MultimodalIntakeView.test.tsx`, `AttachmentChips.test.tsx`, layout views `drafts`, `draftDelete`, `intakeFiles`, `intakeFailedFiles`, INT-4, INT-9</sub>
 - **A Long File Was Cut Without a Word.** A long file was cut, and nothing said so.<br><sub>December 28, 2026 · `6e98cac` · `test_attached_files.py`, `test_career_intake.py`, `jobContextAttachments.test.ts`, `AttachmentChips.test.tsx`, layout view `longFile`, INT-19, APP-21</sub>
 - **Long Notes Were Cut Without a Word.** Long notes were cut at 18,000 characters. Gemini gets 60,000, and the reply says when that was not enough.<br><sub>December 27, 2026 · `7e10cec` · `test_career_intake.py`</sub>
 - **A Missing Education Type.** A draft without an education type was refused, but the message did not say which field was wrong.<br><sub>December 24, 2026 · `d364fd1` · `SectionItemModal.test.tsx`</sub>
@@ -291,6 +292,8 @@ What every view shares.
 
 - **Missing Thousands Separators in Service Counts.** Counts formatted by the service omitted the comma for thousands while the interface included it (`13,600`). Both now format thousands the same way.<br><sub>December 31, 2026 · `test_user_facing_texts.py`, `test_digest_look.py`, `countOf.test.ts`</sub>
 - **Dialog Close Button Wrapped Onto Its Own Line.** At a width of 320 pixels, the title block of a dialog left no room for the close button, forcing it onto a line of its own. Title and close button now share the first line, and long titles wrap.<br><sub>December 31, 2026 · `DialogFrame.test.tsx`, `check:layout`</sub>
+- **Notices That Only Inform Were Blue.** Notices about kept work, saved files and texts that are not in English used blue, which means that something is under way. They are neutral now, with an icon that stays beside its text.<br><sub>December 31, 2026 · `dbdc356` · `notices.test.tsx`, layout views `restored`, `unsavedForms`, `entryTitle`, `coreRestored`, `applicationNote`</sub>
+- **System Diagnostics Showed Raw Codes.** System Diagnostics displayed raw codes such as `DEGRADED` and `UNCONFIGURED`. Each part now says **Ready**, **Needs attention**, **Not working** or **Not set up** in a pill with an icon.<br><sub>December 31, 2026 · `dbdc356` · `StudioComponents.test.tsx`, layout view `diagnostics`, INS-2</sub>
 - **A Sentence Squeezed Beside a Button.** In a narrow window, the sentence beside **Commit All to Database** had room for a few letters per line. It takes a line of its own now.<br><sub>December 31, 2026 · `694f08a` · layout views `drafts` and `draftSkills`, in their pictures at 320 px</sub>
 - **A Lost Connection to Gemini in Technical Words.** The message named the exception of a library.<br><sub>December 27, 2026 · `a4655f0` · `test_http_errors.py`, ERR-1</sub>
 - **Diagnostics in Technical Words.** System Diagnostics showed names of errors and settings.<br><sub>December 27, 2026 · `8c76d9b` · `test_health_probes.py`, `test_github_deploy.py`, INS-2, INS-5</sub>

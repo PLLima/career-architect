@@ -270,6 +270,15 @@ class DigestSettings(BaseModel):
         return self
 
 
+def settings_now(person: Person, stored: DigestSettings) -> DigestSettings:
+    """The settings without the fields of focus areas that are no longer there."""
+    if stored.fields is None:
+        return stored
+    fields = person.fields_now(stored.fields)
+    is_lost = not fields and not stored.also
+    return stored.model_copy(update={"fields": None if is_lost else fields})
+
+
 def wanted_by(person: Person, settings: DigestSettings, today: datetime.date) -> Wanted:
     """What somebody looks for on a day, with what the Career Database says about them."""
     age, pay, starts, lasts = (

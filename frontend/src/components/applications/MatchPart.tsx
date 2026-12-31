@@ -14,6 +14,7 @@ import {
 import { type RefObject, useId, useRef, useState } from 'react';
 import type {
   Application,
+  FirstFit,
   Match,
   MatchLine,
   MatchPart as CountedPart,
@@ -24,6 +25,8 @@ import type { MatchRun } from '../../hooks/useMatchChecks';
 import { countOf } from '../../utils/countOf';
 import { localIsoDate } from '../../utils/localTime';
 import { secondaryButtonClass } from '../ui/dialogButtons';
+import { FitNotes } from '../ui/FitNotes';
+import { FitParts } from '../ui/FitParts';
 import { ReasonBox } from '../ui/ReasonBox';
 import { VERDICT_LOOKS } from '../ui/verdictLooks';
 import { WhyButton } from '../ui/WhyButton';
@@ -32,8 +35,8 @@ import { DetailsPart } from './DetailsPart';
 import {
   LINE_KIND_LABELS,
   MATCH_PART_LABELS,
-  NO_MATCH_LABELS,
   canCompare,
+  firstFitText,
   matchLabel,
   proofLabel,
   shownMatch,
@@ -174,9 +177,23 @@ function Reasons({ id, match }: { id: string; match: Match }) {
   );
 }
 
+/** How the number came about that the app works out without AI. */
+const FitReasons = ({ id, fit }: { id: string; fit: FirstFit }) => (
+  <div id={id} className="space-y-2">
+    <FitParts parts={fit.parts} heading="h5" />
+    <p className="cursor-text select-text text-[11px] text-text-muted">
+      The number is the average of these parts, by how much each one counts. It is worked out as in
+      the Job Digest, with the fields that you look for there.
+    </p>
+  </div>
+);
+
+const ABOUT_FIT =
+  'The app worked this out without AI, from the field of the work and from the tools and methods that the job posting names. It is a first idea, and not your chance of being hired. The AI can compare every line of the job posting with your Career Database instead.';
+
 /** What the match means, or what is missing for one. */
 function aboutMatch(application: Application): string {
-  const { match } = application;
+  const { match, first_fit: fit } = application;
   const day = match ? localIsoDate(match.checked_at) : '';
   if (shownMatch(application)) {
     return `Checked on ${day}. It says how much of what the job posting asks for your Career Database proves, not how likely you are to be hired.`;
@@ -186,9 +203,10 @@ function aboutMatch(application: Application): string {
       'There was no job posting, so there is nothing to compare with your Career Database. If there is one after all, select Edit Job Posting, say there whether it is still open, and add its text.',
     no_text:
       'There is nothing to compare with your Career Database, because the job posting has no text. Add it with Edit Job Posting, and then check the match.',
-    older_method: `The match was checked on ${day}, but it is worked out in another way now. Check it again to see it.`,
-    unchecked:
-      'The AI compares every line of the job posting with your Career Database, and the app counts how much of it your entries prove. This is not your chance of being hired.',
+    older_method: `The match was checked on ${day}, but it is worked out in another way now. Check it again to see it.${fit ? ` ${ABOUT_FIT}` : ''}`,
+    unchecked: fit
+      ? ABOUT_FIT
+      : 'The AI compares every line of the job posting with your Career Database, and the app counts how much of it your entries prove. This is not your chance of being hired.',
   }[whyNoMatch(application)];
 }
 
@@ -216,6 +234,7 @@ export function MatchPart({
   const { posting } = application;
   const isRunning = Boolean(run?.isRunning);
   const match = shownMatch(application);
+  const fit = match ? null : application.first_fit;
   const canCheck = canCompare(posting);
   const [showsWhy, setShowsWhy] = useState(false);
   const whyRef = useRef<HTMLButtonElement>(null);
@@ -230,10 +249,11 @@ export function MatchPart({
     <DetailsPart title="Match" icon={Scale} headingRef={headingRef}>
       <div className="space-y-0.5">
         <p className="cursor-text select-text text-sm font-semibold wrap-anywhere text-text-primary">
-          {match ? matchLabel(match) : NO_MATCH_LABELS[whyNoMatch(application)]}
+          {match ? matchLabel(match) : firstFitText(application)}
         </p>
         <p className={`${TEXT_CLASS} text-text-muted`}>{aboutMatch(application)}</p>
       </div>
+      {fit && <FitNotes notes={fit.notes} />}
       {match?.outdated && (
         <OutdatedNote>
           The job posting, your answers or your Career Database changed after that.{' '}
@@ -258,7 +278,7 @@ export function MatchPart({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {match && (
+        {(match ?? fit) && (
           <WhyButton
             ref={whyRef}
             isOpen={showsWhy}
@@ -317,6 +337,7 @@ export function MatchPart({
         )}
       </div>
       {match && showsWhy && <Reasons id={whyId} match={match} />}
+      {fit && showsWhy && <FitReasons id={whyId} fit={fit} />}
     </DetailsPart>
   );
 }

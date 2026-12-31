@@ -92,6 +92,63 @@ class MatchTest(ApplicationsTest):
         return self.listed()[0]["match"]
 
 
+class FirstFitTest(MatchTest):
+    """What the app works out without a model, as long as none has compared the posting."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.posting["title"] = "Compiler Intern"
+        self.posting["description"] = (
+            "You will write compilers in Python and Rust, and test them with Docker. "
+            "You are pursuing a PhD."
+        )
+
+    def first_fit(self) -> Any:
+        """What the list shows."""
+        return self.listed()[0]["first_fit"]
+
+    def test_it_is_there_until_a_model_has_compared(self) -> None:
+        """The same number as in the Job Digest, with its reasons, and nothing is stored."""
+        writes = self.db.applications.writes
+        fit = self.first_fit()
+        field, skills = fit["parts"]
+        self.assertEqual((fit["score"], fit["level"]), (67, "good"))
+        self.assertEqual((field["percent"], field["share"]), (100, 50))
+        self.assertEqual((skills["percent"], skills["share"]), (33, 50))
+        self.assertEqual((skills["met"], skills["missing"]), (["Python"], ["Rust", "Docker"]))
+        self.assertEqual(fit["notes"], ["Asks for a PhD, or for studies that lead to one."])
+        self.assertEqual(self.db.applications.writes, writes)
+
+        self.assertEqual(self.check().status_code, 200)
+        self.assertIsNone(self.first_fit())
+        # A match of an older method has no number any more.
+        self.application["matchScore"]["methodVersion"] = -1
+        self.assertEqual(self.first_fit(), fit)
+
+    def test_it_follows_what_the_person_looks_for(self) -> None:
+        """The fields of the Job Digest count, once they are chosen."""
+        self.db.jobDigests.docs.append({"_id": self.owner, "settings": {"fields": ["finance"]}})
+        field = self.first_fit()["parts"][0]
+        self.assertEqual((field["percent"], field["met"]), (0, []))
+
+    def test_only_the_tools_count_without_a_wish(self) -> None:
+        """Nobody has to look for a field, and too few tools give no number then."""
+        self.profile["focusAreas"] = []
+        fit = self.first_fit()
+        field, skills = fit["parts"]
+        self.assertEqual((fit["score"], field["percent"], skills["share"]), (33, None, 100))
+        self.assertIn("you chose no field in the Job Digest", field["reason"])
+        self.posting["description"] = "You will write compilers in Python."
+        self.assertIsNone(self.first_fit())
+
+    def test_there_is_none_without_a_posting(self) -> None:
+        """An event, or a posting without its text, has nothing to count."""
+        self.posting["status"] = "none"
+        self.assertIsNone(self.first_fit())
+        self.posting.update({"status": "open", "description": " "})
+        self.assertIsNone(self.first_fit())
+
+
 class CheckingTest(MatchTest):
     """Asking for a match."""
 

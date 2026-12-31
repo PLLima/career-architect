@@ -75,6 +75,8 @@ The match then says that it has to be checked again.
 - **After a change** of the posting, your answers or the entries behind it, the match says that it is out of date.
 - **The reasons are hidden** until you select **Show Why**.
 
+**Before AI has compared it**, an application shows a first idea, such as **Good fit · 68% (without AI)**. The app counts it by itself, as in the [Job Digest](job-digest.md#how-well-a-job-fits): the field of work, and how many of the tools and methods that the posting names are in your Career Database. It knows nothing about the other lines of the posting, so it can be far from the match.
+
 Every application says how it stands with its match: the number, that it is out of date, that it was not checked, or that there is no job description or posting to compare.
 
 The number says how much your entries prove. It does not say how likely you are to be hired.
@@ -85,7 +87,7 @@ The numbers of all applications, of those waiting for you, of those waiting for 
 
 You can filter and sort by status, match, company, country, source, event, stage, how you applied, the state of the posting and the day you applied.
 
-Applications without a job description or posting have their own entry in the filter **Match**, so **Not checked** holds only those that can be checked.
+Applications without a job description or posting have their own entry in the filter **Match**, so **Not checked with AI** holds only those that can be checked. When you sort by **Match**, the ones that AI has compared come first, and then the others by their fit.
 
 ## What else belongs to it
 

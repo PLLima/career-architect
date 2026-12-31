@@ -40,6 +40,7 @@ from src.api.application_schemas import (
     StatusStep,
     StoredAnswer,
 )
+from src.api.fit_view import FirstFit
 from src.api.posting_view import sorted_posting
 from src.api.profile_schemas import DocumentArchiveCollection
 from src.db.application_match import read_match, stored_match
@@ -57,6 +58,7 @@ from src.db.application_records import (
     was_sent,
 )
 from src.db.client import DatabaseClient, build_professional_id_match
+from src.db.first_fit import FirstFits
 from src.db.professional_crud import (
     MAX_WRITE_ATTEMPTS,
     ProfileBusyError,
@@ -310,6 +312,7 @@ class ApplicationRepository:
         self._profile = profile
         self._owner_id = profile["_id"]
         self._owner = {"professionalId": build_professional_id_match(profile["_id"])}
+        self._first_fits = FirstFits(self._db, profile)
 
     @cached_property
     def _career(self) -> Career:
@@ -341,6 +344,13 @@ class ApplicationRepository:
         if application.posting.status == "none":
             return None
         return read_match(record.get("matchScore"), lambda: self._to_compare(application))
+
+    def _first_fit_of(self, application: ApplicationSchema) -> FirstFit | None:
+        """What the app works out by itself, as long as there is no match by a model to show."""
+        posting, match = application.posting, application.match
+        if posting.status == "none" or (match and match.outdated != "method"):
+            return None
+        return self._first_fits.of(posting.title, posting.description)
 
     def _format(self, stored: list[dict[str, Any]]) -> list[ApplicationSchema]:
         posting_ids = [application.get("jobPostingId") for application in stored]
@@ -398,6 +408,7 @@ class ApplicationRepository:
                 _posting_to_read(application) or _foreign_texts(application)
             )
             application.match = self._match_of(record, application)
+            application.first_fit = self._first_fit_of(application)
         return sorted(formatted, key=lambda application: application.updated_at, reverse=True)
 
     def list_applications(self) -> list[ApplicationSchema]:

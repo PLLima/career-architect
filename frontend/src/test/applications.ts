@@ -1,6 +1,7 @@
 import type {
   Application,
   EnglishDraft,
+  FirstFit,
   Match,
   MatchLine,
   PostingBrief,
@@ -57,6 +58,21 @@ export const makeLine = (patch: Partial<MatchLine> = {}): MatchLine => ({
   proof: [{ section: 'skills', id: 'sk-1', title: 'Python' }],
   note: '',
   ...patch,
+});
+
+/** What the app worked out by itself about a posting that no model has compared. */
+export const makeFirstFit = (overrides: Partial<FirstFit> = {}): FirstFit => ({
+  score: 67,
+  level: 'good',
+  parts: [
+    {
+      name: 'field', percent: 100, share: 50, met: ['Software Engineering'], missing: [],
+      reason: 'The title names it.',
+    },
+    { name: 'skills', percent: 33, share: 50, met: ['Python'], missing: ['Rust', 'Docker'], reason: '' },
+  ],
+  notes: ['Asks for a PhD, or for studies that lead to one.'],
+  ...overrides,
 });
 
 /** A match whose parts add up to its number, with one condition that does not fit. */
@@ -183,6 +199,7 @@ export function makeApplication({
     notes_original: '',
     needs_english: false,
     match: null,
+    first_fit: null,
     created_at: '2026-11-30T09:00:00+00:00',
     updated_at: '2026-12-01T10:00:00+00:00',
     ...patch,

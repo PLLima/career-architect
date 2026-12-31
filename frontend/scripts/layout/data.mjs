@@ -367,6 +367,31 @@ const line = (kind, verdict, more = {}) => ({
 const numbered = (lines) =>
   lines.map((item, index) => ({ ...item, text: `${index + 1}. ${item.text}` }));
 
+/** What the app worked out without AI about a position that AI has not compared yet. */
+const FIRST_FIT = {
+  score: 58,
+  level: 'good',
+  parts: [
+    {
+      name: 'field',
+      percent: 100,
+      share: 50,
+      met: ['Embedded, Chips and Robotics', 'Mechanical and Aerospace Engineering'],
+      missing: [],
+      reason: 'The title names it.',
+    },
+    {
+      name: 'skills',
+      percent: 17,
+      share: 50,
+      met: ['Rust'],
+      missing: ['MATLAB', 'Simulink', 'Model-Based Systems Engineering', 'Kubernetes', 'Docker'],
+      reason: '',
+    },
+  ],
+  notes: ['Asks for a PhD, or for studies that lead to one.', 'Asks for German and Dutch.'],
+};
+
 /** How a position matches: with every kind of line, without a condition that does not fit, or old. */
 const matchOf = (index) =>
   [
@@ -506,7 +531,8 @@ const application = (index) => {
     company_research_original: 'Construit des simulateurs.',
     notes_original: '',
     needs_english: index % 4 === 3,
-    match: matchOf(index),
+    match: index === 3 ? null : matchOf(index),
+    first_fit: index === 3 ? FIRST_FIT : null,
     notes: 'Met at the forum: https://example.com/a-long-link/that-has-no/place-to-break-anywhere-at-all',
     created_at: '2026-11-30T09:00:00+00:00',
     updated_at: '2026-12-01T10:00:00+00:00',

@@ -25,6 +25,10 @@ _SKILLS_SHARE: Final = 50
 MIN_TOOLS: Final = 3
 # A job whose text names too few tools, or was not read, has little to prove that it fits.
 _MOST_WITHOUT_TOOLS: Final = 70
+_NO_WISH: Final = (
+    "The field of work does not count, because your Career Database has no active focus area, "
+    "and you chose no field in the Job Digest."
+)
 
 # What the title of a job asks for that a number cannot weigh, because it can rule a person out.
 _PHD_TITLE = re.compile(r"\b(?:ph\.?d|doctora(?:te|l)|postdoc)", re.IGNORECASE)
@@ -84,7 +88,9 @@ class Fit:
     parts: tuple[FitPart, ...] = field(default=())
 
 
-def _field_part(judged: Judgment, share: int) -> FitPart:
+def _field_part(judged: Judgment, share: int, *, has_wish: bool) -> FitPart:
+    if not has_wish:
+        return FitPart("field", None, 0, reason=_NO_WISH)
     if judged.is_in_title:
         reason = "The title names it." if judged.fields else "The title has one of your own words."
         return FitPart("field", 100, share, judged.fields, reason=reason)
@@ -95,12 +101,17 @@ def _field_part(judged: Judgment, share: int) -> FitPart:
     return FitPart("field", 0, share, reason="Its field of work is not known yet.")
 
 
-def count_fit(judged: Judgment, tools: Sequence[str], proven: Collection[str]) -> Fit:
-    """The number for a job, from its field and from the tools that its text names."""
+def count_fit(
+    judged: Judgment, tools: Sequence[str], proven: Collection[str], *, has_wish: bool = True
+) -> Fit:
+    """
+    The number for a job, from its field and from the tools that its text names. Without a wish
+    for some field, only the tools count.
+    """
     met = tuple(tool for tool in tools if tool in proven)
     missing = tuple(tool for tool in tools if tool not in proven)
     if len(tools) < MIN_TOOLS:
-        part = _field_part(judged, 100)
+        part = _field_part(judged, 100, has_wish=has_wish)
         reason = "The text names too few tools and methods to count them."
         score = min(part.percent or 0, _MOST_WITHOUT_TOOLS)
         return Fit(
@@ -110,8 +121,8 @@ def count_fit(judged: Judgment, tools: Sequence[str], proven: Collection[str]) -
         )
     percent = (200 * len(met) + len(tools)) // (2 * len(tools))
     parts = (
-        _field_part(judged, _FIELD_SHARE),
-        FitPart("skills", percent, _SKILLS_SHARE, met, missing),
+        _field_part(judged, _FIELD_SHARE, has_wish=has_wish),
+        FitPart("skills", percent, _SKILLS_SHARE if has_wish else 100, met, missing),
     )
     score = (sum(part.share * (part.percent or 0) for part in parts) + 50) // 100
     return Fit(score, level_of(score), parts)

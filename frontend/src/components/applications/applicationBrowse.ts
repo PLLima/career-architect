@@ -17,7 +17,7 @@ import {
   distinctOptions,
 } from '../../utils/browse';
 import { CHANNEL_LABELS, POSTING_STATUS_LABELS, SOURCE_LABELS, optionsOf } from './applicationMeta';
-import { MATCH_LEVEL_LABELS, NO_NUMBER_LABEL, canCompare, shownMatch } from './matchMeta';
+import { NO_NUMBER_LABEL, canCompare, shownMatch } from './matchMeta';
 
 /** The filter that `SituationFilter` shows, instead of a list. */
 export const SITUATION_FILTER = 'situation';
@@ -38,19 +38,34 @@ export const applicationText = ({ posting, notes, ...application }: Application)
   ].join(' ');
 
 const MATCH_FILTER_LABELS = {
-  ...MATCH_LEVEL_LABELS,
+  strong: 'Strong match or fit',
+  good: 'Good match or fit',
+  partial: 'Partial match or fit',
+  weak: 'Weak match or fit',
   no_number: NO_NUMBER_LABEL,
-  unchecked: 'Not checked',
+  unchecked: 'Not checked with AI',
   nothing_to_compare: 'No job description or posting',
 } as const;
 
-/** How well an application matches, or whether that can be checked. */
-const matchKey = (application: Application): keyof typeof MATCH_FILTER_LABELS => {
+/** What the filter finds an application by: how well it matches, and whether AI has said so. */
+const matchKeys = (application: Application): (keyof typeof MATCH_FILTER_LABELS)[] => {
   const match = shownMatch(application);
   if (match) {
-    return match.level ?? 'no_number';
+    return [match.level ?? 'no_number'];
   }
-  return canCompare(application.posting) ? 'unchecked' : 'nothing_to_compare';
+  if (!canCompare(application.posting)) {
+    return ['nothing_to_compare'];
+  }
+  return application.first_fit ? ['unchecked', application.first_fit.level] : ['unchecked'];
+};
+
+/** More than any number: a match counts more than a fit, because the two are not alike. */
+const MATCH_FIRST = 1000;
+
+/** By how much an application matches. One that AI has compared comes before any other. */
+const matchValue = ({ match, first_fit: fit }: Application): number | null => {
+  const score = shownMatch({ match })?.score ?? null;
+  return score === null ? (fit?.score ?? null) : MATCH_FIRST + score;
 };
 
 /** A filter by one of the names an application has. */
@@ -118,7 +133,7 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
       label: 'Match',
       allLabel: 'All matches',
       options: () => optionsOf(MATCH_FILTER_LABELS),
-      matches: (item, value) => matchKey(item) === value,
+      matches: (item, value) => matchKeys(item).some((key) => key === value),
     },
     {
       key: 'stage',
@@ -160,7 +175,7 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
       defaultDir: 'desc',
     },
     // Those without a number come last, whichever way the list is turned.
-    { key: 'match', label: 'Match', value: ({ match }) => match?.score ?? null, defaultDir: 'desc' },
+    { key: 'match', label: 'Match', value: matchValue, defaultDir: 'desc' },
     {
       key: 'step',
       label: 'Day of the last step',

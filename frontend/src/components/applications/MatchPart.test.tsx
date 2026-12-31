@@ -4,7 +4,13 @@ import type { Application, EnglishDraft, Match } from '../../api/applicationType
 import { ApiError, type StudioApiClient } from '../../api/client';
 import { useEnglishTexts } from '../../hooks/useEnglishTexts';
 import { useMatchChecks } from '../../hooks/useMatchChecks';
-import { makeApplication, makeEnglishDraft, makeLine, makeMatch } from '../../test/applications';
+import {
+  makeApplication,
+  makeEnglishDraft,
+  makeFirstFit,
+  makeLine,
+  makeMatch,
+} from '../../test/applications';
 import { accessibilityProblems } from '../../test/axe';
 import { createMockApi } from '../../test/mockStudioApi';
 import { chooseOption } from '../../test/selectMenu';
@@ -417,6 +423,34 @@ describe('the match of an application', () => {
     expect(button(/^Match without a number, and 1 condition does not fit/)).toBeInTheDocument();
   });
 
+  it('shows what the app worked out without AI until there is a match', async () => {
+    const { api } = await show(makeApplication({ first_fit: makeFirstFit() }));
+    expect(onTheCard()).toBe('Good fit · 67% (without AI) (see the details)');
+    expect(part().getByText('Good fit · 67% (without AI)')).toBeInTheDocument();
+    expect(part().getByText(/It is a first idea, and not your chance of being hired/)).toBeInTheDocument();
+    expect(part().getByText('Asks for a PhD, or for studies that lead to one.')).toBeInTheDocument();
+
+    press('Show Why');
+    const skills = within(part().getByRole('heading', { level: 5, name: 'Tools and skills' }).closest('section')!);
+    expect(skills.getByText('33% · counts 50%')).toBeInTheDocument();
+    expect(skills.getByText('Python')).toBeInTheDocument();
+    expect(skills.getByText('Rust, Docker')).toBeInTheDocument();
+    expect(part().getByText(/It is worked out as in the Job Digest/)).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+
+    vi.spyOn(api, 'checkApplicationMatch').mockResolvedValue(withMatch({ conditions: [] }));
+    press(CHECK);
+    await waitFor(() => expect(onTheCard()).toBe('Good match · 72% (see the details)'));
+    expect(part().queryByText(/without AI/)).toBeNull();
+  });
+
+  it('shows it for a match that has to be checked again, too', async () => {
+    await show(withMatch({ score: null, outdated: 'method' }, { first_fit: makeFirstFit({ notes: [] }) }));
+    expect(onTheCard()).toBe('Good fit · 67% (without AI) (see the details)');
+    expect(part().getByText(/worked out in another way now.*It is a first idea/)).toBeInTheDocument();
+    expect(button('Check Again')).toBeInTheDocument();
+  });
+
   it('sorts and filters by the match', async () => {
     const titled = (id: string, title: string, patch: Partial<Application>) =>
       makeApplication({ id, posting: { ...POSTING, title }, ...patch });
@@ -428,23 +462,25 @@ describe('the match of an application', () => {
       titled('a-5', 'Older method', { match: makeMatch({ score: null, outdated: 'method' }) }),
       titled('a-6', 'Event', { posting: { ...POSTING, title: 'Event', status: 'none' } }),
       titled('a-7', 'Without a text', { posting: { ...WITHOUT_TEXT, title: 'Without a text' } }),
+      titled('a-8', 'Strong fit', { first_fit: makeFirstFit({ score: 95, level: 'strong' }) }),
     );
     // Every one of them says how it stands with its match.
-    expect(screen.getAllByRole('button', { name: /\(see the details\)$/ })).toHaveLength(7);
+    expect(screen.getAllByRole('button', { name: /\(see the details\)$/ })).toHaveLength(8);
     const titles = () =>
       screen.getAllByRole('article').map((item) => within(item).getByRole('heading', { level: 3 }).textContent);
     chooseOption(screen.getByLabelText('Sort by'), 'Match');
-    expect(titles().slice(0, 2)).toEqual(['Strong', 'Weak']);
-    const withoutNumber = titles().slice(2).sort();
+    // What AI has compared comes first, because the other numbers are only a first idea.
+    expect(titles().slice(0, 3)).toEqual(['Strong', 'Weak', 'Strong fit']);
+    const withoutNumber = titles().slice(3).sort();
     fireEvent.click(screen.getByRole('button', { name: /^Sort (ascending|descending|direction)/ }));
-    expect(titles().slice(0, 2)).toEqual(['Weak', 'Strong']);
-    expect(titles().slice(2).sort()).toEqual(withoutNumber);
+    expect(titles().slice(0, 3)).toEqual(['Strong fit', 'Weak', 'Strong']);
+    expect(titles().slice(3).sort()).toEqual(withoutNumber);
 
     for (const [option, expected] of [
-      ['Strong match', ['Strong']],
-      ['Weak match', ['Weak']],
+      ['Strong match or fit', ['Strong', 'Strong fit']],
+      ['Weak match or fit', ['Weak']],
       ['Match without a number', ['Without a number']],
-      ['Not checked', ['Older method', 'Unchecked']],
+      ['Not checked with AI', ['Older method', 'Strong fit', 'Unchecked']],
       ['No job description or posting', ['Event', 'Without a text']],
     ] as const) {
       chooseOption(screen.getByLabelText('Match'), option);

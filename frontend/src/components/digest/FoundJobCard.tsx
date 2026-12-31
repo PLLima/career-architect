@@ -13,21 +13,22 @@ import {
   ScrollText,
   Square,
   Tag,
-  TriangleAlert,
   Undo2,
 } from 'lucide-react';
 import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
 import type { FoundJob, FoundJobDetails, JobDecision } from '../../api/digestTypes';
 import type { JobAim, JobWork } from '../../hooks/useJobActions';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
+import { fitLabel } from '../../utils/fitLabels';
 import { smallButtonClass } from '../ui/dialogButtons';
 import { Fact } from '../ui/Fact';
+import { FitNotes } from '../ui/FitNotes';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { WhyButton } from '../ui/WhyButton';
 import { ActionButton } from './ActionButton';
 import { FitReasons } from './FitReasons';
 import { JobPlaces } from './JobPlaces';
-import { LEVEL_LABELS, dayOfJob, fitLabel, isInPart } from './digestMeta';
+import { LEVEL_LABELS, dayOfJob, isInPart } from './digestMeta';
 
 const PILL_CLASS =
   'inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight';
@@ -218,19 +219,7 @@ export function FoundJobCard(props: FoundJobCardProps) {
         </div>
       </div>
 
-      {job.notes.length > 0 && (
-        <ul className="space-y-1">
-          {job.notes.map((note) => (
-            <li key={note} className="flex gap-1.5 text-xs leading-relaxed text-text-secondary">
-              <TriangleAlert
-                aria-hidden="true"
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning"
-              />
-              <span className="min-w-0 cursor-text select-text wrap-anywhere">{note}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <FitNotes notes={job.notes} />
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 inline-flex cursor-text select-text items-center gap-1 text-xs font-medium text-text-primary">

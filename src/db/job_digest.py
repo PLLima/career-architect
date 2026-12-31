@@ -215,6 +215,10 @@ class DigestStore:
         """What is stored, or what counts before anything is."""
         return self._parts_of(self._digests.find_one(self._me) or {})
 
+    def settings(self) -> DigestSettings:
+        """Only what the person looks for, without what the looks have found out."""
+        return _settings((self._digests.find_one(self._me, {"settings": 1}) or {}).get("settings"))
+
     @staticmethod
     def _parts_of(record: Mapping[str, Any]) -> StoredDigest:
         held = record.get("sourceStates")

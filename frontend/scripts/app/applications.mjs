@@ -9,6 +9,9 @@ const ENGLISH_NOTE = 'Call Grace about the date of the internship.';
 /** What the scripted model makes of the invented posting and person. */
 const MATCH = 'Good match · 75%, but 1 condition does not fit';
 
+/** What the app works out without a model about a posting that names three tools, one of them known. */
+const FIRST_FIT = 'Weak fit · 33% (without AI)';
+
 const seesStatus = (app, status, title) =>
   app.sees(app.application(title).getByText(status, { exact: true }));
 
@@ -909,8 +912,8 @@ export const applicationTests = {
       await app.button('More filters').click();
     }
     for (const [value, expected] of [
-      ['Not checked', ['Unchecked One']],
-      ['Good match', [ROLE]],
+      ['Not checked with AI', ['Unchecked One']],
+      ['Good match or fit', [ROLE]],
       ['No job description or posting', ['Forum', 'Without a Text']],
     ]) {
       await app.choose('Match', value);
@@ -959,6 +962,28 @@ export const applicationTests = {
     await app.sees(/^Vos missions/, card.getByRole('region', { name: 'Original text: Job posting' }));
     await editPosting(app, 'Original text (optional)', '');
     await app.seesNo('What you would do', card);
+  },
+  'TRK-39': async (app) => {
+    await app.openApplications();
+    const posting = 'You will write simulators in Python, C++ and Rust. You are pursuing a PhD.';
+    await save(app, await describePosition(app, { posting }), 'Save Application');
+    const card = app.application(ROLE);
+    await app.button(FIRST_FIT, false, card).click();
+    const match = card.locator('section').filter({
+      has: app.page.getByRole('heading', { name: 'Match', exact: true, level: 4 }),
+    });
+    await app.sees(FIRST_FIT, match);
+    await app.sees('It is a first idea, and not your chance of being hired.', match);
+    await app.sees('Asks for a PhD, or for studies that lead to one.', match);
+    await app.button('Show Why', true, match).click();
+    await app.sees('33% · counts 100%', match);
+    // The invented person has said nowhere what they look for.
+    await app.sees('The field of work does not count', match);
+    const missing = match.getByRole('listitem').filter({ hasText: 'Not in your Career Database' });
+    await app.sees('C++, Rust', missing);
+    await app.sees(app.button('Check the Match with AI', true, match));
+    await editPosting(app, 'Original text (optional)', '');
+    await app.sees('No match score: no job description', match);
   },
   'TRK-36': async (app) => {
     await addMatched(app);

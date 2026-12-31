@@ -478,6 +478,13 @@ export function makeScenes(page, address) {
       await button('2 more lines: What they ask for').click();
       await page.getByText('17.5 of 24 points').waitFor();
     },
+    // Worked out without AI, with every reason and note.
+    applicationFirstFit: async () => {
+      await goTo(5);
+      await button(/^Good fit · 58% \(without AI\)/).click();
+      await button('Show Why', true).click();
+      await page.getByText('It is worked out as in the Job Digest').scrollIntoViewIfNeeded();
+    },
     applicationMatchNoText: async () => {
       await goTo(5);
       await button(/^No match score: no job description/).first().click();

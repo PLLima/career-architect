@@ -20,6 +20,7 @@ from src.utils.job_levels import EVERY_LEVEL, JobLevel
 from src.utils.job_text import NO_TEXT, TextFacts, read_facts
 from src.utils.job_tools import has_own_tools, own_tools_in, proven_by
 from src.utils.job_wishes import Judgment, SeenJob, Wanted, judge
+from src.utils.local_time import stored_now
 from src.utils.match_career import PROOF_SECTIONS, hash_of
 
 # Several times as many as there are jobs, because the settings go back and forth.
@@ -217,8 +218,16 @@ class JobJudge:
         texts = _Texts([job for job, _ in shown if not _SAID.get(self._key_of(job))], texts_of)
         return [self._fitting(job, judged, self._said_by(job, texts)) for job, judged in shown]
 
+    def look_at(self, title: str, text: str) -> FittingJob:
+        """A job that was not found here, by its posting, whatever kind of job it is."""
+        now = stored_now()
+        job = FoundJob(identity="", title=title, url="", first_seen_at=now, last_seen_at=now)
+        job = job.with_text(text)
+        return self.compare([job], lambda _jobs: {}, is_kept=lambda _job: True)[0]
+
     def _fitting(self, job: FoundJob, judged: Judgment, said: _Said) -> FittingJob:
-        fit = count_fit(judged, said.tools, self._proven(said.tools))
+        proven = self._proven(said.tools)
+        fit = count_fit(judged, said.tools, proven, has_wish=self.wanted.has_wish)
         # "Stage ou alternance" is for two levels: the one that is looked for counts.
         wanted: list[JobLevel] = [one for one in judged.levels if one in self.wanted.levels]
         return FittingJob(job, judged, fit, said.notes, (wanted or judged.levels)[0])

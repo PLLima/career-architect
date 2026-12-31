@@ -205,6 +205,30 @@ export interface Match {
   outdated: '' | 'changed' | 'method';
 }
 
+/** One part of a fit, which is worked out without AI. */
+export interface FitPart {
+  name: 'field' | 'skills';
+  /** `null` when it does not count. */
+  percent: number | null;
+  /** How much of the number it makes, in percent. */
+  share: number;
+  met: string[];
+  missing: string[];
+  reason: string;
+}
+
+/** How well a job fits by the rules of the Job Digest, without AI. */
+export interface Fit {
+  score: number;
+  level: MatchLevel;
+}
+
+export interface FirstFit extends Fit {
+  parts: FitPart[];
+  /** What a number cannot weigh, in sentences. */
+  notes: string[];
+}
+
 export interface Application extends ApplicationDetails {
   id: string;
   posting: Posting;
@@ -224,6 +248,8 @@ export interface Application extends ApplicationDetails {
   needs_english: boolean;
   /** `null` when it was not checked yet, or when there was no posting. */
   match: Match | null;
+  /** What the app works out without AI, as long as there is no match to show. */
+  first_fit: FirstFit | null;
   created_at: string;
   updated_at: string;
 }

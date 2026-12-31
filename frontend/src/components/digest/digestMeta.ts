@@ -1,9 +1,7 @@
 import { CircleHelp, type LucideIcon } from 'lucide-react';
-import type { MatchLevel } from '../../api/applicationTypes';
 import type {
   Digest,
   DigestSource,
-  FitPart,
   FoundJob,
   JobLevel,
   LeftOutReason,
@@ -15,22 +13,6 @@ import { listOf } from '../../utils/listOf';
 import { localIsoDate, longDay } from '../../utils/localTime';
 import { countOfJobs } from '../../utils/pastedLinks';
 import { VERDICT_LOOKS } from '../ui/verdictLooks';
-
-export const FIT_LABELS: Record<MatchLevel, string> = {
-  strong: 'Strong fit',
-  good: 'Good fit',
-  partial: 'Partial fit',
-  weak: 'Weak fit',
-};
-
-/** How well a job fits in a few words, such as "Good fit · 72%". */
-export const fitLabel = ({ score, level }: FoundJob['fit']): string =>
-  `${FIT_LABELS[level]} · ${score}%`;
-
-export const FIT_PART_LABELS: Record<FitPart['name'], string> = {
-  field: 'Field of work',
-  skills: 'Tools and skills',
-};
 
 /** What a person can look for. */
 export const WANTED_LEVEL_LABELS: Record<WantedLevel, string> = {

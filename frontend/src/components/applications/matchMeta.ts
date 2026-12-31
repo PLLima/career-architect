@@ -9,6 +9,7 @@ import type {
   MatchVerdict,
 } from '../../api/applicationTypes';
 import { countOf } from '../../utils/countOf';
+import { fitLabel } from '../../utils/fitLabels';
 import { getSectionLabel } from '../database/sectionMeta';
 import { BRIEF_LABELS, hasBrief } from './applicationMeta';
 
@@ -89,7 +90,7 @@ export function matchLabel({ score, level, conditions }: Match): string {
     : [NO_NUMBER_LABEL, problem].filter(Boolean).join(', and ');
 }
 
-type Matched = Pick<Application, 'match' | 'posting'>;
+type Matched = Pick<Application, 'match' | 'first_fit' | 'posting'>;
 
 /** Why an application has no match to show. */
 type NoMatchReason = 'no_posting' | 'no_text' | 'older_method' | 'unchecked';
@@ -106,7 +107,7 @@ export const canCompare = ({ status, brief, description }: Application['posting'
   status !== 'none' && (hasBrief(brief) || Boolean(description));
 
 /** The match to show. What another method has worked out is not: the two would be compared. */
-export const shownMatch = ({ match }: Matched): Match | null =>
+export const shownMatch = ({ match }: Pick<Application, 'match'>): Match | null =>
   match && match.outdated !== 'method' ? match : null;
 
 export function whyNoMatch({ match, posting }: Matched): NoMatchReason {
@@ -119,11 +120,17 @@ export function whyNoMatch({ match, posting }: Matched): NoMatchReason {
   return match ? 'older_method' : 'unchecked';
 }
 
+/** How an application fits by the app's own count, or why there is no number at all. */
+export const firstFitText = (application: Matched): string =>
+  application.first_fit
+    ? `${fitLabel(application.first_fit)} (without AI)`
+    : NO_MATCH_LABELS[whyNoMatch(application)];
+
 /** How an application matches, or why nobody knows: every application has such a text. */
 export function matchText(application: Matched): string {
   const match = shownMatch(application);
   if (!match) {
-    return NO_MATCH_LABELS[whyNoMatch(application)];
+    return firstFitText(application);
   }
   const isOutdated = match.outdated || application.posting.is_brief_outdated;
   return `${matchLabel(match)}${isOutdated ? ' (out of date)' : ''}`;

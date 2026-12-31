@@ -12,15 +12,14 @@ import {
   distinctOptions,
   yesNoFilter,
 } from '../../utils/browse';
+import { FIT_LABELS, fitLabel } from '../../utils/fitLabels';
 import { optionsOf } from '../applications/applicationMeta';
 import {
-  FIT_LABELS,
   GROUP_LABELS,
   JOB_PARTS,
   LEVEL_LABELS,
   SOURCE_GROUPS,
   dayOfJob,
-  fitLabel,
   isInPart,
 } from './digestMeta';
 

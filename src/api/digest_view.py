@@ -21,13 +21,12 @@ from src.api.digest_schemas import (
     FoundJobDetails,
     FoundJobSchema,
     HiddenJobs,
-    JobFit,
-    JobFitPart,
     JobPlace,
     LeftOutJob,
     LookState,
 )
-from src.api.digest_wishes import DigestSettings, wanted_by
+from src.api.digest_wishes import DigestSettings, settings_now, wanted_by
+from src.api.fit_view import JobFit, fit_parts
 from src.api.posting_view import sorted_posting
 from src.db.found_jobs import FoundJobStore
 from src.db.job_digest import OwnSource, StoredDigest
@@ -72,13 +71,8 @@ class DigestNow:
 
     @cached_property
     def settings(self) -> DigestSettings:
-        """The settings without the fields of focus areas that are no longer there."""
-        settings = self.stored.settings
-        if settings.fields is None:
-            return settings
-        fields = self.person.fields_now(settings.fields)
-        is_lost = not fields and not settings.also
-        return settings.model_copy(update={"fields": None if is_lost else fields})
+        """The settings as they count today."""
+        return settings_now(self.person, self.stored.settings)
 
     @cached_property
     def sources(self) -> tuple[Source, ...]:
@@ -258,22 +252,11 @@ class DigestNow:
     def details(self, job: FoundJob) -> FoundJobDetails:
         """One job with its text and the reasons for its number."""
         one = self._compared(job)
-        parts = [
-            JobFitPart(
-                name=part.name,
-                percent=part.percent,
-                share=part.share,
-                met=list(part.met),
-                missing=list(part.missing),
-                reason=part.reason,
-            )
-            for part in one.fit.parts
-        ]
         return FoundJobDetails(
             **self._fields_of(one),
             text=job.text,
             form=sorted_posting(job.text, job.title, job.company),
-            fit_parts=parts,
+            fit_parts=fit_parts(one.fit),
         )
 
     def _compared(self, job: FoundJob) -> FittingJob:

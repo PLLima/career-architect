@@ -11,6 +11,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 from src.api.entered_values import checked, entered_value
+from src.api.fit_view import FirstFit
 from src.api.posting_view import SortedPart
 from src.api.profile_schemas import ArchivedDocumentSchema
 from src.utils.application_status import (
@@ -387,6 +388,8 @@ class ApplicationSchema(BaseModel):
     needs_english: bool = False
     # `None`: not checked, or not readable any more.
     match: MatchSchema | None = None
+    # Worked out without a model, as long as there is no `match` to show.
+    first_fit: FirstFit | None = None
     created_at: str = ""
     updated_at: str = ""
 

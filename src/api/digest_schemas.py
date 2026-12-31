@@ -8,6 +8,7 @@ from pydantic import BaseModel, BeforeValidator, Field, StrictBool
 
 from src.api.digest_wishes import DigestSettings
 from src.api.entered_values import entered_value
+from src.api.fit_view import JobFit, JobFitPart
 from src.api.posting_view import SortedPart
 from src.utils.digest_person import FieldOrigin
 from src.utils.entry_checks import check_line
@@ -16,7 +17,6 @@ from src.utils.job_levels import ChosenLevel, JobLevel
 from src.utils.job_sources import SEARCH_SITES, SourceGroup
 from src.utils.job_terms import ContractKind, Hours, Months, Pay, Workplace
 from src.utils.job_wishes import LeftOutReason, OpenPoint
-from src.utils.match_score import MatchLevel
 
 MAX_SWITCHED: Final = 200
 MAX_SOURCE_NAME: Final = 100
@@ -161,13 +161,6 @@ class DigestSearch(BaseModel):
     url: str
 
 
-class JobFit(BaseModel):
-    """How well a job fits."""
-
-    score: int
-    level: MatchLevel
-
-
 class JobPlace(BaseModel):
     """A country in which a job is, and the region of it, or nothing."""
 
@@ -214,17 +207,6 @@ class FoundJobSchema(BaseModel):
     fit: JobFit
     # What can rule the person out, always visible.
     notes: list[str]
-
-
-class JobFitPart(BaseModel):
-    """One part of the number, as it can be worked out again."""
-
-    name: Literal["field", "skills"]
-    percent: int | None
-    share: int
-    met: list[str]
-    missing: list[str]
-    reason: str
 
 
 class FoundJobDetails(FoundJobSchema):

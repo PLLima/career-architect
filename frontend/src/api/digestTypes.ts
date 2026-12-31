@@ -1,4 +1,4 @@
-import type { MatchLevel, SortedPart } from './applicationTypes';
+import type { Fit, FitPart, SortedPart } from './applicationTypes';
 
 /** For whom a job is. `unclear`: for students or beginners, but nobody says which of them. */
 export type JobLevel =
@@ -166,7 +166,7 @@ export interface FoundJob {
   /** The names of the lists and pages that it was found in. */
   sources: string[];
   has_text: boolean;
-  fit: { score: number; level: MatchLevel };
+  fit: Fit;
   /** What can rule somebody out, in sentences. */
   notes: string[];
 }
@@ -176,18 +176,6 @@ export interface MissingJobDetails {
   company?: string;
   /** An English name. */
   country?: string;
-}
-
-/** One part of the number. */
-export interface FitPart {
-  name: 'field' | 'skills';
-  /** `null` when it does not count. */
-  percent: number | null;
-  /** How much of the number it makes, in percent. */
-  share: number;
-  met: string[];
-  missing: string[];
-  reason: string;
 }
 
 export interface FoundJobDetails extends FoundJob {

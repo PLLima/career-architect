@@ -72,6 +72,7 @@ It is a first idea, to choose what you read first. The [match](applications.md#h
 
 - **Sectors and lists:** open a sector to see its lists, or search, filter and sort all of them. Each list and each sector has a switch. **Use All** and **Use None** switch every list that is shown, and **Undo** takes that back.
 - **What the last look found:** each list says how many jobs it had and how many fit, or why it could not be read. **Check Again** reads a list with a problem once more.
+- **Names of sites:** a few sites ask to be named next to their jobs. Such a line stands at their list, and in the details of their jobs.
 - **What was left out:** each list names jobs of the right kind that it left out, and why. If one of them would have fit you, change what you look for.
 - **Add a List** adds another employer by the address of its list. **Check This List** reads it once and says how many jobs it has, how many fit, and whether the app can read all of them. Only **Add List** adds it.
 - **The rules of each site** for programs (`robots.txt`) are followed. The app waits between its questions, and stops at a site that asks for a pause. A few sites want such long pauses that their lists take turns.

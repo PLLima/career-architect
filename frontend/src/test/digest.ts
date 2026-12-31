@@ -85,6 +85,7 @@ export const makeFoundJobDetails = (patch: Partial<FoundJobDetails> = {}): Found
       reason: '',
     },
   ],
+  credits: [],
   ...patch,
 });
 
@@ -107,6 +108,7 @@ export const makeSource = (patch: Partial<DigestSource> = {}): DigestSource => (
   read: 1200,
   fitting: 3,
   left_out: [],
+  credit: '',
   ...patch,
 });
 

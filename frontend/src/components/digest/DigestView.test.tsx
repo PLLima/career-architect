@@ -250,7 +250,9 @@ describe('the list of found jobs', () => {
         ],
       }),
     );
-    vi.spyOn(api, 'fetchFoundJob').mockResolvedValue(makeFoundJobDetails());
+    vi.spyOn(api, 'fetchFoundJob').mockResolvedValue(
+      makeFoundJobDetails({ credits: ['Jobs by Example Boards (boards.example)'] }),
+    );
     const job = card('Data Engineer');
     expect(within(job).getByText('SOM')).toBeVisible();
     expect(job).not.toHaveTextContent('Nantes H/F');
@@ -258,6 +260,8 @@ describe('the list of found jobs', () => {
     expect(job).toHaveTextContent('As publishedInternship - Data Engineer - Nantes H/F - SOM');
     expect(job).toHaveTextContent('Company as publishedSOM - ORTEX GROUP');
     expect(job).toHaveTextContent('GroupOrtex');
+    // Some sites ask to be named.
+    expect(await within(job).findByText('Jobs by Example Boards (boards.example)')).toBeVisible();
     press(job, 'Read the Posting');
     expect(await screen.findByRole('dialog', { name: 'Data Engineer' })).toHaveTextContent('SOM ·');
   });
@@ -342,7 +346,7 @@ describe('the list of found jobs', () => {
       'Field: Machine Learning',
       'Workplace: Remote',
       'Contract: Fixed-term',
-      'Working hours: Full-time and Part-time',
+      'Working hours: Full-time, Part-time',
       'Pay: €1,200–€1,500 a month',
       'Start: March 2027',
       'Length: 4 to 6 months',

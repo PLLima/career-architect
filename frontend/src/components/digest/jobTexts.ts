@@ -96,9 +96,9 @@ export function termsOf(job: FoundJob): { label: string; text: string }[] {
     { label: 'Workplace', text: works ? WORKPLACE_LABELS[works] : workplace },
     {
       label: 'Contract',
-      text: contracts.length > 0 ? listOf(contracts.map((one) => CONTRACT_LABELS[one])) : contract,
+      text: contracts.length > 0 ? contracts.map((one) => CONTRACT_LABELS[one]).join(', ') : contract,
     },
-    { label: 'Working hours', text: listOf(hours.map((one) => HOURS_LABELS[one])) },
+    { label: 'Working hours', text: hours.map((one) => HOURS_LABELS[one]).join(', ') },
     { label: 'Pay', text: payText(job) },
     { label: 'Start', text: startText(starts) },
     { label: 'Length', text: lengthText(job) },

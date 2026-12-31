@@ -73,9 +73,9 @@ const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString()
 
 const job = (index) => ({
   id: `job-${index}`,
-  title: `${TITLES[index % TITLES.length]} - Engineering - Toulouse, France - ACME (m/f/d)`,
+  title: `${TITLES[index % TITLES.length]} - Engineering - Toulouse, France - ACME`,
   company: `${COMPANIES[index % COMPANIES.length].toUpperCase()} - Internships`,
-  shown_title: TITLES[index % TITLES.length],
+  shown_title: TITLES[index % TITLES.length].replace(/ \([^)]*\)$/, ''),
   shown_company: COMPANIES[index % COMPANIES.length],
   company_group: index % 4 === 2 ? 'Gamma' : COMPANIES[index % COMPANIES.length],
   // One of them is offered in every country.
@@ -124,6 +124,8 @@ const JOBS = list(42, job).map((one) =>
     : one,
 );
 
+const CREDIT =
+  'Contains public sector information of an invented country, licensed under its Open Government Licence v3.0.';
 const STATES = [
   { status: 'read' },
   { status: 'read', left_out: 3 },
@@ -199,6 +201,7 @@ function source(index) {
     total: 1_200,
     read: 1_200,
     fitting: index % 4,
+    credit: index % 6 === 2 ? CREDIT : '',
     left_out: list(left, (number) => ({
       title: TITLES[number % TITLES.length],
       url: `https://jobs.example/left/${number}`,
@@ -459,7 +462,7 @@ export function answerDigest(path, method, body) {
     case 'POST copied-page':
       return [{ digest: DIGEST, read: 25, added: 14, known: 3, left_out: 8 }];
     case 'GET jobs':
-      return [{ ...found, text: `${TEXT.repeat(4)}\n\n`.repeat(12), form: FORM, fit_parts: REASONS }];
+      return [{ ...found, text: `${TEXT.repeat(4)}\n\n`.repeat(12), form: FORM, fit_parts: REASONS, credits: [CREDIT] }];
     case 'PUT jobs decision':
       return [{ ...found, decision: JSON.parse(body).decision }];
     case 'POST jobs application':

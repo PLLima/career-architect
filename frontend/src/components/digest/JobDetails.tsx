@@ -1,6 +1,8 @@
 import { ClipboardList, ClipboardPlus, FilePlus2 } from 'lucide-react';
+import { useCallback } from 'react';
 import type { FoundJob, FoundJobDetails } from '../../api/digestTypes';
 import type { JobAim } from '../../hooks/useJobActions';
+import { useLoaded } from '../../hooks/useLoaded';
 import { titleOf } from '../../utils/jobNames';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
@@ -71,6 +73,10 @@ interface JobDetailsProps extends NextStepsProps {
 /** Everything else about a job: its terms, why it fits as it does, and what comes next. */
 export function JobDetails({ id, loadDetails, ...steps }: JobDetailsProps) {
   const { job } = steps;
+  const details = useLoaded(
+    useCallback((signal: AbortSignal) => loadDetails(job.id, signal), [loadDetails, job.id]),
+    'The reasons could not be loaded.',
+  );
   return (
     <div id={id} className="mt-3 space-y-3 border-t border-border-subtle pt-3">
       <dl className="grid gap-x-6 gap-y-2 text-xs @md:grid-cols-2 @3xl:grid-cols-3">
@@ -81,7 +87,15 @@ export function JobDetails({ id, loadDetails, ...steps }: JobDetailsProps) {
           </div>
         ))}
       </dl>
-      <FitReasons jobId={job.id} load={loadDetails} />
+      {details.value?.credits.map((credit) => (
+        <p
+          key={credit}
+          className="cursor-text select-text text-[11px] wrap-anywhere text-text-muted"
+        >
+          {credit}
+        </p>
+      ))}
+      <FitReasons {...details} />
       <div className="flex flex-wrap items-center gap-2">
         <NextSteps {...steps} />
         {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={titleOf(job)} />}

@@ -178,6 +178,11 @@ export function SourceRow({
           <Icon aria-hidden="true" className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${tone}`} />
           <span className="min-w-0">{describeSource(source)}</span>
         </p>
+        {source.credit && (
+          <p className="cursor-text select-text text-[11px] wrap-anywhere text-text-muted">
+            {source.credit}
+          </p>
+        )}
         {source.left_out.length > 0 && <LeftOut source={source} titleId={id} />}
         {problem && (
           <p role="alert" className="cursor-text select-text text-xs wrap-anywhere text-danger">

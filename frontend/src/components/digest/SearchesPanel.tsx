@@ -40,9 +40,9 @@ function PasteGuide({ onPaste }: { onPaste: () => void }) {
       <div className="flex flex-col gap-4 @3xl:flex-row @3xl:items-center">
         <div className="min-w-0 flex-1 space-y-3">
           <p className="max-w-3xl cursor-text select-text text-xs leading-relaxed text-text-secondary">
-            The app never reads these sites by itself: they do not allow programs to do that, ask
-            for an account, or show their jobs only in a browser. You can still have their jobs
-            here:
+            The app does not read these sites by itself: they do not allow programs to do that, ask
+            for an account, show their jobs only in a browser, or are built in a way that it cannot
+            read yet. You can still have their jobs here:
           </p>
           <ol className="grid gap-3 @lg:grid-cols-3">
             {steps.map(([title, about], index) => (

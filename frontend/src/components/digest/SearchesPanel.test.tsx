@@ -25,7 +25,7 @@ describe('searches to open yourself', () => {
   it('say first how their jobs get into the app', async () => {
     await openSearches();
     const guide = screen.getByRole('region', { name: 'How these jobs get into the app' });
-    expect(within(guide).getByText(/^The app never reads these sites by itself/)).toBeVisible();
+    expect(within(guide).getByText(/^The app does not read these sites by itself/)).toBeVisible();
     expect(within(guide).getAllByRole('listitem').map((step) => step.textContent)).toEqual([
       expect.stringContaining('Open a search'),
       expect.stringContaining('Copy the page'),

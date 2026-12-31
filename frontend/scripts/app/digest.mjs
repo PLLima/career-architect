@@ -511,6 +511,13 @@ export const digestTests = {
     await inJob(app, title, 'Details').click();
     await app.sees('As published', job(app, title));
     await app.sees(LONG_TITLE, job(app, title));
+    await inJob(app, title, 'Add to Applications').click();
+    // Nobody reads the page of this job, which only a browser may open.
+    await inJob(app, title, 'Go On Without the Text').click();
+    await inJob(app, title, 'Open Application').click();
+    const role = await app.application(title).getByRole('heading', { level: 3 }).innerText();
+    await app.expect('The kind of job in the title', async () => /^Internship/.test(role), true);
+    await app.expect('The place in the title', async () => role.includes('Lyon'), false);
   },
   // The sites that a person opens: what fits first, and every other one on request.
   'DIG-19': async (app) => {

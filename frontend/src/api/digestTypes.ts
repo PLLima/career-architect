@@ -136,6 +136,8 @@ export interface DigestSource {
   fitting: number;
   /** Some of the jobs that were left out. */
   left_out: LeftOutJob[];
+  /** How the site asks to be named next to its jobs, or "". */
+  credit: string;
 }
 
 /** Every list of jobs, a few thousand. */
@@ -274,6 +276,8 @@ export interface FoundJobDetails extends FoundJob {
   /** The text in the parts of the standard form; empty when it does not show them. */
   form: SortedPart[];
   fit_parts: FitPart[];
+  /** How the sites that it was found at ask to be named. */
+  credits: string[];
 }
 
 export interface DigestLook extends DigestRoutine {

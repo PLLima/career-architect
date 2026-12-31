@@ -115,6 +115,16 @@ describe('where and when to look', () => {
     expect(screen.getByText(new RegExp(sentence))).toBeInTheDocument();
   });
 
+  it('names a site that asks for it, next to its list', async () => {
+    const credit = 'Jobs by Example Boards (boards.example)';
+    await openLists(
+      makeSources({ sources: [makeSource({ credit }), makeSource({ key: 'b', name: 'Beta' })] }),
+    );
+    byName();
+    expect(row('Acme Robotics').getByText(credit)).toBeVisible();
+    expect(screen.getAllByText(credit)).toHaveLength(1);
+  });
+
   it('says that some lists take turns, although all of them are read', async () => {
     await openLists(
       makeSources({ sources: [makeSource(), makeSource({ key: 'b' })] }),

@@ -1,0 +1,1586 @@
+# Words with which job sites are searched, for each field of work and each kind of job.
+# Read by src/utils/search_words.py. The first word is the one that finds the most of the field:
+# most sites look for one expression only.
+#
+# key<TAB>language (ISO 639-1; zh-tw is Chinese as it is written in Taiwan and Hong Kong)<TAB>words
+software	en	software engineer|software developer|programmer
+software	fr	développeur|ingénieur logiciel|informatique
+software	es	desarrollador|programador|ingeniero de software
+software	pt	desenvolvedor|programador|engenheiro de software
+software	de	Softwareentwickler|Programmierer|Informatiker
+software	it	sviluppatore software|programmatore|informatico
+software	nl	software developer|programmeur|software engineer
+software	pl	programista|software engineer|informatyk
+software	sv	systemutvecklare|programmerare|mjukvaruutvecklare
+software	da	softwareudvikler|programmør|it-udvikler
+software	nb	utvikler|programmerer|systemutvikler
+software	fi	ohjelmistokehittäjä|ohjelmoija
+software	cs	programátor|vývojář|software engineer
+software	tr	yazılım geliştirici|yazılım mühendisi|programcı
+software	id	software engineer|programmer|developer
+software	ja	ソフトウェアエンジニア|プログラマー|システムエンジニア
+software	ko	소프트웨어 엔지니어|개발자|프로그래머
+software	zh	软件工程师|开发工程师|程序员
+software	zh-tw	軟體工程師|程式設計師
+software	ar	مهندس برمجيات|مطور برامج|مبرمج
+software	hu	szoftverfejlesztő
+software	ro	programator
+software	bg	програмист
+software	el	προγραμματιστής
+software	sk	programátor
+software	hr	programer
+software	uk	програміст
+software	ru	программист
+software	vi	lập trình viên
+software	th	โปรแกรมเมอร์
+software	he	מפתח תוכנה
+data	en	data analyst|data engineer|data scientist
+data	fr	data analyst|data engineer|données
+data	es	analista de datos|ingeniero de datos|científico de datos
+data	pt	analista de dados|engenheiro de dados|cientista de dados
+data	de	Data Analyst|Datenanalyst|Data Engineer
+data	it	data analyst|data engineer|analista dati
+data	nl	data-analist|data engineer|data scientist
+data	pl	analityk danych|data engineer
+data	sv	dataanalytiker|data engineer
+data	da	dataanalytiker|data engineer
+data	nb	dataanalytiker|data engineer
+data	fi	data-analyytikko|data engineer
+data	cs	datový analytik|data engineer
+data	tr	veri analisti|veri mühendisi
+data	id	data analyst|data engineer
+data	ja	データアナリスト|データエンジニア|データサイエンティスト
+data	ko	데이터 분석가|데이터 엔지니어
+data	zh	数据分析师|数据工程师
+data	zh-tw	資料分析師|資料工程師
+data	ar	محلل بيانات|مهندس بيانات
+data	hu	adatelemző
+data	ro	analist date
+data	bg	анализатор данни
+data	el	αναλυτής δεδομένων
+data	sk	dátový analytik
+data	hr	analitičar podataka
+data	uk	аналітик даних
+data	ru	аналитик данных
+data	vi	phân tích dữ liệu
+data	th	วิเคราะห์ข้อมูล
+data	he	אנליסט נתונים
+machine_learning	en	machine learning|artificial intelligence|AI engineer
+machine_learning	fr	intelligence artificielle|machine learning
+machine_learning	es	inteligencia artificial|machine learning
+machine_learning	pt	inteligência artificial|machine learning
+machine_learning	de	künstliche Intelligenz|Machine Learning
+machine_learning	it	intelligenza artificiale|machine learning
+machine_learning	nl	kunstmatige intelligentie|machine learning
+machine_learning	pl	machine learning|sztuczna inteligencja
+machine_learning	sv	maskininlärning|artificiell intelligens|AI
+machine_learning	da	machine learning|kunstig intelligens
+machine_learning	nb	maskinlæring|kunstig intelligens
+machine_learning	fi	koneoppiminen|tekoäly
+machine_learning	cs	strojové učení|umělá inteligence
+machine_learning	tr	yapay zeka|makine öğrenmesi
+machine_learning	id	machine learning|kecerdasan buatan
+machine_learning	ja	機械学習|AIエンジニア|人工知能
+machine_learning	ko	머신러닝|인공지능
+machine_learning	zh	机器学习|人工智能|算法工程师
+machine_learning	zh-tw	機器學習|人工智慧|演算法工程師
+machine_learning	ar	الذكاء الاصطناعي|تعلم الآلة
+machine_learning	hu	gépi tanulás
+machine_learning	ro	inteligență artificială
+machine_learning	bg	изкуствен интелект
+machine_learning	el	τεχνητή νοημοσύνη
+machine_learning	sk	umelá inteligencia
+machine_learning	hr	umjetna inteligencija
+machine_learning	uk	штучний інтелект
+machine_learning	ru	машинное обучение
+machine_learning	vi	trí tuệ nhân tạo
+machine_learning	th	ปัญญาประดิษฐ์
+machine_learning	he	בינה מלאכותית
+architecture	en	system administrator|cloud engineer|IT support
+architecture	fr	administrateur systèmes|cloud|support informatique
+architecture	es	administrador de sistemas|soporte técnico|cloud
+architecture	pt	administrador de sistemas|suporte técnico|cloud
+architecture	de	Systemadministrator|Cloud|IT-Support
+architecture	it	sistemista|cloud|help desk
+architecture	nl	systeembeheerder|cloud
+architecture	pl	administrator systemów|cloud|wsparcie IT
+architecture	sv	systemadministratör|molntjänster|IT-support
+architecture	da	systemadministrator|cloud|it-support
+architecture	nb	systemadministrator|sky|IT-support
+architecture	fi	järjestelmäasiantuntija|pilvipalvelut|IT-tuki
+architecture	cs	správce sítě|IT podpora
+architecture	tr	sistem yöneticisi|bulut|IT destek
+architecture	id	system administrator|cloud|IT support
+architecture	ja	インフラエンジニア|クラウド|社内SE
+architecture	ko	시스템 엔지니어|클라우드|IT 지원
+architecture	zh	运维工程师|云计算|IT支持
+architecture	zh-tw	系統工程師|雲端|MIS
+architecture	ar	مدير أنظمة|دعم فني|شبكات
+architecture	hu	rendszergazda
+architecture	ro	administrator de sistem
+architecture	bg	системен администратор
+architecture	el	διαχειριστής συστημάτων
+architecture	sk	administrátor systémov
+architecture	hr	sistem administrator
+architecture	uk	системний адміністратор
+architecture	ru	системный администратор
+architecture	vi	quản trị hệ thống
+architecture	th	ผู้ดูแลระบบ
+architecture	he	מנהל מערכות מידע
+low_level	en	embedded engineer|firmware|robotics
+low_level	fr	systèmes embarqués|robotique
+low_level	es	sistemas embebidos|firmware|robótica
+low_level	pt	sistemas embarcados|firmware|robótica
+low_level	de	Embedded|Robotik
+low_level	it	sistemi embedded|firmware|robotica
+low_level	nl	embedded|robotica
+low_level	pl	embedded|robotyka
+low_level	sv	inbyggda system|robotik
+low_level	da	embedded|robot
+low_level	nb	innebygde systemer|robotikk
+low_level	fi	sulautetut järjestelmät|robotiikka
+low_level	cs	embedded|robotika
+low_level	tr	gömülü yazılım|robotik
+low_level	id	embedded|robotika
+low_level	ja	組み込みエンジニア|ファームウェア|ロボット
+low_level	ko	임베디드|펌웨어|로봇
+low_level	zh	嵌入式工程师|芯片|机器人
+low_level	zh-tw	韌體工程師|IC設計|機器人
+low_level	ar	أنظمة مدمجة|روبوتات
+low_level	hu	beágyazott rendszerek
+low_level	ro	embedded
+low_level	bg	вградени системи
+low_level	el	ενσωματωμένα συστήματα
+low_level	sk	embedded
+low_level	hr	ugradbeni sustavi
+low_level	uk	embedded
+low_level	ru	инженер-программист микроконтроллеров
+low_level	vi	lập trình nhúng
+low_level	th	วิศวกรระบบฝังตัว
+low_level	he	מערכות משובצות
+security	en	cybersecurity|information security|security analyst
+security	fr	cybersécurité|sécurité informatique
+security	es	ciberseguridad|seguridad informática
+security	pt	cibersegurança|segurança da informação
+security	de	IT-Sicherheit|Cybersecurity
+security	it	cybersecurity|sicurezza informatica
+security	nl	cybersecurity|informatiebeveiliging
+security	pl	cyberbezpieczeństwo|bezpieczeństwo IT
+security	sv	cybersäkerhet|IT-säkerhet|informationssäkerhet
+security	da	cybersikkerhed|it-sikkerhed
+security	nb	cybersikkerhet|informasjonssikkerhet
+security	fi	kyberturvallisuus|tietoturva
+security	cs	kybernetická bezpečnost|IT bezpečnost
+security	tr	siber güvenlik|bilgi güvenliği
+security	id	cyber security|keamanan informasi
+security	ja	セキュリティエンジニア|情報セキュリティ
+security	ko	정보보안|사이버보안
+security	zh	网络安全|信息安全
+security	zh-tw	資安工程師|資訊安全
+security	ar	الأمن السيبراني|أمن المعلومات
+security	hu	kiberbiztonság
+security	ro	securitate cibernetică
+security	bg	киберсигурност
+security	el	κυβερνοασφάλεια
+security	sk	kybernetická bezpečnosť
+security	hr	kibernetička sigurnost
+security	uk	кібербезпека
+security	ru	информационная безопасность
+security	vi	an ninh mạng
+security	th	ความปลอดภัยทางไซเบอร์
+security	he	אבטחת מידע
+games	en	game developer|game designer|gaming
+games	fr	jeux vidéo|game designer
+games	es	videojuegos|desarrollador de videojuegos
+games	pt	jogos|desenvolvedor de jogos
+games	de	Spieleentwickler|Game Designer
+games	it	game designer|sviluppatore videogiochi
+games	nl	game developer|games
+games	pl	gry|game developer
+games	sv	spelutvecklare|speldesigner
+games	da	spiludvikler|game designer
+games	nb	spillutvikler|spilldesigner
+games	fi	pelikehittäjä|pelisuunnittelija
+games	cs	vývojář her|hry
+games	tr	oyun geliştirici|oyun tasarımcısı
+games	id	game developer|game designer
+games	ja	ゲームプログラマー|ゲームデザイナー|ゲーム
+games	ko	게임 개발|게임 기획
+games	zh	游戏开发|游戏策划
+games	zh-tw	遊戲程式|遊戲企劃
+games	ar	مطور ألعاب|مصمم ألعاب
+games	hu	játékfejlesztő
+games	ro	dezvoltator jocuri
+games	bg	гейм дизайнер
+games	el	ανάπτυξη παιχνιδιών
+games	sk	vývojár hier
+games	hr	razvoj igara
+games	uk	розробник ігор
+games	ru	разработчик игр
+games	vi	lập trình game
+games	th	พัฒนาเกม
+games	he	מפתח משחקים
+product	en	product manager|product owner
+product	fr	chef de produit|product owner
+product	es	product manager|jefe de producto
+product	pt	gerente de produto|product owner
+product	de	Produktmanager|Product Owner
+product	it	product manager
+product	nl	productmanager|product owner
+product	pl	product manager|kierownik produktu
+product	sv	produktchef|produktägare
+product	da	produktchef|product owner
+product	nb	produktsjef|produkteier
+product	fi	tuotepäällikkö|tuoteomistaja
+product	cs	produktový manažer|product owner
+product	tr	ürün yöneticisi
+product	id	product manager
+product	ja	プロダクトマネージャー|商品企画
+product	ko	프로덕트 매니저|상품기획
+product	zh	产品经理
+product	zh-tw	產品經理
+product	ar	مدير منتج
+product	hu	termékmenedzser
+product	ro	product manager
+product	bg	продуктов мениджър
+product	el	product manager
+product	sk	produktový manažér
+product	hr	product manager
+product	uk	product manager
+product	ru	менеджер продукта
+product	vi	quản lý sản phẩm
+product	th	ผู้จัดการผลิตภัณฑ์
+product	he	מנהל מוצר
+mechanical	en	mechanical engineer|automotive engineer|aerospace engineer
+mechanical	fr	ingénieur mécanique|aéronautique|automobile
+mechanical	es	ingeniero mecánico|automoción|mecánica
+mechanical	pt	engenheiro mecânico|automóvel|mecânica
+mechanical	de	Maschinenbau|Maschinenbauingenieur|Fahrzeugtechnik
+mechanical	it	ingegnere meccanico|automotive|meccanica
+mechanical	nl	werktuigbouwkundig ingenieur|werktuigbouwkunde
+mechanical	pl	inżynier mechanik|konstruktor
+mechanical	sv	maskiningenjör|konstruktör
+mechanical	da	maskiningeniør|maskinmester
+mechanical	nb	maskiningeniør|mekanisk ingeniør
+mechanical	fi	konetekniikka|koneinsinööri
+mechanical	cs	strojní inženýr|konstruktér
+mechanical	tr	makine mühendisi|otomotiv
+mechanical	id	mechanical engineer|teknik mesin
+mechanical	ja	機械設計|機械エンジニア|自動車
+mechanical	ko	기계 엔지니어|기계설계|자동차
+mechanical	zh	机械工程师|车辆工程师|机械设计
+mechanical	zh-tw	機械工程師|機構工程師
+mechanical	ar	مهندس ميكانيكا|ميكانيكا
+mechanical	hu	gépészmérnök
+mechanical	ro	inginer mecanic
+mechanical	bg	машинен инженер
+mechanical	el	μηχανολόγος μηχανικός
+mechanical	sk	strojný inžinier
+mechanical	hr	inženjer strojarstva
+mechanical	uk	інженер-механік
+mechanical	ru	инженер-механик
+mechanical	vi	kỹ sư cơ khí
+mechanical	th	วิศวกรเครื่องกล
+mechanical	he	מהנדס מכונות
+electrical	en	electrical engineer|electronics engineer
+electrical	fr	ingénieur électrique|génie électrique|électronique
+electrical	es	ingeniero eléctrico|ingeniero electrónico
+electrical	pt	engenheiro elétrico|engenheiro eletrotécnico|eletrônica
+electrical	de	Elektroingenieur|Elektrotechnik
+electrical	it	ingegnere elettrico|ingegnere elettronico
+electrical	nl	elektrotechnisch ingenieur|elektrotechniek
+electrical	pl	inżynier elektryk|automatyk
+electrical	sv	elektroingenjör|elkraft
+electrical	da	elektroingeniør|stærkstrøm
+electrical	nb	elektroingeniør|elkraft
+electrical	fi	sähköinsinööri|sähkötekniikka
+electrical	cs	elektroinženýr|elektrotechnik
+electrical	tr	elektrik mühendisi|elektrik elektronik mühendisi
+electrical	id	electrical engineer|teknik elektro
+electrical	ja	電気設計|電気エンジニア|回路設計
+electrical	ko	전기 엔지니어|전자 엔지니어
+electrical	zh	电气工程师|电子工程师
+electrical	zh-tw	電機工程師|電子工程師
+electrical	ar	مهندس كهرباء|مهندس إلكترونيات
+electrical	hu	villamosmérnök
+electrical	ro	inginer electric
+electrical	bg	електроинженер
+electrical	el	ηλεκτρολόγος μηχανικός
+electrical	sk	elektroinžinier
+electrical	hr	inženjer elektrotehnike
+electrical	uk	інженер-електрик
+electrical	ru	инженер-электрик
+electrical	vi	kỹ sư điện
+electrical	th	วิศวกรไฟฟ้า
+electrical	he	מהנדס חשמל
+chemical	en	chemical engineer|chemist|process engineer
+chemical	fr	chimiste|génie des procédés|chimie
+chemical	es	ingeniero químico|químico
+chemical	pt	engenheiro químico|químico
+chemical	de	Chemiker|Chemielaborant|Verfahrenstechnik
+chemical	it	ingegnere chimico|chimico
+chemical	nl	chemicus|procestechnoloog|chemie
+chemical	pl	chemik|inżynier procesu
+chemical	sv	kemist|processingenjör|kemiingenjör
+chemical	da	kemiker|kemiingeniør|procesingeniør
+chemical	nb	kjemiker|prosessingeniør
+chemical	fi	kemisti|prosessi-insinööri
+chemical	cs	chemik|technolog
+chemical	tr	kimya mühendisi|kimyager
+chemical	id	teknik kimia|analis kimia
+chemical	ja	化学
+chemical	ko	화학|공정 엔지니어
+chemical	zh	化学工程师|化学分析
+chemical	zh-tw	化學工程師|製程工程師
+chemical	ar	مهندس كيميائي|كيميائي
+chemical	hu	vegyészmérnök
+chemical	ro	inginer chimist
+chemical	bg	химик
+chemical	el	χημικός μηχανικός
+chemical	sk	chemik
+chemical	hr	kemičar
+chemical	uk	хімік
+chemical	ru	химик
+chemical	vi	kỹ sư hóa
+chemical	th	วิศวกรเคมี
+chemical	he	מהנדס כימיה
+energy_environment	en	environmental|renewable energy|sustainability
+energy_environment	fr	environnement|énergies renouvelables|énergie
+energy_environment	es	medio ambiente|energías renovables|energía
+energy_environment	pt	meio ambiente|ambiente|energia renovável
+energy_environment	de	Umwelt|erneuerbare Energien|Energietechnik
+energy_environment	it	ambiente|energie rinnovabili|energia
+energy_environment	nl	milieu|duurzame energie|energie
+energy_environment	pl	ochrona środowiska|energetyka|energia odnawialna
+energy_environment	sv	miljö|förnybar energi|hållbarhet
+energy_environment	da	miljø|vedvarende energi|bæredygtighed
+energy_environment	nb	miljø|fornybar energi|bærekraft
+energy_environment	fi	ympäristö|uusiutuva energia|energia
+energy_environment	cs	životní prostředí|ekologie|energetika
+energy_environment	tr	çevre mühendisi|yenilenebilir enerji|enerji
+energy_environment	id	lingkungan|energi terbarukan
+energy_environment	ja	環境|再生可能エネルギー|エネルギー
+energy_environment	ko	환경|신재생에너지|에너지
+energy_environment	zh	环境工程师|新能源|环保
+energy_environment	zh-tw	環境工程師|環安衛|能源
+energy_environment	ar	مهندس بيئة|طاقة متجددة|طاقة
+energy_environment	hu	környezetvédelem
+energy_environment	ro	mediu
+energy_environment	bg	екология
+energy_environment	el	περιβάλλον
+energy_environment	sk	životné prostredie
+energy_environment	hr	zaštita okoliša
+energy_environment	uk	екологія
+energy_environment	ru	эколог
+energy_environment	vi	môi trường
+energy_environment	th	สิ่งแวดล้อม
+energy_environment	he	איכות הסביבה
+science	en	research scientist|scientist
+science	fr	chercheur|recherche
+science	es	investigador
+science	pt	pesquisador|investigador
+science	de	Wissenschaftlicher Mitarbeiter|Labor|Forschung
+science	it	ricercatore
+science	nl	onderzoeker
+science	pl	naukowiec
+science	sv	forskare
+science	da	forsker
+science	nb	forsker
+science	fi	tutkija
+science	cs	výzkumný pracovník|laboratoř
+science	tr	araştırmacı|laboratuvar|ar-ge
+science	id	peneliti
+science	ja	研究員|研究開発|分析
+science	ko	연구원|연구개발|실험실
+science	zh	研究员|实验室|研发
+science	zh-tw	研究員|實驗室|研發
+science	ar	باحث|مختبر
+science	hu	kutató
+science	ro	cercetător
+science	bg	изследовател
+science	el	ερευνητής
+science	sk	výskumný pracovník
+science	hr	istraživač
+science	uk	науковий співробітник
+science	ru	научный сотрудник
+science	vi	nghiên cứu viên
+science	th	นักวิจัย
+science	he	חוקר
+logistics	en	logistics|warehouse|supply chain
+logistics	fr	logistique|magasinier|acheteur
+logistics	es	logística|almacén|compras
+logistics	pt	logística|armazém|compras
+logistics	de	Logistik|Lagerist|Einkäufer
+logistics	it	logistica|magazziniere|acquisti
+logistics	nl	logistiek|magazijnmedewerker|inkoper
+logistics	pl	logistyka|magazynier|zakupy
+logistics	sv	logistik|lagerarbetare|inköpare
+logistics	da	logistik|lagermedarbejder|indkøber
+logistics	nb	logistikk|lagermedarbeider|innkjøper
+logistics	fi	logistiikka|varastotyöntekijä|ostaja
+logistics	cs	logistika|skladník|nákupčí
+logistics	tr	lojistik|depo elemanı|satın alma
+logistics	id	logistik|gudang|purchasing
+logistics	ja	物流|倉庫|購買
+logistics	ko	물류|창고|구매
+logistics	zh	物流|仓库|采购
+logistics	zh-tw	物流|倉管|採購
+logistics	ar	لوجستيات|أمين مستودع|مشتريات
+logistics	hu	logisztika
+logistics	ro	logistică
+logistics	bg	логистика
+logistics	el	αποθήκη
+logistics	sk	logistika
+logistics	hr	skladištar
+logistics	uk	логістика
+logistics	ru	логист
+logistics	vi	logistics
+logistics	th	คลังสินค้า
+logistics	he	לוגיסטיקה
+civil	en	construction|civil engineer|site manager
+civil	fr	conducteur de travaux|génie civil|maçon
+civil	es	construcción|ingeniero civil|albañil
+civil	pt	construção|engenheiro civil|pedreiro
+civil	de	Bauleiter|Bauingenieur|Maurer
+civil	it	edilizia|ingegnere civile|muratore
+civil	nl	bouw|civiel ingenieur|uitvoerder
+civil	pl	budowa|inżynier budowy|kierownik budowy
+civil	sv	bygg|byggingenjör|platschef
+civil	da	byggeri|bygningsingeniør|byggeleder
+civil	nb	bygg|byggingeniør|anleggsleder
+civil	fi	rakennus|rakennusinsinööri|työnjohtaja
+civil	cs	stavbyvedoucí|stavební inženýr|zedník
+civil	tr	inşaat mühendisi|şantiye şefi|inşaat
+civil	id	konstruksi|teknik sipil|pengawas proyek
+civil	ja	施工管理|建設|土木
+civil	ko	건설|토목|현장소장
+civil	zh	土木工程师|施工员|建筑工程
+civil	zh-tw	土木工程師|工地主任|營造
+civil	ar	مهندس مدني|بناء|مشرف موقع
+civil	hu	építőmérnök
+civil	ro	inginer construcții
+civil	bg	строителен инженер
+civil	el	πολιτικός μηχανικός
+civil	sk	stavbyvedúci
+civil	hr	građevinski inženjer
+civil	uk	інженер-будівельник
+civil	ru	инженер-строитель
+civil	vi	kỹ sư xây dựng
+civil	th	วิศวกรโยธา
+civil	he	מהנדס אזרחי
+manufacturing	en	production operator|quality engineer|manufacturing
+manufacturing	fr	opérateur de production|qualité|usinage
+manufacturing	es	operario de producción|calidad|producción
+manufacturing	pt	operador de produção|qualidade|produção
+manufacturing	de	Produktionsmitarbeiter|Qualitätsmanagement|Maschinenbediener
+manufacturing	it	operaio di produzione|qualità|operaio
+manufacturing	nl	productiemedewerker|kwaliteit
+manufacturing	pl	pracownik produkcji|kontrola jakości|operator maszyn
+manufacturing	sv	produktionsmedarbetare|kvalitet|maskinoperatör
+manufacturing	da	produktionsmedarbejder|kvalitet|operatør
+manufacturing	nb	produksjonsmedarbeider|kvalitet|operatør
+manufacturing	fi	tuotantotyöntekijä|laatu|koneenkäyttäjä
+manufacturing	cs	operátor výroby|kvalita|dělník
+manufacturing	tr	üretim elemanı|kalite|üretim mühendisi
+manufacturing	id	operator produksi|quality control|produksi
+manufacturing	ja	製造|品質管理|生産管理
+manufacturing	ko	생산직|품질관리|제조
+manufacturing	zh	生产操作工|质量工程师|生产管理
+manufacturing	zh-tw	作業員|品管|生產管理
+manufacturing	ar	عامل إنتاج|مراقبة الجودة|تصنيع
+manufacturing	hu	gyártósori operátor
+manufacturing	ro	operator producție
+manufacturing	bg	оператор производство
+manufacturing	el	εργάτης παραγωγής
+manufacturing	sk	operátor výroby
+manufacturing	hr	radnik u proizvodnji
+manufacturing	uk	оператор виробництва
+manufacturing	ru	оператор производства
+manufacturing	vi	công nhân sản xuất
+manufacturing	th	พนักงานฝ่ายผลิต
+manufacturing	he	עובד ייצור
+trades	en	electrician|maintenance technician|mechanic
+trades	fr	électricien|technicien de maintenance|plombier
+trades	es	electricista|mantenimiento|mecánico
+trades	pt	eletricista|manutenção|mecânico
+trades	de	Elektriker|Mechatroniker|Anlagenmechaniker
+trades	it	elettricista|manutentore|idraulico
+trades	nl	elektricien|monteur|loodgieter
+trades	pl	elektryk|hydraulik
+trades	sv	elektriker|underhållstekniker|mekaniker
+trades	da	elektriker|tekniker|mekaniker
+trades	nb	elektriker|tekniker|mekaniker
+trades	fi	sähköasentaja|huoltoasentaja|mekaanikko
+trades	cs	elektrikář|údržbář
+trades	tr	elektrikçi|bakım teknisyeni|tesisatçı
+trades	id	teknisi listrik|teknisi|mekanik
+trades	ja	電気工事士|設備保全|整備士
+trades	ko	전기기사|설비 유지보수|정비사
+trades	zh	电工|维修技术员|机修工
+trades	zh-tw	水電工|維修技術員|設備工程師
+trades	ar	كهربائي|فني صيانة|سباك
+trades	hu	villanyszerelő
+trades	ro	electrician
+trades	bg	електротехник
+trades	el	ηλεκτρολόγος
+trades	sk	elektrikár
+trades	hr	električar
+trades	uk	електрик
+trades	ru	электрик
+trades	vi	thợ điện
+trades	th	ช่างไฟฟ้า
+trades	he	חשמלאי
+agriculture_animals	en	farm|veterinary|gardener
+agriculture_animals	fr	agricole
+agriculture_animals	es	agrícola|jardinero
+agriculture_animals	pt	agrícola|jardineiro
+agriculture_animals	de	Landwirtschaft|Gärtner
+agriculture_animals	it	agricolo|giardiniere
+agriculture_animals	nl	landbouw|hovenier
+agriculture_animals	pl	rolnictwo|weterynarz|ogrodnik
+agriculture_animals	sv	lantbruk|trädgårdsarbetare
+agriculture_animals	da	landbrug|dyrlæge|gartner
+agriculture_animals	nb	landbruk|veterinær|gartner
+agriculture_animals	fi	maatalous|eläinlääkäri|puutarhuri
+agriculture_animals	cs	zemědělství|zahradník
+agriculture_animals	tr	ziraat|veteriner|bahçıvan
+agriculture_animals	id	pertanian|dokter hewan|tukang kebun
+agriculture_animals	ja	農業|造園
+agriculture_animals	ko	농업|조경
+agriculture_animals	zh	农业|兽医|园林
+agriculture_animals	zh-tw	農業|獸醫|園藝
+agriculture_animals	ar	زراعة|طبيب بيطري|بستاني
+agriculture_animals	hu	mezőgazdaság
+agriculture_animals	ro	agricultură
+agriculture_animals	bg	земеделие
+agriculture_animals	el	γεωπόνος
+agriculture_animals	sk	poľnohospodárstvo
+agriculture_animals	hr	poljoprivreda
+agriculture_animals	uk	агроном
+agriculture_animals	ru	агроном
+agriculture_animals	vi	nông nghiệp
+agriculture_animals	th	เกษตร
+agriculture_animals	he	חקלאות
+driving	en	driver|truck driver|pilot
+driving	fr	chauffeur|conducteur|pilote
+driving	es	conductor|chofer|piloto
+driving	pt	motorista|condutor|piloto
+driving	de	Fahrer|Berufskraftfahrer|Pilot
+driving	it	autista|corriere|pilota
+driving	nl	chauffeur|bezorger|piloot
+driving	pl	kierowca|kurier|pilot
+driving	sv	förare|lastbilschaufför|pilot
+driving	da	chauffør|bud|pilot
+driving	nb	sjåfør|lastebilsjåfør|pilot
+driving	fi	kuljettaja|kuorma-autonkuljettaja|lentäjä
+driving	cs	řidič|kurýr|pilot
+driving	tr	şoför|kurye|pilot
+driving	id	sopir|driver|kurir
+driving	ja	ドライバー|運転手|パイロット
+driving	ko	운전기사|배송|조종사
+driving	zh	司机|货车司机|飞行员
+driving	zh-tw	司機|送貨員|機師
+driving	ar	سائق|سائق شاحنة|طيار
+driving	hu	sofőr
+driving	ro	șofer
+driving	bg	шофьор
+driving	el	οδηγός
+driving	sk	vodič
+driving	hr	vozač
+driving	uk	водій
+driving	ru	водитель
+driving	vi	lái xe
+driving	th	พนักงานขับรถ
+driving	he	נהג
+quant	en	quantitative analyst|quantitative researcher|trader
+quant	fr	analyste quantitatif|quantitatif|trading
+quant	es	analista cuantitativo|trading
+quant	pt	analista quantitativo|trading
+quant	de	Quantitative Analyst|Quant|Trading
+quant	it	analista quantitativo|trading
+quant	nl	quantitative analyst|trading
+quant	pl	analityk ilościowy|trading
+quant	sv	kvantitativ analytiker|trading
+quant	da	kvantitativ analytiker|trading
+quant	nb	kvantitativ analytiker|trading
+quant	fi	kvantitatiivinen analyytikko|trading
+quant	cs	kvantitativní analytik|trading
+quant	tr	kantitatif analist|trader
+quant	id	quantitative analyst|trader
+quant	ja	クオンツ|トレーダー
+quant	ko	퀀트|트레이더
+quant	zh	量化分析|交易员
+quant	zh-tw	量化分析|交易員
+quant	ar	محلل كمي|متداول
+quant	hu	kvantitatív elemző
+quant	ro	analist cantitativ
+quant	bg	количествен анализатор
+quant	el	quantitative analyst
+quant	sk	kvantitatívny analytik
+quant	hr	kvantitativni analitičar
+quant	uk	кількісний аналітик
+quant	ru	количественный аналитик
+quant	vi	phân tích định lượng
+quant	th	นักวิเคราะห์เชิงปริมาณ
+quant	he	אנליסט כמותי
+finance	en	accountant|finance|tax
+finance	fr	comptable|contrôleur de gestion|audit
+finance	es	contador|contable|finanzas
+finance	pt	contabilista|contador|financeiro
+finance	de	Buchhalter|Controller|Steuerfachangestellte
+finance	it	contabile|amministrazione e contabilità|commercialista
+finance	nl	accountant|boekhouder|financieel medewerker
+finance	pl	księgowy|finanse|podatki
+finance	sv	redovisningsekonom|ekonom|controller
+finance	da	bogholder|økonomi|revisor
+finance	nb	regnskap|økonom|revisor
+finance	fi	kirjanpitäjä|taloushallinto|controller
+finance	cs	účetní|finance|daně
+finance	tr	muhasebe|finans|mali müşavir
+finance	id	akuntan|accounting|pajak
+finance	ja	経理|会計|税務
+finance	ko	회계|재무|세무
+finance	zh	会计|财务|税务
+finance	zh-tw	會計|財務|稅務
+finance	ar	محاسب|مالية|مدقق حسابات
+finance	hu	könyvelő
+finance	ro	contabil
+finance	bg	счетоводител
+finance	el	λογιστής
+finance	sk	účtovník
+finance	hr	računovođa
+finance	uk	бухгалтер
+finance	ru	бухгалтер
+finance	vi	kế toán
+finance	th	บัญชี
+finance	he	רואה חשבון
+banking_investment	en	bank|investment
+banking_investment	fr	banque|investissement
+banking_investment	es	banco|inversiones
+banking_investment	pt	banco|investimentos
+banking_investment	de	Bankkaufmann|Bank|Investment
+banking_investment	it	banca|investimenti
+banking_investment	nl	bank|financieel analist|investeringen
+banking_investment	pl	bank|analityk finansowy|inwestycje
+banking_investment	sv	bank|finansanalytiker|investering
+banking_investment	da	bank|finansanalytiker|investering
+banking_investment	nb	bank|finansanalytiker|investering
+banking_investment	fi	pankki|sijoitus|rahoitus
+banking_investment	cs	banka|finanční analytik|investice
+banking_investment	tr	banka|finansal analist|yatırım
+banking_investment	id	bank|analis keuangan|investasi
+banking_investment	ja	銀行|金融アナリスト|投資
+banking_investment	ko	은행|금융 분석가|투자
+banking_investment	zh	银行|金融分析师|投资
+banking_investment	zh-tw	銀行|金融分析|投資
+banking_investment	ar	بنك|محلل مالي|استثمار
+banking_investment	hu	bank
+banking_investment	ro	bancă
+banking_investment	bg	банка
+banking_investment	el	τράπεζα
+banking_investment	sk	banka
+banking_investment	hr	banka
+banking_investment	uk	банк
+banking_investment	ru	банк
+banking_investment	vi	ngân hàng
+banking_investment	th	ธนาคาร
+banking_investment	he	בנק
+insurance	en	insurance|claims|underwriter
+insurance	fr	assurance|gestionnaire sinistres|actuaire
+insurance	es	seguros|asesor de seguros
+insurance	pt	seguros|corretor de seguros
+insurance	de	Versicherung|Versicherungskaufmann|Aktuar
+insurance	it	assicurazioni|consulente assicurativo
+insurance	nl	verzekeringen|schadebehandelaar
+insurance	pl	ubezpieczenia|likwidator szkód
+insurance	sv	försäkring|skadereglerare
+insurance	da	forsikring|skadebehandler
+insurance	nb	forsikring|skadebehandler
+insurance	fi	vakuutus|korvauskäsittelijä
+insurance	cs	pojišťovna|likvidátor pojistných událostí
+insurance	tr	sigorta|hasar uzmanı
+insurance	id	asuransi|klaim
+insurance	ja	保険|損害保険
+insurance	ko	보험|손해사정
+insurance	zh	保险|理赔|精算
+insurance	zh-tw	保險|理賠
+insurance	ar	تأمين
+insurance	hu	biztosítás
+insurance	ro	asigurări
+insurance	bg	застраховане
+insurance	el	ασφάλειες
+insurance	sk	poisťovníctvo
+insurance	hr	osiguranje
+insurance	uk	страхування
+insurance	ru	страхование
+insurance	vi	bảo hiểm
+insurance	th	ประกันภัย
+insurance	he	ביטוח
+consulting	en	consultant|strategy
+consulting	fr	consultant|stratégie
+consulting	es	consultor|estrategia
+consulting	pt	consultor|estratégia
+consulting	de	Berater|Consultant|Unternehmensberatung
+consulting	it	consulente|strategia
+consulting	nl	consultant|adviseur
+consulting	pl	konsultant|doradca
+consulting	sv	konsult|strategi
+consulting	da	konsulent|strategi
+consulting	nb	konsulent|strategi
+consulting	fi	konsultti|strategia
+consulting	cs	konzultant|poradce
+consulting	tr	danışman|strateji
+consulting	id	konsultan|strategi
+consulting	ja	コンサルタント|経営企画
+consulting	ko	컨설턴트|경영전략
+consulting	zh	咨询顾问|战略
+consulting	zh-tw	顧問|策略
+consulting	ar	مستشار|استراتيجية
+consulting	hu	tanácsadó
+consulting	ro	consultant
+consulting	bg	консултант
+consulting	el	σύμβουλος
+consulting	sk	konzultant
+consulting	hr	konzultant
+consulting	uk	консультант
+consulting	ru	консультант
+consulting	vi	tư vấn
+consulting	th	ที่ปรึกษา
+consulting	he	יועץ
+project	en	project manager|project coordinator
+project	fr	chef de projet|coordinateur de projet
+project	es	jefe de proyecto|gerente de proyecto|coordinador de proyectos
+project	pt	gestor de projeto|gerente de projetos|coordenador de projetos
+project	de	Projektmanager|Projektleiter
+project	it	project manager|responsabile di progetto
+project	nl	projectmanager|projectleider
+project	pl	kierownik projektu|project manager
+project	sv	projektledare|projektkoordinator
+project	da	projektleder|projektkoordinator
+project	nb	prosjektleder|prosjektkoordinator
+project	fi	projektipäällikkö|projektikoordinaattori
+project	cs	projektový manažer|vedoucí projektu
+project	tr	proje yöneticisi|proje koordinatörü
+project	id	project manager|koordinator proyek
+project	ja	プロジェクトマネージャー|プロジェクト管理
+project	ko	프로젝트 매니저|프로젝트 관리
+project	zh	项目经理|项目专员
+project	zh-tw	專案經理|專案管理
+project	ar	مدير مشروع|منسق مشاريع
+project	hu	projektmenedzser
+project	ro	manager de proiect
+project	bg	ръководител проект
+project	el	project manager
+project	sk	projektový manažér
+project	hr	voditelj projekta
+project	uk	менеджер проєктів
+project	ru	руководитель проекта
+project	vi	quản lý dự án
+project	th	ผู้จัดการโครงการ
+project	he	מנהל פרויקטים
+administration	en	administrative assistant|receptionist|office manager
+administration	fr	assistant administratif|secrétaire|accueil
+administration	es	auxiliar administrativo|recepcionista|secretaria
+administration	pt	assistente administrativo|administrativo|rececionista
+administration	de	Sachbearbeiter|Bürokaufmann|Sekretariat
+administration	it	impiegato amministrativo|segretaria|receptionist
+administration	nl	administratief medewerker|receptionist|secretaresse
+administration	pl	pracownik biurowy|asystentka|recepcjonista
+administration	sv	administratör|receptionist|kontor
+administration	da	kontorassistent|administrativ medarbejder|receptionist
+administration	nb	kontormedarbeider|administrasjon
+administration	fi	toimistotyöntekijä|assistentti|vastaanottovirkailija
+administration	cs	administrativní pracovník|asistentka|recepční
+administration	tr	idari işler|sekreter|resepsiyonist
+administration	id	staf administrasi|admin|resepsionis
+administration	ja	一般事務|受付|秘書
+administration	ko	사무보조|비서|총무
+administration	zh	行政助理|前台|文员
+administration	zh-tw	行政助理|櫃檯|秘書
+administration	ar	مساعد إداري|موظف استقبال|سكرتير
+administration	hu	irodai asszisztens
+administration	ro	asistent administrativ
+administration	bg	административен асистент
+administration	el	γραμματεία
+administration	sk	administratívny pracovník
+administration	hr	administrator
+administration	uk	офіс-менеджер
+administration	ru	офис-менеджер
+administration	vi	hành chính văn phòng
+administration	th	ธุรการ
+administration	he	מזכירה
+hr	en	human resources|recruiter
+hr	fr	ressources humaines|recrutement
+hr	es	recursos humanos|reclutador|nómina
+hr	pt	recursos humanos|recrutamento|folha de pagamento
+hr	de	Personalreferent|Recruiter|Personalwesen
+hr	it	risorse umane|recruiter|paghe e contributi
+hr	nl	hr|recruiter|personeelszaken
+hr	pl	kadry|rekruter|specjalista HR
+hr	sv	HR|rekryterare|lönespecialist
+hr	da	HR|rekruttering|løn
+hr	nb	HR|rekruttering|lønn
+hr	fi	henkilöstöhallinto|rekrytoija|palkanlaskija
+hr	cs	personalista|recruiter
+hr	tr	insan kaynakları|işe alım|bordro
+hr	id	HRD|rekrutmen|human resources
+hr	ja	人事|採用|労務
+hr	ko	인사|채용|급여
+hr	zh	人力资源|招聘专员|薪酬
+hr	zh-tw	人力資源|招募|薪資
+hr	ar	موارد بشرية|توظيف
+hr	hu	HR
+hr	ro	resurse umane
+hr	bg	човешки ресурси
+hr	el	ανθρώπινο δυναμικό
+hr	sk	ľudské zdroje
+hr	hr	ljudski resursi
+hr	uk	рекрутер
+hr	ru	менеджер по персоналу
+hr	vi	nhân sự
+hr	th	ทรัพยากรบุคคล
+hr	he	משאבי אנוש
+legal	en	lawyer|legal|compliance
+legal	fr	juriste|avocat|conformité
+legal	es	abogado|jurídico|cumplimiento
+legal	pt	advogado|jurídico|compliance
+legal	de	Rechtsanwalt|Jurist|Compliance
+legal	it	avvocato|legale|compliance
+legal	nl	jurist|advocaat|compliance
+legal	pl	prawnik|radca prawny|compliance
+legal	sv	jurist|advokat|compliance
+legal	da	jurist|advokat|compliance
+legal	nb	jurist|advokat|compliance
+legal	fi	juristi|lakimies|asianajaja
+legal	cs	právník|advokát|compliance
+legal	tr	avukat|hukuk|uyum
+legal	id	pengacara|legal|hukum
+legal	ja	弁護士|法務|コンプライアンス
+legal	ko	변호사|법무|컴플라이언스
+legal	zh	律师|法务|合规
+legal	zh-tw	律師|法務|法遵
+legal	ar	محامي|قانوني|امتثال
+legal	hu	jogász
+legal	ro	avocat
+legal	bg	юрист
+legal	el	δικηγόρος
+legal	sk	právnik
+legal	hr	pravnik
+legal	uk	юрист
+legal	ru	юрист
+legal	vi	pháp lý
+legal	th	กฎหมาย
+legal	he	עורך דין
+real_estate	en	real estate|property manager|facilities
+real_estate	fr	immobilier|gestionnaire locatif|gardien d'immeuble
+real_estate	es	inmobiliaria|administrador de fincas
+real_estate	pt	imobiliário|corretor de imóveis|facilities
+real_estate	de	Immobilien|Hausverwaltung|Hausmeister
+real_estate	it	immobiliare|agente immobiliare
+real_estate	nl	vastgoed|makelaar|facilitair
+real_estate	pl	nieruchomości|zarządca nieruchomości
+real_estate	sv	fastighet|fastighetsförvaltare|fastighetsskötare
+real_estate	da	ejendom|ejendomsadministrator|vicevært
+real_estate	nb	eiendom|eiendomsmegler|vaktmester
+real_estate	fi	kiinteistö|isännöitsijä|kiinteistönhoitaja
+real_estate	cs	reality|realitní makléř|správce nemovitostí
+real_estate	tr	gayrimenkul|emlak danışmanı|tesis yönetimi
+real_estate	id	properti|agen properti
+real_estate	ja	不動産|ビル管理|マンション管理
+real_estate	ko	부동산|시설관리
+real_estate	zh	房地产|物业管理
+real_estate	zh-tw	不動產|物業管理
+real_estate	ar	عقارات|إدارة مرافق
+real_estate	hu	ingatlan
+real_estate	ro	imobiliare
+real_estate	bg	недвижими имоти
+real_estate	el	ακίνητα
+real_estate	sk	reality
+real_estate	hr	nekretnine
+real_estate	uk	нерухомість
+real_estate	ru	недвижимость
+real_estate	vi	bất động sản
+real_estate	th	อสังหาริมทรัพย์
+real_estate	he	נדל"ן
+sales	en	sales|account manager|business development
+sales	fr	commercial|technico-commercial|chargé d'affaires
+sales	es	ventas|comercial|ejecutivo de ventas
+sales	pt	vendas|comercial|vendedor externo
+sales	de	Vertrieb|Außendienst|Key Account Manager
+sales	it	commerciale|venditore|agente di commercio
+sales	nl	verkoper buitendienst|accountmanager|sales
+sales	pl	przedstawiciel handlowy|sprzedaż|handlowiec
+sales	sv	säljare|försäljning|account manager
+sales	da	sælger|salg|key account manager
+sales	nb	selger|salg|key account manager
+sales	fi	myyjä|myynti|myyntiedustaja
+sales	cs	obchodní zástupce|prodej|obchodník
+sales	tr	satış temsilcisi|satış|iş geliştirme
+sales	id	sales|penjualan
+sales	ja	営業|法人営業|事業開発
+sales	ko	영업|영업관리|사업개발
+sales	zh	销售|客户经理|商务拓展
+sales	zh-tw	業務|客戶經理
+sales	ar	مندوب مبيعات|مبيعات|تطوير أعمال
+sales	hu	értékesítő
+sales	ro	vânzări
+sales	bg	продажби
+sales	el	πωλητής
+sales	sk	obchodný zástupca
+sales	hr	prodajni predstavnik
+sales	uk	менеджер з продажу
+sales	ru	менеджер по продажам
+sales	vi	nhân viên kinh doanh
+sales	th	พนักงานขาย
+sales	he	איש מכירות
+marketing	en	marketing|communications|social media
+marketing	fr	marketing|communication|community manager
+marketing	es	marketing|comunicación
+marketing	pt	marketing|comunicação|redes sociais
+marketing	de	Marketing|Kommunikation|Social Media
+marketing	it	marketing|comunicazione|social media
+marketing	nl	marketing|communicatie|social media
+marketing	pl	marketing|komunikacja|social media
+marketing	sv	marknadsföring|kommunikatör
+marketing	da	marketing|kommunikation
+marketing	nb	markedsføring|kommunikasjon|sosiale medier
+marketing	fi	markkinointi|viestintä|some
+marketing	cs	marketing|komunikace
+marketing	tr	pazarlama|iletişim|sosyal medya
+marketing	id	digital marketing|pemasaran
+marketing	ja	マーケティング|広報|SNS運用
+marketing	ko	마케팅|홍보|소셜미디어
+marketing	zh	市场营销|品牌|新媒体运营
+marketing	zh-tw	行銷|公關|社群
+marketing	ar	تسويق|علاقات عامة|تواصل اجتماعي
+marketing	hu	marketing
+marketing	ro	marketing
+marketing	bg	маркетинг
+marketing	el	marketing
+marketing	sk	marketing
+marketing	hr	marketing
+marketing	uk	маркетолог
+marketing	ru	маркетолог
+marketing	vi	marketing
+marketing	th	การตลาด
+marketing	he	שיווק
+customer_service	en	customer service|call center|customer support
+customer_service	fr	service client|téléconseiller|relation client
+customer_service	es	atención al cliente|servicio al cliente|call center
+customer_service	pt	atendimento ao cliente|apoio ao cliente|call center
+customer_service	de	Kundenservice|Kundenbetreuer|Callcenter
+customer_service	it	servizio clienti|assistenza clienti|call center
+customer_service	nl	klantenservice|klantadviseur|callcenter
+customer_service	pl	obsługa klienta|call center|konsultant telefoniczny
+customer_service	sv	kundtjänst|kundservice
+customer_service	da	kundeservice|kundesupport
+customer_service	nb	kundeservice|kundebehandler
+customer_service	fi	asiakaspalvelu|asiakaspalvelija
+customer_service	cs	zákaznický servis|péče o zákazníky|call centrum
+customer_service	tr	müşteri hizmetleri|çağrı merkezi
+customer_service	id	customer service|layanan pelanggan|call center
+customer_service	ja	カスタマーサポート|コールセンター
+customer_service	ko	고객상담|고객지원|콜센터
+customer_service	zh	客服|呼叫中心
+customer_service	zh-tw	客服|客服中心
+customer_service	ar	خدمة العملاء|مركز اتصال
+customer_service	hu	ügyfélszolgálat
+customer_service	ro	relații clienți
+customer_service	bg	обслужване на клиенти
+customer_service	el	εξυπηρέτηση πελατών
+customer_service	sk	zákaznícky servis
+customer_service	hr	korisnička podrška
+customer_service	uk	підтримка клієнтів
+customer_service	ru	служба поддержки
+customer_service	vi	chăm sóc khách hàng
+customer_service	th	บริการลูกค้า
+customer_service	he	שירות לקוחות
+retail	en	shop assistant|retail|store manager
+retail	fr	vendeur|caissier|responsable de magasin
+retail	es	vendedor|dependiente|cajero
+retail	pt	vendedor|operador de caixa|loja
+retail	de	Verkäufer|Einzelhandel|Filialleiter
+retail	it	commesso|cassiere
+retail	nl	winkelmedewerker|kassamedewerker
+retail	pl	sprzedawca|kasjer|kierownik sklepu
+retail	sv	butikssäljare|butik|butikschef
+retail	da	butiksassistent|butik|butikschef
+retail	nb	butikkmedarbeider|butikk|butikksjef
+retail	fi	myymälätyöntekijä|kauppa|myymäläpäällikkö
+retail	cs	prodavač|pokladní|vedoucí prodejny
+retail	tr	satış danışmanı|kasiyer|mağaza müdürü
+retail	id	pramuniaga|kasir|toko
+retail	ja	販売員|店長|レジ
+retail	ko	판매직|매장관리|캐셔
+retail	zh	店员|导购|店长
+retail	zh-tw	門市人員|店長|收銀
+retail	ar	بائع|كاشير|مدير متجر
+retail	hu	bolti eladó
+retail	ro	vânzător
+retail	bg	продавач
+retail	el	πωλητής καταστήματος
+retail	sk	predavač
+retail	hr	prodavač
+retail	uk	продавець
+retail	ru	продавец
+retail	vi	nhân viên bán hàng
+retail	th	พนักงานขายหน้าร้าน
+retail	he	מוכרן
+hospitality	en	cook|waiter|hotel
+hospitality	fr	cuisinier|serveur|réceptionniste
+hospitality	es	cocinero|camarero|hotel
+hospitality	pt	cozinheiro|empregado de mesa|hotel
+hospitality	de	Koch|Kellner|Hotel
+hospitality	it	cuoco|cameriere|hotel
+hospitality	nl	kok|ober|hotel
+hospitality	pl	kucharz|kelner|hotel
+hospitality	sv	kock|servitör|hotell
+hospitality	da	kok|tjener|hotel
+hospitality	nb	kokk|servitør|hotell
+hospitality	fi	kokki|tarjoilija|hotelli
+hospitality	cs	kuchař|číšník|hotel
+hospitality	tr	aşçı|garson|otel
+hospitality	id	koki|pelayan restoran|hotel
+hospitality	ja	調理師|ホールスタッフ|ホテル
+hospitality	ko	요리사|홀서빙|호텔
+hospitality	zh	厨师|服务员|酒店
+hospitality	zh-tw	廚師|餐飲服務|飯店
+hospitality	ar	طباخ|نادل|فندق
+hospitality	hu	szakács
+hospitality	ro	bucătar
+hospitality	bg	готвач
+hospitality	el	μάγειρας
+hospitality	sk	kuchár
+hospitality	hr	kuhar
+hospitality	uk	кухар
+hospitality	ru	повар
+hospitality	vi	đầu bếp
+hospitality	th	พ่อครัว
+hospitality	he	טבח
+life_sciences	en	biologist|clinical research
+life_sciences	fr	biologiste|recherche clinique|biotechnologie
+life_sciences	es	biólogo|investigación clínica
+life_sciences	pt	biólogo|pesquisa clínica
+life_sciences	de	Biologe|Pharma
+life_sciences	it	biologo|ricerca clinica
+life_sciences	nl	bioloog
+life_sciences	pl	biolog|badania kliniczne
+life_sciences	sv	biolog|klinisk forskning
+life_sciences	da	biolog|klinisk forskning
+life_sciences	nb	biolog|klinisk forskning
+life_sciences	fi	biologi|kliininen tutkimus
+life_sciences	cs	biolog|klinický výzkum
+life_sciences	tr	biyolog|klinik araştırma
+life_sciences	id	biologi|uji klinis
+life_sciences	ja	臨床開発|バイオ
+life_sciences	ko	생명과학|임상시험|바이오
+life_sciences	zh	生物|临床研究|医药研发
+life_sciences	zh-tw	生技
+life_sciences	ar	أحياء|أبحاث سريرية
+life_sciences	hu	biológus|klinikai kutatás
+life_sciences	ro	biolog|cercetare clinică
+life_sciences	bg	биолог|клинични изпитвания
+life_sciences	el	βιολόγος|κλινικές μελέτες
+life_sciences	sk	biológ|klinický výskum
+life_sciences	hr	biolog|klinička istraživanja
+life_sciences	uk	біолог|клінічні дослідження
+life_sciences	ru	биолог|клинические исследования
+life_sciences	vi	sinh học|nghiên cứu lâm sàng
+life_sciences	th	ชีววิทยา|วิจัยทางคลินิก
+life_sciences	he	ביולוג|מחקר קליני
+health_care	en	nurse|doctor|physiotherapist
+health_care	fr	infirmier|aide-soignant|médecin
+health_care	es	enfermero|médico|fisioterapeuta
+health_care	pt	enfermeiro|médico|fisioterapeuta
+health_care	de	Pflegefachkraft|Arzt|Physiotherapeut
+health_care	it	infermiere|medico|fisioterapista
+health_care	nl	verpleegkundige|arts|fysiotherapeut
+health_care	pl	pielęgniarka|lekarz|fizjoterapeuta
+health_care	sv	sjuksköterska|läkare|fysioterapeut
+health_care	da	sygeplejerske|læge|fysioterapeut
+health_care	nb	sykepleier|lege|fysioterapeut
+health_care	fi	sairaanhoitaja|lääkäri|fysioterapeutti
+health_care	cs	zdravotní sestra|lékař|fyzioterapeut
+health_care	tr	hemşire|doktor|fizyoterapist
+health_care	id	perawat|dokter|fisioterapis
+health_care	ja	看護師|医師|理学療法士
+health_care	ko	간호사|의사|물리치료사
+health_care	zh	护士|医生|康复治疗师
+health_care	zh-tw	護理師|醫師|物理治療師
+health_care	ar	ممرض|طبيب|أخصائي علاج طبيعي
+health_care	hu	ápoló
+health_care	ro	asistent medical
+health_care	bg	медицинска сестра
+health_care	el	νοσηλευτής
+health_care	sk	zdravotná sestra
+health_care	hr	medicinska sestra
+health_care	uk	медсестра
+health_care	ru	медсестра
+health_care	vi	điều dưỡng
+health_care	th	พยาบาล
+health_care	he	אחות
+social_care	en	social worker|care assistant|childcare
+social_care	fr	éducateur|assistant social|auxiliaire de vie
+social_care	es	trabajador social|cuidador|educador social
+social_care	pt	assistente social|cuidador|auxiliar de ação educativa
+social_care	de	Sozialarbeiter
+social_care	it	assistente sociale|badante
+social_care	nl	maatschappelijk werker|begeleider|kinderopvang
+social_care	pl	pracownik socjalny|opiekun|opiekunka
+social_care	sv	socionom|personlig assistent
+social_care	da	socialrådgiver|pædagog|social- og sundhedshjælper
+social_care	nb	sosionom|miljøterapeut
+social_care	fi	sosiaalityöntekijä|ohjaaja
+social_care	cs	sociální pracovník|pečovatel|ošetřovatel
+social_care	tr	sosyal hizmet uzmanı|bakıcı|çocuk gelişimi
+social_care	id	pekerja sosial|pengasuh|baby sitter
+social_care	ja	保育士|社会福祉士
+social_care	ko	사회복지사|요양보호사
+social_care	zh	社工|护理员|幼教
+social_care	zh-tw	社工|照服員|保育
+social_care	ar	أخصائي اجتماعي|مقدم رعاية|حضانة
+social_care	hu	szociális munkás
+social_care	ro	asistent social
+social_care	bg	социален работник
+social_care	el	κοινωνικός λειτουργός
+social_care	sk	sociálny pracovník
+social_care	hr	socijalni radnik
+social_care	uk	соціальний працівник
+social_care	ru	социальный работник
+social_care	vi	công tác xã hội
+social_care	th	นักสังคมสงเคราะห์
+social_care	he	עובד סוציאלי
+education	en	teacher|trainer|tutor
+education	fr	enseignant|formateur|professeur
+education	es	profesor|docente|formador
+education	pt	professor|formador|instrutor
+education	de	Lehrer|Dozent|Trainer
+education	it	insegnante|docente|formatore
+education	nl	leraar|docent|trainer
+education	pl	nauczyciel|wykładowca
+education	sv	lärare|förskollärare|utbildare
+education	da	lærer|underviser|pædagogmedhjælper
+education	nb	lærer|barnehagelærer|underviser
+education	fi	opettaja|kouluttaja|varhaiskasvatuksen opettaja
+education	cs	učitel|pedagog
+education	tr	öğretmen|eğitmen|akademisyen
+education	id	guru|dosen|pengajar
+education	ja	教師|講師|塾講師
+education	ko	교사|강사|교육
+education	zh	教师|培训师|讲师
+education	zh-tw	教師|講師|補習班老師
+education	ar	معلم|مدرب|مدرس
+education	hu	tanár
+education	ro	profesor
+education	bg	учител
+education	el	εκπαιδευτικός
+education	sk	učiteľ
+education	hr	učitelj
+education	uk	вчитель
+education	ru	учитель
+education	vi	giáo viên
+education	th	ครู
+education	he	מורה
+public_service	en	public administration|policy officer|government
+public_service	fr	fonction publique|collectivité territoriale|chargé de mission
+public_service	es	administración pública|empleo público
+public_service	pt	administração pública|concurso público
+public_service	de	öffentlicher Dienst|Verwaltung|Beamter
+public_service	it	pubblica amministrazione|concorso pubblico
+public_service	nl	gemeente|overheid|beleidsmedewerker
+public_service	pl	urząd|administracja publiczna
+public_service	sv	kommun|handläggare|utredare
+public_service	da	kommune|sagsbehandler|fuldmægtig
+public_service	nb	kommune|saksbehandler
+public_service	fi	kunta|hallinto|valtio
+public_service	cs	úředník|státní správa|referent
+public_service	tr	kamu|memur|belediye
+public_service	id	pegawai pemerintah|CPNS
+public_service	ja	公務員|自治体|行政
+public_service	ko	공무원|공공기관
+public_service	zh	公务员|事业单位
+public_service	zh-tw	公務人員|約聘人員
+public_service	ar	حكومة|قطاع عام
+public_service	hu	közigazgatás
+public_service	ro	administrație publică
+public_service	bg	държавна администрация
+public_service	el	δημόσιος τομέας
+public_service	sk	štátna správa
+public_service	hr	javna uprava
+public_service	uk	державна служба
+public_service	ru	государственная служба
+public_service	vi	hành chính công
+public_service	th	ข้าราชการ
+public_service	he	שירות הציבור
+protection	en	security guard|police|firefighter
+protection	fr	agent de sécurité|police|pompier
+protection	es	vigilante de seguridad|guardia de seguridad|policía
+protection	pt	vigilante|segurança|polícia
+protection	de	Sicherheitsmitarbeiter|Polizei|Feuerwehr
+protection	it	guardia giurata|vigilanza|polizia
+protection	nl	beveiliger|politie|brandweer
+protection	pl	ochroniarz|pracownik ochrony|policja
+protection	sv	väktare|polis|brandman
+protection	da	vagt|politi|brandmand
+protection	nb	vekter|politi|brannkonstabel
+protection	fi	vartija|poliisi|palomies
+protection	cs	ostraha|bezpečnostní pracovník|policie
+protection	tr	güvenlik görevlisi|polis|itfaiye
+protection	id	satpam|keamanan
+protection	ja	警備員|消防|警察
+protection	ko	경비원|보안요원|소방
+protection	zh	保安|消防|警察
+protection	zh-tw	保安|警衛
+protection	ar	حارس أمن|شرطة|إطفاء
+protection	hu	biztonsági őr
+protection	ro	agent de securitate
+protection	bg	охранител
+protection	el	φύλακας
+protection	sk	strážnik
+protection	hr	zaštitar
+protection	uk	охоронець
+protection	ru	охранник
+protection	vi	bảo vệ
+protection	th	รักษาความปลอดภัย
+protection	he	מאבטח
+design	en	designer|graphic designer|UX designer
+design	fr	graphiste|designer|UX designer
+design	es	diseñador gráfico|diseñador|UX
+design	pt	designer gráfico|designer|UX
+design	de	Grafikdesigner|Designer|UX Designer
+design	it	grafico|designer|UX designer
+design	nl	grafisch ontwerper|vormgever|UX designer
+design	pl	grafik|UX designer
+design	sv	grafisk designer|designer|UX-designer
+design	da	grafisk designer|designer|UX-designer
+design	nb	grafisk designer|designer|UX-designer
+design	fi	graafinen suunnittelija|muotoilija|UX
+design	cs	grafik|designér|UX designer
+design	tr	grafik tasarımcı|tasarımcı|UX
+design	id	desainer grafis|desainer|UX designer
+design	ja	デザイナー|グラフィックデザイナー|UXデザイナー
+design	ko	디자이너|그래픽 디자이너|UX 디자이너
+design	zh	平面设计师|设计师|UX设计师
+design	zh-tw	平面設計|設計師|UX設計師
+design	ar	مصمم جرافيك|مصمم|مصمم تجربة المستخدم
+design	hu	grafikus
+design	ro	designer grafic
+design	bg	графичен дизайнер
+design	el	γραφίστας
+design	sk	grafik
+design	hr	grafički dizajner
+design	uk	графічний дизайнер
+design	ru	графический дизайнер
+design	vi	thiết kế đồ họa
+design	th	นักออกแบบกราฟิก
+design	he	מעצב גרפי
+architecture_urban	en	architect|urban planner
+architecture_urban	fr	architecte|urbaniste
+architecture_urban	es	arquitecto|urbanista|interiorismo
+architecture_urban	pt	arquiteto|urbanista
+architecture_urban	de	Architekt|Stadtplaner
+architecture_urban	it	architetto|urbanista
+architecture_urban	nl	architect|stedenbouwkundige
+architecture_urban	pl	architekt|urbanista
+architecture_urban	sv	arkitekt|stadsplanerare|inredningsarkitekt
+architecture_urban	da	arkitekt|byplanlægger|indretningsarkitekt
+architecture_urban	nb	arkitekt|arealplanlegger|interiørarkitekt
+architecture_urban	fi	arkkitehti|kaavoittaja|sisustussuunnittelija
+architecture_urban	cs	architekt|urbanista|bytový návrhář
+architecture_urban	tr	mimar|şehir plancısı|iç mimar
+architecture_urban	id	arsitek|desain interior|perencana kota
+architecture_urban	ja	建築士|建築設計
+architecture_urban	ko	건축가|건축설계
+architecture_urban	zh	建筑师|城市规划
+architecture_urban	zh-tw	建築師|都市計畫|室內設計
+architecture_urban	ar	مهندس معماري|مخطط مدن|مصمم داخلي
+architecture_urban	hu	építész
+architecture_urban	ro	arhitect
+architecture_urban	bg	архитект
+architecture_urban	el	αρχιτέκτονας
+architecture_urban	sk	architekt
+architecture_urban	hr	arhitekt
+architecture_urban	uk	архітектор
+architecture_urban	ru	архитектор
+architecture_urban	vi	kiến trúc sư
+architecture_urban	th	สถาปนิก
+architecture_urban	he	אדריכל
+sport_beauty	en	hairdresser|beautician
+sport_beauty	fr	coiffeur|esthéticienne|coach sportif
+sport_beauty	es	peluquero|esteticista|entrenador
+sport_beauty	pt	cabeleireiro|esteticista|personal trainer
+sport_beauty	de	Friseur|Kosmetiker|Fitnesstrainer
+sport_beauty	it	parrucchiere|estetista|personal trainer
+sport_beauty	nl	kapper|schoonheidsspecialist|fitnessinstructeur
+sport_beauty	pl	fryzjer|kosmetyczka|trener personalny
+sport_beauty	sv	frisör|hudterapeut|tränare
+sport_beauty	da	frisør|kosmetolog|træner
+sport_beauty	nb	frisør|hudpleier|trener
+sport_beauty	fi	kampaaja|kosmetologi|valmentaja
+sport_beauty	cs	kadeřník|kosmetička|trenér
+sport_beauty	tr	kuaför|güzellik uzmanı|antrenör
+sport_beauty	id	penata rambut|terapis kecantikan|pelatih
+sport_beauty	ja	美容師|エステティシャン|スポーツインストラクター
+sport_beauty	ko	미용사|피부관리사|트레이너
+sport_beauty	zh	美发师|美容师|健身教练
+sport_beauty	zh-tw	美髮師|美容師|健身教練
+sport_beauty	ar	مصفف شعر|خبيرة تجميل|مدرب لياقة
+sport_beauty	hu	fodrász
+sport_beauty	ro	coafor
+sport_beauty	bg	фризьор
+sport_beauty	el	κομμωτής
+sport_beauty	sk	kaderník
+sport_beauty	hr	frizer
+sport_beauty	uk	перукар
+sport_beauty	ru	парикмахер
+sport_beauty	vi	làm tóc
+sport_beauty	th	ช่างทำผม
+sport_beauty	he	ספר
+media_writing	en	journalist|translator|editor
+media_writing	fr	journaliste|traducteur|rédacteur
+media_writing	es	periodista|traductor|redactor
+media_writing	pt	jornalista|tradutor|redator
+media_writing	de	Journalist|Übersetzer|Redakteur
+media_writing	it	giornalista|traduttore|redattore
+media_writing	nl	journalist|vertaler|redacteur
+media_writing	pl	dziennikarz|tłumacz|redaktor
+media_writing	sv	journalist|översättare|redaktör
+media_writing	da	journalist|oversætter|redaktør
+media_writing	nb	journalist|oversetter|redaktør
+media_writing	fi	toimittaja|kääntäjä
+media_writing	cs	novinář|překladatel|redaktor
+media_writing	tr	gazeteci|çevirmen|editör
+media_writing	id	jurnalis|penerjemah|penulis konten
+media_writing	ja	記者|翻訳|編集者
+media_writing	ko	기자|번역|에디터
+media_writing	zh	记者|翻译|编辑
+media_writing	zh-tw	記者|翻譯|編輯
+media_writing	ar	صحفي|مترجم|محرر
+media_writing	hu	újságíró
+media_writing	ro	jurnalist
+media_writing	bg	журналист
+media_writing	el	δημοσιογράφος
+media_writing	sk	novinár
+media_writing	hr	novinar
+media_writing	uk	журналіст
+media_writing	ru	журналист
+media_writing	vi	biên tập viên
+media_writing	th	นักข่าว
+media_writing	he	עיתונאי
+arts	en	artist|photographer|museum
+arts	fr	artiste|photographe|culture
+arts	es	artista|fotógrafo|cultura
+arts	pt	artista|fotógrafo|cultura
+arts	de	Künstler|Fotograf|Museum
+arts	it	artista|fotografo|museo
+arts	nl	kunstenaar|fotograaf|museum
+arts	pl	artysta|fotograf|muzeum
+arts	sv	konstnär|fotograf|museum
+arts	da	kunstner|fotograf|museum
+arts	nb	kunstner|fotograf|museum
+arts	fi	taiteilija|valokuvaaja|museo
+arts	cs	umělec|fotograf|muzeum
+arts	tr	sanatçı|fotoğrafçı|müze
+arts	id	seniman|fotografer|videografer
+arts	ja	アーティスト|カメラマン|学芸員
+arts	ko	아티스트|사진작가|큐레이터
+arts	zh	艺术家|摄影师|博物馆
+arts	zh-tw	藝術|攝影師|博物館
+arts	ar	فنان|مصور|متحف
+arts	hu	művész
+arts	ro	artist
+arts	bg	фотограф
+arts	el	φωτογράφος
+arts	sk	fotograf
+arts	hr	fotograf
+arts	uk	фотограф
+arts	ru	фотограф
+arts	vi	nhiếp ảnh
+arts	th	ช่างภาพ
+arts	he	צלם
+internship	en	internship
+internship	fr	stage
+internship	es	prácticas|pasante
+internship	pt	estágio
+internship	de	Praktikum
+internship	it	stage|tirocinio
+internship	nl	stage
+internship	pl	staż|praktyki
+internship	sv	praktik
+internship	da	praktik
+internship	nb	internship|praksisplass
+internship	fi	harjoittelu
+internship	cs	stáž
+internship	tr	stajyer|staj
+internship	id	magang
+internship	ja	インターン
+internship	ko	인턴
+internship	zh	实习
+internship	zh-tw	實習
+internship	ar	تدريب|متدرب
+internship	hu	gyakornok
+internship	ro	internship
+internship	bg	стаж
+internship	el	πρακτική άσκηση
+internship	sk	stáž
+internship	hr	praksa
+internship	uk	стажування
+internship	ru	стажер
+internship	vi	thực tập sinh
+internship	th	นักศึกษาฝึกงาน
+internship	he	התמחות
+apprenticeship	en	apprenticeship
+apprenticeship	fr	alternance|apprentissage
+apprenticeship	es	aprendiz
+apprenticeship	pt	aprendiz|jovem aprendiz
+apprenticeship	de	Ausbildung
+apprenticeship	it	apprendistato
+apprenticeship	nl	leerling|bbl
+apprenticeship	pl	uczeń|nauka zawodu
+apprenticeship	sv	lärling
+apprenticeship	da	lærling|elev
+apprenticeship	nb	lærling
+apprenticeship	fi	oppisopimus
+apprenticeship	cs	učeň
+apprenticeship	tr	çırak
+apprenticeship	id	pemagangan
+apprenticeship	ja	見習い|職業訓練
+apprenticeship	ko	견습생|도제
+apprenticeship	zh	学徒
+apprenticeship	zh-tw	學徒
+apprenticeship	ar	تدريب مهني
+apprenticeship	hu	tanuló
+apprenticeship	ro	ucenic
+apprenticeship	bg	чирак
+apprenticeship	el	μαθητεία
+apprenticeship	sk	učeň
+apprenticeship	hr	naučnik
+apprenticeship	uk	учень
+apprenticeship	ru	ученик
+apprenticeship	vi	học việc
+apprenticeship	th	ผู้ฝึกงาน
+apprenticeship	he	חניך
+student_job	en	student job
+student_job	fr	job étudiant
+student_job	es	estudiante
+student_job	pt	part-time estudante
+student_job	de	Werkstudent
+student_job	it	lavoro per studenti
+student_job	nl	bijbaan|studentenbaan
+student_job	pl	praca dla studenta
+student_job	sv	extrajobb student|studentjobb
+student_job	da	studiejob
+student_job	nb	deltidsjobb student
+student_job	fi	opiskelija
+student_job	cs	brigáda|práce pro studenty
+student_job	tr	part time öğrenci
+student_job	id	part time mahasiswa
+student_job	ja	学生アルバイト
+student_job	ko	학생 아르바이트
+student_job	zh	学生兼职
+student_job	zh-tw	工讀生
+student_job	ar	عمل للطلاب
+student_job	hu	diákmunka
+student_job	ro	job studenți
+student_job	bg	работа за студенти
+student_job	el	φοιτητές
+student_job	sk	brigáda
+student_job	hr	studentski posao
+student_job	uk	робота для студентів
+student_job	ru	работа для студентов
+student_job	vi	việc làm thêm sinh viên
+student_job	th	งานพาร์ทไทม์นักศึกษา
+student_job	he	עבודה לסטודנטים
+graduate	en	graduate
+graduate	fr	jeune diplômé
+graduate	es	recién graduado
+graduate	pt	trainee|recém-formado
+graduate	de	Berufseinsteiger|Absolvent
+graduate	it	neolaureato
+graduate	nl	starter|traineeship
+graduate	pl	absolwent
+graduate	sv	nyexaminerad|trainee
+graduate	da	nyuddannet|graduate
+graduate	nb	nyutdannet|trainee
+graduate	fi	vastavalmistunut|trainee
+graduate	cs	absolvent
+graduate	tr	yeni mezun
+graduate	id	fresh graduate
+graduate	ja	新卒
+graduate	ko	신입
+graduate	zh	应届生|校园招聘
+graduate	zh-tw	儲備幹部|應屆畢業
+graduate	ar	حديث التخرج
+graduate	hu	pályakezdő
+graduate	ro	absolvent
+graduate	bg	млад специалист
+graduate	el	απόφοιτος
+graduate	sk	absolvent
+graduate	hr	pripravnik
+graduate	uk	без досвіду
+graduate	ru	без опыта
+graduate	vi	mới tốt nghiệp
+graduate	th	นักศึกษาจบใหม่
+graduate	he	ללא ניסיון
+doctoral	en	PhD
+doctoral	fr	doctorat|thèse
+doctoral	es	doctorado
+doctoral	pt	doutoramento|doutorado
+doctoral	de	Doktorand
+doctoral	it	dottorato
+doctoral	nl	promovendus
+doctoral	pl	doktorant
+doctoral	sv	doktorand
+doctoral	da	ph.d.
+doctoral	nb	stipendiat
+doctoral	fi	väitöskirjatutkija
+doctoral	cs	doktorand
+doctoral	tr	doktora
+doctoral	id	doktoral
+doctoral	ja	博士研究員|博士課程
+doctoral	ko	박사후연구원|박사
+doctoral	zh	博士后|博士
+doctoral	zh-tw	博士後研究|博士
+doctoral	ar	دكتوراه
+doctoral	hu	doktorandusz
+doctoral	ro	doctorand
+doctoral	bg	докторант
+doctoral	el	διδακτορικό
+doctoral	sk	doktorand
+doctoral	hr	doktorand
+doctoral	uk	аспірант
+doctoral	ru	аспирант
+doctoral	vi	tiến sĩ
+doctoral	th	ปริญญาเอก
+doctoral	he	דוקטורט
+volunteering	en	volunteer
+volunteering	fr	bénévolat|service civique
+volunteering	es	voluntariado
+volunteering	pt	voluntariado
+volunteering	de	Ehrenamt|Freiwilligendienst
+volunteering	it	volontariato
+volunteering	nl	vrijwilliger
+volunteering	pl	wolontariat
+volunteering	sv	volontär
+volunteering	da	frivillig
+volunteering	nb	frivillig
+volunteering	fi	vapaaehtoistyö
+volunteering	cs	dobrovolník
+volunteering	tr	gönüllü
+volunteering	id	relawan
+volunteering	ja	ボランティア
+volunteering	ko	자원봉사
+volunteering	zh	志愿者
+volunteering	zh-tw	志工
+volunteering	ar	تطوع
+volunteering	hu	önkéntes
+volunteering	ro	voluntar
+volunteering	bg	доброволец
+volunteering	el	εθελοντής
+volunteering	sk	dobrovoľník
+volunteering	hr	volontiranje
+volunteering	uk	волонтер
+volunteering	ru	волонтер
+volunteering	vi	tình nguyện viên
+volunteering	th	อาสาสมัคร
+volunteering	he	מתנדב

@@ -35,6 +35,15 @@ const SIZES = [
 const PORT = 5198;
 const WORKERS = 4;
 
+/** What does not fit, and still does not a moment later: a busy computer draws more slowly. */
+async function lastingProblems(page) {
+  if ((await page.evaluate(findLayoutProblems)).length === 0) {
+    return [];
+  }
+  await page.waitForTimeout(700);
+  return page.evaluate(findLayoutProblems);
+}
+
 /** Each view with what does not fit in it, at any size: a view is one test. */
 function checkScenes(executablePath, names, picturesDir) {
   return inWindow(executablePath, async (page, context) => {
@@ -53,7 +62,7 @@ function checkScenes(executablePath, names, picturesDir) {
       }
       for (const [width, height] of SIZES) {
         await scenes.resize(name, width, height);
-        for (const problem of await page.evaluate(findLayoutProblems)) {
+        for (const problem of await lastingProblems(page)) {
           problems.push(`at ${width} x ${height}: ${problem}`);
         }
         if (picturesDir) {

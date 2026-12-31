@@ -59,7 +59,6 @@ name = "World Jobs"
 url = "https://world.example/"
 countries = "*"
 fields = "health_care education"
-is_default = false
 newest = "/api"
 sends = '{"query": "{words}", "in": "{country}", "from": {offset}}'
 codes = {FR = "fra", KE = "ken"}

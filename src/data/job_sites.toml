@@ -9,7 +9,6 @@
 # countries      where its jobs are, as two letters; "*" is everywhere
 # fields         keys of `FIELDS`; without it, the site has every field
 # language       of its jobs, for the words of a search
-# is_default     false for a site that is only read when somebody turns it on
 # credit         what the site asks to be named with, next to its jobs
 # way            how the list is written: feed, data, page data, postings, cards or list
 # newest         the address of its newest jobs; "/" is the start of `url`
@@ -144,7 +143,6 @@ url = "https://remotegamejobs.com"
 countries = "*"
 checked = "2026-12-31: 23 jobs, 23 places, 23 days, 0 texts"
 fields = "games design software arts"
-is_default = false
 way = "feed"
 newest = "/feed.rss"
 entries = "item"
@@ -173,7 +171,6 @@ url = "https://philjobs.org"
 countries = "*"
 checked = "2026-12-31: 100 jobs, 0 places, 0 days, 0 texts"
 fields = "science education"
-is_default = false
 way = "cards"
 newest = "https://philjobs.org/"
 entries = "div.job"
@@ -1190,7 +1187,6 @@ url = "https://www.greenjobs.ie/ie/"
 countries = "IE GB"
 checked = "2026-12-31: 119 jobs, 119 places, 119 days, 0 texts"
 fields = "energy_environment agriculture_animals civil science project"
-is_default = false
 way = "page data"
 newest = "https://www.greenjobs.ie/ie/jobs/"
 entries = "jobs"

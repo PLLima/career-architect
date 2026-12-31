@@ -61,7 +61,6 @@ class JobSite:  # pylint: disable=too-many-instance-attributes
     countries: tuple[str, ...]
     # Keys of `FIELDS`; empty is every field.
     fields: tuple[str, ...] = ()
-    is_default: bool = True
     # What the site asks to be said next to its jobs, for people to read.
     credit: str = ""
 
@@ -126,7 +125,6 @@ def _site_of(key: str, held: Mapping[str, Any]) -> JobSite:
         system=key,
         countries=_tuple(held["countries"]),
         fields=_tuple(held.get("fields")),
-        is_default=held.get("is_default", True),
         credit=held.get("credit", ""),
     )
 

@@ -823,7 +823,10 @@ describe('deleting an entry', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent('The database did not answer.');
     fireEvent.click(dialog.getByRole('button', { name: 'Delete Interest' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: /^Interests \(/ })).toHaveFocus();
+    // The focus moves a moment after the dialog is gone.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: /^Interests \(/ })).toHaveFocus(),
+    );
   });
 });
 

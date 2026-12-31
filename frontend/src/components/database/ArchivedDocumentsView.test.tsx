@@ -272,7 +272,10 @@ describe('ArchivedDocumentsView', () => {
     onDelete.mockImplementation(async () => rerender(view([])));
     fireEvent.click(screen.getByRole('button', { name: 'Delete Cover Letter' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: 'Saved Documents Archive' })).toHaveFocus();
+    // The focus moves a moment after the dialog is gone.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Saved Documents Archive' })).toHaveFocus(),
+    );
   });
 
   it('marks whose turn it is with the applications of a document', () => {

@@ -275,7 +275,7 @@ describe('ApplicationsView', () => {
       note: 'By phone',
     });
     expect(card().getByText('Interview to attend')).toBeInTheDocument();
-    expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it('asks what was sent, and how, when somebody applies', async () => {

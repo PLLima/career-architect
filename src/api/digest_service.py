@@ -55,9 +55,11 @@ from src.utils.found_jobs import (
     seen_again,
     with_page,
 )
-from src.utils.job_harvest import JobReader, OpenJob, completed, is_board
+from src.utils.job_boards import is_board
+from src.utils.job_harvest import JobReader, completed
 from src.utils.local_time import local_now, stored_now
 from src.utils.looks_under_way import LOOKS
+from src.utils.open_jobs import OpenJob
 from src.utils.page_reader import read_page
 from src.utils.running_work import raise_if_stopped
 from src.utils.site_answers import UnreadablePageError

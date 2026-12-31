@@ -34,8 +34,9 @@ from src.api.digest_wishes import (
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
 from src.utils.countries import COUNTRY_NAMES
-from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED, Harvest
+from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED
 from src.utils.looks_under_way import LooksUnderWay
+from src.utils.open_jobs import Harvest
 from src.utils.page_reader import ReadPage
 from src.utils.site_answers import (
     BROWSER_ONLY,

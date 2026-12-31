@@ -18,17 +18,12 @@ from src.db.job_digest import LeftOut, ListMemory, SourceState
 from src.utils.count_of import count_of
 from src.utils.found_jobs import FoundJob, found_job, seen_again
 from src.utils.job_fields import FIELDS
-from src.utils.job_harvest import (
-    NOT_A_LIST,
-    NOT_ALLOWED,
-    Harvest,
-    JobReader,
-    OpenJob,
-)
+from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED, JobReader
 from src.utils.job_levels import CHOSEN_LEVELS, JobLevel
 from src.utils.job_sources import Source
 from src.utils.job_wishes import Judgment, Wanted
 from src.utils.local_time import stored_now
+from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.site_answers import (
     BROWSER_ONLY,
     LOGIN,

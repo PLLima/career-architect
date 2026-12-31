@@ -64,6 +64,21 @@ def _is_allowed(text: str, address: str) -> bool:
     return max(fitting, default=(0, True))[1]
 
 
+def pause_asked(text: str) -> float:
+    """How many seconds the rules want between two questions; 0 when they do not say it."""
+    names: list[str] = []
+    is_open, pauses = False, dict[str, float]()
+    for line in text[:_MAX_CHARS].splitlines():
+        found = _LINE_RE.match(line)
+        key, value = (found[1].lower(), found[2].strip()) if found else ("", "")
+        if key == "user-agent":
+            names = [*(names if is_open else []), value.partition("/")[0].strip().lower()]
+        is_open = key == "user-agent"
+        if key == "crawl-delay" and re.fullmatch(r"\d{1,4}(?:\.\d+)?", value):
+            pauses.update(dict.fromkeys(names, float(value)))
+    return pauses.get(_NAME, pauses.get(_ANYBODY, 0.0))
+
+
 def rules_address(address: str) -> str:
     """Where the site of `address` says what programs may ask for."""
     here = urlsplit(address)

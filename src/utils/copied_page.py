@@ -12,8 +12,9 @@ from dataclasses import dataclass, replace
 from typing import Final
 from urllib.parse import urlsplit
 
-from src.utils.job_harvest import OpenJob, jobs_on
+from src.utils.job_harvest import jobs_on
 from src.utils.job_sites import site_of
+from src.utils.open_jobs import OpenJob
 from src.utils.page_content import read_html
 
 ONLY_TEXT = (

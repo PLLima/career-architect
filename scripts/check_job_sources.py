@@ -11,8 +11,9 @@ from __future__ import annotations
 import sys
 from collections.abc import Sequence
 
-from src.utils.job_harvest import Harvest, JobReader
+from src.utils.job_harvest import JobReader
 from src.utils.job_sources import SOURCES, Source
+from src.utils.open_jobs import Harvest
 from src.utils.site_answers import UnreadablePageError
 
 

@@ -7,30 +7,22 @@ import json
 import socket
 import threading
 import unittest
-from collections.abc import Mapping
 from contextlib import redirect_stdout
-from typing import Any
 from urllib.parse import parse_qs, urlsplit
-
-import httpx
 
 from scripts import check_job_sources
 from src.utils.job_fields import FIELDS
 from src.utils.job_harvest import (
-    MAX_TEXT_CHARS,
     NOT_A_LIST,
     NOT_ALLOWED,
-    Harvest,
     JobReader,
-    OpenJob,
     Pace,
     completed,
-    is_board,
     jobs_on,
 )
 from src.utils.job_lists import ListedJob
 from src.utils.job_sources import SOURCES, Source, searches_for
-from src.utils.job_wishes import SeenJob, Wanted, judge
+from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.running_work import RunStoppedError, stoppable_run
 from src.utils.site_answers import (
     NOT_FOUND,
@@ -39,180 +31,9 @@ from src.utils.site_answers import (
     Network,
     UnreadablePageError,
 )
+from tests.invented_sites import reader_for
 
-PUBLIC = "93.184.216.34"
 GREENHOUSE = "https://boards-api.greenhouse.io/v1/boards/acme/jobs"
-
-
-def _reader(sites: Mapping[str, Any], asked: list[str] | None = None) -> JobReader:
-    """A reader for invented sites: by address, an answer or the number of a problem."""
-
-    def answer(request: httpx.Request) -> httpx.Response:
-        address = f"https://{request.headers['Host']}{request.url.raw_path.decode()}"
-        if asked is not None:
-            asked.append(address)
-        held = sites.get(address, 404)
-        if isinstance(held, int):
-            return httpx.Response(held)
-        if isinstance(held, str):
-            kind = "text/plain" if address.endswith("robots.txt") else "text/html"
-            return httpx.Response(200, text=held, headers={"content-type": kind})
-        return httpx.Response(200, json=held)
-
-    network = Network(lambda _host: [PUBLIC], httpx.MockTransport(answer))
-    return JobReader(network, Pace(wait=lambda _seconds: None))
-
-
-class BoardTest(unittest.TestCase):
-    """The open interfaces of job systems."""
-
-    def test_greenhouse_with_what_only_its_extra_fields_say(self) -> None:
-        """An internship that is named like the job itself, in a place that stands elsewhere."""
-        job = {
-            "id": 42,
-            "title": " Quantitative  Researcher ",
-            "absolute_url": "https://acme.example/jobs?gh_jid=42",
-            "company_name": "Acme",
-            "location": {"name": "Hybrid"},
-            "first_published": "2026-12-07T22:26:44-05:00",
-            "application_deadline": "2027-01-31T00:00:00Z",
-            "metadata": [
-                {"name": "Employment Type", "value": "Intern"},
-                {"name": "Job Posting Location", "value": ["Paris, France", "London, UK"]},
-                {"name": "Department", "value": "Research"},
-                {"name": "Time Type", "value": "Full time"},
-                {"name": "Cost Center", "value": "12 - Sales"},
-                {"name": "Contact", "value": {"email": "x"}},
-            ],
-        }
-        text = {"title": "Quantitative Researcher", "content": "&lt;p&gt;You know Rust.&lt;/p&gt;"}
-        reader = _reader({GREENHOUSE: {"jobs": [job, "?"]}, f"{GREENHOUSE}/42": text})
-        for url in ("https://boards.greenhouse.io/acme", "https://job-boards.greenhouse.io/acme/"):
-            harvest = reader.read_list(url)
-        self.assertEqual((harvest.total, harvest.is_whole), (1, True))
-        found = harvest.jobs[0]
-        self.assertEqual((found.title, found.company), ("Quantitative Researcher", "Acme"))
-        self.assertEqual(found.places, ("Hybrid", "Paris, France", "London, UK"))
-        self.assertEqual((found.contract, found.department), ("Intern", "Research"))
-        self.assertEqual((found.posted_at, found.closes_at), ("2026-12-07", "2027-01-31"))
-        self.assertEqual(reader.read_text(found), "You know Rust.")
-        seen = SeenJob(found.title, found.contract, found.department, places=found.places)
-        judged = judge(seen, Wanted(frozenset({"quant"}), frozenset({"internship"})))
-        self.assertEqual(judged.left_out, "")
-        there = [place.country for place in judged.where]
-        self.assertEqual(there, ["France", "United Kingdom"])
-
-    def test_lever_and_ashby_have_the_texts_in_the_list(self) -> None:
-        """So no page is opened for them."""
-        lever = {
-            "text": "Data Engineer",
-            "hostedUrl": "https://jobs.lever.co/acme/1",
-            "categories": {
-                "commitment": "Stage de fin d'études",
-                "allLocations": ["Paris", "Lyon"],
-                "department": "Tech",
-                "team": "Data",
-            },
-            "workplaceType": "hybrid",
-            "createdAt": 1_780_308_447_891,
-            "descriptionPlain": "You build pipelines.",
-            "lists": [{"text": "Profile", "content": "<li>Python</li><li>SQL</li>"}],
-            "additionalPlain": "",
-        }
-        ashby = {
-            "title": "ML Intern",
-            "jobUrl": "https://jobs.ashbyhq.com/acme/2",
-            "location": "Lausanne",
-            "address": {"postalAddress": {"addressCountry": "Switzerland"}},
-            "secondaryLocations": [{"location": "Paris, France"}],
-            "isRemote": True,
-            "employmentType": "Intern",
-            "department": "R&D",
-            "team": "R&D",
-            "publishedAt": "2026-12-01T10:00:00Z",
-            "descriptionPlain": "You train models.",
-        }
-        asked: list[str] = []
-        reader = _reader(
-            {
-                "https://api.lever.co/v0/postings/acme?mode=json": [lever],
-                "https://api.eu.lever.co/v0/postings/acme?mode=json": [lever],
-                "https://api.ashbyhq.com/posting-api/job-board/acme%20ai": {
-                    "jobs": [{**ashby, "isListed": False, "jobUrl": "https://x.example"}, ashby]
-                },
-            },
-            asked,
-        )
-        found = reader.read_list("https://jobs.lever.co/acme").jobs[0]
-        self.assertEqual((found.places, found.workplace), (("Paris", "Lyon"), "hybrid"))
-        self.assertEqual(
-            (found.contract, found.department), ("Stage de fin d'études", "Tech | Data")
-        )
-        self.assertEqual(found.posted_at, "2026-06-01")
-        self.assertIn("Profile\n", found.text)
-        self.assertIn("SQL", found.text)
-        self.assertEqual(len(reader.read_list("https://jobs.eu.lever.co/acme").jobs), 1)
-        (found,) = reader.read_list("https://jobs.ashbyhq.com/acme%20ai").jobs
-        self.assertEqual(found.places, ("Lausanne, Switzerland", "Paris, France"))
-        self.assertEqual((found.workplace, found.department), ("Remote", "R&D"))
-        before = len(asked)
-        self.assertEqual(reader.read_text(found), "You train models.")
-        self.assertEqual(len(asked), before)
-
-    def test_what_cannot_be_stored_is_left_out_or_cut(self) -> None:
-        """No title, no page, the same page twice, and a text without an end."""
-        page = "https://jobs.ashbyhq.com/acme/1"
-        jobs = [
-            {"title": "", "jobUrl": page},
-            {"title": "No page", "jobUrl": "javascript:alert(1)"},
-            {"title": "Data\x00 Intern", "jobUrl": page, "descriptionPlain": "a" * 50_000},
-            {"title": "The same", "jobUrl": page, "publishedAt": 7, "isRemote": "?"},
-            {"title": 12, "jobUrl": None},
-        ]
-        reader = _reader({"https://api.ashbyhq.com/posting-api/job-board/acme": {"jobs": jobs}})
-        (found,) = reader.read_list("https://jobs.ashbyhq.com/acme").jobs
-        self.assertEqual(len(found.text), MAX_TEXT_CHARS)
-        self.assertNotIn("\x00", found.title)
-
-    def test_what_job_systems_fill_a_field_with(self) -> None:
-        """An answer to a question that nobody sees is no kind of contract, and no place."""
-        extra = {
-            "Career Page Section": ["Intern", "Games"],
-            "Is Contractor Type": "No",
-            "Job Level": "6",
-            "Career Site": "us",
-            "Requisition Type": "Headcount Requisition",
-            "Candidate Type": "Intern",
-            "Contract Label": "Acme",
-        }
-        job = {
-            "id": 1,
-            "title": "Tools Engineer",
-            "absolute_url": "https://boards.greenhouse.io/acme/jobs/1",
-            "company_name": "Acme",
-            "location": {"name": "BLANK,BLANK,Multiple Locations"},
-            "metadata": [{"name": name, "value": value} for name, value in extra.items()],
-        }
-        nowhere = {**job, "absolute_url": f"{job['absolute_url']}2", "location": {"name": "N/A"}}
-        reader = _reader({GREENHOUSE: {"jobs": [job, nowhere]}})
-        first, second = reader.read_list("https://boards.greenhouse.io/acme").jobs
-        self.assertEqual(first.contract, "Intern | Games")
-        self.assertEqual((first.places, second.places), (("Multiple Locations",), ()))
-
-    def test_answers_that_are_no_list(self) -> None:
-        """The reason is a sentence for the person."""
-        for answer in ({"error": "x"}, "<html>Hello</html>", {"jobs": {"a": 1}}):
-            with self.subTest(answer=answer), self.assertRaises(UnreadablePageError) as raised:
-                _reader({GREENHOUSE: answer}).read_list("https://boards.greenhouse.io/acme")
-            self.assertEqual(str(raised.exception), NOT_A_LIST)
-        with self.assertRaises(UnreadablePageError):
-            _reader({"https://api.lever.co/v0/postings/acme?mode=json": {}}).read_list(
-                "https://jobs.lever.co/acme"
-            )
-        with self.assertRaises(UnreadablePageError):
-            _reader({"https://api.ashbyhq.com/posting-api/job-board/acme": []}).read_list(
-                "https://jobs.ashbyhq.com/acme"
-            )
 
 
 def _page(first: int, last: int, following: str = "") -> str:
@@ -237,7 +58,7 @@ class PageListTest(unittest.TestCase):
             )
             for n in range(1, 6)
         }
-        harvest = _reader(pages).read_list(site)
+        harvest = reader_for(pages).read_list(site)
         self.assertEqual((len(harvest.jobs), harvest.is_whole), (1_500, True))
         found = harvest.jobs[0]
         self.assertEqual((found.company, found.places), ("Acme 300", ("Lyon, France",)))
@@ -246,7 +67,7 @@ class PageListTest(unittest.TestCase):
     def test_a_list_that_ends_early_is_not_whole(self) -> None:
         """So no job counts as gone because it was not read."""
         site = "https://careers.example/jobs"
-        harvest = _reader({site: _page(1, 9, f"{site}?page=2")}).read_list(site)
+        harvest = reader_for({site: _page(1, 9, f"{site}?page=2")}).read_list(site)
         self.assertEqual((len(harvest.jobs), harvest.is_whole), (8, False))
 
     def test_the_page_of_a_job(self) -> None:
@@ -261,7 +82,7 @@ class PageListTest(unittest.TestCase):
             "description": "<p>You write Rust.</p>" + "<p>We build engines.</p>" * 90,
         }
         script = f"<script type='application/ld+json'>{json.dumps(said)}</script>"
-        reader = _reader({page: f"<title>Engineer</title>{script}<main>Engineer</main>"})
+        reader = reader_for({page: f"<title>Engineer</title>{script}<main>Engineer</main>"})
         found = reader.read_job(OpenJob("Engineer", page))
         self.assertIn("You write Rust.", found.text)
         self.assertEqual(found.company, "Acme")
@@ -303,17 +124,11 @@ class PageListTest(unittest.TestCase):
         job = next(iter(jobs_on([card])))
         self.assertEqual((job.company, job.places, job.contract), ("Acme", ("Lyon, France",), ""))
 
-    def test_a_list_of_one_employer(self) -> None:
-        """Its jobs do not always name them, and a page of many employers does."""
-        self.assertTrue(is_board("https://boards.greenhouse.io/acme"))
-        self.assertTrue(is_board("https://jobs.lever.co/acme"))
-        self.assertFalse(is_board("https://careers.example/jobs"))
-
     def test_pages_without_a_job(self) -> None:
         """A list in place of a job says nothing about it; a page without a list is none."""
         site = "https://careers.example/jobs"
         about = "https://careers.example/about"
-        reader = _reader({site: _page(1, 9), about: "<title>About</title><p>We are Acme.</p>"})
+        reader = reader_for({site: _page(1, 9), about: "<title>About</title><p>We are Acme.</p>"})
         self.assertEqual(reader.read_text(OpenJob("Engineer", site)), "")
         with self.assertRaises(UnreadablePageError) as raised:
             reader.read_list(about)
@@ -328,7 +143,7 @@ class PolitenessTest(unittest.TestCase):
         asked: list[str] = []
         rules = "User-agent: *\nDisallow: /jobs?\nDisallow: /jobs/"
         site = "https://careers.example"
-        reader = _reader({f"{site}/robots.txt": rules, f"{site}/jobs?q=x": _page(1, 9)}, asked)
+        reader = reader_for({f"{site}/robots.txt": rules, f"{site}/jobs?q=x": _page(1, 9)}, asked)
         for _ in range(2):
             with self.assertRaises(UnreadablePageError) as raised:
                 reader.read_list(f"{site}/jobs?q=x")
@@ -345,7 +160,7 @@ class PolitenessTest(unittest.TestCase):
             raise socket.gaierror(-3, "Temporary failure in name resolution")
 
         offline = JobReader(Network(nobody), Pace(wait=lambda _seconds: None))
-        broken = _reader({"https://careers.example/robots.txt": 503}, asked)
+        broken = reader_for({"https://careers.example/robots.txt": 503}, asked)
         for reader, problem in ((offline, NOT_FOUND), (broken, SITE_FAILED)):
             for _ in range(2):
                 with self.assertRaises(UnreadablePageError) as raised:
@@ -356,8 +171,8 @@ class PolitenessTest(unittest.TestCase):
     def test_a_site_that_asks_for_a_pause_gets_it(self) -> None:
         """Nothing else is asked of it in the same look, but other sites are."""
         asked: list[str] = []
-        other = "https://api.lever.co/v0/postings/acme?mode=json"
-        reader = _reader({GREENHOUSE: 429, other: []}, asked)
+        other = "https://api.lever.co/v0/postings/acme?mode=json&skip=0&limit=400"
+        reader = reader_for({GREENHOUSE: 429, other: []}, asked)
         for board in ("acme", "acme", "beta"):
             with self.assertRaises(UnreadablePageError) as raised:
                 reader.read_list(f"https://boards.greenhouse.io/{board}")
@@ -381,13 +196,48 @@ class PolitenessTest(unittest.TestCase):
         # Lever asks for a second in its rules.
         self.assertEqual([round(seconds, 1) for seconds in waited], [0.3, 2.0, 1.0])
 
+    def test_the_lists_of_a_job_system_are_one_site(self) -> None:
+        """Whatever they are called: each employer has an address of its own there."""
+        waited: list[float] = []
+        pace = Pace(clock=lambda: 100.0, wait=waited.append)
+        for host in ("acme.teamtailor.com", "beta.teamtailor.com", "acme.recruitee.com"):
+            pace.before(host)
+        self.assertEqual(waited, [0.5])
+
+    def test_the_pause_that_the_rules_of_a_site_ask_for(self) -> None:
+        """It counts when it is longer than the app's own, and never without an end."""
+        for rules, seconds in (("Crawl-delay: 4", 4.0), ("Crawl-delay: 9999", 10.0)):
+            waited: list[float] = []
+            pace = Pace(clock=lambda: 100.0, wait=waited.append)
+            site = "https://careers.example"
+            sites = {f"{site}/robots.txt": f"User-agent: *\n{rules}", f"{site}/jobs": _page(1, 9)}
+            reader_for(sites, pace=pace).read_list(f"{site}/jobs")
+            with self.subTest(rules=rules):
+                self.assertEqual(waited, [1.0])
+                pace.before("careers.example")
+                self.assertEqual(waited[-1], 1.0 + seconds)
+
+    def test_a_site_that_leads_to_another_one(self) -> None:
+        """The rules of the other one count for what is there."""
+        here, there = "https://careers.example/jobs", "https://jobs.example/open"
+        asked: list[str] = []
+        sites = {here: f"-> {there}", there: _page(1, 9)}
+        self.assertEqual(len(reader_for(sites, asked).read_list(here).jobs), 8)
+        self.assertIn("https://jobs.example/robots.txt", asked)
+        rules = {"https://jobs.example/robots.txt": "User-agent: *\nDisallow: /open"}
+        asked.clear()
+        with self.assertRaises(UnreadablePageError) as raised:
+            reader_for({**sites, **rules}, asked).read_list(here)
+        self.assertEqual(str(raised.exception), NOT_ALLOWED)
+        self.assertNotIn(there, asked)
+
     def test_a_look_that_is_stopped_asks_nothing_more(self) -> None:
         """Not even after a pause."""
         stop = threading.Event()
         stop.set()
         asked: list[str] = []
         with stoppable_run(stop), self.assertRaises(RunStoppedError):
-            _reader({GREENHOUSE: {"jobs": []}}, asked).read_list(
+            reader_for({GREENHOUSE: {"jobs": []}}, asked).read_list(
                 "https://boards.greenhouse.io/acme"
             )
         self.assertEqual(asked, [])
@@ -455,8 +305,8 @@ class SourceTest(unittest.TestCase):
         found = {"jobs": [{"title": "Trader", "absolute_url": "https://imc.example/1"}]}
         said = io.StringIO()
         with redirect_stdout(said):
-            self.assertEqual(check_job_sources.main(["IMC"], _reader({name: found})), 0)
-            self.assertEqual(check_job_sources.main(["IMC"], _reader({name: 404})), 1)
+            self.assertEqual(check_job_sources.main(["IMC"], reader_for({name: found})), 0)
+            self.assertEqual(check_job_sources.main(["IMC"], reader_for({name: 404})), 1)
         self.assertIn("  IMC Trading: 1 of 1", said.getvalue())
         self.assertIn("! IMC Trading: This page no longer exists", said.getvalue())
 

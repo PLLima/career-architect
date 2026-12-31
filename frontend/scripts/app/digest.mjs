@@ -5,7 +5,7 @@ const TRADING = 'TEST Quantitative Trading Intern';
 const ROBOTICS = 'TEST Quantitative Robotics Intern';
 const FOUND = [ROBOTICS, TRADING, RESEARCH];
 /** What a look asks for at the invented sites, in any order. */
-const LISTS = ['/v1/boards/test-trading/jobs', '/v0/postings/test-robotics?mode=json', '/jobs', '/not-there'];
+const LISTS = ['/v1/boards/test-trading/jobs', '/v0/postings/test-robotics?mode=json&skip=0&limit=400', '/jobs', '/not-there'];
 /** Between two questions to a site the app waits a second. */
 const LOOK_MS = 40_000;
 /** How the text of every job of the first two lists begins. */

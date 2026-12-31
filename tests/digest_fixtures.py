@@ -8,8 +8,8 @@ from typing import Any
 
 from bson.objectid import ObjectId
 
-from src.utils.job_harvest import Harvest, OpenJob
 from src.utils.job_sources import Source
+from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.running_work import raise_if_stopped
 from src.utils.site_answers import NOT_REACHED, UnreadablePageError
 from tests.shared_fixtures import python_skill

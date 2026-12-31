@@ -20,8 +20,9 @@ from src.utils.digest_look import Look, LookEnd, LookPlan, OfflineError
 from src.utils.digest_person import read_person
 from src.utils.digest_relevance import Followed, Relevance
 from src.utils.found_jobs import FoundJob
-from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED, Harvest, OpenJob
+from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED
 from src.utils.job_sources import Source
+from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.running_work import RunStoppedError, raise_if_stopped, stoppable_run
 from src.utils.site_answers import GONE, LOGIN, TOO_OFTEN, UnreadablePageError
 from tests.digest_fixtures import (

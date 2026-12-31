@@ -34,8 +34,8 @@ from src.utils.digest_fit import FittingJob, JobJudge
 from src.utils.digest_person import Person
 from src.utils.digest_relevance import COPIED, Followed, Relevance
 from src.utils.found_jobs import FoundJob
+from src.utils.job_boards import is_board
 from src.utils.job_fields import FIELDS
-from src.utils.job_harvest import is_board
 from src.utils.job_sources import SOURCES, Source, searches_for
 from src.utils.job_wishes import LeftOutReason
 from src.utils.local_time import ENGLISH_MONTHS

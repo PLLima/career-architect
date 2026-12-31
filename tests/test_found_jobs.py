@@ -31,7 +31,7 @@ from src.utils.found_jobs import (
     seen_again,
     with_page,
 )
-from src.utils.job_harvest import OpenJob
+from src.utils.open_jobs import OpenJob
 from tests.digest_fixtures import QUANT_TEXT, opening
 from tests.fake_mongo import FakeDB, StrictCollection
 

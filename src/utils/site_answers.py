@@ -42,6 +42,7 @@ _HEADERS = {
 PAGE = "text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5"
 DATA = "application/json,text/plain;q=0.9,*/*;q=0.5"
 PLAIN_TEXT = "text/plain,*/*;q=0.5"
+FEED = "application/rss+xml,application/atom+xml,application/xml,text/xml;q=0.9,*/*;q=0.5"
 _WEB_PORTS = frozenset({None, 80, 443})
 _LOCAL_NAMES = (".localhost", ".local", ".internal")
 # IPv6 addresses outside of the first range are not on the public internet, except for those of
@@ -86,6 +87,11 @@ _LOGIN_ADDRESS_RE = re.compile(
 HTML_TYPES = frozenset({"", "text/html", "application/xhtml+xml"})
 PDF_TYPES = frozenset({"application/pdf", "application/x-pdf", "application/octet-stream"})
 _DATA_TYPES = frozenset({"application/json", "application/problem+json", "application/xml"})
+_FEED_TYPES = frozenset(
+    {"application/xml", "application/rss+xml", "application/atom+xml", "application/rdf+xml"}
+)
+# What an answer can be, besides a page, by what was asked for.
+_ALSO: Mapping[str, frozenset[str]] = {DATA: _DATA_TYPES, FEED: _FEED_TYPES}
 _CHARSET_RE = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?\s*([\w-]+)", re.IGNORECASE)
 
 type FindAddresses = Callable[[str], Sequence[str]]
@@ -143,6 +149,8 @@ class Network:
     transport: httpx.BaseTransport | None = None
     # Called with the name of a site before each request to it, to wait for its turn.
     before: Callable[[str], None] | None = None
+    # Called with the address at another site to which a site leads, before it is asked for.
+    may_go: Callable[[str], None] | None = None
 
 
 def is_public_address(raw: str) -> bool:
@@ -237,7 +245,7 @@ def _follow(
     headers = {"Accept": wanted}
     if sends:
         headers["Content-Type"] = "application/json"
-    kinds = HTML_TYPES | PDF_TYPES | (_DATA_TYPES if wanted == DATA else frozenset())
+    kinds = HTML_TYPES | PDF_TYPES | _ALSO.get(wanted, frozenset())
     for _ in range(MAX_REDIRECTS + 1):
         if time.monotonic() > ends_at:
             raise UnreadablePageError(TOO_SLOW)
@@ -248,9 +256,11 @@ def _follow(
                 if wanted == DATA:
                     # Data is where it was asked for. Anywhere else is a page that says no.
                     raise UnreadablePageError(SITE_FAILED, answer.status_code)
-                url = url.join(answer.headers["location"])
+                here, url = url, url.join(answer.headers["location"])
                 if _LOGIN_ADDRESS_RE.search(f"{url.host}{url.path}"):
                     raise UnreadablePageError(LOGIN)
+                if network.may_go and url.host != here.host:
+                    network.may_go(str(url))
                 continue
             if not answer.is_success:
                 status = answer.status_code

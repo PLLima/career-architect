@@ -31,10 +31,11 @@ from src.utils.found_jobs import (
     with_page,
     without_lists,
 )
-from src.utils.job_harvest import JobReader, OpenJob
+from src.utils.job_harvest import JobReader
 from src.utils.job_sources import Source
 from src.utils.job_wishes import Judgment
 from src.utils.local_time import stored_now
+from src.utils.open_jobs import OpenJob
 from src.utils.running_work import (
     WORK,
     RunStoppedError,

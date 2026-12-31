@@ -168,8 +168,9 @@ export const studioTests = {
     await app.button('Save & Publish Resume').click();
     await app.sees('Saved Resume to Saved Documents.');
     await app.openSection(/^Saved Documents/);
-    await app.sees(new RegExp(`^${JOB.company} • France`));
-    await app.expect('The new name', () => app.page.getByText(/^Another Company •/).count(), 0);
+    const saved = app.page.getByRole('article', { name: JOB.role, exact: true });
+    await app.sees(JOB.company, saved);
+    await app.expect('The new name', () => app.page.getByText('Another Company').count(), 0);
   },
   'APP-6': async (app) => {
     await app.goTo(2);

@@ -26,6 +26,7 @@ from src.utils.job_lists import ListedJob
 from src.utils.job_places import countries_of, is_remote
 from src.utils.job_sites import site_of
 from src.utils.latex_formatting import nfkd_key
+from src.utils.many_employers import job_site
 from src.utils.narrowed_lists import ANYTHING, Sought
 from src.utils.open_jobs import MAX_TEXT_CHARS, Harvest, OpenJob, tidied
 from src.utils.page_reader import ListLimits, ReadPage, read_list, read_page
@@ -311,7 +312,8 @@ class JobReader:
         All jobs of the list at `url`, or an `UnreadablePageError` that says why not. With the
         `system` of a career site, only the newest ones of what is sought there.
         """
-        if board := career_site(system, url, sought) or board_at(url):
+        site = career_site(system, url, sought) or job_site(system, url, sought)
+        if board := site or board_at(url):
             return self._read_board(board)
         if system == "eightfold":
             self._pace.slow_down(str(urlsplit(url).hostname), _EIGHTFOLD_PAUSE)

@@ -1,8 +1,9 @@
 import type { FoundThrough, PostingSource } from '../../api/applicationTypes';
+import { optionsOf } from '../../utils/browse';
 import { checkOptional } from '../../utils/contactChecks';
 import { CheckedField } from '../ui/CheckedField';
 import { ListField } from '../ui/ListField';
-import { MAX_NAME_CHARS, SOURCE_LABELS, optionsOf } from './applicationMeta';
+import { MAX_NAME_CHARS, SOURCE_LABELS } from './applicationMeta';
 
 const checkName = checkOptional(MAX_NAME_CHARS);
 

@@ -1,9 +1,12 @@
 import type { Application } from '../../api/applicationTypes';
-import { SITUATION_LABELS, type Situation, situationOf } from '../../utils/applicationStatus';
+import {
+  SITUATION_KEYS,
+  SITUATION_LABELS,
+  type Situation,
+  situationOf,
+} from '../../utils/applicationStatus';
 import { CountTiles } from '../ui/CountTiles';
 import { SITUATION_TONES } from './stateLook';
-
-const SITUATIONS = Object.keys(SITUATION_LABELS) as Situation[];
 
 interface SituationFilterProps {
   applications: readonly Application[];
@@ -24,7 +27,7 @@ export function SituationFilter({ applications, value, onChange }: SituationFilt
       onChange={onChange}
       tiles={[
         { value: '', label: 'All applications', count: applications.length },
-        ...SITUATIONS.map((situation) => ({
+        ...SITUATION_KEYS.map((situation) => ({
           value: situation,
           label: SITUATION_LABELS[situation],
           count: countOfSituation(situation),

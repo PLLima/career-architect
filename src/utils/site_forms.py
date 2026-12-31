@@ -47,7 +47,7 @@ from src.utils.latex_formatting import nfkd_key
 from src.utils.listed_days import day_listed
 from src.utils.local_time import local_now
 from src.utils.narrowed_lists import is_country
-from src.utils.open_jobs import OpenJob, joined, said
+from src.utils.open_jobs import OpenJob, entries_in, joined, said
 from src.utils.page_tree import Element, follow_base, read_tree, text_of
 from src.utils.page_values import has_marks, parts_of, prose_of, values_in
 from src.utils.places import name_of_country, places_named
@@ -327,14 +327,12 @@ def _is_posting(value: Any) -> bool:
     return "JobPosting" in (kind if isinstance(kind, list) else [kind])
 
 
-def _in_data(data: Any, path: str) -> list[Entry] | None:
+def _in_data(data: Any, path: str) -> Sequence[Entry] | None:
     """The entries of a list that `path` leads to; None when it leads to no list."""
     held = data
     for name in path.split(".") if path else ():
         held = held.get(name) if isinstance(held, Mapping) else None
-    if not isinstance(held, list):
-        return None
-    return [entry for entry in held if isinstance(entry, Mapping)]
+    return entries_in(held)
 
 
 def _whole(data: Any) -> Entry:
@@ -401,7 +399,7 @@ def _in_list(form: Form, answer: Answer) -> _Found:
 
 
 # The entries of an answer, or None when it is no such list; and the whole of it.
-type _Found = tuple[list[Entry] | None, Entry]
+type _Found = tuple[Sequence[Entry] | None, Entry]
 _READERS: Final[Mapping[Way, Callable[[Form, Answer], _Found]]] = {
     "feed": _in_feed, "data": _in_answer, "page data": _in_page_data, "postings": _in_postings,
     "cards": _in_cards, "list": _in_list,

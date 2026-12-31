@@ -10,9 +10,9 @@ import {
   type BrowseConfig,
   type FilterDef,
   choiceSort,
+  optionsOf,
   yesNoFilter,
 } from '../../utils/browse';
-import { optionsOf } from '../applications/applicationMeta';
 import { byNames, sortByNames } from './nameFilters';
 import type { SectorNames } from './sectorNames';
 

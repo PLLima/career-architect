@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, MapPin, RefreshCcw, Scale } from 'lucide-react';
+import { CalendarDays, MapPin, RefreshCcw, Scale } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Application, SentDocument } from '../../api/applicationTypes';
 import type { DocumentArchiveCollection } from '../../api/profileTypes';
@@ -6,8 +6,8 @@ import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import type { MatchRun } from '../../hooks/useMatchChecks';
 import { canHaveSent, situationOf } from '../../utils/applicationStatus';
 import { initialsOf } from '../../utils/initials';
-import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
-import { EntryCard } from '../ui/EntryCard';
+import { primaryButtonClass } from '../ui/dialogButtons';
+import { DetailsButton, EntryCard } from '../ui/EntryCard';
 import { Fact } from '../ui/Fact';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { ApplicationDetailsPanel } from './ApplicationDetailsPanel';
@@ -117,20 +117,12 @@ export function ApplicationCard(props: ApplicationCardProps) {
             <RefreshCcw aria-hidden="true" className="h-3.5 w-3.5" />
             Update Status
           </button>
-          <button
-            type="button"
-            aria-expanded={isExpanded}
-            aria-controls={isExpanded ? detailsId : undefined}
-            aria-describedby={titleId}
-            onClick={onToggle}
-            className={secondaryButtonClass}
-          >
-            Details
-            <ChevronDown
-              aria-hidden="true"
-              className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-            />
-          </button>
+          <DetailsButton
+            isExpanded={isExpanded}
+            controls={detailsId}
+            describedBy={titleId}
+            onToggle={onToggle}
+          />
         </>
       }
     >

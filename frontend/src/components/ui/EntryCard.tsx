@@ -1,4 +1,6 @@
+import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { secondaryButtonClass } from './dialogButtons';
 import { TONES, type Tone } from './tones';
 
 interface EntryCardProps {
@@ -69,5 +71,37 @@ export function EntryCard({
       </div>
       {children}
     </article>
+  );
+}
+
+/** Expands or folds away the details section of an `EntryCard`. */
+export function DetailsButton({
+  isExpanded,
+  controls,
+  describedBy,
+  onToggle,
+}: {
+  isExpanded: boolean;
+  controls: string;
+  describedBy: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={isExpanded}
+      aria-controls={isExpanded ? controls : undefined}
+      aria-describedby={describedBy}
+      onClick={onToggle}
+      className={secondaryButtonClass}
+    >
+      Details
+      <ChevronDown
+        aria-hidden="true"
+        className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${
+          isExpanded ? 'rotate-180' : ''
+        }`}
+      />
+    </button>
   );
 }

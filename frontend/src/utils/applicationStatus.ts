@@ -117,6 +117,7 @@ export const SITUATION_LABELS: Record<Situation, string> = {
   theirs: 'Waiting for an answer',
   closed: 'Closed',
 };
+export const SITUATION_KEYS = Object.keys(SITUATION_LABELS) as Situation[];
 
 const SITUATIONS: Partial<Record<State, Situation>> = {
   to_do: 'mine',

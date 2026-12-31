@@ -9,7 +9,6 @@ import type {
   PostingStatus,
   SentDocument,
 } from '../../api/applicationTypes';
-import type { SelectOption } from '../ui/SelectMenu';
 
 export const SOURCE_LABELS: Record<PostingSource, string> = {
   company_site: "The company's website",
@@ -27,10 +26,6 @@ export const SOURCE_LABELS: Record<PostingSource, string> = {
 /** How a position was found, in the person's own words if none of the others fits, or "". */
 export const foundThrough = ({ source, source_detail: detail }: FoundThrough): string =>
   (source === 'other' && detail) || (source ? SOURCE_LABELS[source] : '');
-
-/** The options of a list from its labels, in their order. */
-export const optionsOf = <T extends string>(labels: Record<T, string>): SelectOption<T>[] =>
-  (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
 
 export const POSTING_STATUS_LABELS: Record<PostingStatus, string> = {
   open: 'Still open',

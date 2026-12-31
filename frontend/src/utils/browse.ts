@@ -75,6 +75,12 @@ export interface AvailableFilter {
   options: BrowseOption[] | null;
 }
 
+/** The options of a list from its labels, in their order. */
+export const optionsOf = <T extends string>(
+  labels: Readonly<Record<T, string>>,
+): { value: T; label: string }[] =>
+  (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
+
 /** Distinct options over `items`, in alphabetical order. */
 export function distinctOptions<T>(
   items: T[],

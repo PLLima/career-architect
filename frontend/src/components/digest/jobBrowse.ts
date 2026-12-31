@@ -5,6 +5,7 @@ import {
   type FilterDef,
   choiceSort,
   compareText,
+  optionsOf,
 } from '../../utils/browse';
 import { countOf } from '../../utils/countOf';
 import { FIT_LABELS, fitLabel } from '../../utils/fitLabels';
@@ -17,7 +18,6 @@ import {
   WORKPLACE_LABELS,
   dayOfJob,
   isInPart,
-  optionsOf,
 } from './digestMeta';
 import { daysSince, payOrder, payText, startText } from './jobTexts';
 import { byNames, sortByNames } from './nameFilters';

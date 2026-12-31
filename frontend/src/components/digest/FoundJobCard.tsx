@@ -3,7 +3,6 @@ import {
   Bookmark,
   BookmarkMinus,
   CalendarDays,
-  ChevronDown,
   CircleHelp,
   EyeOff,
   RotateCcw,
@@ -14,8 +13,8 @@ import type { FoundJob, FoundJobDetails, JobDecision } from '../../api/digestTyp
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import type { JobAim, JobWork } from '../../hooks/useJobActions';
 import { initialsOf } from '../../utils/initials';
-import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
-import { EntryCard } from '../ui/EntryCard';
+import { primaryButtonClass } from '../ui/dialogButtons';
+import { DetailsButton, EntryCard } from '../ui/EntryCard';
 import { Fact } from '../ui/Fact';
 import { FitNotes } from '../ui/FitNotes';
 import { ActionButton } from './ActionButton';
@@ -101,22 +100,12 @@ export function FoundJobCard(props: FoundJobCardProps) {
             >
               Read the Posting
             </ActionButton>
-            <button
-              type="button"
-              aria-expanded={isExpanded}
-              aria-controls={isExpanded ? detailsId : undefined}
-              aria-describedby={titleId}
-              onClick={() => setExpanded(!isExpanded)}
-              className={secondaryButtonClass}
-            >
-              Details
-              <ChevronDown
-                aria-hidden="true"
-                className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${
-                  isExpanded ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+            <DetailsButton
+              isExpanded={isExpanded}
+              controls={detailsId}
+              describedBy={titleId}
+              onToggle={() => setExpanded(!isExpanded)}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {job.decision === 'dismissed' ? (

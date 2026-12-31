@@ -1,7 +1,7 @@
 import type { Application } from '../../api/applicationTypes';
 import {
+  SITUATION_KEYS,
   SITUATION_LABELS,
-  type Situation,
   STAGES,
   STAGE_LABELS,
   STATUS_KEYS,
@@ -15,13 +15,13 @@ import {
   type SortDef,
   dayFilters,
   distinctOptions,
+  optionsOf,
 } from '../../utils/browse';
-import { CHANNEL_LABELS, POSTING_STATUS_LABELS, SOURCE_LABELS, optionsOf } from './applicationMeta';
+import { CHANNEL_LABELS, POSTING_STATUS_LABELS, SOURCE_LABELS } from './applicationMeta';
 import { NO_NUMBER_LABEL, canCompare, shownMatch } from './matchMeta';
 
 /** The filter that `SituationFilter` shows, instead of a list. */
 export const SITUATION_FILTER = 'situation';
-const SITUATIONS = Object.keys(SITUATION_LABELS) as Situation[];
 
 /** The text a search looks in. */
 export const applicationText = ({ posting, notes, ...application }: Application): string =>
@@ -165,7 +165,7 @@ export const APPLICATION_BROWSE: BrowseConfig<Application, null> = {
     {
       key: 'turn',
       label: 'Whose turn it is',
-      value: ({ status }) => SITUATIONS.indexOf(situationOf(status)),
+      value: ({ status }) => SITUATION_KEYS.indexOf(situationOf(status)),
       defaultDir: 'asc',
     },
     {

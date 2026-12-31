@@ -9,6 +9,7 @@ import type {
 } from '../../api/applicationTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { type ReadLink, usePostingLinks } from '../../hooks/useLinkReader';
+import { optionsOf } from '../../utils/browse';
 import { checkOptional, tooLong } from '../../utils/contactChecks';
 import { CheckedArea, CheckedField } from '../ui/CheckedField';
 import { CollapsibleFields } from '../ui/CollapsibleFields';
@@ -20,7 +21,6 @@ import {
   BRIEF_PARTS,
   POSTING_STATUS_LABELS,
   hasBrief,
-  optionsOf,
 } from './applicationMeta';
 import { PositionFields } from './PositionFields';
 import { PostingTextField } from './PostingTextField';

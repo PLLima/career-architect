@@ -1,4 +1,5 @@
 import type { Channel, SentDocument } from '../../api/applicationTypes';
+import { optionsOf } from '../../utils/browse';
 import { choiceCardClass } from '../ui/choiceCard';
 import { FIELD_LABEL_CLASS } from '../ui/CheckedField';
 import { ListField } from '../ui/ListField';
@@ -7,7 +8,6 @@ import {
   DOCUMENT_NAMES,
   type WrittenDocuments,
   documentsOf,
-  optionsOf,
 } from './applicationMeta';
 
 export function SentDocumentsField({

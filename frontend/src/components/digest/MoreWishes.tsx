@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react';
 import type { PayPeriod } from '../../api/digestTypes';
+import { optionsOf } from '../../utils/browse';
 import {
   CURRENCIES,
   MAX_DURATION,
@@ -16,7 +17,7 @@ import { ChosenField } from '../ui/ChosenField';
 import { MonthField } from '../ui/MonthField';
 import { SelectMenu } from '../ui/SelectMenu';
 import { Checkboxes } from './Checkboxes';
-import { CONTRACT_LABELS, HOURS_LABELS, PAY_PERIOD_LABELS, optionsOf } from './digestMeta';
+import { CONTRACT_LABELS, HOURS_LABELS, PAY_PERIOD_LABELS } from './digestMeta';
 import type { WantedDraft } from './wantedDraft';
 import type { WishPart } from './wishParts';
 import { WordsField } from './WordsField';

@@ -1,10 +1,10 @@
-import { ChevronDown, ExternalLink, Link2, Pencil } from 'lucide-react';
+import { ExternalLink, Link2, Pencil } from 'lucide-react';
 import { Fragment, useId } from 'react';
 import type { ProfileLocale, ProfileSectionName, SkillItem } from '../../api/profileTypes';
 import { countOf } from '../../utils/countOf';
 import { compactLinkLabel, normalizeDisplayHref } from '../../utils/displayLinks';
-import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
-import { EntryCard } from '../ui/EntryCard';
+import { primaryButtonClass } from '../ui/dialogButtons';
+import { DetailsButton, EntryCard } from '../ui/EntryCard';
 import { Fact } from '../ui/Fact';
 import { Pill } from '../ui/Pill';
 import { EntryDetails } from './EntryDetails';
@@ -119,20 +119,12 @@ export function SectionItemCard({
             <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
             Edit
           </button>
-          <button
-            type="button"
-            aria-expanded={isExpanded}
-            aria-controls={isExpanded ? detailsId : undefined}
-            aria-describedby={titleId}
-            onClick={onToggle}
-            className={secondaryButtonClass}
-          >
-            Details
-            <ChevronDown
-              aria-hidden="true"
-              className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-            />
-          </button>
+          <DetailsButton
+            isExpanded={isExpanded}
+            controls={detailsId}
+            describedBy={titleId}
+            onToggle={onToggle}
+          />
         </>
       }
     >

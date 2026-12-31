@@ -64,12 +64,6 @@ export const PAY_PERIOD_LABELS: Record<PayPeriod, string> = {
   year: 'a year',
 };
 
-/** The answers of a list, in the order of their labels. */
-export const optionsOf = <T extends string>(
-  labels: Readonly<Record<T, string>>,
-): { value: T; label: string }[] =>
-  (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
-
 /** The day an employer posted a job, or the day the app found it. */
 export const dayOfJob = ({ posted_at: posted, first_seen_at: seen }: FoundJob): string =>
   posted || localIsoDate(seen);

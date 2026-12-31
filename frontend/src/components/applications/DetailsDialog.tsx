@@ -9,6 +9,7 @@ import type {
 import type { ArchivedDocument, ArchivedDocumentsResponse } from '../../api/profileTypes';
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { applyingStep, canHaveSent, dayAfter, dayBefore } from '../../utils/applicationStatus';
+import { optionsOf } from '../../utils/browse';
 import { checkRequired } from '../../utils/contactChecks';
 import { languageName } from '../../utils/languageNames';
 import { localIsoDate } from '../../utils/localTime';
@@ -25,7 +26,6 @@ import {
   MAX_TEXT_CHARS,
   ORIGIN_LABELS,
   documentsOf,
-  optionsOf,
 } from './applicationMeta';
 import { FoundThroughFields } from './FoundThroughFields';
 import { HistoryFields } from './HistoryFields';

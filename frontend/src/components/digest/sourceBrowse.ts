@@ -1,6 +1,5 @@
 import type { DigestSource } from '../../api/digestTypes';
-import { type BrowseConfig, type FilterDef, choiceSort } from '../../utils/browse';
-import { optionsOf } from '../applications/applicationMeta';
+import { type BrowseConfig, type FilterDef, choiceSort, optionsOf } from '../../utils/browse';
 import { byNames, sortByNames } from './nameFilters';
 import type { SectorNames } from './sectorNames';
 import { SOURCE_PARTS, hasProblem, isInSourcePart } from './sourceMeta';

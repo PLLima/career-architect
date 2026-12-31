@@ -15,7 +15,7 @@ const CHOICES: { key: keyof DigestRoutine; title: string; about: string }[] = [
     key: 'reads_all',
     title: 'Read every list in use',
     about:
-      'It takes much longer. Without it, a look reads only the lists that fit your countries and fields of work.',
+      'It takes much longer. Without it, a look reads the lists that fit your countries and fields of work, and a few of the others in turn.',
   },
 ];
 

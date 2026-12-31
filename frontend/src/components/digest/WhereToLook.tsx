@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { StudioApiClient } from '../../api/client';
-import type { Digest, DigestSource, DigestSources } from '../../api/digestTypes';
+import type { Digest, DigestLook, DigestSource, DigestSources } from '../../api/digestTypes';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import type { JobDigest } from '../../hooks/useJobDigest';
 import { useServed } from '../../hooks/useServed';
@@ -57,17 +57,28 @@ function RemoveSourceDialog({
   );
 }
 
-/** Which lists the next look reads, in a sentence. */
-function describeNextLook(lists: readonly DigestSource[], readsAll: boolean): string {
+/** Which lists the next look reads, in a sentence or two. */
+function describeNextLook(
+  lists: readonly DigestSource[],
+  { reads_all: readsAll, lists: planned, lists_on: listsOn }: DigestLook,
+): string {
   const used = lists.filter((source) => source.is_on);
-  const read = readsAll ? used : used.filter((source) => source.is_wanted);
+  const fitting = used.filter((source) => source.is_wanted).length;
+  const all = countOf(used.length, 'list');
   if (used.length === 0) {
     return 'No list is in use, so a look cannot find anything.';
   }
-  if (read.length === used.length) {
-    return `The next look reads ${used.length === 1 ? 'the one list' : `all ${countOf(used.length, 'list')}`} in use.`;
+  if (readsAll || fitting === used.length) {
+    // The service plans fewer lists than there are when some of them have to wait.
+    const waits =
+      readsAll && planned < listsOn
+        ? ' Some sites want long pauses, so their lists take turns.'
+        : '';
+    return `The next look reads ${used.length === 1 ? 'the one list' : `all ${all}`} in use.${waits}`;
   }
-  return `The next look reads ${read.length.toLocaleString('en-US')} of the ${countOf(used.length, 'list')} in use: those that fit your countries and fields of work.`;
+  return fitting === 0
+    ? `None of the ${all} in use fits your countries and fields of work, so the next look only reads a few of them in turn.`
+    : `Of the ${all} in use, ${fitting.toLocaleString('en-US')} ${fitting === 1 ? 'fits' : 'fit'} your countries and fields of work: the next look reads ${fitting === 1 ? 'it' : 'these'}, and a few of the others in turn.`;
 }
 
 interface WhereToLookProps {
@@ -186,11 +197,12 @@ export function WhereToLook({
           </h2>
           <p className="max-w-3xl cursor-text select-text text-xs leading-relaxed wrap-anywhere text-text-muted">
             The app reads public lists of open jobs, slowly and within the rules of each site. A
-            change counts from the next look on.
+            change counts from the next look on, and a list that was read within the last hour is not
+            read again.
             {lists.value &&
               ` ${describeNextLook(
                 lists.value.sources.map((source) => ({ ...source, is_on: switches.isOn(source) })),
-                digest.look.reads_all,
+                digest.look,
               )}`}
           </p>
         </div>

@@ -33,7 +33,9 @@ describe('the look for jobs', () => {
     const { api } = await renderDigest(FIRST);
     const { spy } = holdLook(api);
     expect(panel()).toHaveTextContent('A look reads 1,480 lists at the moment.');
-    expect(panel()).toHaveTextContent('Nothing about you is sent to these sites. No AI is asked');
+    expect(panel()).toHaveTextContent(
+      'only asked for your countries, regions, fields and kinds of jobs, as if you had typed them there. No AI is asked',
+    );
     expect(panel()).toHaveTextContent('The app looks only while it is open.');
     expect(screen.getByText('The jobs that fit appear here after the first look.')).toBeVisible();
     expect(spy).not.toHaveBeenCalled();

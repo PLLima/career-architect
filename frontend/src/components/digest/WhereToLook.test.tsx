@@ -87,7 +87,7 @@ describe('where and when to look', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        /The next look reads 3 of the 4 lists in use: those that fit your countries and fields of work\.$/,
+        /Of the 4 lists in use, 3 fit your countries and fields of work: the next look reads these, and a few of the others in turn\.$/,
       ),
     ).toBeInTheDocument();
     press('Back to Job Digest');
@@ -102,9 +102,27 @@ describe('where and when to look', () => {
     [{ sources: [makeSource()] }, 'The next look reads the one list in use.'],
     [{ sources: [makeSource(), makeSource({ key: 'b' })] }, 'The next look reads all 2 lists in use.'],
     [{ sources: [makeSource({ is_on: false })] }, 'No list is in use, so a look cannot find anything.'],
+    [
+      { sources: [makeSource(), makeSource({ key: 'b', is_wanted: false })] },
+      'Of the 2 lists in use, 1 fits your countries and fields of work: the next look reads it, and a few of the others in turn.',
+    ],
+    [
+      { sources: [makeSource({ is_wanted: false }), makeSource({ key: 'b', is_wanted: false })] },
+      'None of the 2 lists in use fits your countries and fields of work, so the next look only reads a few of them in turn.',
+    ],
   ])('counts the lists of the next look (%#)', async (patch, sentence) => {
     await openLists(makeSources(patch));
     expect(screen.getByText(new RegExp(sentence))).toBeInTheDocument();
+  });
+
+  it('says that some lists take turns, although all of them are read', async () => {
+    await openLists(
+      makeSources({ sources: [makeSource(), makeSource({ key: 'b' })] }),
+      makeDigest({ look: { reads_all: true, lists: 1, lists_on: 2 } }),
+    );
+    expect(
+      screen.getByText(/The next look reads all 2 lists in use\. Some sites want long pauses/),
+    ).toBeInTheDocument();
   });
 
   it('stores when and how much the app looks at once, one change after the other', async () => {

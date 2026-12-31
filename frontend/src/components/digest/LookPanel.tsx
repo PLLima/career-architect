@@ -34,8 +34,9 @@ function Introduction({ digest: { look } }: { digest: Digest }) {
         you start.
       </p>
       <p className={TEXT_CLASS}>
-        Nothing about you is sent to these sites. No AI is asked, so looking for jobs costs
-        nothing.
+        Nothing about you is sent to these sites. Those with a search of their own are only asked
+        for your countries, regions, fields and kinds of jobs, as if you had typed them there. No AI
+        is asked, so looking for jobs costs nothing.
       </p>
       <p className={TEXT_CLASS}>
         The app looks only while it is open. After this first time, it also starts by itself when

@@ -28,7 +28,7 @@ function PasteGuide({ onPaste }: { onPaste: () => void }) {
     ['Open a search', 'It opens in your browser, where you are signed in, if the site asks for that.'],
     [
       'Copy the page',
-      `Scroll to the end of the list. Then press ${commandKey()}+A and ${commandKey()}+C.`,
+      `Scroll to the end of the list. ${commandKey()}+A selects the page, and ${commandKey()}+C copies it.`,
     ],
     ['Paste it here', 'The app finds the jobs in it and keeps those that fit.'],
   ];

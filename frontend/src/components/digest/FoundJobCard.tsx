@@ -1,56 +1,32 @@
 import {
-  Archive,
   Banknote,
   Bookmark,
   BookmarkMinus,
-  BriefcaseBusiness,
-  Building2,
   CalendarDays,
   ChevronDown,
   CircleHelp,
-  ClipboardCheck,
   EyeOff,
-  House,
-  type LucideIcon,
   RotateCcw,
-  Scale,
   ScrollText,
-  Sparkles,
-  Split,
-  Square,
-  Undo2,
 } from 'lucide-react';
-import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
-import type { MatchLevel } from '../../api/applicationTypes';
-import type { FoundJob, FoundJobDetails, JobDecision, Workplace } from '../../api/digestTypes';
-import type { JobAim, JobWork } from '../../hooks/useJobActions';
+import { useId, useRef, useState } from 'react';
+import type { FoundJob, FoundJobDetails, JobDecision } from '../../api/digestTypes';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
-import { fitLabel } from '../../utils/fitLabels';
+import type { JobAim, JobWork } from '../../hooks/useJobActions';
 import { initialsOf } from '../../utils/initials';
 import { companyOf, titleOf } from '../../utils/jobNames';
-import { primaryButtonClass, secondaryButtonClass, smallButtonClass } from '../ui/dialogButtons';
+import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { EntryCard } from '../ui/EntryCard';
 import { Fact } from '../ui/Fact';
 import { FitNotes } from '../ui/FitNotes';
-import { Pill } from '../ui/Pill';
-import type { Tone } from '../ui/tones';
 import { ActionButton } from './ActionButton';
-import {
-  type JobPart,
-  LEVEL_LABELS,
-  PART_TONES,
-  WORKPLACE_LABELS,
-  isInPart,
-} from './digestMeta';
 import { JobDetails } from './JobDetails';
+import { toneOf } from './jobLooks';
+import { JobPills } from './JobPills';
 import { JobPlaces } from './JobPlaces';
 import { openNotes, payText, postedText } from './jobTexts';
-
-const STEP_LABELS: Record<NonNullable<JobWork['step']>, string> = {
-  deciding: 'Saving...',
-  reading: 'Reading the page of the job first...',
-  adding: 'Adding it to Applications...',
-};
+import { JobWorkState } from './JobWorkState';
+import { PutAsideJob } from './PutAsideJob';
 
 export interface FoundJobCardProps {
   job: FoundJob;
@@ -67,120 +43,6 @@ export interface FoundJobCardProps {
   onOpenApplication: (id: string) => void;
 }
 
-type WorkStateProps = Pick<FoundJobCardProps, 'work' | 'onAdd' | 'onStopReading'>;
-
-function WorkState({ work, onAdd, onStopReading }: WorkStateProps) {
-  const { step, error, aim } = work;
-  return (
-    <>
-      <div role="status" className="text-xs text-text-muted empty:hidden">
-        {step && STEP_LABELS[step]}
-      </div>
-      {step === 'reading' && (
-        <button type="button" onClick={onStopReading} className={smallButtonClass}>
-          <Square aria-hidden="true" className="h-3 w-3" />
-          Stop
-        </button>
-      )}
-      {error && (
-        <div
-          role="alert"
-          className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-danger"
-        >
-          <span className="min-w-0 cursor-text select-text wrap-anywhere">{error}</span>
-          {aim && (
-            <button type="button" onClick={() => onAdd(aim, true)} className={smallButtonClass}>
-              Go On Without the Text
-            </button>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-/** A job that was put aside a moment ago: one line, so that a slip can be undone here. */
-function PutAside({
-  job,
-  isBusy,
-  undoRef,
-  onUndo,
-  children,
-}: {
-  job: FoundJob;
-  isBusy: boolean;
-  undoRef: Ref<HTMLButtonElement>;
-  onUndo: () => void;
-  children: ReactNode;
-}) {
-  const titleId = useId();
-  const company = companyOf(job);
-  return (
-    <article
-      aria-labelledby={titleId}
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-dashed border-border-subtle px-3.5 py-2.5 text-xs text-text-muted"
-    >
-      <p className="min-w-0 cursor-text select-text wrap-anywhere">
-        <span id={titleId} className="font-medium text-text-secondary">
-          {titleOf(job)}
-        </span>
-        {company && `, ${company}`}: marked as not for you.
-      </p>
-      <ActionButton
-        ref={undoRef}
-        icon={Undo2}
-        describedBy={titleId}
-        isOff={isBusy}
-        onClick={onUndo}
-      >
-        Undo
-      </ActionButton>
-      {children}
-    </article>
-  );
-}
-
-/** The state of a job that counts most, which also colors its edge. */
-const STATES: { part: JobPart; label: string; icon: LucideIcon }[] = [
-  { part: 'dismissed', label: 'Not for me', icon: EyeOff },
-  { part: 'closed', label: 'Closed', icon: Archive },
-  { part: 'applications', label: 'In Applications', icon: ClipboardCheck },
-  { part: 'saved', label: 'Saved', icon: Bookmark },
-  { part: 'new', label: 'New', icon: Sparkles },
-];
-
-const FIT_TONES: Record<MatchLevel, Tone> = {
-  strong: 'good',
-  good: 'good',
-  partial: 'neutral',
-  weak: 'neutral',
-};
-
-const WORKPLACE_ICONS: Record<Workplace, LucideIcon> = {
-  on_site: Building2,
-  hybrid: Split,
-  remote: House,
-};
-
-/** What a job is in a few words, each of them with an icon. */
-function JobPills({ job, states }: { job: FoundJob; states: typeof STATES }) {
-  const { fit, level, works } = job;
-  return (
-    <>
-      {states.map(({ part, label, icon }) => (
-        <Pill key={part} icon={icon} tone={PART_TONES[part]}>
-          {label}
-        </Pill>
-      ))}
-      <Pill icon={Scale} tone={FIT_TONES[fit.level]}>
-        {fitLabel(fit)}
-      </Pill>
-      <Pill icon={BriefcaseBusiness}>{LEVEL_LABELS[level]}</Pill>
-      {works && <Pill icon={WORKPLACE_ICONS[works]}>{WORKPLACE_LABELS[works]}</Pill>}
-    </>
-  );
-}
-
 /** One job: what it is, how well it fits, and what can be done with it. */
 export function FoundJobCard(props: FoundJobCardProps) {
   const { job, work, isStudioBusy, decidedBefore, loadDetails } = props;
@@ -195,22 +57,21 @@ export function FoundJobCard(props: FoundJobCardProps) {
   useFocusWhenGone(isAside, notForMeRef);
 
   const isBusy = work.step !== undefined;
-  const state = <WorkState {...props} />;
+  const state = <JobWorkState {...props} />;
   if (isAside) {
     return (
-      <PutAside
+      <PutAsideJob
         job={job}
         isBusy={isBusy}
         undoRef={undoRef}
         onUndo={() => onDecide(decidedBefore)}
       >
         {state}
-      </PutAside>
+      </PutAsideJob>
     );
   }
 
   const common = { describedBy: titleId, isOff: isBusy };
-  const states = STATES.filter(({ part }) => isInPart(job, part));
   const title = titleOf(job);
   const company = companyOf(job);
   const pay = payText(job);
@@ -219,7 +80,7 @@ export function FoundJobCard(props: FoundJobCardProps) {
     <EntryCard
       titleId={titleId}
       title={title}
-      tone={states[0] ? PART_TONES[states[0].part] : FIT_TONES[job.fit.level]}
+      tone={toneOf(job)}
       mark={initialsOf(company || title)}
       facts={
         <>
@@ -229,7 +90,7 @@ export function FoundJobCard(props: FoundJobCardProps) {
           {pay && <Fact icon={Banknote}>{pay}</Fact>}
         </>
       }
-      pills={<JobPills job={job} states={states} />}
+      pills={<JobPills job={job} />}
       actions={
         // Two short rows next to the title, or below it in a narrow window.
         <div className="flex flex-col gap-2 @2xl:items-end">

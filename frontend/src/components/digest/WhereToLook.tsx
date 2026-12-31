@@ -2,19 +2,19 @@ import { ArrowLeft } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { StudioApiClient } from '../../api/client';
-import type { Digest, DigestLook, DigestSource, DigestSources } from '../../api/digestTypes';
+import type { Digest, DigestSource, DigestSources } from '../../api/digestTypes';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import type { JobDigest } from '../../hooks/useJobDigest';
 import { useServed } from '../../hooks/useServed';
 import { useSourceSwitches } from '../../hooks/useSourceSwitches';
 import { announce } from '../../utils/announce';
-import { countOf } from '../../utils/countOf';
 import { errorMessage } from '../../utils/errorMessage';
 import { countOfJobs } from '../../utils/pastedLinks';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { AddSourceDialog } from './AddSourceDialog';
 import { LoadState } from './LoadState';
+import { describeNextLook } from './nextLook';
 import { RoutineSettings } from './RoutineSettings';
 import type { SourcePart } from './sourceMeta';
 import { SourcesPanel } from './SourcesPanel';
@@ -55,30 +55,6 @@ function RemoveSourceDialog({
         `The app no longer reads “${source.name}”. Jobs that you saved or added to Applications stay.`}
     </ConfirmDialog>
   );
-}
-
-/** Which lists the next look reads, in a sentence or two. */
-function describeNextLook(
-  lists: readonly DigestSource[],
-  { reads_all: readsAll, lists: planned, lists_on: listsOn }: DigestLook,
-): string {
-  const used = lists.filter((source) => source.is_on);
-  const fitting = used.filter((source) => source.is_wanted).length;
-  const all = countOf(used.length, 'list');
-  if (used.length === 0) {
-    return 'No list is in use, so a look cannot find anything.';
-  }
-  if (readsAll || fitting === used.length) {
-    // The service plans fewer lists than there are when some of them have to wait.
-    const waits =
-      readsAll && planned < listsOn
-        ? ' Some sites want long pauses, so their lists take turns.'
-        : '';
-    return `The next look reads ${used.length === 1 ? 'the one list' : `all ${all}`} in use.${waits}`;
-  }
-  return fitting === 0
-    ? `None of the ${all} in use fits your countries and fields of work, so the next look only reads a few of them in turn.`
-    : `Of the ${all} in use, ${fitting.toLocaleString('en-US')} ${fitting === 1 ? 'fits' : 'fit'} your countries and fields of work: the next look reads ${fitting === 1 ? 'it' : 'these'}, and a few of the others in turn.`;
 }
 
 interface WhereToLookProps {

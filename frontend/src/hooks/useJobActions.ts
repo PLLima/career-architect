@@ -158,5 +158,3 @@ export function useJobActions({
     leaveIncomplete: () => setIncomplete(null),
   };
 }
-
-export type JobActions = ReturnType<typeof useJobActions>;

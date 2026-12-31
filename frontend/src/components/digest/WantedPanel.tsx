@@ -3,7 +3,6 @@ import {
   Building2,
   CalendarClock,
   MapPin,
-  Save,
   SlidersHorizontal,
   Type,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ import { AGES } from '../../utils/wantedNumbers';
 import { DIGEST_DRAFT_KEY } from '../../utils/workKeys';
 import { CollapsibleFields } from '../ui/CollapsibleFields';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { ListField } from '../ui/ListField';
 import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import { Checkboxes } from './Checkboxes';
@@ -31,6 +29,7 @@ import { FieldChapters } from './FieldChapters';
 import { FollowChoice } from './FollowChoice';
 import { MoreWishes, Wish } from './MoreWishes';
 import { PlacesField } from './PlacesField';
+import { SaveBar } from './SaveBar';
 import { type WantedDraft, chosenOf, draftOf, isWantedDraft, settingsOf } from './wantedDraft';
 import { type WishPart, isDetail } from './wishParts';
 import { WordsField } from './WordsField';
@@ -276,42 +275,14 @@ export function WantedPanel({ api, digest, goesTo, footer, replace }: WantedPane
 
       {footer &&
         createPortal(
-          <div className="border-t border-border-subtle bg-surface-panel px-4 py-2.5 sm:px-6">
-            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-end gap-2">
-              {error ? (
-                <p
-                  role="alert"
-                  className="mr-auto min-w-0 cursor-text select-text text-xs wrap-anywhere text-danger"
-                >
-                  {error}
-                </p>
-              ) : (
-                <p className="mr-auto cursor-text select-text text-xs text-text-muted">
-                  {isChanged ? 'Your changes are not saved yet.' : 'Everything is saved.'}
-                </p>
-              )}
-              {isChanged && (
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={() => setAsking(true)}
-                  className={secondaryButtonClass}
-                >
-                  Discard Changes
-                </button>
-              )}
-              <button
-                ref={saveRef}
-                type="submit"
-                form={formId}
-                aria-disabled={isSaving}
-                className={`${primaryButtonClass} aria-disabled:opacity-45`}
-              >
-                <Save aria-hidden="true" className="h-3.5 w-3.5" />
-                {isSaving ? 'Saving...' : 'Save Choices'}
-              </button>
-            </div>
-          </div>,
+          <SaveBar
+            formId={formId}
+            saveRef={saveRef}
+            isChanged={isChanged}
+            isSaving={isSaving}
+            error={error}
+            onDiscard={() => setAsking(true)}
+          />,
           footer,
         )}
       {isAsking &&

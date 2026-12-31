@@ -520,7 +520,6 @@ stage.fr	stage.fr	job_site			FR	internship apprenticeship	fr	https://www.stage.f
 la-bonne-alternance	La bonne alternance	job_site			FR	apprenticeship	fr	https://labonnealternance.apprentissage.beta.gouv.fr/				closed	no	Work-study contracts, from the French government.
 1jeune1solution	1jeune1solution	job_site			FR	internship apprenticeship student_job	fr	https://www.1jeune1solution.gouv.fr/	https://www.1jeune1solution.gouv.fr/stages?motCle={words}			unread	yes	For people under 30, from the French government.
 walt	Walt	job_site			FR	apprenticeship	fr	https://walt.community/	https://walt.community/recherche?keyword={words}			closed	yes	Work-study contracts.
-choisir-le-service-public	Choisir le service public	job_site	public	public_service administration health_care education legal	FR		fr	https://choisirleservicepublic.gouv.fr/	https://choisirleservicepublic.gouv.fr/nos-offres/filtres/mot-cles/{words}/			unread	yes	
 village-de-la-justice	Village de la Justice	job_site	legal	legal	FR		fr	https://www.village-justice.com/annonces/				unread	yes	
 jobtransport	Jobtransport	job_site	logistics	driving logistics	FR		fr	https://www.jobtransport.com/				unread	yes	
 service-civique	Service Civique	job_site	nonprofit		FR	volunteering	fr	https://www.service-civique.gouv.fr/trouver-ma-mission				closed	yes	Paid volunteering for people between 16 and 25, or up to 30 with a disability.
@@ -612,7 +611,6 @@ inspired-education	Inspired Education	employer	education					https://careers.ins
 iaea	IAEA	employer	nonprofit energy					https://iaea.taleo.net/careersection/ex/jobsearch.ftl?lang=en				unread	yes	
 wipo	WIPO	employer	nonprofit legal		CH			https://wipo.taleo.net/careersection/wp_2/jobsearch.ftl?lang=en				unread	yes	
 mahle	Mahle	employer	mobility					https://jobs.mahle.com				closed	no	
-gsk	GSK	employer	pharma				en	https://jobs.gsk.com/en-gb/search-results	https://jobs.gsk.com/en-gb/search-results?keywords={words}&sortBy=Most%20recent			unread	yes	
 intel	Intel	employer	chips				en	https://intel.wd1.myworkdayjobs.com/External	https://intel.wd1.myworkdayjobs.com/External?q={words}			browser_only	no	
 amd	AMD	employer	chips				en	https://careers.amd.com/careers-home/jobs	https://careers.amd.com/careers-home/jobs?keywords={words}&country={country}&sortBy=posted_date&descending=true			browser_only	no	
 spotify	Spotify	employer	media software		SE GB US			https://www.lifeatspotify.com/jobs				browser_only	yes	

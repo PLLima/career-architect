@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, quote_plus, urlsplit
 from src.utils.country_names import COUNTRY_NAMES
 from src.utils.job_fields import FIELDS
 from src.utils.job_levels import CHOSEN_LEVELS
+from src.utils.job_sources import EMPLOYERS
 from src.utils.many_employers import JOB_SITES
 from src.utils.narrowed_lists import ANYTHING, Sought
 from src.utils.open_yourself import (
@@ -35,6 +36,12 @@ _COLUMNS: Final = (
     "key", "name", "kind", "sectors", "fields", "countries", "kinds", "languages", "url", "search",
     "levels", "words", "why", "is_tried", "note",
 )  # fmt: skip
+
+# Employers with a list of a part of their jobs that the app reads, such as those of one country.
+READ_IN_PART: Final = {
+    "Accenture", "Dentons", "eMAG", "Maxima", "The New York Times", "Transdev",
+    "Warner Music Group", "WEG", "Wikimedia Foundation", "WPP",
+}  # fmt: skip
 
 
 def _site(**cells: str) -> ClosedSite:
@@ -242,6 +249,18 @@ class FileTest(unittest.TestCase):
         used = {"LinkedIn", "Indeed", "Welcome to the Jungle", "Workable", "stage.fr"}
         self.assertLessEqual(used, set(keys))
         self.assertTrue(set(keys).isdisjoint(site.key for site in JOB_SITES))
+
+    def test_no_site_that_the_app_reads(self) -> None:
+        """An employer is not in both lists, unless the app reads only a smaller list of theirs."""
+        read_at = {urlsplit(one.url).netloc.removeprefix("www.") for one in EMPLOYERS}
+        read = {one.name.casefold() for one in EMPLOYERS}
+        for site in CLOSED_SITES:
+            with self.subTest(site=site.key):
+                addresses = (urlsplit(address).netloc for address in (site.url, site.search))
+                hosts = {address.removeprefix("www.") for address in addresses if address}
+                self.assertEqual(hosts & read_at, set())
+                if site.kind == "employer" and site.name not in READ_IN_PART:
+                    self.assertNotIn(site.name.casefold(), read)
 
     def test_what_is_said_about_each(self) -> None:
         """Only with names that the app knows."""

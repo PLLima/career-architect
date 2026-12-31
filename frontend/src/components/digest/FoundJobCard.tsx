@@ -27,6 +27,7 @@ import type { JobAim, JobWork } from '../../hooks/useJobActions';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import { fitLabel } from '../../utils/fitLabels';
 import { initialsOf } from '../../utils/initials';
+import { companyOf, titleOf } from '../../utils/jobNames';
 import { primaryButtonClass, secondaryButtonClass, smallButtonClass } from '../ui/dialogButtons';
 import { EntryCard } from '../ui/EntryCard';
 import { Fact } from '../ui/Fact';
@@ -113,6 +114,7 @@ function PutAside({
   children: ReactNode;
 }) {
   const titleId = useId();
+  const company = companyOf(job);
   return (
     <article
       aria-labelledby={titleId}
@@ -120,9 +122,9 @@ function PutAside({
     >
       <p className="min-w-0 cursor-text select-text wrap-anywhere">
         <span id={titleId} className="font-medium text-text-secondary">
-          {job.title}
+          {titleOf(job)}
         </span>
-        {job.company && `, ${job.company}`}: marked as not for you.
+        {company && `, ${company}`}: marked as not for you.
       </p>
       <ActionButton
         ref={undoRef}
@@ -209,17 +211,19 @@ export function FoundJobCard(props: FoundJobCardProps) {
 
   const common = { describedBy: titleId, isOff: isBusy };
   const states = STATES.filter(({ part }) => isInPart(job, part));
+  const title = titleOf(job);
+  const company = companyOf(job);
   const pay = payText(job);
   const open = openNotes(job);
   return (
     <EntryCard
       titleId={titleId}
-      title={job.title}
+      title={title}
       tone={states[0] ? PART_TONES[states[0].part] : FIT_TONES[job.fit.level]}
-      mark={initialsOf(job.company || job.title)}
+      mark={initialsOf(company || title)}
       facts={
         <>
-          {job.company && <span className="font-medium text-text-secondary">{job.company}</span>}
+          {company && <span className="font-medium text-text-secondary">{company}</span>}
           <JobPlaces places={job.places} describedBy={titleId} />
           <Fact icon={CalendarDays}>{postedText(job)}</Fact>
           {pay && <Fact icon={Banknote}>{pay}</Fact>}

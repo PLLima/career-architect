@@ -236,6 +236,49 @@ describe('the list of found jobs', () => {
     expect(within(job).queryByRole('heading', { name: 'Tools and skills' })).not.toBeInTheDocument();
   });
 
+  it('shows tidy names, and in the details what the list says', async () => {
+    const { api } = await renderDigest(
+      makeDigest({
+        jobs: [
+          makeFoundJob({
+            title: 'Internship - Data Engineer - Nantes H/F - SOM',
+            shown_title: 'Data Engineer',
+            company: 'SOM - ORTEX GROUP',
+            shown_company: 'SOM',
+            company_group: 'Ortex',
+          }),
+        ],
+      }),
+    );
+    vi.spyOn(api, 'fetchFoundJob').mockResolvedValue(makeFoundJobDetails());
+    const job = card('Data Engineer');
+    expect(within(job).getByText('SOM')).toBeVisible();
+    expect(job).not.toHaveTextContent('Nantes H/F');
+    openDetails('Data Engineer');
+    expect(job).toHaveTextContent('As publishedInternship - Data Engineer - Nantes H/F - SOM');
+    expect(job).toHaveTextContent('Company as publishedSOM - ORTEX GROUP');
+    expect(job).toHaveTextContent('GroupOrtex');
+    press(job, 'Read the Posting');
+    expect(await screen.findByRole('dialog', { name: 'Data Engineer' })).toHaveTextContent('SOM ·');
+  });
+
+  it('finds a company by the name of one of its branches', async () => {
+    const user = userEvent.setup();
+    const others = Array.from({ length: 13 }, (_, index) =>
+      makeFoundJob({ id: `o-${index}`, title: `Job ${index}`, company: `Employer ${index}` }),
+    );
+    const branch = (id: string, name: string) =>
+      makeFoundJob({ id, title: id, company: name, company_group: 'Ortex' });
+    await renderDigest(
+      makeDigest({ jobs: [...others, branch('North', 'SOM'), branch('South', 'Sonotec')] }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Company: All companies' }));
+    await user.type(screen.getByRole('combobox', { name: 'Search companies' }), 'sonotec');
+    await user.click(screen.getByRole('option', { name: 'Ortex 2 jobs' }));
+    expect(titles().sort()).toEqual(['North', 'South']);
+    expect(screen.getByRole('button', { name: 'Company: Ortex (2 jobs)' })).toBeVisible();
+  });
+
   it('shows a long list of places on request', async () => {
     const places = Array.from({ length: 30 }, (_, index) => `Town ${index + 1}`);
     await renderDigest(makeDigest({ jobs: [makeFoundJob({ places })] }));

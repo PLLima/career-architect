@@ -1,6 +1,7 @@
 import { ClipboardList, ClipboardPlus, FilePlus2 } from 'lucide-react';
 import type { FoundJob, FoundJobDetails } from '../../api/digestTypes';
 import type { JobAim } from '../../hooks/useJobActions';
+import { titleOf } from '../../utils/jobNames';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { ActionButton } from './ActionButton';
@@ -83,7 +84,7 @@ export function JobDetails({ id, loadDetails, ...steps }: JobDetailsProps) {
       <FitReasons jobId={job.id} load={loadDetails} />
       <div className="flex flex-wrap items-center gap-2">
         <NextSteps {...steps} />
-        {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={job.title} />}
+        {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={titleOf(job)} />}
       </div>
     </div>
   );

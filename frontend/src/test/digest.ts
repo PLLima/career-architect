@@ -13,10 +13,17 @@ import type {
 } from '../api/digestTypes';
 
 /** An open job of an invented employer, found on the day of the tests. */
-export const makeFoundJob = (patch: Partial<FoundJob> = {}): FoundJob => ({
+export const makeFoundJob = ({
+  title = 'Simulation Intern',
+  company = 'Acme Robotics',
+  ...patch
+}: Partial<FoundJob> = {}): FoundJob => ({
   id: 'j-1',
-  title: 'Simulation Intern',
-  company: 'Acme Robotics',
+  title,
+  company,
+  shown_title: title,
+  shown_company: company,
+  company_group: company,
   places: ['Toulouse, France'],
   countries: ['France'],
   where: [{ country: 'France', region: 'Occitanie' }],

@@ -4,6 +4,7 @@ import type { StudioApiClient } from '../../api/client';
 import type { FoundJob, FoundJobDetails } from '../../api/digestTypes';
 import type { JobDigest } from '../../hooks/useJobDigest';
 import { useLoaded } from '../../hooks/useLoaded';
+import { companyOf, titleOf } from '../../utils/jobNames';
 import { PostingFormView } from '../applications/PostingFormView';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { DialogFrame } from '../ui/DialogFrame';
@@ -83,8 +84,8 @@ export function PostingTextDialog({
 
   return (
     <DialogFrame
-      title={job.title}
-      description={[job.company, ...job.places.slice(0, 3)].filter(Boolean).join(' · ')}
+      title={titleOf(job)}
+      description={[companyOf(job), ...job.places.slice(0, 3)].filter(Boolean).join(' · ')}
       widthClass="max-w-3xl"
       closeLabel="Close dialog"
       onClose={onClose}
@@ -98,7 +99,7 @@ export function PostingTextDialog({
               steps.onAdd(aim);
             }}
           />
-          {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={job.title} />}
+          {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={titleOf(job)} />}
           <button type="button" onClick={onClose} className={secondaryButtonClass}>
             Close
           </button>

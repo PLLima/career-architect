@@ -4,9 +4,11 @@ import {
   type BrowseOption,
   type FilterDef,
   choiceSort,
+  compareText,
 } from '../../utils/browse';
 import { countOf } from '../../utils/countOf';
 import { FIT_LABELS, fitLabel } from '../../utils/fitLabels';
+import { companyOf, employerNames, groupOf, titleOf } from '../../utils/jobNames';
 import {
   CONTRACT_LABELS,
   HOURS_LABELS,
@@ -39,7 +41,7 @@ const NAMES = {
   region: ({ where }: FoundJob) =>
     where.filter(({ region }) => region).map(({ country, region }) => `${country}: ${region}`),
   source: ({ sources }: FoundJob) => sources,
-  company: ({ company }: FoundJob) => [company],
+  company: (job: FoundJob) => [groupOf(job)],
 };
 const named = (key: keyof typeof NAMES, label: string, many: string): JobFilter =>
   byNames<FoundJob, JobContext>(key, label, `All ${many}`, NAMES[key], `Search ${many}`);
@@ -47,7 +49,28 @@ const FIELD = named('field', 'Field', 'fields');
 const COUNTRY = named('country', 'Country', 'countries');
 const REGION = named('region', 'Region', 'regions');
 const SOURCE = named('source', 'Found at', 'lists');
-const COMPANY = named('company', 'Company', 'companies');
+/** One entry for a company and everything that belongs to it, found by each of its names. */
+const COMPANY: JobFilter = {
+  ...named('company', 'Company', 'companies'),
+  options: (jobs) => {
+    const groups = new Map<string, { count: number; names: Set<string> }>();
+    for (const job of jobs) {
+      const group = groups.get(groupOf(job)) ?? { count: 0, names: new Set<string>() };
+      group.count += 1;
+      employerNames(job).forEach((name) => group.names.add(name));
+      groups.set(groupOf(job), group);
+    }
+    return [...groups]
+      .filter(([name]) => name)
+      .sort(([one], [other]) => compareText(one, other))
+      .map(([name, { count, names }]) => ({
+        value: name,
+        label: name,
+        detail: countOf(count, 'job'),
+        keywords: [...names],
+      }));
+  },
+};
 
 /** A filter with a fixed list of answers, of which a job can have several. */
 const chosen = <T extends string>(
@@ -188,8 +211,14 @@ export const JOB_BROWSE: BrowseConfig<FoundJob, JobContext> = {
   sorts: [
     { key: 'posted', label: 'Day posted', value: dayOfJob, defaultDir: 'desc' },
     { key: 'fit', label: 'Fit', value: ({ fit }) => fit.score, defaultDir: 'desc' },
-    sortByNames(COMPANY, NAMES.company),
-    { key: 'title', label: 'Job title', value: ({ title }) => title || null, defaultDir: 'asc' },
+    {
+      key: COMPANY.key,
+      label: COMPANY.label,
+      // The branches of a company follow each other. A tab comes before every sign of a name.
+      value: (job) => (groupOf(job) ? `${groupOf(job)}\t${companyOf(job)}` : null),
+      defaultDir: 'asc',
+    },
+    { key: 'title', label: 'Job title', value: (job) => titleOf(job) || null, defaultDir: 'asc' },
     sortByNames(COUNTRY, NAMES.country),
     sortByNames(REGION, NAMES.region),
     sortByNames(FIELD, NAMES.field),
@@ -229,8 +258,9 @@ export const JOB_BROWSE: BrowseConfig<FoundJob, JobContext> = {
 /** The text a search looks in. */
 export const jobText = (job: FoundJob): string =>
   [
+    titleOf(job),
     job.title,
-    job.company,
+    ...employerNames(job),
     ...job.places,
     ...job.countries,
     ...NAMES.region(job),

@@ -10,6 +10,10 @@ export type SortDirection = 'asc' | 'desc';
 export interface BrowseOption {
   value: string;
   label: string;
+  /** Shown next to the label, such as how many items have it. */
+  detail?: string;
+  /** Other words a search among the options finds it by. */
+  keywords?: readonly string[];
   /** The language of the label, when it is not that of the app. */
   lang?: string;
 }
@@ -277,7 +281,8 @@ export function scopeChanged<T, C>(
   );
 }
 
-function compareText(a: string, b: string): number {
+/** The order of two names, whatever their case and accents. */
+export function compareText(a: string, b: string): number {
   return a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 }
 

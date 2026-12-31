@@ -3,6 +3,7 @@ import type { FoundJob } from '../../api/digestTypes';
 import { makeFoundJob } from '../../test/digest';
 import { availableFilters, browseItems, matchesSearch } from '../../utils/browse';
 import { today } from '../../utils/days';
+import { namesBehind } from '../../utils/jobNames';
 import { JOB_BROWSE, bestFirst, jobText } from './jobBrowse';
 
 const CTX = { justDecided: new Map() };
@@ -67,6 +68,61 @@ describe('the filters of found jobs', () => {
       'March 2027',
       'April 2027',
     ]);
+  });
+});
+
+describe('the companies of found jobs', () => {
+  const BRANCHES = [
+    job('south', {
+      title: 'Internship - Data Engineer - Nantes, France - SOM',
+      shown_title: 'Data Engineer',
+      company: 'SOM - ORTEX GROUP',
+      shown_company: 'SOM',
+      company_group: 'Ortex',
+    }),
+    job('other', { company: 'Ortex Labs' }),
+    job('head', { company: 'ORTEX', shown_company: 'Ortex', company_group: 'Ortex' }),
+    // The list had "121 jobs" in the place of the name.
+    job('nobody', { company: '121 jobs', shown_company: '', company_group: '' }),
+  ];
+  const ALL = { filters: {}, sortBy: 'company', sortDir: 'asc' } as const;
+  const names = (filters: Record<string, string>, jobs = BRANCHES) =>
+    browseItems(JOB_BROWSE, jobs, { ...ALL, filters }, CTX).map(({ id }) => id);
+  const options = (jobs = BRANCHES) =>
+    availableFilters(JOB_BROWSE, jobs, ALL, CTX).find(({ def }) => def.key === 'company')?.options;
+
+  it('are one entry each, with their number of jobs and every name of their branches', () => {
+    expect(options()).toEqual([
+      {
+        value: 'Ortex',
+        label: 'Ortex',
+        detail: '2 jobs',
+        keywords: ['Ortex', 'SOM', 'SOM - ORTEX GROUP', 'ORTEX'],
+      },
+      { value: 'Ortex Labs', label: 'Ortex Labs', detail: '1 job', keywords: ['Ortex Labs'] },
+    ]);
+    expect(names({ company: 'Ortex' })).toEqual(['head', 'south']);
+  });
+
+  it('keep their branches together in the order by company, and nobody comes last', () => {
+    expect(names({})).toEqual(['head', 'south', 'other', 'nobody']);
+  });
+
+  it('are found by the words of the list and by the tidy ones', () => {
+    for (const query of ['data engineer', 'nantes som', 'ortex group', 'ortex']) {
+      expect(matchesSearch(jobText(BRANCHES[0]), query)).toBe(true);
+    }
+  });
+
+  it('are those of the list while nobody tidied them', () => {
+    const plain = BRANCHES.slice(0, 2).map((one) => ({
+      ...one,
+      shown_title: undefined,
+      shown_company: undefined,
+      company_group: undefined,
+    }));
+    expect(options(plain)?.map(({ label }) => label)).toEqual(['Ortex Labs', 'SOM - ORTEX GROUP']);
+    expect(namesBehind(plain[0]).every(({ text }) => text === '')).toBe(true);
   });
 });
 

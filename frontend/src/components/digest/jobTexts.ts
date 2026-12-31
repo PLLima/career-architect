@@ -3,6 +3,7 @@ import type { FoundJob, HiddenReason, OpenPoint, PayPeriod } from '../../api/dig
 import { countOf } from '../../utils/countOf';
 import { today } from '../../utils/days';
 import { MONTH_NAMES } from '../../utils/entryChecks';
+import { namesBehind } from '../../utils/jobNames';
 import { listOf } from '../../utils/listOf';
 import { longDay } from '../../utils/localTime';
 import {
@@ -89,6 +90,7 @@ export function experienceText({ experience }: FoundJob): string {
 export function termsOf(job: FoundJob): { label: string; text: string }[] {
   const { works, workplace, contracts, contract, hours, starts, fields, sources } = job;
   return [
+    ...namesBehind(job),
     { label: 'Kind of job', text: LEVEL_LABELS[job.level] },
     { label: 'Field', text: fields.join(', ') },
     { label: 'Workplace', text: works ? WORKPLACE_LABELS[works] : workplace },

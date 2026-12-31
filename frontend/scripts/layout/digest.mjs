@@ -73,8 +73,11 @@ const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString()
 
 const job = (index) => ({
   id: `job-${index}`,
-  title: TITLES[index % TITLES.length],
-  company: COMPANIES[index % COMPANIES.length],
+  title: `${TITLES[index % TITLES.length]} - Engineering - Toulouse, France - ACME (m/f/d)`,
+  company: `${COMPANIES[index % COMPANIES.length].toUpperCase()} - Internships`,
+  shown_title: TITLES[index % TITLES.length],
+  shown_company: COMPANIES[index % COMPANIES.length],
+  company_group: index % 4 === 2 ? 'Gamma' : COMPANIES[index % COMPANIES.length],
   // One of them is offered in every country.
   places: index === 1 ? COUNTRIES.map((country) => `Capital, ${country}`) : ['Toulouse, France'],
   countries: index === 1 ? COUNTRIES : ['France'],
@@ -116,7 +119,9 @@ const job = (index) => ({
 
 /** One of them says neither who offers it nor where it is. */
 const JOBS = list(42, job).map((one) =>
-  one.id === 'job-3' ? { ...one, company: '', places: [], countries: [] } : one,
+  one.id === 'job-3'
+    ? { ...one, company: '', shown_company: '', company_group: '', places: [], countries: [] }
+    : one,
 );
 
 const STATES = [

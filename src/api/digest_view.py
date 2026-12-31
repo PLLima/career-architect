@@ -38,6 +38,7 @@ from src.utils.digest_sources import ListChoice
 from src.utils.found_jobs import FoundJob
 from src.utils.job_boards import is_board
 from src.utils.job_fields import FIELDS
+from src.utils.job_names import JobNames
 from src.utils.job_sources import EVERYWHERE, FORMER, OWN, SECTORS, SOURCES, Source
 from src.utils.job_wishes import LeftOutReason
 from src.utils.local_time import ENGLISH_MONTHS
@@ -232,15 +233,19 @@ class DigestNow:
         relevance = self.relevance
         fitting = relevance.judge.compare(jobs, store.texts_of, is_kept=relevance.is_kept)
         fitting.sort(key=lambda one: (one.fit.score, one.job.first_seen_at), reverse=True)
-        return [FoundJobSchema(**self._fields_of(one)) for one in fitting]
+        names = JobNames(job.company for job in jobs)
+        return [FoundJobSchema(**self._fields_of(one, names)) for one in fitting]
 
     @cached_property
     def _names(self) -> dict[str, str]:
         return {**FORMER, **{source.key: source.name for source in self.sources}}
 
-    def _fields_of(self, fitting: FittingJob) -> dict[str, Any]:
+    def _fields_of(self, fitting: FittingJob, names: JobNames) -> dict[str, Any]:
         """A job as the view shows it."""
         job, look, terms = fitting.job, self.stored.look, fitting.judged.terms
+        shown = names.of(job)
+        # Jobs of a copied page can be there before the first look.
+        new_since = look.day if look else self.today.isoformat()
         sites = [
             key.removeprefix(COPIED) if key.startswith(COPIED) else self._names.get(key, "")
             for key in job.sources
@@ -249,6 +254,9 @@ class DigestNow:
             "id": str(job.id),
             "title": job.title,
             "company": job.company,
+            "shown_title": shown.title,
+            "shown_company": shown.company,
+            "company_group": shown.group,
             "places": list(job.places),
             "countries": list(job.countries),
             "where": [
@@ -270,7 +278,7 @@ class DigestNow:
             "url": job.url,
             "posted_at": job.posted_at or None,
             "first_seen_at": _moment(job.first_seen_at),
-            "is_new": look is not None and _day_there(job.first_seen_at).isoformat() >= look.day,
+            "is_new": _day_there(job.first_seen_at).isoformat() >= new_since,
             "is_closed": job.is_closed(self.today.isoformat()),
             "decision": job.decision,
             "application_id": self.followed.application_of(job),
@@ -280,15 +288,15 @@ class DigestNow:
             "notes": list(fitting.notes),
         }
 
-    def job(self, job: FoundJob) -> FoundJobSchema:
+    def job(self, job: FoundJob, names: JobNames) -> FoundJobSchema:
         """One job, whatever the person looks for now."""
-        return FoundJobSchema(**self._fields_of(self._compared(job)))
+        return FoundJobSchema(**self._fields_of(self._compared(job), names))
 
-    def details(self, job: FoundJob) -> FoundJobDetails:
+    def details(self, job: FoundJob, names: JobNames) -> FoundJobDetails:
         """One job with its text and the reasons for its number."""
         one = self._compared(job)
         return FoundJobDetails(
-            **self._fields_of(one),
+            **self._fields_of(one, names),
             text=job.text,
             form=sorted_posting(job.text, job.title, job.company),
             fit_parts=fit_parts(one.fit),

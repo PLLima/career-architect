@@ -1,0 +1,291 @@
+# Companies whose branches, regions and lines of business have the name of the company first, as
+# in "Vinci Energies France Tertiaire Grand Ouest". Each line has the name as the company writes it
+# and, behind a bar, other beginnings that mean it; "=SG" only counts as the whole name.
+# Only names that nobody else begins with. An own company that begins like another one has a line
+# of its own ("SPIE batignolles", "Siemens Energy"): the longest beginning counts.
+# Who owns whom is not said here: a brand with a name of its own stays a company of its own.
+ABB
+Accenture
+Accor
+Adecco
+Agence Française de Développement
+AG2R La Mondiale
+Airbus
+Air France
+Air Liquide
+Akkodis
+Aldi
+Allianz
+Alstom
+Amazon | AWS
+American Express
+ANZ
+AP-HP | Assistance Publique Hôpitaux de Paris
+ArcelorMittal
+ArianeGroup | Ariane Group
+Arkema
+AstraZeneca
+Atos
+Auchan
+Axa
+Axians
+Baker Hughes
+Banco do Brasil
+Banco Santander | Santander
+Banque Populaire
+Barclays
+BASF
+Bayer
+BBVA
+BHP
+BMW
+BNP Paribas | BNPP
+Boehringer Ingelheim
+Boeing
+Bombardier
+Booz Allen Hamilton
+Bosch | Robert Bosch
+Bouygues
+BPCE
+Bristol Myers Squibb
+British Airways
+Bureau Veritas
+Caisse des Dépôts | Caisse des Dépôts et Consignations
+Caisse d'Epargne
+Canon
+Capgemini | Cap Gemini
+Cargill
+Carrefour
+Caterpillar
+CBRE
+Cerfrance
+CEVA Logistics
+CEVA Santé Animale
+Chubb
+Cisco
+Citi | Citigroup | Citibank
+Coca-Cola
+Cognizant
+Colas
+Colgate-Palmolive
+Covéa
+Crédit Agricole
+Crédit Mutuel
+Crédit Mutuel Arkéa
+Cushman & Wakefield
+Daimler Truck
+Danone
+Danske Bank
+Dassault Aviation
+Dassault Systèmes
+Decathlon
+Deloitte
+Deutsche Bahn | DB Cargo | DB Fernverkehr | DB Regio | DB Netz | DB InfraGO
+Deutsche Bank
+Deutsche Post
+Deutsche Telekom
+Devoteam
+DHL
+Diageo
+DXC | DXC Technology
+E.ON
+EDF | Électricité de France
+Egis
+Eiffage
+Électricité de Strasbourg
+Eli Lilly | Lilly
+Emirates
+Emirates NBD
+Enedis
+Engie
+Equans
+Ericsson
+EssilorLuxottica
+Eurofins
+Eurovia
+ExxonMobil
+EY | Ernst & Young
+Fayat
+FedEx
+Ferrero
+Ferrovial
+Fnac Darty | Fnac | Darty
+Forvia
+Framatome
+Fresenius
+Fujitsu
+G4S
+GE Aerospace
+GE HealthCare
+GE Vernova
+General Motors
+Generali
+Goldman Sachs
+Groupama
+Groupement Mousquetaires
+Groupe ADP | Aéroports de Paris
+GSK | GlaxoSmithKline
+H&M
+HCA Healthcare
+HCLTech | HCL Technologies
+Heineken
+Henkel
+Hermès
+Hewlett Packard Enterprise | HPE
+Hitachi
+Hochtief
+Holcim | LafargeHolcim | Lafarge Holcim
+Honeywell
+HSBC
+Huawei
+Hyatt
+Hyundai
+Iberdrola
+IBM
+IKEA
+Imerys
+Infosys
+Ingérop
+Intermarché
+Ipsen
+ISS Facility Services
+Itaú
+JCDecaux
+JLL | Jones Lang LaSalle
+Johnson & Johnson
+Johnson Controls
+JPMorganChase | JPMorgan Chase | JPMorgan | J.P. Morgan | JP Morgan
+KPMG
+Kuehne+Nagel | Kühne + Nagel
+L'Oréal
+L3Harris
+La Banque Postale
+La Poste
+Lactalis
+Leonardo DRS
+Leroy Merlin
+Lidl
+Lloyds Banking Group | Lloyds Bank
+Lockheed Martin
+Lufthansa | Deutsche Lufthansa
+LVMH
+Maersk | A.P. Moller Maersk
+MAIF
+ManpowerGroup | Manpower
+Marriott
+Mastercard
+MBDA
+McDonald's
+McKinsey | McKinsey & Company
+Medtronic
+Mercado Libre | Mercado Livre
+Mercedes-Benz
+Michael Page
+Michelin
+Microsoft
+Mitsubishi Electric
+Mitsubishi Heavy Industries
+Mitsui & Co.
+Mondelez
+Morgan Stanley
+MSC Cruises
+MUFG
+Nestlé
+NHS
+Nokia
+Northrop Grumman
+Novartis
+Novo Nordisk
+NTT Data
+Nvidia
+Oracle
+Orano
+Ortec Group | Ortec
+Otis
+Panasonic
+PepsiCo
+Petrobras
+Pfizer
+Philips
+Porsche
+Procter & Gamble | P&G
+PwC | PricewaterhouseCoopers
+Qantas
+Qualcomm
+Randstad
+RATP
+Raytheon | RTX
+Renault
+Renault Trucks
+Rio Tinto
+Roche
+Roche Bobois
+Rolls-Royce
+Royal Bank of Canada | RBC
+RTE
+Ryanair
+SAAB
+Safran
+Saint-Gobain
+Salesforce
+Samsung
+Sanofi
+SAP
+Savencia
+Schaeffler
+Schindler
+Schlumberger | SLB
+Schneider Electric
+Securitas
+Segula Technologies | Segula
+Servier
+SGS
+Siemens
+Siemens Energy
+Siemens Gamesa
+Siemens Healthineers
+Singapore Airlines
+SNCF
+Société Générale | =SG
+Socotec
+Sodexo
+Soitec
+Sopra Steria
+SPIE
+SPIE batignolles
+Stellantis
+STMicroelectronics
+Suez
+Swiss Life
+Swiss Re
+Syngenta
+Systra
+Tata Consultancy Services | TCS
+Telefónica
+Thales
+Thermo Fisher Scientific | Thermo Fisher
+Thyssenkrupp
+TotalEnergies
+Toyota
+TUI
+UBS
+UCB
+UniCredit
+Unilever
+UPS
+Valeo
+Vattenfall
+Veolia
+Verizon
+Vestas
+Vinci | VCSP | VEF
+Vodafone
+Voies Navigables de France
+Volkswagen
+Volvo Cars
+Walmart
+Wells Fargo
+Wipro
+XPO
+Zalando
+Zurich Insurance

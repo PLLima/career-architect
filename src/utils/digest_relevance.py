@@ -7,8 +7,10 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
+from src.utils.company_names import company_key, is_company, tidy_company
 from src.utils.digest_fit import JobJudge
 from src.utils.found_jobs import FoundJob
+from src.utils.job_names import JobNames
 from src.utils.latex_formatting import nfkd_key
 
 # How long a job stays after it was last seen. Of long lists only the newest jobs are read, so
@@ -31,14 +33,19 @@ class Followed:
     @staticmethod
     def key_of(company: str, title: str) -> tuple[str, str]:
         """The same for one position."""
-        return nfkd_key(company), nfkd_key(title)
+        return " ".join(company_key(tidy_company(company))), nfkd_key(title)
 
     def application_of(self, job: FoundJob) -> str | None:
         """The application of a job: the one that it was added to, or one of the same name."""
         linked = str(job.application_id or "")
         if linked in self.ids:
             return linked
-        return self.by_name.get(self.key_of(job.company, job.title)) if job.company else None
+        if not is_company(job.company):
+            return None
+        # An application has the title without the place and "H/F", or the whole one of its list.
+        titles = (job.title, JobNames([job.company]).of(job, with_kind=True).title)
+        keys = (self.key_of(job.company, title) for title in titles)
+        return next((self.by_name[key] for key in keys if key in self.by_name), None)
 
     def joined_by(self, job: FoundJob) -> str | None:
         """

@@ -214,6 +214,24 @@ def _named_in(text: str) -> tuple[JobLevel, ...]:
     return ()
 
 
+def without_kinds(text: str, levels: Iterable[JobLevel]) -> str:
+    """A text without the words for some kinds of jobs."""
+    for level in levels:
+        for form in (_LEVEL_WORDS.get(level), _EAST_ASIAN.get(level), _ABROAD.get(level)):
+            text = form.sub(" ", text) if form else text
+    return text
+
+
+def kind_named_at(text: str, *, at_end: bool = False) -> int:
+    """How many letters a word for interns, apprentices or students has where a text begins or
+    ends; 0 without one there."""
+    forms = [_LEVEL_WORDS[level] for level in _FOR_STUDENTS]
+    if not at_end:
+        return max((found.end() for form in forms if (found := form.match(text))), default=0)
+    ends = (found for form in forms for found in form.finditer(text) if found.end() == len(text))
+    return max((len(text) - found.start() for found in ends), default=0)
+
+
 def _with_experience(title: str) -> tuple[JobLevel, ...]:
     """The levels of a job that is not for beginners: "Senior Director" is of two."""
     is_both = _LEAD.search(title)

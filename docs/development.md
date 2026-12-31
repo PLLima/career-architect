@@ -104,6 +104,8 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
 It asks every employer of `src/data/job_sources.tsv` for its list, and says how many jobs came back and which one needs a look: a list that is gone, empty, or belongs to somebody else. With a part of a name (`check_job_sources airbus`), it asks only these employers. All of them take about 40 minutes. It costs nothing, and is the only check that needs the internet.
 
+**To group the branches of a company,** write its name in `src/data/company_groups.txt`. Every name that begins with it then belongs to it, so only write names that nobody else begins with, and give a company of its own that begins alike a line of its own.
+
 **To add an employer,** write a line in `src/data/job_sources.tsv` whose last three columns (countries, fields, home) are empty, check it by its name, and let the script fill in the rest:
 
 ```bash

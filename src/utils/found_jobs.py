@@ -19,10 +19,12 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from src.utils.company_names import company_key, is_company, tidy_company
 from src.utils.entry_checks import check_line, check_text
 from src.utils.job_places import countries_of, is_remote
 from src.utils.job_sites import UUID, is_job_page, site_of
 from src.utils.job_text import FIT_VERSION, TextFacts, read_facts
+from src.utils.job_titles import without_genders
 from src.utils.job_wishes import SeenJob
 from src.utils.latex_formatting import nfkd_key
 from src.utils.open_jobs import MAX_TEXT_CHARS, OpenJob
@@ -196,7 +198,7 @@ def _is_place(part: str) -> bool:
 
 def _plain_title(title: str) -> str:
     """The words of a title without its places: "Quant Intern - London" is "quant intern"."""
-    parts = re.split(r"\s[-–—|]\s|[(),/]", title)
+    parts = re.split(r"\s[-–—|]\s|[(),/]", without_genders(title))
     words = " ".join(part for part in parts if part.strip() and not _is_place(part))
     return " ".join(re.findall(r"[\w+#]+", nfkd_key(words or title)))
 
@@ -205,7 +207,7 @@ def _signs_of(job: FoundJob) -> Iterator[tuple[str, ...]]:
     """What says that a job is this one, the surest sign first."""
     for identity in (job.identity, *job.same_as):
         yield ("identity", identity)
-    company = " ".join(re.findall(r"\w+", nfkd_key(job.company)))
+    company = " ".join(company_key(tidy_company(job.company)))
     if not company:
         return
     title = _plain_title(job.title)
@@ -291,7 +293,7 @@ def found_job(
         title=title,
         is_title_guessed=True if job.is_title_guessed else None,
         url=url,
-        company=_line(job.company, MAX_NAME_CHARS),
+        company=_line(job.company, MAX_NAME_CHARS) if is_company(job.company) else "",
         places=places,
         countries=countries_of(places),
         workplace=_line(job.workplace),
@@ -362,7 +364,9 @@ def with_page(job: FoundJob, page: OpenJob) -> FoundJob:
         update={
             "title": title or job.title,
             "is_title_guessed": None if title else job.is_title_guessed,
-            "company": job.company or _line(page.company, MAX_NAME_CHARS),
+            "company": (
+                job.company if is_company(job.company) else _line(page.company, MAX_NAME_CHARS)
+            ),
             "places": places,
             "countries": countries_of(places),
             "contract": job.contract or _line(page.contract),

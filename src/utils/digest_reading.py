@@ -15,6 +15,7 @@ from typing import Final
 
 from src.api.digest_schemas import SourceStatus
 from src.db.digest_states import LeftOut, ListMemory, SourceState
+from src.utils.company_names import is_company
 from src.utils.count_of import count_of
 from src.utils.found_jobs import FoundJob, found_job, seen_again
 from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED, JobReader
@@ -182,7 +183,7 @@ def _read_list(reader: JobReader, source: Source, url: str, sought: Sought) -> R
 
 def _completed(listed: OpenJob, source: Source) -> OpenJob:
     """A job with what a list of one employer does not say, because everybody knows it there."""
-    if source.employer and not listed.company:
+    if source.employer and not is_company(listed.company):
         listed = replace(listed, company=source.employer)
     if source.home and not listed.places:
         listed = replace(listed, places=(english_name(source.home),))

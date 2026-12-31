@@ -922,6 +922,36 @@ class FoundJobTest(DigestApiTest):
         posting = self._post(path, {"company": "Acme", "country": "Italy"})["posting"]
         self.assertEqual((posting["company"], posting["country"]), ("Acme", "Italy"))
 
+    def test_names_as_people_write_them(self) -> None:
+        """What the list says stays, and the card and the application show it tidied."""
+        doc = next(d for d in self.db.foundJobs.docs if d["title"] == ENGINEER.title)
+        said = {"company": "VINCI Energies - CDD/Stage", "title": f"Stage - {ENGINEER.title} H/F"}
+        doc |= said
+        details = self.client.get(f"/api/digest{self.path}").json()
+        self.assertEqual({name: details[name] for name in said}, said)
+        shown = (details["shown_title"], details["shown_company"], details["company_group"])
+        self.assertEqual(shown, ("Software Engineering", "Vinci Energies", "Vinci"))
+        application = self._post(f"{self.path}/application")
+        posting = application["posting"]
+        self.assertEqual(
+            (posting["company"], posting["title"]), ("Vinci Energies", f"Stage - {ENGINEER.title}")
+        )
+        # Without the link, the names still tell that it is the same position.
+        linked = next(d for d in self.db.foundJobs.docs if d["title"] == said["title"])
+        del linked["applicationId"]
+        again = self.client.get(f"/api/digest{self.path}").json()
+        self.assertEqual(again["application_id"], application["id"])
+
+    def test_a_count_in_the_place_of_a_company(self) -> None:
+        """The job is shown without one, and the person says which it is."""
+        doc = next(d for d in self.db.foundJobs.docs if d["title"] == ENGINEER.title)
+        doc["company"] = "121 offres"
+        details = self.client.get(f"/api/digest{self.path}").json()
+        self.assertEqual((details["shown_company"], details["company_group"]), ("", ""))
+        path = f"{self.path}/application"
+        self.assertIn("which company", self._refused("POST", path, {}))
+        self.assertEqual(self._post(path, {"company": "Acme"})["posting"]["company"], "Acme")
+
     def test_the_country_that_somebody_looks_for_counts(self) -> None:
         """A job in several countries is one position."""
         doc = next(d for d in self.db.foundJobs.docs if d["title"] == ENGINEER.title)

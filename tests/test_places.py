@@ -141,6 +141,12 @@ class WhereTest(unittest.TestCase):
                 found = [f"{where.country}/{where.region}" for where in where_is([text])]
                 self.assertEqual(" ".join(found), expected)
 
+    def test_an_article_with_a_hyphen_too_many(self) -> None:
+        """Some lists tie it to the name of the town."""
+        for tied in ("Le-Plessis-Robinson", "La-Garde"):
+            self.assertEqual(where_is([tied]), where_is([tied.replace("-", " ", 1)]))
+            self.assertEqual(countries_of([tied]), ("France",))
+
     def test_what_is_not_clear_says_nothing(self) -> None:
         """No country, instead of a wrong one."""
         for text in _UNCLEAR:

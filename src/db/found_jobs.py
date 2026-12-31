@@ -67,6 +67,10 @@ class FoundJobStore:
         records = self._jobs.find(self._owner, None if with_texts else _WITHOUT_TEXT)
         return [job for job in map(_read, records) if job is not None]
 
+    def companies(self) -> list[str]:
+        """The names of the companies of all jobs, as their lists write them."""
+        return [name for name in self._jobs.distinct("company", self._owner) if name]
+
     def texts_of(self, jobs: Iterable[FoundJob]) -> dict[Any, str]:
         """The texts of some jobs, by the IDs of the jobs."""
         ids = [job.id for job in jobs]

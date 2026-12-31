@@ -71,7 +71,9 @@ class ListChoiceTest(unittest.TestCase):
         choice = ListChoice(wanted("legal", places=FRANCE), {})
         self.assertEqual(choice.wanted_among(self.all), {"firm", "anywhere", "unknown", "own"})
         everything = ListChoice(wanted("legal", places=FRANCE), {}, reads_all=True)
-        self.assertEqual(len(everything.wanted_among(self.all)), len(self.all))
+        self.assertEqual(everything.among(self.all), self.all)
+        # Reading everything does not make a list one that fits.
+        self.assertEqual(everything.wanted_among(self.all), choice.wanted_among(self.all))
 
     def test_a_list_in_which_something_fit_once_is_read_again(self) -> None:
         """Whatever the catalog says about it."""

@@ -7,7 +7,7 @@ countries, gives nothing, and such a job is never left out because of it.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final
@@ -20,6 +20,8 @@ from src.utils.places import (
     region_name,
 )
 
+# "Le-Plessis-Robinson", which has only one hyphen
+_TIED_ARTICLE: Final = re.compile(r"(?<!\w)(L(?:a|e|es))-(?=[A-ZÀ-Ý])")
 # Between two places of a list. The words are also in names, such as "Trinidad and Tobago".
 _APART: Final = re.compile(r"\s*[;|/&•·\n]\s*")
 _WORDS_APART: Final = re.compile(r"\s(?:or|and|ou|et|e|und|o|y|oder)\s", re.IGNORECASE)
@@ -94,6 +96,7 @@ _CLEARLY: Final = 2.5
 _KNOWN_ALONE: Final = 15
 _KNOWN_AMONG_WORDS: Final = 100
 _MAX_WORDS: Final = 7
+_LONGEST_PLACE: Final = 5
 _STATE: Final = ("US", "region")
 
 
@@ -301,7 +304,7 @@ def _listed(text: str) -> list[str]:
 @lru_cache(maxsize=20_000)
 def _where(text: str) -> tuple[Where, ...]:
     codes = []
-    for part in _listed(text):
+    for part in _listed(_TIED_ARTICLE.sub(r"\1 ", text)):
         for unit in _units_in(part):
             usual = None if unit.is_sure else _usual(unit, part)
             codes.append((usual.country, usual.region) if usual else _meaning_of(unit))
@@ -316,6 +319,18 @@ def _where(text: str) -> tuple[Where, ...]:
 def where_is(places: Iterable[str]) -> tuple[Where, ...]:
     """The countries and regions of some places; none when no place is known."""
     return tuple(dict.fromkeys(where for place in places for where in _where(place)))
+
+
+def names_only_places(words: Sequence[str], also: Collection[str] = ()) -> bool:
+    """Whether words are nothing but places, and some others: "Loire et Haute-Loire"."""
+    if not words:
+        return True
+    if words[0] in also and names_only_places(words[1:], also):
+        return True
+    return any(
+        places_named(" ".join(words[:count])) and names_only_places(words[count:], also)
+        for count in range(min(len(words), _LONGEST_PLACE), 0, -1)
+    )
 
 
 def countries_of(places: Iterable[str]) -> tuple[str, ...]:

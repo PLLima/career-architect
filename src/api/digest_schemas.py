@@ -219,8 +219,14 @@ class FoundJobSchema(BaseModel):
     """A job in the list."""
 
     id: str
+    # As the list says them.
     title: str
     company: str
+    # As people write them: without what is shown next to the title, and "" where the list has
+    # something else in the place of a company. Branches and spellings have one group.
+    shown_title: str
+    shown_company: str
+    company_group: str
     places: list[str]
     countries: list[str]
     # Those countries with their regions, as far as they are known.

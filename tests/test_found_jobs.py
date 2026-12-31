@@ -99,6 +99,29 @@ class SameJobTest(unittest.TestCase):
         nameless = found("Quant Intern", "https://b.example.com/4")
         self.assertFalse(self._are_same(first, nameless))
 
+    def test_one_company_in_several_spellings(self) -> None:
+        """The same job on two lists that write its company and its title in their own way."""
+        first = found("Data Analyst H/F", "https://a.example/1", company="Acme Robotics")
+        known = KnownJobs([first])
+        for company, title in (
+            ("ACME-ROBOTICS SAS", "Data Analyst (m/w/d)"),
+            ("Acme Robotics - CDD/Stage/Alternance", "Data Analyst"),
+        ):
+            again = found(title, "https://b.example/2", company=company)
+            with self.subTest(company):
+                self.assertEqual(known.find(again), first)
+        # A branch can have a job of its own with the same title.
+        branch = found("Data Analyst", "https://b.example/3", company="Acme Robotics Energy")
+        self.assertIsNone(known.find(branch))
+
+    def test_a_count_in_the_place_of_a_company(self) -> None:
+        """It is not stored, and the page of the job can say the name."""
+        job = found("Data Analyst", "https://a.example/1", company="121 offres")
+        self.assertEqual(job.company, "")
+        stored = job.model_copy(update={"company": "121 offres"})
+        page = OpenJob("Data Analyst", job.url, "Acme", text="You read data.")
+        self.assertEqual(with_page(stored, page).company, "Acme")
+
     def test_two_letters_are_no_place(self) -> None:
         """AI, ML and IT are codes of countries, too."""
         first = found("Intern - AI", "https://a.example.com/1", company="Acme")

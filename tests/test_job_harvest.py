@@ -113,6 +113,17 @@ class PageListTest(unittest.TestCase):
                 self.assertEqual((job.company, job.places), (company, (place,)))
                 self.assertEqual(job.contract, "Stage 6 mois Bac +5 | Début janvier 2027")
 
+    def test_a_card_with_something_else_in_the_place_of_the_employer(self) -> None:
+        """A count is no name, and a month is no town."""
+        url = "https://www.stage.fr/jobs/1"
+        for line, company, places in (
+            ("121 offres · Lyon", "", ("Lyon",)),
+            ("Acme · Début octobre 2026", "Acme", ()),
+        ):
+            with self.subTest(line=line):
+                job = next(iter(jobs_on([ListedJob("Data Analyst", url, ("Stage", line))])))
+                self.assertEqual((job.company, job.places), (company, places))
+
     def test_a_page_with_one_job_is_not_its_card(self) -> None:
         """Everything on the page stands next to it, which says nothing about the contract."""
         around = tuple(f"Something else {number}" for number in range(12))

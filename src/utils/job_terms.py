@@ -550,6 +550,18 @@ def terms_in(text: str) -> JobTerms:
     )
 
 
+def without_terms(text: str) -> str:
+    """The words of a text, in small letters, without those for a contract, hours, a workplace, a
+    length and a month."""
+    plain = nfkd_key(text)
+    for forms in (_CONTRACTS, _CONTRACTS_IN_LINE, _HOURS, _WORKPLACE_IN_LINE):
+        for form in forms.values():
+            plain = form.sub(" ", plain)
+    for form in (_LENGTH, _NAMED_MONTH, _NUMBERED_MONTH, _WRITTEN_MONTH):
+        plain = form.sub(" ", plain)
+    return plain
+
+
 def terms_in_lines(title: str, lines: Iterable[str]) -> JobTerms:
     """What the title of a job and the short labels next to it say about its terms."""
     labels = [title, *filter(None, lines)]

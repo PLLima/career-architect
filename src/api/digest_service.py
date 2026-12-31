@@ -61,6 +61,7 @@ from src.utils.found_jobs import (
 )
 from src.utils.job_boards import is_board
 from src.utils.job_harvest import JobReader, completed
+from src.utils.job_names import JobNames
 from src.utils.job_sources import Source
 from src.utils.local_time import local_now, stored_now
 from src.utils.looks_under_way import LOOKS
@@ -168,7 +169,10 @@ class JobDigest:
 
     def job(self, job_id: str) -> FoundJobDetails:
         """One job with its text and the reasons for its number."""
-        return self._now().details(self._jobs.read(job_id))
+        return self._now().details(self._jobs.read(job_id), self._names())
+
+    def _names(self) -> JobNames:
+        return JobNames(self._jobs.companies())
 
     # -- What they look for, and where ------------------------------------------------------------
 
@@ -288,7 +292,7 @@ class JobDigest:
 
     def decide(self, job_id: str, decision: Decision) -> FoundJobSchema:
         """Store what the person thinks of a job."""
-        return self._now().job(self._jobs.decide(job_id, decision))
+        return self._now().job(self._jobs.decide(job_id, decision), self._names())
 
     def read_copied_page(self, page: CopiedPage) -> CopiedPageResult:
         """
@@ -348,7 +352,7 @@ class JobDigest:
         listed = OpenJob(job.title, job.url, job.company, job.places, contract=job.contract)
         read = with_page(job, completed(listed, page.text))
         self._jobs.change(job, read)
-        return self._now().details(read)
+        return self._now().details(read, self._names())
 
     def add_to_applications(self, job_id: str, also: ApplicationRequest) -> ApplicationSchema:
         """
@@ -363,7 +367,8 @@ class JobDigest:
             if there != str(job.application_id):
                 self._jobs.link(job, there)
             return applications.read(there)
-        company = job.company or also.company
+        shown = self._names().of(job, with_kind=True)
+        company = shown.company or also.company
         if not company:
             raise ValueError(NO_COMPANY)
         chosen = [place.country for place in self._digests.read().settings.places]
@@ -372,7 +377,8 @@ class JobDigest:
         if not (country := also.country or its):
             raise ValueError(NO_COUNTRY)
         posting = PostingInput(
-            company=company, title=job.title, country=country, description=job.text, status="open"
+            company=company, title=shown.title, country=country, description=job.text,
+            status="open",
         )
         application = applications.follow(posting, source="job_digest")
         self._jobs.link(job, application.id)

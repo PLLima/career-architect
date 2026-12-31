@@ -20,11 +20,13 @@ from typing import Final
 from urllib.parse import urlsplit
 
 from src.utils.career_sites import career_site
+from src.utils.company_names import is_count
 from src.utils.entry_checks import check_text
 from src.utils.job_boards import Ask, board_at, data_in
 from src.utils.job_lists import ListedJob
 from src.utils.job_places import countries_of, is_remote
 from src.utils.job_sites import site_of
+from src.utils.job_terms import starts_in
 from src.utils.latex_formatting import nfkd_key
 from src.utils.narrowed_lists import ANYTHING, Sought
 from src.utils.open_jobs import MAX_TEXT_CHARS, Harvest, OpenJob, tidied
@@ -182,11 +184,13 @@ def _from_page(job: ListedJob) -> OpenJob:
         # "Acme · Lyon"
         parts = re.split(r"\s[·•|]\s", detail)
         there = [part for part in parts if countries_of([part]) or is_remote([part])]
-        if site in _COMPANY_AND_PLACE and len(parts) == 2:
+        is_named_here = site in _COMPANY_AND_PLACE and len(parts) == 2
+        if is_named_here and not starts_in(parts[1]):
             there = parts[1:]
         places += there
-        rest = [part for part in parts if part not in there]
-        if there and rest and not company:
+        # "121 offres" is about the company, and not its name.
+        rest = [part for part in parts if part not in there and not is_count(part)]
+        if (there or is_named_here) and rest and not company:
             company = rest.pop(0)
         others += rest
     is_named = bool(details) and details[0] in others

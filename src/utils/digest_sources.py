@@ -71,7 +71,7 @@ class ListChoice:
 
     def is_wanted(self, source: Source, sought: Sought) -> bool:
         """Whether a list can have a job for the person."""
-        if self.reads_all or source.sectors[0] == OWN:
+        if source.sectors[0] == OWN:
             return True
         state = self.states.get(source.key)
         if state is not None and state.fitting > 0:
@@ -100,7 +100,8 @@ class ListChoice:
         chosen: list[Source] = []
         others: list[Source] = []
         for source in in_turn:
-            (chosen if self.is_wanted(source, sought) else others).append(source)
+            is_read = self.reads_all or self.is_wanted(source, sought)
+            (chosen if is_read else others).append(source)
         near = [
             one
             for one in others

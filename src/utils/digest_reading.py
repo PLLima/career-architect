@@ -245,7 +245,7 @@ def _what_is_missing(found: SourceFind, total: int) -> str:
         return ""
     if total <= len(found.jobs):
         return NOT_TO_ITS_END
-    return f"The app could read {len(found.jobs)} of {count_of(total, 'job')}."
+    return f"The app could read {len(found.jobs):,} of {count_of(total, 'job')}."
 
 
 def state_of(found: SourceFind, look: str, wishes: str = "") -> SourceState:

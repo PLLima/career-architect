@@ -288,6 +288,7 @@ The profile README, repositories and texts to copy.
 
 What every view shares.
 
+- **Missing Thousands Separators in Service Counts.** Counts formatted by the service omitted the comma for thousands while the interface included it (`13,600`). Both now format thousands the same way.<br><sub>December 31, 2026 · `test_user_facing_texts.py`, `test_digest_look.py`, `countOf.test.ts`</sub>
 - **Dialog Close Button Wrapped Onto Its Own Line.** At a width of 320 pixels, the title block of a dialog left no room for the close button, forcing it onto a line of its own. Title and close button now share the first line, and long titles wrap.<br><sub>December 31, 2026 · `DialogFrame.test.tsx`, `check:layout`</sub>
 - **A Sentence Squeezed Beside a Button.** In a narrow window, the sentence beside **Commit All to Database** had room for a few letters per line. It takes a line of its own now.<br><sub>December 31, 2026 · `694f08a` · layout views `drafts` and `draftSkills`, in their pictures at 320 px</sub>
 - **A Lost Connection to Gemini in Technical Words.** The message named the exception of a library.<br><sub>December 27, 2026 · `a4655f0` · `test_http_errors.py`, ERR-1</sub>

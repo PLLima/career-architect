@@ -103,6 +103,8 @@ class TestUserFacingTexts(unittest.TestCase):
         self.assertEqual(count_of(1, "error"), "1 error")
         self.assertEqual(count_of(0, "error"), "0 errors")
         self.assertEqual(count_of(2, "entry", "entries"), "2 entries")
+        self.assertEqual(count_of(1_000, "job"), "1,000 jobs")
+        self.assertEqual(count_of(13_600, "page"), "13,600 pages")
 
     def test_texts_have_no_common_english_slips(self) -> None:
         """Plurals, articles, doubled words, spelling and apostrophes a pattern can check."""

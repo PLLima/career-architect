@@ -108,7 +108,7 @@ def _tell_progress(total: int) -> Callable[[Judgment], None]:
         nonlocal written
         written += 1
         if written % _TELL_EVERY == 0:
-            print(f"{written} of {count_of(total, 'record')} converted…", flush=True)
+            print(f"{written:,} of {count_of(total, 'record')} converted…", flush=True)
 
     return tell
 

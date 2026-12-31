@@ -376,8 +376,8 @@ class ClosedTest(unittest.TestCase):
 
     def test_a_list_that_was_read_in_part_closes_nothing(self) -> None:
         """The missing job may be in the other part."""
-        status, message = self._after(harvest(TRADER, total=40, is_whole=False))
-        self.assertEqual((status, message), ("partly", "The app could read 1 of 40 jobs."))
+        status, message = self._after(harvest(TRADER, total=1_400, is_whole=False))
+        self.assertEqual((status, message), ("partly", "The app could read 1 of 1,400 jobs."))
         self.assertEqual(self._closed(), set())
         _, message = self._after(harvest(TRADER, is_whole=False))
         self.assertEqual(message, "The app could not read this list to its end.")

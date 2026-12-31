@@ -4,6 +4,7 @@ import type { IntakeDraft } from '../../api/profileTypes';
 import { summarizeEntry } from '../database/entrySummary';
 import { getSectionLabel } from '../database/sectionMeta';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { primaryButtonClass } from '../ui/dialogButtons';
 import { countOf } from '../../utils/countOf';
 
 interface KeyedDraft {
@@ -53,7 +54,7 @@ export function CommitAllBar({ drafts, committing, stoppedAt, onCommitAll }: Com
         type="button"
         disabled={committing}
         onClick={() => (deletions.length > 0 ? setConfirming(true) : run())}
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className={primaryButtonClass}
       >
         {committing ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -33,7 +33,7 @@ The app also takes the first step, marked **Suggested**. A prize or a scholarshi
 
 ## Review and save
 
-- Each draft opens in the same form as in the Career Database. Save it by itself, or use **Commit All to Database** for all of them.
+- Each draft opens in the same form as in the Career Database. An orange edge and **To review** say that it waits for you, and a red edge that it deletes an entry. Save it by itself, or use **Commit All to Database** for all of them.
 - Deletions are listed for confirmation and come last. Saving all stops at the first entry that fails or needs an answer.
 - An entry that looks like one you have can update that one instead. [Entries that you may have already](career-database.md#entries-that-you-may-have-already) says what the check can find.
 - **Answer in notes** turns open questions, such as "What was the result?", into a list that you fill in for the next draft.

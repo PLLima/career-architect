@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from 'react';
 import { announce } from '../../utils/announce';
 import { countOf } from '../../utils/countOf';
+import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { DismissButton } from '../ui/DismissButton';
 import type { BaselineRebuildStrategy } from './baselineImpact';
 import {
@@ -54,13 +55,6 @@ function ChangeText({ group, single }: { group: ChangeGroup; single: boolean }) 
   );
 }
 
-const primaryClass =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90';
-const accentClass =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-accent/40 bg-surface-panel px-3 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent/10';
-const plainClass =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-panel px-3 py-1.5 text-xs font-medium text-text-primary hover:border-accent';
-
 /**
  * Confirms what was saved to the Career Database and offers, once for every
  * change, what to do next: recreate the baseline documents they affect, copy
@@ -103,26 +97,26 @@ function Notice({
         key="generalist"
         type="button"
         onClick={() => rebuild('generalist_online_resume')}
-        className={primaryClass}
+        className={primaryButtonClass}
       >
         <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
         Recreate Generalist Resume
       </button>
     ),
     steps.masterCv && !requested.has('master_cv') && (
-      <button key="master" type="button" onClick={() => rebuild('master_cv')} className={accentClass}>
+      <button key="master" type="button" onClick={() => rebuild('master_cv')} className={secondaryButtonClass}>
         <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
         Recreate Master CV
       </button>
     ),
     steps.linkedin && currentView !== 'linkedin' && (
-      <button key="linkedin" type="button" onClick={() => onOpen('linkedin')} className={plainClass}>
+      <button key="linkedin" type="button" onClick={() => onOpen('linkedin')} className={secondaryButtonClass}>
         <BriefcaseBusiness aria-hidden="true" className="h-3.5 w-3.5" />
         Open LinkedIn export
       </button>
     ),
     steps.github && currentView !== 'github' && (
-      <button key="github" type="button" onClick={() => onOpen('github')} className={plainClass}>
+      <button key="github" type="button" onClick={() => onOpen('github')} className={secondaryButtonClass}>
         <FolderGit2 aria-hidden="true" className="h-3.5 w-3.5" />
         Open GitHub section
       </button>
@@ -132,7 +126,7 @@ function Notice({
         key="database"
         type="button"
         onClick={() => onOpen(changeLocation(last))}
-        className={plainClass}
+        className={secondaryButtonClass}
       >
         <Database aria-hidden="true" className="h-3.5 w-3.5" />
         View in Career Database

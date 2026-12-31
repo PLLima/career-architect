@@ -703,6 +703,28 @@ export function makeScenes(page, address) {
         .setInputFiles(files.map((name) => ({ name, mimeType: '', buffer: Buffer.from('Built a simulator') })));
       await button('Remove certificate.pdf').waitFor();
     },
+    // Files and pictures that could not be read, next to each other.
+    intakeFailedFiles: async () => {
+      await goTo(4);
+      await page.evaluate(() => {
+        FileReader.prototype.readAsDataURL = function () {
+          this.onerror?.(new ProgressEvent('error'));
+        };
+      });
+      const picture = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      await page.getByLabel('Attach images, PDFs or notes').setInputFiles([
+        { name: 'offer.png', mimeType: 'image/png', buffer: picture },
+        { name: 'award.png', mimeType: 'image/png', buffer: picture },
+        ...['certificate.pdf', 'a-certificate-with-a-very-long-name-that-does-not-fit.pdf'].map(
+          (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }),
+        ),
+      ]);
+      await button(/^Draft Entry/).click();
+      await button('Retry certificate.pdf').waitFor();
+    },
     drafts: async () => {
       await goTo(4);
       await page.getByPlaceholder(/^Example:/).fill('Built a simulator');

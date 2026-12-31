@@ -9,11 +9,12 @@ import {
   Laptop,
   RotateCcw,
   Sparkles,
-  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { GeminiTier, LLMProvider } from '../api/types';
 import { parseStudioError } from '../utils/errorDisplay';
+import { quietButtonClass, secondaryButtonClass } from './ui/dialogButtons';
+import { DismissButton } from './ui/DismissButton';
 
 interface ErrorAlertBannerProps {
   message: string;
@@ -109,14 +110,11 @@ export function ErrorAlertBanner({
             <h2 className="cursor-text select-text text-xs font-semibold tracking-tight">
               {parsed.title}
             </h2>
-            <button
-              type="button"
-              aria-label="Dismiss error alert"
+            <DismissButton
+              label="Dismiss error alert"
               onClick={onDismiss}
-              className="inline-flex h-5 w-5 shrink-0 cursor-pointer select-none items-center justify-center rounded opacity-70 transition-opacity hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+              className="opacity-70 transition-opacity hover:opacity-100"
+            />
           </div>
 
           <p className="cursor-text select-text break-words leading-relaxed opacity-95">
@@ -156,9 +154,9 @@ export function ErrorAlertBanner({
                       ? `Retry this request once using your Gemini Free Tier key (${geminiFreeModel})`
                       : 'Retry this request once using your configured Gemini Free Tier key'
                   }
-                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-amber-600/40 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"
+                  className={secondaryButtonClass}
                 >
-                  <Sparkles className="h-3 w-3 text-accent" />
+                  <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
                   Retry with Gemini Free Tier
                 </button>
               )}
@@ -170,9 +168,9 @@ export function ErrorAlertBanner({
                   onClick={() => {
                     onRetryInLocalMode();
                   }}
-                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-amber-600/40 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"
+                  className={secondaryButtonClass}
                 >
-                  <RotateCcw className="h-3 w-3 text-accent" />
+                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
                   Retry in Local Mode
                 </button>
               )}
@@ -185,9 +183,9 @@ export function ErrorAlertBanner({
                     onSwitchProvider('ollama');
                     onDismiss();
                   }}
-                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-amber-600/35 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"
+                  className={secondaryButtonClass}
                 >
-                  <Laptop className="h-3 w-3 text-accent" />
+                  <Laptop aria-hidden="true" className="h-3.5 w-3.5" />
                   Switch to Local Mode
                 </button>
               )}
@@ -200,9 +198,9 @@ export function ErrorAlertBanner({
                     onSwitchProvider('gemini');
                     onDismiss();
                   }}
-                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-border-subtle bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-text-primary shadow-2xs transition-colors enabled:hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45"
+                  className={secondaryButtonClass}
                 >
-                  <Cloud className="h-3 w-3 text-accent" />
+                  <Cloud aria-hidden="true" className="h-3.5 w-3.5" />
                   Switch to Cloud Mode
                 </button>
               )}
@@ -212,9 +210,9 @@ export function ErrorAlertBanner({
                   href={parsed.billingUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-current/25 px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                  className={secondaryButtonClass}
                 >
-                  <ExternalLink className="h-3 w-3" />
+                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
                   {parsed.billingLabel}
                 </a>
               )}
@@ -224,12 +222,12 @@ export function ErrorAlertBanner({
                   type="button"
                   aria-expanded={showDetails}
                   onClick={() => setShowDetails((prev) => !prev)}
-                  className="inline-flex cursor-pointer select-none items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium opacity-80 transition-opacity hover:opacity-100"
+                  className={quietButtonClass}
                 >
                   {showDetails ? (
-                    <ChevronUp className="h-3 w-3" />
+                    <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />
                   ) : (
-                    <ChevronDown className="h-3 w-3" />
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
                   )}
                   Technical details
                 </button>

@@ -121,7 +121,16 @@ describe('AttachmentChips', () => {
       <AttachmentChips items={failed} label="Attachments" onRemove={vi.fn()} onRetry={onRetry} />,
     );
     expect(screen.getByTestId('attachment-chip-i')).toHaveTextContent('Failed');
+    // Its strip is red already.
+    expect(screen.getByText('Failed', { selector: '.absolute > span' }).previousSibling).not.toHaveClass(
+      'text-danger',
+    );
     expect(screen.getByTestId('attachment-chip-i')).toHaveAttribute('title', 'shot.png — Quota exceeded');
+    // A finger can hit each of them: 32 px next to a name, and 24 px on a picture.
+    for (const verb of ['Retry', 'Dismiss']) {
+      expect(screen.getByRole('button', { name: `${verb} notes.md` })).toHaveClass('h-8', 'w-8');
+      expect(screen.getByRole('button', { name: `${verb} shot.png` })).toHaveClass('h-6', 'w-6');
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Retry shot.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Retry notes.md' }));
     expect(onRetry.mock.calls).toEqual([['i'], ['j']]);

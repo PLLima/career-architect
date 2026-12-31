@@ -75,6 +75,7 @@ import { CommitAllBar } from './CommitAllBar';
 import { type DraftRound, loadUnsavedIntake, withEdits } from './unsavedIntake';
 import { useCommitAll } from './useCommitAll';
 import { errorMessage as describeError } from '../../utils/errorMessage';
+import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { DismissButton } from '../ui/DismissButton';
 import { togglePillClass } from '../ui/togglePill';
 import { UNSAVED_INTAKE_KEY } from '../../utils/workKeys';
@@ -492,29 +493,25 @@ export function MultimodalIntakeView({
     <ReferenceLocaleContext.Provider value={referenceLocale}>
       <main
         data-testid="multimodal-intake-view"
-        className="flex-1 overflow-y-auto bg-surface-base px-6 py-6"
+        className="flex-1 overflow-y-auto bg-surface-base px-4 py-5 sm:px-6"
       >
-        <div className="mx-auto max-w-5xl space-y-6">
-          <header className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="cursor-text select-text font-mono text-[11px] uppercase tracking-wider text-accent">
+        <div className="mx-auto max-w-5xl space-y-4">
+          <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-3">
+            <div className="min-w-0 flex-1 basis-60 space-y-1">
+              <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
                 Career Intake
-              </p>
-              <h2 className="cursor-text select-text text-xl font-bold tracking-tight text-text-primary">
-                Draft Trilingual Career Records from Notes, Images &amp; PDFs
               </h2>
-              <p className="mt-1 cursor-text select-text text-xs text-text-muted">
-                Describe a new internship, project, award, or course — paste
-                screenshots or drop certificates and documents — or ask whether a
-                section is up to date. Personal details
-                are masked before anything reaches the cloud, and Local Mode
-                keeps everything on this computer.
+              <p className="cursor-text select-text text-xs text-text-muted">
+                Describe a new internship, project, award or course, add screenshots and documents,
+                or ask whether a section is up to date. Entries are drafted in three languages.
+                Personal details are masked before anything reaches the cloud, and Local Mode keeps
+                everything on this computer.
               </p>
             </div>
             <button
               type="button"
               onClick={() => onOpenDatabase()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-panel px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary"
+              className={`${secondaryButtonClass} h-8`}
             >
               <Database className="h-3.5 w-3.5" />
               Open Career Database
@@ -557,7 +554,7 @@ export function MultimodalIntakeView({
           )}
 
           <section
-            className="rounded-2xl border border-border-subtle bg-surface-panel p-5 shadow-xs"
+            className="rounded-xl border border-border-subtle bg-surface-panel p-4 shadow-xs sm:p-5"
           >
             <div className="mb-2 flex flex-wrap items-center">
               <label
@@ -660,7 +657,7 @@ export function MultimodalIntakeView({
                   type="button"
                   disabled={drafting}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary disabled:opacity-50"
+                  className={secondaryButtonClass}
                 >
                   <Paperclip className="h-3.5 w-3.5" />
                   Attach Image / PDF / Notes
@@ -670,7 +667,7 @@ export function MultimodalIntakeView({
                   disabled={drafting}
                   title="Attach public repositories (README and metadata) to draft projects from"
                   onClick={() => setGithubImport('')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-accent hover:text-text-primary disabled:opacity-50"
+                  className={secondaryButtonClass}
                 >
                   <FolderGit2 className="h-3.5 w-3.5" />
                   Import from GitHub
@@ -691,7 +688,7 @@ export function MultimodalIntakeView({
                       : `Draft Entry (${submitShortcutLabel()})`
                 }
                 onClick={() => void executeDraft()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className={primaryButtonClass}
               >
                 {drafting ? (
                   <>

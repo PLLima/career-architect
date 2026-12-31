@@ -5,6 +5,8 @@ import type { EmbeddedItemDeleteResponse, IntakeEntryDraft } from '../../api/pro
 import { summarizeEntry } from '../database/entrySummary';
 import { getSectionLabel } from '../database/sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
+import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
+import { TONES } from '../ui/tones';
 import { DraftBadges } from './DraftBadges';
 import type { IntakeCardHandle } from './useCommitAll';
 
@@ -57,7 +59,7 @@ export function IntakeDeleteCard({
   return (
     <section
       data-testid="intake-delete-review"
-      className="space-y-3 rounded-2xl border border-red-500/40 bg-surface-panel p-5 shadow-sm"
+      className={`space-y-3 rounded-xl border border-l-4 border-border-subtle bg-surface-panel p-4 shadow-sm sm:p-5 ${TONES.bad.edge}`}
     >
       <DraftBadges section={draft.section} action="delete" positionLabel={positionLabel} />
       <div className="cursor-text select-text space-y-1 text-xs">
@@ -82,7 +84,7 @@ export function IntakeDeleteCard({
           type="button"
           disabled={deleting}
           onClick={onDiscard}
-          className="inline-flex cursor-pointer items-center rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+          className={secondaryButtonClass}
         >
           Keep it
         </button>
@@ -90,7 +92,7 @@ export function IntakeDeleteCard({
           type="button"
           disabled={deleting || !draft.item_id}
           onClick={() => void handleDelete()}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className={primaryButtonClass}
         >
           {deleting ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

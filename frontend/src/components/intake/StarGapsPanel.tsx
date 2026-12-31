@@ -1,4 +1,5 @@
 import { MessageSquarePlus } from 'lucide-react';
+import { secondaryButtonClass } from '../ui/dialogButtons';
 
 interface StarGapsPanelProps {
   /** Follow-up questions about missing STAR details (usually a result). */
@@ -35,9 +36,9 @@ export function StarGapsPanel({ questions, onAnswer }: StarGapsPanelProps) {
         <button
           type="button"
           onClick={() => onAnswer(questions)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-600/40 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-warning transition hover:border-amber-600"
+          className={secondaryButtonClass}
         >
-          <MessageSquarePlus className="h-3.5 w-3.5" />
+          <MessageSquarePlus aria-hidden="true" className="h-3.5 w-3.5" />
           Answer in notes
         </button>
       </div>

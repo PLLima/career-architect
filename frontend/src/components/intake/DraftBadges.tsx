@@ -1,4 +1,4 @@
-import { PencilLine, Sparkles, Trash2 } from 'lucide-react';
+import { ClipboardCheck, PencilLine, Sparkles, Trash2 } from 'lucide-react';
 import { formatProviderLabel } from '../../utils/providerLabel';
 import { DATABASE_NAV_ICONS } from '../database/databaseNavIcons';
 import { type DatabaseNavKey, databaseNavLabel } from '../database/sectionMeta';
@@ -25,26 +25,29 @@ export function DraftBadges({
   writtenBy,
 }: DraftBadgesProps) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
       <span data-testid="intake-draft-section-badge">
         <Pill icon={DATABASE_NAV_ICONS[section]}>
           {section === 'core' ? 'Tagline & About' : databaseNavLabel(section)}
         </Pill>
       </span>
       {action === 'update' && <Pill icon={PencilLine}>Update</Pill>}
-      {action === 'delete' && (
+      {/* The edge of its card has the same color. */}
+      {action === 'delete' ? (
         <Pill icon={Trash2} tone="bad">
           Delete
+        </Pill>
+      ) : (
+        <Pill icon={ClipboardCheck} tone="yours">
+          To review
         </Pill>
       )}
       {isSuggested && (
         <span title="Your notes did not ask for this: the assistant suggests it">
-          <Pill icon={Sparkles} tone="yours">
-            Suggested
-          </Pill>
+          <Pill icon={Sparkles}>Suggested</Pill>
         </span>
       )}
-      <span className="ml-1 flex cursor-text select-text flex-wrap gap-x-3 text-[11px] text-text-muted">
+      <span className="flex cursor-text select-text flex-wrap gap-x-3 text-[11px] text-text-muted">
         {positionLabel && <span>{positionLabel}</span>}
         {writtenBy && (
           <span

@@ -42,7 +42,9 @@ import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
 import { LeftOutLink } from './LeftOutLink';
 import { StarGapsPanel } from './StarGapsPanel';
 import { SkillChips } from '../database/SkillChips';
+import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { Pill } from '../ui/Pill';
+import { TONES } from '../ui/tones';
 import { DraftBadges } from './DraftBadges';
 import type { IntakeCardHandle } from './useCommitAll';
 import {
@@ -243,7 +245,7 @@ export function IntakeDraftCard({
     <>
       <section
         data-testid="intake-draft-review"
-        className="space-y-4 rounded-2xl border border-accent/40 bg-surface-panel p-5 shadow-sm"
+        className={`space-y-4 rounded-xl border border-l-4 border-border-subtle bg-surface-panel p-4 shadow-sm sm:p-5 ${TONES.yours.edge}`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="space-y-1">
@@ -267,7 +269,7 @@ export function IntakeDraftCard({
             <button
               type="button"
               onClick={() => setRawJsonOpen((prev) => !prev)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-text-secondary hover:border-accent hover:text-text-primary"
+              className={secondaryButtonClass}
             >
               <Code2 className="h-3.5 w-3.5" />
               {rawJsonOpen ? 'Hide JSON' : 'Raw JSON'}
@@ -388,10 +390,10 @@ export function IntakeDraftCard({
         {updateTarget && (
           <div
             data-testid="intake-update-target"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-xs"
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${TONES.neutral.pill}`}
           >
-            <p className="flex min-w-0 items-center gap-2 text-text-primary">
-              <CopyCheck className="h-3.5 w-3.5 shrink-0 text-accent" />
+            <p className="flex min-w-0 flex-1 basis-60 items-center gap-2 text-text-primary">
+              <CopyCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-text-muted" />
               <span className="cursor-text select-text">
                 Updating <strong>“{updateTarget.match.label}”</strong>
                 {updateTarget.draftBeforeMerge
@@ -409,7 +411,7 @@ export function IntakeDraftCard({
                   }
                   setUpdateTarget(null);
                 }}
-                className="cursor-pointer rounded-md px-2 py-1 font-medium text-accent hover:bg-accent/15 disabled:cursor-not-allowed disabled:opacity-50"
+                className={secondaryButtonClass}
               >
                 Save as a new entry instead
               </button>
@@ -422,7 +424,7 @@ export function IntakeDraftCard({
             type="button"
             disabled={committing}
             onClick={onDiscard}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary"
+            className={secondaryButtonClass}
           >
             <Trash2 className="h-3.5 w-3.5" />
             Discard Draft
@@ -431,7 +433,7 @@ export function IntakeDraftCard({
             type="button"
             disabled={committing || Boolean(rawJsonError)}
             onClick={() => void handleCommit()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className={primaryButtonClass}
           >
             {committing ? (
               <>

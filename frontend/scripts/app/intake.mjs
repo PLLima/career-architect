@@ -62,6 +62,7 @@ export const intakeTests = {
     await app.page.getByLabel('Attach images, PDFs or notes').setInputFiles([PDF_FILE, NOTES_FILE]);
     const card = await draft(app, 'TEST: I built a rocket simulator.');
     await app.expect('The cards', () => cards(app).count(), 1);
+    await app.sees(card.getByText('To review', { exact: true }));
     const brief = card.getByRole('textbox', { name: /^Brief Description/ });
     for (const [language, text] of [
       ['EN', 'A simulator of a small rocket.'],

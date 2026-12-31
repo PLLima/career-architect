@@ -25,6 +25,9 @@ const SMALL_BUTTON_CLASS =
 const FIELD_REM = 10.5;
 const GAP_REM = 0.625;
 
+/** A filter with more options than this gets a search above them, when it has a name for it. */
+const MANY_OPTIONS = 12;
+
 /** How many fields fit on one line; all of them where nothing can be measured. */
 function fieldsPerLine(line: HTMLElement): number {
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
@@ -84,7 +87,8 @@ export function BrowseBar({
 
   const count = (
     <>
-      Showing {visibleCount} of {totalCount} {itemNoun}
+      Showing {visibleCount.toLocaleString('en-US')} of {totalCount.toLocaleString('en-US')}{' '}
+      {itemNoun}
     </>
   );
   if (filters.length === 0 && !onQueryChange) {
@@ -163,6 +167,11 @@ export function BrowseBar({
                 value={value}
                 onChange={choose}
                 options={[{ value: '', label: def.allLabel }, ...options]}
+                {...(def.searchLabel &&
+                  options.length > MANY_OPTIONS && {
+                    ariaLabel: def.label,
+                    searchLabel: def.searchLabel,
+                  })}
               />
             </div>
           ) : (

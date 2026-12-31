@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { PreparedSearch } from '../api/digestTypes';
+import { makeSite } from '../test/digest';
 import { MAX_PAGE_BYTES, findPageError, pageIn, siteOf } from './copiedPage';
 
-const search = (site: string, url: string): PreparedSearch => ({
-  site,
-  field: 'Data',
-  country: '',
-  url,
-});
+const site = (key: string, url: string, ...searches: string[]) =>
+  makeSite({
+    key,
+    url,
+    searches: searches.map((address) => ({
+      label: 'Data',
+      field: 'Data',
+      country: '',
+      url: address,
+    })),
+  });
 
 describe('a copied page', () => {
   it('is read with its structure and its text', () => {
@@ -21,20 +26,36 @@ describe('a copied page', () => {
     });
   });
 
+  const links = (...hosts: string[]) => hosts.map((host) => `<a href="${host}/1">`).join('');
+
   it('comes from the site that most of its links lead to', () => {
-    const searches = [
-      search('Example Network', 'https://www.network.example/jobs?q=data'),
-      search('Example Network', 'https://www.network.example/jobs?q=ai'),
-      search('Example Search', 'https://search.example/jobs'),
-      search('Broken', 'no address'),
+    const sites = [
+      site('broken', 'no address'),
+      site('network', 'https://www.network.example', 'https://www.network.example/jobs?q=data'),
+      site('search', 'https://start.example', 'https://search.example/jobs'),
     ];
-    const links = (...hosts: string[]) => hosts.map((host) => `<a href="${host}/1">`).join('');
-    expect(
-      siteOf(links('https://fr.network.example', 'https://search.example', 'https://network.example'), searches),
-    ).toBe('Example Network');
-    expect(siteOf(links('https://search.example'), searches)).toBe('Example Search');
-    expect(siteOf(links('https://other.example'), searches)).toBe('');
+    const page = ['https://fr.network.example', 'https://search.example', 'http://network.example'];
+    expect(siteOf(links(...page), sites)).toBe('network');
+    expect(siteOf(links('https://search.example'), sites)).toBe('search');
+    expect(siteOf(links('https://START.example'), sites)).toBe('search');
+    expect(siteOf(links('https://other.example', '/jobs'), sites)).toBe('');
     expect(siteOf('', [])).toBe('');
+  });
+
+  it.each([
+    // Two employers of one country are not the same because of its shared ending.
+    [['https://jobs.north.co.uk'], ['https://www.south.co.uk', 'https://north.co.uk'], '1'],
+    [['https://south.gouv.fr'], ['https://north.gouv.fr', 'https://south.gouv.fr'], '1'],
+    // One site with an address for each country.
+    [
+      ['https://uk.work.example', 'https://uk.work.example', 'https://www.work.example'],
+      ['https://fr.work.example', 'https://uk.work.example'],
+      '1',
+    ],
+    [['https://es.work.example'], ['https://fr.work.example', 'https://uk.work.example'], '0'],
+  ])('is told apart from a site with a similar address (%#)', (page, addresses, key) => {
+    const sites = addresses.map((address, index) => site(String(index), address));
+    expect(siteOf(links(...page), sites)).toBe(key);
   });
 
   it.each([

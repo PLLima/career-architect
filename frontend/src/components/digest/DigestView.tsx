@@ -1,32 +1,25 @@
-import {
-  BriefcaseBusiness,
-  ListChecks,
-  Loader2,
-  SearchCheck,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { BriefcaseBusiness, ListChecks, SearchCheck, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Application } from '../../api/applicationTypes';
 import type { StudioApiClient } from '../../api/client';
-import type { Digest, DigestSource, PreparedSearch } from '../../api/digestTypes';
-import { useBrowse } from '../../hooks/useBrowse';
+import type { Digest } from '../../api/digestTypes';
 import { useFoundJobs } from '../../hooks/useFoundJobs';
 import type { JobDigest } from '../../hooks/useJobDigest';
-import { useSourceSwitches } from '../../hooks/useSourceSwitches';
-import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
+import { useSearchSites } from '../../hooks/useSearchSites';
 import { keptDigestForm } from '../../utils/unsavedForms';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
 import { SortControls } from '../ui/SortControls';
-import { SEARCH_BROWSE, SOURCE_BROWSE, searchText, sourceText } from './digestBrowse';
 import { DigestDialog, type OpenDialog } from './DigestDialog';
 import { describeWanted } from './digestMeta';
 import { FoundJobsPanel } from './FoundJobsPanel';
 import { IncompleteJobDialog } from './IncompleteJobDialog';
+import { LoadState } from './LoadState';
 import { LookPanel } from './LookPanel';
 import { SearchesPanel } from './SearchesPanel';
-import { SourcesPanel } from './SourcesPanel';
+import type { SourcePart } from './sourceMeta';
+import { WhereToLook } from './WhereToLook';
 
 export interface DigestViewProps {
   api: StudioApiClient;
@@ -37,21 +30,18 @@ export interface DigestViewProps {
   onApplicationAdded: () => void;
 }
 
-type DigestTab = 'jobs' | 'sources' | 'searches';
+type DigestTab = 'jobs' | 'searches';
 
-const NO_SOURCES: DigestSource[] = [];
-const NO_SEARCHES: PreparedSearch[] = [];
-
-/** The form that was open when the app ended, if there is one. */
-function keptDialog(): OpenDialog | null {
-  const form = keptDigestForm();
-  return form ? { form } : null;
+/** The lists are shown instead of the jobs, starting with one part of them. */
+interface WhereState {
+  startsWith: SourcePart;
+  startsAdding: boolean;
 }
 
 const whenEmpty = ({ look }: Digest): string =>
   look.state === 'never'
     ? 'The jobs that fit appear here after the first look.'
-    : 'No job fits what you look for yet. Under What You Look For you can add fields of work, kinds of jobs or countries, and Where to Look shows what was left out of each list.';
+    : 'No job fits what you look for yet. Under What You Look For you can add fields of work, kinds of jobs or countries, and Where and When to Look shows what was left out of each list.';
 
 /** New jobs that fit: read from public lists when the view is opened, without any AI. */
 export function DigestView({
@@ -64,26 +54,30 @@ export function DigestView({
 }: DigestViewProps) {
   const { digest, loadError, load, replace, replaceJob } = jobDigest;
   const tabsId = useId();
-  const [dialog, setDialog] = useState<OpenDialog | null>(keptDialog);
-  const [tab, setTab] = useState<DigestTab>(dialog?.form === 'source' ? 'sources' : 'jobs');
+  // The form that was open when the app ended, if there is one.
+  const [dialog, setDialog] = useState<OpenDialog | null>(() =>
+    keptDigestForm() === 'wanted' ? { form: 'wanted' } : null,
+  );
+  const [where, setWhere] = useState<WhereState | null>(() =>
+    keptDigestForm() === 'source' ? { startsWith: '', startsAdding: true } : null,
+  );
+  const [tab, setTab] = useState<DigestTab>('jobs');
   const found = useFoundJobs({ api, digest, replaceJob, onWriteResume, onApplicationAdded });
-  const sources = digest?.sources ?? NO_SOURCES;
-  const switches = useSourceSwitches(api, replace);
-  const sourceBrowse = useBrowse({
-    items: sources,
-    config: SOURCE_BROWSE,
-    ctx: null,
-    searchText: sourceText,
-    // Its groups are easier to survey on one page.
-    initialPageSize: PAGE_SIZE_OPTIONS[PAGE_SIZE_OPTIONS.length - 1],
-  });
-  const searches = digest?.searches ?? NO_SEARCHES;
-  const searchBrowse = useBrowse({
-    items: searches,
-    config: SEARCH_BROWSE,
-    ctx: null,
-    searchText,
-  });
+  const searchSites = useSearchSites(api, tab === 'searches' && !where);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const whereRef = useRef<HTMLButtonElement | null>(null);
+  const isBack = useRef(false);
+  // Whoever comes back from the lists goes on where they went there.
+  useEffect(() => {
+    if (isBack.current && !where) {
+      isBack.current = false;
+      whereRef.current?.focus();
+    }
+  }, [where]);
+  const openWhere = (startsWith: SourcePart = '') => {
+    setWhere({ startsWith, startsAdding: false });
+    mainRef.current?.scrollTo?.({ top: 0 });
+  };
   const tabsRef = useRef<HTMLDivElement | null>(null);
   const goesToTab = useRef(false);
   // Whoever goes to another part from a dialog finds the keyboard there.
@@ -100,108 +94,114 @@ export function DigestView({
 
   return (
     <main
+      ref={mainRef}
       data-testid="digest-view"
       aria-label="Job Digest"
       // `relative` keeps hidden texts inside, which would let the whole window be scrolled.
       className="relative flex-1 overflow-y-auto bg-surface-base px-4 py-5 sm:px-6"
     >
       <div className="mx-auto max-w-5xl space-y-4">
-        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-3">
-          <div className="min-w-0 flex-1 basis-60 space-y-1">
-            <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
-              Job Digest
-            </h2>
-            <p className="cursor-text select-text text-xs wrap-anywhere text-text-muted">
-              {digest
-                ? describeWanted(digest)
-                : 'New jobs that fit you, from the lists of employers and job sites.'}
-            </p>
-          </div>
-          {digest && (
-            <button
-              type="button"
-              onClick={() => setDialog({ form: 'wanted' })}
-              className={`${secondaryButtonClass} h-8`}
-            >
-              <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
-              What You Look For
-            </button>
-          )}
-        </header>
-
-        {loadError && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-xs text-danger"
-          >
-            <span className="min-w-0 cursor-text select-text wrap-anywhere">{loadError}</span>
-            <button type="button" onClick={() => void load()} className={secondaryButtonClass}>
-              Try Again
-            </button>
-          </div>
-        )}
-        {digest ? (
-          <>
-            <LookPanel
-              jobDigest={jobDigest}
-              digest={digest}
-              onChooseWish={() => setDialog({ form: 'wanted' })}
-            />
-            <div
-              ref={tabsRef}
-              className="flex flex-wrap items-center justify-between gap-3"
-            >
-              <SegmentedTabs<DigestTab>
-                label="Parts of the Job Digest"
-                idBase={tabsId}
-                value={tab}
-                onChange={setTab}
-                tabs={[
-                  { value: 'jobs', label: 'Found Jobs', icon: BriefcaseBusiness },
-                  { value: 'sources', label: 'Where to Look', icon: ListChecks },
-                  { value: 'searches', label: 'Searches to Open Yourself', icon: SearchCheck },
-                ]}
-              />
-              <SortControls
-                {...{ jobs: found, sources: sourceBrowse, searches: searchBrowse }[tab].sortProps}
-              />
-            </div>
-            <TabPanel idBase={tabsId} value={tab}>
-              {tab === 'jobs' && (
-                <FoundJobsPanel
-                  found={found}
-                  whenEmpty={whenEmpty(digest)}
-                  isStudioBusy={isStudioBusy}
-                  loadDetails={loadDetails}
-                  onRead={({ id }) => setDialog({ form: 'posting', id })}
-                  onOpenApplication={onOpenApplication}
-                />
-              )}
-              {tab === 'sources' && (
-                <SourcesPanel
-                  sources={sources}
-                  browse={sourceBrowse}
-                  switches={switches}
-                  onAdd={() => setDialog({ form: 'source' })}
-                  onRemove={(source) => setDialog({ form: 'remove', source })}
-                />
-              )}
-              {tab === 'searches' && (
-                <SearchesPanel
-                  searches={searches}
-                  browse={searchBrowse}
-                  onPaste={() => setDialog({ form: 'page' })}
-                />
-              )}
-            </TabPanel>
-          </>
+        {where && digest ? (
+          <WhereToLook
+            api={api}
+            digest={digest}
+            jobDigest={jobDigest}
+            {...where}
+            onBack={() => {
+              isBack.current = true;
+              setWhere(null);
+            }}
+          />
         ) : (
-          !loadError && (
-            <p role="status" className="flex items-center gap-2 text-xs text-text-muted">
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-              Loading your Job Digest...
-            </p>
-          )
+          <>
+            <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-3">
+              <div className="min-w-0 flex-1 basis-60 space-y-1">
+                <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
+                  Job Digest
+                </h2>
+                <p className="cursor-text select-text text-xs wrap-anywhere text-text-muted">
+                  {digest
+                    ? describeWanted(digest)
+                    : 'New jobs that fit you, from the lists of employers and job sites.'}
+                </p>
+              </div>
+              {digest && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDialog({ form: 'wanted' })}
+                    className={secondaryButtonClass}
+                  >
+                    <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+                    What You Look For
+                  </button>
+                  <button
+                    ref={whereRef}
+                    type="button"
+                    onClick={() => openWhere()}
+                    className={secondaryButtonClass}
+                  >
+                    <ListChecks aria-hidden="true" className="h-3.5 w-3.5" />
+                    Where and When to Look
+                  </button>
+                </div>
+              )}
+            </header>
+            {(loadError || !digest) && (
+              <LoadState
+                error={loadError}
+                loading="Loading your Job Digest..."
+                onRetry={() => void load()}
+              />
+            )}
+            {digest && (
+              <>
+                <LookPanel
+                  jobDigest={jobDigest}
+                  digest={digest}
+                  onChooseWish={() => setDialog({ form: 'wanted' })}
+                  onShowProblems={() => openWhere('problem')}
+                />
+                <div
+                  ref={tabsRef}
+                  className="flex flex-wrap items-center justify-between gap-3"
+                >
+                  <SegmentedTabs<DigestTab>
+                    label="Parts of the Job Digest"
+                    idBase={tabsId}
+                    value={tab}
+                    onChange={setTab}
+                    tabs={[
+                      { value: 'jobs', label: 'Found Jobs', icon: BriefcaseBusiness },
+                      { value: 'searches', label: 'Searches to Open Yourself', icon: SearchCheck },
+                    ]}
+                  />
+                  <SortControls
+                    {...{ jobs: found, searches: searchSites.browse }[tab].sortProps}
+                  />
+                </div>
+                <TabPanel idBase={tabsId} value={tab}>
+                  {tab === 'jobs' && (
+                    <FoundJobsPanel
+                      found={found}
+                      whenEmpty={whenEmpty(digest)}
+                      isStudioBusy={isStudioBusy}
+                      loadDetails={loadDetails}
+                      onRead={({ id }) => setDialog({ form: 'posting', id })}
+                      onOpenApplication={onOpenApplication}
+                    />
+                  )}
+                  {tab === 'searches' && (
+                    <SearchesPanel
+                      found={searchSites}
+                      onPaste={() => setDialog({ form: 'page' })}
+                      onChooseWish={() => setDialog({ form: 'wanted' })}
+                    />
+                  )}
+                </TabPanel>
+              </>
+            )}
+          </>
         )}
       </div>
 
@@ -211,6 +211,7 @@ export function DigestView({
           <DigestDialog
             api={api}
             digest={digest}
+            sites={searchSites.sites}
             open={dialog}
             replace={replace}
             replaceJob={replaceJob}

@@ -3,7 +3,6 @@ import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { listOf } from '../../utils/listOf';
 import { MAX_WORDS_TEXT, findWordError, wordsIn } from '../../utils/wantedWords';
 import { CheckedArea } from '../ui/CheckedField';
-import { choiceCardClass } from '../ui/choiceCard';
 import { FormDialog } from '../ui/FormDialog';
 import { RestoredDraftNote } from '../ui/RestoredDraftNote';
 import { CountriesField } from './CountriesField';
@@ -12,7 +11,6 @@ import { OwnChoice } from './OwnChoice';
 import { DIGEST_DRAFT_KEY } from '../../utils/workKeys';
 
 interface WantedDraft {
-  starts_by_itself: boolean;
   followsFields: boolean;
   fields: string[];
   followsLevels: boolean;
@@ -39,7 +37,6 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
     kind: 'wanted',
     id: '',
     usual: {
-      starts_by_itself: settings.starts_by_itself,
       followsFields: settings.fields === null,
       fields: settings.fields ?? defaults.fields,
       followsLevels: settings.levels === null,
@@ -68,7 +65,6 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
       onSave={() =>
         onSave({
           ...settings,
-          starts_by_itself: draft.starts_by_itself,
           fields: draft.followsFields ? null : chosenFields,
           levels: draft.followsLevels ? null : chosenLevels,
           places: draft.countries.map(
@@ -145,21 +141,6 @@ export function WantedDialog({ digest, isSaving, error, onSave, onClose }: Wante
         Write each word or expression on a line of its own. They are compared with the title of a
         job.
       </p>
-      <label className={`items-start ${choiceCardClass(draft.starts_by_itself)}`}>
-        <input
-          type="checkbox"
-          checked={draft.starts_by_itself}
-          onChange={(event) => edit({ starts_by_itself: event.target.checked })}
-          className="mt-0.5 accent-accent"
-        />
-        <span className="min-w-0">
-          <span className="block font-medium">Look for jobs once a day by itself</span>
-          <span className="block text-[11px] leading-relaxed text-text-muted">
-            It starts when you open the Job Digest for the first time on a day. Without it, you
-            start every look yourself.
-          </span>
-        </span>
-      </label>
     </FormDialog>
   );
 }

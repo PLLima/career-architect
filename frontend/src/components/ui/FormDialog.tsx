@@ -1,4 +1,4 @@
-import { Save } from 'lucide-react';
+import { type LucideIcon, Save } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { primaryButtonClass, secondaryButtonClass } from './dialogButtons';
@@ -10,6 +10,8 @@ interface FormDialogProps {
   headerExtra?: ReactNode;
   widthClass?: string;
   saveLabel: string;
+  /** For a form whose button does something else first. */
+  saveIcon?: LucideIcon;
   isSaving: boolean;
   /** What saving waits for, said next to the button. */
   waitsFor?: string;
@@ -30,6 +32,7 @@ export function FormDialog({
   headerExtra,
   widthClass = 'max-w-3xl',
   saveLabel,
+  saveIcon: SaveIcon = Save,
   isSaving,
   waitsFor,
   error,
@@ -76,7 +79,7 @@ export function FormDialog({
               disabled={isSaving || Boolean(waitsFor)}
               className={primaryButtonClass}
             >
-              <Save aria-hidden="true" className="h-3.5 w-3.5" />
+              <SaveIcon aria-hidden="true" className="h-3.5 w-3.5" />
               {isSaving ? 'Saving...' : saveLabel}
             </button>
           </>

@@ -33,6 +33,13 @@ export interface FilterDef<T, C> {
   unset?: (item: T, ctx: C) => boolean;
   /** For a filter that takes a day instead of an option: the day of an item, or "". */
   day?: (item: T) => string;
+  /**
+   * The values of an item. A long list with many options gives them, so that counting goes once
+   * through the items and not once for each option.
+   */
+  values?: (item: T, ctx: C) => readonly string[];
+  /** Names a search above the options, for when there are many. */
+  searchLabel?: string;
 }
 
 /** A sortable value; `null` (missing) always sorts last, whatever the direction. */
@@ -59,7 +66,7 @@ export interface BrowseState {
 }
 
 export interface AvailableFilter {
-  def: { key: string; label: string; allLabel: string };
+  def: { key: string; label: string; allLabel: string; searchLabel?: string };
   /** None for a filter that takes a day. */
   options: BrowseOption[] | null;
 }
@@ -174,6 +181,25 @@ function scopedItems<T, C>(
     : items.filter((item) => scopes.every((def) => passes(def, item, state, ctx)));
 }
 
+/** How many of the items each option matches. */
+function countOptions<T, C>(
+  def: FilterDef<T, C>,
+  options: BrowseOption[],
+  items: T[],
+  ctx: C,
+): number[] {
+  if (!def.values) {
+    return options.map(({ value }) => items.filter((item) => def.matches(item, value, ctx)).length);
+  }
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    for (const value of new Set(def.values(item, ctx))) {
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+  }
+  return options.map(({ value }) => counts.get(value) ?? 0);
+}
+
 /**
  * Filters worth showing for these items: options that match at least one
  * item, and only filters that can actually narrow the list or are in use.
@@ -191,13 +217,11 @@ export function availableFilters<T, C>(
       const days = new Set(pool.map(def.day).filter(Boolean));
       return days.size >= 2 || state.filters[def.key] ? [{ def, options: null }] : [];
     }
-    const counted = def.options(pool, ctx).map((option) => ({
-      option,
-      count: pool.filter((item) => def.matches(item, option.value, ctx)).length,
-    }));
-    const options = counted.filter(({ count }) => count > 0).map(({ option }) => option);
+    const all = def.options(pool, ctx);
+    const counts = countOptions(def, all, pool, ctx);
+    const options = all.filter((_option, index) => counts[index] > 0);
     const narrows =
-      options.length >= 2 && counted.some(({ count }) => count > 0 && count < pool.length);
+      options.length >= 2 && counts.some((count) => count > 0 && count < pool.length);
     return narrows || state.filters[def.key] ? [{ def, options }] : [];
   });
 }
@@ -231,7 +255,8 @@ export function fitToScope<T, C>(
   const filters = Object.fromEntries(
     config.filters.flatMap((def) => {
       const value = state.filters[def.key];
-      const applies = value && scoped.some((item) => def.matches(item, value, ctx));
+      // The part itself stays chosen, also when it is empty: that is what somebody asked for.
+      const applies = value && (def.scope || scoped.some((item) => def.matches(item, value, ctx)));
       return applies ? [[def.key, value]] : [];
     }),
   );

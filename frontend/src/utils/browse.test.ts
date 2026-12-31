@@ -66,4 +66,33 @@ describe('a list with entries that are put aside', () => {
     const state = { ...START, filters: { part: '', color: 'green' } };
     expect(fitToScope(CONFIG, NOTES, state, null).filters).toEqual({});
   });
+
+  it('stays on a part that is empty, and drops the filters that leave nothing in it', () => {
+    const notes = NOTES.filter(({ isPutAside }) => !isPutAside);
+    const state = { ...START, filters: { part: 'aside', color: 'red' } };
+    expect(fitToScope(CONFIG, notes, state, null).filters).toEqual({ part: 'aside' });
+  });
+});
+
+describe('a filter that gives the values of its items', () => {
+  it('offers the same options as one that is asked for each of them', () => {
+    const [part, color] = CONFIG.filters;
+    let asked = 0;
+    const counted = {
+      ...color,
+      values: ({ color: own }: Note) => [own, own],
+      matches: (note: Note, value: string) => {
+        asked += 1;
+        return note.color === value;
+      },
+    };
+    const config = { ...CONFIG, filters: [part, counted] };
+    const optionsOf = (from: BrowseConfig<Note, null>) =>
+      availableFilters(from, NOTES, START, null).map(({ options }) => options);
+    expect(optionsOf(config)).toEqual(optionsOf(CONFIG));
+    expect(asked).toBe(0);
+    // One color that every note has narrows nothing.
+    const red = NOTES.map((note) => ({ ...note, color: 'red' }));
+    expect(availableFilters(config, red, START, null)).toEqual([]);
+  });
 });

@@ -96,7 +96,8 @@ export function PaginationControls({
       className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3"
     >
       <p className="cursor-text select-text text-xs text-text-muted" aria-live="polite">
-        {firstIndex}–{lastIndex} of {total} {itemNoun}
+        {firstIndex.toLocaleString('en-US')}–{lastIndex.toLocaleString('en-US')} of{' '}
+        {total.toLocaleString('en-US')} {itemNoun}
       </p>
 
       <div className="flex flex-wrap items-center gap-3">

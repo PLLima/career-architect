@@ -22,8 +22,8 @@ const ENDED_EARLY = 'The look for jobs ended too early. What was found so far is
 const ASK_AGAIN_MS = 3000;
 
 /** Whether the first opening of a day looks for jobs. The very first time, a person starts it. */
-const startsByItself = ({ look, settings }: Digest): boolean =>
-  look.is_due && settings.starts_by_itself && look.state !== 'never';
+const startsByItself = ({ look }: Digest): boolean =>
+  look.is_due && look.starts_by_itself && look.state !== 'never';
 
 /**
  * The Job Digest and its look for new jobs, which goes on when the view is left. The service
@@ -79,6 +79,22 @@ export function useJobDigest(api: StudioApiClient, isOpen: boolean) {
     );
   }, []);
 
+  /** Shows the jobs that a look has stored so far. */
+  const showStored = useCallback(
+    async (signal: AbortSignal) => {
+      const before = changes.current;
+      try {
+        const loaded = await api.fetchDigest(signal);
+        if (!signal.aborted && changes.current === before) {
+          setDigest((shown) => ({ ...loaded, look: shown?.look ?? loaded.look }));
+        }
+      } catch {
+        // The end of the look shows them anyway.
+      }
+    },
+    [api],
+  );
+
   const start = useCallback(
     async (goesOn: boolean, isAutomatic = false) => {
       if (controller.current) {
@@ -89,12 +105,18 @@ export function useJobDigest(api: StudioApiClient, isOpen: boolean) {
       setLook({ ...NO_LOOK, isRunning: true, isAutomatic });
       let isDone = false;
       let error = '';
+      let phase: DigestProgress['phase'] = 'lists';
       try {
         await api.streamJobLook(
           goesOn,
           (event) => {
             if (event.event === 'progress') {
               setLook((now) => ({ ...now, progress: event.data }));
+              if (event.data.phase !== phase) {
+                // What the lists had is stored by now, so nobody has to wait for the texts.
+                phase = event.data.phase;
+                void showStored(own.signal);
+              }
             } else if (event.event === 'done') {
               isDone = true;
               replace(event.data.digest);
@@ -116,12 +138,14 @@ export function useJobDigest(api: StudioApiClient, isOpen: boolean) {
         announce('The look for jobs was stopped. What was found so far is kept.');
       }
       controller.current = null;
+      // Whatever is still being asked for is older than what comes now.
+      own.abort();
       setLook({ ...NO_LOOK, error });
       if (!isDone) {
         await load();
       }
     },
-    [api, load, replace],
+    [api, load, replace, showStored],
   );
 
   const stop = useCallback(() => controller.current?.abort(), []);

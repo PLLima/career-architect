@@ -47,6 +47,11 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
       ],
     );
 
+  const chooseSort = async (name) => {
+    await page.getByRole('combobox', { name: 'Sort by' }).click();
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+
   const paste = (html) =>
     page.getByRole('textbox', { name: 'Copied page' }).evaluate((field, page_) => {
       const data = new DataTransfer();
@@ -73,7 +78,7 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     digestLooking: async () => {
       await withLook([lookProgress], false);
       await open('due');
-      await page.getByText('41 of 63 lists read').waitFor();
+      await page.getByText('841 of 1,212 lists read').waitFor();
     },
     digestElsewhere: () => open('elsewhere'),
     digestNoJobs: () => open('noJobs'),
@@ -176,37 +181,70 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
       await button('Save Choices').click();
       await page.getByRole('alert').nth(2).waitFor();
     },
-    digestSources: async () => {
+    digestLists: async () => {
       await open();
-      await tab('Where to Look').click();
+      await button('Where and When to Look').click();
+      await button(/^Added by you/).click();
+    },
+    // One chapter of a sector with its pages, and a switch for many lists that can be undone.
+    digestSector: async () => {
+      await scenes.digestLists();
+      await button(/^Health and care/).click();
+      await page.getByLabel('Use the lists of Education').click();
+      await button('Undo', true).waitFor();
     },
     // The jobs that were left out of the lists, the longest list of them, too.
     digestLeftOut: async () => {
-      await scenes.digestSources();
+      await scenes.digestLists();
+      await chooseSort('Name');
       await button('3 jobs left out here').first().click();
-      await button('100 jobs left out here').first().click();
-      await page.getByText(/There can be more than these 100/).scrollIntoViewIfNeeded();
+      await button('25 jobs left out here').first().click();
+      await page.getByText(/There can be more than these 25/).scrollIntoViewIfNeeded();
     },
-    digestSourceFilters: async () => {
-      await scenes.digestSources();
+    digestListFilters: async () => {
+      await scenes.digestLists();
       await page.getByRole('searchbox', { name: 'Search' }).fill('nothing like it');
       await page.getByText('No lists match').waitFor();
     },
-    digestSourceAdd: async () => {
-      await scenes.digestSources();
-      await button('Add a List').click();
-      await page.getByLabel('Web address').fill('https://careers.example/en/jobs/search?q=engineer');
-      await button('Add List', true).click();
+    digestListAgain: async () => {
+      await scenes.digestLists();
+      await button(/With a problem$/).click();
+      await button('Check Again').first().click();
       await page.getByRole('alert').waitFor();
     },
-    digestSourceRemove: async () => {
-      await scenes.digestSources();
-      await button(/^Remove/).click();
+    digestListAdd: async () => {
+      await scenes.digestLists();
+      await button('Add a List').click();
+      await page.getByLabel('Web address').fill('https://careers.example/other');
+      await button('Check This List').click();
+      await page.getByRole('alert').waitFor();
+    },
+    digestListCheck: async () => {
+      await scenes.digestListAdd();
+      await page
+        .getByLabel('Web address')
+        .fill('https://careers.example/en/jobs/search?q=engineer');
+      await button('Check This List').click();
+      await button('Add List', true).waitFor();
+    },
+    digestListRemove: async () => {
+      await scenes.digestLists();
+      await button(/^Remove/).first().click();
       await page.getByRole('alertdialog').waitFor();
     },
     digestSearches: async () => {
       await open();
       await tab('Searches to Open Yourself').click();
+      await page.getByRole('article').first().waitFor();
+    },
+    // Hundreds of sites, by sector and as one list.
+    digestAllSites: async () => {
+      await scenes.digestSearches();
+      await button(/All sites$/).click();
+    },
+    digestSiteList: async () => {
+      await scenes.digestAllSites();
+      await chooseSort('Name');
     },
     digestPaste: async () => {
       await scenes.digestSearches();

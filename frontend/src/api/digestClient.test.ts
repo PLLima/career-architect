@@ -3,7 +3,10 @@ import {
   makeDigest,
   makeFoundJob,
   makeFoundJobDetails,
+  makeListCheck,
   makeProgress,
+  makeSearches,
+  makeSources,
   wholeCountries,
 } from '../test/digest';
 import { ApiError, StudioApiClient } from './client';
@@ -27,7 +30,8 @@ const requestOf = (fetchMock: ReturnType<typeof answerWith>) => {
 describe('the requests of the Job Digest', () => {
   const client = new StudioApiClient('');
   const digest = makeDigest();
-  const page = { html: '<ul></ul>', text: 'Jobs', source: 'Example Network' };
+  const lists = makeSources();
+  const page = { html: '<ul></ul>', text: 'Jobs', source: 'network' };
   const settings = { ...digest.settings, places: wholeCountries('France') };
 
   afterEach(() => vi.unstubAllGlobals());
@@ -46,28 +50,57 @@ describe('the requests of the Job Digest', () => {
       () => client.switchDigestSources(['acme', 'beta'], false),
       'PUT /api/digest/sources',
       { keys: ['acme', 'beta'], is_on: false },
+      lists,
+    ],
+    ['asks for the lists', () => client.fetchDigestSources(), 'GET /api/digest/sources', undefined, lists],
+    [
+      'reads the list at an address once',
+      () => client.checkNewList('https://jobs.example/acme'),
+      'POST /api/digest/sources/check',
+      { url: 'https://jobs.example/acme' },
+      makeListCheck(),
+    ],
+    [
+      'reads a list again',
+      () => client.checkDigestSource('a/b'),
+      'POST /api/digest/sources/a%2Fb/check',
+      {},
+      makeListCheck({ message: 'Only a part could be read.', is_whole: false }),
+    ],
+    [
+      'saves when and how much it looks',
+      () => client.updateDigestRoutine({ starts_by_itself: false, reads_all: true }),
+      'PUT /api/digest/routine',
+      { starts_by_itself: false, reads_all: true },
       digest,
+    ],
+    [
+      'asks for the sites to open yourself',
+      () => client.fetchDigestSearches(),
+      'GET /api/digest/searches',
+      undefined,
+      makeSearches(),
     ],
     [
       'adds a list with a name',
       () => client.addDigestSource({ url: 'https://jobs.example/acme', name: 'Acme' }),
       'POST /api/digest/sources',
       { url: 'https://jobs.example/acme', name: 'Acme' },
-      digest,
+      lists,
     ],
     [
       'adds a list without a name',
       () => client.addDigestSource({ url: 'https://jobs.example/acme', name: '' }),
       'POST /api/digest/sources',
       { url: 'https://jobs.example/acme' },
-      digest,
+      lists,
     ],
     [
       'removes a list',
       () => client.removeDigestSource('a/b'),
       'DELETE /api/digest/sources/a%2Fb',
       undefined,
-      digest,
+      lists,
     ],
     [
       'sends a copied page',
@@ -117,10 +150,18 @@ describe('the requests of the Job Digest', () => {
     expect(requestOf(fetchMock)).toEqual({ request, body });
   });
 
+  it('asks for what can be chosen inside a country', async () => {
+    const fetchMock = answerWith({ country: 'Côte d’Ivoire', regions: ['Abidjan', 'Bouaké'] });
+    await expect(client.fetchRegions('Côte d’Ivoire')).resolves.toEqual(['Abidjan', 'Bouaké']);
+    expect(requestOf(fetchMock).request).toBe(
+      'GET /api/digest/regions?country=C%C3%B4te%20d%E2%80%99Ivoire',
+    );
+  });
+
   it('says why something was refused, in the words of the service', async () => {
-    answerWith({ detail: 'Both looks of today are used.' }, 409);
+    answerWith({ detail: 'A look for jobs is already under way.' }, 409);
     await expect(client.streamJobLook(false, vi.fn())).rejects.toEqual(
-      new ApiError('Both looks of today are used.', 409),
+      new ApiError('A look for jobs is already under way.', 409),
     );
     answerWith({ detail: 'This list was not added by you.' }, 422);
     await expect(client.removeDigestSource('acme')).rejects.toThrow(
@@ -131,7 +172,7 @@ describe('the requests of the Job Digest', () => {
   it('reports what a look finds while it reads', async () => {
     const sent: LookEvent[] = [
       makeProgress(),
-      makeProgress({ done: 4 }),
+      makeProgress({ phase: 'texts', done: 4 }),
       { event: 'done', data: { digest } },
     ];
     const frames = sent.map(

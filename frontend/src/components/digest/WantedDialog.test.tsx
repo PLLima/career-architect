@@ -10,7 +10,6 @@ import { WANTED_LEVELS } from './digestMeta';
 
 const { settings: DEFAULTS } = makeDigest();
 const OWN: DigestSettings = makeSettings({
-  starts_by_itself: false,
   fields: ['data', 'gone'],
   levels: ['graduate', 'regular'],
   places: [{ country: 'Brazil', regions: ['Bahia'] }, ...wholeCountries('France', 'Germany')],
@@ -85,12 +84,10 @@ describe('what a person looks for', () => {
     addCountry('Brazil');
     type(/that always fit/, ' compiler \n\nsummer  analyst');
     type(/that never fit/, 'sales');
-    check(/^Look for jobs once a day by itself/);
     fireEvent.click(button('Save Choices'));
     await waitFor(() =>
       expect(update).toHaveBeenCalledExactlyOnceWith(
         makeSettings({
-          starts_by_itself: false,
           fields: ['machine_learning', 'data'],
           levels: ['internship', 'graduate'],
           places: wholeCountries('France', 'Brazil'),

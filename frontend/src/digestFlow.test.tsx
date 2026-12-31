@@ -58,7 +58,7 @@ describe('the Job Digest in the app', () => {
         }),
     );
     await screen.findByRole('article', { name: 'Simulation Intern' });
-    press('Look Again');
+    press('Look for Jobs');
     press('Applications');
     act(() => say(makeProgress({ done: 3 })));
     press('Job Digest');

@@ -1,18 +1,7 @@
-import { CircleHelp, type LucideIcon } from 'lucide-react';
-import type {
-  Digest,
-  DigestSource,
-  FoundJob,
-  JobLevel,
-  LeftOutReason,
-  SourceGroup,
-  SourceStatus,
-  WantedLevel,
-} from '../../api/digestTypes';
+import type { Digest, FoundJob, JobLevel, WantedLevel, WantedPlace } from '../../api/digestTypes';
+import { countOf } from '../../utils/countOf';
 import { listOf } from '../../utils/listOf';
-import { localIsoDate, longDay } from '../../utils/localTime';
-import { countOfJobs } from '../../utils/pastedLinks';
-import { VERDICT_LOOKS } from '../ui/verdictLooks';
+import { localIsoDate } from '../../utils/localTime';
 
 /** What a person can look for. */
 export const WANTED_LEVEL_LABELS: Record<WantedLevel, string> = {
@@ -40,58 +29,6 @@ export const LEVEL_LABELS: Record<JobLevel, string> = {
   doctoral: 'Doctorate or postdoc',
   volunteering: 'Volunteering',
 };
-
-export const GROUP_LABELS: Record<SourceGroup, string> = {
-  own: 'Added by you',
-  job_sites: 'Job sites',
-  quant: 'Trading and investment',
-  technology: 'Technology',
-  industry: 'Aerospace and defense',
-};
-export const SOURCE_GROUPS = Object.keys(GROUP_LABELS) as SourceGroup[];
-
-/** Said where the service gives no sentence of its own. */
-const STATUS_TEXTS: Record<SourceStatus, string> = {
-  read: 'Read.',
-  partly: 'Only a part of this list could be read.',
-  refused: 'This site did not let the app read its list.',
-  failed: 'This list could not be read.',
-  gone: 'This list is no longer there.',
-  never: 'Not read yet.',
-};
-
-export const STATUS_LOOKS: Record<SourceStatus, { icon: LucideIcon; tone: string }> = {
-  read: VERDICT_LOOKS.met,
-  partly: VERDICT_LOOKS.partly,
-  refused: VERDICT_LOOKS.missing,
-  failed: VERDICT_LOOKS.missing,
-  gone: VERDICT_LOOKS.missing,
-  never: { icon: CircleHelp, tone: 'text-text-muted' },
-};
-
-export const WHY_LEFT_OUT: Record<LeftOutReason, string> = {
-  field: 'Another field of work',
-  word: 'One of your words that never fit',
-  country: 'Another country',
-};
-
-/** What the last look found in a list, or why it found nothing. */
-export function describeSource(source: DigestSource): string {
-  const { status, message, read_at: readAt, read, total, fitting } = source;
-  const why = message || STATUS_TEXTS[status];
-  if (!readAt || !['read', 'partly'].includes(status)) {
-    return why;
-  }
-  const count =
-    total > read ? `${read.toLocaleString('en-US')} of ${countOfJobs(total)}` : countOfJobs(read);
-  const fits = fitting === 1 ? '1 fits' : `${fitting || 'none'} fit`;
-  const found = `Read on ${longDay(readAt)}: ${count}, ${fits}.`;
-  return status === 'read' && !message ? found : `${why} ${found}`;
-}
-
-/** Whether a list that is in use could not be read, or not to its end. */
-export const hasProblem = ({ is_on: isOn, status }: DigestSource): boolean =>
-  isOn && !['read', 'never'].includes(status);
 
 /** The day an employer posted a job, or the day the app found it. */
 export const dayOfJob = ({ posted_at: posted, first_seen_at: seen }: FoundJob): string =>
@@ -131,9 +68,15 @@ export function isInPart(job: FoundJob, part: string): boolean {
 export const newJobsIn = ({ jobs }: Pick<Digest, 'jobs'>): number =>
   jobs.filter((job) => isInPart(job, 'new')).length;
 
-/** Up to three names, and how many more there are. */
-const someOf = (names: readonly string[]): string =>
+/** Up to four names, or three and how many more there are. */
+export const someOf = (names: readonly string[]): string =>
   names.length > 4 ? listOf([...names.slice(0, 3), `${names.length - 3} more`]) : listOf(names);
+
+/** "France", "Canada (Quebec and Ontario)" or "Germany (5 regions)". */
+const describePlace = ({ country, regions }: WantedPlace): string =>
+  regions.length === 0
+    ? country
+    : `${country} (${regions.length > 2 ? countOf(regions.length, 'region') : listOf(regions)})`;
 
 /** What a person looks for, in a sentence. */
 export function describeWanted({ settings, defaults, fields }: Digest): string {
@@ -145,8 +88,8 @@ export function describeWanted({ settings, defaults, fields }: Digest): string {
   const names = (settings.fields ?? defaults.fields).map(
     (key) => fields.find((field) => field.key === key)?.name ?? key,
   );
-  const countries = settings.places.map(({ country }) => country);
-  const places = countries.length > 0 ? `in ${someOf(countries)}` : 'anywhere';
+  const places =
+    settings.places.length > 0 ? `in ${someOf(settings.places.map(describePlace))}` : 'anywhere';
   // Without a field, only the words that always fit are left.
   const what = names.length > 0 ? `in ${someOf(names)}` : 'whose title has one of your words';
   return `You look for ${kinds} ${what}, ${places}.`;

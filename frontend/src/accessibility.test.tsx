@@ -20,8 +20,11 @@ import {
   makeDigest,
   makeFoundJob,
   makeFoundJobDetails,
+  makeListCheck,
   makeProgress,
+  makeSearches,
   makeSource,
+  makeSources,
   wholeCountries,
 } from './test/digest';
 import { EXPORT_PROFILE } from './test/exportProfile';
@@ -86,7 +89,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
   it('has no known problem in the Job Digest before, during and after a look', async () => {
     const api = createMockApi(undefined, EXPORT_PROFILE);
     vi.spyOn(api, 'fetchDigest').mockResolvedValue(
-      makeDigest({ jobs: [], look: { state: 'never', left_today: 2 } }),
+      makeDigest({ jobs: [], look: { state: 'never' } }),
     );
     let fail: () => void = vi.fn();
     vi.spyOn(api, 'streamJobLook').mockImplementation((_goesOn, onEvent) => {
@@ -150,27 +153,42 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
   it('has no known problem in the lists of jobs, what was left out and a new list', async () => {
     const api = createMockApi(undefined, EXPORT_PROFILE);
     const left_out = [{ title: 'Welder', url: 'https://jobs.example/7', why: 'field' as const }];
-    vi.spyOn(api, 'fetchDigest').mockResolvedValue(
-      makeDigest({
-        sources: [makeSource({ left_out }), makeSource({ key: 'own', name: 'Mine', group: 'own' })],
+    vi.spyOn(api, 'fetchDigest').mockResolvedValue(makeDigest());
+    vi.spyOn(api, 'fetchDigestSources').mockResolvedValue(
+      makeSources({
+        sources: [
+          makeSource({ left_out, status: 'partly' }),
+          makeSource({ key: 'off', name: 'Off', is_on: false }),
+          makeSource({ key: 'own', name: 'Mine', sector: 'own' }),
+        ],
       }),
     );
+    vi.spyOn(api, 'checkNewList').mockResolvedValue(makeListCheck());
     render(<App api={api} initialView="digest" />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Where to Look' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Where and When to Look' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Aerospace and defense/ }));
     fireEvent.click(screen.getByRole('button', { name: '1 job left out here' }));
     expect(await accessibilityProblems()).toEqual([]);
+    chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Name');
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(await accessibilityProblems()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add a List' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add List' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check This List' }));
     expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Web address' }), {
+      target: { value: 'https://careers.example/jobs' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check This List' }));
+    expect(await screen.findByText('Some of its jobs:')).toBeInTheDocument();
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it('has no known problem in the prepared searches and with a copied page', async () => {
+  it('has no known problem in the sites to open yourself and with a copied page', async () => {
     const api = createMockApi(undefined, EXPORT_PROFILE);
     vi.spyOn(api, 'fetchDigest').mockResolvedValue(makeDigest());
+    vi.spyOn(api, 'fetchDigestSearches').mockResolvedValue(makeSearches());
     vi.spyOn(api, 'readCopiedPage').mockResolvedValue({
       digest: makeDigest(),
       read: 25,
@@ -180,6 +198,9 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     });
     render(<App api={api} initialView="digest" />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Searches to Open Yourself' }));
+    expect(await screen.findByRole('article', { name: 'Example Clinic' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+    chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Name');
     expect(await accessibilityProblems()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Paste a Copied Page' }));
     fireEvent.click(screen.getByRole('button', { name: 'Find Jobs' }));

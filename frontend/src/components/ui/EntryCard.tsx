@@ -7,6 +7,8 @@ interface EntryCardProps {
   title: string;
   /** Language of the title, when it is not that of the interface. */
   titleLang?: string;
+  /** For cards under a heading of their own. */
+  headingLevel?: 'h3' | 'h4';
   /** Color of the left edge. A pill or a word of the card says the same. */
   tone?: Tone;
   /** Initials or an icon in front of the title. It says nothing that the text does not say. */
@@ -26,6 +28,7 @@ export function EntryCard({
   titleId,
   title,
   titleLang,
+  headingLevel: Heading = 'h3',
   tone = 'neutral',
   mark,
   facts,
@@ -47,13 +50,13 @@ export function EntryCard({
             {mark}
           </span>
           <div className="min-w-0 space-y-1.5">
-            <h3
+            <Heading
               id={titleId}
               lang={titleLang}
               className="cursor-text select-text text-sm font-semibold leading-snug wrap-anywhere text-text-primary"
             >
               {title}
-            </h3>
+            </Heading>
             {facts && (
               <p className="flex cursor-text select-text flex-wrap items-center gap-x-3 gap-y-1 text-xs wrap-anywhere text-text-muted">
                 {facts}

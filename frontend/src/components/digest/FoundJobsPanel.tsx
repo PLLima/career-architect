@@ -3,14 +3,12 @@ import type { FoundJob, FoundJobDetails } from '../../api/digestTypes';
 import type { FoundJobs } from '../../hooks/useFoundJobs';
 import { BrowseBar } from '../ui/BrowseBar';
 import { CountTiles } from '../ui/CountTiles';
+import { EMPTY_CLASS } from './emptyState';
 import { FoundJobCard } from './FoundJobCard';
 import { ListPages } from './ListPages';
 
 const DELETED_LATER =
   'Closed jobs and jobs that are not for you are deleted 60 days after the app last saw them. Jobs that you saved or added to Applications stay.';
-
-export const EMPTY_CLASS =
-  'cursor-text select-text rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs leading-relaxed text-text-muted';
 
 interface FoundJobsPanelProps {
   found: FoundJobs;

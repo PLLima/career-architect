@@ -25,7 +25,7 @@ const DESCRIPTIONS: ReadonlyArray<[RegExp, Description | null]> = [
   // The link stays in its field, and reading it again costs nothing.
   [/ \/api\/links\/read$/, null],
   // So does the address of a list, and what was read of a job is only its page.
-  [/^POST \/api\/digest\/(sources|jobs\/[^/]+\/text)$/, null],
+  [/^POST \/api\/digest\/(sources(\/.+)?|jobs\/[^/]+\/text)$/, null],
   [/ \/api\/digest\/look$/, { kind: 'look', label: 'Looking for jobs' }],
   [/ \/api\/pipeline\//, { kind: 'run', label: 'Writing a document' }],
   [/ \/api\/latex\/fix$/, { kind: 'run', label: 'Repairing a document' }],

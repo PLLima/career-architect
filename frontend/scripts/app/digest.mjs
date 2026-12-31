@@ -141,6 +141,8 @@ export const digestTests = {
     // Only its text says what can rule somebody out.
     await inJob(app, TRADING, 'Read the Posting').click();
     const dialog = app.page.getByRole('dialog', { name: TRADING });
+    await app.sees('What you would do', dialog);
+    await dialog.getByRole('tab', { name: 'Original Text' }).click();
     await app.sees(new RegExp(`^${DUTIES}`), dialog);
     await app.button('Close', true, dialog).click();
     await app.sees('Asks for a PhD, or for studies that lead to one.', job(app, TRADING));

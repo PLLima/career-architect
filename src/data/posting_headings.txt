@@ -1,0 +1,153 @@
+# The words that headings of job postings are made of, without capitals and accents. A word that
+# ends with * stands for all that begin with it.
+#
+# Read by src/utils/posting_words.py, which takes off capitals and accents. A word that begins with *
+# is one of a script without spaces, where a heading of a few signs is a single word.
+#
+# [part]  Words that name this part of the standard form. When a heading has words of several
+#         parts, the most telling one counts: "Preferred qualifications" is about what is
+#         preferred.
+# [*]     What else a heading can have. A line with any other word is a sentence, not a heading.
+# [english task]
+#         Verbs that a line of a list of tasks begins with, also as "tests" and "testing".
+# [task]
+#         The same in languages whose verbs end like other words. These are only read as they are.
+
+[preferred]
+preferred nice desired desirable desirables bonus appreci* atout* facultati* vorteil wunschenswert*
+diferencia* deseable* valora* pluspunt* gradit* widziane dodatkow* atutem wenselijk* meriterande
+fordel* ønskelig* eduksi výhod* tercih* плюс* желатель* преимуществ* бажано перевага* előny*
+diutamakan επιθυμητ* יתרון* يفضل 우대* *歓迎* *尚可* *加分* *优先* *優先* 분이면 좋아요 preferabl* *望ましい* 歓迎経験
+
+[process]
+apply applying application recruit* recrutement entretien* interview* postuler candidar* bewerb*
+seleti* seleccion selecao postular sollicit* selezione candidatur* candidater hiring rekrut* aplikuj
+ansök* ansøg* søknad* hakemus* rekrytointi* výběrov* başvur* отклик* собеседован* відгук* lamaran
+melamar التقديم הגשה 전형* 채용절차* 지원방법* 지원 *選考* *応募方法* *面接* *招聘流程* *应聘* *應徵方式* *投递* 합류해요 채용*
+kandideerimine
+
+[conditions]
+compensation salary pay remuneration* gratification benefit* perk* avantage* offer* offre offrons
+proposons bieten bietet angebot conditions modalites pratiques practical details contract* contrat*
+logistics duree duration lieu location* localisation* beneficio* oferecemos ofrecemos vantagens
+condic* offriamo bieden arbeitsbedingungen informations salaire schedule hours horaires
+rahmenbedingungen vergutung remunerac* salario arbeitsort standort periode package reward* oferec*
+ofrec* condicion* oferujemy wynagrodzeni* warunki zapewniamy erbjuder förmåner villkor lön tilbyder
+tilbyr fordele løn lønn vilkår tarjoamme edut palkka nabízíme benefity mzda sunuyoruz sunduklarımız
+olanaklar* услови* предлагаем зарплат* бонус* умови пропонуємо пропонуваме προσφέρουμε παροχές
+αποδοχές oferim beneficii kínálunk ajánlunk juttatás* tunjangan fasilitas gaji מציעים תנאים הטבות
+المزايا نقدم 복지* 혜택* 근무* 급여* 처우* 연봉* *待遇* *福利* *給与* *勤務* *労働条件* *雇用形態* *休日* *休暇* *年収* *薪资* *薪資*
+*工作地點* *工作地点* *工作時間* *工作时间* indemnite* range* aanbod* siūlome piedāvājam pakume ücret zaproponować
+предлагаме
+
+[requirements]
+requirement* qualification* profil* skills skillset competenc* formation prerequis experience*
+criteria criteres qualites aptitudes connaissances education background need bring have expertise
+anforderung* mitbringst kenntnisse voraussetzung* qualifikation* fahigkeiten perfil requisito*
+qualifica* conhecimento* habilidad* formacao conocimiento* formacion requisiti competenze esperienza
+profiel vereisten vaardigheden knowledge abilities competencies attributes savoir-faire savoir-etre
+langues languages seniority ideal requiert requierent necessite necessitent niveau expectation*
+expectativ* precisa precisas precisamos ingredientes necesita* necesitas ideale idealnie wymagan*
+oczekujemy oczekiwania kwalifikacj* umiejętnoś* posiadasz kvalifikation* kvalifikasjon* krav
+erfarenhet* erfaring kompetens* kompetence* söker egenskaper* bakgrund vaatimukset osaaminen
+odotamme edellytämme požadavk* požiadavk* požadujeme očekáváme nitelik* aranan* gereklilik* beklent*
+yetkinlik* требован* навык* ожида* квалификац* опыт вимог* навич* очіку* досвід изисквания*
+очаквания* προσόντα απαιτούμεν* απαιτήσεις προφίλ cerinţe cerințe calific* competențe elvár*
+követelmény* kualifikasi persyaratan syarat yêu cầu דרישות כישורים ניסיון المؤهلات المتطلبات الشروط
+المهارات 자격* 요건* 필수* 역량* *応募資格* *応募条件* *必須* *求める* *スキル* *資格* *人物像* *要求* *资格* *條件* *条件* *任职* *能力*
+filiere* კანდიდატი მოთხოვნები 분을 찾고 beschik* esperado demands 必要な経験 求める経験 応募要件 경력* 경험* 필요*
+reikalavimai prasības nõuded ootame הדרישות potřebujeme szukamy doświadczeni* stärken behaviours
+behaviors
+
+[responsibilities]
+responsibilit* mission* task* dut* activit* tache* quotidien role* projet* project* fonction*
+aufgabe* tatigkeit* verantwortung* erwartet responsabilidad* atribuic* atividade* funcion* tarea*
+mansion* taken werkzaamheden job position poste description* descriptif stelle stellenbeschreibung
+vaga puesto objecti* sujet programme program doing machst internship stage* opportunity impact
+accountabilit* deliverables livrables descricao descripcion intervention* rolle* focus* expediente
+desafio* desafío* reto* fazer faz fará farás hacer harás farai zadania zakres obowiązk*
+odpowiedzialn* arbetsuppgift* uppgift* ansvar* tjänst* rollen roll arbejdsopgaver opgaver
+arbeidsoppgaver oppgaver stillingen tehtävä* tehtävät työtehtäv* vastuu* rooli náplň úkoly
+odpovědnost* görev* sorumluluk* обязанност* задач* обов язки завдання задължения* отговорности
+καθήκοντα αρμοδιότητες ρόλος περιγραφή responsabilităţi responsabilități atribuţii atribuții
+feladat* munkakör* tanggung jawab tugas deskripsi pekerjaan mô công việc nhiệm vụ trách תפקיד*
+אחריות תיאור משימות المهام المسؤوليات الوصف الوظيفي 업무* 담당* 주요* 역할* *業務* *仕事* *職務* *職責* *职责* *工作內容*
+*工作内容* *岗位* *负责* axe axes thematique* *參與* გააკეთებთ მოვალეობები 일을 cargo verantwoordelijk*
+responsabilit* rol herausforderung* pobūdis pienākumi tööülesanded tanımı التوصيف התפקיד čeká робити
+einsatz giornata
+
+[team]
+us we company entreprise equipe* team* culture value* valeurs histoire history sommes rejoindre join
+groupe group nous engagement* unternehmen uns wir empresa somos nos azienda siamo chi bedrijf
+environment environnement diversity diversite wer inclusion cultura* principios nami firmie firma
+oss vi företaget os virksomheden selskapet meistä yritys společnosti biz hakkımızda şirket* компани*
+компані* нас мы ми команд* εμάς εταιρεία noi compania rólunk cégünk perusahaan kami chúng tôi החברה
+עלינו אודות الشركة نحن 회사* 소개* 팀* 우리* *会社* *當社* *当社* *私たち* *企業* *公司* *關於* *关于* *我們* *我们*
+unternehmensbeschreibung *チーム* *組織* *魅力*
+
+[summary]
+context* contexte overview summary resume presentation introduction uberblick resumo resumen
+contesto *背景* *概要*
+
+[*]
+a about additional ainsi al all an and any apart are as attendu* attendues au aussi aux avec basic
+be bist bit by cadre can candidat candidate candidates candidats cannot caracteristiques ce ces
+cette charge ci-dessous cle* clefs com combinent como complementaires comportementales comprennent
+con concernant confie* consistent core correspond* cosa couvrent critique* da dans das day de dei*
+del dem demandees den der des di dich die dir do du e ein eine el elements elle em en es essential
+est esta este esto et example* exemple* expect expected find for from futur* general* gli great
+haben hard has help here heres how human* i ideally if ihnen ihr* il im important* in inclu* is
+issues it je jij jouw key kind l la las le lei les leur leurs life like linguistiques little lo look
+looking looks los main mais major may means mi* might mir mon more must my n nach necessa* notamment
+notre nuestr* o obligatoires of offered on ons onze or os other ou our out over par para per permet
+permettra personal personnel* plus point* por portent porteront possible pour pourquoi poursuivi*
+present* prets previous primary principal* pro process processus professional* professionnel*
+propose* qu que quel* quelle* qui recherch* relati* relationnelles required requis* responsible
+reussir s sa se sein sera seront ses seu* should si sie sind so sobre soft some son sont souhait*
+specifi* stand su sua* success* suivant* sur sus t ta technical technique* tell tes that the their
+this thrive ti to today ton top transverses tu tus typical* typique* um un una und une unique unser*
+up vers voce voor vos votre vous want war warum was wat we what whats when where which who why wie
+will with work* would y you youll your* youre youve zu zum does did aimerions rencontrer studies
+service selected irás irà podemos juntares teu tua teus tuas trabalho modelo nosso nossa nossos
+nossas nuestro ingressar twoje twój co za jest będziesz czego od ciebie ci na nasze nasz om dig dina
+din vad är att som har hos och hvad hva vil deg dine og er skal mitä sinulta sinulle что вы вас вам
+наши ваши будет от о и для кто ты тебя тебе у нужно важно мен ти вие ние за чем предстоит заниматься
+як що від dein* unsere indispensable* etudes humble რას ყოველდღიურად ჩვენთვის იდეალური ხართ თუ make
+making 이런 해요 있어요 더 οι ο η το τα σου μας απαραίτητα τι είναι desse dessa bij jou precies days week
+propos merken indispensable 어떤 점이 있으면 방식으로 수행 하나요 mes mēs darbo ve yan haklar 및 та і tebe tě nás
+kogo możemy треба quien
+
+[english task]
+adapt address administer advise advocate analyse analyze answer arrange articulate assemble assess
+assist assume attend audit author automate bake balance bathe brief build calculate calibrate care
+carry champion check chop clean close coach code collaborate collate collect communicate compare
+compile complete conceptualize conduct configure consult contribute control convert cook coordinate
+count craft create cultivate cut debug define delegate deliver demolish deploy design determine
+develop diagnose direct dismantle dispense distribute document draft dress drive educate enable
+enforce engage engineer enhance ensure erect escalate establish estimate evaluate examine excavate
+execute expand explore extend facilitate feed fill finalize fix forecast foster gather generate
+greet grow guide handle harden help hire host identify implement improve influence inform innovate
+inspect install integrate interact interpret interview investigate iron keep launch lead leverage
+liaise lift load maintain manage manufacture map measure meet mentor migrate mix model monitor
+motivate move mow negotiate nurture observe obtain operate optimise optimize orchestrate order
+organise organize oversee own pack package paint participate partner perform pick pioneer pitch plan
+plant polish prepare prioritise prioritize process procure produce program promote propose prototype
+provide pursue push raise receive recharge recommend reconcile record recruit refine remove repair
+replace replenish report represent research resolve respond restock review run scale schedule secure
+sell serve set sew shape share solve sort source spot stack steer stock streamline strengthen
+supervise supply support sweep teach test tidy track train transform translate treat troubleshoot
+uncover unload update uphold use utilise utilize validate verify wash weigh welcome weld win work
+wrap write
+
+[task]
+abordar acompanhar acompañar alcanzar analisar analizar apoiar apoyar apresentar asegurar assegurar
+atender atuar auxiliar avaliar brindar buscar colaborar conduzir construir contribuir controlar
+coordenar coordinar crear criar cuidar cumplir cumprir definir desarrollar desenvolver diagnosticar
+direcionar dirigir diseñar efetuar efectuar ejecutar elaborar entender estruturar evaluar executar
+fazer formar fornecer garantir garantizar gerenciar gerir gestionar identificar implementar
+implantar impulsar investigar liderar llevar mantener manter mapear monitorar monitorizar organizar
+orientar participar planear planejar planificar preparar prestar propor proponer promover realizar
+receber recibir redactar registrar representar responder revisar supervisar supervisionar
+transformar vender velar zelar accogliere affiancare analizzare assicurare assistere collaborare
+contribuire coordinare curare definire garantire gestire mantenere monitorare organizzare
+partecipare predisporre preparare realizzare redigere seguire supportare sviluppare svolgere

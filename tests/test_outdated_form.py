@@ -46,6 +46,21 @@ class FormTest(ApplicationsTest):
             )
 
 
+class SortedFormTest(FormTest):
+    """What stands in the place of a form that no model has written."""
+
+    def test_a_posting_that_no_model_has_read_is_sorted(self) -> None:
+        """In its own words, only in the answer, and only as long as there is no form."""
+        text = "Your missions\n- Build engines\nYour profile\n- Patience"
+        shown = self.edit(text, brief={})
+        self.assertEqual(
+            [(part["part"], [line["text"] for line in part["lines"]]) for part in shown["form"]],
+            [("responsibilities", ["Build engines"]), ("requirements", ["Patience"])],
+        )
+        self.assertNotIn("form", self.db.jobPostings.docs[0])
+        self.assertEqual(self.edit(text, brief=self.BRIEF)["form"], [])
+
+
 class OutdatedFormTest(FormTest):
     """Whether the standard form of a posting still belongs to its text."""
 

@@ -173,5 +173,5 @@ def prose_of(value: Any) -> str:
         if not has_marks(text):
             break
         # Lines without marks between them are lines.
-        text = text_of(read_tree(text if "<" in text else text.replace("\n", "<br>")))
+        text = text_of(read_tree(text if "<" in text else text.replace("\n", "<br>")), points=True)
     return text.strip()

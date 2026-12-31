@@ -758,7 +758,7 @@ export const applicationTests = {
     const card = app.application(ROLE);
     await app.sees(app.button('Match not checked', false, card));
     await app.sees('This is not your chance of being hired.', card);
-    await app.sees('The job posting is not in its standard English form yet.', card);
+    await app.sees('The job posting is sorted without AI. AI can also sum it up in English.', card);
     await app.button('Check the Match with AI').click();
     await app.sees(app.button(MATCH, false, card));
     await app.sees('In short', card);
@@ -943,6 +943,22 @@ export const applicationTests = {
     await editPosting(app, 'What you would do', 'Write simulators in a lab.');
     await app.expect('With a corrected form', saysSo, [0, 0]);
     await app.sees('Write simulators in a lab.', card);
+  },
+  'TRK-38': async (app) => {
+    await app.openApplications();
+    const lines = ['Tester des robots en laboratoire', 'Rigueur et patience'];
+    const posting = `Vos missions\n- ${lines[0]}\nVotre profil\n- ${lines[1]}`;
+    await save(app, await describePosition(app, { posting }), 'Save Application');
+    const card = app.application(ROLE);
+    const partOf = (name) =>
+      card.locator('section').filter({ has: app.page.getByRole('heading', { name, level: 5 }) });
+    await app.sees('Sorted without AI, in the words of the job posting.', card);
+    await app.sees(lines[0], partOf('What you would do').last());
+    await app.sees(lines[1], partOf('What they ask for').last());
+    await app.button('Original text: Job posting', true, card).click();
+    await app.sees(/^Vos missions/, card.getByRole('region', { name: 'Original text: Job posting' }));
+    await editPosting(app, 'Original text (optional)', '');
+    await app.seesNo('What you would do', card);
   },
   'TRK-36': async (app) => {
     await addMatched(app);

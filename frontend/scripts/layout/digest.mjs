@@ -217,6 +217,33 @@ export const lookProgress = {
   },
 };
 
+const TEXT =
+  'You will build and prove simulators of satellites together with our engineers in Toulouse. ';
+
+// A posting in the parts of its standard form, with headings and words without a break.
+export const FORM = [
+  { part: 'summary', lines: [TEXT, TEXT].map((text) => ({ text, is_heading: false })) },
+  {
+    part: 'responsibilities',
+    lines: [
+      { text: 'Développement et industrialisation des démonstrateurs :', is_heading: true },
+      { text: TEXT, is_heading: false },
+      { text: 'https://example.com/a-long-link/that-has-no/place-to-break-anywhere', is_heading: false },
+      { text: 'Documentation :', is_heading: true },
+      { text: TEXT, is_heading: false },
+    ],
+  },
+  { part: 'requirements', lines: [{ text: TEXT.repeat(3), is_heading: false }] },
+  {
+    part: 'tools',
+    lines: ['Python', 'ContinuousIntegrationAndDeliveryPlatformWithALongName', 'C++'].map((text) => ({
+      text,
+      is_heading: false,
+    })),
+  },
+  { part: 'conditions', lines: [{ text: 'Durée : 6 mois', is_heading: false }] },
+];
+
 const REASONS = [
   {
     name: 'field',
@@ -235,8 +262,6 @@ const REASONS = [
     reason: 'Of the 8 tools that the text names, 4 are in your Career Database.',
   },
 ];
-const TEXT =
-  'You will build and prove simulators of satellites together with our engineers in Toulouse. ';
 
 /** The answer to a request of the Job Digest and its status, or nothing for another path. */
 export function answerDigest(path, method, body) {
@@ -251,7 +276,7 @@ export function answerDigest(path, method, body) {
     case 'POST copied-page':
       return [{ digest: DIGEST, read: 25, added: 14, known: 3, left_out: 8 }];
     case 'GET jobs':
-      return [{ ...found, text: `${TEXT.repeat(4)}\n\n`.repeat(12), fit_parts: REASONS }];
+      return [{ ...found, text: `${TEXT.repeat(4)}\n\n`.repeat(12), form: FORM, fit_parts: REASONS }];
     case 'PUT jobs decision':
       return [{ ...found, decision: JSON.parse(body).decision }];
     case 'POST jobs application':

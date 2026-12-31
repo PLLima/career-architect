@@ -63,6 +63,18 @@ export type BriefPart =
   | 'other';
 export type PostingBrief = Record<BriefPart, string[]>;
 
+/** A line of a posting in its own words. A heading stands above the lines after it. */
+export interface SortedLine {
+  text: string;
+  is_heading: boolean;
+}
+
+/** One part of the standard form, sorted without a model. */
+export interface SortedPart {
+  part: BriefPart;
+  lines: SortedLine[];
+}
+
 /** What is true of a position for everybody. */
 export interface PostingInput {
   company: string;
@@ -77,6 +89,8 @@ export interface PostingInput {
 
 export interface Posting extends PostingInput {
   brief: PostingBrief;
+  /** Its text sorted without a model, as long as `brief` is empty; empty when it shows no parts. */
+  form: SortedPart[];
   /** Its text was changed after `brief` was written from it. */
   is_brief_outdated: boolean;
   /** The text as it is now and the form as it is, as the service names them; "" when it fits. */

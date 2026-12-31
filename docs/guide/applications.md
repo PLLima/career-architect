@@ -38,7 +38,7 @@ The row of stages follows what really happened. An application that begins with 
 
 ## The job posting in one form
 
-Every posting is written once in English and in the same nine parts, so that you can compare positions:
+Every posting is shown in the same nine parts, so that you can compare positions:
 
 1. In short
 2. What you would do
@@ -50,7 +50,9 @@ Every posting is written once in English and in the same nine parts, so that you
 8. The company
 9. Other details
 
-This happens right after saving in Cloud Mode, or with **Put in English with AI**. Your answers and notes are translated, too. The original texts stay one click away, and job titles keep their original names. A line with a number that is not in the posting is left out and named.
+**Without AI**, the app sorts the text of the posting into these parts by its headings and by how its lines begin. The words stay those of the posting, in its language. A line can end up in the wrong part, and a posting that shows no tasks and no profile is left as it is.
+
+**With AI**, the posting is summed up in English. This happens right after saving in Cloud Mode, or with **Put in English with AI**. Your answers and notes are translated, too. The original texts stay one click away and are what your documents are written from, and job titles keep their original names. A line with a number that is not in the posting is left out and named.
 
 ### When you change the text of a posting
 

@@ -82,6 +82,18 @@ class TestTree(unittest.TestCase):
         item, other = list(root.every("li"))
         self.assertIs(item.parent, other.parent)
 
+    def test_the_points_of_a_list(self) -> None:
+        """Each begins with a mark, however deep its text is, and nothing else does."""
+        root = read_tree(
+            "<p>Tasks</p><ul><li><div><p>Paint <b>walls</b></p><p>with care</p></div></li>"
+            "<li> </li><li>Clean<ul><li>brushes</ul></ul><p>Bye</p>"
+        )
+        self.assertEqual(
+            list(filter(None, text_of(root, points=True).split("\n"))),
+            ["Tasks", "- Paint walls", "with care", "- Clean", "- brushes", "Bye"],
+        )
+        self.assertNotIn("-", text_of(root))
+
     def test_a_page_that_never_ends_going_deeper(self) -> None:
         """What is deeper than any page that people read stays on one level."""
         root = read_tree("<div>" * 5_000 + "deep")

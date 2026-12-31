@@ -78,7 +78,9 @@ function EnglishNotice({
             application.posting.status === 'none' ||
             !application.posting.description
               ? 'Some of its texts are not in English yet.'
-              : 'The job posting is not in its standard English form yet.'}
+              : application.posting.form.length > 0
+                ? 'The job posting is sorted without AI. AI can also sum it up in English.'
+                : 'The job posting is not in its standard English form yet.'}
           </span>
           <button
             type="button"

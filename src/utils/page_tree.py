@@ -6,7 +6,7 @@ of a job, which one is a filter next to the list, and where the list goes on.
 from __future__ import annotations
 
 import re
-from collections.abc import Container, Iterator, Mapping, Sequence
+from collections.abc import Container, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import SplitResult, urljoin, urlsplit
@@ -52,6 +52,8 @@ _LINES = frozenset(
     ]
 )
 _CELLS = frozenset({"td", "th"})
+# Stands for the mark of a point until the line it belongs to is known.
+_POINT = "\x00"
 
 
 @dataclass(eq=False)
@@ -151,11 +153,28 @@ def _with_gaps(children: Sequence[Element | str], apart: str) -> Iterator[Elemen
         before = child
 
 
-def text_of(element: Element, without: Container[Element] = (), apart: str = " ") -> str:
+def _with_points(lines: Iterable[str]) -> Iterator[str]:
+    """The lines, with a mark before each that begins a point, however deep its text is."""
+    is_point = False
+    for line in lines:
+        text = line.replace(_POINT, " ").strip()
+        is_point = is_point or _POINT in line
+        if text or not is_point:
+            yield f"- {text}" if is_point else text
+            is_point = False
+
+
+def text_of(
+    element: Element,
+    without: Container[Element] = (),
+    apart: str = " ",
+    points: bool = False,
+) -> str:
     """
     The readable text in an element: a line where the page has one, at most one empty line
     between two others, and nothing of the elements in `without`. Two elements side by side,
-    which only the look of the page keeps `apart`, do not become one word.
+    which only the look of the page keeps `apart`, do not become one word. With `points`, those
+    of a list begin with a mark, for who reads the text of a job.
     """
     parts: list[str] = []
     waiting: list[Element | str] = [element]
@@ -165,9 +184,11 @@ def text_of(element: Element, without: Container[Element] = (), apart: str = " "
             parts.append(part)
         elif not (part.is_skipped or part.tag == "title" or part in without):
             gap = "\n" if part.tag in _LINES else " " if part.tag in _CELLS else ""
-            waiting += [gap, *list(_with_gaps(part.children, apart))[::-1], gap]
-    lines = (" ".join(line.split()) for line in "".join(parts).split("\n"))
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+            mark = f"{gap}{_POINT}" if points and part.tag == "li" else gap
+            waiting += [gap, *list(_with_gaps(part.children, apart))[::-1], mark]
+    lines = [" ".join(line.split()) for line in "".join(parts).split("\n")]
+    said = "\n".join(_with_points(lines) if points else lines)
+    return re.sub(r"\n{3,}", "\n\n", said).strip()
 
 
 def address_of(target: str, url: str) -> SplitResult | None:

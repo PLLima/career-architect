@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Application, EnglishDraft } from '../../api/applicationTypes';
+import type { Application, EnglishDraft, SortedPart } from '../../api/applicationTypes';
 import { ApiError, type StudioApiClient } from '../../api/client';
 import { useEnglishTexts } from '../../hooks/useEnglishTexts';
 import { useMatchChecks } from '../../hooks/useMatchChecks';
@@ -13,6 +13,7 @@ import {
 import { accessibilityProblems } from '../../test/axe';
 import { createMockApi } from '../../test/mockStudioApi';
 import { announcementRegion } from '../../utils/announce';
+import { NO_BRIEF } from './applicationMeta';
 import { ApplicationsView } from './ApplicationsView';
 
 const MODEL = { provider: 'gemini', geminiTier: 'free' } as const;
@@ -50,6 +51,16 @@ function Harness({ api }: { api: StudioApiClient }) {
   );
 }
 
+const SORTED: SortedPart[] = [
+  {
+    part: 'responsibilities',
+    lines: [
+      { text: 'Your week:', is_heading: true },
+      { text: 'Build engines', is_heading: false },
+    ],
+  },
+];
+
 async function show(application: Application = OUTDATED) {
   const api = createMockApi();
   vi.spyOn(api, 'fetchApplications').mockResolvedValue([application]);
@@ -79,6 +90,30 @@ async function edit(api: StudioApiClient, changed: Application, fields: Record<s
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   return update.mock.calls.at(-1)![1].brief;
 }
+
+describe('a posting that no model has read', () => {
+  it('shows its text sorted, and offers to write the form with AI', async () => {
+    const posting = { ...POSTING, brief: NO_BRIEF, form: SORTED };
+    await show(makeApplication({ posting, needs_english: true }));
+    const shown = part('Job posting');
+    expect(shown.getByRole('heading', { name: 'What you would do' })).toBeVisible();
+    expect(shown.getByText('Your week:')).toBeVisible();
+    expect(shown.getByRole('listitem')).toHaveTextContent('Build engines');
+    expect(shown.getByText(/^Sorted without AI/)).toBeVisible();
+    expect(screen.getByText(/^The job posting is sorted without AI\. AI can also/)).toBeVisible();
+    expect(button('Put in English with AI')).toBeEnabled();
+    expect(shown.getByRole('button', { name: 'Original text: Job posting' })).toBeVisible();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
+  it('says what is missing when its text shows no parts', async () => {
+    await show(
+      makeApplication({ posting: { ...POSTING, brief: NO_BRIEF }, needs_english: true }),
+    );
+    expect(screen.getByText(/not in its standard English form yet/)).toBeVisible();
+    expect(part('Job posting').queryByText(/^Sorted without AI/)).not.toBeInTheDocument();
+  });
+});
 
 describe('a standard form that is out of date', () => {
   it('stays, and says so with the posting and with its match', async () => {

@@ -136,7 +136,13 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     digestPosting: async () => {
       await open();
       await job(1).getByRole('button', { name: 'Read the Posting' }).click();
-      await page.getByText(/You will build and prove/).waitFor();
+      await page.getByText('What you would do').waitFor();
+    },
+    digestPostingText: async () => {
+      await open();
+      await job(1).getByRole('button', { name: 'Read the Posting' }).click();
+      await page.getByRole('tab', { name: 'Original Text' }).click();
+      await page.getByText(/You will build and prove/).first().waitFor();
     },
     // What the list of a job does not say, and an application needs.
     digestIncomplete: async () => {

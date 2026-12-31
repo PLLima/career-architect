@@ -726,6 +726,7 @@ class FoundJobTest(DigestApiTest):
         with self._read(ReadPage(ENGINEER.url, "Engineer", text)) as read:
             details = self._post(f"{self.path}/text")
         read.assert_called_once_with(ENGINEER.url)
+        self.assertIn("responsibilities", [part["part"] for part in details["form"]])
         self.assertIn("trading strategies", details["text"])
         self.assertEqual((details["company"], details["countries"]), ("Acme", ["France"]))
         self.assertEqual(self.client.get(f"/api/digest{self.path}").json(), details)

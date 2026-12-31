@@ -40,6 +40,7 @@ from src.api.application_schemas import (
     StatusStep,
     StoredAnswer,
 )
+from src.api.posting_view import sorted_posting
 from src.api.profile_schemas import DocumentArchiveCollection
 from src.db.application_match import read_match, stored_match
 from src.db.application_records import (
@@ -229,16 +230,19 @@ def _replace_posting(fields: Mapping[str, Any]) -> dict[str, Any]:
 
 def _format_posting(record: Mapping[str, Any]) -> PostingSchema:
     brief, is_outdated = _read_brief(record), _is_form_outdated(record)
+    company, title = read_text(record, "company"), read_text(record, "title")
+    description = read_text(record, "description")
     return PostingSchema(
-        company=read_text(record, "company"),
-        title=read_text(record, "title"),
+        company=company,
+        title=title,
         country=read_text(record, "country"),
-        description=read_text(record, "description"),
+        description=description,
         external_id=read_text(record, "externalId"),
         status=read_text(record, "status") or "unknown",
         brief=brief,
+        form=[] if brief.stored() else sorted_posting(description, title, company),
         is_brief_outdated=is_outdated,
-        text_basis=basis_of(read_text(record, "description")) if is_outdated else "",
+        text_basis=basis_of(description) if is_outdated else "",
         form_hash=hash_of(brief.stored()) if is_outdated else "",
         fetched_at=read_moment(record.get("fetchedAt")),
     )

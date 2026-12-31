@@ -149,6 +149,7 @@ export function makeApplication({
       external_id: 'REQ-1234',
       status: 'open',
       brief: makeBrief(),
+      form: [],
       is_brief_outdated: false,
       text_basis: '',
       form_hash: '',

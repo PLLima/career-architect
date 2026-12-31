@@ -41,7 +41,7 @@ Without a choice of yours, the digest follows your Career Database:
 
 **Found Jobs** has a search, filters and sorting, and marks what is new. For each job, you can:
 
-- **Read the Posting**, or open its page in your browser.
+- **Read the Posting**: sorted into the same parts for every job, such as what you would do and what they ask for, without AI. **Original Text** shows it as it was written, and **Open Page** opens it in your browser.
 - **Save** it for later, or put it aside with **Not for Me**. Both can be undone.
 - **Add to Applications**, which takes the posting along.
 - **Write a Resume**, which also adds the application and opens the Document Studio with the posting.

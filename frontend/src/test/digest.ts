@@ -44,7 +44,17 @@ export const makeFoundJob = (patch: Partial<FoundJob> = {}): FoundJob => ({
 /** The same job with its text and what its number is made of. */
 export const makeFoundJobDetails = (patch: Partial<FoundJobDetails> = {}): FoundJobDetails => ({
   ...makeFoundJob(),
-  text: 'You will build simulators in Python.',
+  text: 'Your missions\nYou will build simulators in Python.',
+  form: [
+    {
+      part: 'responsibilities',
+      lines: [
+        { text: 'Simulators', is_heading: true },
+        { text: 'You will build simulators in Python.', is_heading: false },
+      ],
+    },
+    { part: 'tools', lines: [{ text: 'Python', is_heading: false }] },
+  ],
   fit_parts: [
     {
       name: 'field',

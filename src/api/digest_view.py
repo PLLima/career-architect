@@ -28,6 +28,7 @@ from src.api.digest_schemas import (
     LookState,
 )
 from src.api.digest_wishes import DigestSettings, wanted_by
+from src.api.posting_view import sorted_posting
 from src.db.found_jobs import FoundJobStore
 from src.db.job_digest import OwnSource, StoredDigest
 from src.utils.digest_fit import FittingJob, JobJudge
@@ -266,7 +267,12 @@ class DigestNow:
             )
             for part in one.fit.parts
         ]
-        return FoundJobDetails(**self._fields_of(one), text=job.text, fit_parts=parts)
+        return FoundJobDetails(
+            **self._fields_of(one),
+            text=job.text,
+            form=sorted_posting(job.text, job.title, job.company),
+            fit_parts=parts,
+        )
 
     def _compared(self, job: FoundJob) -> FittingJob:
         texts = {job.id: job.text}

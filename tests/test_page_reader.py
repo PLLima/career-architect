@@ -309,7 +309,7 @@ class TestWhatIsRead(unittest.TestCase):
         self.assertEqual(page.title, "Embedded Engineer | Acme")
         self.assertEqual(
             page.text.split("\n\n"),
-            ["Embedded Engineer", "Rust & C++", "Tests", "Start March", POSTING.strip()],
+            ["Embedded Engineer", "- Rust & C++", "- Tests", "Start March", POSTING.strip()],
         )
         self.assertFalse(page.is_cut)
         self.assertEqual(page.url, LINK)

@@ -411,7 +411,9 @@ describe('what comes after a found job', () => {
     const { api } = await renderDigest(DIGEST);
     vi.spyOn(api, 'fetchFoundJob')
       .mockRejectedValueOnce(new Error('No connection.'))
-      .mockResolvedValue(makeFoundJobDetails({ text: 'First line.\n<b>Second</b> line.' }));
+      .mockResolvedValue(
+        makeFoundJobDetails({ text: 'First line.\n<b>Second</b> line.\n- A point', form: [] }),
+      );
     const read = within(card('Simulation Intern')).getByRole('button', { name: 'Read the Posting' });
     read.focus();
     fireEvent.click(read);
@@ -420,10 +422,28 @@ describe('what comes after a found job', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('No connection.');
     press(dialog, 'Try Again');
     // The text is shown as it is, never as a page.
-    expect(await within(dialog).findByText(/First line\.\s<b>Second<\/b> line\./)).toBeVisible();
+    expect(await within(dialog).findByText('<b>Second</b> line.')).toBeVisible();
+    expect(within(dialog).getByRole('listitem')).toHaveTextContent('A point');
+    expect(within(dialog).queryByRole('tablist')).not.toBeInTheDocument();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(read).toHaveFocus();
+  });
+
+  it('sorts a posting into the parts of the standard form, and keeps its own text', async () => {
+    const { api } = await renderDigest(DIGEST);
+    vi.spyOn(api, 'fetchFoundJob').mockResolvedValue(makeFoundJobDetails());
+    press(card('Simulation Intern'), 'Read the Posting');
+    const dialog = within(screen.getByRole('dialog', { name: 'Simulation Intern' }));
+    const part = async (name: string) =>
+      within((await dialog.findByRole('heading', { name })).closest('section')!);
+    const tasks = await part('What you would do');
+    expect(tasks.getByText('Simulators')).toBeVisible();
+    expect(tasks.getByRole('listitem')).toHaveTextContent('You will build simulators in Python.');
+    expect((await part('Tools and technologies')).getByRole('listitem')).toHaveTextContent('Python');
+    fireEvent.click(dialog.getByRole('tab', { name: 'Original Text' }));
+    expect(dialog.getByRole('tabpanel')).toHaveTextContent(/^Your missionsYou will build/);
+    expect(dialog.queryByText('What you would do')).not.toBeInTheDocument();
   });
 
   it('reads the page of a job whose text is not known yet, once', async () => {

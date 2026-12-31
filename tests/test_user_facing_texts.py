@@ -47,10 +47,20 @@ def _docstrings(tree: ast.AST) -> set[int]:
     return {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
 
 
+def _patterns(tree: ast.AST) -> set[int]:
+    """Ids of the constants that search a text: nobody reads them, and many are not English."""
+    return {
+        id(part)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "re.compile"
+        for part in ast.walk(node)
+    }
+
+
 def _messages(path: Path) -> list[tuple[int, str]]:
-    """Line and text of every sentence-like string in a module, docstrings aside."""
+    """Line and text of every sentence in a module, docstrings and search patterns aside."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    skipped = _docstrings(tree)
+    skipped = _docstrings(tree) | _patterns(tree)
     return [
         (node.lineno, node.value)
         for node in ast.walk(tree)

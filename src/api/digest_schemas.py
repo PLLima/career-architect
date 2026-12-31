@@ -8,6 +8,7 @@ from pydantic import BaseModel, BeforeValidator, Field, StrictBool
 
 from src.api.digest_wishes import DigestSettings
 from src.api.entered_values import entered_value
+from src.api.posting_view import SortedPart
 from src.utils.digest_person import FieldOrigin
 from src.utils.entry_checks import check_line
 from src.utils.found_jobs import MAX_NAME_CHARS, Decision
@@ -230,6 +231,8 @@ class FoundJobDetails(FoundJobSchema):
     """A job with its text and the reasons for its number."""
 
     text: str
+    # The text in the parts of the standard form; empty when it does not show them.
+    form: list[SortedPart]
     fit_parts: list[JobFitPart]
 
 

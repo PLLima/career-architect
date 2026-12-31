@@ -10,6 +10,7 @@ import { EnglishResult } from './EnglishResult';
 import { OriginalText } from './OriginalText';
 import { OutdatedNote } from './OutdatedNote';
 import { PostingBriefView } from './PostingBriefView';
+import { PostingFormView } from './PostingFormView';
 
 interface PostingPartProps {
   posting: Posting;
@@ -82,7 +83,18 @@ export function PostingPart({ posting, run, blocked, onRenew, onKeep, onStop }: 
           )}
         </div>
       )}
-      {hasForm && <PostingBriefView brief={posting.brief} />}
+      {hasForm ? (
+        <PostingBriefView brief={posting.brief} />
+      ) : (
+        posting.form.length > 0 && (
+          <>
+            <p className="cursor-text select-text text-xs text-text-muted">
+              Sorted without AI, in the words of the job posting.
+            </p>
+            <PostingFormView parts={posting.form} />
+          </>
+        )
+      )}
       <OriginalText text={posting.description} subject="Job posting" />
       {!hasForm && !posting.description && (
         <p className="cursor-text select-text text-xs text-text-muted">

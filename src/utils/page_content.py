@@ -136,7 +136,8 @@ def _main_part(root: Element) -> Element:
 def _without_other_jobs(part: Element, found: JobList | None) -> str:
     """The text of the page of a job without the similar ones that it lists."""
     cards = found.cards if found else ()
-    return text_of(part, without={card for card in cards if len(text_of(card)) < _CARD_CHARS})
+    similar = {card for card in cards if len(text_of(card)) < _CARD_CHARS}
+    return text_of(part, without=similar, points=True)
 
 
 def _problem_of(root: Element, text: str) -> str:
@@ -151,7 +152,8 @@ def _problem_of(root: Element, text: str) -> str:
 
 def _shows(text: str, posting: JobPosting) -> bool:
     """Whether the text of a page has what its data says about the job."""
-    lines = sentences_of(posting.text).split("\n\n")
+    # The page can show as points what its data has as lines.
+    lines = [line.removeprefix("- ") for line in sentences_of(posting.text).split("\n\n")]
     return sum(line in text for line in lines) > len(lines) / 2
 
 
@@ -203,7 +205,7 @@ def read_html(html: str, url: str, first: ListPart | None = None) -> PageContent
     if len(postings) == 1 and not first:
         return _posting_page(root, url, title, postings[0])
     part = _main_part(root)
-    whole = text_of(part)
+    whole = text_of(part, points=True)
     named = None if first else posting_in(values, url)
     if named and not _shows(whole, named):
         return _posting_page(root, url, title, named)

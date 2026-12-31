@@ -1,4 +1,4 @@
-import type { MatchLevel } from './applicationTypes';
+import type { MatchLevel, SortedPart } from './applicationTypes';
 
 /** For whom a job is. `unclear`: for students or beginners, but nobody says which of them. */
 export type JobLevel =
@@ -192,6 +192,8 @@ export interface FitPart {
 
 export interface FoundJobDetails extends FoundJob {
   text: string;
+  /** The text in the parts of the standard form; empty when it does not show them. */
+  form: SortedPart[];
   fit_parts: FitPart[];
 }
 

@@ -1,12 +1,50 @@
 import { Loader2 } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
-import type { FoundJob } from '../../api/digestTypes';
+import type { FoundJob, FoundJobDetails } from '../../api/digestTypes';
 import type { JobDigest } from '../../hooks/useJobDigest';
 import { useLoaded } from '../../hooks/useLoaded';
+import { PostingFormView } from '../applications/PostingFormView';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { DialogFrame } from '../ui/DialogFrame';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
+import { PlainText } from '../ui/PlainText';
+import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
+
+const TABS = [
+  { value: 'sorted', label: 'Sorted' },
+  { value: 'original', label: 'Original Text' },
+] as const;
+
+/** What a posting says: sorted into the same parts for every job, or as it is on its page. */
+function PostingContent({ text, form }: Pick<FoundJobDetails, 'text' | 'form'>) {
+  const [tab, setTab] = useState<(typeof TABS)[number]['value']>('sorted');
+  const idBase = useId();
+  if (!text) {
+    return (
+      <p className="cursor-text select-text text-xs text-text-primary">
+        The page of this job has no text that the app can read.
+      </p>
+    );
+  }
+  if (form.length === 0) {
+    return <PlainText text={text} />;
+  }
+  return (
+    <>
+      <SegmentedTabs
+        label="How the job posting is shown"
+        idBase={idBase}
+        tabs={TABS}
+        value={tab}
+        onChange={setTab}
+      />
+      <TabPanel idBase={idBase} value={tab} className="mt-4">
+        {tab === 'sorted' ? <PostingFormView parts={form} headingLevel="h3" /> : <PlainText text={text} />}
+      </TabPanel>
+    </>
+  );
+}
 
 interface PostingTextDialogProps {
   api: StudioApiClient;
@@ -55,7 +93,7 @@ export function PostingTextDialog({ api, job, replaceJob, onClose }: PostingText
         role="region"
         aria-label="Text of the job posting"
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
+        className="@container min-h-0 flex-1 overflow-y-auto px-5 py-4"
       >
         {error ? (
           <div role="alert" className="flex flex-wrap items-center gap-3 text-xs text-danger">
@@ -65,9 +103,7 @@ export function PostingTextDialog({ api, job, replaceJob, onClose }: PostingText
             </button>
           </div>
         ) : value ? (
-          <p className="cursor-text select-text whitespace-pre-wrap text-xs leading-relaxed wrap-anywhere text-text-primary">
-            {value.text || 'The page of this job has no text that the app can read.'}
-          </p>
+          <PostingContent text={value.text} form={value.form} />
         ) : (
           <p role="status" className="flex items-center gap-2 text-xs text-text-muted">
             <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />

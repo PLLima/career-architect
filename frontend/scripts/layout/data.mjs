@@ -1,4 +1,4 @@
-import { answerDigest } from './digest.mjs';
+import { answerDigest, FORM } from './digest.mjs';
 
 /** Invented answers of the background service, long enough to test every view. */
 const API_PORT = '8000';
@@ -474,6 +474,7 @@ const application = (index) => {
       external_id: '!X_TEST_AB_EXAMPLE27-WITH-A-VERY-LONG-REFERENCE-WITHOUT-A-BREAK',
       status: ['open', 'closed', 'none'][index % 3],
       brief: index % 4 === 3 ? NO_BRIEF : BRIEF,
+      form: index % 4 === 3 && index !== 7 ? FORM : [],
       is_brief_outdated: index === 1,
       text_basis: index === 1 ? 'a'.repeat(64) : '',
       form_hash: index === 1 ? 'b'.repeat(64) : '',

@@ -11,6 +11,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 from src.api.entered_values import checked, entered_value
+from src.api.posting_view import SortedPart
 from src.api.profile_schemas import ArchivedDocumentSchema
 from src.utils.application_status import (
     Stage,
@@ -290,6 +291,9 @@ class PostingSchema(BaseModel):
     external_id: str = ""
     status: str = "unknown"
     brief: PostingBrief = Field(default_factory=PostingBrief)
+    # The text in the same parts, sorted without a model, as long as there is no `brief`. It is
+    # worked out for the answer and never stored.
+    form: list[SortedPart] = Field(default_factory=list)
     # The text was changed after `brief` was written from it. `False` when nobody knows.
     is_brief_outdated: bool = False
     # Of an outdated form only: what says as `brief_basis` and `replaces` of an `EnglishInput`

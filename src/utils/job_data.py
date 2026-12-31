@@ -224,7 +224,8 @@ def _prose_in(value: Any, heading: str = "", depth: int = 0) -> Iterator[tuple[s
             yield heading, prose_of(value)
     elif isinstance(value, list) and value and depth < _MAX_DEPTH:
         if all(isinstance(item, str) for item in value):
-            yield heading, "\n".join(f"- {prose_of(item)}" for item in value if item)
+            points = (prose_of(item).removeprefix("- ") for item in value if item)
+            yield heading, "\n".join(f"- {point}" for point in points)
         else:
             for item in value:
                 yield from _prose_in(item, heading, depth + 1)

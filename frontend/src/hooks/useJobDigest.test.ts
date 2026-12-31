@@ -29,7 +29,7 @@ function lookOf(api: StudioApiClient) {
 describe('useJobDigest', () => {
   let api: StudioApiClient;
   let fetchDigest: MockInstance<StudioApiClient['fetchDigest']>;
-  const due = makeDigest({ look: { is_due: true, left_today: 2 } });
+  const due = makeDigest({ look: { is_due: true } });
 
   beforeEach(() => {
     api = new StudioApiClient('');
@@ -53,10 +53,7 @@ describe('useJobDigest', () => {
     ['the very first time', makeDigest({ look: { is_due: true, state: 'never' } })],
     [
       'when the switch is off',
-      makeDigest({
-        settings: { ...makeDigest().settings, starts_by_itself: false },
-        look: { is_due: true },
-      }),
+      makeDigest({ look: { is_due: true, starts_by_itself: false } }),
     ],
     ['when today had its look', makeDigest()],
   ])('starts no look by itself %s', async (_when, digest: Digest) => {
@@ -136,8 +133,8 @@ describe('useJobDigest', () => {
     [
       'it is refused',
       (sender: ReturnType<typeof lookOf>['sender']) =>
-        sender.breakOff(new ApiError('Both looks of today are used.', 409)),
-      'Both looks of today are used.',
+        sender.breakOff(new ApiError('A look for jobs is already under way.', 409)),
+      'A look for jobs is already under way.',
     ],
   ])('says why a look ended when %s', async (_when, end, message) => {
     const { sender } = lookOf(api);
@@ -147,6 +144,44 @@ describe('useJobDigest', () => {
     await act(async () => end(sender));
     await waitFor(() => expect(result.current.look.error).toBe(message));
     expect(fetchDigest).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the jobs of the lists while their texts are still being read', async () => {
+    const { sender } = lookOf(api);
+    const { result } = open();
+    await waitFor(() => expect(result.current.digest).not.toBeNull());
+    act(() => void result.current.start(false));
+    act(() => sender.say(makeProgress({ done: 4 })));
+    expect(fetchDigest).toHaveBeenCalledTimes(1);
+    const early = makeFoundJob({ id: 'early' });
+    fetchDigest.mockResolvedValueOnce(makeDigest({ jobs: [early], look: { state: 'running' } }));
+    act(() => sender.say(makeProgress({ phase: 'texts', done: 0 })));
+    act(() => sender.say(makeProgress({ phase: 'texts', done: 1 })));
+    await waitFor(() => expect(result.current.digest?.jobs).toEqual([early]));
+    expect(fetchDigest).toHaveBeenCalledTimes(2);
+    // How the look stands is told by its progress, and not by what was stored in the middle.
+    expect(result.current.digest?.look.state).toBe('finished');
+    expect(result.current.isElsewhere).toBe(false);
+  });
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('No connection.'))],
+    ['comes after the end', () => new Promise<Digest>(() => undefined)],
+  ])('ends well when asking for these jobs %s', async (_how, answer) => {
+    const { sender } = lookOf(api);
+    const { result } = open();
+    await waitFor(() => expect(result.current.digest).not.toBeNull());
+    act(() => void result.current.start(false));
+    fetchDigest.mockImplementationOnce(answer);
+    await act(async () => sender.say(makeProgress({ phase: 'texts' })));
+    const found = makeDigest({ jobs: [makeFoundJob({ id: 'late' })] });
+    await act(async () => {
+      sender.say({ event: 'done', data: { digest: found } });
+      sender.end();
+    });
+    expect(result.current.digest).toEqual(found);
+    expect(result.current.loadError).toBe('');
+    expect(result.current.look).toMatchObject({ isRunning: false, error: '' });
   });
 
   it('says why it could not be loaded, until it can', async () => {

@@ -28,3 +28,5 @@ export function useLoaded<T>(load: (signal: AbortSignal) => Promise<T>, failure:
     },
   };
 }
+
+export type Loaded<T> = ReturnType<typeof useLoaded<T>>;

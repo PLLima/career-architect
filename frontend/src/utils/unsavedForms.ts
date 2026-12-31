@@ -9,6 +9,7 @@ import {
   DIGEST_DRAFT_KEY,
   ENTRY_DRAFT_KEY,
   PROFILE_DRAFT_KEY,
+  SOURCE_DRAFT_KEY,
 } from './workKeys';
 
 /** The forms of an application, by the name its draft is kept under. */
@@ -16,16 +17,16 @@ export const APPLICATION_FORMS = ['new', 'status', 'stages', 'details', 'posting
 
 /** The forms of the Job Digest, by the name its draft is kept under, and what each is about. */
 export const DIGEST_FORMS = {
-  wanted: 'what you look for',
-  source: 'a new list of jobs',
+  wanted: { key: DIGEST_DRAFT_KEY, subject: 'what you look for' },
+  source: { key: SOURCE_DRAFT_KEY, subject: 'a new list of jobs' },
 } as const;
 export type DigestForm = keyof typeof DIGEST_FORMS;
 
-/** The form of the Job Digest that somebody left without saving. */
-export const keptDigestForm = (): DigestForm | undefined => {
-  const kind = keptDraftOf(DIGEST_DRAFT_KEY)?.kind;
-  return (Object.keys(DIGEST_FORMS) as DigestForm[]).find((form) => form === kind);
-};
+/** The forms of the Job Digest that somebody left without saving. */
+export const keptDigestForms = (): DigestForm[] =>
+  (Object.keys(DIGEST_FORMS) as DigestForm[]).filter(
+    (form) => keptDraftOf(DIGEST_FORMS[form].key)?.kind === form,
+  );
 
 /** Forms with unsaved changes in one place of the app. */
 export interface UnsavedForms {
@@ -50,7 +51,7 @@ function entryName(kind: string, id: string): string | null {
 /** Every form that still waits to be saved, by the place that has it. */
 export function unsavedForms(): UnsavedForms[] {
   const applicationForm = keptDraftOf(APPLICATION_DRAFT_KEY)?.kind;
-  const digestForm = keptDigestForm();
+  const digestForms = keptDigestForms();
   const entry = keptDraftOf(ENTRY_DRAFT_KEY);
   const name = entry && entryName(entry.kind, entry.id);
   const career = [
@@ -70,11 +71,11 @@ export function unsavedForms(): UnsavedForms[] {
           },
         ]
       : []),
-    ...(digestForm
+    ...(digestForms.length > 0
       ? [
           {
             place: 'Job Digest' as const,
-            subjects: [DIGEST_FORMS[digestForm]],
+            subjects: digestForms.map((form) => DIGEST_FORMS[form].subject),
             section: 'core' as const,
             goesOn: null,
           },
@@ -95,7 +96,7 @@ export function unsavedForms(): UnsavedForms[] {
 
 const DRAFT_KEYS: Record<UnsavedForms['place'], readonly string[]> = {
   Applications: [APPLICATION_DRAFT_KEY],
-  'Job Digest': [DIGEST_DRAFT_KEY],
+  'Job Digest': [DIGEST_DRAFT_KEY, SOURCE_DRAFT_KEY],
   'Career Database': [ENTRY_DRAFT_KEY, PROFILE_DRAFT_KEY],
 };
 

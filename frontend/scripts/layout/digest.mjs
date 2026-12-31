@@ -22,22 +22,62 @@ const COUNTRIES = [
   'Poland', 'Czechia', 'Hungary', 'Greece', 'Romania', 'Estonia', 'Latvia', 'Lithuania',
   'Brazil', 'Canada', 'United States', 'Japan', 'Singapore', 'Australia',
 ];
-const FIELDS = [
-  ['f0', 'Compilers and Formal Methods 0', 'focus_area'],
-  ['f1', 'Compilers and Formal Methods 1', 'focus_area'],
-  ['machine_learning', 'Machine Learning', 'extra'],
-  ['quant', 'Quantitative Finance', 'extra'],
-  ['software', 'Software Engineering', 'extra'],
-  ['data', 'Data', 'extra'],
-  ['aerospace', 'Aerospace and Defense', 'extra'],
-  ['robotics', 'Robotics and Autonomous Systems', 'extra'],
-];
+/** The chapters of the fields of work with as many fields as the service has. */
+const CHAPTERS = {
+  '': ['Compilers and Formal Methods', 'Simulation of Autonomous Vehicles and Satellites'],
+  'Computers and Data': [
+    'Software Engineering', 'Data', 'Machine Learning and AI', 'Systems, Cloud and IT Support',
+    'Embedded, Chips and Robotics', 'Cybersecurity', 'Games', 'Product Management',
+  ],
+  'Engineering and Science': [
+    'Mechanical, Aerospace and Automotive Engineering', 'Electrical and Electronics Engineering',
+    'Chemistry and Process Engineering', 'Energy and Environment', 'Science and Research',
+  ],
+  'Building, Making and Moving': [
+    'Purchasing and Logistics', 'Construction and Civil Engineering', 'Manufacturing and Quality',
+    'Skilled Trades and Maintenance', 'Farming, Nature and Animals', 'Driving, Aviation and Shipping',
+  ],
+  'Money and Business': [
+    'Quantitative Finance', 'Finance, Accounting and Tax', 'Banking and Investment', 'Insurance',
+    'Consulting and Strategy', 'Project Management', 'Administration and Operations',
+    'People and Recruiting', 'Law and Compliance', 'Real Estate and Facilities',
+  ],
+  'Selling and Service': [
+    'Sales and Business Development', 'Marketing and Communication', 'Customer Service',
+    'Shops and Retail', 'Hotels, Restaurants and Travel',
+  ],
+  'Science and Health': [
+    'Biology, Pharmacy and Medical Devices', 'Hospitals and Health Care', 'Social Work and Care',
+  ],
+  'People and Public Life': [
+    'Education and Training', 'Public Service and Policy',
+    'Security Guards, Police and Emergency Services',
+  ],
+  'Arts, Media and Design': [
+    'Design and User Experience', 'Architecture and Urban Planning', 'Sport, Beauty and Wellness',
+    'Writing, Media and Languages', 'Film, Music, Arts and Culture',
+  ],
+};
+const FIELDS = Object.entries(CHAPTERS).flatMap(([chapter, names]) =>
+  names.map((name) => ({
+    key: name.toLowerCase().replaceAll(/[^a-z]+/g, '_'),
+    name,
+    chapter,
+    from: chapter ? 'extra' : 'focus_area',
+  })),
+);
+const FIELD_NAMES = FIELDS.map(({ name }) => name);
 const LEVELS = ['strong', 'good', 'partial', 'weak'];
+
+const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
 const job = (index) => ({
   id: `job-${index}`,
-  title: TITLES[index % TITLES.length],
-  company: COMPANIES[index % COMPANIES.length],
+  title: `${TITLES[index % TITLES.length]} - Engineering - Toulouse, France - ACME`,
+  company: `${COMPANIES[index % COMPANIES.length].toUpperCase()} - Internships`,
+  shown_title: TITLES[index % TITLES.length].replace(/ \([^)]*\)$/, ''),
+  shown_company: COMPANIES[index % COMPANIES.length],
+  company_group: index % 4 === 2 ? 'Gamma' : COMPANIES[index % COMPANIES.length],
   // One of them is offered in every country.
   places: index === 1 ? COUNTRIES.map((country) => `Capital, ${country}`) : ['Toulouse, France'],
   countries: index === 1 ? COUNTRIES : ['France'],
@@ -56,10 +96,11 @@ const job = (index) => ({
   experience: index % 5 === 2 ? 2 : null,
   open: index % 4 === 0 ? ['workplace', 'pay', 'start', 'duration'] : [],
   level: ['internship', 'unclear', 'graduate', 'apprenticeship', 'regular'][index % 5],
-  fields: index === 1 ? FIELDS.map(([, name]) => name) : [FIELDS[index % FIELDS.length][1]],
+  fields: index === 1 ? FIELD_NAMES.slice(0, 8) : [FIELD_NAMES[index % 8]],
   url: `https://jobs.example/${index}`,
-  posted_at: index % 4 ? '2026-12-20' : null,
-  first_seen_at: '2026-12-20T08:00:00+00:00',
+  // A few on each day, so that the newest are the ones with the lowest numbers.
+  posted_at: index % 4 ? daysAgo(Math.floor(index / 4)) : null,
+  first_seen_at: `${daysAgo(Math.floor(index / 4))}T12:00:00+00:00`,
   is_new: index % 3 === 1,
   is_closed: index % 10 === 9,
   decision: ['none', 'saved', 'none', 'none', 'none', 'none', 'dismissed'][index % 7],
@@ -78,9 +119,13 @@ const job = (index) => ({
 
 /** One of them says neither who offers it nor where it is. */
 const JOBS = list(42, job).map((one) =>
-  one.id === 'job-3' ? { ...one, company: '', places: [], countries: [] } : one,
+  one.id === 'job-3'
+    ? { ...one, company: '', shown_company: '', company_group: '', places: [], countries: [] }
+    : one,
 );
 
+const CREDIT =
+  'Contains public sector information of an invented country, licensed under its Open Government Licence v3.0.';
 const STATES = [
   { status: 'read' },
   { status: 'read', left_out: 3 },
@@ -89,16 +134,53 @@ const STATES = [
     message: 'The site ended the list after 3,000 jobs, so the rest of it could not be read.',
     total: 13_432,
     read: 3_000,
-    left_out: 100,
+    left_out: 25,
   },
+  { status: 'read', total: 91_250, read: 1_000, is_newest: true },
   {
     status: 'refused',
     message:
       'The site answered that the app reads too much, so it waits until tomorrow. Its jobs are from December 24, 2026.',
   },
+  { status: 'never', read_at: null, total: 0, read: 0, fitting: 0 },
   { status: 'gone', message: 'This list is no longer at its address.' },
 ];
-const GROUPS = ['job_sites', 'quant', 'technology', 'industry'];
+
+/** As many sectors and lists as the service has. */
+const SECTORS = {
+  own: 'Added by you',
+  job_sites: 'Job sites with many employers',
+  health: 'Health and care',
+  education: 'Education',
+  public: 'Public service',
+  nonprofit: 'Charities and international organizations',
+  research: 'Research',
+  building: 'Building and real estate',
+  industry: 'Industry and engineering',
+  energy: 'Energy and environment',
+  mobility: 'Cars, trains and bicycles',
+  aerospace: 'Aerospace and defense',
+  logistics: 'Transport and logistics',
+  retail: 'Shops and consumer goods',
+  food: 'Food and restaurants',
+  travel: 'Hotels, travel and leisure',
+  media: 'Media, culture and sports',
+  marketing: 'Marketing and design',
+  games: 'Video games',
+  banking: 'Banks, insurance and payments',
+  trading: 'Trading and investment',
+  consulting: 'Consulting and accounting',
+  legal: 'Law',
+  staffing: 'Recruitment agencies',
+  pharma: 'Medicines and medical devices',
+  software: 'Software and internet',
+  ai: 'Artificial intelligence and robotics',
+  cyber: 'Cybersecurity',
+  chips: 'Computer chips and electronics',
+  telecom: 'Telephone and internet providers',
+};
+const SECTOR_KEYS = Object.keys(SECTORS);
+const sectorsOf = (keys) => keys.map((key) => ({ key, name: SECTORS[key] }));
 
 function source(index) {
   const { left_out: left = 0, ...state } = STATES[index % STATES.length];
@@ -106,13 +188,20 @@ function source(index) {
     key: `list-${index}`,
     name: `${COMPANIES[index % COMPANIES.length]} ${index + 1}`,
     url: `https://lists.example/${index}`,
-    group: GROUPS[Math.floor(index / 19)],
-    is_on: index % 6 !== 5,
+    // Some chapters are much longer than others.
+    sector: SECTOR_KEYS[1 + (Math.floor(Math.sqrt(index * 7)) % (SECTOR_KEYS.length - 1))],
+    countries: list(index % 5, (number) => COUNTRIES[(index + number * 7) % COUNTRIES.length]),
+    is_everywhere: index % 11 === 4,
+    fields: list(index % 4, (number) => FIELD_NAMES[2 + ((index + number * 5) % 45)]),
+    is_on: index % 19 !== 5,
+    is_wanted: index % 8 === 1,
     read_at: YESTERDAY,
+    is_newest: false,
     message: '',
     total: 1_200,
     read: 1_200,
     fitting: index % 4,
+    credit: index % 6 === 2 ? CREDIT : '',
     left_out: list(left, (number) => ({
       title: TITLES[number % TITLES.length],
       url: `https://jobs.example/left/${number}`,
@@ -122,15 +211,72 @@ function source(index) {
   };
 }
 
-const OWN_LIST = {
-  ...source(0),
-  key: 'own-1',
-  name: 'invented-company-with-a-very-long-name-and-its-graduate-programmes.example',
-  group: 'own',
+const OWN_LISTS = [2, 0].map((state, index) => ({
+  ...source(state),
+  key: `own-${index}`,
+  name: [
+    'invented-company-with-a-very-long-name-and-its-graduate-programmes.example',
+    'My Hospital',
+  ][index],
+  sector: 'own',
+  is_on: true,
+  is_wanted: true,
+}));
+const LISTS = {
+  sectors: sectorsOf(SECTOR_KEYS),
+  sources: [...OWN_LISTS, ...list(3_600, source)],
+};
+
+const SITE_NAMES = [
+  'Example Network', 'Example Search', 'Example Jobs for Graduates', 'Invented Hospital Group',
+  'National Employment Agency of an Invented Country', 'Town Hall',
+];
+const WHY = ['closed', 'browser_only', 'account', 'unread'];
+const site = (index) => {
+  const count = [3, 0, 12, 1][index % 4];
+  const isWanted = index % 9 === 0 || index < 12;
+  return {
+    key: `site-${index}`,
+    name: `${SITE_NAMES[index % SITE_NAMES.length]} ${index + 1}`,
+    kind: index % 3 === 2 ? 'employer' : 'job_site',
+    sectors: index % 4 === 0 ? [] : [SECTOR_KEYS[2 + (index % (SECTOR_KEYS.length - 2))]],
+    fields: index % 3 ? [FIELD_NAMES[2 + (index % 45)]] : [],
+    countries: index % 5 ? [COUNTRIES[index % COUNTRIES.length]] : [],
+    is_wanted: isWanted,
+    searches: isWanted
+      ? list(count, (number) => ({
+          label: `${FIELD_NAMES[number % 4]} in ${COUNTRIES[number % 3]}`,
+          field: FIELD_NAMES[number % 4],
+          country: COUNTRIES[number % 3],
+          url: `https://site-${index}.example/jobs?q=${number}`,
+        }))
+      : [],
+    url: `https://site-${index}.example`,
+    why: WHY[index % WHY.length],
+    is_tried: index % 7 !== 3,
+    note: index % 6 === 1 ? 'Choose the town on the first page; the address cannot do it.' : '',
+  };
+};
+const SITES = {
+  sectors: sectorsOf(SECTOR_KEYS.slice(2)),
+  sites: list(420, site),
+};
+
+/** What a list has that somebody wants to add. */
+const LIST_CHECK = {
+  url: 'https://careers.example/en/jobs/search?q=engineer',
+  name: 'Example Careers',
+  total: 13_432,
+  read: 1_000,
+  is_whole: false,
+  is_newest: true,
+  has_texts: false,
+  fitting: 12,
+  titles: TITLES.slice(0, 5),
+  message: 'The site asks programs to wait ten seconds between two pages, so a look takes longer here.',
 };
 
 const SETTINGS = {
-  starts_by_itself: true,
   fields: null,
   levels: null,
   places: [],
@@ -151,36 +297,28 @@ const SETTINGS = {
 
 const DIGEST = {
   settings: SETTINGS,
-  defaults: { fields: ['f0', 'f1', 'machine_learning', 'quant'], levels: ['internship', 'graduate'] },
-  fields: FIELDS.map(([key, name, from], index) => ({
-    key,
-    name,
-    from,
-    chapter: ['Computers and Data', 'Engineering and Science'][index % 2],
-  })),
-  sources: [...list(75, source), OWN_LIST],
-  searches: ['Example Network', 'Example Search', 'Example Jobs for Graduates'].flatMap((site) =>
-    FIELDS.slice(0, 5).flatMap(([, field]) =>
-      ['France', ''].map((country) => ({
-        site,
-        field,
-        country,
-        url: `https://${site.toLowerCase().replaceAll(' ', '-')}.example/jobs?q=${encodeURIComponent(field + country)}`,
-      })),
-    ),
-  ),
+  defaults: { fields: FIELDS.slice(0, 2).map(({ key }) => key), levels: ['internship', 'graduate'] },
+  fields: FIELDS,
   jobs: JOBS,
   hidden: [
-    { why: 'age', count: 128 },
+    { why: 'age', count: 1_128 },
     { why: 'region', count: 41 },
+    { why: 'experience', count: 12 },
+    { why: 'pay', count: 7 },
+    { why: 'permit', count: 1 },
   ],
+  not_kept: 312,
   look: {
     state: 'finished',
     last_at: YESTERDAY,
     is_due: false,
     needs_wish: false,
-    left_today: 1,
-    read_jobs: 48_212,
+    starts_by_itself: true,
+    reads_all: false,
+    lists: 1_212,
+    lists_on: 3_413,
+    problems: 37,
+    read_jobs: 1_048_212,
     waiting_pages: 12,
   },
 };
@@ -189,25 +327,39 @@ const DIGEST = {
 export const DIGEST_STATES = {
   first: {
     jobs: [],
-    look: { state: 'never', last_at: null, is_due: true, left_today: 2, read_jobs: 0 },
+    look: { state: 'never', last_at: null, is_due: true, read_jobs: 0 },
   },
   noWish: {
     jobs: [],
     defaults: { fields: [], levels: ['regular', 'senior', 'lead'] },
-    look: { state: 'never', last_at: null, needs_wish: true, left_today: 2, read_jobs: 0 },
+    look: { state: 'never', last_at: null, needs_wish: true, read_jobs: 0 },
   },
-  due: { look: { is_due: true, left_today: 2 } },
+  due: { look: { is_due: true } },
   elsewhere: { look: { state: 'running' } },
   unfinished: { look: { state: 'unfinished' } },
-  noJobs: { jobs: [], look: { waiting_pages: 0, left_today: 0 } },
+  noJobs: { jobs: [], look: { waiting_pages: 0, problems: 0 } },
   manyWishes: {
     settings: {
       ...SETTINGS,
-      fields: FIELDS.map(([key]) => key),
+      fields: FIELDS.map(({ key }) => key),
       levels: ['internship', 'apprenticeship', 'graduate', 'regular'],
-      places: COUNTRIES.map((country) => ({ country, regions: [] })),
-      also: ['compiler', 'summer analyst'],
+      // A whole country next to some regions of another one.
+      places: COUNTRIES.map((country) => ({
+        country,
+        regions: country === 'France' ? ['Occitanie', 'Provence-Alpes-Côte d’Azur'] : [],
+      })),
+      workplaces: ['hybrid', 'remote'],
+      posted_within: 14,
+      also: ['compiler', 'summer analyst', 'formal verification of embedded systems'],
       never: ['sales'],
+      not_at: ['Example Company', 'Gamma Robotics and Autonomous Systems International'],
+      contracts: ['fixed_term', 'permanent'],
+      hours: ['full_time'],
+      pay: { amount: 1200, currency: 'EUR', per: 'month' },
+      starts: { first: '2027-03', last: '2027-09' },
+      lasts: { least: 4, most: 6 },
+      experience: 2,
+      only_my_languages: true,
     },
   },
 };
@@ -215,11 +367,12 @@ export const DIGEST_STATES = {
 export const lookProgress = {
   event: 'progress',
   data: {
-    done: 41,
-    total: 63,
+    phase: 'lists',
+    done: 841,
+    total: 1_212,
     source: 'Gamma Robotics and Autonomous Systems International',
-    read_jobs: 31_212,
-    new_jobs: 14,
+    read_jobs: 431_212,
+    new_jobs: 214,
   },
 };
 
@@ -255,7 +408,7 @@ const REASONS = [
     name: 'field',
     percent: 100,
     share: 60,
-    met: ['Compilers and Formal Methods 0', 'Software Engineering'],
+    met: ['Compilers and Formal Methods', 'Software Engineering'],
     missing: [],
     reason: 'The title names it.',
   },
@@ -269,6 +422,20 @@ const REASONS = [
   },
 ];
 
+const REGIONS = [
+  'Auvergne-Rhône-Alpes', 'Brittany', 'Burgundy-Franche-Comté', 'Corsica', 'Grand Est',
+  'Hauts-de-France', 'Ile-de-France', 'Normandy', 'Nouvelle-Aquitaine', 'Occitanie',
+  'Pays de la Loire', 'Provence-Alpes-Côte d’Azur',
+];
+
+const switched = ({ keys, is_on: isOn }) => {
+  const chosen = new Set(keys);
+  return {
+    ...LISTS,
+    sources: LISTS.sources.map((one) => (chosen.has(one.key) ? { ...one, is_on: isOn } : one)),
+  };
+};
+
 /** The answer to a request of the Job Digest and its status, or nothing for another path. */
 export function answerDigest(path, method, body) {
   const [, part, id, action] = /^\/api\/digest(?:\/([a-z-]+))?(?:\/([^/]+))?(?:\/([a-z]+))?$/.exec(path) ?? [];
@@ -277,12 +444,25 @@ export function answerDigest(path, method, body) {
   }
   const found = DIGEST.jobs.find((one) => one.id === id);
   switch (`${method} ${part ?? ''} ${action ?? ''}`.trim()) {
+    case 'GET sources':
+      return [LISTS];
+    case 'PUT sources':
+      return [switched(JSON.parse(body))];
+    // Reading the list at an address, which works for one of them.
     case 'POST sources':
-      return [{ detail: 'No list of jobs was found on this page.' }, 422];
+      return id && JSON.parse(body).url === LIST_CHECK.url
+        ? [LIST_CHECK]
+        : [{ detail: 'No list of jobs was found on this page.' }, 422];
+    case 'POST sources check':
+      return [{ detail: 'The site cannot be reached at the moment.' }, 422];
+    case 'GET searches':
+      return [SITES];
+    case 'GET regions':
+      return [{ country: '', regions: REGIONS }];
     case 'POST copied-page':
       return [{ digest: DIGEST, read: 25, added: 14, known: 3, left_out: 8 }];
     case 'GET jobs':
-      return [{ ...found, text: `${TEXT.repeat(4)}\n\n`.repeat(12), form: FORM, fit_parts: REASONS }];
+      return [{ ...found, text: `${TEXT.repeat(4)}\n\n`.repeat(12), form: FORM, fit_parts: REASONS, credits: [CREDIT] }];
     case 'PUT jobs decision':
       return [{ ...found, decision: JSON.parse(body).decision }];
     case 'POST jobs application':

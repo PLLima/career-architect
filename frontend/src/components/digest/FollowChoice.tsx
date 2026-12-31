@@ -1,38 +1,34 @@
-import { type FocusEvent, useId, useRef } from 'react';
+import { type FocusEvent, type ReactNode, useId, useRef } from 'react';
 import { useFieldError } from '../../hooks/useFieldError';
 import { FIELD_LABEL_CLASS, FieldError } from '../ui/CheckedField';
 import { choiceCardClass } from '../ui/choiceCard';
 
-interface OwnChoiceProps {
+interface FollowChoiceProps {
   label: string;
   /** Whether it is what the Career Database says, which can change with it. */
   follows: boolean;
   /** What that is now. */
   followed: string;
-  options: readonly { value: string; label: string; detail?: string }[];
-  chosen: readonly string[];
-  /** Said when nothing is chosen, unless that is fine. */
-  nothingChosen: string | undefined;
-  /** Whether the dialog begins here. */
-  isFirst?: boolean;
-  onChange: (change: { follows: boolean } | { chosen: string[] }) => void;
+  /** What is wrong with an own choice. */
+  error: string | undefined;
+  onChange: (follows: boolean) => void;
+  /** Where somebody chooses. */
+  children: ReactNode;
 }
 
 /** What the Career Database says, or the person's own choice of several answers. */
-export function OwnChoice({
+export function FollowChoice({
   label,
   follows,
   followed,
-  options,
-  chosen,
-  nothingChosen,
-  isFirst = false,
+  error,
   onChange,
-}: OwnChoiceProps) {
+  children,
+}: FollowChoiceProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const name = useId();
   const { shownError, errorId, showError, inputProps } = useFieldError(
-    !follows && chosen.length === 0 ? nothingChosen : undefined,
+    follows ? undefined : error,
   );
 
   const handleBlur = ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
@@ -47,8 +43,7 @@ export function OwnChoice({
         type="radio"
         name={name}
         checked={follows === value}
-        data-starts-here={isFirst && follows === value ? true : undefined}
-        onChange={() => onChange({ follows: value })}
+        onChange={() => onChange(value)}
         className="mt-0.5 accent-accent"
       />
       <span className="min-w-0">
@@ -73,28 +68,8 @@ export function OwnChoice({
           role="group"
           aria-label={`${label}: your choice`}
           aria-describedby={shownError ? errorId : undefined}
-          className="grid gap-x-4 gap-y-1.5 rounded-lg border border-border-subtle p-3 sm:grid-cols-2"
         >
-          {options.map((option) => (
-            <label key={option.value} className="flex cursor-pointer items-start gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={chosen.includes(option.value)}
-                onChange={(event) =>
-                  onChange({
-                    chosen: event.target.checked
-                      ? [...chosen, option.value]
-                      : chosen.filter((value) => value !== option.value),
-                  })
-                }
-                className="mt-0.5 accent-accent"
-              />
-              <span className="min-w-0 wrap-anywhere text-text-primary">
-                {option.label}
-                {option.detail && <span className="text-text-muted"> ({option.detail})</span>}
-              </span>
-            </label>
-          ))}
+          {children}
         </div>
       )}
       {/* Tells the form about an error, which a group of checkboxes cannot. */}
@@ -103,8 +78,8 @@ export function OwnChoice({
         aria-hidden="true"
         tabIndex={-1}
         onChange={() => {}}
-        value={chosen.join(', ')}
-        onFocus={() => boxRef.current?.querySelector('input')?.focus()}
+        value={follows ? 'follows' : ''}
+        onFocus={() => boxRef.current?.querySelector<HTMLElement>('input, button')?.focus()}
         className="sr-only"
       />
       <FieldError id={errorId} error={shownError} />

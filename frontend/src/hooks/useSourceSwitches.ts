@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import type { StudioApiClient } from '../api/client';
-import type { DigestSource } from '../api/digestTypes';
+import type { DigestSource, DigestSources } from '../api/digestTypes';
 import { errorMessage } from '../utils/errorMessage';
-import type { JobDigest } from './useJobDigest';
 
 interface Problem {
-  /** The list or the group whose switch was used. */
+  /** The list, the sector or the button whose switch was used. */
   at: string;
   message: string;
 }
@@ -17,7 +16,10 @@ type Waiting = ReadonlyMap<string, { isOn: boolean; turn: number }>;
  * Which lists a look reads. Each switch answers at once, and the service stores one change
  * after the other, so that no late answer shows an older state again.
  */
-export function useSourceSwitches(api: StudioApiClient, replace: JobDigest['replace']) {
+export function useSourceSwitches(
+  api: StudioApiClient,
+  replace: (sources: DigestSources) => void,
+) {
   const [waiting, setWaiting] = useState<Waiting>(new Map());
   const [problem, setProblem] = useState<Problem | null>(null);
   const queue = useRef(Promise.resolve());
@@ -43,10 +45,10 @@ export function useSourceSwitches(api: StudioApiClient, replace: JobDigest['repl
     isOn: ({ key, is_on: stored }: DigestSource): boolean => waiting.get(key)?.isOn ?? stored,
     problemAt: (at: string): string | undefined =>
       problem?.at === at ? problem.message : undefined,
-    switchOne: (key: string, isOn: boolean) => change(key, [key], isOn),
-    /** Several lists of a group. */
-    switchGroup: (group: string, keys: readonly string[], isOn: boolean) =>
-      change(group, keys, isOn),
+    /** Switches one list or many of them; what is wrong then is said at `at`. */
+    change,
+    /** When everything that was switched so far is stored, or was refused. */
+    settled: () => queue.current,
   };
 }
 

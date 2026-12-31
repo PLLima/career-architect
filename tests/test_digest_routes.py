@@ -37,6 +37,7 @@ from src.utils import digest_sources
 from src.utils.countries import COUNTRY_NAMES
 from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED
 from src.utils.job_sources import SECTORS
+from src.utils.job_terms import CURRENCIES
 from src.utils.looks_under_way import LooksUnderWay
 from src.utils.open_jobs import Harvest
 from src.utils.page_reader import ReadPage
@@ -440,6 +441,7 @@ class SettingsTest(DigestApiTest):
 
     def test_wishes_follow_the_examples_of_both_sides(self) -> None:
         """`tests/digest_wishes_examples.json` is read by the interface, too."""
+        self.assertEqual(WISHES["currencies"], list(CURRENCIES))
         self.assertEqual(
             WISHES["limits"],
             {

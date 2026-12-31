@@ -26,6 +26,8 @@ const withChanges = (before: Values, changes: Values): Values => ({
   ),
 });
 
+const isText = (value: unknown): value is string => typeof value === 'string';
+
 /** Whether `stored` can be shown in a form that expects something like `usual`. */
 function fits(stored: unknown, usual: unknown): boolean {
   if (isRecord(usual)) {
@@ -38,13 +40,17 @@ function fits(stored: unknown, usual: unknown): boolean {
       Array.isArray(stored) &&
       stored.every(
         (item) =>
-          typeof item === 'string' ||
-          (isRecord(item) && Object.values(item).every((value) => typeof value === 'string')),
+          isText(item) ||
+          (isRecord(item) &&
+            // Such as a country with its regions.
+            Object.values(item).every(
+              (value) => isText(value) || (Array.isArray(value) && value.every(isText)),
+            )),
       )
     );
   }
-  return typeof usual === 'string'
-    ? typeof stored === 'string'
+  return isText(usual)
+    ? isText(stored)
     : stored === null || ['string', 'number', 'boolean'].includes(typeof stored);
 }
 
@@ -68,6 +74,8 @@ interface KeptDraftOptions<T> {
   start?: T;
   /** The form copes with any value, so whatever was kept comes back. */
   takesAnything?: boolean;
+  /** Whether the form can show it, when its lists hold more than plain texts. */
+  isReadable?: (draft: T) => boolean;
 }
 
 /**
@@ -82,8 +90,9 @@ export function useKeptDraft<T extends object>({
   usual,
   start,
   takesAnything = false,
+  isReadable = () => true,
 }: KeptDraftOptions<T>) {
-  const [initial] = useState(usual as Values);
+  const [initial, setInitial] = useState(usual as Values);
   const [restored] = useState<T | null>(() => {
     const stored = key && !start ? loadStoredObject(key) : {};
     if (stored.kind !== kind || stored.id !== id || !isRecord(stored.draft)) {
@@ -94,11 +103,14 @@ export function useKeptDraft<T extends object>({
     }
     // An earlier version of the form can have had other fields: those are left out.
     const kept = Object.entries(stored.draft).filter(([name]) => name in initial);
-    return kept.length > 0 && kept.every(([name, value]) => fits(value, initial[name]))
-      ? (withChanges(initial, Object.fromEntries(kept)) as T)
-      : null;
+    if (kept.length === 0 || !kept.every(([name, value]) => fits(value, initial[name]))) {
+      return null;
+    }
+    const draft = withChanges(initial, Object.fromEntries(kept)) as T;
+    return isReadable(draft) ? draft : null;
   });
   const [draft, setDraft] = useState<T>(start ?? restored ?? (initial as T));
+  const [isRestored, setRestored] = useState(restored !== null);
   const changes = useMemo(() => changesOf(draft as Values, initial), [draft, initial]);
 
   // Before the change is shown: whatever a person sees is what a closing app keeps.
@@ -122,7 +134,21 @@ export function useKeptDraft<T extends object>({
     edit: (patch: Partial<T> | ((now: T) => Partial<T>)) =>
       setDraft((now) => ({ ...now, ...(typeof patch === 'function' ? patch(now) : patch) })),
     isChanged: changes !== null,
-    isRestored: restored !== null,
+    isRestored,
+    /**
+     * For a form that stays open after it was saved: `saved` is what it starts from now. What
+     * was changed since `sent` went out is kept.
+     */
+    settle: (sent: T, saved: T) => {
+      setInitial(saved as Values);
+      setDraft((now) => (JSON.stringify(now) === JSON.stringify(sent) ? saved : now));
+      setRestored(false);
+    },
+    /** Goes back to what is saved, in a form that stays open. */
+    discard: () => {
+      setDraft(initial as T);
+      setRestored(false);
+    },
     /** For when it is dropped. */
     forget: () => {
       if (key) {

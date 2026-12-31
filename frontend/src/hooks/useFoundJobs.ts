@@ -4,10 +4,11 @@ import {
   JOB_BROWSE,
   type JobContext,
   PART_FILTER,
+  bestFirst,
   jobText,
-  newestFirst,
-} from '../components/digest/digestBrowse';
-import { JOB_PARTS, type JobPart, isInPart } from '../components/digest/digestMeta';
+} from '../components/digest/jobBrowse';
+import { JOB_PARTS, type JobPart, PART_TONES, isInPart } from '../components/digest/digestMeta';
+import { barWithoutPart, withPart } from '../components/digest/partBar';
 import { useBrowse } from './useBrowse';
 import type { JobDigest } from './useJobDigest';
 import { type JobActionsOptions, useJobActions } from './useJobActions';
@@ -32,7 +33,7 @@ export function useFoundJobs({ digest, ...options }: FoundJobsOptions) {
       ),
   });
 
-  const items = useMemo(() => newestFirst(jobs), [jobs]);
+  const items = useMemo(() => bestFirst(jobs), [jobs]);
   const ctx = useMemo<JobContext>(() => ({ justDecided }), [justDecided]);
   const browse = useBrowse({ items, config: JOB_BROWSE, ctx, searchText: jobText });
 
@@ -46,8 +47,6 @@ export function useFoundJobs({ digest, ...options }: FoundJobsOptions) {
   const { sortProps, barProps, paginationProps } = browse;
   const part = (barProps.state.filters[PART_FILTER] ?? '') as JobPart;
   const changeList = afresh(barProps.onChange);
-  const showOnly = (filters: Record<string, string>) =>
-    changeList({ ...barProps.state, filters });
   const belongs = (job: FoundJob) => isInPart(job, part);
   const total = browse.visible.filter(belongs).length;
 
@@ -59,21 +58,20 @@ export function useFoundJobs({ digest, ...options }: FoundJobsOptions) {
     tiles: (Object.keys(JOB_PARTS) as JobPart[]).map((value) => ({
       value,
       label: JOB_PARTS[value],
+      tone: PART_TONES[value],
       count: jobs.filter((job) => isInPart(job, value)).length,
     })),
-    showPart: (value: JobPart) => showOnly({ ...barProps.state.filters, [PART_FILTER]: value }),
+    showPart: (value: JobPart) => changeList(withPart(barProps.state, PART_FILTER, value)),
     /** Only the new ones, whatever the list was searched and filtered for. */
     showNew: () => {
       barProps.onQueryChange('');
-      showOnly({ [PART_FILTER]: 'new' });
+      changeList({ ...barProps.state, filters: { [PART_FILTER]: 'new' } });
     },
     sortProps: { ...sortProps, onChange: changeList },
     barProps: {
-      ...barProps,
-      filters: barProps.filters.filter(({ def }) => def.key !== PART_FILTER),
+      ...barWithoutPart({ ...barProps, onChange: changeList }, PART_FILTER),
       visibleCount: total,
       totalCount: jobs.filter(belongs).length,
-      onChange: changeList,
       onQueryChange: afresh(barProps.onQueryChange),
     },
     paginationProps: {

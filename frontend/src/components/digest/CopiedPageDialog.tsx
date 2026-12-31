@@ -1,7 +1,7 @@
 import { ClipboardPaste, Loader2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
-import type { CopiedPageResult, Digest, PreparedSearch } from '../../api/digestTypes';
+import type { CopiedPageResult, Digest, SearchSite } from '../../api/digestTypes';
 import { type PageText, siteOf } from '../../utils/copiedPage';
 import { countOf } from '../../utils/countOf';
 import { errorMessage } from '../../utils/errorMessage';
@@ -19,7 +19,7 @@ const describeResult = ({ read, added, known, left_out: left }: CopiedPageResult
 
 interface CopiedPageDialogProps {
   api: StudioApiClient;
-  searches: readonly PreparedSearch[];
+  sites: readonly SearchSite[];
   replace: (digest: Digest) => void;
   onShowNew: () => void;
   onClose: () => void;
@@ -28,7 +28,7 @@ interface CopiedPageDialogProps {
 /** Finds the jobs in a page that somebody copied. The page itself is never shown. */
 export function CopiedPageDialog({
   api,
-  searches,
+  sites,
   replace,
   onShowNew,
   onClose,
@@ -44,7 +44,7 @@ export function CopiedPageDialog({
 
   const paste = (page: PageText) => {
     setPasted(page);
-    setSite(siteOf(page.html, searches));
+    setSite(siteOf(page.html, sites));
     setResult(null);
     setError('');
   };
@@ -66,7 +66,6 @@ export function CopiedPageDialog({
     }
   };
 
-  const sites = [...new Set(searches.map((search) => search.site))];
   return (
     <DialogFrame
       title="Paste a Copied Page"
@@ -117,9 +116,12 @@ export function CopiedPageDialog({
           label="Where it is from"
           value={site}
           options={[
-            ...sites.map((name) => ({ value: name, label: name })),
             { value: '', label: 'Another site' },
+            ...[...sites]
+              .sort((one, other) => one.name.localeCompare(other.name))
+              .map(({ key, name }) => ({ value: key, label: name })),
           ]}
+          searchLabel="Search sites"
           onChange={setSite}
         />
         <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">

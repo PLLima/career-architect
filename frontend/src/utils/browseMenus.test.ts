@@ -4,12 +4,9 @@ import { APPLICATION_BROWSE } from '../components/applications/applicationBrowse
 import { DOCUMENT_BROWSE } from '../components/database/documentBrowse';
 import { MEDIA_BROWSE_CONFIG } from '../components/database/mediaBrowse';
 import { SECTION_BROWSE_CONFIG } from '../components/database/sectionBrowse';
-import {
-  JOB_BROWSE,
-  PART_FILTER,
-  SEARCH_BROWSE,
-  SOURCE_BROWSE,
-} from '../components/digest/digestBrowse';
+import { JOB_BROWSE } from '../components/digest/jobBrowse';
+import { SITE_BROWSE } from '../components/digest/searchBrowse';
+import { SOURCE_BROWSE } from '../components/digest/sourceBrowse';
 import { type FilterDef, type SortDirection, browseItems, choiceSort } from './browse';
 import { LINKEDIN_BROWSE_CONFIG } from './linkedinBrowse';
 import { REPOSITORY_BROWSE_CONFIG } from './repositoryDetails';
@@ -20,6 +17,12 @@ interface Menu {
   day?: unknown;
 }
 
+/** Tiles above a list show its parts, so that filter is in no menu. */
+const withoutParts = <T extends { filters: (Menu & { scope?: boolean })[] }>(list: T): T => ({
+  ...list,
+  filters: list.filters.filter(({ scope }) => !scope),
+});
+
 const LISTS: Record<string, { filters: Menu[]; sorts: Menu[] }> = {
   ...SECTION_BROWSE_CONFIG,
   applications: APPLICATION_BROWSE,
@@ -27,10 +30,9 @@ const LISTS: Record<string, { filters: Menu[]; sorts: Menu[] }> = {
   media: MEDIA_BROWSE_CONFIG,
   linkedin: LINKEDIN_BROWSE_CONFIG,
   repositories: REPOSITORY_BROWSE_CONFIG,
-  // Tiles above the list show its parts, so that filter is in no menu.
-  foundJobs: { ...JOB_BROWSE, filters: JOB_BROWSE.filters.filter(({ key }) => key !== PART_FILTER) },
-  sources: SOURCE_BROWSE,
-  searches: SEARCH_BROWSE,
+  foundJobs: withoutParts(JOB_BROWSE),
+  sources: withoutParts(SOURCE_BROWSE),
+  sites: withoutParts(SITE_BROWSE),
 };
 
 /** Filters whose sort has a name that says more than theirs. */

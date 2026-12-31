@@ -2,12 +2,12 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LookEvent } from '../../api/digestTypes';
 import { accessibilityProblems } from '../../test/axe';
-import { makeDigest, makeFoundJob, makeProgress, makeSource } from '../../test/digest';
+import { makeDigest, makeFoundJob, makeProgress, makeSource, makeSources } from '../../test/digest';
 import { renderDigest } from '../../test/renderDigest';
 
 const FIRST = makeDigest({
   jobs: [],
-  look: { state: 'never', last_at: null, is_due: true, left_today: 2, read_jobs: 0 },
+  look: { state: 'never', last_at: null, is_due: true, lists: 1480, read_jobs: 0 },
 });
 const panel = () => screen.getByRole('region', { name: 'Look for jobs' });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -32,9 +32,11 @@ describe('the look for jobs', () => {
   it('says what will happen, and waits for the first click', async () => {
     const { api } = await renderDigest(FIRST);
     const { spy } = holdLook(api);
-    expect(panel()).toHaveTextContent('At the moment it reads 2 lists.');
-    expect(panel()).toHaveTextContent('Nothing about you is sent to these sites. No AI is asked');
-    expect(panel()).toHaveTextContent('at most twice a day');
+    expect(panel()).toHaveTextContent('A look reads 1,480 lists at the moment.');
+    expect(panel()).toHaveTextContent(
+      'only asked for your countries, regions, fields and kinds of jobs, as if you had typed them there. No AI is asked',
+    );
+    expect(panel()).toHaveTextContent('The app looks only while it is open.');
     expect(screen.getByText('The jobs that fit appear here after the first look.')).toBeVisible();
     expect(spy).not.toHaveBeenCalled();
     press('Look for Jobs');
@@ -47,7 +49,7 @@ describe('the look for jobs', () => {
       makeDigest({
         jobs: [],
         defaults: { fields: [], levels: ['regular'] },
-        look: { state: 'never', last_at: null, needs_wish: true, left_today: 2, read_jobs: 0 },
+        look: { state: 'never', last_at: null, needs_wish: true, read_jobs: 0 },
       }),
     );
     expect(screen.getByRole('heading', { name: 'First, say what you look for' })).toBeVisible();
@@ -55,18 +57,25 @@ describe('the look for jobs', () => {
     expect(await accessibilityProblems()).toEqual([]);
     const { spy } = holdLook(api);
     press('Choose What You Look For');
-    const dialog = within(screen.getByRole('dialog', { name: 'What You Look For' }));
-    expect(dialog.getByText('Now: none, because it has no active focus area yet.')).toBeVisible();
+    const form = within(screen.getByRole('form', { name: 'What You Look For' }));
+    expect(form.getByText('Now: none, because it has no active focus area yet.')).toBeVisible();
+    const follows = form.getAllByRole('radio', { name: /^Follow my Career Database/ })[0];
+    expect(follows).toHaveFocus();
+    // It leads there from the form itself, too.
+    follows.blur();
+    press('Choose What You Look For');
+    expect(follows).toHaveFocus();
     expect(spy).not.toHaveBeenCalled();
   });
 
   it('shows how far it is, says it now and then, and can be stopped', async () => {
     const { api, fetchDigest } = await renderDigest();
     const { look } = holdLook(api);
-    press('Look Again');
+    press('Look for Jobs');
     const bar = screen.getByRole('progressbar', { name: 'Look for jobs' });
     expect(bar).toHaveAttribute('aria-valuetext', 'Starting...');
-    expect(screen.getByText('Looking for jobs.')).toHaveAttribute('role', 'status');
+    const said = () => within(panel()).getByRole('status').textContent;
+    expect(said()).toBe('Step 1 of 2: reading the lists. ');
     act(() => look.say(makeProgress({ done: 1, total: 4, read_jobs: 1200, new_jobs: 2 })));
     expect(bar).toHaveAttribute('aria-valuenow', '1');
     expect(bar).toHaveAttribute('aria-valuemax', '4');
@@ -74,9 +83,13 @@ describe('the look for jobs', () => {
     expect(panel()).toHaveTextContent('1,200 jobs read');
     expect(panel()).toHaveTextContent('2 new');
     expect(panel()).toHaveTextContent('Reading Acme Robotics');
-    expect(screen.getByText('25% of the lists are read.')).toHaveAttribute('role', 'status');
+    expect(said()).toBe('Step 1 of 2: reading the lists. 25% are read.');
     act(() => look.say(makeProgress({ source: '' })));
-    expect(panel()).not.toHaveTextContent('Reading');
+    expect(panel()).not.toHaveTextContent('Reading ');
+    act(() => look.say(makeProgress({ phase: 'texts', done: 1100, total: 2000, new_jobs: 1500 })));
+    expect(panel()).toHaveTextContent('Step 2 of 2: reading the pages of jobs that can fit');
+    expect(panel()).toHaveTextContent('1,100 of 2,000 pages read');
+    expect(panel()).toHaveTextContent('1,500 new');
 
     fetchDigest.mockResolvedValue(
       makeDigest({
@@ -93,18 +106,18 @@ describe('the look for jobs', () => {
     expect(screen.getByRole('heading', { name: '1 new job' })).toHaveFocus();
   });
 
-  it('goes on with a look that was not finished', async () => {
-    const { api } = await renderDigest(makeDigest({ look: { state: 'unfinished', left_today: 0 } }));
+  it('goes on with a look that was not finished, or begins another one', async () => {
+    const { api } = await renderDigest(makeDigest({ look: { state: 'unfinished' } }));
     const { spy } = holdLook(api);
-    expect(button('Look Again')).not.toBeInTheDocument();
+    expect(button('Look Again')).toBeInTheDocument();
     press('Go On');
     expect(spy).toHaveBeenCalledExactlyOnceWith(true, expect.anything(), expect.anything());
   });
 
   it('says that it started by itself at the first opening of a day', async () => {
-    const digest = makeDigest({ look: { is_due: true, left_today: 2 } });
+    const digest = makeDigest({ look: { is_due: true } });
     const { api, unmount } = await renderDigest(
-      makeDigest({ settings: { ...digest.settings, starts_by_itself: false }, look: digest.look }),
+      makeDigest({ look: { is_due: true, starts_by_itself: false } }),
     );
     expect(button('Look for Jobs')).toBeInTheDocument();
     unmount();
@@ -118,7 +131,7 @@ describe('the look for jobs', () => {
     expect(button('Stop')).toBeInTheDocument();
   });
 
-  it('says when the last look was, what it found and when the next one is possible', async () => {
+  it('says when the last look was, what it found and what it could not read', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 24, 18, 30));
     await renderDigest(
@@ -128,28 +141,34 @@ describe('the look for jobs', () => {
           makeFoundJob({ is_new: true, is_closed: true }),
           makeFoundJob({ id: 'aside', is_new: true, decision: 'dismissed' }),
         ],
-        sources: [
-          makeSource({ status: 'refused' }),
-          makeSource({ key: 'beta', status: 'partly' }),
-          makeSource({ key: 'off', status: 'failed', is_on: false }),
-        ],
         look: {
           last_at: new Date(2026, 11, 24, 14, 5).toISOString(),
-          left_today: 0,
+          problems: 2,
           read_jobs: 1,
           waiting_pages: 12,
         },
       }),
+      {
+        lists: makeSources({
+          sources: [
+            makeSource({ status: 'refused' }),
+            makeSource({ key: 'beta', name: 'Beta Trading', status: 'partly' }),
+            makeSource({ key: 'fine', name: 'Fine Foods' }),
+          ],
+        }),
+      },
     );
     expect(screen.getByRole('heading', { name: 'No new jobs today' })).toBeInTheDocument();
     expect(panel()).toHaveTextContent(
       'The last look was today at 2:05 PM. 1 job was read. 12 pages of jobs could not be opened ' +
-        'yet and wait for the next look. 2 lists could not be read, or only in part: ' +
-        'Where to Look says why. ' +
-        'Both looks of today are done, so the next one is possible tomorrow.',
+        'yet and wait for the next look. 2 lists could not be read, or only in part. Show Why',
     );
-    expect(button('Look Again')).not.toBeInTheDocument();
-    expect(button('Look for Jobs')).not.toBeInTheDocument();
+    // As often as somebody wants.
+    expect(button('Look Again')).toBeInTheDocument();
+    press('Show Why');
+    expect(await screen.findByText('Showing 2 of 3 lists')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Beta Trading' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Fine Foods' })).not.toBeInTheDocument();
   });
 
   it('says why a look failed, and that another window is looking', async () => {
@@ -158,9 +177,9 @@ describe('the look for jobs', () => {
       onEvent({ event: 'error', data: { message: 'The internet cannot be reached.' } }),
     );
     fetchDigest.mockResolvedValue(makeDigest({ look: { state: 'running' } }));
-    press('Look Again');
+    press('Look for Jobs');
     expect(await screen.findByRole('alert')).toHaveTextContent('The internet cannot be reached.');
     expect(panel()).toHaveTextContent('is just ending, or is under way in another window');
-    expect(button('Look Again')).not.toBeInTheDocument();
+    expect(button('Look for Jobs')).not.toBeInTheDocument();
   });
 });

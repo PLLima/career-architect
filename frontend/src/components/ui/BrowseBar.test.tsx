@@ -173,4 +173,20 @@ describe('BrowseBar', () => {
     expect(screen.queryByTestId('browse-bar')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveClass('sr-only');
   });
+
+  it('has a search in a filter with many options, and none in a short one', () => {
+    const towns = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ value: `t-${index}`, label: `Town ${index}` }));
+    const def = { key: 'town', label: 'Town', allLabel: 'All towns', searchLabel: 'Search towns' };
+    const { unmount } = setup({ filters: [{ def, options: towns(12) }] });
+    expect(screen.getByRole('combobox', { name: 'Town' })).toBeInTheDocument();
+    unmount();
+    setup({ filters: [{ def, options: towns(13) }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Town: All towns' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search towns' }), {
+      target: { value: 'town 11' },
+    });
+    fireEvent.click(screen.getByRole('option', { name: 'Town 11' }));
+    expect(screen.getByRole('button', { name: 'Town: Town 11' })).toBeInTheDocument();
+  });
 });

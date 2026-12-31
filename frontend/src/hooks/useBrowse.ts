@@ -19,6 +19,8 @@ interface BrowseOptions<T, C> {
   /** The text a search looks in. */
   searchText: (item: T) => string;
   initialPageSize?: number;
+  /** Filters that are chosen from the start. */
+  initialFilters?: Record<string, string>;
 }
 
 /** Search, filter, sort and page state of one list. Any change returns to page 1. */
@@ -28,8 +30,12 @@ export function useBrowse<T, C>({
   ctx,
   searchText,
   initialPageSize = DEFAULT_PAGE_SIZE,
+  initialFilters = {},
 }: BrowseOptions<T, C>) {
-  const [state, setState] = useState<BrowseState>(() => defaultState(config));
+  const [state, setState] = useState<BrowseState>(() => ({
+    ...defaultState(config),
+    filters: initialFilters,
+  }));
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);

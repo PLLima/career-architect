@@ -4,6 +4,7 @@ import type { StudioApiClient } from '../api/client';
 import type { FoundJob, JobDecision, MissingJobDetails } from '../api/digestTypes';
 import { announce } from '../utils/announce';
 import { errorMessage } from '../utils/errorMessage';
+import { companyOf } from '../utils/jobNames';
 import type { JobDigest } from './useJobDigest';
 
 /** What a job is added to the applications for. */
@@ -26,7 +27,7 @@ export interface IncompleteJob {
 const NO_TEXT = 'The page of this job has no text that the app can read.';
 const NOT_ADDED = 'The job could not be added to your applications.';
 
-export const lacksCompany = ({ company }: FoundJob): boolean => !company;
+export const lacksCompany = (job: FoundJob): boolean => !companyOf(job);
 export const lacksCountry = ({ countries }: FoundJob): boolean => countries.length === 0;
 
 const saidAfter = (decision: JobDecision, before: JobDecision): string =>
@@ -157,5 +158,3 @@ export function useJobActions({
     leaveIncomplete: () => setIncomplete(null),
   };
 }
-
-export type JobActions = ReturnType<typeof useJobActions>;

@@ -48,7 +48,7 @@ export function CountTiles<T extends string>({
               }`}
             >
               <span className="text-lg font-semibold leading-tight tabular-nums text-text-primary">
-                {tile.count}
+                {tile.count.toLocaleString('en-US')}
               </span>
               <span className="flex items-center gap-1.5 text-[11px] leading-tight text-text-secondary">
                 {tile.tone && (

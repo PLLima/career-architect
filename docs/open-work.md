@@ -88,7 +88,7 @@ The tests below have no result by hand yet. A program does what it can of each.
 
 ### The Job Digest
 
-- **It judges by words.** Of 80 titles that were checked by hand, 3 were doubtful. A rare title for a job that fits can be left out: **Where to Look** shows all of them.
+- **It judges by words.** Of 80 titles that were checked by hand, 3 were doubtful. A rare title for a job that fits can be left out: **Where and When to Look** shows all of them.
 - **The first looks leave pages for later,** because a look opens at most 400. For nurses in the whole of Germany, 13,600 were left. The newest jobs come first, and the others are shown with what their list says.
 - **Large wishes fill the room:** the same look found more than the 3,000 jobs that are kept. The view says so. A region or fewer days help.
 - **Recruitee** asks for a key of the employer from February 10, 2027. The lists of its 206 employers have to be tried again then.

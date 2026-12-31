@@ -160,7 +160,7 @@ const PICTURES = {
     await app.goTo(6);
     await app.button('Look for Jobs').click();
     await app.page.getByRole('heading', { name: /new jobs today$/ }).waitFor({ timeout: 60_000 });
-    await app.page.getByRole('button', { name: 'Show Why' }).first().click();
+    await app.page.getByRole('article').getByRole('button', { name: 'Details' }).first().click();
   },
 };
 

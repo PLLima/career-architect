@@ -9,15 +9,19 @@ import { dayOrTime, localIsoDate } from '../../utils/localTime';
 import { countOfJobs } from '../../utils/pastedLinks';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { ActionButton } from './ActionButton';
-import { hasProblem, newJobsIn } from './digestMeta';
+import { newJobsIn } from './digestMeta';
 
 const TEXT_CLASS = 'cursor-text select-text text-xs leading-relaxed text-text-secondary';
-/** Looks for jobs that a day allows. */
-const LOOKS_A_DAY = 2;
+
+const INLINE_BUTTON_CLASS =
+  'cursor-pointer font-medium text-accent underline underline-offset-2 hover:text-accent-hover';
+
+/** Jobs stay new for the day, so that a second look does not take the mark from the first ones. */
+const isFromToday = ({ look }: Digest): boolean =>
+  look.last_at !== null && localIsoDate(look.last_at) === today();
 
 /** What happens before anything is asked of any site. */
-function Introduction({ digest: { sources } }: { digest: Digest }) {
-  const lists = sources.filter(({ is_on: isOn }) => isOn).length;
+function Introduction({ digest: { look } }: { digest: Digest }) {
   return (
     <div className="max-w-3xl space-y-2">
       <h3 className="cursor-text select-text text-sm font-semibold text-text-primary">
@@ -25,44 +29,53 @@ function Introduction({ digest: { sources } }: { digest: Digest }) {
       </h3>
       <p className={TEXT_CLASS}>
         The app reads public lists of open jobs, on the pages of employers and on job sites, and
-        keeps the jobs that fit what you look for. At the moment it reads{' '}
-        {countOf(lists, 'list')}. Under What You Look For and Where to Look you can change both
-        before you start.
+        keeps the jobs that fit what you look for. A look reads {countOf(look.lists, 'list')} at
+        the moment. Under What You Look For and Where and When to Look, you can change both before
+        you start.
       </p>
       <p className={TEXT_CLASS}>
-        Nothing about you is sent to these sites. No AI is asked, so looking for jobs costs
-        nothing.
+        Nothing about you is sent to these sites. Those with a search of their own are only asked
+        for your countries, regions, fields and kinds of jobs, as if you had typed them there. No AI
+        is asked, so looking for jobs costs nothing.
       </p>
       <p className={TEXT_CLASS}>
-        The app looks at most twice a day, and only while it is open. After this first time, it
-        also starts by itself when you open the Job Digest for the first time on a day. You can
-        turn that off.
+        The app looks only while it is open. After this first time, it also starts by itself when
+        you open the Job Digest for the first time on a day. You can turn that off.
       </p>
     </div>
   );
 }
 
+const PHASES: Record<DigestProgress['phase'], { title: string; noun: string }> = {
+  lists: { title: 'Step 1 of 2: reading the lists', noun: 'list' },
+  texts: { title: 'Step 2 of 2: reading the pages of jobs that can fit', noun: 'page' },
+};
+
 function Progress({ progress }: { progress: DigestProgress | null }) {
-  const { done, total, source, read_jobs: read, new_jobs: found } = progress ?? {
+  const { phase, done, total, source, read_jobs: read, new_jobs: found } = progress ?? {
+    phase: 'lists' as const,
     done: 0,
     total: 0,
     source: '',
     read_jobs: 0,
     new_jobs: 0,
   };
+  const { title, noun } = PHASES[phase];
   const share = total > 0 ? Math.min(1, done / total) : 0;
-  const lists = total > 0 ? `${done} of ${countOf(total, 'list')} read` : 'Starting...';
+  const counted =
+    total > 0 ? `${done.toLocaleString('en-US')} of ${countOf(total, noun)} read` : 'Starting...';
   // Said four times and not with every list, which nobody could listen to.
   const quarter = Math.floor(share * 4) * 25;
   return (
     <div className="space-y-1.5">
+      <p className="cursor-text select-text text-xs font-medium text-text-primary">{title}</p>
       <div
         role="progressbar"
         aria-label="Look for jobs"
         aria-valuemin={0}
         aria-valuemax={total || undefined}
         aria-valuenow={total > 0 ? done : undefined}
-        aria-valuetext={lists}
+        aria-valuetext={counted}
         className="h-1.5 overflow-hidden rounded-full border border-border-subtle bg-surface-elevated"
       >
         <div
@@ -71,9 +84,9 @@ function Progress({ progress }: { progress: DigestProgress | null }) {
         />
       </div>
       <p className="flex cursor-text select-text flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-secondary">
-        <span className="font-medium text-text-primary">{lists}</span>
+        <span className="font-medium text-text-primary">{counted}</span>
         <span>{countOfJobs(read)} read</span>
-        <span>{found} new</span>
+        <span>{found.toLocaleString('en-US')} new</span>
       </p>
       {source && (
         <p className="cursor-text select-text text-[11px] wrap-anywhere text-text-muted">
@@ -81,7 +94,7 @@ function Progress({ progress }: { progress: DigestProgress | null }) {
         </p>
       )}
       <p role="status" className="sr-only">
-        {quarter > 0 ? `${quarter}% of the lists are read.` : 'Looking for jobs.'}
+        {title}. {quarter > 0 && `${quarter}% are read.`}
       </p>
     </div>
   );
@@ -117,16 +130,14 @@ function Running({ look, onStop }: { look: JobLook; onStop: () => void }) {
 function LastLook({
   digest,
   titleRef,
+  onShowProblems,
 }: {
   digest: Digest;
   titleRef: RefObject<HTMLHeadingElement | null>;
+  onShowProblems: () => void;
 }) {
-  const { look, sources } = digest;
+  const { look } = digest;
   const found = newJobsIn(digest);
-  const problems = sources.filter(hasProblem).length;
-  const isFinished = look.state === 'finished';
-  // Jobs stay new for the day, so that a second look does not take the mark from the first ones.
-  const isToday = look.last_at !== null && localIsoDate(look.last_at) === today();
   return (
     <div className="min-w-0 flex-1 basis-60 space-y-1">
       <h3
@@ -135,21 +146,24 @@ function LastLook({
         className="cursor-text select-text text-sm font-semibold text-text-primary outline-none"
       >
         {found > 0 ? countOf(found, 'new job') : 'No new jobs'}
-        {isToday && ' today'}
+        {isFromToday(digest) && ' today'}
       </h3>
       <p className={TEXT_CLASS}>
         {look.last_at && `The last look was ${dayOrTime(look.last_at)}. `}
         {countOfJobs(look.read_jobs)} {look.read_jobs === 1 ? 'was' : 'were'} read.{' '}
-        {!isFinished && 'Not every list has been read yet: Go On reads the rest. '}
+        {look.state === 'unfinished' && 'Not every list has been read yet: Go On reads the rest. '}
         {look.waiting_pages > 0 &&
           `${countOf(look.waiting_pages, 'page')} of jobs could not be opened yet and ${
             look.waiting_pages === 1 ? 'waits' : 'wait'
           } for the next look. `}
-        {problems > 0 &&
-          `${countOf(problems, 'list')} could not be read, or only in part: Where to Look says why. `}
-        {isFinished &&
-          look.left_today === 0 &&
-          'Both looks of today are done, so the next one is possible tomorrow.'}
+        {look.problems > 0 && (
+          <>
+            {countOf(look.problems, 'list')} could not be read, or only in part.{' '}
+            <button type="button" onClick={onShowProblems} className={INLINE_BUTTON_CLASS}>
+              Show Why
+            </button>
+          </>
+        )}
       </p>
     </div>
   );
@@ -179,12 +193,19 @@ interface LookPanelProps {
   jobDigest: JobDigest;
   digest: Digest;
   onChooseWish: () => void;
+  /** Shows the lists that could not be read. */
+  onShowProblems: () => void;
 }
 
 /** The look for jobs: what it is about, how far it is, and what the last one found. */
-export function LookPanel({ jobDigest, digest, onChooseWish }: LookPanelProps) {
+export function LookPanel({
+  jobDigest,
+  digest,
+  onChooseWish,
+  onShowProblems,
+}: LookPanelProps) {
   const { look, isElsewhere, start, stop } = jobDigest;
-  const { state, left_today: left, needs_wish: needsWish } = digest.look;
+  const { state, needs_wish: needsWish } = digest.look;
   const titleRef = useRef<HTMLHeadingElement>(null);
   // The button to stop it.
   useFocusWhenGone(look.isRunning, titleRef);
@@ -212,7 +233,7 @@ export function LookPanel({ jobDigest, digest, onChooseWish }: LookPanelProps) {
           {isFirst ? (
             <Introduction digest={digest} />
           ) : (
-            <LastLook digest={digest} titleRef={titleRef} />
+            <LastLook digest={digest} titleRef={titleRef} onShowProblems={onShowProblems} />
           )}
           <div className="flex flex-wrap items-center gap-2">
             {canGoOn && !needsWish && (
@@ -224,13 +245,13 @@ export function LookPanel({ jobDigest, digest, onChooseWish }: LookPanelProps) {
                 Go On
               </ActionButton>
             )}
-            {(isFirst || left > 0) && !needsWish && (
+            {!needsWish && (
               <ActionButton
                 icon={Search}
                 className={canGoOn ? secondaryButtonClass : primaryButtonClass}
                 onClick={begin(false)}
               >
-                {isFirst || left >= LOOKS_A_DAY ? 'Look for Jobs' : 'Look Again'}
+                {canGoOn || isFromToday(digest) ? 'Look Again' : 'Look for Jobs'}
               </ActionButton>
             )}
           </div>

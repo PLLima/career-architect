@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MissingJobDetails } from '../../api/digestTypes';
 import { type IncompleteJob, lacksCompany, lacksCountry } from '../../hooks/useJobActions';
+import { titleOf } from '../../utils/jobNames';
 import { CompanyField, PositionCountryField } from '../applications/PositionFields';
 import { FormDialog } from '../ui/FormDialog';
 
@@ -39,7 +40,7 @@ export function IncompleteJobDialog({
   return (
     <FormDialog
       title="Add to Applications"
-      description={`${job.title}: the page of this job does not say everything that an application needs.`}
+      description={`${titleOf(job)}: the page of this job does not say everything that an application needs.`}
       widthClass="max-w-md"
       saveLabel="Add Application"
       isSaving={isSaving}

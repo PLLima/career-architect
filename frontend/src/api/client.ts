@@ -14,10 +14,14 @@ import type {
   CopiedPage,
   CopiedPageResult,
   Digest,
+  DigestRoutine,
+  DigestSearches,
   DigestSettings,
+  DigestSources,
   FoundJob,
   FoundJobDetails,
   JobDecision,
+  ListCheck,
   LookEvent,
   MissingJobDetails,
 } from './digestTypes';
@@ -118,6 +122,8 @@ function sectionMutationQuery(options: SectionMutationOptions): string {
 
 const applicationPath = (id: string): string => `/api/applications/${encodeURIComponent(id)}`;
 const foundJobPath = (id: string): string => `/api/digest/jobs/${encodeURIComponent(id)}`;
+const digestSourcePath = (key: string): string =>
+  `/api/digest/sources/${encodeURIComponent(key)}`;
 
 function formatValidationDetail(detail: unknown): string | null {
   if (typeof detail === 'string') {
@@ -993,25 +999,62 @@ export class StudioApiClient {
     return this.sendJson('PUT', '/api/digest/settings', settings);
   }
 
+  /** Has the app look by itself or not, and read every list or only those that fit. */
+  public async updateDigestRoutine(routine: DigestRoutine): Promise<Digest> {
+    return this.sendJson('PUT', '/api/digest/routine', routine);
+  }
+
+  /** What can be chosen inside a country, by English names. */
+  public async fetchRegions(country: string, signal?: AbortSignal): Promise<string[]> {
+    const response = await this.performFetch(
+      `/api/digest/regions?country=${encodeURIComponent(country)}`,
+      { signal },
+    );
+    return (await parseJsonResponse<{ regions: string[] }>(response)).regions;
+  }
+
+  /** Every list of jobs that a look can read, with what the last one found there. */
+  public async fetchDigestSources(signal?: AbortSignal): Promise<DigestSources> {
+    const response = await this.performFetch('/api/digest/sources', { signal });
+    return parseJsonResponse<DigestSources>(response);
+  }
+
   /** Has the next look read these lists, or leave them out. */
-  public async switchDigestSources(keys: readonly string[], isOn: boolean): Promise<Digest> {
+  public async switchDigestSources(
+    keys: readonly string[],
+    isOn: boolean,
+  ): Promise<DigestSources> {
     return this.sendJson('PUT', '/api/digest/sources', { keys, is_on: isOn });
+  }
+
+  /** Reads the list at an address once, without keeping anything. */
+  public async checkNewList(url: string, signal?: AbortSignal): Promise<ListCheck> {
+    return this.postJson('/api/digest/sources/check', { url }, signal);
+  }
+
+  /** Reads a list again that could not be read, and keeps how that went. */
+  public async checkDigestSource(key: string, signal?: AbortSignal): Promise<ListCheck> {
+    return this.postJson(`${digestSourcePath(key)}/check`, {}, signal);
   }
 
   /** Reads the list at an address, and keeps it when it is one. */
   public async addDigestSource(
     { url, name }: { url: string; name: string },
     signal?: AbortSignal,
-  ): Promise<Digest> {
+  ): Promise<DigestSources> {
     return this.postJson('/api/digest/sources', name ? { url, name } : { url }, signal);
   }
 
   /** Forgets a list that somebody added. */
-  public async removeDigestSource(key: string): Promise<Digest> {
-    const response = await this.performFetch(`/api/digest/sources/${encodeURIComponent(key)}`, {
-      method: 'DELETE',
-    });
-    return parseJsonResponse<Digest>(response);
+  public async removeDigestSource(key: string): Promise<DigestSources> {
+    const response = await this.performFetch(digestSourcePath(key), { method: 'DELETE' });
+    return parseJsonResponse<DigestSources>(response);
+  }
+
+  /** The sites that a person opens, with searches for what they look for. */
+  public async fetchDigestSearches(signal?: AbortSignal): Promise<DigestSearches> {
+    const response = await this.performFetch('/api/digest/searches', { signal });
+    return parseJsonResponse<DigestSearches>(response);
   }
 
   /** Finds the jobs in a page that somebody copied in their browser. */

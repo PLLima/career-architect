@@ -2,62 +2,174 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import type { CopiedPageResult } from '../../api/digestTypes';
-import { makeDigest, makeFoundJob } from '../../test/digest';
+import { makeDigest, makeFoundJob, makeSearches, makeSite } from '../../test/digest';
 import { renderDigest } from '../../test/renderDigest';
 import { chooseOption, selectedValue } from '../../test/selectMenu';
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const links = () => screen.getAllByRole('link', { name: /^Open Search/ });
+const site = (name: string) => within(screen.getByRole('article', { name }));
+const sites = () =>
+  screen.queryAllByRole('article').map((card) => within(card).getByRole('heading').textContent);
+const showAll = () => press(/ All sites$/);
 
-async function openSearches(digest = makeDigest()) {
-  const view = await renderDigest(digest);
+async function openSearches(searches = makeSearches()) {
+  const view = await renderDigest(makeDigest(), { searches });
   fireEvent.click(screen.getByRole('tab', { name: 'Searches to Open Yourself' }));
+  await waitFor(() => expect(screen.queryByText('Loading the sites...')).not.toBeInTheDocument());
   return view;
 }
 
 describe('searches to open yourself', () => {
-  it('says why the app does not read these sites, and opens each search in the browser', async () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('say first how their jobs get into the app', async () => {
     await openSearches();
-    expect(screen.getByText(/^These sites do not allow programs to read their lists/)).toBeVisible();
-    expect(links().map((link) => link.getAttribute('aria-label'))).toEqual([
-      'Open Search: Machine Learning in France, Example Network',
-      'Open Search: Quantitative Finance, everywhere, Example Search',
+    const guide = screen.getByRole('region', { name: 'How these jobs get into the app' });
+    expect(within(guide).getByText(/^The app does not read these sites by itself/)).toBeVisible();
+    expect(within(guide).getAllByRole('listitem').map((step) => step.textContent)).toEqual([
+      expect.stringContaining('Open a search'),
+      expect.stringContaining('Copy the page'),
+      expect.stringContaining('Paste it here'),
     ]);
-    expect(links()[0]).toHaveAttribute('href', 'https://network.example/jobs?q=ml');
-    expect(links()[0]).toHaveAttribute('target', '_blank');
+    expect(within(guide).getByRole('button', { name: 'Paste a Copied Page' })).toBeVisible();
   });
 
-  it('is searched, filtered, sorted and has pages', async () => {
-    const { unmount } = await openSearches();
-    chooseOption(screen.getByRole('combobox', { name: 'Country' }), 'Everywhere');
-    expect(links()).toHaveLength(1);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
-      target: { value: 'france' },
+  it('show each site that fits, why the app does not read it, and its links', async () => {
+    await openSearches();
+    expect(sites()).toEqual(['Example Network', 'Example Clinic']);
+    const network = site('Example Network');
+    for (const text of ['Job site', 'Worldwide', 'Lets no program read it']) {
+      expect(network.getByText(text)).toBeInTheDocument();
+    }
+    const link = network.getByRole('link', {
+      name: 'Open Search: Machine Learning in France, Example Network',
     });
-    expect(screen.getByText('No prepared searches match your search and filters.')).toBeInTheDocument();
-    press('Clear filters');
-    chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Country');
-    expect(links()[0]).toHaveAccessibleName(/everywhere/);
-    unmount();
+    expect(link).toHaveAttribute('href', 'https://network.example/jobs?q=ml');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(network.queryByText('Address never tried')).not.toBeInTheDocument();
 
-    const [search] = makeDigest().searches;
-    await openSearches(
-      makeDigest({
-        searches: Array.from({ length: 25 }, (_, index) => ({
-          ...search,
-          url: `${search.url}&page=${index}`,
-        })),
-      }),
+    const clinic = site('Example Clinic');
+    for (const text of ['Employer', 'France', 'Nursing', 'Address never tried', 'Choose the town first.']) {
+      expect(clinic.getByText(text)).toBeInTheDocument();
+    }
+    // It has no search of its own.
+    expect(clinic.getByRole('link', { name: 'Open the Site: Example Clinic' })).toHaveAttribute(
+      'href',
+      'https://clinic.example/careers',
     );
-    expect(links()).toHaveLength(24);
-    press('Page 2');
-    expect(links()).toHaveLength(1);
+    expect(screen.getByText(/^Address never tried: nobody could check/)).toBeInTheDocument();
   });
 
-  it('says so when there is none', async () => {
-    await openSearches(makeDigest({ searches: [] }));
-    expect(screen.getByText('There is no prepared search for what you look for.')).toBeVisible();
+  it('are chapters by sector, which open and close', async () => {
+    await openSearches();
+    const chapters = () =>
+      within(screen.getByRole('list', { name: 'Sectors' }))
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent);
+    expect(chapters()).toEqual(['For every kind of work1 site', 'Health and care1 site']);
+    press(/^Health and care/);
+    expect(sites()).toEqual(['Example Network']);
+    showAll();
+    expect(chapters()).toHaveLength(3);
+    expect(sites()).toEqual(['Example Network', 'Example Clinic', 'Example Town Hall']);
+  });
+
+  it('open only the first chapter when there are many sites, and have pages', async () => {
+    const many = Array.from({ length: 30 }, (_, index) =>
+      makeSite({ key: `s-${index}`, name: `Site ${index + 1}`, sectors: index < 14 ? [] : ['health'] }),
+    );
+    await openSearches(makeSearches({ sites: many }));
+    expect(sites()).toHaveLength(12);
+    press('Page 2');
+    expect(sites()).toEqual(['Site 13', 'Site 14']);
+    chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Name');
+    expect(sites()).toHaveLength(24);
+    press('Page 2');
+    expect(sites()).toHaveLength(6);
+  });
+
+  it('are searched, filtered and sorted', async () => {
+    await openSearches();
+    expect(screen.getByText('Showing 2 of 2 sites')).toBeInTheDocument();
+    showAll();
+    expect(screen.getByText('Showing 3 of 3 sites')).toBeInTheDocument();
+    for (const [filter, option, expected] of [
+      ['Kind of site', 'Employers', ['Example Clinic']],
+      ['Country', 'Worldwide', ['Example Network']],
+      ['Field', 'Every field', ['Example Network', 'Example Town Hall']],
+      ['Sector', 'Public service', ['Example Town Hall']],
+      ['Why it is here', 'Needs an account', ['Example Town Hall']],
+      ['Address', 'Never tried', ['Example Clinic']],
+    ] as const) {
+      chooseOption(screen.getByRole('combobox', { name: filter }), option);
+      expect(sites()).toEqual(expected);
+      // The tile stays chosen.
+      press('Clear filters');
+    }
+    chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Name');
+    expect(sites()).toEqual(['Example Clinic', 'Example Network', 'Example Town Hall']);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
+      target: { value: 'machine france' },
+    });
+    expect(sites()).toEqual(['Example Network']);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
+      target: { value: 'nothing' },
+    });
+    expect(screen.getByText('No sites match your search and filters.')).toBeInTheDocument();
+  });
+
+  it('show a long list of searches on request', async () => {
+    const searches = Array.from({ length: 6 }, (_, index) => ({
+      label: `Search ${index + 1}`,
+      field: '',
+      country: '',
+      url: `https://network.example/${index}`,
+    }));
+    await openSearches(makeSearches({ sites: [makeSite({ searches })] }));
+    const links = () => screen.getAllByRole('link', { name: /^Open Search/ });
+    expect(links()).toHaveLength(4);
+    press('2 more searches');
+    expect(links()).toHaveLength(6);
+    press('Fewer searches');
+    expect(links()).toHaveLength(4);
+  });
+
+  it('say so when none fits, and lead to what is looked for', async () => {
+    await openSearches(makeSearches({ sites: [makeSite({ is_wanted: false })] }));
+    expect(screen.getByText(/^No site has a search for what you look for\./)).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    showAll();
+    expect(sites()).toEqual(['Example Network']);
+    showAll();
+    fireEvent.click(
+      within(screen.getByRole('tabpanel')).getByRole('button', { name: 'What You Look For' }),
+    );
+    expect(screen.getByRole('form', { name: 'What You Look For' })).toBeInTheDocument();
+  });
+
+  it('say so when there is none, and why they could not be loaded', async () => {
+    const { unmount } = await openSearches(makeSearches({ sites: [] }));
+    expect(screen.getByText('There is no site to open yourself at the moment.')).toBeVisible();
+    unmount();
+    const { api } = await renderDigest();
+    vi.spyOn(api, 'fetchDigestSearches')
+      .mockRejectedValueOnce(new ApiError('The database cannot be reached.', 503))
+      .mockResolvedValue(makeSearches());
+    fireEvent.click(screen.getByRole('tab', { name: 'Searches to Open Yourself' }));
     expect(screen.getByRole('button', { name: 'Paste a Copied Page' })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('The database cannot be reached.');
+    press('Try Again');
+    expect(await screen.findByRole('article', { name: 'Example Clinic' })).toBeInTheDocument();
+  });
+
+  it('are asked for each time they are opened, because they follow what is looked for', async () => {
+    const { api } = await openSearches();
+    expect(api.fetchDigestSearches).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('tab', { name: 'Found Jobs' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Searches to Open Yourself' }));
+    // What was there stays meanwhile.
+    expect(sites()).toHaveLength(2);
+    await waitFor(() => expect(api.fetchDigestSearches).toHaveBeenCalledTimes(2));
   });
 });
 
@@ -69,7 +181,7 @@ describe('a copied page', () => {
     '<a href="https://network.example/jobs/1">Compiler Intern</a>';
   const dialog = () => within(screen.getByRole('dialog', { name: 'Paste a Copied Page' }));
   const field = () => dialog().getByRole<HTMLTextAreaElement>('textbox', { name: 'Copied page' });
-  const site = () => dialog().getByRole('combobox', { name: 'Where it is from' });
+  const from = () => dialog().getByRole('button', { name: /^Where it is from: / });
   const paste = (html: string, text: string) =>
     fireEvent.paste(field(), {
       clipboardData: { getData: (type: string) => (type === 'text/html' ? html : text) },
@@ -101,8 +213,8 @@ describe('a copied page', () => {
     expect(field()).toHaveValue('');
     expect(document.querySelector('img[src*="tracker"]')).toBeNull();
     expect(document.body).not.toHaveTextContent('Compiler Intern');
-    expect(selectedValue(site())).toBe('Example Network');
-    chooseOption(site(), 'Another site');
+    expect(selectedValue(from())).toBe('network');
+    chooseOption(from(), 'Another site');
     let answer: (result: CopiedPageResult) => void = vi.fn();
     read.mockReturnValue(
       new Promise((resolve) => {
@@ -154,7 +266,7 @@ describe('a copied page', () => {
     paste('<b>x</b>', 'x');
     expect(dialog().queryByRole('alert')).not.toBeInTheDocument();
     expect(dialog().getByText('Pasted: 1 character.')).toBeInTheDocument();
-    expect(selectedValue(site())).toBe('');
+    expect(selectedValue(from())).toBe('');
     expect(read).not.toHaveBeenCalled();
     fireEvent.keyDown(field(), { key: 'Escape' });
     expect(opener).toHaveFocus();

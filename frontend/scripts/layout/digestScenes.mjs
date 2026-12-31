@@ -47,6 +47,11 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
       ],
     );
 
+  const chooseSort = async (name) => {
+    await page.getByRole('combobox', { name: 'Sort by' }).click();
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+
   const paste = (html) =>
     page.getByRole('textbox', { name: 'Copied page' }).evaluate((field, page_) => {
       const data = new DataTransfer();
@@ -73,7 +78,7 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     digestLooking: async () => {
       await withLook([lookProgress], false);
       await open('due');
-      await page.getByText('41 of 63 lists read').waitFor();
+      await page.getByText('841 of 1,212 lists read').waitFor();
     },
     digestElsewhere: () => open('elsewhere'),
     digestNoJobs: () => open('noJobs'),
@@ -109,13 +114,11 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
       await goTo(6);
       await page.getByRole('alert').waitFor();
     },
-    // The job with the longest title, all its places and what its fit is made of.
-    digestWhy: async () => {
+    // The job with the longest title, all its places, its terms and what its fit is made of.
+    digestDetails: async () => {
       await open();
       await button('27 more places').click();
-      await button(/^Show Why/)
-        .nth(1)
-        .click();
+      await job(1).getByRole('button', { name: 'Details' }).click();
       await page.getByRole('heading', { name: 'Tools and skills' }).waitFor();
     },
     // One line that offers to undo it, and what could not be added.
@@ -123,6 +126,7 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
       await open();
       await job(2).getByRole('button', { name: 'Not for Me' }).click();
       await button('Undo', true).waitFor();
+      await job(4).getByRole('button', { name: 'Details' }).click();
       await job(4).getByRole('button', { name: 'Add to Applications' }).click();
       await page.getByRole('alert').waitFor();
     },
@@ -149,64 +153,132 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     // What the list of a job does not say, and an application needs.
     digestIncomplete: async () => {
       await open();
+      await job(3).getByRole('button', { name: 'Details' }).click();
       await job(3).getByRole('button', { name: 'Add to Applications' }).click();
       await button('Add Application').click();
       await page.getByRole('alert').nth(1).waitFor();
     },
+    // From the line of what is hidden to where it can be changed.
+    digestHidden: async () => {
+      await open();
+      await button(/^Pay 7/).click();
+      await page.getByRole('textbox', { name: 'Amount' }).waitFor();
+    },
     digestWanted: async () => {
       await open();
-      await button('What You Look For').click();
-      await dialog('What You Look For').waitFor();
+      await tab('What You Look For').click();
+      await page.getByRole('form', { name: 'What You Look For' }).waitFor();
     },
     // Every own choice, with as many countries as somebody may want.
     digestWantedOwn: async () => {
       await open('manyWishes');
-      await button('What You Look For').click();
+      await tab('What You Look For').click();
       await button('Remove Australia').scrollIntoViewIfNeeded();
     },
+    // One chapter after the other, or found by name.
+    digestWantedSearch: async () => {
+      await scenes.digestWanted();
+      await page
+        .getByRole('group', { name: 'Fields of work', exact: true })
+        .getByRole('radio', { name: /^Choose myself/ })
+        .check();
+      await page.getByRole('searchbox', { name: 'Search fields of work' }).fill('engineering');
+    },
+    digestWantedRegions: async () => {
+      await scenes.digestWantedOwn();
+      await button('Regions of France: Add a region').click();
+      await page.getByRole('listbox').waitFor();
+    },
+    // Everything that few people need.
+    digestWantedMore: async () => {
+      await scenes.digestWantedOwn();
+      await page.getByRole('textbox', { name: 'Companies never to show' }).scrollIntoViewIfNeeded();
+    },
     digestWantedErrors: async () => {
-      await open();
-      await button('What You Look For').click();
+      await scenes.digestWanted();
       const levels = page.getByRole('group', { name: 'Kinds of jobs', exact: true });
       await levels.getByRole('radio', { name: /^Choose myself/ }).check();
       await page.getByRole('checkbox', { name: 'Internships' }).uncheck();
       await page.getByRole('checkbox', { name: 'Jobs for graduates' }).uncheck();
-      await page.getByLabel(/^Words that always fit/).fill('compiler\nquant, trading');
-      await page.getByLabel(/^Words that never fit/).fill('Compiler');
+      await page.getByLabel('Words that always fit').fill('---');
+      await button(/^More/).click();
+      await page.getByRole('textbox', { name: 'Amount' }).fill('1,200');
+      await page.getByRole('textbox', { name: 'First month' }).fill('spring');
+      await page.getByRole('textbox', { name: 'At least' }).fill('6');
+      await page.getByRole('textbox', { name: 'At most' }).fill('4');
       await button('Save Choices').click();
-      await page.getByRole('alert').nth(2).waitFor();
+      await page.getByRole('alert').nth(4).waitFor();
     },
-    digestSources: async () => {
+    digestWantedDiscard: async () => {
+      await scenes.digestWanted();
+      await page.getByRole('checkbox', { name: 'Hybrid' }).check();
+      await button('Discard Changes').click();
+      await page.getByRole('alertdialog').waitFor();
+    },
+    digestLists: async () => {
       await open();
-      await tab('Where to Look').click();
+      await button('Where and When to Look').click();
+      await button(/^Added by you/).click();
+    },
+    // One chapter of a sector with its pages, and a switch for many lists that can be undone.
+    digestSector: async () => {
+      await scenes.digestLists();
+      await button(/^Health and care/).click();
+      await page.getByLabel('Use the lists of Education').click();
+      await button('Undo', true).waitFor();
     },
     // The jobs that were left out of the lists, the longest list of them, too.
     digestLeftOut: async () => {
-      await scenes.digestSources();
+      await scenes.digestLists();
+      await chooseSort('Name');
       await button('3 jobs left out here').first().click();
-      await button('100 jobs left out here').first().click();
-      await page.getByText(/There can be more than these 100/).scrollIntoViewIfNeeded();
+      await button('25 jobs left out here').first().click();
+      await page.getByText(/There can be more than these 25/).scrollIntoViewIfNeeded();
     },
-    digestSourceFilters: async () => {
-      await scenes.digestSources();
+    digestListFilters: async () => {
+      await scenes.digestLists();
       await page.getByRole('searchbox', { name: 'Search' }).fill('nothing like it');
       await page.getByText('No lists match').waitFor();
     },
-    digestSourceAdd: async () => {
-      await scenes.digestSources();
-      await button('Add a List').click();
-      await page.getByLabel('Web address').fill('https://careers.example/en/jobs/search?q=engineer');
-      await button('Add List', true).click();
+    digestListAgain: async () => {
+      await scenes.digestLists();
+      await button(/With a problem$/).click();
+      await button('Check Again').first().click();
       await page.getByRole('alert').waitFor();
     },
-    digestSourceRemove: async () => {
-      await scenes.digestSources();
-      await button(/^Remove/).click();
+    digestListAdd: async () => {
+      await scenes.digestLists();
+      await button('Add a List').click();
+      await page.getByLabel('Web address').fill('https://careers.example/other');
+      await button('Check This List').click();
+      await page.getByRole('alert').waitFor();
+    },
+    digestListCheck: async () => {
+      await scenes.digestListAdd();
+      await page
+        .getByLabel('Web address')
+        .fill('https://careers.example/en/jobs/search?q=engineer');
+      await button('Check This List').click();
+      await button('Add List', true).waitFor();
+    },
+    digestListRemove: async () => {
+      await scenes.digestLists();
+      await button(/^Remove/).first().click();
       await page.getByRole('alertdialog').waitFor();
     },
     digestSearches: async () => {
       await open();
       await tab('Searches to Open Yourself').click();
+      await page.getByRole('article').first().waitFor();
+    },
+    // Hundreds of sites, by sector and as one list.
+    digestAllSites: async () => {
+      await scenes.digestSearches();
+      await button(/All sites$/).click();
+    },
+    digestSiteList: async () => {
+      await scenes.digestAllSites();
+      await chooseSort('Name');
     },
     digestPaste: async () => {
       await scenes.digestSearches();
@@ -224,7 +296,7 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     // Left without saving, and open again with what was typed.
     digestRestored: async () => {
       await scenes.digestWanted();
-      await page.getByLabel(/^Words that never fit/).fill('sales');
+      await page.getByLabel('Words that never fit').fill('sales');
       await restart();
       await page.getByTestId('unsaved-digest').waitFor();
       await button('Open Job Digest').click();

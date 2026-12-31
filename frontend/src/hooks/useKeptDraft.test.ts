@@ -93,6 +93,42 @@ describe('useKeptDraft', () => {
     expect(loadStoredObject(KEY).draft).toEqual({ name: 'Merged' });
   });
 
+  it('brings a list with lists in it back, if the form can show it', () => {
+    const places = [{ country: 'France', regions: ['Occitanie'] }];
+    const usual = { places: [] as typeof places };
+    const openPlaces = () =>
+      renderHook(() =>
+        useKeptDraft({
+          key: KEY,
+          kind: 'places',
+          id: '',
+          usual,
+          isReadable: ({ places: all }) => all.every(({ regions }) => Array.isArray(regions)),
+        }),
+      );
+    kept({ kind: 'places', id: '', draft: { places } });
+    expect(openPlaces().result.current).toMatchObject({ draft: { places }, isRestored: true });
+    kept({ kind: 'places', id: '', draft: { places: [{ country: 'France' }] } });
+    expect(openPlaces().result.current).toMatchObject({ draft: usual, isRestored: false });
+  });
+
+  it('goes on from what was saved in a form that stays open', () => {
+    kept({ kind: 'person', id: 'p-1', draft: { name: 'Ada L.' } });
+    const { result } = open();
+    const sent = result.current.draft;
+    const saved = { ...sent, name: 'Ada Lovelace' };
+    act(() => result.current.settle(sent, saved));
+    expect(result.current).toMatchObject({ draft: saved, isChanged: false, isRestored: false });
+    expect(keptDraftOf(KEY)).toBeNull();
+    // What was typed while it was saved is not lost.
+    act(() => result.current.edit({ pages: 3 }));
+    act(() => result.current.settle(saved, { ...saved, name: 'A. Lovelace' }));
+    expect(result.current).toMatchObject({ draft: { ...saved, pages: 3 }, isChanged: true });
+    act(() => result.current.discard());
+    expect(result.current).toMatchObject({ draft: { name: 'A. Lovelace', pages: null } });
+    expect(keptDraftOf(KEY)).toBeNull();
+  });
+
   it('keeps nothing without a place for it', () => {
     const { result } = open({ key: null });
     act(() => result.current.edit({ name: 'Ada L.' }));

@@ -1,39 +1,49 @@
 import { useRef } from 'react';
-import type { FoundJob, FoundJobDetails } from '../../api/digestTypes';
+import type { Digest, FoundJob, FoundJobDetails } from '../../api/digestTypes';
 import type { FoundJobs } from '../../hooks/useFoundJobs';
 import { BrowseBar } from '../ui/BrowseBar';
 import { CountTiles } from '../ui/CountTiles';
+import { EMPTY_CLASS } from './emptyState';
 import { FoundJobCard } from './FoundJobCard';
+import { HiddenJobs } from './HiddenJobs';
 import { ListPages } from './ListPages';
+import type { WishPart } from './wishParts';
 
 const DELETED_LATER =
   'Closed jobs and jobs that are not for you are deleted 60 days after the app last saw them. Jobs that you saved or added to Applications stay.';
 
-export const EMPTY_CLASS =
-  'cursor-text select-text rounded-xl border border-dashed border-border-subtle p-6 text-center text-xs leading-relaxed text-text-muted';
-
 interface FoundJobsPanelProps {
   found: FoundJobs;
+  digest: Pick<Digest, 'hidden' | 'not_kept'>;
   /** What is said while there is no job at all. */
   whenEmpty: string;
   isStudioBusy: boolean;
   loadDetails: (id: string, signal: AbortSignal) => Promise<FoundJobDetails>;
   onRead: (job: FoundJob) => void;
   onOpenApplication: (id: string) => void;
+  onChangeWish: (part: WishPart) => void;
 }
 
 /** The jobs that fit what a person looks for. */
 export function FoundJobsPanel({
   found,
+  digest,
   whenEmpty,
   isStudioBusy,
   loadDetails,
   onRead,
   onOpenApplication,
+  onChangeWish,
 }: FoundJobsPanelProps) {
   const topRef = useRef<HTMLDivElement | null>(null);
+  const hidden = <HiddenJobs {...digest} onChange={onChangeWish} />;
   if (found.tiles.every(({ count }) => count === 0)) {
-    return <p className={EMPTY_CLASS}>{whenEmpty}</p>;
+    return (
+      <div className="space-y-4">
+        {hidden}
+        <p className={EMPTY_CLASS}>{whenEmpty}</p>
+      </div>
+    );
   }
   return (
     <div className="space-y-4">
@@ -45,6 +55,7 @@ export function FoundJobsPanel({
         onChange={found.showPart}
       />
       <BrowseBar itemNoun="jobs" {...found.barProps} />
+      {found.part === '' && hidden}
       <p className="cursor-text select-text text-[11px] leading-relaxed text-text-muted">
         {found.part === 'dismissed' || found.part === 'closed'
           ? DELETED_LATER

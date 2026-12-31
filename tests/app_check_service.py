@@ -252,6 +252,9 @@ def _age(collections: FakeDB) -> None:
     for digest in collections.jobDigests.docs:
         look = digest["look"]
         look["day"] = (date.fromisoformat(look["day"]) - timedelta(days=1)).isoformat()
+        for moment in ("startedAt", "finishedAt"):
+            if look.get(moment):
+                look[moment] -= timedelta(days=1)
 
 
 @dataclass(frozen=True)

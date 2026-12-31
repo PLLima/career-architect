@@ -41,6 +41,8 @@ class Asked:
     total: int = 0
     # What to ask for the next part.
     then: Ask | None = None
+    # Whether the list has older jobs, too, that the app does not ask for.
+    is_cut: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,8 @@ class Ask:
     wanted: str = DATA
     # What is sent, as JSON, when the address does not say all.
     sends: str = ""
+    # What the site wants to know besides, such as the employer whose jobs these are.
+    headers: tuple[tuple[str, str], ...] = ()
 
 
 def data_in(answer: Answer) -> Any:

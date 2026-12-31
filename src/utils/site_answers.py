@@ -14,7 +14,7 @@ import ipaddress
 import re
 import socket
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -240,9 +240,9 @@ def _content_of(response: httpx.Response, ends_at: float) -> bytes:
 
 
 def _follow(
-    url: httpx.URL, ends_at: float, network: Network, wanted: str, sends: str
+    url: httpx.URL, ends_at: float, network: Network, headers: dict[str, str], sends: str
 ) -> Answer:
-    headers = {"Accept": wanted}
+    wanted = headers["Accept"]
     if sends:
         headers["Content-Type"] = "application/json"
     kinds = HTML_TYPES | PDF_TYPES | _ALSO.get(wanted, frozenset())
@@ -274,15 +274,22 @@ def _follow(
 
 
 def ask_site(
-    address: str, ends_at: float, network: Network, *, wanted: str = PAGE, sends: str = ""
+    address: str,
+    ends_at: float,
+    network: Network,
+    *,
+    wanted: str = PAGE,
+    sends: str = "",
+    headers: Iterable[tuple[str, str]] = (),
 ) -> Answer:
     """
     What is at `address`, or an `UnreadablePageError` that says why there is nothing to use.
     `ends_at` is the moment on the monotonic clock when it takes too long. `DATA` can be asked
-    for with a question, which `sends` holds as JSON.
+    for with a question, which `sends` holds as JSON, and with what a site wants to know besides.
     """
     try:
-        return _follow(httpx.URL(address), ends_at, network, wanted, sends)
+        said = {**dict(headers), "Accept": wanted}
+        return _follow(httpx.URL(address), ends_at, network, said, sends)
     except httpx.InvalidURL as exc:
         raise UnreadablePageError(NO_LINK) from exc
     except TIMEOUTS as exc:

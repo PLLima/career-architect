@@ -48,6 +48,8 @@ class Harvest:
     total: int
     # Whether these are all of them, so that a job that is not among them is gone.
     is_whole: bool
+    # Whether the app only asked for the newest ones, because the list is long.
+    is_newest: bool = False
 
 
 # -- What the data of a site says -----------------------------------------------------------------

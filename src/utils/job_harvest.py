@@ -19,11 +19,13 @@ from dataclasses import replace
 from typing import Final
 from urllib.parse import urlsplit
 
+from src.utils.career_sites import career_site
 from src.utils.entry_checks import check_text
 from src.utils.job_boards import Ask, board_at, data_in
 from src.utils.job_lists import ListedJob
 from src.utils.job_places import countries_of, is_remote
 from src.utils.job_sites import site_of
+from src.utils.narrowed_lists import ANYTHING, Sought
 from src.utils.open_jobs import MAX_TEXT_CHARS, Harvest, OpenJob, tidied
 from src.utils.page_reader import ListLimits, read_list, read_page
 from src.utils.page_values import prose_of
@@ -231,10 +233,18 @@ class JobReader:
         if urlsplit(address).path != "/robots.txt":
             self._check(address)
 
-    def _ask(self, address: str, wanted: str, sends: str = "") -> Answer:
+    def _ask(
+        self,
+        address: str,
+        wanted: str,
+        sends: str = "",
+        headers: Iterable[tuple[str, str]] = (),
+    ) -> Answer:
         ends_at = time.monotonic() + _ANSWER_SECONDS
         try:
-            return ask_site(address, ends_at, self._network, wanted=wanted, sends=sends)
+            return ask_site(
+                address, ends_at, self._network, wanted=wanted, sends=sends, headers=headers
+            )
         except UnreadablePageError as exc:
             if exc.status == 429:
                 self._pausing.add(str(urlsplit(address).hostname))
@@ -268,9 +278,12 @@ class JobReader:
             unshown = rules if isinstance(rules, UnreadablePageError) else None
             raise unshown or UnreadablePageError(NOT_ALLOWED)
 
-    def read_list(self, url: str) -> Harvest:
-        """All jobs of the list at `url`, or an `UnreadablePageError` that says why not."""
-        if board := board_at(url):
+    def read_list(self, url: str, system: str = "", sought: Sought = ANYTHING) -> Harvest:
+        """
+        All jobs of the list at `url`, or an `UnreadablePageError` that says why not. With the
+        `system` of a career site, only the newest ones of what is sought there.
+        """
+        if board := career_site(system, url, sought) or board_at(url):
             return self._read_board(board)
         self._check(url)
         listed = read_list(url, self._network, _WHOLE_LIST)
@@ -284,11 +297,13 @@ class JobReader:
         """All jobs that a job system has of an employer, part by part."""
         ends_at = time.monotonic() + MAX_SOURCE_SECONDS
         found: list[OpenJob] = []
-        total, then = 0, ask
+        total, is_newest, then = 0, False, ask
         for _ in range(_MAX_PARTS):
             try:
                 self._check(then.address)
-                asked = then.read(self._ask(then.address, then.wanted, then.sends))
+                asked = then.read(
+                    self._ask(then.address, then.wanted, then.sends, then.headers)
+                )
                 if asked is None:
                     raise UnreadablePageError(NOT_A_LIST)
             except UnreadablePageError:
@@ -297,10 +312,11 @@ class JobReader:
                     break
                 raise
             found += asked.jobs
-            total = max(total, asked.total)
+            total, is_newest = max(total, asked.total), is_newest or asked.is_cut
             if asked.then is None:
                 jobs = tidied(found)
-                return Harvest(jobs, len(jobs), is_whole=True)
+                count = max(total, len(jobs)) if is_newest else len(jobs)
+                return Harvest(jobs, count, is_whole=not is_newest, is_newest=is_newest)
             then = asked.then
             if time.monotonic() > ends_at:
                 break

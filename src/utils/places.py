@@ -72,6 +72,8 @@ class _World:
     short: Mapping[str, tuple[Place, ...]]
     # The names of the regions of a country by their codes, in the order of the alphabet.
     regions: Mapping[str, Mapping[str, str]]
+    # The three letters of a country by its two.
+    three_letters: Mapping[str, str]
 
 
 def _read_lines() -> Iterator[list[str]]:
@@ -148,6 +150,7 @@ def _world() -> _World:
             code: dict(sorted(names.items(), key=lambda item: place_key(item[1])))
             for code, names in regions.items()
         },
+        three_letters={code: more[0] for code, more in abroad.items() if more[0]},
     )
 
 
@@ -169,6 +172,11 @@ def region_names(country: str) -> list[str]:
 def region_name(country: str, region: str) -> str:
     """What a region is called, by the codes."""
     return _world().regions.get(country, {}).get(region, "")
+
+
+def three_letters_of(country: str) -> str:
+    """The three letters of a country with these two; "" for one that few employers have."""
+    return _world().three_letters.get(country, "")
 
 
 def name_of_country(code: str) -> str:

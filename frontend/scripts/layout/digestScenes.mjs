@@ -114,13 +114,11 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
       await goTo(6);
       await page.getByRole('alert').waitFor();
     },
-    // The job with the longest title, all its places and what its fit is made of.
-    digestWhy: async () => {
+    // The job with the longest title, all its places, its terms and what its fit is made of.
+    digestDetails: async () => {
       await open();
       await button('27 more places').click();
-      await button(/^Show Why/)
-        .nth(1)
-        .click();
+      await job(1).getByRole('button', { name: 'Details' }).click();
       await page.getByRole('heading', { name: 'Tools and skills' }).waitFor();
     },
     // One line that offers to undo it, and what could not be added.
@@ -128,6 +126,7 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
       await open();
       await job(2).getByRole('button', { name: 'Not for Me' }).click();
       await button('Undo', true).waitFor();
+      await job(4).getByRole('button', { name: 'Details' }).click();
       await job(4).getByRole('button', { name: 'Add to Applications' }).click();
       await page.getByRole('alert').waitFor();
     },
@@ -154,9 +153,16 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     // What the list of a job does not say, and an application needs.
     digestIncomplete: async () => {
       await open();
+      await job(3).getByRole('button', { name: 'Details' }).click();
       await job(3).getByRole('button', { name: 'Add to Applications' }).click();
       await button('Add Application').click();
       await page.getByRole('alert').nth(1).waitFor();
+    },
+    // From the line of what is hidden to where it can be changed.
+    digestHidden: async () => {
+      await open();
+      await button(/^Pay 7/).click();
+      await page.getByRole('textbox', { name: 'Amount' }).waitFor();
     },
     digestWanted: async () => {
       await open();

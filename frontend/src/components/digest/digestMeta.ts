@@ -12,6 +12,7 @@ import type {
 import { countOf } from '../../utils/countOf';
 import { listOf } from '../../utils/listOf';
 import { localIsoDate } from '../../utils/localTime';
+import type { Tone } from '../ui/tones';
 
 /** What a person can look for. */
 export const WANTED_LEVEL_LABELS: Record<WantedLevel, string> = {
@@ -82,6 +83,17 @@ export const JOB_PARTS: Record<JobPart, string> = {
   applications: 'In Applications',
   dismissed: 'Not for me',
   closed: 'Closed',
+};
+
+/** The color of each part, on its tile and on its jobs. */
+export const PART_TONES: Record<JobPart, Tone | undefined> = {
+  '': undefined,
+  new: 'accent',
+  // It waits for the person, and then for somebody else.
+  saved: 'yours',
+  applications: 'theirs',
+  dismissed: 'neutral',
+  closed: 'neutral',
 };
 
 /** Whether a job belongs to a part of the list. */

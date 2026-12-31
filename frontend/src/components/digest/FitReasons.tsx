@@ -5,19 +5,18 @@ import { smallButtonClass } from '../ui/dialogButtons';
 import { FitParts } from '../ui/FitParts';
 
 interface FitReasonsProps {
-  id: string;
   jobId: string;
   load: (id: string, signal: AbortSignal) => Promise<FoundJobDetails>;
 }
 
 /** How the number of a job came about. */
-export function FitReasons({ id, jobId, load }: FitReasonsProps) {
+export function FitReasons({ jobId, load }: FitReasonsProps) {
   const { value, error, retry } = useLoaded(
     useCallback((signal: AbortSignal) => load(jobId, signal), [load, jobId]),
     'The reasons could not be loaded.',
   );
   return (
-    <div id={id} className="space-y-2">
+    <div className="space-y-2">
       {error ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger">
           <span className="cursor-text select-text">{error}</span>

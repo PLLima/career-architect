@@ -4,10 +4,10 @@ import {
   JOB_BROWSE,
   type JobContext,
   PART_FILTER,
+  bestFirst,
   jobText,
-  newestFirst,
 } from '../components/digest/jobBrowse';
-import { JOB_PARTS, type JobPart, isInPart } from '../components/digest/digestMeta';
+import { JOB_PARTS, type JobPart, PART_TONES, isInPart } from '../components/digest/digestMeta';
 import { barWithoutPart, withPart } from '../components/digest/partBar';
 import { useBrowse } from './useBrowse';
 import type { JobDigest } from './useJobDigest';
@@ -33,7 +33,7 @@ export function useFoundJobs({ digest, ...options }: FoundJobsOptions) {
       ),
   });
 
-  const items = useMemo(() => newestFirst(jobs), [jobs]);
+  const items = useMemo(() => bestFirst(jobs), [jobs]);
   const ctx = useMemo<JobContext>(() => ({ justDecided }), [justDecided]);
   const browse = useBrowse({ items, config: JOB_BROWSE, ctx, searchText: jobText });
 
@@ -58,6 +58,7 @@ export function useFoundJobs({ digest, ...options }: FoundJobsOptions) {
     tiles: (Object.keys(JOB_PARTS) as JobPart[]).map((value) => ({
       value,
       label: JOB_PARTS[value],
+      tone: PART_TONES[value],
       count: jobs.filter((job) => isInPart(job, value)).length,
     })),
     showPart: (value: JobPart) => changeList(withPart(barProps.state, PART_FILTER, value)),

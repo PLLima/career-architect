@@ -82,7 +82,8 @@ describe('the Job Digest in the app', () => {
     vi.spyOn(api, 'addFoundJobToApplications').mockResolvedValue(
       makeApplication({ posting: { ...posting, title: 'Simulation Intern', company: 'Acme' } }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Write a Resume' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    press('Write a Resume');
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>(/Job Title/).value).toBe('Simulation Intern'),
     );

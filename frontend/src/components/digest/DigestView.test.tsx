@@ -18,6 +18,7 @@ const JOBS = [
     places: ['London, UK'],
     countries: ['United Kingdom'],
     workplace: 'Hybrid',
+    works: 'hybrid',
     level: 'unclear',
     fields: ['Quantitative Finance'],
     posted_at: null,
@@ -42,11 +43,29 @@ const tile = (name: string) =>
     name,
   });
 
+/** Opens the details of a job, which hold what is seldom needed. */
+const openDetails = (title: string) => {
+  press(card(title), 'Details');
+  return card(title);
+};
+
+/** How far something that is done with a job is. */
+const progressOf = (job: HTMLElement) =>
+  within(job)
+    .getAllByRole('status')
+    .map(({ textContent }) => textContent)
+    .join('');
+
 describe('the list of found jobs', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('shows the open jobs, the best fit first, with everything about each', async () => {
-    await renderDigest(DIGEST);
+  it('shows the open jobs, the newest first, with what matters about each', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-24T12:00:00'), toFake: ['Date'] });
+    try {
+      await renderDigest(DIGEST);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(titles()).toEqual(['Quant Research Intern', 'Simulation Intern', 'Robot Intern']);
     expect(screen.getByText('Showing 3 of 3 jobs')).toBeInTheDocument();
     const best = card('Quant Research Intern');
@@ -55,20 +74,26 @@ describe('the list of found jobs', () => {
       'London, UK',
       'Hybrid',
       'For students or beginners',
-      'Quantitative Finance',
-      'Found 2026-12-24',
+      'Saved',
+      'Found today',
       'Strong fit · 91%',
       'It asks for a PhD.',
     ]) {
       expect(best).toHaveTextContent(text);
     }
-    expect(card('Simulation Intern')).toHaveTextContent('Posted 2026-12-20');
+    expect(card('Simulation Intern')).toHaveTextContent('Posted 4 days ago');
     expect(within(card('Simulation Intern')).getByText('New')).toBeInTheDocument();
     expect(within(card('Robot Intern')).getByText('In Applications')).toBeInTheDocument();
+    // The rest is there on request.
+    expect(within(best).queryByRole('link')).not.toBeInTheDocument();
+    openDetails('Quant Research Intern');
     expect(within(best).getByRole('link', { name: 'Open Page: Quant Research Intern' })).toHaveAttribute(
       'href',
       'https://jobs.example/acme/1',
     );
+    expect(best).toHaveTextContent('Found atBeta Trading and Example Network');
+    press(best, 'Details');
+    expect(within(best).queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByText(/^The fit is only a first idea, worked out without AI/)).toBeVisible();
   });
 
@@ -101,7 +126,7 @@ describe('the list of found jobs', () => {
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Company');
     expect(titles()).toEqual(['Simulation Intern', 'Robot Intern', 'Quant Research Intern']);
-    chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Day posted');
+    chooseOption(screen.getByRole('combobox', { name: 'Sort by' }), 'Fit');
     expect(titles()[0]).toBe('Quant Research Intern');
   });
 
@@ -198,8 +223,7 @@ describe('the list of found jobs', () => {
           ].slice(1) as FoundJobDetails['fit_parts'],
         }),
       );
-    const job = card('Simulation Intern');
-    press(job, 'Show Why');
+    const job = openDetails('Simulation Intern');
     expect(await within(job).findByRole('alert')).toHaveTextContent('No connection.');
     press(job, 'Try Again');
     expect(within(job).getByText('Loading the reasons...')).toBeInTheDocument();
@@ -208,7 +232,7 @@ describe('the list of found jobs', () => {
     expect(job).toHaveTextContent('Python, C++In your Career Database');
     expect(job).toHaveTextContent('RustNot in your Career Database');
     expect(job).toHaveTextContent('Not countedThe text names fewer than three tools.');
-    press(job, 'Hide Why');
+    press(job, 'Details');
     expect(within(job).queryByRole('heading', { name: 'Tools and skills' })).not.toBeInTheDocument();
   });
 
@@ -244,9 +268,80 @@ describe('the list of found jobs', () => {
     }
   });
 
+  it('shows the terms of a job, and what it leaves open', async () => {
+    const job = makeFoundJob({
+      works: 'remote',
+      contracts: ['fixed_term'],
+      hours: ['full_time', 'part_time'],
+      pay: { least: 1200, most: 1500, currency: 'EUR', per: 'month' },
+      starts: '2027-03',
+      lasts: { least: 4, most: 6 },
+      experience: 0,
+      open: ['region', 'age', 'currency', 'remote_from'],
+    });
+    await renderDigest(makeDigest({ jobs: [job] }));
+    const shown = card('Simulation Intern');
+    expect(shown).toHaveTextContent('€1,200–€1,500 a month');
+    expect(within(shown).getByText('Remote')).toBeVisible();
+    for (const note of [
+      'Not stated: the region and the day it was posted.',
+      'Its pay is in another currency than yours.',
+      'It is remote, but does not say from which countries.',
+    ]) {
+      expect(within(shown).getByText(note)).toBeVisible();
+    }
+    openDetails('Simulation Intern');
+    const terms = within(shown)
+      .getAllByRole('term')
+      .map((term) => `${term.textContent}: ${term.nextSibling?.textContent}`);
+    expect(terms).toEqual([
+      'Kind of job: Internship',
+      'Field: Machine Learning',
+      'Workplace: Remote',
+      'Contract: Fixed-term',
+      'Working hours: Full-time and Part-time',
+      'Pay: €1,200–€1,500 a month',
+      'Start: March 2027',
+      'Length: 4 to 6 months',
+      'Experience: None needed',
+      'Posted: December 20, 2026',
+      'Found at: Acme Robotics',
+    ]);
+    expect(await within(shown).findByRole('heading', { name: 'Tools and skills' })).toBeVisible();
+  });
+
+  it('says how many jobs a detail hides, and leads to where that can be changed', async () => {
+    await renderDigest(
+      makeDigest({
+        jobs: JOBS,
+        hidden: [
+          { why: 'pay', count: 1200 },
+          { why: 'region', count: 1 },
+        ],
+        not_kept: 3,
+      }),
+    );
+    expect(screen.getByText(/^1,201 found jobs are hidden by a detail/)).toBeVisible();
+    expect(screen.getByText(/^3 more jobs were found, but not kept/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Region 1 job, change it' }));
+    expect(screen.getByRole('button', { name: 'Countries: Add a country' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('tab', { name: 'Found Jobs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pay 1,200 jobs, change it' }));
+    // It is behind More, which opens for it.
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveFocus();
+    // Whoever comes back later begins at the top.
+    fireEvent.click(screen.getByRole('tab', { name: 'Found Jobs' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'What You Look For' }));
+    expect(screen.queryByRole('textbox', { name: 'Amount' })).not.toBeInTheDocument();
+  });
+
   it('says so when nothing fits yet', async () => {
-    await renderDigest(makeDigest({ jobs: [] }));
+    const { unmount } = await renderDigest(makeDigest({ jobs: [] }));
     expect(screen.getByText(/^No job fits what you look for yet/)).toBeInTheDocument();
+    unmount();
+    // Then it matters most why.
+    await renderDigest(makeDigest({ jobs: [], hidden: [{ why: 'age', count: 1 }] }));
+    expect(screen.getByText(/^1 found job is hidden by a detail/)).toBeVisible();
   });
 });
 
@@ -259,7 +354,7 @@ describe('what comes after a found job', () => {
       .spyOn(api, 'addFoundJobToApplications')
       .mockRejectedValueOnce(new Error('No connection.'))
       .mockResolvedValue(makeApplication({ id: 'a-7' }));
-    const job = card('Simulation Intern');
+    const job = openDetails('Simulation Intern');
     press(job, 'Add to Applications');
     expect(await within(job).findByRole('alert')).toHaveTextContent('No connection.');
     press(job, 'Add to Applications');
@@ -275,14 +370,14 @@ describe('what comes after a found job', () => {
     const { api, onWriteResume } = await renderDigest(DIGEST);
     const application = makeApplication();
     vi.spyOn(api, 'addFoundJobToApplications').mockResolvedValue(application);
-    press(card('Simulation Intern'), 'Write a Resume');
+    press(openDetails('Simulation Intern'), 'Write a Resume');
     await waitFor(() => expect(onWriteResume).toHaveBeenCalledExactlyOnceWith(application));
   });
 
   it('writes none while the Studio is busy', async () => {
     const { api, onWriteResume } = await renderDigest(DIGEST, { isStudioBusy: true });
     const add = vi.spyOn(api, 'addFoundJobToApplications');
-    const write = within(card('Simulation Intern')).getByRole('button', { name: 'Write a Resume' });
+    const write = within(openDetails('Simulation Intern')).getByRole('button', { name: 'Write a Resume' });
     expect(write).toHaveAttribute('title', 'Available when the current documents are done');
     fireEvent.click(write);
     expect(add).not.toHaveBeenCalled();
@@ -298,9 +393,9 @@ describe('what comes after a found job', () => {
       .mockRejectedValueOnce(new ApiError('This page asks for a login.', 422))
       .mockResolvedValueOnce(makeFoundJobDetails({ has_text: false }));
     const add = vi.spyOn(api, 'addFoundJobToApplications').mockResolvedValue(makeApplication());
-    const job = card('Simulation Intern');
+    const job = openDetails('Simulation Intern');
     press(job, 'Write a Resume');
-    expect(within(job).getByRole('status')).toHaveTextContent('Reading the page of the job first...');
+    expect(progressOf(job)).toMatch(/^Reading the page of the job first\.\.\./);
     expect(await within(job).findByRole('alert')).toHaveTextContent('This page asks for a login.');
     press(job, 'Write a Resume');
     await waitFor(() =>
@@ -325,7 +420,7 @@ describe('what comes after a found job', () => {
         .spyOn(api, 'addFoundJobToApplications')
         .mockRejectedValueOnce(new ApiError('The database cannot be reached.', 503))
         .mockResolvedValue(application);
-      press(card('Simulation Intern'), 'Write a Resume');
+      press(openDetails('Simulation Intern'), 'Write a Resume');
       expect(await within(dialog()).findByText(/^Simulation Intern: the page/)).toBeVisible();
       save();
       const company = within(dialog()).getByRole('textbox', { name: 'Company' });
@@ -351,7 +446,7 @@ describe('what comes after a found job', () => {
       const { api } = await renderDigest(makeDigest({ jobs: [job] }));
       vi.spyOn(api, 'readFoundJob').mockResolvedValue(makeFoundJobDetails({ countries: [] }));
       const add = vi.spyOn(api, 'addFoundJobToApplications');
-      const opener = within(card('Simulation Intern')).getByRole('button', {
+      const opener = within(openDetails('Simulation Intern')).getByRole('button', {
         name: 'Add to Applications',
       });
       opener.focus();
@@ -381,10 +476,10 @@ describe('what comes after a found job', () => {
     const { api, unmount } = await renderDigest(makeDigest({ jobs: [BARE] }));
     const signals = holdReading(api);
     const add = vi.spyOn(api, 'addFoundJobToApplications');
-    const job = card('Simulation Intern');
+    const job = openDetails('Simulation Intern');
     press(job, 'Add to Applications');
     press(job, 'Stop');
-    await waitFor(() => expect(within(job).getByRole('status')).toBeEmptyDOMElement());
+    await waitFor(() => expect(progressOf(job)).toBe(''));
     expect(within(job).queryByRole('alert')).not.toBeInTheDocument();
     press(job, 'Add to Applications');
     unmount();
@@ -400,11 +495,29 @@ describe('what comes after a found job', () => {
         answer = resolve;
       }),
     );
-    press(card('Simulation Intern'), 'Write a Resume');
+    press(openDetails('Simulation Intern'), 'Write a Resume');
     unmount();
     await act(async () => answer(makeApplication()));
     expect(onApplicationAdded).toHaveBeenCalledTimes(1);
     expect(onWriteResume).not.toHaveBeenCalled();
+  });
+
+  it('goes on from the posting itself, and says on the card how that goes', async () => {
+    const { api, onOpenApplication, onWriteResume } = await renderDigest(DIGEST);
+    const application = makeApplication({ id: 'a-7' });
+    vi.spyOn(api, 'addFoundJobToApplications').mockResolvedValue(application);
+    const read = () => {
+      press(card('Simulation Intern'), 'Read the Posting');
+      return screen.getByRole('dialog', { name: 'Simulation Intern' });
+    };
+    press(read(), 'Add to Applications');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(progressOf(card('Simulation Intern'))).toBe('Adding it to Applications...');
+    expect(await within(card('Simulation Intern')).findByText('In Applications')).toBeVisible();
+    press(read(), 'Open Application');
+    expect(onOpenApplication).toHaveBeenCalledWith('a-7');
+    press(screen.getByRole('dialog', { name: 'Simulation Intern' }), 'Write a Resume');
+    await waitFor(() => expect(onWriteResume).toHaveBeenCalledExactlyOnceWith(application));
   });
 
   it('shows the text of a posting in a dialog that gives the focus back', async () => {

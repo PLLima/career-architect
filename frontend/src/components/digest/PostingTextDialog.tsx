@@ -10,6 +10,7 @@ import { DialogFrame } from '../ui/DialogFrame';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { PlainText } from '../ui/PlainText';
 import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
+import { NextSteps, type NextStepsProps } from './JobDetails';
 
 const TABS = [
   { value: 'sorted', label: 'Sorted' },
@@ -50,11 +51,19 @@ interface PostingTextDialogProps {
   api: StudioApiClient;
   job: FoundJob;
   replaceJob: JobDigest['replaceJob'];
+  /** What comes after reading it. Adding it closes the dialog, and its card says how that goes. */
+  steps: Omit<NextStepsProps, 'job' | 'describedBy'>;
   onClose: () => void;
 }
 
 /** The text of a job; closing ends the reading of a page that is not known yet. */
-export function PostingTextDialog({ api, job, replaceJob, onClose }: PostingTextDialogProps) {
+export function PostingTextDialog({
+  api,
+  job,
+  replaceJob,
+  steps,
+  onClose,
+}: PostingTextDialogProps) {
   // Reading the page of the job stores its text, which must not load it a second time.
   const [{ id, has_text: isStored }] = useState(job);
   const { value, error, retry } = useLoaded(
@@ -81,6 +90,14 @@ export function PostingTextDialog({ api, job, replaceJob, onClose }: PostingText
       onClose={onClose}
       footer={
         <>
+          <NextSteps
+            {...steps}
+            job={job}
+            onAdd={(aim) => {
+              onClose();
+              steps.onAdd(aim);
+            }}
+          />
           {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={job.title} />}
           <button type="button" onClick={onClose} className={secondaryButtonClass}>
             Close

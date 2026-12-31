@@ -123,7 +123,7 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     vi.spyOn(api, 'fetchFoundJob').mockResolvedValue(makeFoundJobDetails());
     vi.spyOn(api, 'decideOnJob').mockResolvedValue({ ...job, decision: 'dismissed' });
     render(<App api={api} initialView="digest" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Show Why' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
     expect(await screen.findByText('In your Career Database')).toBeInTheDocument();
     expect(await accessibilityProblems()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Read the Posting' }));

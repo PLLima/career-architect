@@ -11,12 +11,13 @@ import { keptDigestForms } from '../../utils/unsavedForms';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { SegmentedTabs, TabPanel } from '../ui/SegmentedTabs';
 import { SortControls } from '../ui/SortControls';
-import { DigestDialog, type OpenDialog } from './DigestDialog';
+import { CopiedPageDialog } from './CopiedPageDialog';
 import { describeWanted } from './digestMeta';
 import { FoundJobsPanel } from './FoundJobsPanel';
 import { IncompleteJobDialog } from './IncompleteJobDialog';
 import { LoadState } from './LoadState';
 import { LookPanel } from './LookPanel';
+import { PostingTextDialog } from './PostingTextDialog';
 import { SearchesPanel } from './SearchesPanel';
 import type { SourcePart } from './sourceMeta';
 import { WantedPanel } from './WantedPanel';
@@ -56,7 +57,8 @@ export function DigestView({
 }: DigestViewProps) {
   const { digest, loadError, load, replace, replaceJob } = jobDigest;
   const tabsId = useId();
-  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [isPasting, setPasting] = useState(false);
+  const [readId, setReadId] = useState('');
   // It begins with the form that somebody left without saving, if there is one.
   const [where, setWhere] = useState<WhereState | null>(() =>
     keptDigestForms().includes('source') ? { startsWith: '', startsAdding: true } : null,
@@ -72,6 +74,7 @@ export function DigestView({
   );
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const found = useFoundJobs({ api, digest, replaceJob, onWriteResume, onApplicationAdded });
+  const readJob = digest?.jobs.find(({ id }) => id === readId);
   const searchSites = useSearchSites(api, tab === 'searches' && !where);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const whereRef = useRef<HTMLButtonElement | null>(null);
@@ -209,11 +212,13 @@ export function DigestView({
                     {tab === 'jobs' && (
                       <FoundJobsPanel
                         found={found}
+                        digest={digest}
                         whenEmpty={whenEmpty(digest)}
                         isStudioBusy={isStudioBusy}
                         loadDetails={loadDetails}
-                        onRead={({ id }) => setDialog({ form: 'posting', id })}
+                        onRead={({ id }) => setReadId(id)}
                         onOpenApplication={onOpenApplication}
+                        onChangeWish={openWanted}
                       />
                     )}
                     {tab === 'wanted' && (
@@ -228,7 +233,7 @@ export function DigestView({
                     {tab === 'searches' && (
                       <SearchesPanel
                         found={searchSites}
-                        onPaste={() => setDialog({ form: 'page' })}
+                        onPaste={() => setPasting(true)}
                         onChooseWish={() => openWanted('fields')}
                       />
                     )}
@@ -239,23 +244,35 @@ export function DigestView({
           )}
         </div>
 
-        {digest &&
-          dialog &&
+        {isPasting &&
           createPortal(
-            <DigestDialog
+            <CopiedPageDialog
               api={api}
-              digest={digest}
               sites={searchSites.sites}
-              open={dialog}
               replace={replace}
-              replaceJob={replaceJob}
               onShowNew={() => {
                 found.showNew();
                 openTab('jobs');
-                setDialog(null);
+                setPasting(false);
                 goesToTab.current = true;
               }}
-              onClose={() => setDialog(null)}
+              onClose={() => setPasting(false)}
+            />,
+            document.body,
+          )}
+        {readJob &&
+          createPortal(
+            <PostingTextDialog
+              api={api}
+              job={readJob}
+              replaceJob={replaceJob}
+              steps={{
+                isBusy: found.workOn(readJob.id).step !== undefined,
+                isStudioBusy,
+                onAdd: (aim) => found.add(readJob, aim),
+                onOpenApplication,
+              }}
+              onClose={() => setReadId('')}
             />,
             document.body,
           )}

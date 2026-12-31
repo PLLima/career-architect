@@ -1,38 +1,49 @@
 import {
+  Archive,
+  Banknote,
   Bookmark,
   BookmarkMinus,
   BriefcaseBusiness,
+  Building2,
   CalendarDays,
-  ClipboardList,
-  ClipboardPlus,
+  ChevronDown,
+  CircleHelp,
+  ClipboardCheck,
   EyeOff,
-  FilePlus2,
   House,
+  type LucideIcon,
   RotateCcw,
   Scale,
   ScrollText,
+  Sparkles,
+  Split,
   Square,
-  Tag,
   Undo2,
 } from 'lucide-react';
 import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
-import type { FoundJob, FoundJobDetails, JobDecision } from '../../api/digestTypes';
+import type { MatchLevel } from '../../api/applicationTypes';
+import type { FoundJob, FoundJobDetails, JobDecision, Workplace } from '../../api/digestTypes';
 import type { JobAim, JobWork } from '../../hooks/useJobActions';
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import { fitLabel } from '../../utils/fitLabels';
-import { smallButtonClass } from '../ui/dialogButtons';
+import { initialsOf } from '../../utils/initials';
+import { primaryButtonClass, secondaryButtonClass, smallButtonClass } from '../ui/dialogButtons';
+import { EntryCard } from '../ui/EntryCard';
 import { Fact } from '../ui/Fact';
 import { FitNotes } from '../ui/FitNotes';
-import { OpenLinkButton } from '../ui/OpenLinkButton';
-import { WhyButton } from '../ui/WhyButton';
+import { Pill } from '../ui/Pill';
+import type { Tone } from '../ui/tones';
 import { ActionButton } from './ActionButton';
-import { FitReasons } from './FitReasons';
+import {
+  type JobPart,
+  LEVEL_LABELS,
+  PART_TONES,
+  WORKPLACE_LABELS,
+  isInPart,
+} from './digestMeta';
+import { JobDetails } from './JobDetails';
 import { JobPlaces } from './JobPlaces';
-import { LEVEL_LABELS, dayOfJob, isInPart } from './digestMeta';
-
-const PILL_CLASS =
-  'inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight';
-const QUIET_PILL_CLASS = `${PILL_CLASS} border-border-subtle bg-surface-elevated text-text-secondary`;
+import { openNotes, payText, postedText } from './jobTexts';
 
 const STEP_LABELS: Record<NonNullable<JobWork['step']>, string> = {
   deciding: 'Saving...',
@@ -127,13 +138,54 @@ function PutAside({
   );
 }
 
+/** The state of a job that counts most, which also colors its edge. */
+const STATES: { part: JobPart; label: string; icon: LucideIcon }[] = [
+  { part: 'dismissed', label: 'Not for me', icon: EyeOff },
+  { part: 'closed', label: 'Closed', icon: Archive },
+  { part: 'applications', label: 'In Applications', icon: ClipboardCheck },
+  { part: 'saved', label: 'Saved', icon: Bookmark },
+  { part: 'new', label: 'New', icon: Sparkles },
+];
+
+const FIT_TONES: Record<MatchLevel, Tone> = {
+  strong: 'good',
+  good: 'good',
+  partial: 'neutral',
+  weak: 'neutral',
+};
+
+const WORKPLACE_ICONS: Record<Workplace, LucideIcon> = {
+  on_site: Building2,
+  hybrid: Split,
+  remote: House,
+};
+
+/** What a job is in a few words, each of them with an icon. */
+function JobPills({ job, states }: { job: FoundJob; states: typeof STATES }) {
+  const { fit, level, works } = job;
+  return (
+    <>
+      {states.map(({ part, label, icon }) => (
+        <Pill key={part} icon={icon} tone={PART_TONES[part]}>
+          {label}
+        </Pill>
+      ))}
+      <Pill icon={Scale} tone={FIT_TONES[fit.level]}>
+        {fitLabel(fit)}
+      </Pill>
+      <Pill icon={BriefcaseBusiness}>{LEVEL_LABELS[level]}</Pill>
+      {works && <Pill icon={WORKPLACE_ICONS[works]}>{WORKPLACE_LABELS[works]}</Pill>}
+    </>
+  );
+}
+
 /** One job: what it is, how well it fits, and what can be done with it. */
 export function FoundJobCard(props: FoundJobCardProps) {
   const { job, work, isStudioBusy, decidedBefore, loadDetails } = props;
   const { onDecide, onAdd, onRead, onOpenApplication } = props;
-  const [showsWhy, setShowsWhy] = useState(false);
+  const [isExpanded, setExpanded] = useState(false);
   const titleId = useId();
-  const whyId = useId();
+  const detailsId = useId();
   const undoRef = useRef<HTMLButtonElement>(null);
   const notForMeRef = useRef<HTMLButtonElement>(null);
   const isAside = decidedBefore !== undefined;
@@ -156,112 +208,110 @@ export function FoundJobCard(props: FoundJobCardProps) {
   }
 
   const common = { describedBy: titleId, isOff: isBusy };
-  const isDismissed = job.decision === 'dismissed';
+  const states = STATES.filter(({ part }) => isInPart(job, part));
+  const pay = payText(job);
+  const open = openNotes(job);
   return (
-    <article
-      aria-labelledby={titleId}
-      className="@container space-y-2.5 rounded-xl border border-border-subtle bg-surface-panel p-3.5 transition hover:border-accent/40"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-60 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3
-              id={titleId}
-              className="min-w-0 cursor-text select-text text-sm font-semibold leading-snug wrap-anywhere text-text-primary"
+    <EntryCard
+      titleId={titleId}
+      title={job.title}
+      tone={states[0] ? PART_TONES[states[0].part] : FIT_TONES[job.fit.level]}
+      mark={initialsOf(job.company || job.title)}
+      facts={
+        <>
+          {job.company && <span className="font-medium text-text-secondary">{job.company}</span>}
+          <JobPlaces places={job.places} describedBy={titleId} />
+          <Fact icon={CalendarDays}>{postedText(job)}</Fact>
+          {pay && <Fact icon={Banknote}>{pay}</Fact>}
+        </>
+      }
+      pills={<JobPills job={job} states={states} />}
+      actions={
+        // Two short rows next to the title, or below it in a narrow window.
+        <div className="flex flex-col gap-2 @2xl:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton
+              describedBy={titleId}
+              icon={ScrollText}
+              className={primaryButtonClass}
+              onClick={onRead}
             >
-              {job.title}
-            </h3>
-            {isInPart(job, 'new') && (
-              <span className={`${PILL_CLASS} border-accent/40 bg-accent/10 text-accent`}>New</span>
-            )}
-            {job.is_closed && <span className={QUIET_PILL_CLASS}>Closed</span>}
-            {job.application_id && <span className={QUIET_PILL_CLASS}>In Applications</span>}
-          </div>
-          <p className="flex cursor-text select-text flex-wrap items-center gap-x-3 gap-y-1 text-xs wrap-anywhere text-text-muted">
-            {job.company && (
-              <span className="font-medium text-text-secondary">{job.company}</span>
-            )}
-            <JobPlaces places={job.places} describedBy={titleId} />
-            {job.workplace && <Fact icon={House}>{job.workplace}</Fact>}
-            <Fact icon={BriefcaseBusiness}>{LEVEL_LABELS[job.level]}</Fact>
-            {job.fields.length > 0 && <Fact icon={Tag}>{job.fields.join(' · ')}</Fact>}
-            <Fact icon={CalendarDays}>
-              {`${job.posted_at ? 'Posted' : 'Found'} ${dayOfJob(job)}`}
-            </Fact>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isDismissed ? (
-            <ActionButton {...common} icon={RotateCcw} onClick={() => onDecide('none')}>
-              Show Again
+              Read the Posting
             </ActionButton>
-          ) : (
-            <>
-              {job.decision === 'saved' ? (
-                <ActionButton {...common} icon={BookmarkMinus} onClick={() => onDecide('none')}>
-                  Remove from Saved
-                </ActionButton>
-              ) : (
-                <ActionButton {...common} icon={Bookmark} onClick={() => onDecide('saved')}>
-                  Save
-                </ActionButton>
-              )}
-              <ActionButton
-                {...common}
-                ref={notForMeRef}
-                icon={EyeOff}
-                onClick={() => onDecide('dismissed')}
-              >
-                Not for Me
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              aria-controls={isExpanded ? detailsId : undefined}
+              aria-describedby={titleId}
+              onClick={() => setExpanded(!isExpanded)}
+              className={secondaryButtonClass}
+            >
+              Details
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${
+                  isExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {job.decision === 'dismissed' ? (
+              <ActionButton {...common} icon={RotateCcw} onClick={() => onDecide('none')}>
+                Show Again
               </ActionButton>
-            </>
-          )}
+            ) : (
+              <>
+                {job.decision === 'saved' ? (
+                  <ActionButton {...common} icon={BookmarkMinus} onClick={() => onDecide('none')}>
+                    Remove from Saved
+                  </ActionButton>
+                ) : (
+                  <ActionButton {...common} icon={Bookmark} onClick={() => onDecide('saved')}>
+                    Save
+                  </ActionButton>
+                )}
+                <ActionButton
+                  {...common}
+                  ref={notForMeRef}
+                  icon={EyeOff}
+                  onClick={() => onDecide('dismissed')}
+                >
+                  Not for Me
+                </ActionButton>
+              </>
+            )}
+          </div>
         </div>
-      </div>
-
-      <FitNotes notes={job.notes} />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 inline-flex cursor-text select-text items-center gap-1 text-xs font-medium text-text-primary">
-          <Scale aria-hidden="true" className="h-3 w-3 shrink-0" />
-          {fitLabel(job.fit)}
-        </span>
-        <WhyButton
-          isOpen={showsWhy}
-          controls={whyId}
-          describedBy={titleId}
-          onToggle={() => setShowsWhy(!showsWhy)}
-          className={smallButtonClass}
-        />
-        <ActionButton
-          {...common}
-          icon={FilePlus2}
-          isOff={isBusy || isStudioBusy}
-          title={isStudioBusy ? 'Available when the current documents are done' : undefined}
-          onClick={() => onAdd('resume')}
-        >
-          Write a Resume
-        </ActionButton>
-        {job.application_id ? (
-          <ActionButton
-            {...common}
-            icon={ClipboardList}
-            onClick={() => onOpenApplication(job.application_id!)}
+      }
+    >
+      <div className="mt-2 space-y-1 empty:hidden">
+        <FitNotes notes={job.notes} />
+        {open.map((note) => (
+          <p
+            key={note}
+            className="flex cursor-text select-text gap-1.5 text-xs leading-relaxed text-text-muted"
           >
-            Open Application
-          </ActionButton>
-        ) : (
-          <ActionButton {...common} icon={ClipboardPlus} onClick={() => onAdd('application')}>
-            Add to Applications
-          </ActionButton>
-        )}
-        <ActionButton describedBy={titleId} icon={ScrollText} onClick={onRead}>
-          Read the Posting
-        </ActionButton>
-        {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={job.title} />}
+            <CircleHelp aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 wrap-anywhere">{note}</span>
+          </p>
+        ))}
+      </div>
+      <div className={`flex flex-wrap items-center gap-2 ${isBusy || work.error ? 'mt-2' : ''}`}>
         {state}
       </div>
-      {showsWhy && <FitReasons id={whyId} jobId={job.id} load={loadDetails} />}
-    </article>
+      {isExpanded && (
+        <JobDetails
+          id={detailsId}
+          job={job}
+          describedBy={titleId}
+          isBusy={isBusy}
+          isStudioBusy={isStudioBusy}
+          loadDetails={loadDetails}
+          onAdd={onAdd}
+          onOpenApplication={onOpenApplication}
+        />
+      )}
+    </EntryCard>
   );
 }

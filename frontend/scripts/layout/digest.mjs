@@ -69,6 +69,8 @@ const FIELDS = Object.entries(CHAPTERS).flatMap(([chapter, names]) =>
 const FIELD_NAMES = FIELDS.map(({ name }) => name);
 const LEVELS = ['strong', 'good', 'partial', 'weak'];
 
+const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
 const job = (index) => ({
   id: `job-${index}`,
   title: TITLES[index % TITLES.length],
@@ -93,8 +95,9 @@ const job = (index) => ({
   level: ['internship', 'unclear', 'graduate', 'apprenticeship', 'regular'][index % 5],
   fields: index === 1 ? FIELD_NAMES.slice(0, 8) : [FIELD_NAMES[index % 8]],
   url: `https://jobs.example/${index}`,
-  posted_at: index % 4 ? '2026-12-20' : null,
-  first_seen_at: '2026-12-20T08:00:00+00:00',
+  // A few on each day, so that the newest are the ones with the lowest numbers.
+  posted_at: index % 4 ? daysAgo(Math.floor(index / 4)) : null,
+  first_seen_at: `${daysAgo(Math.floor(index / 4))}T12:00:00+00:00`,
   is_new: index % 3 === 1,
   is_closed: index % 10 === 9,
   decision: ['none', 'saved', 'none', 'none', 'none', 'none', 'dismissed'][index % 7],
@@ -290,11 +293,13 @@ const DIGEST = {
   fields: FIELDS,
   jobs: JOBS,
   hidden: [
-    { why: 'age', count: 128 },
+    { why: 'age', count: 1_128 },
     { why: 'region', count: 41 },
+    { why: 'experience', count: 12 },
     { why: 'pay', count: 7 },
+    { why: 'permit', count: 1 },
   ],
-  not_kept: 0,
+  not_kept: 312,
   look: {
     state: 'finished',
     last_at: YESTERDAY,

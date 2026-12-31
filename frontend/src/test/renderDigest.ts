@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import type { Digest, DigestSearches, DigestSources } from '../api/digestTypes';
 import { DigestView } from '../components/digest/DigestView';
 import { useJobDigest } from '../hooks/useJobDigest';
-import { makeDigest, makeSearches, makeSources } from './digest';
+import { makeDigest, makeFoundJobDetails, makeSearches, makeSources } from './digest';
 import { createMockApi } from './mockStudioApi';
 
 interface RenderOptions {
@@ -28,6 +28,7 @@ export async function renderDigest(
 ) {
   const api = createMockApi();
   const fetchDigest = vi.spyOn(api, 'fetchDigest').mockResolvedValue(digest);
+  vi.spyOn(api, 'fetchFoundJob').mockResolvedValue(makeFoundJobDetails());
   vi.spyOn(api, 'fetchDigestSources').mockResolvedValue(lists);
   vi.spyOn(api, 'fetchDigestSearches').mockResolvedValue(searches);
   const handlers = {

@@ -1,0 +1,2073 @@
+# Job sites with the open jobs of many employers, for the Job Digest.
+# Read by src/utils/many_employers.py; how a list is read is in src/utils/site_forms.py.
+#
+# A site is here only when its terms do not forbid programs, its robots.txt allows the address,
+# and scripts/check_job_sites.py has read it. `checked` is what that found: how many jobs, and how
+# many of them say a place, a day and their whole text. Try a site again after every change.
+#
+# name, url      for people
+# countries      where its jobs are, as two letters; "*" is everywhere
+# fields         keys of `FIELDS`; without it, the site has every field
+# language       of its jobs, for the words of a search
+# credit         what the site asks to be named with, next to its jobs
+# way            how the list is written: feed, data, page data, postings, cards or list
+# newest         the address of its newest jobs; "/" is the start of `url`
+# search         the address of a search: {words}, {words-} with hyphens, {words+} with plus signs
+#                {country} (its English name or what `codes` says), {code} (two small letters),
+#                {page} (from `first`, usually 1), {offset} (how many jobs were before)
+# per            how many jobs a full part has; without it, there is only one part
+# levels         what the address has for a kind of job
+# is_whole       the answer has every job, so that a job that is missing is closed
+# entries, total, days, only, without, job.*      where the jobs are in the answer
+# like           a family of sites that are all made in the same way
+
+# -- Families -------------------------------------------------------------------------------------
+
+[families.madgex]
+way = "cards"
+newest = "/jobs/{page}/?sort=Date"
+search = "/jobs/{page}/?keywords={words}&sort=Date"
+entries = "li.lister__item"
+per = 20
+job.title = "h3.lister__header a"
+job.url = "h3.lister__header a@href"
+job.company = "li.lister__meta-item--recruiter"
+job.places = "li.lister__meta-item--location"
+
+[families.devitjobs]
+way = "data"
+newest = "/api/jobsLight"
+is_whole = true
+# The others are advertisements of other sites.
+without = "isPartner"
+job.title = "name"
+job.url = '/jobs/{jobUrl}'
+job.company = "company"
+job.places = "actualCity"
+job.workplace = "workplace"
+job.contract = ["jobType", "expLevel"]
+job.department = "techCategory"
+job.posted = "activeFrom"
+
+[families.arbeitnow]
+way = "data"
+newest = "/api/job-board-api?page={page}"
+entries = "data"
+per = 100
+credit = "Jobs by Arbeitnow (www.arbeitnow.com)"
+job.title = "title"
+job.url = "url"
+job.company = "company_name"
+job.places = "location"
+job.contract = "job_types"
+job.department = "tags"
+job.posted = "created_at"
+job.text = "description"
+
+[families.myjobmag]
+way = "feed"
+newest = "/aggregate_feed.xml"
+entries = "item"
+job.title = ["position", "title"]
+job.url = "link"
+job.company = "company"
+job.places = ["location", "region"]
+job.workplace = "working_hours"
+job.contract = ["contract", "working_hours"]
+job.department = "industry"
+job.posted = "pubDate"
+job.closes = "expiryDate"
+job.text = "description"
+
+[families.jobweb]
+way = "feed"
+newest = "/feed/?paged={page}"
+entries = "item"
+per = 10
+job.title = 'title ~ ^(.+?)(?: at .+)?$'
+job.url = "link"
+job.company = 'title ~ .* at (.+)$'
+job.posted = "pubDate"
+job.text = "encoded"
+
+# -- Everywhere -----------------------------------------------------------------------------------
+
+[himalayas]
+name = "Himalayas"
+url = "https://himalayas.app/jobs"
+countries = "*"
+checked = "2026-12-31: 237 jobs, 235 places, 237 days, 237 texts"
+credit = "Jobs by Himalayas (himalayas.app)"
+way = "data"
+newest = "https://himalayas.app/jobs/api/search?sort=recent&country={country}&page={page}"
+search = "https://himalayas.app/jobs/api/search?q={words}&sort=recent&country={country}&page={page}"
+needs_all_words = true
+levels.internship = "employment_type=Intern"
+entries = "jobs"
+total = "totalCount"
+per = 20
+job.title = "title"
+job.url = "guid"
+job.company = "companyName"
+job.places = "locationRestrictions"
+job.workplace = "=Remote"
+job.contract = ["employmentType", "seniority"]
+job.department = "parentCategories"
+job.posted = "pubDate"
+job.closes = "expiryDate"
+job.text = "description"
+
+[jobicy]
+name = "Jobicy"
+url = "https://jobicy.com"
+countries = "*"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 100 texts"
+credit = "Jobs by Jobicy (jobicy.com)"
+way = "data"
+newest = "/api/jobs?count=100"
+entries = "jobs"
+job.title = "jobTitle"
+job.url = "url"
+job.company = "companyName"
+job.places = "jobGeo"
+job.workplace = "=Remote"
+job.contract = ["jobType", "jobLevel"]
+job.department = "jobIndustry"
+job.posted = "pubDate"
+job.closes = "expiryDate"
+job.text = "jobDescription"
+
+[remote-game-jobs]
+name = "Remote Game Jobs"
+url = "https://remotegamejobs.com"
+countries = "*"
+checked = "2026-12-31: 23 jobs, 23 places, 23 days, 0 texts"
+fields = "games design software arts"
+way = "feed"
+newest = "/feed.rss"
+entries = "item"
+is_whole = true
+job.title = 'title ~ is hiring (.+?)(?: \(Remote Job\))?$'
+job.url = "link"
+job.company = 'title ~ ^(.+?) is hiring'
+job.workplace = "=Remote"
+job.places = "=Remote"
+job.posted = "pubDate"
+
+[gamesindustry-biz]
+name = "GamesIndustry.biz Jobs"
+url = "https://jobs.gamesindustry.biz/jobs"
+countries = "*"
+checked = "2026-12-31: 11 jobs, 11 places, 11 days, 0 texts"
+fields = "games software design arts marketing"
+way = "list"
+newest = "https://jobs.gamesindustry.biz/jobs"
+job.company = 'details:1 ~ \d{4}, (.+)'
+job.posted = 'details:1 ~ ^(.+ \d{4}),'
+
+[philjobs]
+name = "PhilJobs"
+url = "https://philjobs.org"
+countries = "*"
+checked = "2026-12-31: 100 jobs, 0 places, 0 days, 0 texts"
+fields = "science education"
+way = "cards"
+newest = "https://philjobs.org/"
+entries = "div.job"
+job.title = "span.jobTitle"
+job.url = "a.jobLine@href"
+job.company = 'a.jobLine ~ ^(.+)'
+job.department = 'div.jobLine ~ ^AOS: (.+)'
+job.contract = "span.tenure"
+
+[reliefweb]
+name = "ReliefWeb"
+url = "https://reliefweb.int/jobs"
+countries = "*"
+checked = "2026-12-31: 240 jobs, 225 places, 240 days, 0 texts"
+fields = "social_care health_care project logistics finance hr education public_service"
+credit = "Jobs of ReliefWeb, a service of OCHA (reliefweb.int)"
+way = "cards"
+newest = "https://reliefweb.int/jobs?page={page}"
+entries = "article.rw-river-article--job"
+first = 0
+per = 20
+job.title = "h3 a"
+job.url = "h3 a@href"
+job.company = "a.rw-entity-meta__tag-link"
+job.places = "a.rw-entity-country-slug__link"
+job.posted = "time:1@datetime"
+job.closes = "time:2@datetime"
+
+[remote-first-jobs]
+name = "Remote First Jobs"
+url = "https://remotefirstjobs.com"
+countries = "*"
+checked = "2026-12-31: 300 jobs, 264 places, 300 days, 300 texts"
+credit = "Jobs by Remote First Jobs (remotefirstjobs.com)"
+way = "data"
+newest = "/api/search-jobs?page={page}"
+search = "/api/search-jobs?query={words}"
+needs_all_words = true
+entries = "jobs"
+per = 100
+job.title = "title"
+job.url = "url"
+job.company = "company_name"
+job.places = "locations"
+job.workplace = "=Remote"
+job.contract = "seniority"
+job.posted = "published_at"
+job.text = "description"
+
+[we-work-remotely]
+name = "We Work Remotely"
+url = "https://weworkremotely.com"
+countries = "*"
+checked = "2026-12-31: 99 jobs, 99 places, 99 days, 99 texts"
+way = "feed"
+newest = "/remote-jobs.rss"
+entries = "item"
+job.title = ['title ~ ^[^:]+: (.+)', "title"]
+job.url = "guid"
+job.company = 'title ~ ^([^:]+): '
+job.places = ["country", "region"]
+job.workplace = "=Remote"
+job.contract = "type"
+job.department = "category"
+job.posted = "pubDate"
+job.closes = "expires_at"
+job.text = "description"
+
+[working-nomads]
+name = "Working Nomads"
+url = "https://www.workingnomads.com/jobs"
+countries = "*"
+checked = "2026-12-31: 35 jobs, 35 places, 35 days, 35 texts"
+way = "data"
+newest = "https://www.workingnomads.com/api/exposed_jobs/"
+job.title = "title"
+job.url = "url"
+job.company = "company_name"
+job.places = "location"
+job.workplace = "=Remote"
+job.department = "category_name"
+job.posted = "pub_date"
+job.text = "description"
+
+[remote-ok]
+name = "Remote OK"
+url = "https://remoteok.com"
+countries = "*"
+checked = "2026-12-31: 100 jobs, 93 places, 100 days, 100 texts"
+credit = "Jobs by Remote OK (remoteok.com)"
+way = "data"
+newest = "/api"
+job.title = "position"
+job.url = "url"
+job.company = "company"
+job.places = 'location ~ ^(.+?)(?: Only)?$'
+job.workplace = "=Remote"
+job.department = "tags"
+job.posted = "epoch"
+job.text = "description"
+
+[jobs-ac-uk]
+name = "jobs.ac.uk"
+url = "https://www.jobs.ac.uk"
+countries = "GB IE"
+checked = "2026-12-31: 299 jobs, 299 places, 299 days, 0 texts"
+fields = "science education life_sciences"
+way = "list"
+newest = "/search/?sortOrder=1&pageSize=25&startIndex={offset}"
+search = "/search/?keywords={words}&sortOrder=1&pageSize=25&startIndex={offset}"
+per = 25
+# The department stands before the employer, but only when there is one.
+job.company = ['details:2 ~ ^(?!Location: )(.+)', 'details:1']
+job.places = 'details ~ ^Location: (.+)'
+job.posted = 'details ~ ^Date Placed: (.+)'
+
+[academic-jobs-online]
+name = "Academic Jobs Online"
+url = "https://academicjobsonline.org/ajo"
+countries = "*"
+checked = "2026-12-31: 179 jobs, 179 places, 179 days, 0 texts"
+fields = "science education life_sciences"
+way = "feed"
+newest = "https://academicjobsonline.org/ajo?joblist-0-0-0-----rss--"
+entries = "item"
+is_whole = true
+job.title = "title"
+job.url = 'link ~ ^([^?]+)'
+job.company = "Univ"
+job.places = "{City}, {State}, {Country}"
+job.contract = "Type"
+job.department = ["Disciplines", "Dept"]
+job.posted = ["PostDate", "date"]
+job.closes = "Deadline"
+
+[mathjobs]
+name = "MathJobs"
+url = "https://www.mathjobs.org/jobs"
+countries = "*"
+checked = "2026-12-31: 135 jobs, 135 places, 135 days, 0 texts"
+fields = "science education data"
+way = "feed"
+newest = "https://www.mathjobs.org/jobs?joblist-0-----rss--rss"
+entries = "item"
+is_whole = true
+job.title = "title"
+job.url = 'link ~ ^([^?]+)'
+job.company = "Univ"
+job.places = "{City}, {State}, {Country}"
+job.contract = "Type"
+job.department = ["Area", "Dept"]
+job.posted = ["PostDate", "date"]
+job.closes = "Deadline"
+
+[jobrxiv]
+name = "jobRxiv"
+url = "https://jobrxiv.org"
+countries = "*"
+checked = "2026-12-31: 100 jobs, 0 places, 100 days, 0 texts"
+fields = "science life_sciences"
+way = "feed"
+newest = "/feed/?post_type=job_listing"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.posted = "pubDate"
+
+[econjobmarket]
+name = "EconJobMarket"
+url = "https://econjobmarket.org"
+countries = "*"
+checked = "2026-12-31: 155 jobs, 152 places, 155 days, 155 texts"
+fields = "science education banking_investment"
+way = "data"
+newest = "https://backend.econjobmarket.org/data/zz_public/json/Ads"
+is_whole = true
+job.title = "adtitle"
+job.url = "url"
+job.company = "name"
+job.places = "locations > {city}, {state}, {country_code}"
+job.contract = "position_types.name"
+job.department = ["categories.name", "department"]
+job.posted = "startdate"
+job.closes = ["deadline_date", "enddate"]
+job.text = "adtext"
+
+[inspire]
+name = "INSPIRE Jobs"
+url = "https://inspirehep.net/jobs"
+countries = "*"
+checked = "2026-12-31: 221 jobs, 221 places, 221 days, 221 texts"
+fields = "science"
+way = "data"
+newest = "https://inspirehep.net/api/jobs?size=100&sort=mostrecent&page={page}"
+search = "https://inspirehep.net/api/jobs?q={words}&size=100&sort=mostrecent&page={page}"
+entries = "hits.hits"
+per = 100
+only = 'metadata.status ~ ^open$'
+job.title = "metadata.position"
+job.url = "https://inspirehep.net/jobs/{id}"
+job.company = "metadata.institutions.value"
+job.places = "metadata.regions"
+job.contract = "metadata.ranks"
+job.posted = "created"
+job.closes = "metadata.deadline_date"
+job.text = "metadata.description"
+
+[globaljobs]
+name = "GlobalJobs.org"
+url = "https://www.globaljobs.org/jobs"
+countries = "*"
+checked = "2026-12-31: 170 jobs, 170 places, 170 days, 0 texts"
+fields = "public_service consulting project social_care"
+way = "feed"
+newest = "https://www.globaljobs.org/jobs/feed.rss"
+entries = "item"
+is_whole = true
+job.title = 'title ~ ^(.+) job in '
+job.url = "link"
+job.company = "description ~~ alt='([^']+)'"
+job.places = 'title ~ .* job in (.+)$'
+job.posted = "pubDate"
+
+[eurobrussels]
+name = "EuroBrussels"
+url = "https://www.eurobrussels.com"
+countries = "BE LU FR DE NL"
+checked = "2026-12-31: 14 jobs, 12 places, 13 days, 0 texts"
+fields = "public_service consulting legal project administration marketing media_writing"
+way = "list"
+newest = "/jobs"
+job.company = "details:1"
+job.posted = 'details ~ ^Posted (.+? ago|today|yesterday)'
+
+[eurosciencejobs]
+name = "EuroScienceJobs"
+url = "https://www.eurosciencejobs.com"
+countries = "DE NL BE CH FR GB SE NO DK FI AT IT ES IE PL"
+checked = "2026-12-31: 18 jobs, 18 places, 18 days, 0 texts"
+fields = "science life_sciences chemical data"
+way = "list"
+newest = "/jobs"
+job.company = 'details ~ ^(?!Top Job)(.+)'
+job.posted = 'details ~ ^Posted (.+? ago|today|yesterday)'
+
+[space-careers]
+name = "Space Careers"
+url = "https://www.space-careers.com"
+countries = "DE FR IT ES NL BE GB LU CH PT AT PL SE"
+checked = "2026-12-31: 26 jobs, 26 places, 0 days, 0 texts"
+fields = "mechanical electrical low_level software science project"
+way = "list"
+newest = "/jobs?page={page}"
+per = 25
+job.company = 'details ~ ^(?!Top Job)(.+)'
+job.places = 'details:2'
+
+[world-architects]
+name = "World-Architects"
+url = "https://world-architects.com/en/jobs"
+countries = "CH DE AT"
+checked = "2026-12-31: 37 jobs, 37 places, 0 days, 0 texts"
+fields = "architecture_urban civil"
+way = "list"
+newest = "https://world-architects.com/en/jobs"
+is_whole = true
+job.company = "details:1"
+job.places = "details:2"
+
+[aps-employment]
+name = "APS Employment Network"
+url = "https://jobs.psychologicalscience.org"
+countries = "*"
+checked = "2026-12-31: 35 jobs, 0 places, 35 days, 0 texts"
+fields = "science education health_care"
+way = "feed"
+newest = "/rss/"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.company = "creator"
+job.posted = "pubDate"
+
+[djinni]
+name = "Djinni"
+url = "https://djinni.co/jobs/"
+countries = "UA PL"
+checked = "2026-12-31: 100 jobs, 0 places, 100 days, 0 texts"
+fields = "software data machine_learning architecture security product design games marketing"
+language = "uk"
+way = "feed"
+newest = "https://djinni.co/jobs/rss/"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.department = "category"
+job.posted = "pubDate"
+
+# -- Europe ---------------------------------------------------------------------------------------
+
+[eures]
+name = "EURES"
+url = "https://europa.eu/eures/portal/jv-se/home"
+countries = "AT BE BG CH CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK"
+checked = "2026-12-31: 300 jobs, 299 places, 300 days, 300 texts"
+credit = "Source: EURES, European Labour Authority"
+way = "data"
+
+[reed]
+name = "Reed"
+url = "https://www.reed.co.uk"
+countries = "GB"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+way = "page data"
+newest = "/jobs?sortby=DisplayDate&pageno={page}"
+search = "/jobs/{words-}-jobs?sortby=DisplayDate&pageno={page}"
+needs_all_words = true
+entries = "props.pageProps.searchResults.jobs"
+total = "props.pageProps.searchResults.count"
+per = 25
+job.title = "jobDetail.jobTitle"
+job.url = "https://www.reed.co.uk/jobs/job/{jobDetail.jobId}"
+job.company = "jobDetail.ouName"
+job.places = "{jobDetail.displayLocationName}, {jobDetail.countyLocation}"
+job.workplace = 'jobDetail.workingOption ~ ([Rr]emote|[Hh]ybrid)'
+job.department = "jobDetail.taxonomyLevel1"
+job.posted = "jobDetail.displayDate"
+job.closes = "jobDetail.expiryDate"
+
+[leisurejobs]
+like = "madgex"
+name = "Leisurejobs"
+url = "https://www.leisurejobs.com"
+countries = "GB"
+checked = "2026-12-31: 240 jobs, 240 places, 0 days, 0 texts"
+fields = "hospitality sport_beauty retail customer_service social_care"
+
+[economist-jobs]
+like = "madgex"
+name = "The Economist: Jobs"
+url = "https://jobs.economist.com"
+search = ""
+countries = "*"
+checked = "2026-12-31: 12 jobs, 10 places, 0 days, 0 texts"
+fields = "consulting science public_service banking_investment"
+
+[science-careers]
+like = "madgex"
+name = "Science Careers"
+url = "https://jobs.sciencecareers.org"
+countries = "*"
+checked = "2026-12-31: 240 jobs, 240 places, 0 days, 0 texts"
+fields = "science life_sciences education chemical"
+
+[chemistry-world]
+like = "madgex"
+name = "Chemistry World Jobs"
+url = "https://jobs.chemistryworld.com"
+countries = "GB IE"
+checked = "2026-12-31: 22 jobs, 22 places, 0 days, 0 texts"
+fields = "chemical science life_sciences"
+
+[actuary-jobs]
+like = "madgex"
+name = "The Actuary Jobs"
+url = "https://www.theactuaryjobs.com"
+countries = "GB IE"
+checked = "2026-12-31: 119 jobs, 119 places, 0 days, 0 texts"
+fields = "insurance"
+
+[evenbreak]
+like = "madgex"
+name = "Evenbreak"
+url = "https://www.evenbreak.com"
+countries = "GB"
+checked = "2026-12-31: 240 jobs, 240 places, 0 days, 0 texts"
+job.places = 'li.lister__meta-item--location ~ ^(.+?)(?:, United Kingdom of .+)?$'
+
+[law-gazette]
+like = "madgex"
+name = "Law Gazette Jobs"
+url = "https://jobs.lawgazette.co.uk"
+per = 15
+countries = "GB"
+checked = "2026-12-31: 180 jobs, 180 places, 0 days, 0 texts"
+fields = "legal"
+
+[riba-jobs]
+like = "madgex"
+name = "RIBA Jobs"
+url = "https://jobs.architecture.com"
+countries = "GB"
+checked = "2026-12-31: 56 jobs, 56 places, 0 days, 0 texts"
+fields = "architecture_urban"
+
+[farmers-weekly]
+like = "madgex"
+name = "Farmers Weekly Jobs"
+url = "https://jobs.fwi.co.uk"
+newest = "/jobs/{page}/"
+search = ""
+countries = "GB"
+checked = "2026-12-31: 60 jobs, 60 places, 0 days, 0 texts"
+fields = "agriculture_animals"
+
+[inside-housing]
+like = "madgex"
+name = "Inside Housing Jobs"
+url = "https://jobs.insidehousing.co.uk"
+countries = "GB"
+checked = "2026-12-31: 69 jobs, 69 places, 0 days, 0 texts"
+fields = "real_estate social_care"
+
+[pharmaceutical-journal]
+like = "madgex"
+name = "The Pharmaceutical Journal Jobs"
+url = "https://jobs.pharmaceutical-journal.com"
+countries = "GB NZ"
+checked = "2026-12-31: 7 jobs, 7 places, 0 days, 0 texts"
+fields = "health_care life_sciences"
+
+[gaapweb]
+like = "madgex"
+name = "GAAPweb"
+url = "https://www.gaapweb.com"
+countries = "GB"
+checked = "2026-12-31: 73 jobs, 73 places, 0 days, 0 texts"
+fields = "finance"
+
+[vet-record]
+name = "Vet Record Jobs"
+url = "https://www.vetrecordjobs.com"
+countries = "GB"
+checked = "2026-12-31: 239 jobs, 239 places, 239 days, 0 texts"
+fields = "agriculture_animals"
+way = "feed"
+newest = "/jobsrss/?page={page}"
+entries = "item"
+per = 20
+job.title = 'title ~ : (.+)'
+job.url = "link"
+job.company = 'title ~ ^([^:]+):'
+job.posted = "pubDate"
+
+[vet-times]
+like = "madgex"
+name = "Vet Times Jobs"
+url = "https://jobs.vettimes.com"
+countries = "GB"
+checked = "2026-12-31: 240 jobs, 240 places, 0 days, 0 texts"
+fields = "agriculture_animals"
+
+[inside-higher-ed]
+like = "madgex"
+name = "Inside Higher Ed Careers"
+url = "https://careers.insidehighered.com"
+countries = "US"
+checked = "2026-12-31: 240 jobs, 240 places, 0 days, 0 texts"
+fields = "education science administration"
+
+[asce]
+like = "madgex"
+name = "ASCE Career Connections"
+url = "https://careers.asce.org"
+countries = "US"
+checked = "2026-12-31: 69 jobs, 69 places, 0 days, 0 texts"
+fields = "civil"
+
+[totallylegal]
+like = "madgex"
+name = "TotallyLegal"
+url = "https://www.totallylegal.com"
+newest = "/jobs/{page}/"
+search = "/jobs/{page}/?keywords={words}"
+per = 30
+countries = "GB"
+checked = "2026-12-31: 300 jobs, 300 places, 0 days, 0 texts"
+fields = "legal"
+
+[nhs-jobs]
+name = "NHS Jobs"
+url = "https://www.jobs.nhs.uk"
+countries = "GB"
+checked = "2026-12-31: 120 jobs, 120 places, 120 days, 0 texts"
+fields = "health_care social_care administration life_sciences science"
+credit = "Contains public sector information licensed under the Open Government Licence v3.0"
+way = "feed"
+newest = "/api/v1/search_xml?sort=publicationDateDesc&page={page}"
+search = "/api/v1/search_xml?keyword={words}&sort=publicationDateDesc&page={page}"
+entries = "vacancyDetails"
+total = "totalResults"
+per = 10
+job.title = "title"
+job.url = "url"
+job.company = "employer"
+job.places = "locations.location"
+job.contract = "type"
+job.posted = "postDate"
+job.closes = "closeDate"
+
+[teaching-vacancies]
+name = "Teaching Vacancies"
+url = "https://teaching-vacancies.service.gov.uk"
+countries = "GB"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 300 texts"
+fields = "education"
+credit = "Contains public sector information licensed under the Open Government Licence v3.0"
+way = "data"
+newest = "/api/v1/jobs.json?page={page}"
+entries = "data"
+per = 100
+job.title = "title"
+job.url = "url"
+job.company = "hiringOrganization.name"
+job.places = "{jobLocation.address.addressLocality}, {jobLocation.address.addressRegion}"
+job.contract = "employmentType"
+job.department = "occupationalCategory"
+job.posted = "datePosted"
+job.closes = "validThrough"
+job.text = "description"
+
+[jobindex]
+name = "Jobindex"
+url = "https://www.jobindex.dk"
+countries = "DK"
+checked = "2026-12-31: 20 jobs, 20 places, 20 days, 0 texts"
+language = "da"
+way = "feed"
+newest = "/jobsoegning.rss"
+search = "/jobsoegning.rss?q={words}"
+entries = "item"
+job.title = 'title ~ ^(.+), [^,]+$'
+job.company = 'title ~ .+, ([^,]+)$'
+job.url = "link"
+job.places = 'description ~~ area">\s*([^<\s][^<]*)'
+job.department = "category"
+job.posted = "pubDate"
+
+[net-empregos]
+name = "Net-Empregos"
+url = "https://www.net-empregos.com"
+countries = "PT"
+checked = "2026-12-31: 250 jobs, 250 places, 250 days, 0 texts"
+language = "pt"
+way = "feed"
+newest = "/rssfeed.asp"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.company = "creator"
+job.places = 'description ~ Zona: ([^\n<]+)'
+job.department = 'description ~ Categoria: ([^\n<]+)'
+job.posted = "pubDate"
+
+[arbeitnow-de]
+like = "arbeitnow"
+name = "Arbeitnow"
+url = "https://www.arbeitnow.com"
+countries = "DE"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 300 texts"
+per = 300
+
+[arbeitnow-fr]
+like = "arbeitnow"
+name = "Arbeitnow France"
+url = "https://www.arbeitnow.fr"
+countries = "FR"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 300 texts"
+
+[arbeitnow-uk]
+like = "arbeitnow"
+name = "Arbeitnow UK"
+url = "https://www.arbeitnow.co.uk"
+countries = "GB"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 300 texts"
+
+[arbeitnow-ch]
+like = "arbeitnow"
+name = "Arbeitnow Switzerland"
+url = "https://www.arbeitnow.ch"
+countries = "CH"
+checked = "2026-12-31: 134 jobs, 134 places, 134 days, 134 texts"
+
+[germantechjobs]
+like = "devitjobs"
+name = "GermanTechJobs"
+url = "https://germantechjobs.de"
+countries = "DE"
+checked = "2026-12-31: 44 jobs, 44 places, 44 days, 0 texts"
+fields = "software data machine_learning architecture security low_level"
+
+[swissdevjobs]
+like = "devitjobs"
+name = "SwissDevJobs"
+url = "https://swissdevjobs.ch"
+countries = "CH"
+checked = "2026-12-31: 118 jobs, 118 places, 118 days, 0 texts"
+fields = "software data machine_learning architecture security low_level"
+
+[devitjobs-nl]
+like = "devitjobs"
+name = "DevITjobs Netherlands"
+url = "https://devitjobs.nl"
+countries = "NL"
+checked = "2026-12-31: 12 jobs, 12 places, 12 days, 0 texts"
+fields = "software data machine_learning architecture security low_level"
+
+[devjob-ro]
+like = "devitjobs"
+name = "DevJob Romania"
+url = "https://devjob.ro"
+countries = "RO"
+checked = "2026-12-31: 13 jobs, 13 places, 13 days, 0 texts"
+fields = "software data machine_learning architecture security low_level"
+
+[engagement-jeunes]
+name = "Engagement Jeunes"
+url = "https://www.engagement-jeunes.com"
+countries = "FR"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 0 texts"
+language = "fr"
+way = "cards"
+newest = "/fr/postes/liste/mode/recherche.html?pagination=100"
+search = "/fr/postes/liste/mode/recherche.html?pagination=100&q={words}"
+levels.internship = "contrat[]=3"
+levels.apprenticeship = "contrat[]=5&contrat[]=7"
+levels.doctoral = "contrat[]=11"
+levels.volunteering = "contrat[]=12&contrat[]=13&contrat[]=6"
+entries = "li[id^=job_]"
+job.title = 'a[href*=/detail-offre/]@title ~ : (.+)'
+job.url = "a[href*=/detail-offre/]@href"
+job.company = "a[href*=/company/]"
+job.places = '. ~ Localisation\s+(.+)'
+job.contract = '. ~ Contrat\s+((?:CDI|CDD|Stage|Contrat|Volontariat|Thèse|Intérim|Service|Bénévolat).*)'
+job.posted = '. ~ Publiée? le ([\d/]+)'
+
+[emploi-territorial]
+name = "Emploi territorial"
+url = "https://www.emploi-territorial.fr"
+countries = "FR"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 0 texts"
+language = "fr"
+way = "feed"
+newest = "/rss?page={page}"
+entries = "item"
+per = 100
+job.title = "title"
+job.url = 'link ~ ^([^?]+)'
+job.company = 'description ~ Employeur : *(.+)'
+job.places = ['description ~ Lieu de travail : *(.+)', 'description ~ Département : *(.+)']
+job.contract = 'description ~ Type d.emploi : *(.+)'
+job.department = 'description ~ Métier\(s\) : *(.+)'
+job.posted = "pubDate"
+job.closes = 'description ~ limite de candidature : *(\S+)'
+
+[afjv]
+name = "AFJV Emploi"
+url = "https://emploi.afjv.com"
+countries = "FR BE CH CA"
+checked = "2026-12-31: 103 jobs, 103 places, 103 days, 0 texts"
+fields = "games"
+language = "fr"
+way = "feed"
+newest = "/rss.xml"
+entries = "item"
+is_whole = true
+job.title = "title"
+job.url = "link"
+job.company = 'description ~ ^(.+?) recrute'
+job.places = 'description ~ basé à (.+?)\.?$'
+job.contract = "category:1"
+job.department = "category:3"
+job.posted = "pubDate"
+
+[hotellerie-restauration]
+name = "L'Hôtellerie Restauration"
+url = "https://www.lhotellerie-restauration.fr/emploi"
+countries = "FR"
+checked = "2026-12-31: 10 jobs, 10 places, 10 days, 0 texts"
+fields = "hospitality"
+language = "fr"
+way = "cards"
+newest = "https://www.lhotellerie-restauration.fr/emploi/emploi-hotel-restaurant"
+entries = "div.multiple-items-3 a[id]"
+job.title = "h3"
+job.url = ".@href"
+job.places = 'p.location ~ - (.+)'
+job.posted = "p.date"
+
+[staffsante]
+name = "Staffsanté"
+url = "https://www.staffsante.fr"
+countries = "FR"
+checked = "2026-12-31: 229 jobs, 229 places, 0 days, 0 texts"
+fields = "health_care social_care"
+language = "fr"
+way = "cards"
+newest = "/recherche"
+search = "/recherche?job_search[que]={words}"
+entries = "article"
+job.title = "h3"
+job.url = "a@href"
+job.company = "a[href*=/offres-emploi-chez-]"
+job.places = 'span ~ ^((?:.+ et )?.+ \(\d+[AB]?\))$'
+job.contract = 'span ~ ^(CDI|CDD|Intérim|Stage|Alternance|Libéral|Vacation|Temps plein|Temps partiel)$'
+
+[free-work]
+name = "Free-Work"
+url = "https://www.free-work.com/fr/tech-it"
+countries = "FR BE CH"
+checked = "2026-12-31: 192 jobs, 187 places, 192 days, 0 texts"
+fields = "software data machine_learning architecture security project"
+language = "fr"
+way = "cards"
+newest = "https://www.free-work.com/fr/tech-it/jobs?sort=date&page={page}"
+search = "https://www.free-work.com/fr/tech-it/jobs?query={words}&sort=date&page={page}"
+entries = "div.mb-4.hidden"
+per = 16
+job.title = "h2 a"
+job.url = "h2 a@href"
+job.company = "div.font-bold"
+job.contract = "div.truncate:1"
+job.places = 'a[href*=/job-mission/] span.text-sm ~ ^(.+, .+)$'
+job.posted = "time"
+
+[meteojob]
+name = "Meteojob"
+url = "https://www.meteojob.com"
+countries = "FR"
+checked = "2026-12-31: 201 jobs, 201 places, 197 days, 0 texts"
+language = "fr"
+way = "list"
+newest = "/jobs?page={page}"
+search = "/jobs?what={words}&page={page}"
+needs_all_words = true
+per = 20
+job.company = "details:1"
+job.places = 'details:2 ~ ^(.+? \(\d+[AB]?\))'
+job.contract = 'details:2 ~ \) (CDI|CDD|Intérim|Stage|Alternance|Indépendant)'
+job.posted = "details:3"
+
+[absolventa]
+name = "Absolventa"
+url = "https://www.absolventa.de"
+countries = "DE"
+checked = "2026-12-31: 240 jobs, 240 places, 0 days, 0 texts"
+language = "de"
+way = "list"
+newest = "/jobs?page={page}"
+search = "/jobs?text={words}&page={page}"
+needs_all_words = true
+per = 20
+job.company = 'details:1 ~ ^(.+?)(?: Premium)?$'
+job.places = "details:2"
+
+[ausbildung-de]
+name = "Ausbildung.de"
+url = "https://www.ausbildung.de"
+countries = "DE"
+checked = "2026-12-31: 20 jobs, 20 places, 0 days, 0 texts"
+language = "de"
+way = "list"
+newest = "/suche/"
+job.company = 'details:1 ~ ^bei (.+)'
+job.places = 'details:2 ~ ^\d{5} (.+?)(?: \+ | \d|$)'
+job.contract = "=Ausbildung"
+
+[stellenanzeigen]
+name = "Stellenanzeigen.de"
+url = "https://www.stellenanzeigen.de"
+countries = "DE"
+checked = "2026-12-31: 247 jobs, 247 places, 0 days, 0 texts"
+language = "de"
+way = "cards"
+newest = "/suche/?page={page}"
+search = "/suche/?fulltext={words}&page={page}"
+needs_all_words = true
+entries = "div.jat-wrapper"
+per = 25
+job.title = "a.jat-position-title-link"
+job.url = "a.jat-position-title-link@href"
+job.company = "span.jat-company-name-text"
+job.places = "span.jat-locations-text"
+
+[lto]
+name = "LTO Karriere"
+url = "https://www.lto.de/karriere/stellenmarkt"
+countries = "DE"
+checked = "2026-12-31: 20 jobs, 20 places, 2 days, 0 texts"
+fields = "legal"
+language = "de"
+way = "cards"
+newest = "https://www.lto.de/karriere/stellenmarkt"
+entries = "li.list-item--job"
+job.title = "p:1"
+job.url = "a:1@href"
+job.company = "span[class^=JobSubheader_employerName]"
+job.places = "a:2 span:3"
+job.posted = "div[class^=JobList_job_expires] ~ (.+) veröffentlicht"
+job.closes = "div[class^=JobList_job_expires] ~ Läuft (.+) ab"
+
+[baunetz]
+name = "BauNetz Stellenmarkt"
+url = "https://www.baunetz.de/stellenmarkt/"
+countries = "DE AT CH"
+checked = "2026-12-31: 25 jobs, 25 places, 0 days, 0 texts"
+fields = "architecture_urban civil"
+language = "de"
+way = "cards"
+newest = "https://www.baunetz.de/stellenmarkt/?page={page}"
+entries = "a.teaserlist-list"
+per = 25
+job.title = "span.title"
+job.url = ".@href"
+job.company = "div.company-title"
+job.places = "div.location"
+
+[greenjobs-de]
+name = "greenjobs.de"
+url = "https://www.greenjobs.de"
+countries = "DE AT CH"
+checked = "2026-12-31: 26 jobs, 26 places, 26 days, 0 texts"
+fields = "energy_environment agriculture_animals science"
+language = "de"
+way = "feed"
+newest = "/angebote/neueste.html?feed=atom"
+entries = "entry"
+job.title = 'title ~ ^(.+?)(?: \([^()]+\))? - '
+job.url = "id"
+job.company = 'title ~ \) - (.+)$'
+job.places = 'title ~ \(([^()]+)\) - '
+job.posted = "updated"
+
+[myjob-ch]
+name = "myjob.ch"
+url = "https://www.myjob.ch"
+countries = "CH"
+checked = "2026-12-31: 10 jobs, 10 places, 10 days, 0 texts"
+language = "de"
+way = "cards"
+newest = "/job"
+search = "/job/suche-{words-}"
+entries = "div.vacancy-list-card__container"
+job.title = "span.vacancy-list-card__title"
+job.url = "a.vacancy-list-card__link-header@href"
+job.company = "h3.vacancy-list-card__mobile-companyname"
+job.places = 'h3.vacancy-list-card__location ~ ^(?:\d{4} ?)?(.+)'
+job.contract = "h3.vacancy-list-card__type"
+job.posted = "h3.vacancy-list-card__mobile-date"
+
+[travaillerpour]
+name = "Travaillerpour.be"
+url = "https://travaillerpour.be/fr/jobs"
+countries = "BE"
+checked = "2026-12-31: 53 jobs, 53 places, 0 days, 0 texts"
+fields = "public_service administration legal finance project architecture social_care"
+language = "fr"
+way = "cards"
+newest = "https://travaillerpour.be/fr/jobs?page={page}"
+first = 0
+entries = "article.node--type-job"
+per = 10
+job.title = "h3"
+job.url = "a@href"
+job.company = 'div.organization-wrapper ~ ^(.+)'
+job.contract = "div.field--name-field-job-contracttype"
+
+[academictransfer]
+name = "AcademicTransfer"
+url = "https://www.academictransfer.com/en/jobs/"
+countries = "NL"
+checked = "2026-12-31: 10 jobs, 10 places, 10 days, 0 texts"
+fields = "science education life_sciences"
+way = "cards"
+newest = "https://www.academictransfer.com/en/jobs/"
+search = "https://www.academictransfer.com/en/jobs/?q={words}"
+entries = "article"
+job.title = "h3"
+job.url = "a@href"
+job.company = "span:4"
+job.places = "span:3"
+job.posted = "time:2@datetime"
+job.closes = "time:1@datetime"
+
+[find-an-apprenticeship]
+name = "Find an apprenticeship"
+url = "https://www.findapprenticeship.service.gov.uk"
+countries = "GB"
+checked = "2026-12-31: 115 jobs, 115 places, 115 days, 0 texts"
+credit = "Contains public sector information licensed under the Open Government Licence v3.0"
+way = "cards"
+newest = "/apprenticeships?sort=AgeAsc&pageNumber={page}"
+search = "/apprenticeships?searchTerm={words}&sort=AgeAsc&pageNumber={page}"
+entries = "li.das-search-results__list-item"
+per = 10
+job.title = 'a.das-search-results__link ~ ^(.+?)(?: \(opens|$)'
+job.url = "a.das-search-results__link@href"
+job.company = "p:1"
+job.places = "p:2"
+job.contract = "=Apprenticeship"
+job.department = 'p ~ Training course (.+)'
+job.posted = 'p ~ Posted (.+)'
+job.closes = 'p ~ Closes .*\((.+)\)'
+
+[s1jobs]
+name = "s1jobs"
+url = "https://www.s1jobs.com"
+countries = "GB"
+checked = "2026-12-31: 50 jobs, 50 places, 50 days, 0 texts"
+way = "cards"
+newest = "/jobs/?page={page}"
+search = "/jobs/?Keywords={words}&page={page}"
+entries = "div.job-card"
+per = 20
+job.title = "a[href*=/job/]"
+job.url = "a[href*=/job/]@href"
+job.company = 'p.jobDetails__location ~ ^([^,]+)'
+job.places = "span.jobDetails__location"
+job.contract = "li"
+job.posted = "p.small"
+
+[charityjob]
+name = "CharityJob"
+url = "https://www.charityjob.co.uk"
+countries = "GB"
+checked = "2026-12-31: 180 jobs, 180 places, 180 days, 0 texts"
+way = "cards"
+newest = "/jobs?sort=Newest&page={page}"
+search = "/jobs?keywords={words}&sort=Newest&page={page}"
+entries = "div.job-card"
+per = 15
+job.title = "div.job-title a"
+job.url = "div.job-title a@href"
+job.company = ["a.job-card-logo@title", 'div.organisation ~ ^([^,]+)']
+job.places = 'div.organisation ~ .*?, (.+?)(?: \([^()]*\))?$'
+job.workplace = 'div.organisation ~ \(([^()]+)\)$'
+job.posted = "div.posted-item"
+
+[myjobscotland]
+name = "myjobscotland"
+url = "https://myjobscotland.gov.uk"
+countries = "GB"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+way = "cards"
+newest = "/search-jobs?page={page}"
+entries = "div.mjs-card"
+per = 20
+job.title = "a:1"
+job.url = "a:1@href"
+job.company = 'span.label ~ Published by (.+)'
+job.places = "p:1"
+job.contract = 'span.mjs-tag ~ ^(?!£|Closing|Ref )(.+)'
+job.posted = "span.job-date-added@data-date"
+job.closes = 'span.mjs-tag ~ Closing on (.+)'
+
+[environmentjob]
+name = "environmentjob.co.uk"
+url = "https://environmentjob.co.uk"
+countries = "GB"
+checked = "2026-12-31: 206 jobs, 206 places, 206 days, 0 texts"
+fields = "energy_environment agriculture_animals science education"
+way = "feed"
+newest = "/jobs.rss"
+entries = "item"
+is_whole = true
+job.title = "title"
+job.url = 'link ~ ^([^?]+)'
+job.company = 'description ~ ^([^,]+),'
+job.places = 'description ~ ^[^,]+, (.+?)(?:, £| - |\. )'
+job.posted = "pubDate"
+
+[hsc-jobs]
+name = "HSC Jobs"
+url = "https://jobs.hscni.net/Search"
+countries = "GB"
+checked = "2026-12-31: 275 jobs, 275 places, 60 days, 0 texts"
+fields = "health_care social_care administration life_sciences"
+way = "list"
+newest = "https://jobs.hscni.net/Search"
+is_whole = true
+job.company = "=Health and Social Care, Northern Ireland"
+job.places = 'details ~ ^Location: (.+)'
+job.closes = 'details ~ ^Closes (.+)'
+
+[police-oracle]
+name = "Police Oracle"
+url = "https://www.policeoracle.com"
+countries = "GB"
+checked = "2026-12-31: 10 jobs, 10 places, 0 days, 0 texts"
+fields = "protection"
+way = "list"
+newest = "/latest-jobs/page/{page}/"
+per = 10
+job.places = 'details ~ ^Location: (.+)'
+
+[publicjobs-ie]
+name = "publicjobs"
+url = "https://publicjobs.ie"
+countries = "IE"
+checked = "2026-12-31: 50 jobs, 50 places, 50 days, 0 texts"
+way = "cards"
+newest = "https://publicjobs.tal.net/vx/lang-en-GB/mobile-0/appcentre-ext/brand-4/candidate/jobboard/vacancy/3/adv/"
+entries = "li.opp-container"
+job.title = "a.subject"
+job.url = "a.subject@href"
+job.company = 'div.candidate-opp-field-5 ~ : *(.+)$'
+job.places = 'div.candidate-opp-field-6 ~ : *(.+)$'
+job.posted = 'div.candidate-opp-field-7 ~ : *(.+)$'
+job.closes = 'div.candidate-opp-field-8 ~ : *(.+)$'
+
+[greenjobs-ie]
+name = "GreenJobs Ireland"
+url = "https://www.greenjobs.ie/ie/"
+countries = "IE GB"
+checked = "2026-12-31: 119 jobs, 119 places, 119 days, 0 texts"
+fields = "energy_environment agriculture_animals civil science project"
+way = "page data"
+newest = "https://www.greenjobs.ie/ie/jobs/"
+entries = "jobs"
+is_whole = true
+job.title = "title"
+job.url = "href"
+job.company = "employer"
+job.places = "{location}, Ireland"
+job.workplace = 'workplace ~ (hybrid|remote)'
+job.contract = "type"
+job.department = "sectors"
+job.posted = "posted"
+job.closes = "closing"
+
+[trabajos]
+name = "Trabajos.com"
+url = "https://www.trabajos.com"
+countries = "ES"
+checked = "2026-12-31: 40 jobs, 40 places, 40 days, 0 texts"
+language = "es"
+way = "cards"
+newest = "/ofertas-empleo/"
+entries = "div.oferta"
+job.title = "a.oferta"
+job.url = "a.oferta@href"
+job.company = "a.empresa"
+job.places = 'div.card-body ~ (.+?) \d\d/\d\d/\d{4}'
+job.contract = "div.doextended span"
+job.posted = "span.fecha"
+
+[turijobs]
+name = "Turijobs"
+url = "https://www.turijobs.com/es-es"
+countries = "ES PT"
+checked = "2026-12-31: 149 jobs, 149 places, 10 days, 0 texts"
+fields = "hospitality"
+language = "es"
+way = "list"
+newest = "https://www.turijobs.com/es-es/ofertas-trabajo?page={page}"
+per = 10
+job.company = 'details:2 ~ ^(?!.+, (?:España|Portugal)$)(.+)'
+job.places = 'details ~ ^(.+, (?:España|Portugal))$'
+job.posted = 'details ~ ^Publicada el (.+)'
+
+[expresso-emprego]
+name = "Expresso Emprego"
+url = "https://expressoemprego.pt"
+countries = "PT"
+checked = "2026-12-31: 50 jobs, 50 places, 50 days, 0 texts"
+language = "pt"
+way = "feed"
+newest = "/rss/ultimas-ofertas"
+entries = "item"
+job.title = 'title ~ ^(.+?)(?: \[[\d-]+\])?$'
+job.url = "link"
+job.company = 'description ~ ^([^|]+) \|'
+job.places = 'description ~ ^[^|]+ \| ([^|]+)'
+job.posted = "pubDate"
+
+[jobfind-gr]
+name = "Jobfind.gr"
+url = "https://www.jobfind.gr"
+countries = "GR"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 100 texts"
+language = "el"
+way = "feed"
+newest = "/rss/rssjobfind_recentads.ashx"
+entries = "item"
+job.title = 'title ~ ^(.+?)(?: - [^-]+)?$'
+job.url = "link"
+job.places = "region"
+job.posted = "pubDate"
+job.text = "description"
+
+[skywalker]
+name = "Skywalker.gr"
+url = "https://www.skywalker.gr"
+countries = "GR"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+language = "el"
+way = "cards"
+newest = "/el/aggelies-ergasias?page={page}"
+search = "/el/aggelies-ergasias?keywords={words}&page={page}"
+needs_all_words = true
+entries = "li.res"
+per = 25
+job.title = "span.listing-title"
+job.url = "a.previewJob@href"
+job.places = 'div.text-small ~ ^((?:Δήμος|Νομός|Περιφέρεια) .+)'
+job.posted = ["span.tag", "small"]
+
+[jobbnorge]
+name = "Jobbnorge"
+url = "https://www.jobbnorge.no"
+countries = "NO"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+way = "data"
+newest = "https://publicapi.jobbnorge.no/v3/Jobs"
+entries = "jobs"
+is_whole = true
+job.title = "title"
+job.url = "link"
+job.company = "employer"
+job.places = "locations > {area}, {municipality}, {county}"
+job.contract = ["jobScope", "jobDuration"]
+job.department = "department"
+job.posted = "publicationDate"
+job.closes = "deadline"
+
+[starfatorg]
+name = "Starfatorg"
+url = "https://island.is/starfatorg"
+countries = "IS"
+checked = "2026-12-31: 155 jobs, 155 places, 155 days, 0 texts"
+way = "page data"
+newest = "https://island.is/starfatorg?page={page}"
+entries = "pageProps.vacancies"
+job.title = "title"
+job.url = "https://island.is/starfatorg/{id}"
+job.company = "institutionName"
+job.places = "locations.title"
+job.department = "fieldOfWork"
+job.closes = "applicationDeadlineTo"
+
+[cv-keskus]
+name = "CV Keskus"
+url = "https://www.cvkeskus.ee"
+countries = "EE"
+checked = "2026-12-31: 121 jobs, 121 places, 121 days, 0 texts"
+way = "feed"
+newest = "/rss-listings.xml"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.posted = "pubDate"
+
+[cv-market-lt]
+name = "CV Market Lithuania"
+url = "https://www.cvmarket.lt"
+countries = "LT"
+checked = "2026-12-31: 108 jobs, 108 places, 108 days, 0 texts"
+way = "feed"
+newest = "/rss-listings.xml"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.posted = "pubDate"
+
+[cv-market-lv]
+name = "CV Market Latvia"
+url = "https://www.cvmarket.lv"
+countries = "LV"
+checked = "2026-12-31: 17 jobs, 17 places, 17 days, 0 texts"
+way = "feed"
+newest = "/rss-listings.xml"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.posted = "pubDate"
+
+[hipo]
+name = "Hipo.ro"
+url = "https://www.hipo.ro"
+countries = "RO"
+checked = "2026-12-31: 33 jobs, 33 places, 33 days, 0 texts"
+language = "ro"
+way = "cards"
+newest = "/locuri-de-munca/cautajob"
+search = "/locuri-de-munca/cautajob/Toate-Domeniile/Toate-Orasele/{words-}/{page}"
+entries = "div.job-item"
+# Events of the site itself.
+without = 'a.job-title ~ (?i)(angajatori|recruitment day|top jobs)'
+per = 40
+job.title = "a.job-title h5"
+job.url = "a.job-title@href"
+job.company = "p.company-name"
+job.places = "span.badge-type"
+job.posted = "small.text-truncate"
+
+[infostud]
+name = "Poslovi Infostud"
+url = "https://poslovi.infostud.com"
+countries = "RS"
+checked = "2026-12-31: 20 jobs, 20 places, 20 days, 0 texts"
+language = "hr"
+way = "feed"
+newest = "https://rss.infostud.com/poslovi/"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.company = 'description ~ ^(.+) - [^-]+$'
+job.places = 'description ~ - ([^-]+)$'
+job.posted = "pubDate"
+
+[helloworld-rs]
+name = "HelloWorld.rs"
+url = "https://www.helloworld.rs"
+countries = "RS"
+checked = "2026-12-31: 15 jobs, 15 places, 15 days, 0 texts"
+fields = "software data machine_learning architecture security product design"
+way = "feed"
+newest = "/rss/"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.company = 'description ~ ^(.+?) -'
+job.places = 'description ~ - ([^|-]+)(?:\||$)'
+job.workplace = 'description ~ \| (.+)$'
+job.posted = "pubDate"
+
+[zaposli-me]
+name = "Zaposli.me"
+url = "https://zaposli.me"
+countries = "ME"
+checked = "2026-12-31: 10 jobs, 10 places, 10 days, 0 texts"
+language = "hr"
+way = "cards"
+newest = "/oglasi-za-posao"
+search = "/oglasi-za-posao?q={words}"
+entries = "li.jl-item"
+job.title = "h3"
+job.url = "a.jl-link@href"
+job.company = "span.jl-firm"
+job.places = "span.jl-place"
+job.posted = 'span.jl-when@title ~ Objavljen (.+?),'
+job.closes = 'span.jl-when@title ~ ističe (.+)'
+
+[dou]
+name = "DOU"
+url = "https://jobs.dou.ua"
+countries = "UA PL"
+checked = "2026-12-31: 50 jobs, 49 places, 50 days, 50 texts"
+fields = "software data machine_learning architecture security product design games marketing"
+language = "uk"
+way = "feed"
+newest = "/vacancies/feeds/"
+search = "/vacancies/feeds/?search={words}"
+entries = "item"
+job.title = 'title ~ ^(.+) в '
+job.url = "link"
+job.company = 'title ~ .* в ([^,]+)'
+job.places = 'title ~ .* в [^,]+, (.+)$'
+job.posted = "pubDate"
+job.text = "description"
+
+[habr-career]
+name = "Habr Career"
+url = "https://career.habr.com"
+countries = "RU"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+fields = "software data machine_learning architecture security product design games marketing"
+language = "ru"
+way = "feed"
+newest = "/vacancies/rss?page={page}&per_page=50"
+search = "/vacancies/rss?page={page}&per_page=50&q={words}"
+entries = "item"
+per = 50
+job.title = 'title ~ «(.+)»'
+job.url = "link"
+job.company = "author"
+job.places = 'description ~ »\. ([^.]+\([^().]+\))'
+job.posted = "pubDate"
+
+# -- Asia -----------------------------------------------------------------------------------------
+
+[jobthai]
+name = "JobThai"
+url = "https://www.jobthai.com/en"
+countries = "TH"
+checked = "2026-12-31: 231 jobs, 231 places, 231 days, 0 texts"
+way = "page data"
+newest = "/jobs?page={page}"
+search = "/jobs?keyword={words}&page={page}"
+entries = "data.data"
+per = 20
+job.title = "jobTitle"
+job.url = "https://www.jobthai.com/en/company/job/{id}"
+job.company = "companyName"
+job.places = "{district.name}, {province.name}"
+job.department = "jobType.name"
+job.posted = "updatedAt"
+
+[jobbkk]
+name = "JOBBKK"
+url = "https://www.jobbkk.com"
+countries = "TH"
+checked = "2026-12-31: 174 jobs, 174 places, 0 days, 0 texts"
+language = "th"
+way = "list"
+newest = "/jobs/lists/{page}"
+search = "/jobs/lists/{page}/หางาน,{words},ทุกจังหวัด,ทั้งหมด.html"
+per = 25
+job.company = "details:1"
+job.posted = "details:2"
+
+[tokyodev]
+name = "TokyoDev"
+url = "https://www.tokyodev.com/jobs"
+countries = "JP"
+checked = "2026-12-31: 20 jobs, 20 places, 20 days, 0 texts"
+fields = "software data machine_learning architecture security product"
+way = "feed"
+newest = "https://www.tokyodev.com/jobs/atom.xml"
+entries = "entry"
+job.title = 'title ~ ^(.+) at '
+job.url = "link@href"
+job.company = 'title ~ .* at (.+)$'
+job.places = 'title ~ \b(Tokyo|Osaka|Kyoto|Fukuoka|Nagoya|Yokohama|Sapporo|Sendai|Kobe)\b'
+job.workplace = 'summary ~ (Fully remote|Partially remote|No remote)'
+job.posted = "published"
+
+[bongthom]
+name = "BongThom"
+url = "https://www.bongthom.com"
+countries = "KH"
+checked = "2026-12-31: 244 jobs, 244 places, 244 days, 0 texts"
+way = "feed"
+newest = "/rss.xml"
+entries = "item"
+is_whole = true
+job.title = "title"
+job.url = "link"
+job.company = 'description ~ Employer: *(.+)'
+job.posted = "pubDate"
+
+[careers-gov-sg]
+name = "Careers@Gov"
+url = "https://jobs.careers.gov.sg"
+countries = "SG"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+way = "page data"
+newest = "https://jobs.careers.gov.sg/"
+entries = "jobs"
+only = "isAvailable"
+is_whole = true
+job.title = "name"
+job.url = "/jobs/{jobSource}/{id}"
+job.company = "agency"
+job.contract = "employmentType"
+job.department = "department"
+job.posted = "activityTimestamp"
+job.closes = "closingTimestamp"
+
+[freejobalert]
+name = "FreeJobAlert"
+url = "https://www.freejobalert.com"
+countries = "IN"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 0 texts"
+fields = "public_service banking_investment education protection administration"
+way = "feed"
+newest = "/feed/"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.company = "title ~ ^(.+?) (?:Recruitment|Walk in|Jobs|Vacancy)"
+job.posted = "pubDate"
+
+[devnetjobsindia]
+name = "DevNetJobsIndia"
+url = "https://devnetjobsindia.org"
+countries = "IN"
+checked = "2026-12-31: 120 jobs, 120 places, 0 days, 0 texts"
+fields = "social_care project consulting public_service health_care education"
+way = "cards"
+newest = "https://devnetjobsindia.org/"
+entries = "div.jobSeparator"
+job.title = "a"
+job.url = "a@href"
+
+# -- Africa ---------------------------------------------------------------------------------------
+
+[myjobmag-ng]
+like = "myjobmag"
+name = "MyJobMag Nigeria"
+url = "https://www.myjobmag.com"
+countries = "NG"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 100 texts"
+
+[myjobmag-ke]
+like = "myjobmag"
+name = "MyJobMag Kenya"
+url = "https://www.myjobmag.co.ke"
+countries = "KE"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 100 texts"
+
+[myjobmag-za]
+like = "myjobmag"
+name = "MyJobMag South Africa"
+url = "https://www.myjobmag.co.za"
+countries = "ZA"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 0 texts"
+newest = "/jobsxml.xml"
+job.title = 'title ~ ^(.+) at '
+job.company = 'title ~ .* at (.+)$'
+job.text = []
+
+[hot-nigerian-jobs]
+name = "Hot Nigerian Jobs"
+url = "https://www.hotnigerianjobs.com"
+countries = "NG"
+checked = "2026-12-31: 229 jobs, 229 places, 229 days, 0 texts"
+way = "feed"
+newest = "/feed/rss.xml"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.company = 'title ~ ^(.+?) Job Recruitment'
+job.posted = "pubDate"
+
+[jobweb-zambia]
+like = "jobweb"
+name = "JobWeb Zambia"
+url = "https://jobwebzambia.com"
+countries = "ZM"
+checked = "2026-12-31: 120 jobs, 120 places, 120 days, 120 texts"
+
+[jobweb-tanzania]
+like = "jobweb"
+name = "JobWeb Tanzania"
+url = "https://www.jobwebtanzania.com"
+countries = "TZ"
+checked = "2026-12-31: 120 jobs, 120 places, 120 days, 120 texts"
+job.company = 'title ~ .* at (.+?)(?: in [A-Z][\w ]+)?$'
+job.places = 'title ~ .* at .+? in ([A-Z][\w ]+)$'
+
+[uganda-job-line]
+name = "The Uganda Job Line"
+url = "https://theugandanjobline.com"
+countries = "UG"
+checked = "2026-12-31: 120 jobs, 120 places, 120 days, 0 texts"
+way = "feed"
+newest = "/feed?paged={page}"
+entries = "item"
+per = 10
+job.title = 'title ~ ^(.+?)(?: – [^–]+)?$'
+job.url = "link"
+job.company = 'title ~ – ([^–]+)$'
+job.department = "category:1"
+job.posted = "pubDate"
+
+[go-zambia-jobs]
+name = "Go Zambia Jobs"
+url = "https://gozambiajobs.com"
+countries = "ZM"
+checked = "2026-12-31: 200 jobs, 200 places, 190 days, 0 texts"
+way = "cards"
+newest = "/?page={page}"
+entries = "div.job-listings-item"
+per = 20
+job.title = "a.job-details-link"
+job.url = "a.job-details-link@href"
+job.company = "a.job-info-link-item[href*=/companies/]"
+job.places = "a.job-info-link-item[href*=/jobs/in-]"
+job.contract = "a.job-info-link-item[href*=-time]"
+job.department = "a.job-tag:1"
+job.posted = "span ~ (.+ ago)"
+
+[vacancymail]
+name = "VacancyMail"
+url = "https://vacancymail.co.zw"
+countries = "ZW"
+checked = "2026-12-31: 30 jobs, 30 places, 30 days, 0 texts"
+way = "feed"
+newest = "/feed/"
+entries = "item"
+job.title = 'title ~ ^(.+?)(?: - Expiry Date.*)?$'
+job.url = "link"
+job.places = 'description ~ Location: *(.+)'
+job.closes = 'title ~ Expiry Date: *(.+)'
+
+[careers24]
+name = "Careers24"
+url = "https://www.careers24.com"
+countries = "ZA"
+checked = "2026-12-31: 120 jobs, 120 places, 120 days, 0 texts"
+way = "list"
+newest = "/jobs/?sort=dateposted&page={page}"
+search = "/jobs/kw-{words-}/?sort=dateposted&page={page}"
+per = 10
+job.places = "details:1"
+job.contract = 'details ~ ^Job Type: (.+)'
+job.posted = 'details ~ ^Posted: (.+)'
+
+[job-mail]
+name = "Job Mail"
+url = "https://www.jobmail.co.za"
+countries = "ZA"
+checked = "2026-12-31: 20 jobs, 20 places, 20 days, 0 texts"
+way = "list"
+newest = "/jobs?page={page}"
+per = 20
+job.company = 'details ~ ^(?:Employer|Recruiter) (.+)'
+job.posted = "details:1"
+
+[careers-sl]
+name = "Careers.sl"
+url = "https://careers.sl"
+countries = "SL"
+checked = "2026-12-31: 10 jobs, 10 places, 10 days, 0 texts"
+way = "feed"
+newest = "/jobs/feed"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.posted = "pubDate"
+
+[dreamjob-ma]
+name = "Dreamjob.ma"
+url = "https://www.dreamjob.ma"
+countries = "MA"
+checked = "2026-12-31: 30 jobs, 30 places, 30 days, 0 texts"
+language = "fr"
+way = "feed"
+newest = "/feed/"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.company = ['title ~ ^(.+?) (?:recrute|lance)\b', 'title ~ chez ([A-Z][\w&.-]+)']
+job.posted = "pubDate"
+
+[tanitjobs]
+name = "TanitJobs"
+url = "https://www.tanitjobs.com"
+countries = "TN"
+checked = "2026-12-31: 264 jobs, 264 places, 0 days, 0 texts"
+language = "fr"
+way = "list"
+newest = "/jobs/?page={page}"
+per = 20
+job.company = 'details:1 ~ ^(.+?) · '
+job.places = 'details:1 ~ · (.+)$'
+job.contract = 'details:2 ~ (CDI|CDD|SIVP|Stage|Temps plein|Temps partiel|Freelance)'
+
+[keejob]
+name = "Keejob"
+url = "https://www.keejob.com"
+countries = "TN"
+checked = "2026-12-31: 17 jobs, 17 places, 17 days, 0 texts"
+language = "fr"
+way = "cards"
+newest = "/offres-emploi/?page={page}"
+search = "/offres-emploi/?keywords={words}&page={page}"
+needs_all_words = true
+entries = "article.group"
+per = 20
+job.title = "h2"
+job.url = 'a[href*=?source=]@href ~ ^([^?]+)'
+job.company = "a.truncate"
+job.places = "span.truncate:1"
+job.contract = "span.truncate:2"
+job.posted = "time@datetime"
+
+[novojob]
+name = "Novojob"
+url = "https://www.novojob.com"
+countries = "CI CM SN ML BF DZ MA TN"
+checked = "2026-12-31: 20 jobs, 19 places, 20 days, 0 texts"
+language = "fr"
+way = "feed"
+newest = "/rss"
+entries = "item"
+job.title = "title"
+job.url = "link"
+job.company = 'description ~ Entreprise : (.+)'
+job.places = ['description ~ Lieu de résidence : (.+)', 'link ~ /offre-d-emploi/([a-z]+)/']
+job.department = 'description ~ Métier / Fonction : (.+)'
+job.contract = 'description ~ Type de contrat : (.+)'
+job.posted = "pubDate"
+
+[jobartis]
+name = "Jobartis"
+url = "https://www.jobartis.com"
+countries = "AO"
+checked = "2026-12-31: 163 jobs, 163 places, 0 days, 0 texts"
+language = "pt"
+way = "cards"
+newest = "/vagas-emprego?page={page}"
+entries = "div.job"
+without = "p.panel-prefix ~ (?i)fechado"
+per = 20
+job.title = "h2.job__title"
+job.url = "a.job-link@href"
+# Some write the first sentence of the job there.
+job.company = 'h5.job__company ~ ^(?!\W*Procuramos ).+'
+job.places = "li:1"
+job.contract = "li:2"
+
+[emprego-mz]
+name = "emprego.co.mz"
+url = "https://www.emprego.co.mz"
+countries = "MZ"
+checked = "2026-12-31: 39 jobs, 39 places, 0 days, 0 texts"
+language = "pt"
+way = "cards"
+newest = "https://www.emprego.co.mz/"
+entries = "div.grid-info"
+job.title = "a[href*=/vaga/]"
+job.url = "a[href*=/vaga/]@href"
+job.company = "a.company"
+job.places = "a[href*=/cidade/]"
+job.department = "a[href*=/categoria/]"
+
+[south-sudan-ngo-forum]
+name = "South Sudan NGO Forum"
+url = "https://comms.southsudanngoforum.org/c/jobs/5"
+countries = "SS"
+checked = "2026-12-31: 29 jobs, 29 places, 29 days, 0 texts"
+way = "cards"
+newest = "https://comms.southsudanngoforum.org/c/jobs/5"
+entries = "tr.topic-list-item"
+job.title = "a.title"
+job.url = "a.title@href"
+job.posted = 'td ~ ^([A-Z][a-z]+ \d+, \d{4})$'
+
+# -- The Americas ---------------------------------------------------------------------------------
+
+[job-bank-canada]
+name = "Job Bank"
+url = "https://www.jobbank.gc.ca"
+countries = "CA"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+way = "feed"
+newest = "/jobsearch/feed/jobSearchRSSfeed?sort=D&rows=100&page={page}"
+search = "/jobsearch/feed/jobSearchRSSfeed?sort=D&rows=100&page={page}&searchstring={words}"
+entries = "entry"
+per = 100
+job.title = "title"
+job.url = "link@href"
+job.company = 'summary ~ Employer:\s*(.+)'
+job.places = 'summary ~ Location:\s*(.+)'
+job.posted = "updated"
+
+[gupy]
+name = "Gupy"
+url = "https://portal.gupy.io"
+countries = "BR"
+checked = "2026-12-31: 144 jobs, 144 places, 144 days, 144 texts"
+language = "pt"
+way = "page data"
+newest = "/job-search/sortBy=publishedDate&sortOrder=desc&page={page}"
+search = "/job-search/term={words}&sortBy=publishedDate&sortOrder=desc&page={page}"
+needs_all_words = true
+entries = "props.pageProps.initialJobList.data"
+total = "props.pageProps.initialJobList.pagination.total"
+per = 12
+job.title = "name"
+job.url = 'jobUrl ~ ^([^?]+)'
+job.company = "careerPageName"
+job.places = "{city}, {state}"
+job.workplace = "workplaceType"
+job.contract = 'type ~ vacancy_type_(temporary|internship|apprentice|trainee|volunteer)'
+job.posted = "publishedDate"
+job.closes = "applicationDeadline"
+job.text = "description"
+
+[get-on-board]
+name = "Get on Board"
+url = "https://www.getonbrd.com/jobs"
+countries = "CL AR CO MX PE UY EC BO PY CR"
+checked = "2026-12-31: 152 jobs, 152 places, 152 days, 0 texts"
+fields = "software data machine_learning security design marketing sales customer_service product hr"
+language = "es"
+way = "data"
+newest = "https://www.getonbrd.com/api/v0/categories/programming/jobs?per_page=100&page={page}"
+search = "https://www.getonbrd.com/api/v0/search/jobs?query={words}&per_page=100&page={page}"
+needs_all_words = true
+entries = "data"
+per = 100
+job.title = "attributes.title"
+job.url = "links.public_url"
+job.places = "attributes.countries"
+job.workplace = 'attributes.remote_modality ~ ^(?!no_)(?:fully_)?([a-z]+)'
+job.department = "attributes.category_name"
+job.posted = "attributes.published_at"
+
+[university-affairs]
+name = "University Affairs"
+url = "https://universityaffairs.ca/search-jobs/"
+countries = "CA"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+fields = "science education life_sciences administration"
+way = "list"
+newest = "https://universityaffairs.ca/search-jobs/"
+is_whole = true
+job.company = "details:1"
+job.places = 'details ~ ^Location (.+)'
+job.posted = 'details ~ ^Posting date (.+)'
+
+[goodwork]
+name = "GoodWork"
+url = "https://www.goodwork.ca/jobs"
+countries = "CA"
+checked = "2026-12-31: 158 jobs, 158 places, 0 days, 0 texts"
+fields = "energy_environment agriculture_animals science project"
+way = "cards"
+newest = "https://www.goodwork.ca/jobs/{page}"
+entries = "div.listingthumb"
+per = 50
+job.title = "a[href*=/jobs/]"
+job.url = "a[href*=/jobs/]@href"
+job.contract = '. ~ (full-time|part-time|seasonal|contract|internship)'
+job.places = '. ~ , ([^,]+)$'
+
+[disabledperson]
+name = "disABLEDperson"
+url = "https://www.disabledperson.com"
+countries = "US"
+checked = "2026-12-31: 25 jobs, 25 places, 25 days, 0 texts"
+way = "cards"
+newest = "/jobs?page={page}"
+entries = "tr.job"
+per = 25
+job.title = "div.title a"
+job.url = "div.title a@href"
+job.company = "td span"
+job.places = "a[href*=/locations/]"
+job.department = "a[href*=/categories/]"
+job.posted = 'div.category ~ (.+ ago)'
+
+[constructionjobs]
+name = "ConstructionJobs.com"
+url = "https://constructionjobs.com"
+countries = "US"
+checked = "2026-12-31: 12 jobs, 12 places, 12 days, 0 texts"
+fields = "civil trades project architecture_urban"
+way = "cards"
+newest = "https://constructionjobs.com/"
+entries = "article"
+job.title = "a[href*=/job/]"
+job.url = "a[href*=/job/]@href"
+job.company = "span.tw-text-slate-800"
+job.places = "span.tw-text-slate-500"
+job.posted = 'p ~ Posted (.+)'
+
+[elempleo]
+name = "elempleo"
+url = "https://www.elempleo.com/co"
+countries = "CO"
+checked = "2026-12-31: 20 jobs, 20 places, 20 days, 0 texts"
+language = "es"
+way = "cards"
+newest = "https://www.elempleo.com/co/ofertas-empleo/"
+search = "https://www.elempleo.com/co/ofertas-empleo/trabajo-{words-}"
+entries = "div.result-item"
+job.title = "a.js-offer-title:1"
+job.url = "a.js-offer-title:1@href"
+job.company = "span.js-offer-company:1"
+job.places = "span.js-offer-city:1"
+job.posted = "span.info-publish-date:1"
+
+[chiletrabajos]
+name = "Chiletrabajos"
+url = "https://www.chiletrabajos.cl"
+countries = "CL"
+checked = "2026-12-31: 300 jobs, 300 places, 300 days, 0 texts"
+language = "es"
+way = "cards"
+newest = "/encuentra-un-empleo/{offset}"
+search = "/encuentra-un-empleo/{offset}?2={words}&action=search&order_by=&ord="
+needs_all_words = true
+entries = "div.job-item"
+first = 1
+per = 30
+job.title = "a.font-weight-bold"
+job.url = "a.font-weight-bold@href"
+job.company = 'h3.meta:1 ~ ^(.+?),'
+job.places = "a[href*=/ciudad/]"
+job.posted = 'h3.meta ~ (\d+ de +\w+ de \d{4})'
+
+[99jobs]
+name = "99jobs"
+url = "https://www.99jobs.com"
+countries = "BR"
+checked = "2026-12-31: 240 jobs, 240 places, 0 days, 0 texts"
+language = "pt"
+way = "cards"
+newest = "/opportunities/filtered_search?page={page}"
+search = "/opportunities/filtered_search?search[term]={words}&page={page}"
+entries = "a.opportunity-card"
+per = 25
+job.title = "h1"
+job.url = ".@href"
+job.company = "h2"
+job.places = "p:1"
+job.workplace = "span.opportunity-label-acting-mode"
+job.contract = "span.opportunity-label-level"
+
+[programathor]
+name = "ProgramaThor"
+url = "https://programathor.com.br/jobs"
+countries = "BR"
+checked = "2026-12-31: 30 jobs, 30 places, 0 days, 0 texts"
+fields = "software data machine_learning architecture security"
+language = "pt"
+way = "list"
+newest = "https://programathor.com.br/jobs/page/{page}"
+per = 15
+job.company = 'details:1 ~ ^(.+?) Remoto'
+job.workplace = 'details:1 ~ (Remoto|Híbrido|Presencial)'
+job.contract = 'details:1 ~ \b(CLT|PJ|Estágio)\b'
+job.places = []
+
+[pci-concursos]
+name = "PCI Concursos"
+url = "https://www.pciconcursos.com.br/concursos/"
+countries = "BR"
+checked = "2026-12-31: 300 jobs, 300 places, 298 days, 0 texts"
+fields = "public_service administration education health_care protection legal"
+language = "pt"
+way = "cards"
+newest = "https://www.pciconcursos.com.br/concursos/"
+entries = "div.ca"
+job.title = "a@title"
+job.url = "a@href"
+job.company = "a"
+job.places = "div.cc"
+job.department = 'div.cd span'
+job.closes = 'div ~ ^(\d\d/\d\d/\d{4})$'
+
+[convocatorias-pe]
+name = "Convocatorias de Trabajo"
+url = "https://www.convocatoriasdetrabajo.com"
+countries = "PE"
+checked = "2026-12-31: 40 jobs, 40 places, 40 days, 0 texts"
+fields = "public_service administration education health_care legal protection"
+language = "es"
+way = "cards"
+newest = "https://www.convocatoriasdetrabajo.com/"
+entries = "article.convocatoria"
+job.title = 'a[href*=/oferta-de-empleo] ~ : (.+)'
+job.url = "a[href*=/oferta-de-empleo]@href"
+job.company = 'a[href*=/oferta-de-empleo] ~ ^([^:]+):'
+job.places = "div.convocatoria__info p:2 span"
+job.closes = 'span ~ (\d+ \w+ \d{4})$'
+
+# -- Oceania --------------------------------------------------------------------------------------
+
+[sportspeople]
+name = "Sportspeople"
+url = "https://www.sportspeople.com.au"
+countries = "AU NZ"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 0 texts"
+fields = "sport_beauty"
+way = "cards"
+newest = "/jobs"
+entries = "div.job-teaser__main"
+job.title = "h4.job-teaser__title"
+job.url = "a.position_link@href"
+job.company = "span.job-teaser__employer-name"
+job.places = "{li.loc span.icon-location__city}, {span.icon-location__state}, {span.icon-location__country}"
+job.contract = "li.typ"
+job.closes = "span.job-teaser__closing__date"
+
+[smart-jobs-queensland]
+name = "Smart Jobs Queensland"
+url = "https://smartjobs.qld.gov.au"
+countries = "AU"
+checked = "2026-12-31: 20 jobs, 20 places, 20 days, 0 texts"
+way = "cards"
+newest = "/jobtools/jncustomsearch.searchResults?in_organid=14904&in_orderby=dateinput%20desc"
+entries = "ol.search-results li"
+only = "span.result-title"
+job.title = "span.result-title strong"
+job.url = "a@href"
+# The names of the others have commas like those before them.
+job.company = 'span.result-title ~ , (Queensland [^,]+)$'
+job.places = "strong.locality"
+job.contract = "span.type"
+job.closes = "time@datetime"
+
+[ethical-jobs]
+name = "EthicalJobs"
+url = "https://www.ethicaljobs.com.au"
+countries = "AU"
+checked = "2026-12-31: 300 jobs, 300 places, 0 days, 0 texts"
+fields = "social_care health_care education project administration marketing sales finance hr legal"
+way = "cards"
+newest = "/jobs?page={page}"
+entries = "div[data-testid=search-result-tile]"
+per = 30
+job.title = "h2"
+job.url = "a:1@href"
+job.company = "div[class^=sc-31850b6e-8]"
+job.places = "p:1"

@@ -1,19 +1,17 @@
-import { Check, Copy } from 'lucide-react';
+import { Check, ClipboardCopy, Copy, PencilLine, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { overLimit } from '../../utils/linkedinBrowse';
 import type { LinkedInField } from '../../utils/linkedinExport';
 import type { CopyStatus } from '../../utils/linkedinSnapshot';
 import { diffWords } from '../../utils/wordDiff';
+import { Pill } from '../ui/Pill';
 import { DraftWarnings } from './WriteWithAiButton';
 import { copyButtonClass } from './syncStyles';
 
-const STATUS_BADGE: Record<Exclude<CopyStatus, 'copied'>, { label: string; className: string }> = {
-  new: { label: 'Not copied yet', className: 'bg-surface-elevated text-text-muted' },
-  changed: {
-    label: 'Changed since last copy',
-    className: 'bg-amber-500/15 text-warning',
-  },
-};
+const STATUS_BADGE = {
+  new: { label: 'Not copied yet', icon: ClipboardCopy, tone: 'neutral' },
+  changed: { label: 'Changed since last copy', icon: PencilLine, tone: 'yours' },
+} as const satisfies Record<Exclude<CopyStatus, 'copied'>, object>;
 
 const formatCount = (value: number) => value.toLocaleString('en-US');
 
@@ -102,15 +100,13 @@ export function LinkedInFieldRow({
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-semibold text-text-secondary">{field.label}</span>
           {badge && (
-            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}>
+            <Pill icon={badge.icon} tone={badge.tone}>
               {badge.label}
-            </span>
+            </Pill>
           )}
           {field.draft && (
             <>
-              <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-medium text-accent">
-                Written by AI
-              </span>
+              <Pill icon={Sparkles}>Written by AI</Pill>
               <button
                 type="button"
                 aria-label={`Use my Career Database text in all languages for ${field.label}`}

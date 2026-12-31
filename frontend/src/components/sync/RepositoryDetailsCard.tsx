@@ -1,4 +1,4 @@
-import { ChevronDown, Loader2, Sparkles, Upload } from 'lucide-react';
+import { ChevronDown, CircleCheck, Loader2, PencilLine, Sparkles, Upload } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import type {
   GitHubRepository,
@@ -17,8 +17,10 @@ import {
   type RepositoryDraft,
   type RepositoryField,
 } from '../../utils/repositoryDetails';
+import { countOf } from '../../utils/countOf';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
+import { Pill } from '../ui/Pill';
 import { togglePillClass } from '../ui/togglePill';
 import { primaryButton, secondaryButton } from './syncStyles';
 
@@ -49,14 +51,14 @@ function StatusChip({ repo, suggestion }: Pick<RepositoryDetailsCardProps, 'repo
     return null;
   }
   const count = suggestionCount(repo, suggestion);
-  return (
-    <span
-      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        count > 0 ? 'bg-accent/15 text-accent' : 'bg-emerald-500/15 text-success'
-      }`}
-    >
-      {count > 0 ? `${count} ${count === 1 ? 'suggestion' : 'suggestions'}` : 'Nothing to change'}
-    </span>
+  return count > 0 ? (
+    <Pill icon={PencilLine} tone="yours">
+      {countOf(count, 'suggestion')}
+    </Pill>
+  ) : (
+    <Pill icon={CircleCheck} tone="good">
+      Nothing to change
+    </Pill>
   );
 }
 

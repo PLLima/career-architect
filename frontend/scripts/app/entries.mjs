@@ -1,6 +1,8 @@
 /** The rest of "4. Career sections (SEC)" of docs/app-tests.md: what an entry is made of. */
 
 const PROJECT = 'TEST Rocket Simulator';
+/** What a filled language is called where its text is written. */
+const LANGUAGES = { FR: 'French', 'PT-BR': 'Portuguese (Brazil)' };
 const named = (scope, label) => scope.getByRole('textbox', { name: new RegExp(`^${label}`) });
 const create = (app) => app.button('Create Entry').click();
 const saved = (app) => app.page.getByRole('region', { name: 'Saved changes' });
@@ -94,7 +96,10 @@ export const entryTests = {
     for (const [language, text] of [['FR', 'Simule un lancement.'], ['PT-BR', 'Simula um lançamento.']]) {
       await app.showLanguage(language, form);
       await app.sees('Simulates a launch.', form);
+      const mark = form.getByRole('img', { name: `${LANGUAGES[language]}: filled` });
+      const filled = await mark.count();
       await brief.fill(text);
+      await app.expect('The texts with a check in this language', () => mark.count(), filled + 1);
       await app.sees('Simulates a launch.', form);
     }
     await create(app);

@@ -13,6 +13,7 @@ import { copyStatus, snapshotKey, type CopiedSnapshot } from '../../utils/linked
 import { PAGE_SIZE_OPTIONS } from '../../utils/pagination';
 import { PaginationControls } from '../PaginationControls';
 import { BrowseBar } from '../ui/BrowseBar';
+import { Pill } from '../ui/Pill';
 import { SortControls } from '../ui/SortControls';
 import { LinkedInFieldRow } from './LinkedInFieldRow';
 import { MediaIdeas } from './MediaIdeas';
@@ -103,9 +104,7 @@ export function LinkedInBlockList({
                   onStop={onStopWriting}
                 />
               )}
-              <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">
-                {entry.sectionLabel}
-              </span>
+              <Pill>{entry.sectionLabel}</Pill>
             </span>
           </header>
           {entry.fields.map((field) => {

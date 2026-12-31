@@ -1,4 +1,4 @@
-import { Plus, Search, Sparkles, Trash2 } from 'lucide-react';
+import { Check as CheckMark, Plus, Search, Sparkles, Trash2, Users } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import {
   PROFILE_LOCALES,
@@ -11,6 +11,7 @@ import { isSoftSkillCategory } from '../../utils/careerRichText';
 import type { Check } from '../../utils/contactChecks';
 import { countOf } from '../../utils/countOf';
 import { checkIssued, checkTexts } from '../../utils/entryChecks';
+import { languageName } from '../../utils/languageNames';
 import {
   hasBullets,
   hasText,
@@ -19,6 +20,7 @@ import {
 import { useFieldError } from '../../hooks/useFieldError';
 import { FIELD_INPUT_CLASS, FieldError } from '../ui/CheckedField';
 import { MonthField } from '../ui/MonthField';
+import { togglePillClass } from '../ui/togglePill';
 import { useReferenceLocale } from './referenceLocaleContext';
 import { FormattedCareerText, RichTextEditor } from './RichTextEditor';
 import { pickLocalized } from './sectionMeta';
@@ -90,7 +92,7 @@ function FormattingHint() {
   );
 }
 
-/** One pill per language, green once that language has content. */
+/** One mark per language, with a check once that language has content. */
 function LocaleFillPills({ isFilled }: { isFilled: (locale: ProfileLocale) => boolean }) {
   return (
     <>
@@ -99,14 +101,17 @@ function LocaleFillPills({ isFilled }: { isFilled: (locale: ProfileLocale) => bo
         return (
           <span
             key={loc}
-            title={`${LOCALE_LABELS[loc]}: ${filled ? 'filled' : 'empty'}`}
+            role="img"
+            aria-label={`${languageName(loc)}: ${filled ? 'filled' : 'empty'}`}
+            title={`${languageName(loc)}: ${filled ? 'filled' : 'empty'}`}
             data-filled={filled}
-            className={`cursor-default select-none rounded px-1 py-0.5 font-mono text-[9px] leading-none ${
+            className={`inline-flex cursor-default select-none items-center gap-0.5 whitespace-nowrap rounded border px-1 py-0.5 font-mono text-[10px] leading-none ${
               filled
-                ? 'bg-emerald-500/15 text-success'
-                : 'bg-surface-elevated text-text-muted'
+                ? 'border-border-subtle bg-surface-elevated text-text-secondary'
+                : 'border-dashed border-text-muted/60 text-text-muted'
             }`}
           >
+            {filled && <CheckMark aria-hidden="true" className="h-2.5 w-2.5" />}
             {LOCALE_LABELS[loc]}
           </span>
         );
@@ -194,7 +199,7 @@ export function LocalizedStringInput({
 
   return (
     <div className="space-y-1">
-      <div className="flex min-h-5 items-center justify-between gap-2">
+      <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <label
           htmlFor={fieldId}
           className="cursor-text select-text text-xs font-medium text-text-secondary"
@@ -311,7 +316,7 @@ export function LocalizedArrayEditor({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex min-h-5 items-center justify-between gap-2">
+      <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="cursor-text select-text text-xs font-medium text-text-secondary">
           {label}{' '}
           <span className="font-mono text-[10px] text-text-muted">
@@ -324,7 +329,7 @@ export function LocalizedArrayEditor({
           <button
             type="button"
             onClick={addBullet}
-            className="ml-1 inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-primary transition hover:border-accent hover:text-accent"
+            className="ml-1 inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-primary transition hover:border-accent hover:text-accent"
           >
             <Plus className="h-3 w-3" />
             Add bullet
@@ -445,8 +450,8 @@ export function SkillRefPicker({
         <span className="cursor-text select-text text-xs font-medium text-text-secondary">
           Linked Tech Stack Skills ({selectedIds.length} selected)
         </span>
-        <div className="flex items-center gap-1.5">
-          <div className="relative w-40">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <div className="relative w-40 min-w-0">
             <Search className="pointer-events-none absolute top-1.5 left-2 h-3.5 w-3.5 text-text-muted" />
             <input
               type="search"
@@ -461,7 +466,7 @@ export function SkillRefPicker({
             <button
               type="button"
               onClick={onCreateNewSkill}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-accent/40 bg-accent/10 px-2 text-[11px] font-semibold text-accent transition hover:bg-accent hover:text-white"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-accent/40 bg-accent/10 px-2 text-[11px] font-semibold text-accent transition hover:bg-accent hover:text-white"
             >
               <Plus className="h-3 w-3" />
               New Skill
@@ -482,21 +487,17 @@ export function SkillRefPicker({
             const checked = selectedSet.has(skill._id);
             const isSoft = isSoftSkillCategory(skill.category);
             const label = pickLocalized(skill.name, activeLocale) || skill._id;
-            const styleClass = checked
-              ? isSoft
-                ? 'border-text-primary bg-text-primary text-surface-base'
-                : 'border-accent bg-accent text-white'
-              : isSoft
-                ? 'border-border-subtle bg-surface-elevated text-text-secondary hover:border-text-secondary hover:text-text-primary'
-                : 'border-accent/25 bg-accent/5 text-accent hover:border-accent/60 hover:bg-accent/15';
+            // Linked or not is what counts here: a soft skill only has another icon.
+            const Icon = checked ? CheckMark : isSoft ? Users : null;
             return (
               <button
                 key={skill._id}
                 type="button"
                 aria-pressed={checked}
                 onClick={() => toggleSkill(skill._id)}
-                className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${styleClass}`}
+                className={`${togglePillClass(checked)} inline-flex items-center gap-1`}
               >
+                {Icon && <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />}
                 {label}
               </button>
             );

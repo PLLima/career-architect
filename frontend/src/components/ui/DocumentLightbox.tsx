@@ -80,7 +80,12 @@ export function DocumentLightbox({
   const dots = window.devicePixelRatio || 1;
   const points = drawn ? (drawn.width / drawn.dpi) * POINTS_PER_INCH : A4_WIDTH;
   const fit = available === null ? 1 : Math.min(1, (available - MARGINS) / (points * FULL_SCALE));
-  const sharpDpi = Math.round(POINTS_PER_INCH * FULL_SCALE * fit * zoom * dots);
+  const rawDpi = POINTS_PER_INCH * FULL_SCALE * fit * zoom * dots;
+  // Rounding up while fitting to the pane can push the page past `available` and scroll sideways.
+  const sharpDpi = Math.max(
+    1,
+    zoom <= 1 && fit < 1 ? Math.floor(rawDpi + 1e-9) : Math.round(rawDpi),
+  );
   const dpi = Math.min(DPI.max, Math.max(DPI.min, sharpDpi));
   const src = pageSrc(page, dpi);
   // One dot of a picture with these dots per inch is one dot of the screen.
@@ -160,6 +165,7 @@ export function DocumentLightbox({
         aria-label={`Page ${page} of ${title}`}
         tabIndex={0}
         data-testid="lightbox-pane"
+        data-fitted-width={available ?? undefined}
         data-zoomed={zoom > 1 || undefined}
         className="min-h-0 flex-1 overflow-auto"
       >

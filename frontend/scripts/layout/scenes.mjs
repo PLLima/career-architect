@@ -774,14 +774,20 @@ export function makeScenes(page, address) {
         await button('Entries: ').scrollIntoViewIfNeeded();
       }
       await page.waitForTimeout(150);
-      // A PDF is drawn again for its pane's new width a moment after the resizing stops. Until
-      // then, its pane is empty or shows a page for the width before.
+      // A PDF or enlarged document is sized again for its pane's new width once resizing settles.
       await page
         .waitForFunction(
           () => {
-            const pane = document.querySelector('[aria-label="PDF pages"]');
-            const isDrawing = pane?.classList.contains('cursor-progress');
-            return !pane || (!isDrawing && pane.scrollWidth <= pane.clientWidth);
+            const pdf = document.querySelector('[aria-label="PDF pages"]');
+            const pdfReady =
+              !pdf || (!pdf.classList.contains('cursor-progress') && pdf.scrollWidth <= pdf.clientWidth);
+            const lightbox = document.querySelector('[data-testid="lightbox-pane"]');
+            const img = lightbox?.querySelector('img');
+            const lightboxReady =
+              !lightbox ||
+              (Number(lightbox.dataset.fittedWidth) === lightbox.clientWidth &&
+                (!img || (img.complete && img.naturalWidth > 0)));
+            return pdfReady && lightboxReady;
           },
           undefined,
           { timeout: 4000 },

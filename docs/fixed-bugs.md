@@ -73,6 +73,7 @@ Their length, wording and claims.
 
 Compiling, fitting a page, and the preview.
 
+- **Enlarged Document Scrolled Sideways at 640 px.** When scaling a page down to fit a narrow pane, the lightbox rounded DPI up instead of down, pushing an A4 page 4 pixels past a 640 px window (`644` vs `640`), while the layout check could run before the resize settled. Fitting DPI now floors to stay within the pane, and the layout check waits for the lightbox resize and image load to finish.<br><sub>December 31, 2026 · `DocumentLightbox.test.tsx`, layout view `enlarged`</sub>
 - **Links of an Enlarged Document Did Nothing.** Links in an enlarged document could not be opened.<br><sub>December 28, 2026 · `2a5d00d` · `Lightbox.test.tsx`, `pdfLinks.test.ts`, PUB-6</sub>
 - **Links of a PDF Preview Did Nothing.** The text that can be selected lay above the links, and took every click.<br><sub>December 27, 2026 · `90034b1` · `pdfLinks.test.ts`, `PdfPreview.test.tsx`, EDT-5, EDT-6</sub>
 - **A Long Page Rewritten as a Whole.** A page that was too long was rewritten as a whole. The least important is left out, step by step, and named.<br><sub>December 27, 2026 · `2bfdc01` · `test_content_fit.py`, EDT-11</sub>

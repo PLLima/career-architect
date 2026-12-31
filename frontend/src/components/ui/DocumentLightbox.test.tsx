@@ -312,6 +312,19 @@ describe('DocumentLightbox', () => {
     expect([pane.scrollTop, pane.scrollLeft]).toEqual([300, 100]);
   });
 
+  it('floors DPI when fitting a narrow pane so a 640 px window never scrolls sideways', async () => {
+    const user = userEvent.setup();
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Enlarge' }));
+    width.mockRestore();
+    // 640 - 32 = 608 px room -> 73.57 DPI floors to 73 instead of rounding up to 74 (612 px).
+    expect(askedDpi()).toBe('73');
+    const image = loadPicture(603);
+    expect(parseFloat(image.parentElement?.style.width ?? '') + 32).toBeLessThanOrEqual(640);
+    expect(screen.getByTestId('lightbox-pane')).toHaveAttribute('data-fitted-width', '640');
+  });
+
   it('moves a page that is larger than the window, and turns it at its end', async () => {
     const user = userEvent.setup();
     render(<Harness pageCount={3} />);

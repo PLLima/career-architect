@@ -2,7 +2,8 @@ import { Loader2, Trash2 } from 'lucide-react';
 import { type Ref, useImperativeHandle, useState } from 'react';
 import type { StudioApiClient } from '../../api/client';
 import type { EmbeddedItemDeleteResponse, IntakeEntryDraft } from '../../api/profileTypes';
-import { getSectionLabel, summarizeSectionItem } from '../database/sectionMeta';
+import { summarizeEntry } from '../database/entrySummary';
+import { getSectionLabel } from '../database/sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
 import type { IntakeCardHandle } from './useCommitAll';
 
@@ -32,7 +33,7 @@ export function IntakeDeleteCard({
 }: IntakeDeleteCardProps) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const summary = summarizeSectionItem(draft.section, draft.item);
+  const summary = summarizeEntry(draft.section, draft.item);
   const label = draft.item_label || summary.title;
 
   const handleDelete = async (): Promise<boolean> => {
@@ -74,10 +75,8 @@ export function IntakeDeleteCard({
         <p className="font-semibold text-text-primary">
           Remove “{label}” from {getSectionLabel(draft.section)}?
         </p>
-        {[summary.subtitle, summary.period].filter(Boolean).length > 0 && (
-          <p className="text-text-muted">
-            {[summary.subtitle, summary.period].filter(Boolean).join(' • ')}
-          </p>
+        {summary.facts.length > 0 && (
+          <p className="text-text-muted">{summary.facts.map(({ text }) => text).join(' • ')}</p>
         )}
         <p className="text-text-secondary">{draft.rationale}</p>
       </div>

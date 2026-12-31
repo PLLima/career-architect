@@ -280,6 +280,20 @@ export function driveApp(page, address, service) {
       await app.expect('The pasted text', async () => (await target.inputValue()).trim(), selected);
     },
     confirm: (label) => button(label, true, page.getByRole('alertdialog')).click(),
+    /** Opens what an entry of a list keeps under **Details**, and gives its card back. */
+    async openEntry(title) {
+      const card = page.getByRole('article', { name: title, exact: true });
+      const details = button('Details', true, card);
+      if ((await details.getAttribute('aria-expanded')) !== 'true') {
+        await details.click();
+      }
+      return card;
+    },
+    /** Deletes an entry of the Career Database; `what` is the name of its kind. */
+    async deleteEntry(title, what) {
+      await button('Delete', true, await app.openEntry(title)).click();
+      await app.confirm(`Delete ${what}`);
+    },
 
     /** Fills in a job application in the Document Studio. */
     async describeJob({ role, company, posting = POSTING, withLetter = false }) {

@@ -48,6 +48,8 @@ import { SectionItemCard } from './SectionItemCard';
 import { SectionItemModal } from './SectionItemModal';
 import { WebsiteSlotDialog } from './WebsiteSlotDialog';
 import { DatabaseSidebar } from './DatabaseSidebar';
+import { DeleteEntryDialog } from './DeleteEntryDialog';
+import { readRecord } from './entryGaps';
 import { GitHubSyncView } from '../sync/GitHubSyncView';
 import { LinkedInExportView } from '../sync/LinkedInExportView';
 import { DuplicateEntryDialog } from './DuplicateEntryDialog';
@@ -65,9 +67,9 @@ import {
   getSectionLabel,
   itemMatchesSearch,
   pickLocalized,
-  summarizeSectionItem,
   type DatabaseNavKey,
 } from './sectionMeta';
+import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import { forgetDraft, keptDraftOf } from '../../hooks/useKeptDraft';
 import { errorMessage } from '../../utils/errorMessage';
 import { saveArchivedDocuments } from '../../utils/localExport';
@@ -120,6 +122,12 @@ function formToReopen(
   return section && initialItem ? { section, itemId: id || null, initialItem } : null;
 }
 
+/** An entry that somebody asked to delete, until they answer. */
+interface DeletePrompt {
+  section: ProfileSectionName;
+  item: Record<string, unknown>;
+}
+
 /** Answers already given while saving an entry (see `handleSaveModalItem`). */
 interface SaveDecisions {
   /** The user chose to add the entry even though a similar one exists. */
@@ -160,9 +168,7 @@ export function CareerDatabaseView({
   const sectionTopRef = useRef<HTMLDivElement>(null);
   const [savingCore, setSavingCore] = useState(false);
   const [deploying, setDeploying] = useState(false);
-  const [expandedWebsiteIds, setExpandedWebsiteIds] = useState<Set<string>>(
-    () => new Set(),
-  );
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const [modalState, setModalState] = useState<EntryForm | null>(null);
   const [modalSaving, setModalSaving] = useState(false);
@@ -179,7 +185,12 @@ export function CareerDatabaseView({
     payload: Record<string, unknown>;
     matches: SimilarEntry[];
   } | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletePrompt, setDeletePrompt] = useState<DeletePrompt | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const listHeadingRef = useRef<HTMLHeadingElement>(null);
+  // The button that asked is gone with its entry.
+  useFocusWhenGone(deletePrompt !== null, listHeadingRef);
 
   const [archivedResumes, setArchivedResumes] = useState<ArchivedDocument[]>(
     [],
@@ -272,27 +283,12 @@ export function CareerDatabaseView({
     return map;
   }, [profile?.skills, viewLocale]);
 
-  const skillUsageCountById = useMemo(() => {
-    const usage = new Map<string, number>();
-    for (const exp of profile?.experiences ?? []) {
-      for (const refId of exp.techStackRefs ?? []) {
-        usage.set(refId, (usage.get(refId) ?? 0) + 1);
-      }
-    }
-    for (const proj of profile?.projects ?? []) {
-      for (const refId of proj.techStackRefs ?? []) {
-        usage.set(refId, (usage.get(refId) ?? 0) + 1);
-      }
-    }
-    return usage;
-  }, [profile?.experiences, profile?.projects]);
+  const record = useMemo(() => readRecord(profile), [profile]);
 
-  const toggleWebsiteDetails = (id: string) => {
-    setExpandedWebsiteIds((prev) => {
+  const toggleDetails = (id: string) => {
+    setExpandedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
+      if (!next.delete(id)) {
         next.add(id);
       }
       return next;
@@ -403,21 +399,18 @@ export function CareerDatabaseView({
     }
   };
 
-  const handleDeleteSectionItem = async (
-    section: ProfileSectionName,
-    itemId: string,
-  ) => {
-    setError(null);
+  const handleDeleteEntry = async ({ section, item }: DeletePrompt) => {
+    setDeleting(true);
+    setDeleteError(null);
     setNotice(null);
-    // Its category says whether a skill was in the one-page resume.
-    const stored = findStoredItem(section, itemId) ?? {};
     try {
-      const resp = await api.deleteProfileSectionItem(section, itemId);
+      const resp = await api.deleteProfileSectionItem(section, String(item._id));
       applySyncedProfile(resp.profile, resp.counts);
-      setConfirmDeleteId(null);
+      setDeletePrompt(null);
       const unlinked = resp.cleaned_skill_refs;
+      // Its category says whether a skill was in the one-page resume.
       recordChange(
-        sectionChange(section, 'removed', stored, {
+        sectionChange(section, 'removed', item, {
           note:
             unlinked > 0
               ? `Unlinked it from ${unlinked} ${unlinked === 1 ? 'experience or project' : 'experiences and projects'}.`
@@ -425,7 +418,9 @@ export function CareerDatabaseView({
         }),
       );
     } catch (err) {
-      setError(errorMessage(err, 'Failed to delete entry.'));
+      setDeleteError(errorMessage(err, 'Failed to delete entry.'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -475,7 +470,6 @@ export function CareerDatabaseView({
   const selectNav = (key: DatabaseNavKey) => {
     setActiveNav(key);
     onSectionChange?.(key);
-    setConfirmDeleteId(null);
     if (PROFILE_SECTIONS.some((section) => section.key === key)) {
       setSearchQuery('');
       setSectionPage(1);
@@ -499,8 +493,8 @@ export function CareerDatabaseView({
   );
 
   const browseContext = useMemo(
-    () => ({ locale: viewLocale, skillNameById, skillUsageCountById }),
-    [viewLocale, skillNameById, skillUsageCountById],
+    () => ({ locale: viewLocale, skillNameById, record }),
+    [viewLocale, skillNameById, record],
   );
 
   const availableFilters = useMemo(
@@ -542,13 +536,11 @@ export function CareerDatabaseView({
       return;
     }
     setSectionPage(1);
-    setConfirmDeleteId(null);
     setBrowseBySection((prev) => ({ ...prev, [activeSectionConfig.key]: next }));
   };
 
   const goToSectionPage = (nextPage: number) => {
     setSectionPage(nextPage);
-    setConfirmDeleteId(null);
     sectionTopRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   };
 
@@ -737,7 +729,11 @@ export function CareerDatabaseView({
                 >
                   <div className="min-w-0 flex-1 basis-64">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                      <h2 className="cursor-text select-text text-base font-semibold text-text-primary">
+                      <h2
+                        ref={listHeadingRef}
+                        tabIndex={-1}
+                        className="cursor-text select-text text-base font-semibold text-text-primary"
+                      >
                         {activeSectionConfig.label} ({activeItems.length})
                       </h2>
                       {activeSectionConfig.key === 'projects' && (
@@ -786,43 +782,25 @@ export function CareerDatabaseView({
                   <div className="space-y-2.5">
                     {sectionSlice.items.map((rawItem) => {
                       const id = String(rawItem._id ?? '');
-                      const summary = summarizeSectionItem(
-                        activeSectionConfig.key,
-                        rawItem,
-                        viewLocale,
-                      );
+                      const section = activeSectionConfig.key;
                       return (
                         <SectionItemCard
                           key={id}
-                          id={id}
-                          summary={summary}
+                          section={section}
+                          item={rawItem}
                           locale={viewLocale}
+                          record={record}
                           skillById={skillById}
-                          skillNameById={skillNameById}
-                          skillUsageCount={
-                            activeSectionConfig.key === 'skills'
-                              ? (skillUsageCountById.get(id) ?? 0)
-                              : null
-                          }
-                          websiteOpen={expandedWebsiteIds.has(id)}
-                          isConfirmingDelete={confirmDeleteId === id}
-                          onToggleWebsite={() => toggleWebsiteDetails(id)}
+                          isExpanded={expandedIds.has(id)}
+                          onToggle={() => toggleDetails(id)}
                           onEdit={() => {
                             setModalError(null);
-                            setModalState({
-                              section: activeSectionConfig.key,
-                              itemId: id,
-                              initialItem: rawItem,
-                            });
+                            setModalState({ section, itemId: id, initialItem: rawItem });
                           }}
-                          onRequestDelete={() => setConfirmDeleteId(id)}
-                          onConfirmDelete={() =>
-                            void handleDeleteSectionItem(
-                              activeSectionConfig.key,
-                              id,
-                            )
-                          }
-                          onCancelDelete={() => setConfirmDeleteId(null)}
+                          onDelete={() => {
+                            setDeleteError(null);
+                            setDeletePrompt({ section, item: rawItem });
+                          }}
                         />
                       );
                     })}
@@ -865,6 +843,17 @@ export function CareerDatabaseView({
             onSave={(payload) => handleSaveModalItem(payload)}
             onCreateSkill={handleCreateLinkedSkill}
             onClose={() => setModalState(null)}
+          />
+        )}
+        {deletePrompt && (
+          <DeleteEntryDialog
+            {...deletePrompt}
+            locale={viewLocale}
+            useCount={record.usesOfSkill.get(String(deletePrompt.item._id))?.length ?? 0}
+            busy={deleting}
+            error={deleteError}
+            onConfirm={() => void handleDeleteEntry(deletePrompt)}
+            onCancel={() => setDeletePrompt(null)}
           />
         )}
         {slotPrompt && (

@@ -40,6 +40,18 @@ The check compares names and links. It is dependable for repositories from GitHu
 
 ## Find entries
 
+Each entry is a card with what it is, where and when, and its state. **Details** shows all of its texts, its linked skills, what the website does with it, and **Delete**.
+
+An orange edge means one thing here: the entry still needs something from you. The card says what:
+
+| On the card | What it means |
+| :--- | :--- |
+| **No description yet** | A document can only name this experience, project or volunteering entry. |
+| **Text missing in** a language | At least half of your texts exist in that language, but not all texts of this entry. A document uses another language there. |
+| **Not linked yet** | No experience or project uses this hard skill. |
+
+**Completeness** finds them in a long list; for skills, it is **Usage**.
+
 Each section has a search, filters and an order of its own, and remembers them. One line of filters is shown, and the rest is under **More filters**. The number of entries is below the first field.
 
 ## After a change: next steps

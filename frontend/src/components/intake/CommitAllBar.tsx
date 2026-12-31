@@ -1,7 +1,8 @@
 import { CheckCheck, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import type { IntakeDraft } from '../../api/profileTypes';
-import { getSectionLabel, summarizeSectionItem } from '../database/sectionMeta';
+import { summarizeEntry } from '../database/entrySummary';
+import { getSectionLabel } from '../database/sectionMeta';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { countOf } from '../../utils/countOf';
 
@@ -21,7 +22,7 @@ interface CommitAllBarProps {
 function draftLabel(draft: IntakeDraft): string {
   return draft.section === 'profileCore'
     ? 'Tagline & About'
-    : draft.item_label || summarizeSectionItem(draft.section, draft.item).title;
+    : draft.item_label || summarizeEntry(draft.section, draft.item).title;
 }
 
 const plural = (count: number) => countOf(count, 'entry', 'entries');

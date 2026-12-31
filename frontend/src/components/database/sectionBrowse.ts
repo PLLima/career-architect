@@ -15,6 +15,7 @@ import {
   type SortValue,
 } from '../../utils/browse';
 import { choiceLabel, choiceOptions, levelLabel, outcomeOf } from '../../utils/entryChoices';
+import { type RecordFacts, gapsOf } from './entryGaps';
 import { findFrameworkSpec, isNativeLanguageLevel } from './languageFrameworks';
 import { pickLocalized } from './sectionMeta';
 
@@ -23,7 +24,7 @@ type Item = Record<string, unknown>;
 export interface BrowseContext {
   locale: ProfileLocale;
   skillNameById: Map<string, string>;
-  skillUsageCountById: Map<string, number>;
+  record: RecordFacts;
 }
 
 type SectionFilterDef = FilterDef<Item, BrowseContext>;
@@ -79,6 +80,10 @@ function recencyValue(item: Item, ongoing: boolean): SortValue {
 function techRefs(item: Item): string[] {
   return Array.isArray(item.techStackRefs) ? item.techStackRefs.map(String) : [];
 }
+
+/** How many entries a skill is linked to. */
+const usesOf = (item: Item, { record: { usesOfSkill } }: BrowseContext) =>
+  usesOfSkill.get(String(item._id))?.length ?? 0;
 
 function issueDates(item: Item): string[] {
   return Array.isArray(item.dateIssued)
@@ -148,6 +153,17 @@ const portfolioFilter = yesNoFilter<Item, BrowseContext>(
   'Active',
   'Inactive',
 );
+
+/** Whether an entry has all of its texts. Skills have **Usage** instead. */
+const completenessFilter = (section: ProfileSectionName) =>
+  yesNoFilter<Item, BrowseContext>(
+    'gaps',
+    'Completeness',
+    'Any completeness',
+    (item, { record }) => gapsOf(section, item, record).length > 0,
+    'Something is missing',
+    'Nothing is missing',
+  );
 
 const skillFilter: SectionFilterDef = {
   key: 'skill',
@@ -256,6 +272,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
     filters: [
       statusFilter(),
       websiteFilter,
+      completenessFilter('experiences'),
       localizedFilter('company', 'Company', 'All companies'),
       skillFilter,
     ],
@@ -266,11 +283,18 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       localizedSort('company', 'Company'),
       choiceSort(statusFilter()),
       websiteSort,
+      choiceSort(completenessFilter('experiences')),
       linkedSkillsSort,
     ],
   },
   projects: {
-    filters: [statusFilter(), websiteFilter, skillFilter, yearFilter('Start year', startYear)],
+    filters: [
+      statusFilter(),
+      websiteFilter,
+      completenessFilter('projects'),
+      skillFilter,
+      yearFilter('Start year', startYear),
+    ],
     sorts: [
       {
         key: 'priority',
@@ -283,6 +307,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       localizedSort('name', 'Name'),
       choiceSort(statusFilter()),
       websiteSort,
+      choiceSort(completenessFilter('projects')),
       linkedSkillsSort,
     ],
   },
@@ -300,6 +325,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       },
       statusFilter(educationOngoing),
       websiteFilter,
+      completenessFilter('education'),
       localizedFilter('country', 'Country', 'All countries'),
     ],
     sorts: [
@@ -313,6 +339,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       }),
       choiceSort(statusFilter(educationOngoing)),
       websiteSort,
+      choiceSort(completenessFilter('education')),
       localizedSort('country', 'Country'),
     ],
   },
@@ -365,7 +392,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
           { value: 'unused', label: 'Not linked yet' },
         ],
         matches: (item, value, ctx) =>
-          ((ctx.skillUsageCountById.get(String(item._id)) ?? 0) > 0) === (value === 'linked'),
+          (usesOf(item, ctx) > 0) === (value === 'linked'),
       },
     ],
     sorts: [
@@ -394,7 +421,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
         key: 'usage',
         label: 'Times linked',
         defaultDir: 'desc',
-        value: (item, ctx) => ctx.skillUsageCountById.get(String(item._id)) ?? 0,
+        value: usesOf,
       },
     ],
   },
@@ -425,13 +452,19 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
     ],
   },
   focusAreas: {
-    filters: [portfolioFilter],
-    sorts: [displayOrderSort, localizedSort('title', 'Title'), choiceSort(portfolioFilter)],
+    filters: [portfolioFilter, completenessFilter('focusAreas')],
+    sorts: [
+      displayOrderSort,
+      localizedSort('title', 'Title'),
+      choiceSort(portfolioFilter),
+      choiceSort(completenessFilter('focusAreas')),
+    ],
   },
   volunteering: {
     filters: [
       statusFilter(),
       websiteFilter,
+      completenessFilter('volunteering'),
       localizedFilter('organization', 'Organization', 'All organizations'),
     ],
     sorts: [
@@ -441,6 +474,7 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
       localizedSort('organization', 'Organization'),
       choiceSort(statusFilter()),
       websiteSort,
+      choiceSort(completenessFilter('volunteering')),
     ],
   },
   achievements: {
@@ -479,7 +513,12 @@ export const SECTION_BROWSE_CONFIG: Record<ProfileSectionName, SectionBrowseConf
     ],
   },
   interests: {
-    filters: [websiteFilter],
-    sorts: [displayOrderSort, localizedSort('title', 'Title'), websiteSort],
+    filters: [websiteFilter, completenessFilter('interests')],
+    sorts: [
+      displayOrderSort,
+      localizedSort('title', 'Title'),
+      websiteSort,
+      choiceSort(completenessFilter('interests')),
+    ],
   },
 };

@@ -27,6 +27,7 @@ The app follows [WCAG 2.1 AA](https://www.w3.org/TR/WCAG21/) and works without a
 
 - **Focus:** there is one visible focus ring and a "Skip to main content" button. A dialog keeps the keyboard inside, and gives it back when it closes.
 - **Color:** text has a contrast of at least 4.5:1 and the border of a field 3:1, in the light and in the dark theme. Both follow your system.
+- **Meaning:** a color always says the same, and never alone, as a word and an icon stand next to it. Orange waits for you, blue is under way or waits for somebody else, green went well, and red did not.
 - **Motion:** the setting of your system for less motion is respected.
 - **Screen readers:** every control has a name, and progress and messages are announced.
 

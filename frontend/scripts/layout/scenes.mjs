@@ -31,6 +31,11 @@ export function makeScenes(page, address) {
     await button(/^Edit /).first().click();
     await page.getByRole('dialog').waitFor();
   };
+  const detailsOf = async (section, index) => {
+    await openSection(section);
+    await button('Details', true).nth(index).click();
+    await page.getByRole('heading', { name: 'Website settings' }).waitFor();
+  };
   const fillJob = async (posting) => {
     await goTo(2);
     await page.getByLabel(/Job Title/).fill('Simulation Engineer');
@@ -284,6 +289,23 @@ export function makeScenes(page, address) {
     projects: () => openSection(/^Projects/),
     skills: () => openSection(/^Skills/),
     achievements: () => openSection(/^Achievements/),
+    experiences: () => openSection(/^Experiences/),
+    education: () => openSection(/^Education/),
+    focusAreas: () => openSection(/^Focus Areas/),
+    languages: () => openSection(/^Languages/),
+    volunteering: () => openSection(/^Volunteering/),
+    // An entry with everything it can show, and one that lacks its texts in other languages.
+    entryDetails: () => detailsOf(/^Experiences/, 0),
+    entryGaps: async () => {
+      await detailsOf(/^Projects/, 2);
+      await page.getByRole('heading', { name: 'Still to complete' }).scrollIntoViewIfNeeded();
+    },
+    skillDetails: () => detailsOf(/^Skills/, 0),
+    deleteEntry: async () => {
+      await detailsOf(/^Skills/, 0);
+      await button('Delete', true).click();
+      await page.getByRole('alertdialog').waitFor();
+    },
     projectForm: () => editFirst(/^Projects/),
     educationForm: () => editFirst(/^Education/),
     focusAreaForm: () => editFirst(/^Focus Areas/),
@@ -295,8 +317,7 @@ export function makeScenes(page, address) {
     },
     // The same note in the card.
     interestCard: async () => {
-      await openSection(/^Interests/);
-      await button('Website settings').click();
+      await detailsOf(/^Interests/, 0);
       await page.getByText(/Interests are not shown on the website/).scrollIntoViewIfNeeded();
     },
     // Left without saving, and open again with what was typed.

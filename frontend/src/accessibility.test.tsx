@@ -6,7 +6,7 @@ import type { AppView } from './appViews';
 import { ClarificationDialog } from './components/ClarificationDialog';
 import { CloseGuard } from './components/CloseGuard';
 import { SectionItemCard } from './components/database/SectionItemCard';
-import { createEmptySectionItem, summarizeSectionItem } from './components/database/sectionMeta';
+import { createEmptySectionItem } from './components/database/sectionMeta';
 import { KeepEntriesChoice } from './components/KeepEntriesChoice';
 import { RestoredWorkNotice } from './components/RestoredWorkNotice';
 import { StartFromChoice } from './components/StartFromChoice';
@@ -521,24 +521,54 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it('has no known problem in an entry that still needs something, closed and open', async () => {
+    const noop = vi.fn();
+    const item = {
+      ...createEmptySectionItem('experiences'),
+      title: { en: 'Intern' },
+      company: { en: 'Acme' },
+      companyUrl: 'https://acme.example',
+      detailedDescription: { en: ['Built *APIs*.', 'Led three people.'] },
+      techStackRefs: ['s1', 's2', 's3', 's4', 's5', 's6', 's7'],
+    };
+    const card = (isExpanded: boolean) => (
+      <main>
+        <h2>Experiences</h2>
+        <SectionItemCard
+          section="experiences"
+          item={item}
+          locale="en"
+          record={{ languages: ['en', 'fr'], usesOfSkill: new Map() }}
+          skillById={new Map()}
+          isExpanded={isExpanded}
+          onToggle={noop}
+          onEdit={noop}
+          onDelete={noop}
+        />
+      </main>
+    );
+    const { rerender } = render(card(false));
+    expect(screen.getByText('Text missing in French')).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+    rerender(card(true));
+    expect(screen.getByRole('heading', { name: 'Still to complete' })).toBeInTheDocument();
+    expect(await accessibilityProblems()).toEqual([]);
+  });
+
   it('has no known problem in the card of an interest with its website settings open', async () => {
     const noop = vi.fn();
     render(
       <main>
         <SectionItemCard
-          id="interest-1"
-          summary={summarizeSectionItem('interests', createEmptySectionItem('interests'), 'en')}
+          section="interests"
+          item={createEmptySectionItem('interests')}
           locale="en"
+          record={{ languages: [], usesOfSkill: new Map() }}
           skillById={new Map()}
-          skillNameById={new Map()}
-          skillUsageCount={null}
-          websiteOpen
-          isConfirmingDelete={false}
-          onToggleWebsite={noop}
+          isExpanded
+          onToggle={noop}
           onEdit={noop}
-          onRequestDelete={noop}
-          onConfirmDelete={noop}
-          onCancelDelete={noop}
+          onDelete={noop}
         />
       </main>,
     );

@@ -8,6 +8,8 @@ interface ConfirmDialogProps {
   children: ReactNode;
   confirmLabel: string;
   busy?: boolean;
+  /** Why it did not work; the dialog stays open to try again. */
+  error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -18,6 +20,7 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   busy = false,
+  error,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -25,7 +28,16 @@ export function ConfirmDialog({
     <DialogFrame
       role="alertdialog"
       title={title}
-      description={children}
+      description={
+        <>
+          {children}
+          {error && (
+            <p role="alert" className="mt-2 text-danger">
+              {error}
+            </p>
+          )}
+        </>
+      }
       onClose={onCancel}
       canClose={!busy}
       footer={

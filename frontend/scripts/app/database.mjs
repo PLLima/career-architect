@@ -245,10 +245,12 @@ export const databaseTests = {
   'SEC-8': async (app) => {
     const project = 'UK Energy Forecasting';
     await app.openSection(/^Projects/);
-    await app.button(`Delete ${project}`).click();
+    await app.button('Delete', true, await app.openEntry(project)).click();
+    await app.confirm('Cancel');
     await app.sees(app.button(`Edit ${project}`));
-    await app.button('Confirm Delete').click();
+    await app.deleteEntry(project, 'Project');
     await app.seesNo(app.button(`Edit ${project}`));
+    await app.expectFocus('The list', app.page.getByRole('heading', { name: /^Projects \(/ }));
     await app.sees(/LinkedIn/, app.page.getByRole('region', { name: 'Saved changes' }));
     await app.expect('The projects', async () => (await app.profile()).projects.length, 1);
   },

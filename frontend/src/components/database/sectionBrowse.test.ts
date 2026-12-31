@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ProfileSectionName } from '../../api/profileTypes';
+import type { ProfileSectionName, ProjectItem } from '../../api/profileTypes';
 import {
   availableFilters,
   browseItems,
@@ -17,7 +17,10 @@ const ctx: BrowseContext = {
     ['py', 'Python'],
     ['rs', 'Rust'],
   ]),
-  skillUsageCountById: new Map([['s-py', 2]]),
+  record: {
+    languages: ['en', 'fr'],
+    usesOfSkill: new Map([['s-py', [{ section: 'projects', item: {} as ProjectItem }]]]),
+  },
 };
 
 const ids = (items: Item[]) => items.map((item) => item._id);
@@ -109,6 +112,24 @@ describe('sectionBrowse', () => {
 
     expect(filterOptions('experiences', experiences, 'company')).toEqual(['Acme', 'Squarepoint']);
     expect(filterOptions('experiences', experiences, 'skill')).toEqual(['Python', 'Rust']);
+  });
+
+  it('finds the entries that lack a text', () => {
+    const items = experiences.map((item, index) => ({
+      ...item,
+      briefDescription: [{}, { en: 'Models.' }, { en: 'Models.', fr: 'Modèles.' }][index],
+    }));
+    expect(browse('experiences', items, { filters: { gaps: 'yes' } })).toEqual(['now', 'old']);
+    expect(browse('experiences', items, { filters: { gaps: 'no' } })).toEqual(['mid']);
+    expect(browse('experiences', items, { sortBy: 'gaps', sortDir: 'asc' })).toEqual([
+      'old',
+      'now',
+      'mid',
+    ]);
+    expect(filterOptions('experiences', items, 'gaps')).toEqual([
+      'Something is missing',
+      'Nothing is missing',
+    ]);
   });
 
   it('hides filters that cannot narrow the list unless they are in use', () => {

@@ -15,13 +15,16 @@ const SKILLS = [
   'Docker',
   'C++',
   'Embedded Linux',
+  'Team Leadership',
 ];
+const SOFT_SKILL = SKILLS.length - 1;
 const skillIds = SKILLS.map((_name, index) => `s${index}`);
 const PROJECT_NAMES = [
   'Analytical Engine Simulator',
   'Real-Time Multi-Agent Trading Platform for Distributed Markets',
   'Notes',
 ];
+const BULLETS = same(['Cut run time by *40%*.', 'Led three people.']);
 const TEXT = 'Simulates every column of the engine and *proves* the carry logic with exhaustive tests.';
 
 const profile = {
@@ -44,13 +47,14 @@ const profile = {
     _id: `f${i}`,
     icon: 'Brain',
     title: same(`Compilers and Formal Methods ${i}`),
-    description: same(TEXT),
-    metadata: { displayOrder: i, isActive: true },
+    description: i ? { en: TEXT } : same(TEXT),
+    metadata: { displayOrder: i, isActive: i === 0 },
   })),
   skills: SKILLS.map((name, i) => ({
     _id: `s${i}`,
-    category: 'hard_skill',
-    subCategory: i % 2 ? 'Tools & Environments' : 'Languages',
+    category: i === SOFT_SKILL ? 'soft_skill' : 'hard_skill',
+    subCategory:
+      i === SOFT_SKILL ? 'Soft Skills' : i % 2 ? 'Tools & Environments' : 'Languages',
     name: same(name),
     proficiencyLevel: 1 + (i % 5),
     metadata: { displayOrder: i },
@@ -70,9 +74,10 @@ const profile = {
     title: same('Software Engineering Intern'),
     company: same('International Institute for Computational Mathematics and Engineering'),
     location: same('London, UK'),
-    briefDescription: same(TEXT),
-    detailedDescription: { en: ['Cut run time by *40%*.', 'Led three people.'] },
-    techStackRefs: skillIds.slice(0, 6),
+    // One that is only named so far.
+    briefDescription: i === 1 ? {} : same(TEXT),
+    detailedDescription: i === 1 ? {} : BULLETS,
+    techStackRefs: skillIds.filter((_id, index) => index < 7 || index === SOFT_SKILL),
   })),
   education: list(2, (i) => ({
     _id: `ed${i}`,
@@ -83,8 +88,8 @@ const profile = {
     institution: same('University of London'),
     country: same('United Kingdom'),
     briefDescription: same(TEXT),
-    highlights: { en: ['First-class honours'] },
-    detailedDescription: { en: ['Thesis on series'] },
+    highlights: same(['First-class honours']),
+    detailedDescription: same(['Thesis on series']),
     resumeDescription: same(TEXT),
   })),
   projects: list(14, (i) => ({
@@ -94,7 +99,8 @@ const profile = {
     metadata: { showOnWebsite: i < 6, priorityScore: 90 - i },
     name: same(`${PROJECT_NAMES[i % 3]} ${i}`),
     briefDescription: same(TEXT),
-    detailedDescription: { en: ['Cut run time by *40%*.'], fr: ['Temps de calcul réduit.'] },
+    // One in five is only written in English.
+    detailedDescription: i % 5 === 2 ? { en: BULLETS.en } : BULLETS,
     techStackRefs: skillIds.slice(0, 6),
   })),
   volunteering: list(1, () => ({

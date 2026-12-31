@@ -13,8 +13,8 @@ import {
   PROFILE_SECTIONS,
   createEmptySectionItem,
   itemMatchesSearch,
+  localizedIn,
   pickLocalized,
-  summarizeSectionItem,
 } from './sectionMeta';
 import { fillRequired } from '../../test/fillRequired';
 import { chooseOption } from '../../test/selectMenu';
@@ -188,70 +188,20 @@ function countsFromProfile(profile: ProfessionalProfile): ProfileSectionCounts {
 }
 
 describe('sectionMeta helpers', () => {
-  it('summarizes and builds default payloads across all 9 sections with formatted enums and website metadata', () => {
+  it('finds a text in the language asked for, or else in one that there is', () => {
     expect(pickLocalized(undefined)).toBe('');
     expect(pickLocalized({ fr: 'Bonjour' }, 'en')).toBe('Bonjour');
     expect(pickLocalized({ de: 'Hallo' }, 'en')).toBe('Hallo');
+    expect(localizedIn({ en: ' ', 'pt-br': 'Olá ' }, 'fr')).toEqual({ text: 'Olá', lang: 'pt-br' });
+    expect(localizedIn({}, 'fr')).toEqual({ text: '', lang: 'fr' });
+  });
 
+  it('starts a new entry of each section, and searches the stored ones', () => {
     const profile = makeSeedProfile();
-    for (const sec of PROFILE_SECTIONS) {
-      const empty = createEmptySectionItem(sec.key);
-      expect(summarizeSectionItem(sec.key, empty, 'en').title).toBeTruthy();
-      const seeded = (
-        profile[sec.key] as unknown as Record<string, unknown>[]
-      )[0];
-      const summary = summarizeSectionItem(sec.key, seeded, 'en');
-      expect(summary.title).toBeTruthy();
-      expect(summary.websiteSettings.length).toBeGreaterThan(0);
+    for (const { key } of PROFILE_SECTIONS) {
+      const stored = Object.keys(profile[key][0]).filter((name) => name !== '_id');
+      expect(Object.keys(createEmptySectionItem(key)).sort()).toEqual(stored.sort());
     }
-
-    const eduSummary = summarizeSectionItem(
-      'education',
-      profile.education[0] as unknown as Record<string, unknown>,
-      'en',
-    );
-    expect(eduSummary.badges.map((b) => b.label)).toContain('Language Course');
-
-    const hardSkillSummary = summarizeSectionItem(
-      'skills',
-      profile.skills[0] as unknown as Record<string, unknown>,
-      'en',
-    );
-    expect(hardSkillSummary.subtitle).toBe('');
-    expect(hardSkillSummary.badges[0]).toEqual({
-      label: 'Hard Skill',
-      tone: 'hard-skill',
-    });
-
-    const softSkillSummary = summarizeSectionItem(
-      'skills',
-      profile.skills[1] as unknown as Record<string, unknown>,
-      'en',
-    );
-    expect(softSkillSummary.badges[0]).toEqual({
-      label: 'Soft Skill',
-      tone: 'soft-skill',
-    });
-
-    // Taking part is named on the card, also when nobody chose it; a result is not.
-    const labelsOf = (awardOrRole: string, outcome = '') =>
-      summarizeSectionItem(
-        'achievements',
-        { event: { en: 'Hackathon' }, awardOrRole: { en: awardOrRole }, metadata: { outcome } },
-        'en',
-      ).badges.map((badge) => badge.label);
-    expect(labelsOf('Participant')).toEqual(['Took part only']);
-    expect(labelsOf('Selected Participant', 'participation')).toEqual(['Took part only']);
-    expect(labelsOf('Participant', 'result')).toEqual([]);
-    expect(labelsOf('Bronze Medal')).toEqual([]);
-
-    const faSummary = summarizeSectionItem(
-      'focusAreas',
-      profile.focusAreas[0] as unknown as Record<string, unknown>,
-      'en',
-    );
-    expect(faSummary.iconName).toBe('cpu');
-    expect(faSummary.subtitle).toBe('');
 
     const skillMap = new Map([['skill-py', 'Python']]);
     expect(
@@ -491,7 +441,7 @@ describe('CareerDatabaseView', () => {
     await screen.findByTestId('profile-core-readonly');
     expect(updateCoreSpy).toHaveBeenCalledTimes(1);
 
-    // 2. Experiences: formatted bold/italic, distinct Hard vs Soft skill colors, retractable Website settings,
+    // 2. Experiences: formatted bold/italic, linked skills, website settings on request,
     //    and nested "+ New Skill" inside Edit modal auto-linking the newly created skill
     await user.click(screen.getByRole('button', { name: /Experiences/i }));
     const expCard = (await screen.findByText('Software Engineer')).closest(
@@ -499,21 +449,13 @@ describe('CareerDatabaseView', () => {
     )!;
     expect(expCard.querySelector('strong')?.textContent).toBe('low-latency');
     expect(expCard.querySelector('em')?.textContent).toBe('REST');
-    expect(within(expCard).getByText('Python').className).toContain(
-      'bg-accent/10',
-    );
-    expect(within(expCard).getByText('Communication').className).toContain(
-      'bg-surface-elevated',
-    );
+    expect(within(expCard).getByText('Python')).toBeInTheDocument();
+    expect(within(expCard).getByText('Communication')).toBeInTheDocument();
     expect(
-      within(expCard).queryByText(/Website Visibility/i),
+      within(expCard).queryByText('Website Visibility'),
     ).not.toBeInTheDocument();
-    await user.click(
-      within(expCard).getByRole('button', { name: /Website settings/i }),
-    );
-    expect(
-      within(expCard).getByText(/Website Visibility:/i),
-    ).toBeInTheDocument();
+    await user.click(within(expCard).getByRole('button', { name: 'Details' }));
+    expect(within(expCard).getByText('Website Visibility')).toBeInTheDocument();
 
     await user.click(
       screen.getByRole('button', { name: /Edit Software Engineer/i }),
@@ -601,7 +543,9 @@ describe('CareerDatabaseView', () => {
 
     // 2. Focus Areas: Lucide icon displayed on card + searchable LucideIconPicker in modal
     await user.click(screen.getByRole('button', { name: /^Focus Areas/i }));
-    expect(screen.getByTestId('focus-area-icon-fa-1')).toBeInTheDocument();
+    expect(
+      screen.getByRole('article', { name: 'Embedded Systems' }).querySelector('.lucide-cpu'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Add Focus Area/i }));
     const faModal = await screen.findByTestId('section-item-modal');
     await user.type(
@@ -658,8 +602,12 @@ describe('CareerDatabaseView', () => {
     expect(screen.getByText('Soft Skill')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Search Skills/i), 'Python');
-    await user.click(screen.getByRole('button', { name: /Delete Python/i }));
-    await user.click(screen.getByRole('button', { name: /Confirm Delete/i }));
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      /“Python” \(Hard Skill\) is deleted .* It is also unlinked from 2 entries\./,
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete Skill' }));
     await expectSaved(/Deleted an entry from Skills\. Unlinked it from 2 experiences and projects\./);
     expect(deleteSpy).toHaveBeenCalledWith('skills', 'skill-py');
 
@@ -786,8 +734,9 @@ describe('CareerDatabaseView', () => {
     await user.click(screen.getByRole('button', { name: /Dismiss saved changes/i }));
     expect(screen.queryByTestId('baseline-rebuild-prompt')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Projects/i }));
-    await user.click(screen.getByRole('button', { name: /Delete Corrosion Risk Model/i }));
-    await user.click(screen.getByRole('button', { name: /Confirm Delete/i }));
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete Project' }));
     await expectSaved('Deleted an entry from Projects in your Career Database.');
     expect(deleteSpy).toHaveBeenCalledWith('projects', 'proj-1');
     expect(savedNotice()).toHaveTextContent(
@@ -827,6 +776,54 @@ describe('CareerDatabaseView', () => {
     expect(within(savedNotice()).queryByRole('button', { name: /LinkedIn/ })).not.toBeInTheDocument();
     await user.click(within(savedNotice()).getByRole('button', { name: /Recreate Master CV/ }));
     expect(onOpenStudio).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deleting an entry', () => {
+  const openDialogOf = async (title: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const button = within(screen.getByRole('article', { name: title })).getByRole('button', {
+      name: 'Delete',
+    });
+    button.focus();
+    fireEvent.click(button);
+    return { button, dialog: within(screen.getByRole('alertdialog')) };
+  };
+
+  it('asks first, and gives the focus back when nothing is deleted', async () => {
+    const { api, deleteSpy } = setupDatabaseMockApi();
+    render(
+      <CareerDatabaseView
+        api={api}
+        section="interests"
+        githubDeployConfigured={false}
+        onOpenStudio={vi.fn()}
+      />,
+    );
+    const { button, dialog } = await openDialogOf('Chess');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(deleteSpy).not.toHaveBeenCalled();
+  });
+
+  it('goes on at the list once the entry is gone, and says in the dialog why it is not', async () => {
+    const { api, deleteSpy } = setupDatabaseMockApi();
+    deleteSpy.mockRejectedValueOnce(new Error('The database did not answer.'));
+    render(
+      <CareerDatabaseView
+        api={api}
+        section="interests"
+        githubDeployConfigured={false}
+        onOpenStudio={vi.fn()}
+      />,
+    );
+    const { dialog } = await openDialogOf('Chess');
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete Interest' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('The database did not answer.');
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete Interest' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: /^Interests \(/ })).toHaveFocus();
   });
 });
 

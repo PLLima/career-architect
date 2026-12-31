@@ -20,18 +20,16 @@ function GroupHeading({ children }: { children: string }) {
 export function DatabaseSidebarNav({ activeNav, counts, onSelect }: DatabaseSidebarNavProps) {
   const navButton = (key: DatabaseNavKey, count?: number) => {
     const active = activeNav === key;
-    // The career sections have no icon and tighter rows, as their list is long.
-    const Icon = key in DATABASE_NAV_ICONS
-      ? DATABASE_NAV_ICONS[key as keyof typeof DATABASE_NAV_ICONS]
-      : null;
+    const Icon = DATABASE_NAV_ICONS[key];
     return (
       <button
         key={key}
         type="button"
         aria-current={active ? 'page' : undefined}
         onClick={() => onSelect(key)}
+        // The career sections have tighter rows, as their list is long.
         className={`flex w-full items-center justify-between rounded-lg px-2.5 ${
-          Icon ? 'py-2' : 'py-1.5'
+          count === undefined ? 'py-2' : 'py-1.5'
         } text-left text-xs font-medium transition ${
           active
             ? 'bg-accent text-white'
@@ -39,7 +37,7 @@ export function DatabaseSidebarNav({ activeNav, counts, onSelect }: DatabaseSide
         }`}
       >
         <span className="inline-flex min-w-0 items-center gap-2">
-          {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+          <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{databaseNavLabel(key)}</span>
         </span>
         {count !== undefined && (

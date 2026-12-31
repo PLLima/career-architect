@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import unittest
@@ -72,11 +73,60 @@ _WRITTEN = {
     "Singapore, Singapore": "Singapore/",
     "Luxembourg": "Luxembourg/",
     "Buenos Aires, Argentina": "Argentina/",
+    # A small town, and the letters of a state that has one of this name.
+    "Newport, CA": "United States/California",
+    "Leadville, CO": "United States/Colorado",
+    "Essex County, NJ": "United States/New Jersey",
+    "Mt. Pleasant, MI": "United States/Michigan",
+    "Bedford Park, Illinois": "United States/Illinois",
+    "Toronto, CA": "Canada/Ontario",
+    "Whitehorse, YT": "Canada/Yukon",
+    "Salamanca, CO, Chile": "Chile/Coquimbo Region",
+    "Kleinkleckersdorf, DE": "Germany/",
+    "California - LA": "United States/California",
+    # A town with the name of a country, or of a region elsewhere.
+    "Cuba, MO": "United States/Missouri",
+    "Turkey, TX": "United States/Texas",
+    "Republic, Washington": "United States/Washington",
+    "Remote (North East, US)": "United States/",
+    "Tunis, North-East": "Tunisia/Tunis Governorate",
+    # Words that are places elsewhere.
+    "APAC - Australia - Sydney": "Australia/New South Wales",
+    "Hub - New York, United States": "United States/New York",
+    "Mobile, AL": "United States/Alabama",
+    "Male, Maldives": "Maldives/Kaafu Atoll",
+    "SF": "United States/California",
+    "Vitória": "Brazil/Espírito Santo",
+    "San Jose Office": "United States/California",
+    "Remote US- NY": "United States/New York",
+    # Countries in other languages, and by three letters.
+    "Eindhoven, Nederland": "Netherlands/North Brabant",
+    "Nederland": "Netherlands/",
+    "Österreich": "Austria/",
+    "Warszawa, Polska": "Poland/Mazovia",
+    "deutschlandweit": "Germany/",
+    "Paris, FRA": "France/Île-de-France",
+    "Toronto, CAN, Canada": "Canada/Ontario",
+    # Names in the script of the country.
+    "東京都港区六本木6-10-1": "Japan/Tokyo",
+    "大阪府大阪市北区": "Japan/Osaka",
+    "上海市": "China/Shanghai",
+    "浙江省·杭州市·西湖区": "China/Zhejiang",
+    "서울특별시 강남구": "South Korea/Seoul",
+    "Москва": "Russia/Moscow",
+    "Київ, Україна": "Ukraine/Kyiv City",
+    "Αθήνα": "Greece/Attica",
+    "القاهرة": "Egypt/Cairo",
+    "الرياض، المملكة العربية السعودية": "Saudi Arabia/Riyadh Region",
+    "กรุงเทพมหานคร": "Thailand/Bangkok",
+    "תל אביב-יפו": "Israel/Tel Aviv",
 }
 # Nothing that is known, or that can be in two countries: to guess would leave a job out.
 _UNCLEAR = (
     "", "Georgia", "Orléans", "Saint-Denis", "Latin America", "North America", "Europe", "EMEA",
     "Remote", "Hybrid", "Multiple Locations", "Home Office", "Central", "West Coast", "Bastrop",
+    "APAC", "EU", "Remote, EU", "IT", "HR", "Verwaltung & IT", "Police", "PERM", "Male", "N/A",
+    "Eastern Region", "Wheatfield, IN", "Kleinkleckersdorf, IL", "場所は相談",
     "a place that nobody knows by the many words of its name",
 )  # fmt: skip
 
@@ -131,8 +181,9 @@ class RegionsTest(unittest.TestCase):
 
     def test_the_source_of_the_data_is_named(self) -> None:
         """Its license asks for it."""
-        head = PLACES_FILE.read_text(encoding="utf-8")[:600]
+        head = PLACES_FILE.read_text(encoding="utf-8")[:1000]
         self.assertIn("GeoNames (https://www.geonames.org), CC BY 4.0", head)
+        self.assertIn("CLDR (https://cldr.unicode.org), Unicode License v3", head)
 
     def test_short_forms_only_count_in_capitals(self) -> None:
         """ "In" is a word and "IN" a country and a state."""
@@ -175,6 +226,7 @@ class BuildTest(unittest.TestCase):
             _town("14", "Sorø", "Soro", "DK", "20", "340", people=8_000),
             _town("15", "Bacolod", "Bacolod", "PH", "06", "H3", people=600_000),
             _town("16", "Iloilo", "Iloilo", "PH", "06", "30", people=457_000),
+            _town("17", "Sapporo", "Sapporo", "JP", "12", "", people=1_883_000),
         ])  # fmt: skip
         self._write("alternateNamesV2.txt", [
             _row("1", "1", "abbr", "BY", "", "", "", ""), _row("2", "1", "de", "Bayern", "1"),
@@ -184,7 +236,11 @@ class BuildTest(unittest.TestCase):
             _row("7", "8", "en", "Eying", "", "", "", ""),
             _row("8", "99", "en", "Elsewhere", "", "", "", ""),
             _row("9", "12", "da", "Region Sjælland", "", "", "", ""),
+            _row("10", "17", "ja", "札幌市", "", "", "", ""),
+            _row("11", "17", "ru", "Саппоро", "", "", "", ""),
         ])  # fmt: skip
+        names = {"DE": ["Allemagne", "Niemcy", "德国", "RFN"], "IS": ["Island", "Islande"]}
+        self.folder.joinpath("countryNames.json").write_text(json.dumps(names), encoding="utf-8")
 
     def _write(self, name: str, rows: list[str]) -> None:
         padded = [row.rstrip("\n") + "\t" * 8 + "\n" for row in rows]
@@ -210,6 +266,9 @@ class BuildTest(unittest.TestCase):
             "MC.\t\t\t\n32\tMonaco",
             "of eastern denmark|capital region|zealand|region sjaelland\n8\tSorø",
             "PH.06\tWestern\t\t\n457\tIloilo\nPH.18\tNegros Island Region\t\t",
+            "DE\t\tDEU\tallemagne|niemcy|德国|deutschlandweit|bundesweit\n",
+            "IS\t\t\tislande\n",
+            "1883\tSapporo\t札幌市\n",
         ):
             self.assertIn(part, text)
         self.assertNotIn("Lost", "".join(written))

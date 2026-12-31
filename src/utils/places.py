@@ -1,6 +1,7 @@
 """
-The countries, regions and towns of the world, by the names that people write. The data is
-`src/data/places.tsv`, from GeoNames (https://www.geonames.org, CC BY 4.0).
+The countries, regions and towns of the world, by the names that people write, in the script of
+the country, too. The data is `src/data/places.tsv`, from GeoNames (https://www.geonames.org, CC
+BY 4.0), with the names of the countries from the Unicode CLDR (Unicode License v3).
 """
 
 from __future__ import annotations
@@ -80,15 +81,39 @@ def _read_lines() -> Iterator[list[str]]:
                 yield line.rstrip("\n").split("\t")
 
 
+def _add_countries(
+    named: dict[str, list[Place]],
+    short: dict[str, list[Place]],
+    people_in: dict[tuple[str, str], int],
+    abroad: dict[str, list[str]],
+) -> None:
+    """Every country, by its names here and by those that it has in other languages."""
+    for code, names in COUNTRY_NAMES.items():
+        whole = sum(people for (its, _), people in people_in.items() if its == code)
+        place = Place(code, "", "country", max(1, whole))
+        letters, others = abroad.get(code, ["", ""])
+        also = (*names, *COUNTRY_ALIASES.get(code, ()))
+        for key in (*(place_key(name) for name in also), *others.split("|")):
+            named.setdefault(key, []).append(place)
+        capitals = (name for name in also if name.isupper() and len(name) < 4)
+        for text in filter(None, (code, letters, *capitals)):
+            short.setdefault(text, []).append(place)
+
+
 @lru_cache(maxsize=1)
 def _world() -> _World:
     named: dict[str, list[Place]] = {}
     short: dict[str, list[Place]] = {}
     people_in: dict[tuple[str, str], int] = {}
     heads: list[tuple[str, str, list[str]]] = []
+    # The short forms of the countries, and their names in other languages.
+    abroad: dict[str, list[str]] = {}
     country = region = ""
     for first, name, *more in _read_lines():
         if not first.isdigit():
+            if "." not in first:
+                abroad[first] = more
+                continue
             country, _, region = first.partition(".")
             if region:
                 heads.append((country, region, [name, *more]))
@@ -110,14 +135,7 @@ def _world() -> _World:
         for text in filter(None, abbreviations.split("|")):
             short.setdefault(text, []).append(place)
 
-    for code, names in COUNTRY_NAMES.items():
-        whole = sum(people for (its, _), people in people_in.items() if its == code)
-        place = Place(code, "", "country", max(1, whole))
-        short.setdefault(code, []).append(place)
-        for name in (*names, *COUNTRY_ALIASES.get(code, ())):
-            named.setdefault(place_key(name), []).append(place)
-            if name.isupper() and len(name) < 4:
-                short.setdefault(name, []).append(place)
+    _add_countries(named, short, people_in, abroad)
     by_size = {
         key: tuple(sorted(set(places), key=lambda place: -place.people))
         for key, places in named.items()
@@ -137,8 +155,10 @@ def places_named(text: str) -> tuple[Place, ...]:
     """Every place that a name can mean, the one with the most people first."""
     world = _world()
     name = text.strip(" .")
-    bare = name.replace(".", "")
-    return world.short.get(bare, ()) or world.named.get(place_key(name), ())
+    short, named = world.short.get(name.replace(".", ""), ()), world.named.get(place_key(name), ())
+    if not (short and named):
+        return short or named
+    return tuple(sorted({*short, *named}, key=lambda place: -place.people))
 
 
 def region_names(country: str) -> list[str]:

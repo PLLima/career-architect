@@ -5,12 +5,15 @@ from the open data of GeoNames (https://www.geonames.org, CC BY 4.0).
     python -m scripts.build_places FOLDER
 
 FOLDER holds `admin1CodesASCII.txt`, `admin2Codes.txt`, `cities5000.txt` and
-`alternateNamesV2.txt` from https://download.geonames.org/export/dump/.
+`alternateNamesV2.txt` from https://download.geonames.org/export/dump/, and
+`countryNames.json`, the names of the countries in other languages from the Unicode CLDR, as
+`frontend/scripts/country-names.mjs` writes it.
 """
 
 from __future__ import annotations
 
 import csv
+import json
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping
@@ -28,6 +31,8 @@ _HEADER: Final = """\
 # A region: "COUNTRY.CODE", name, short forms, other names. What is in it comes after it, with the
 # people in thousands, the name and other names; "=" is before a province or county, and the rest
 # are towns. The code of a region that is not known is empty.
+# A country: "COUNTRY", nothing, short forms, and its names in other languages, from the Unicode
+# CLDR (https://cldr.unicode.org), Unicode License v3.
 """
 # Languages in which postings name a town of another country.
 _LANGUAGES: Final = frozenset({"en", "fr", "pt", "es", "de", "it", "nl"})
@@ -36,6 +41,40 @@ _OWN: Final[Mapping[str, str]] = {
     "SE": "sv", "DK": "da", "NO": "no", "FI": "fi", "PL": "pl", "CZ": "cs", "TR": "tr",
     "RO": "ro", "HU": "hu", "AD": "ca",
 }  # fmt: skip
+# The languages of countries with a script of their own. Their regions and large towns are known by
+# those names, too, because postings there have no others.
+_OWN_SCRIPT: Final[Mapping[str, str]] = {
+    **dict.fromkeys(("CN", "TW", "HK", "MO"), "zh"),
+    **dict.fromkeys(("RU", "BY", "KZ"), "ru"),
+    **dict.fromkeys(("GR", "CY"), "el"),
+    **dict.fromkeys(
+        ("SA", "EG", "AE", "QA", "KW", "BH", "OM", "JO", "LB", "MA", "DZ", "TN", "IQ", "LY", "SY"),
+        "ar",
+    ),
+    "JP": "ja", "KR": "ko", "UA": "uk", "BG": "bg", "RS": "sr", "MK": "mk", "IL": "he", "TH": "th",
+    "GE": "ka", "AM": "hy", "IR": "fa",
+}  # fmt: skip
+_LARGE: Final = 100_000
+# Three letters that stand for a country, in capitals. Not those of Estonia, which are a time in
+# America, too.
+_THREE_LETTERS: Final = (
+    "AE:ARE AR:ARG AT:AUT AU:AUS BD:BGD BE:BEL BG:BGR BR:BRA CA:CAN CH:CHE CL:CHL CN:CHN CO:COL "
+    "CZ:CZE DE:DEU DK:DNK EG:EGY ES:ESP FI:FIN FR:FRA GB:GBR GR:GRC HK:HKG HR:HRV HU:HUN "
+    "ID:IDN IE:IRL IL:ISR IN:IND IT:ITA JP:JPN KE:KEN KR:KOR KW:KWT LK:LKA LT:LTU LU:LUX LV:LVA "
+    "MA:MAR MX:MEX MY:MYS NG:NGA NL:NLD NO:NOR NZ:NZL PE:PER PH:PHL PK:PAK PL:POL PT:PRT QA:QAT "
+    "RO:ROU RS:SRB SA:SAU SE:SWE SG:SGP SI:SVN SK:SVK TH:THA TN:TUN TR:TUR TW:TWN UA:UKR US:USA "
+    "UY:URY VN:VNM ZA:ZAF"
+)
+# What says that a job is anywhere in a country.
+_WHOLE_COUNTRY: Final[Mapping[str, str]] = {
+    "DE": "deutschlandweit|bundesweit", "AT": "österreichweit", "CH": "schweizweit|suisse romande",
+    "FR": "france entière|toute la france", "IT": "tutta italia", "ES": "toda españa",
+    "BR": "todo o brasil", "JP": "全国", "GB": "uk wide|nationwide uk",
+}  # fmt: skip
+# Shorter names of countries are words or other names in too many languages. So is Iceland in
+# half of them, and Tunisia has the name of its capital in some.
+_SHORTEST_LATIN: Final = 4
+_NO_COUNTRY: Final = frozenset({"island", "tunis"})
 # Countries where people name the province or county more often than the region.
 _WITH_PROVINCES: Final = frozenset({"FR", "IT", "ES", "BE", "GB", "IE"})
 # The nine regions of England, which is one region for GeoNames, by the codes of their counties.
@@ -87,6 +126,8 @@ _ALSO: Final[Mapping[str, str]] = {
     "US.NY New York City": "nyc|manhattan|new york metropolitan",
     "US.CA San Francisco": "sf|san francisco bay|bay area|sf bay|silicon valley",
     "US.DC Washington": "washington dc|washington d.c.",
+    # Where companies are, and what is written there without the word for a ward or a district.
+    "JP.40": "東京|東京23区|都内",
     "US.CA Los Angeles": "greater los angeles",
     "BR.27 São Paulo": "grande sao paulo|sampa",
     "MX.09 Mexico City": "cdmx|ciudad de mexico|df",
@@ -170,9 +211,15 @@ class _Names:
     def __init__(self, path: Path, countries: Mapping[str, str]) -> None:
         self.short: dict[str, list[str]] = defaultdict(list)
         self.other: dict[str, list[str]] = defaultdict(list)
+        # Those in the script of the country.
+        self.own: dict[str, list[str]] = defaultdict(list)
         for _, place, language, name, _, _, slang, old, *_ in _rows(path):
             country = countries.get(place)
-            if country is None or slang or old or not _is_latin(name):
+            if country is None or slang or old:
+                continue
+            if not _is_latin(name):
+                if language == _OWN_SCRIPT.get(country) and len(place_key(name)) > 1:
+                    self.own[place].append(name)
                 continue
             if language == "abbr":
                 self.short[place].append(name)
@@ -185,6 +232,18 @@ def _joined(names: Iterable[str], taken: Iterable[str]) -> str:
     known = {place_key(name) for name in taken}
     found = dict.fromkeys(place_key(name) for name in names if name)
     return "|".join(name for name in found if name not in known and "|" not in name)
+
+
+def _countries(folder: Path) -> Iterator[str]:
+    """What the countries are called in other languages."""
+    letters = {pair[:2]: pair[3:] for pair in _THREE_LETTERS.split()}
+    names = json.loads((folder / "countryNames.json").read_text(encoding="utf-8"))
+    for code in sorted(COUNTRY_NAMES):
+        also = [*names.get(code, []), *_WHOLE_COUNTRY.get(code, "").split("|")]
+        long = [
+            name for name in also if not _is_latin(name) or len(place_key(name)) >= _SHORTEST_LATIN
+        ]
+        yield f"{code}\t\t{letters.get(code, '')}\t{_joined(long, _NO_COUNTRY)}"
 
 
 def build(folder: Path) -> str:
@@ -208,13 +267,20 @@ def build(folder: Path) -> str:
         if code[:2] not in COUNTRY_NAMES or code == "GB.ENG":
             continue
         if code in _NEW_REGION:
-            former[f"{code[:2]}.{_NEW_REGION[code]}"] += [name, *names.other[number]]
+            former[f"{code[:2]}.{_NEW_REGION[code]}"] += [
+                name, *names.other[number], *names.own[number],
+            ]  # fmt: skip
             continue
         shown = _NAMES.get(code, name)
         own = code.partition(".")[2]
         short = [*names.short[number], *([own] if own.isalpha() else [])]
+        if code.startswith("PR."):
+            # The marks on the cars of its towns, such as CAN, which stand for other places.
+            short = []
         known = [text for text in short if text.isupper() and text.isalpha() and len(text) < 4]
-        others = [name, *names.other[number], *_ALSO.get(code, "").split("|")]
+        others = [
+            name, *names.other[number], *names.own[number], *_ALSO.get(code, "").split("|"),
+        ]  # fmt: skip
         heads[code] = f"{shown}\t{'|'.join(dict.fromkeys(known))}\t{_joined(others, [shown])}"
     for own, (shown, _) in _ENGLAND.items():
         heads[f"GB.{own}"] = f"{shown}\t\t"
@@ -231,6 +297,7 @@ def build(folder: Path) -> str:
             heads.setdefault(code, "\t\t")
         people_in[f"{country}.{row[10]}.{row[11]}"] += people
         others = names.other[number] if people >= _SMALLEST_WITH_NAMES else []
+        others = [*others, *(names.own[number] if people >= _LARGE else [])]
         also = _joined([plain, *others, *_ALSO.get(f"{code} {name}", "").split("|")], [name])
         lines.setdefault(code, []).append((max(1, round(people / 1000)), f"{name}\t{also}"))
     for code, name, plain, number in provinces:
@@ -242,7 +309,7 @@ def build(folder: Path) -> str:
     for country, region, name, also in _MORE_TOWNS:
         lines[f"{country}.{region}"].append((_PLACE_OF_WORK, f"{name}\t{also}"))
 
-    written = [_HEADER.rstrip("\n")]
+    written = [_HEADER.rstrip("\n"), *_countries(folder)]
     for code in sorted(heads):
         written.append(f"{code}\t{heads[code]}")
         written += [

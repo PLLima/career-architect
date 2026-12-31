@@ -36,21 +36,21 @@ def feed_in(answer: Answer) -> XML.Element | None:
         return None
 
 
-def _name_of(element: XML.Element) -> str:
+def name_of(element: XML.Element) -> str:
     """The name of a part without the address of its vocabulary."""
     return element.tag.rpartition("}")[2] if isinstance(element.tag, str) else ""
 
 
 def parts_in(element: XML.Element, name: str) -> Iterator[XML.Element]:
     """Every part of this name inside of another one, however deep."""
-    return (part for part in element.iter() if _name_of(part) == name and part is not element)
+    return (part for part in element.iter() if name_of(part) == name and part is not element)
 
 
 def text_in(element: XML.Element, *path: str) -> str:
     """What the part right inside of another one says, which `path` leads to."""
     held = element
     for name in path:
-        inside = next((part for part in held if _name_of(part) == name), None)
+        inside = next((part for part in held if name_of(part) == name), None)
         if inside is None:
             return ""
         held = inside
@@ -59,7 +59,7 @@ def text_in(element: XML.Element, *path: str) -> str:
 
 def teamtailor_jobs(feed: XML.Element) -> list[OpenJob] | None:
     """All jobs of an employer at Teamtailor, with their texts."""
-    if _name_of(feed) != "rss":
+    if name_of(feed) != "rss":
         return None
     return [
         OpenJob(
@@ -128,7 +128,7 @@ def recruitee_jobs(feed: XML.Element) -> list[OpenJob] | None:
 
 def personio_jobs(feed: XML.Element, site: str) -> list[OpenJob] | None:
     """All jobs of an employer at Personio, with their texts. Their pages are at `site`."""
-    if _name_of(feed) != "workzag-jobs":
+    if name_of(feed) != "workzag-jobs":
         return None
     jobs = []
     for position in parts_in(feed, "position"):

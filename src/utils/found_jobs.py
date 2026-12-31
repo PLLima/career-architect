@@ -70,6 +70,8 @@ class FoundJob(Stored):
     # One text for one job, whatever its address looks like.
     identity: str
     title: str
+    # Set as long as the title is only what the address of the job says.
+    is_title_guessed: Literal[True] | None = None
     url: str
     company: str = ""
     places: tuple[str, ...] = ()
@@ -283,6 +285,7 @@ def found_job(
     return FoundJob(
         identity=identity,
         title=title,
+        is_title_guessed=True if job.is_title_guessed else None,
         url=url,
         company=_line(job.company, MAX_NAME_CHARS),
         places=places,
@@ -316,6 +319,8 @@ def seen_again(known: FoundJob, seen: FoundJob) -> FoundJob:
     is_same_page = known.identity == seen.identity
     older, newer = (known, seen) if is_same_page else (seen, known)
     said = {name: getattr(newer, name) or getattr(older, name) for name in _SAID}
+    # What the page says is better than what its address does, whichever was read last.
+    titled = older if newer.is_title_guessed and not older.is_title_guessed else newer
     is_only_page = is_same_page and not known.same_as
     places = seen.places if is_only_page and seen.places else (*known.places, *seen.places)
     places = _different(places, _MAX_PLACES)
@@ -328,6 +333,8 @@ def seen_again(known: FoundJob, seen: FoundJob) -> FoundJob:
     return known.model_copy(
         update={
             **said,
+            "title": titled.title,
+            "is_title_guessed": titled.is_title_guessed,
             "places": places,
             "countries": countries_of(places),
             "sources": _different((*known.sources, *seen.sources), _MAX_SAME),
@@ -345,8 +352,12 @@ def seen_again(known: FoundJob, seen: FoundJob) -> FoundJob:
 def with_page(job: FoundJob, page: OpenJob) -> FoundJob:
     """A job with the text of its page, and with what is said there that no list said."""
     places = job.places or _different(map(_line, page.places), _MAX_PLACES)
+    is_better = bool(job.is_title_guessed and not page.is_title_guessed)
+    title = _line(page.title, MAX_NAME_CHARS) if is_better else ""
     return job.with_text(check_text(page.text[:MAX_TEXT_CHARS], MAX_TEXT_CHARS)).model_copy(
         update={
+            "title": title or job.title,
+            "is_title_guessed": None if title else job.is_title_guessed,
             "company": job.company or _line(page.company, MAX_NAME_CHARS),
             "places": places,
             "countries": countries_of(places),

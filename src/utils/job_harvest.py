@@ -25,9 +25,10 @@ from src.utils.job_boards import Ask, board_at, data_in
 from src.utils.job_lists import ListedJob
 from src.utils.job_places import countries_of, is_remote
 from src.utils.job_sites import site_of
+from src.utils.latex_formatting import nfkd_key
 from src.utils.narrowed_lists import ANYTHING, Sought
 from src.utils.open_jobs import MAX_TEXT_CHARS, Harvest, OpenJob, tidied
-from src.utils.page_reader import ListLimits, read_list, read_page
+from src.utils.page_reader import ListLimits, ReadPage, read_list, read_page
 from src.utils.page_values import prose_of
 from src.utils.running_work import raise_if_stopped
 from src.utils.site_answers import (
@@ -195,6 +196,18 @@ def jobs_on(listed: Iterable[ListedJob]) -> tuple[OpenJob, ...]:
     return tidied(map(_from_page, listed))
 
 
+def _titled(job: OpenJob, title: str) -> OpenJob:
+    """
+    A job with the title of its page, when that has the words of the address that the title was
+    guessed from. Sites write their own name behind it.
+    """
+    shown = re.split(r"\s[|–—]\s|\s-\s(?=[^-]*$)", title)[0].strip(" -–—|")
+    words, said = (set(re.findall(r"\w{3,}", nfkd_key(text))) for text in (job.title, shown))
+    if not job.is_title_guessed or not said or len(words & said) * 2 < len(said):
+        return job
+    return replace(job, title=shown, is_title_guessed=False)
+
+
 def completed(job: OpenJob, text: str) -> OpenJob:
     """
     A job with the text of its page, and with what is said there that its list did not say: the
@@ -208,6 +221,12 @@ def completed(job: OpenJob, text: str) -> OpenJob:
         places=job.places or tuple(filter(None, [facts.get("Place", "")])),
         contract=job.contract or facts.get("Contract", ""),
     )
+
+
+def _text_on(page: ReadPage) -> str:
+    """What the page of a job says about it; empty when it is about something else."""
+    text = "" if page.jobs or page.has_no_posting else page.text
+    return check_text(text[:MAX_TEXT_CHARS], MAX_TEXT_CHARS)
 
 
 class JobReader:
@@ -327,19 +346,23 @@ class JobReader:
         """What a job is about, from its list or else from its page; empty for nothing to use."""
         if job.text:
             return job.text
-        self._check(job.text_at or job.url)
-        if job.text_at:
-            said = data_in(self._ask(job.text_at, DATA))
-            text = prose_of(said.get("content")) if isinstance(said, Mapping) else ""
-        else:
-            network = self._network
-            page = read_page(
-                job.url, find=network.find, transport=network.transport, before=network.before
-            )
-            text = "" if page.jobs or page.has_no_posting else page.text
+        if not job.text_at:
+            return _text_on(self._page_of(job))
+        self._check(job.text_at)
+        said = data_in(self._ask(job.text_at, DATA))
+        text = prose_of(said.get("content")) if isinstance(said, Mapping) else ""
         return check_text(text[:MAX_TEXT_CHARS], MAX_TEXT_CHARS)
+
+    def _page_of(self, job: OpenJob) -> ReadPage:
+        self._check(job.url)
+        network = self._network
+        return read_page(
+            job.url, find=network.find, transport=network.transport, before=network.before
+        )
 
     def read_job(self, job: OpenJob) -> OpenJob:
         """A job with its text, and with what its page says that its list did not."""
-        text = self.read_text(job)
-        return replace(job, text=text) if job.text or job.text_at else completed(job, text)
+        if job.text or job.text_at:
+            return replace(job, text=self.read_text(job))
+        page = self._page_of(job)
+        return completed(_titled(job, page.title), _text_on(page))

@@ -37,6 +37,8 @@ class OpenJob:  # pylint: disable=too-many-instance-attributes
     text: str = ""
     # Where the text is, when the list does not have it and the page is not the best place.
     text_at: str = ""
+    # Whether the title is only what the address says, so that the one of the page is better.
+    is_title_guessed: bool = False
 
 
 @dataclass(frozen=True)

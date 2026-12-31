@@ -18,6 +18,7 @@ from urllib.parse import quote, urlencode, urljoin, urlsplit
 
 from src.utils.company_sites import company_site
 from src.utils.job_boards import Ask, Asked, data_in
+from src.utils.job_sitemaps import sitemap
 from src.utils.local_time import local_now
 from src.utils.narrowed_lists import (
     Sought,
@@ -371,6 +372,8 @@ def career_site(system: str, url: str, sought: Sought) -> Ask | None:
             return _radancy(site, sought)
         case "workday":
             return _workday(site, sought, _days_before)
+        case "sitemap":
+            return sitemap(url)
         case _:
             name = str(urlsplit(url).hostname).removesuffix(".jobs")
             return company_site(system, name, sought)

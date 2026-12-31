@@ -18,13 +18,16 @@ from src.utils.page_tree import Element, read_tree, text_of
 _START_RE = re.compile(r"(?:\A|[=(])\s*(?=[\[{])|\bJSON\.parse\(\s*(?=\")")
 # Next.js hands its data over as a text of many rows, in pieces of any length.
 _PIECE_RE = re.compile(r"\b__next_f\.push\(\s*(?=\[1,)")
-_ROW_RE = re.compile(r"^[0-9a-f]+:(?=[\[{])", re.MULTILINE)
+# What is shorter is a setting, and one page has thousands of such rows.
+_MIN_DATA_CHARS = 200
+_ROW_RE = re.compile(rf"^[0-9a-f]+:(?=[\[{{].{{{_MIN_DATA_CHARS - 1}}})", re.MULTILINE)
+# A row that is a long text says how many bytes it has, and the next one follows without a line
+# break.
+_TEXT_ROW_RE = re.compile(rb"^[0-9a-f]+:T([0-9a-f]+),", re.MULTILINE)
 # What some sites write around and between their data, against the rules.
 _COMMENT_RE = re.compile(
     r"/\*.*?\*/|^\s*//.*?$|<!\[CDATA\[|\]\]>|<!--|-->", re.DOTALL | re.MULTILINE
 )
-# What is shorter is a setting.
-_MIN_DATA_CHARS = 200
 # Most starts turn out to be a part of the program. More of them than this are not tried.
 _MAX_STARTS = 2_000
 # Data that names its parts by their numbers can name one again and again.
@@ -101,6 +104,15 @@ def _values_of_script(script: Element) -> Iterator[Any]:
     yield from _values_of(source, _START_RE)
 
 
+def _without_texts(rows: str) -> str:
+    """The rows of a page without its long texts, so that each one left begins a line."""
+    left, kept = memoryview(rows.encode()), []
+    while found := _TEXT_ROW_RE.search(left):
+        kept.append(left[:found.start()])
+        left = left[found.end() + int(found[1], 16):]
+    return b"\n".join([*kept, left]).decode(errors="replace")
+
+
 def values_in(root: Element) -> Iterator[Any]:
     """The data of a page: in its programs, in parts that it does not show, and in elements."""
     pieces: list[str] = []
@@ -116,7 +128,7 @@ def values_in(root: Element) -> Iterator[Any]:
             value = _as_data(text)
             if value is not None:
                 yield value
-    yield from _values_of("".join(pieces), _ROW_RE)
+    yield from _values_of(_without_texts("".join(pieces)), _ROW_RE)
 
 
 def parts_of(value: Any) -> Iterator[Any]:

@@ -28,7 +28,9 @@ def _entries(**parts: Any) -> list[dict[str, Any]]:
 
 def _flight(value: Any) -> str:
     """The data of a page made with Next.js, in pieces that end anywhere."""
-    rows = f'1:"$Sreact"\n2:I[7,[],""]\n3:{json.dumps(value)}\n'
+    # The length of a long text is counted in bytes, and no line ends behind it.
+    text = "Wir suchen Köche.\n5:[no data]"
+    rows = f'1:"$Sreact"\n2:I[7,[],""]\n4:T{len(text.encode()):x},{text}3:{json.dumps(value)}\n'
     pieces = re.findall(r"(?s).{1,250}", rows)
     calls = (f"self.__next_f.push({json.dumps([1, piece])})" for piece in pieces)
     return "".join(f"<script>{call}</script>" for call in calls)

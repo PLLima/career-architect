@@ -16,6 +16,7 @@ from src.api.digest_schemas import (
     Digest,
     DigestDefaults,
     DigestField,
+    DigestSearches,
     DigestSource,
     DigestSources,
     FoundJobDetails,
@@ -34,7 +35,7 @@ from src.db.job_digest import OwnSource, StoredDigest
 from src.utils.digest_fit import FittingJob, JobJudge
 from src.utils.digest_person import Person
 from src.utils.digest_relevance import COPIED, Followed, Relevance
-from src.utils.digest_sources import ListChoice
+from src.utils.digest_sources import ListChoice, sought_by
 from src.utils.found_jobs import FoundJob
 from src.utils.job_boards import is_board
 from src.utils.job_fields import FIELDS
@@ -43,6 +44,7 @@ from src.utils.job_sources import EVERYWHERE, FORMER, OWN, SECTORS, SOURCES, Sou
 from src.utils.job_wishes import LeftOutReason
 from src.utils.local_time import ENGLISH_MONTHS
 from src.utils.narrowed_lists import english_name
+from src.utils.open_yourself import CLOSED_SITES, search_sites
 
 _WAS_READ = frozenset({"read", "partly"})
 _HAS_PROBLEM = frozenset({"partly", "refused", "failed", "gone"})
@@ -52,6 +54,12 @@ _MOST_NAMES = 12
 
 def _moment(moment: datetime.datetime | None) -> str | None:
     return moment.isoformat() if moment else None
+
+
+def _chapters(keys: Iterable[str]) -> list[Sector]:
+    """These chapters of the lists, in the order in which they are shown."""
+    there = frozenset(keys)
+    return [Sector(key=key, name=name) for key, name in SECTORS.items() if key in there]
 
 
 def _day_there(moment: datetime.datetime) -> datetime.date:
@@ -140,12 +148,18 @@ class DigestNow:
     def digest_sources(self) -> DigestSources:
         """All lists with what the looks have found there, by their chapters."""
         wanted = self.choice.wanted_among(self.sources)
-        there = {source.sectors[0] for source in self.sources}
         return DigestSources(
-            sectors=[Sector(key=key, name=name) for key, name in SECTORS.items() if key in there],
+            sectors=_chapters(source.sectors[0] for source in self.sources),
             sources=[
                 self._source(source, is_wanted=source.key in wanted) for source in self.sources
             ],
+        )
+
+    def searches(self) -> DigestSearches:
+        """The sites that a person opens, with searches for what they look for."""
+        return DigestSearches(
+            sectors=_chapters(key for site in CLOSED_SITES for key in site.sectors),
+            sites=search_sites(sought_by(self.relevance.judge.wanted)),
         )
 
     def _source(self, source: Source, *, is_wanted: bool) -> DigestSource:
@@ -160,6 +174,7 @@ class DigestNow:
             fields=[FIELDS[key].name for key in source.fields if key in FIELDS][:_MOST_NAMES],
             is_on=source.key not in self.stored.sources_off,
             is_wanted=is_wanted,
+            credit=source.credit,
         )
         state = self.stored.states.get(source.key)
         if state is None:
@@ -238,7 +253,9 @@ class DigestNow:
 
     @cached_property
     def _names(self) -> dict[str, str]:
-        return {**FORMER, **{source.key: source.name for source in self.sources}}
+        """How the places are called where a job was found."""
+        copied = {f"{COPIED}{site.key}": site.name for site in CLOSED_SITES}
+        return {**FORMER, **copied, **{source.key: source.name for source in self.sources}}
 
     def _fields_of(self, fitting: FittingJob, names: JobNames) -> dict[str, Any]:
         """A job as the view shows it."""
@@ -247,7 +264,7 @@ class DigestNow:
         # Jobs of a copied page can be there before the first look.
         new_since = look.day if look else self.today.isoformat()
         sites = [
-            key.removeprefix(COPIED) if key.startswith(COPIED) else self._names.get(key, "")
+            self._names.get(key, key.removeprefix(COPIED) if key.startswith(COPIED) else "")
             for key in job.sources
         ]
         return {
@@ -295,11 +312,13 @@ class DigestNow:
     def details(self, job: FoundJob, names: JobNames) -> FoundJobDetails:
         """One job with its text and the reasons for its number."""
         one = self._compared(job)
+        asked = {source.key: source.credit for source in self.sources if source.credit}
         return FoundJobDetails(
             **self._fields_of(one, names),
             text=job.text,
             form=sorted_posting(job.text, job.title, job.company),
             fit_parts=fit_parts(one.fit),
+            credits=list(dict.fromkeys(asked[key] for key in job.sources if key in asked)),
         )
 
     def _compared(self, job: FoundJob) -> FittingJob:

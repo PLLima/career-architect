@@ -31,6 +31,7 @@ from src.utils.job_sources import (
     Source,
     read_catalog,
 )
+from src.utils.many_employers import JOB_SITES
 from src.utils.narrowed_lists import ANYTHING, Sought, english_name
 from src.utils.open_jobs import Harvest, OpenJob
 from tests.invented_sites import reader_for
@@ -95,6 +96,18 @@ class CatalogTest(unittest.TestCase):
             for several in (source.sectors, source.countries, source.fields):
                 if len(set(several)) < len(several):
                     self.fail(f"{source.key} says something twice: {several}")
+
+    def test_the_job_sites_are_read_like_the_employers(self) -> None:
+        """They have a chapter of their own, and the companies are those of their jobs."""
+        sites = {source.key: source for source in SOURCES if source not in EMPLOYERS}
+        self.assertEqual(set(sites), {site.key for site in JOB_SITES})
+        for source in sites.values():
+            told = (source.sectors, source.employer, source.every_list())
+            self.assertEqual(told, ((MANY,), "", None), source.key)
+        self.assertEqual(sites["himalayas"].home, "")
+        self.assertEqual(sites["himalayas"].countries, (EVERYWHERE,))
+        self.assertIn("Himalayas", sites["himalayas"].credit)
+        self.assertEqual(sites["jobindex"].home, "DK")
 
     def test_every_chapter_has_employers(self) -> None:
         """An empty one would only be in the way."""

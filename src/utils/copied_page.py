@@ -12,9 +12,11 @@ from dataclasses import dataclass, replace
 from typing import Final
 from urllib.parse import urlsplit
 
+from src.utils.company_names import is_company
 from src.utils.job_harvest import jobs_on
 from src.utils.job_sites import site_of
 from src.utils.open_jobs import OpenJob
+from src.utils.open_yourself import CLOSED_SITES
 from src.utils.page_content import read_html
 
 ONLY_TEXT = (
@@ -29,13 +31,8 @@ MAX_PAGE_BYTES: Final = 5_000_000
 TOO_LARGE = "This page is larger than 5 MB: copy only the part with the list of jobs."
 # How a page is called whose site nobody knows.
 NAMELESS: Final = "a copied page"
-# Where the lists of these sites are, as the prepared searches call them.
-_LISTS: Final = {
-    "LinkedIn": "https://www.linkedin.com/jobs/search/",
-    "Indeed": "https://www.indeed.com/jobs",
-    "Welcome to the Jungle": "https://www.welcometothejungle.com/fr/jobs",
-    "Workable": "https://jobs.workable.com/search",
-}
+# The sites with prepared searches.
+_KNOWN: Final = {site.key: site for site in CLOSED_SITES}
 _LINK = re.compile(r"""\bhref\s*=\s*["']?(https?://[^\s"'<>]+)""", re.IGNORECASE)
 # How a page says where it is: a browser that saves it writes the first one.
 _OWN_ADDRESS: Final = (
@@ -69,7 +66,10 @@ def _as_it_opens(job: OpenJob) -> OpenJob:
 
 @dataclass(frozen=True)
 class CopiedList:
-    """The jobs of a page that was copied, and how the site is called that it is from."""
+    """
+    The jobs of a page that was copied, and the site that it is from: the key of one with prepared
+    searches, or else the name of its host.
+    """
 
     site: str
     jobs: tuple[OpenJob, ...]
@@ -84,6 +84,17 @@ def _host_of(url: str) -> str:
 
 def _same_site(one: str, other: str) -> bool:
     return site_of(urlsplit(one)) == site_of(urlsplit(other))
+
+
+def _known_at(host: str) -> str:
+    """
+    The key of the site with prepared searches that is at a host, or nothing. Several employers
+    have their jobs at one job system, and a site can have another host for each country.
+    """
+    here = f"https://{host}"
+    at_host = [key for key, site in _KNOWN.items() if _host_of(site.url) == host]
+    at_site = [key for key, site in _KNOWN.items() if _same_site(site.url, here)]
+    return next((found[0] for found in (at_host, at_site) if len(found) == 1), "") if host else ""
 
 
 def _own_host(html: str) -> str:
@@ -107,11 +118,11 @@ def read_copied_list(html: str, source: str = "") -> CopiedList:
         raise ValueError(ONLY_TEXT)
     linked, is_most = _most_common(map(_host_of, _LINK.findall(html)))
     own = _own_host(html) or (linked if is_most else "")
-    known = _LISTS.get(source, "")
+    known = _KNOWN.get(source)
     here = own or linked
     # A site has one address for each country: the page says which one it was.
-    is_there = bool(here) and _same_site(known, f"https://{here}")
-    address = known if known and not is_there else f"https://{here}/jobs/"
+    is_there = known is None or (bool(here) and _same_site(known.url, f"https://{here}"))
+    address = f"https://{here}/jobs/" if known is None or is_there else known.url
     if not (known or here):
         # Nobody can open the jobs of a page whose links lead nowhere.
         raise ValueError(NO_JOBS)
@@ -119,5 +130,9 @@ def read_copied_list(html: str, source: str = "") -> CopiedList:
     jobs = tuple(map(_as_it_opens, jobs_on(page.listed.jobs))) if page.listed else ()
     if not jobs:
         raise ValueError(NO_JOBS)
-    named = (name for name, url in _LISTS.items() if own and _same_site(url, f"https://{own}"))
-    return CopiedList(source or next(named, own.removeprefix("www.")) or NAMELESS, jobs)
+    site = source or _known_at(own)
+    if site in _KNOWN and _KNOWN[site].kind == "employer":
+        employer = _KNOWN[site].name
+        # Everybody knows there whose jobs these are.
+        jobs = tuple(j if is_company(j.company) else replace(j, company=employer) for j in jobs)
+    return CopiedList(site or own.removeprefix("www.") or NAMELESS, jobs)

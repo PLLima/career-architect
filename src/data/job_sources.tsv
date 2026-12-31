@@ -1032,7 +1032,6 @@ gupy-redhouse		https://redhouse.gupy.io/	Red House International School	educatio
 jazzhr-regentcollegelondon		https://regentcollegelondon.applytojob.com/apply	Regent College London	education	GB,IN	education,marketing,finance,electrical,project,legal,data,hr,sales,manufacturing,social_care,health_care,administration	
 workable-rising-academies		https://apply.workable.com/rising-academies/	Rising Academies	education	RW,GH,SL	education,product,data,administration	
 lever-sait		https://jobs.lever.co/sait	SAIT	education	CA	education,administration,health_care,electrical,protection,life_sciences	
-site-schools-in-england-teaching-vacancies	pages	https://teaching-vacancies.service.gov.uk/jobs	Schools in England (Teaching Vacancies)	education,public	*,GB,US,CA,MM,SG,BR,ZA	education,hospitality,administration,real_estate,finance,trades,health_care,civil,social_care,sport_beauty,customer_service,science,media_writing,marketing,driving,machine_learning,hr	
 greenhouse-skillsoft		https://job-boards.greenhouse.io/skillsoft	Skillsoft	education	US,DE	administration,sales,education	
 workable-sparkschools		https://apply.workable.com/sparkschools/	SPARK Schools	education	ZA,US	education,science,real_estate,project,administration,protection,health_care,sport_beauty,agriculture_animals,social_care	
 ashby-speak		https://jobs.ashbyhq.com/speak	Speak	education,ai	US,KR,CN,TW	arts,software,marketing,education,product,machine_learning,finance,customer_service,hr,security,architecture	
@@ -1627,7 +1626,6 @@ ashby-neko-health		https://jobs.ashbyhq.com/neko-health	Neko Health	health	US,SE
 breezy-new-incentives		https://new-incentives.breezy.hr/	New Incentives	health,nonprofit	NG	hr,finance	
 bamboohr-newmedica		https://newmedica.bamboohr.com/careers	Newmedica	health	GB,IN	health_care,administration,banking_investment,arts,real_estate,customer_service,hospitality	
 bamboohr-nhht		https://nhht.bamboohr.com/careers	Ngāti Hine Health Trust	health,nonprofit	NZ	health_care,social_care	
-site-nhs-england	pages	https://www.jobs.nhs.uk/candidate/search/results	NHS (England)	health,public	GB,IN	social_care,customer_service,banking_investment,hospitality,consulting,health_care	
 bamboohr-noorahealth		https://noorahealth.bamboohr.com/careers	Noora Health	health,nonprofit	IN,BD	data,product,software,health_care,project	
 jobvite-nuvance		https://jobs.jobvite.com/nuvance/jobs	Northwell Health	health	US	health_care,social_care,finance,administration,education,trades,software,life_sciences,hr,driving,consulting,manufacturing,logistics,civil,hospitality,customer_service	
 greenhouse-onemedical		https://job-boards.greenhouse.io/onemedical	One Medical	health	US	health_care,administration	

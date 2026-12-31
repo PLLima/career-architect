@@ -102,7 +102,9 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 .venv/bin/python -m scripts.check_job_sources
 ```
 
-It asks every employer of `src/data/job_sources.tsv` for its list, and says how many jobs came back and which one needs a look: a list that is gone, empty, or belongs to somebody else. With a part of a name (`check_job_sources airbus`), it asks only these employers. All of them take about 40 minutes. It costs nothing, and is the only check that needs the internet.
+It asks every employer of `src/data/job_sources.tsv` for its list, and says how many jobs came back and which one needs a look: a list that is gone, empty, or belongs to somebody else. With a part of a name (`check_job_sources airbus`), it asks only these employers. All of them take about 40 minutes. It costs nothing, and needs the internet.
+
+**The job sites** of `src/data/job_sites.toml` have a check of their own, also with a part of a name: `.venv/bin/python -m scripts.check_job_sites`. The top of the file says what each line means, and how to add a site. Read its terms and its `robots.txt` first. A site that refuses programs belongs in `src/data/closed_sites.tsv`, where a person opens it.
 
 **To group the branches of a company,** write its name in `src/data/company_groups.txt`. Every name that begins with it then belongs to it, so only write names that nobody else begins with, and give a company of its own that begins alike a line of its own.
 

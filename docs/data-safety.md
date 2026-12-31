@@ -35,7 +35,8 @@ What the app protects, what leaves your computer, and what happens to your work 
 
 - **Nothing is published silently.** Every write to GitHub, Cloudinary or the website follows a click.
 - **Nothing is fetched silently.** A link is opened only after **Read This Link**, without cookies, and without telling the site who asks. Badges in a README preview load only after **Load badges**.
-- **The Job Digest** reads the public lists under **Where to Look** in the same way. It starts after you selected **Look for Jobs** once, and from then on the first time you open the view each day. [You can switch that off](guide/job-digest.md#when-it-looks-for-jobs).
+- **The Job Digest** reads the public lists under **Where and When to Look** in the same way. It starts after you selected **Look for Jobs** once, and from then on the first time you open the view each day. [You can switch that off](guide/job-digest.md#when-it-looks-for-jobs).
+- **Searches to Open Yourself** are only addresses. The app asks these sites for nothing, and your browser opens one when you select it.
 - **A page that you paste** into the Job Digest is read on your computer, and only the jobs on it are kept.
 - **Free Tier:** Google may use what is sent with a key without billing to improve its models. That key is used only after you select **Retry with Gemini Free Tier**.
 - **No telemetry:** the app sends no data about you or your use of it to its developers.

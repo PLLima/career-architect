@@ -6,9 +6,7 @@ import json
 import socket
 import threading
 import unittest
-from urllib.parse import parse_qs, urlsplit
 
-from src.utils.job_fields import FIELDS
 from src.utils.job_harvest import (
     NOT_A_LIST,
     NOT_ALLOWED,
@@ -18,7 +16,6 @@ from src.utils.job_harvest import (
     jobs_on,
 )
 from src.utils.job_lists import ListedJob
-from src.utils.job_sources import searches_for
 from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.running_work import RunStoppedError, stoppable_run
 from src.utils.site_answers import (
@@ -249,33 +246,6 @@ class PolitenessTest(unittest.TestCase):
                 "https://boards.greenhouse.io/acme"
             )
         self.assertEqual(asked, [])
-
-
-class SearchTest(unittest.TestCase):
-    """The searches that the app prepares."""
-
-    def test_searches_for_sites_that_no_program_may_read(self) -> None:
-        """With words instead of the filters of a site, which hide what employers left out."""
-        searches = searches_for({"quant"}, {"internship"}, ["France", "Japan"])
-        by_site = {(search.site, search.country): search.url for search in searches}
-        self.assertIn(("Welcome to the Jungle", "France"), by_site)
-        self.assertNotIn(("Welcome to the Jungle", "Japan"), by_site)
-        linkedin = parse_qs(urlsplit(by_site["LinkedIn", "France"]).query)
-        self.assertEqual(linkedin["location"], ["France"])
-        self.assertEqual(
-            linkedin["keywords"],
-            ["(quantitative OR quant OR trading) AND (intern OR internship OR stage OR stagiaire)"],
-        )
-        self.assertNotIn("f_JT", linkedin)
-        self.assertTrue(by_site["Indeed", "France"].startswith("https://fr.indeed.com/"))
-
-    def test_searches_without_a_country_or_a_level(self) -> None:
-        """Whoever takes any job is not limited to those for beginners."""
-        searches = searches_for(set(FIELDS), {"internship", "regular"}, [])
-        self.assertLess({"software", "quant"}, {search.field for search in searches})
-        linkedin = parse_qs(urlsplit(searches[0].url).query)
-        self.assertNotIn("location", linkedin)
-        self.assertNotIn("intern", linkedin["keywords"][0])
 
 
 if __name__ == "__main__":

@@ -39,7 +39,8 @@ It is made for people who apply to many positions, in several countries or langu
 - Says line by line how well a position matches your record, with the proof for each line.
 
 **Find jobs** ([guide](docs/guide/job-digest.md))
-- Reads the public job lists of 75 employers and job sites when you open it, at most twice a day, and needs no AI for it.
+- Reads the public job lists of more than 3,500 employers and 137 job sites, for every kind of work and on every continent, and needs no AI for it.
+- Prepares searches at 940 more sites that let no program read their jobs.
 - Says how well each job fits you, and why.
 
 **Update your profiles** ([guide](docs/guide/github-and-linkedin.md))

@@ -1,6 +1,7 @@
 """
-Where the Job Digest looks: employers with an open list of their jobs, sites with the jobs of
-many employers that let programs read them, and prepared searches for the sites that do not.
+Where the Job Digest looks: employers with an open list of their jobs, and sites with the jobs of
+many employers that let programs read them (`many_employers.py`). For the others there are
+searches that a person opens (`open_yourself.py`).
 
 The employers are data (`src/data/job_sources.tsv`): how the list of each is read, what it does,
 and in which countries and fields it had jobs. Every list there was read by the app itself, and
@@ -10,19 +11,17 @@ for a person, so what the file says about countries and fields decides how long 
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import urlsplit
 
-from src.utils.job_levels import JobLevel
+from src.utils.many_employers import EVERYWHERE, JOB_SITES, JobSite
 from src.utils.narrowed_lists import Sought, with_country
 
 CATALOG: Final = Path(__file__).parents[1] / "data" / "job_sources.tsv"
 
-# What stands for every country, also the ones in which a list had no job yet.
-EVERYWHERE: Final = "*"
 # A list of the person, and a site with the jobs of many employers.
 OWN: Final = "own"
 MANY: Final = "job_sites"
@@ -78,7 +77,7 @@ class Source:  # pylint: disable=too-many-instance-attributes
     # Keys of `SECTORS`, the most important one first.
     sectors: tuple[str, ...] = (OWN,)
     # The two letters of the countries in which it had jobs, those with the most first. None is
-    # not known, and `EVERYWHERE` stands for more than there are here.
+    # not known, and `EVERYWHERE` stands for all, also for those in which it had none yet.
     countries: tuple[str, ...] = ()
     # The keys of the fields in which it had jobs, those with the most first. None is not known.
     fields: tuple[str, ...] = ()
@@ -86,6 +85,8 @@ class Source:  # pylint: disable=too-many-instance-attributes
     home: str = ""
     # Whether its jobs are those of the employer that it is named after.
     is_employer: bool = True
+    # What a site asks to be named with, next to its jobs.
+    credit: str = ""
 
     @property
     def employer(self) -> str:
@@ -145,107 +146,27 @@ def read_catalog(path: Path = CATALOG) -> Iterator[Source]:
 
 EMPLOYERS: Final = tuple(read_catalog())
 
-SOURCES: Final = EMPLOYERS
+
+# -- Sites with the jobs of many employers ---------------------------------------------------------
+
+
+def _as_source(site: JobSite) -> Source:
+    only = site.countries[0] if len(site.countries) == 1 else ""
+    return Source(
+        site.key,
+        site.name,
+        site.url,
+        system=site.system,
+        sectors=(MANY,),
+        countries=site.countries,
+        fields=site.fields,
+        home="" if only == EVERYWHERE else only,
+        is_employer=False,
+        credit=site.credit,
+    )
+
+
+SOURCES: Final = (*map(_as_source, JOB_SITES), *EMPLOYERS)
 # Sites that are not read any more, by the keys under which their jobs are stored: stage.fr does
 # not want programs to copy its offers. What was found there stays until nobody needs it.
 FORMER: Final = {"stage.fr": "stage.fr"}
-
-# -- Prepared searches ----------------------------------------------------------------------------
-
-# Words, and not the filters of a site: employers often leave out for whom a job is, and a filter
-# would hide it then.
-_LEVEL_WORDS: Final[dict[JobLevel, tuple[str, ...]]] = {
-    "internship": ("intern", "internship", "stage", "stagiaire"),
-    "apprenticeship": ("apprentice", "alternance", "apprenti"),
-    "student_job": ("working student", "student job", "Werkstudent"),
-    "graduate": ("graduate", "junior", "VIE"),
-    "regular": (),
-    "senior": ("senior",),
-    "lead": ("head", "director", "lead"),
-    "doctoral": ("PhD", "doctoral", "postdoc"),
-    "volunteering": ("volunteer", "bénévole"),
-}
-_SEARCH_WORDS: Final = {
-    "quant": ("quantitative", "quant", "trading"),
-    "machine_learning": ("machine learning", "deep learning", "intelligence artificielle"),
-    "data": ("data scientist", "data engineer", "data analyst"),
-    "software": ("software engineer", "software developer", "développeur"),
-    "architecture": ("cloud engineer", "devops", "software architect"),
-    "low_level": ("embedded", "C++", "systèmes embarqués"),
-    "security": ("cybersecurity", "cybersécurité"),
-}
-_INDEED: Final = {
-    "Belgium": "be", "Brazil": "br", "Canada": "ca", "France": "fr", "Germany": "de",
-    "Ireland": "ie", "Italy": "it", "Netherlands": "nl", "Portugal": "pt", "Singapore": "sg",
-    "Spain": "es", "Switzerland": "ch", "United Kingdom": "uk",
-}  # fmt: skip
-
-
-@dataclass(frozen=True)
-class PreparedSearch:
-    """A search that a person opens at a site which lets no program read its list."""
-
-    site: str
-    # A key of `FIELDS`.
-    field: str
-    # The English name of a country, or empty for a search without one.
-    country: str
-    url: str
-
-
-def _any_of(words: Sequence[str]) -> str:
-    return f"({' OR '.join(f'"{word}"' if ' ' in word else word for word in words)})"
-
-
-def _linkedin(words: Sequence[str], levels: Sequence[str], country: str) -> str:
-    asked = " AND ".join(_any_of(part) for part in (words, levels) if part)
-    # Those of the last week, the newest first.
-    query = {"keywords": asked, "f_TPR": "r604800", "sortBy": "DD"}
-    place = {"location": country} if country else {}
-    return f"https://www.linkedin.com/jobs/search/?{urlencode({**query, **place})}"
-
-
-def _indeed(words: Sequence[str], levels: Sequence[str], country: str) -> str:
-    asked = " ".join(_any_of(part) for part in (words, levels) if part)
-    query = urlencode({"q": asked, "sort": "date", "fromage": "7"})
-    return f"https://{_INDEED.get(country, 'www')}.indeed.com/jobs?{query}"
-
-
-def _welcome_to_the_jungle(words: Sequence[str], levels: Sequence[str], _country: str) -> str:
-    query = quote(" ".join((*levels[2:3], words[0])))
-    return f"https://www.welcometothejungle.com/fr/jobs?query={query}&sortBy=mostRecent"
-
-
-def _workable(words: Sequence[str], levels: Sequence[str], country: str) -> str:
-    query = {"query": " ".join((words[0], *levels[1:2])), "location": country}
-    asked = urlencode({key: value for key, value in query.items() if value})
-    return f"https://jobs.workable.com/search?{asked}"
-
-
-# With the countries whose jobs a site has; none is every country.
-_SEARCHES: Final = (
-    ("LinkedIn", _linkedin, frozenset[str]()),
-    ("Indeed", _indeed, frozenset(_INDEED)),
-    ("Welcome to the Jungle", _welcome_to_the_jungle, frozenset({"France"})),
-    ("Workable", _workable, frozenset[str]()),
-)
-
-# How these sites are called wherever somebody chooses one of them.
-SEARCH_SITES: Final = tuple(site for site, _, _ in _SEARCHES)
-
-
-def searches_for(
-    fields: Collection[str], levels: Collection[JobLevel], countries: Sequence[str]
-) -> list[PreparedSearch]:
-    """The searches to open for what somebody looks for, site by site."""
-    named = [word for level, words in _LEVEL_WORDS.items() if level in levels for word in words]
-    # Whoever looks for jobs with experience, too, is not helped by words that leave them out.
-    level_words = [] if "regular" in levels else named
-    return [
-        PreparedSearch(site, field, country, address(words, level_words, country))
-        for site, address, known in _SEARCHES
-        for country in (tuple(countries[:_MOST_COUNTRIES]) or ("",))
-        if not (known and country) or country in known
-        for field, words in _SEARCH_WORDS.items()
-        if field in fields
-    ]

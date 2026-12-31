@@ -63,46 +63,40 @@ The app never blocks the start with one long questionnaire. Each view has its ow
 
 ## The Job Digest
 
-[The Job Digest](guide/job-digest.md) came with `v3.2.0`. It reads the public lists of 75 employers and job sites when you open it, and says how well each job fits, without a model. This is what can come next, once it has been used for a while.
+[The Job Digest](guide/job-digest.md) came with `v3.2.0`. It reads the public lists of employers and job sites when you open it, and says how well each job fits, without a model. This is what can come next, once it has been used for a while.
 
 ### More places to look
 
-Each of these was tried on December 29, 2026, or is from the studies of that day and the one before. The terms of each site have to be read before it is added.
-
 | Where | What it needs |
 | :--- | :--- |
-| France Travail, La Bonne Alternance | A free key, which the first questions could ask for |
-| Teamtailor (`/jobs.json` of an employer) | A reader of its own. It works, but no employer in the list uses it yet |
-| Personio (`/xml` of an employer) | The same. Only some employers have it turned on |
-| Bundesagentur für Arbeit, JobTech (Sweden), Get on Board and Gupy (Latin America) | A reader each, once somebody looks for jobs there |
+| France Travail and La Bonne Alternance | A free key of your own, as sources that you turn on. Both are closed for maintenance until January 4, 2027, so their terms could not be read yet. **First of these, if the terms allow it** |
+| Employers whose lists change their address | A way to renew the catalog between two versions of the app |
 | Public lists of internships on GitHub | Little for Europe: of 3,158 open entries in the largest one, none was in France |
-| A public list of [31,685 employers' boards](https://github.com/storesignalhq/ats-job-boards) | A way to suggest employers, because reading all of them every day would be a burden for the sites |
 
-**Sites that refuse programs** stay closed to the app: LinkedIn, Indeed, Welcome to the Jungle, the search of HelloWork, JobTeaser, and employers at Workday, which shows programs a check for people after a few requests. The digest prepares searches for the first three, and reads a page that you copy there. A program that pretends to be a person, or signs in as you, is ruled out: it breaks the rules of these sites, and can cost you your account.
+**Sites that refuse programs** stay closed to the app. It prepares searches for them, and reads a page that you copy there. A program that pretends to be a person, or signs in as you, is ruled out: it breaks the rules of these sites, and can cost you your account.
 
 ### A better first look
 
 - **Unchanged lists** could answer "nothing new" (`If-Modified-Since`), where a site supports it.
 - **The words of a skill in several languages** could come from ESCO, a public list, so that two names of the same skill count as one.
-- **Pay, length and start** are said by some systems (Greenhouse, Ashby), and could be shown on the card.
+- **More terms from the systems:** some of them (Greenhouse, Ashby) say pay, length and start next to the text, which is surer than reading them in it.
 - **What you save and put aside** could teach the order of the list, on your computer and in a way that it explains.
 
 ### What the settings should ask
 
-Until there are settings, the digest looks for the active focus areas of the Career Database, with quantitative finance next to those that are close to it, and you can change that in the view itself. These are suggestions for the [first questions](#first-questions-for-each-view), to decide together:
+Until there are settings, the digest looks for the active focus areas of the Career Database, with quantitative finance next to those that are close to it, and **What You Look For** changes that. These are suggestions for the [first questions](#first-questions-for-each-view), to decide together:
 
 | Question | Today | Suggestion |
 | :--- | :--- | :--- |
-| **Fields** | Active focus areas, with quantitative finance next to data, software and science; without any, the digest asks | Say for each focus area whether it steers the digest, and add fields that are in no focus area. Quantitative finance is no longer added by itself |
-| **Level** | Internships while a degree is ongoing, else regular jobs | Ask once, with the end of the degree as a hint |
-| **Length and start** | Not looked at | The shortest and longest length, and the months in which you can start |
-| **Places** | Everywhere, or a list of countries | Cities with a distance, remote work, and where you would move to |
-| **Work permits** | A note when a job is only for citizens | The countries where you can work without help from the employer |
-| **Pay** | Not looked at | The lowest pay, for each country |
-| **Languages at work** | A note when the Career Database does not have one | Which ones you want to work in, and which ones only if needed |
-| **Employers** | A switch for each source, and lists of your own | Kinds of employers that you prefer, and names that never fit |
-| **How often** | At most twice a day, when you open the view | Once or twice, and whether weekends count |
-| **AI** | None | None, or the match of the best new jobs with a limit for each day, with its price before it starts |
+| **Fields** | Active focus areas, with quantitative finance next to data, software and science; without any, the digest asks | Say for each focus area whether it steers the digest. Quantitative finance is no longer added by itself |
+| **Kinds of jobs** | Internships while a degree is ongoing, else regular, senior and management jobs | Ask once, with the end of the degree as a hint |
+| **Places** | Everywhere, or countries with some of their regions | Cities with a distance, and where you would move to |
+| **Work permits** | One choice: hide jobs that are only for citizens or sponsor no visa | The countries where you can work without help from the employer, so that the rest follows by itself |
+| **Pay** | One lowest pay, compared within its currency | The lowest pay for each country |
+| **Languages at work** | One choice: hide jobs that ask for a language that you do not have | Which ones you want to work in, and which ones only if needed |
+| **Employers** | A switch for each list, and companies never to show | Kinds of employers that you prefer |
+| **How often** | A first look each day, which can be switched off, and as many as you start | Whether weekends count |
+| **AI** | None. The match of a job begins in **Applications**, one at a time | The same: a match for every new job would cost too much |
 
 One rule should hold for every answer: a posting that does not say something is never hidden for it. It stays, and says "Not stated".
 

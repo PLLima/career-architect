@@ -6,6 +6,7 @@ import unittest
 from collections.abc import Callable
 from typing import Any, Final
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from pymongo.errors import ConnectionFailure
 
@@ -18,6 +19,7 @@ from src.utils.copied_page import (
     TOO_LARGE,
     read_copied_list,
 )
+from src.utils.open_yourself import CLOSED_SITES
 from tests.test_digest_routes import DigestApiTest
 
 # Title, company and place of invented jobs.
@@ -139,6 +141,29 @@ class CopiedListTest(unittest.TestCase):
         many = '<a href="https://{}.example.net/about">Company</a>'
         links = "".join(many.format(f"c{n}") for n in range(9))
         self.assertEqual(read_copied_list(page_of(card) + links).site, NAMELESS)
+
+    def test_at_the_site_of_an_employer_nobody_names_it(self) -> None:
+        """The person chose it, or the page says where it is."""
+        apple = self._elsewhere("https://jobs.apple.com")
+        for named in ("apple", ""):
+            with self.subTest(named=named):
+                copied = read_copied_list(page_of(apple), named)
+                self.assertEqual(copied.site, "apple")
+                self.assertEqual({job.company for job in copied.jobs}, {"Apple"})
+
+    def test_several_employers_at_one_job_system(self) -> None:
+        """Each has a host of its own there, and another one is nobody that the app knows."""
+        hosts = {
+            urlsplit(site.url).hostname or "": site
+            for site in CLOSED_SITES
+            if "myworkdayjobs.com" in site.url
+        }
+        self.assertGreater(len(hosts), 1)
+        host, site = next(iter(hosts.items()))
+        for there, key in ((host, site.key), ("acme.wd3.myworkdayjobs.com",) * 2):
+            with self.subTest(host=there):
+                card = self._elsewhere(f"https://{there}")
+                self.assertEqual(read_copied_list(page_of(card)).site, key)
 
     def test_a_named_site_completes_short_links(self) -> None:
         """Some browsers copy a link as it stands in the page."""

@@ -20,6 +20,7 @@ from src.api.digest_schemas import (
     CopiedPage,
     CopiedPageResult,
     Digest,
+    DigestSearches,
     DigestSources,
     FoundJobDetails,
     FoundJobSchema,
@@ -193,6 +194,10 @@ class JobDigest:
     def sources(self) -> DigestSources:
         """All lists, with what the looks have found there."""
         return self._now(is_brief=False).digest_sources()
+
+    def searches(self) -> DigestSearches:
+        """The sites that the app does not read, with searches for what they look for."""
+        return self._now().searches()
 
     def switch(self, keys: Sequence[str], *, is_on: bool) -> DigestSources:
         """Have the next look read some lists, or not. All of them have to be there."""

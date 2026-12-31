@@ -19,6 +19,7 @@ from src.api.digest_schemas import (
     CopiedPageResult,
     DecisionRequest,
     Digest,
+    DigestSearches,
     DigestSources,
     FoundJobDetails,
     FoundJobSchema,
@@ -94,6 +95,12 @@ def register_digest_routes(api: FastAPI, studio: DocumentStudioService) -> None:
     def read_regions(country: Annotated[str, Query(max_length=100)]) -> RegionsOfCountry:
         """The regions that can be chosen inside a country, none for one that nobody knows."""
         return RegionsOfCountry(country=country_name(country), regions=region_names(country))
+
+    @api.get("/api/digest/searches", response_model=DigestSearches)
+    def read_searches(professional_id: str | None = None) -> DigestSearches:
+        """The searches to open in the browser. Their sites are asked for nothing."""
+        with _digest_errors():
+            return _digest(professional_id).searches()
 
     @api.get("/api/digest/sources", response_model=DigestSources)
     def read_sources(professional_id: str | None = None) -> DigestSources:

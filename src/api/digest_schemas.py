@@ -14,14 +14,15 @@ from src.utils.digest_person import FieldOrigin
 from src.utils.entry_checks import check_line
 from src.utils.found_jobs import MAX_NAME_CHARS, Decision
 from src.utils.job_levels import ChosenLevel, JobLevel
-from src.utils.job_sources import SEARCH_SITES
 from src.utils.job_terms import ContractKind, Hours, Months, Pay, Workplace
 from src.utils.job_wishes import LeftOutReason, OpenPoint
+from src.utils.open_yourself import CLOSED_SITES, SearchSite
 
 # All of them can be switched at once.
 MAX_SWITCHED: Final = 5_000
 MAX_SOURCE_NAME: Final = 100
 
+_SITE_KEYS: Final = frozenset(["", *(site.key for site in CLOSED_SITES)])
 SITE_HINT = "Choose the site from the list."
 SOURCES_HINT = "Choose the lists again, and try again."
 ADDRESS_HINT = "Enter the whole address of the list, such as https://example.com/jobs."
@@ -81,9 +82,9 @@ class LookRequest(BaseModel):
 
 def _site(raw: object) -> str:
     with entered_value():
-        if raw not in ("", *SEARCH_SITES):
+        if not isinstance(raw, str) or raw not in _SITE_KEYS:
             raise ValueError(SITE_HINT)
-        return str(raw)
+        return raw
 
 
 class CopiedPage(BaseModel):
@@ -91,7 +92,7 @@ class CopiedPage(BaseModel):
 
     html: str = ""
     text: str = ""
-    # The site that it is from, as the prepared searches call it; "" for another one.
+    # The key of the site that it is from, one of those with prepared searches; "" for another one.
     source: Annotated[str, BeforeValidator(_site)] = ""
 
 
@@ -163,6 +164,8 @@ class DigestSource(BaseModel):
     is_on: bool
     # Whether the next look reads it, because it can have a job for the person.
     is_wanted: bool
+    # What the site asks to be named with.
+    credit: str = ""
     read_at: str | None = None
     status: SourceStatus = "never"
     # Whether only its newest jobs are read, because there are too many.
@@ -198,14 +201,11 @@ class ListCheck(BaseModel):
     message: str
 
 
-class DigestSearch(BaseModel):
-    """A search that somebody opens at a site which lets no program read its list."""
+class DigestSearches(BaseModel):
+    """The sites that a person opens, with searches for what they look for, by their chapters."""
 
-    site: str
-    # The name of the field, and the English name of the country or nothing.
-    field: str
-    country: str
-    url: str
+    sectors: list[Sector]
+    sites: list[SearchSite]
 
 
 class JobPlace(BaseModel):
@@ -269,6 +269,8 @@ class FoundJobDetails(FoundJobSchema):
     # The text in the parts of the standard form; empty when it does not show them.
     form: list[SortedPart]
     fit_parts: list[JobFitPart]
+    # What the sites that it was found on ask to be named with.
+    credits: list[str]
 
 
 class HiddenJobs(BaseModel):

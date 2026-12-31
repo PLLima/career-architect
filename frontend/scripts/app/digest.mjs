@@ -433,7 +433,7 @@ export const digestTests = {
     await app.button('Look for Jobs').click();
     await seesEnd(app, '1 new job today');
     await app.expect('The jobs', () => titles(app), [ROBOTICS]);
-    await app.sees('Not stated: the country and the length.', job(app, ROBOTICS));
+    await app.sees('Not stated: the country, the region, and the length.', job(app, ROBOTICS));
     await app.sees('1 found job is hidden by a detail of what you look for:');
     await app.button(/^Length/, false, app.page.getByRole('list', { name: 'Change what hides jobs' })).click();
     await app.expectFocus('The field of the detail', app.field('At least', form(app)));

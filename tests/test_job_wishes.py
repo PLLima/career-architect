@@ -175,13 +175,23 @@ class WishTest(unittest.TestCase):
             (("Vancouver, BC", "Canada"), "", ("region",)),
             (("Berlin",), "country", ()),
             (("Remote - Germany",), "", ("remote_from",)),
-            (("Remote",), "", ("country",)),
-            ((), "", ("country",)),
+            (("Remote",), "", ("country", "region")),
+            ((), "", ("country", "region")),
         ):
             with self.subTest(places=places):
                 judged = judge(SeenJob(_LOOKED_FOR, places=places), wanted)
                 self.assertEqual((judged.left_out, judged.open), (left_out, is_open))
         self.assertEqual(wanted.countries, {"Canada", "Brazil"})
+        whole_only = replace(WANTED, places=(WantedPlace("France"),))
+        self.assertEqual(judge(SeenJob(_LOOKED_FOR), whole_only).open, ("country",))
+        two_regions = replace(
+            WANTED,
+            places=(
+                WantedPlace("Canada", frozenset({"Quebec"})),
+                WantedPlace("France", frozenset({"Île-de-France"})),
+            ),
+        )
+        self.assertEqual(judge(SeenJob(_LOOKED_FOR), two_regions).open, ("country", "region"))
 
     def test_how_old_a_job_is(self) -> None:
         """The day that it was found says how old it is at least."""

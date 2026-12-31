@@ -164,15 +164,16 @@ def _names_of(keys: Collection[str], wanted: Wanted, title: str) -> tuple[str, .
 
 # -- One question after the other -----------------------------------------------------------------
 
-type _Answer = tuple[LeftOutReason | Literal[""], OpenPoint | Literal[""]]
-_FITS: Final[_Answer] = ("", "")
+type _Answer = tuple[LeftOutReason | Literal[""], tuple[OpenPoint, ...]]
+_FITS: Final[_Answer] = ("", ())
 
 
 def _place(job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
     if not wanted.places:
         return _FITS
     if not known.where:
-        return "", "country"
+        has_regions = any(place.regions for place in wanted.places)
+        return "", ("country", "region") if has_regions else ("country",)
     is_region_open = is_there = False
     for where in known.where:
         for place in wanted.places:
@@ -183,18 +184,18 @@ def _place(job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
                 return _FITS
             is_region_open = is_region_open or not where.region
     if is_region_open:
-        return "", "region"
+        return "", ("region",)
     if known.terms.workplace == "remote" or is_remote(job.places, job.workplace):
         # "Remote, USA" can mean from anywhere in the world, or only from there.
-        return "", "remote_from"
-    return ("region" if is_there else "country"), ""
+        return "", ("remote_from",)
+    return ("region" if is_there else "country"), ()
 
 
 def _workplace(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
     said = known.terms.workplace
     if not wanted.workplaces or said in wanted.workplaces:
         return _FITS
-    return ("workplace", "") if said else ("", "workplace")
+    return ("workplace", ()) if said else ("", ("workplace",))
 
 
 def _age(job: SeenJob, wanted: Wanted, _known: Judgment) -> _Answer:
@@ -202,22 +203,22 @@ def _age(job: SeenJob, wanted: Wanted, _known: Judgment) -> _Answer:
         return _FITS
     day = job.posted_at or job.seen_at
     if day and day < wanted.posted_since:
-        return "age", ""
-    return _FITS if job.posted_at else ("", "age")
+        return "age", ()
+    return _FITS if job.posted_at else ("", ("age",))
 
 
 def _contract(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
     said = known.terms.contracts
     if not wanted.contracts or not wanted.contracts.isdisjoint(said):
         return _FITS
-    return ("contract", "") if said else ("", "contract")
+    return ("contract", ()) if said else ("", ("contract",))
 
 
 def _hours(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
     said = known.terms.hours
     if not wanted.hours or not wanted.hours.isdisjoint(said):
         return _FITS
-    return ("hours", "") if said else ("", "hours")
+    return ("hours", ()) if said else ("", ("hours",))
 
 
 def _a_year(pay: Pay | WantedPay) -> float:
@@ -229,11 +230,11 @@ def _pay(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
     if wanted.pay is None:
         return _FITS
     if said is None:
-        return "", "pay"
+        return "", ("pay",)
     if said.currency != wanted.pay.currency:
         # Rates change every day, and the app does not know them.
-        return "", "currency"
-    return _FITS if _a_year(said) >= _a_year(wanted.pay) else ("pay", "")
+        return "", ("currency",)
+    return _FITS if _a_year(said) >= _a_year(wanted.pay) else ("pay", ())
 
 
 def _start(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
@@ -244,8 +245,8 @@ def _start(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
     month = wanted.this_month if said == AT_ONCE else said
     # A month that is over is that of an earlier year, or of something else.
     if not month or month < wanted.this_month:
-        return "", "start"
-    return _FITS if month >= first and (not last or month <= last) else ("start", "")
+        return "", ("start",)
+    return _FITS if month >= first and (not last or month <= last) else ("start", ())
 
 
 def _duration(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
@@ -253,8 +254,8 @@ def _duration(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
     if asked is None:
         return _FITS
     if said is None:
-        return "", "duration"
-    return _FITS if said.most >= asked.least and said.least <= asked.most else ("duration", "")
+        return "", ("duration",)
+    return _FITS if said.most >= asked.least and said.least <= asked.most else ("duration", ())
 
 
 def _experience(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
@@ -262,20 +263,20 @@ def _experience(_job: SeenJob, wanted: Wanted, known: Judgment) -> _Answer:
     if wanted.experience is None:
         return _FITS
     if said is None:
-        return "", "experience"
-    return _FITS if said <= wanted.experience else ("experience", "")
+        return "", ("experience",)
+    return _FITS if said <= wanted.experience else ("experience", ())
 
 
 def _languages(job: SeenJob, wanted: Wanted, _known: Judgment) -> _Answer:
     if wanted.languages is None or job.says is None:
         return _FITS
     asked = {*job.says.languages, *filter(None, [job.says.language])}
-    return _FITS if asked <= wanted.languages else ("language", "")
+    return _FITS if asked <= wanted.languages else ("language", ())
 
 
 def _permit(job: SeenJob, wanted: Wanted, _known: Judgment) -> _Answer:
     is_closed = job.says and (job.says.is_for_us_only or job.says.has_no_visa)
-    return ("permit", "") if wanted.needs_permit and is_closed else _FITS
+    return ("permit", ()) if wanted.needs_permit and is_closed else _FITS
 
 
 _DETAILS: Final[tuple[Callable[[SeenJob, Wanted, Judgment], _Answer], ...]] = (
@@ -337,5 +338,5 @@ def judge(job: SeenJob, wanted: Wanted) -> Judgment:
     return replace(
         judged,
         left_out=next((reason for reason, _ in answers if reason), ""),
-        open=tuple(point for _, point in answers if point),
+        open=tuple(point for _, points in answers for point in points),
     )

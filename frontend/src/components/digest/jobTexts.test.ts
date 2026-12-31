@@ -65,5 +65,8 @@ describe('what a found job says', () => {
     expect(openNotes(makeFoundJob({ open: ['start', 'pay', 'country'] }))).toEqual([
       'Not stated: the country, the pay, and the start.',
     ]);
+    expect(openNotes(makeFoundJob({ open: ['region', 'country', 'region', 'duration'] }))).toEqual([
+      'Not stated: the country, the region, and the length.',
+    ]);
   });
 });

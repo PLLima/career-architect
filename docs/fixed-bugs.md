@@ -228,6 +228,7 @@ Stages, postings and what belongs to them.
 
 Which pages and lists are read, and how.
 
+- **Missing Region Left Unmentioned Without a Country.** When a region was chosen, a job that named no country noted only that the country was not stated. It now names both the country and the region, once only.<br><sub>December 31, 2026 · `test_job_wishes.py`, `jobTexts.test.ts`, DIG-15</sub>
 - **One Company Under Many Names.** The filter **Company** had an entry for every spelling, branch and region ("Veolia Eau", "VEOLIA ENVIRONNEMENT"), and names came in capitals, with "- CDD/Stage/Alternance" or an apostrophe at the end. A list with a count in the place of the name made a company called "121 offres". Names are tidied and grouped, and what is no name is not taken for one.<br><sub>December 31, 2026 · `test_company_names.py`, `test_job_harvest.py`, `test_digest_routes.py`</sub>
 - **Titles Full of What Stands Next to Them.** Titles repeated the kind of job, the place, the company, "H/F" and the level of study. The card has the title without them, and the details have it as it was published.<br><sub>December 31, 2026 · `test_job_titles.py`, `test_digest_routes.py`</sub>
 - **A Date in the Place of a Town.** A card that names no town, but when the job begins, had "Début octobre 2026" as its place. "Le-Plessis-Robinson" with its extra hyphen was no known place.<br><sub>December 31, 2026 · `test_job_harvest.py`, `test_places.py`</sub>

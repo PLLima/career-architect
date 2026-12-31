@@ -68,7 +68,7 @@ class FakeReader:
     def __init__(
         self,
         lists: Mapping[str, Listed] | None = None,
-        pages: Mapping[str, str | OpenJob | Exception] | None = None,
+        pages: Mapping[str, str | OpenJob | Exception | Callable[[], OpenJob]] | None = None,
     ) -> None:
         self.lists, self.pages = dict(lists or {}), dict(pages or {})
         self.asked: list[str] = []
@@ -94,6 +94,8 @@ class FakeReader:
         with self._lock:
             self.opened.append(job.url)
         said = self.pages.get(job.url, UnreadablePageError(NOT_REACHED))
+        if callable(said):
+            return said()
         if isinstance(said, Exception):
             raise said
         if isinstance(said, OpenJob):

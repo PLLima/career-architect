@@ -276,8 +276,8 @@ class FoundJobStoreTest(unittest.TestCase):
         ])  # fmt: skip
         self.store.decide(str(jobs[0].id), "saved")
         self.store.link(jobs[1], str(ObjectId()))
-        self.store.remove([self.job, *jobs])
-        self.store.remove([])
+        self.assertEqual(self.store.remove([self.job, *jobs]), 2)
+        self.assertEqual(self.store.remove([]), 0)
         self.assertEqual({job.title for job in self.store.every()}, {"Job 0", "Job 1"})
 
     def test_a_job_that_is_gone(self) -> None:

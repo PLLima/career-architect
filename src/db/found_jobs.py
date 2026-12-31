@@ -138,8 +138,10 @@ class FoundJobStore:
         if not found.matched_count:
             raise ProfileItemNotFoundError(NOT_FOUND)
 
-    def remove(self, jobs: Iterable[FoundJob]) -> None:
+    def remove(self, jobs: Iterable[FoundJob]) -> int:
         """Delete jobs, except for those that the person did something with meanwhile."""
         if ids := [job.id for job in jobs]:
             untouched = {"decision": {"$ne": "saved"}, "applicationId": None}
-            self._jobs.delete_many({"_id": {"$in": ids}, **untouched, **self._owner})
+            deleted = self._jobs.delete_many({"_id": {"$in": ids}, **untouched, **self._owner})
+            return int(deleted.deleted_count)
+        return 0

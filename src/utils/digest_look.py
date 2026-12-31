@@ -134,6 +134,13 @@ class _Room:
         self._inside.discard(leaving)
         return leaving
 
+    def leave(self, job: FoundJob) -> None:
+        """Give back the room of a job that is gone."""
+        if job.identity in self._inside:
+            self._inside.discard(job.identity)
+            self._oldest_first = [one for one in self._oldest_first if one[1] != job.identity]
+            heapq.heapify(self._oldest_first)
+
 
 @dataclass(frozen=True)
 class LookPlan:
@@ -287,7 +294,7 @@ class Look:  # pylint: disable=too-many-instance-attributes
         """Say what was found since the last time."""
         with self._counting:
             now = self._progress
-            sums = {name: getattr(now, name) + value for name, value in more.items()}
+            sums = {name: max(0, getattr(now, name) + value) for name, value in more.items()}
             self._progress = now.model_copy(update={**sums, "source": name})
             self._news.put(self._progress)
 
@@ -445,23 +452,42 @@ class Look:  # pylint: disable=too-many-instance-attributes
             return
         with self._storing:
             job = self._known.find(one.job) or one.job
-        fits, is_read = False, True
+        delta, is_read = 0, True
         if not job.text_hash:
             try:
-                fits = self._store_page(job, self._read_page(one.listed))
+                delta = int(self._store_page(job, self._read_page(one.listed)))
             except UnreadablePageError as exc:
                 is_read = exc.status != 429
-                if is_read and job.id is not None:
-                    # The page says that the job is gone, whatever the list says.
-                    self._change(job, job.model_copy(update={"closed_at": stored_now()}))
+                if is_read:
+                    delta = self._page_gone(job)
         if is_read:
-            self._count_page(one.source, fits=fits)
-        self._tell(one.source.name, done=1, new_jobs=int(fits))
+            self._count_page(one.source, delta=delta)
+        self._tell(one.source.name, done=1, new_jobs=delta)
 
-    def _count_page(self, source: Source, *, fits: bool) -> None:
+    def _page_gone(self, job: FoundJob) -> int:
+        """
+        The page of a job answered 404 or 410. One that was found in this look, and that nobody
+        kept, is removed so that it never appears as Closed; any other one is marked closed.
+        """
+        if job.id is None:
+            return 0
+        is_unseen = job.first_seen_at >= self._plan.look.started_at
+        with self._storing:
+            if is_unseen and not self._relevance.is_kept(job) and self._jobs.remove([job]):
+                self._known.forget(job)
+                self._room.leave(job)
+                return -1
+            closed = job.model_copy(update={"closed_at": stored_now()})
+            self._known.put(self._jobs.change(job, closed))
+        return 0
+
+    def _count_page(self, source: Source, *, delta: int) -> None:
         with self._storing:
             state = self._states[source.key]
-            news = {"waiting": max(0, state.waiting - 1), "fitting": state.fitting + fits}
+            news = {
+                "waiting": max(0, state.waiting - 1),
+                "fitting": max(0, state.fitting + delta),
+            }
             changed = state.model_copy(update=news)
             self._states[source.key] = self._unsaved[source.key] = changed
 
@@ -478,10 +504,6 @@ class Look:  # pylint: disable=too-many-instance-attributes
         except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             logger.warning("The page of a job could not be read: %s", type(exc).__name__)
         return None
-
-    def _change(self, job: FoundJob, changed: FoundJob) -> None:
-        with self._storing:
-            self._known.put(self._jobs.change(job, changed))
 
     def _store_page(self, job: FoundJob, page: OpenJob | None) -> bool:
         """

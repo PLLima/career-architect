@@ -396,15 +396,48 @@ class ClosedTest(unittest.TestCase):
         self.assertEqual(self._closed() - before, {job.title for job in many[3:]})
 
     def test_the_own_page_of_a_job_says_that_it_is_gone(self) -> None:
-        """The list still shows it, but nobody can open it."""
+        """An unseen job whose page is gone disappears; one seen before or saved stays closed."""
+        gone = UnreadablePageError(GONE, 410)
         digest = Digest(ACME)
         reader = FakeReader(
-            _lists(acme=[ENGINEER, UNCLEAR]),
-            dict.fromkeys([ENGINEER.url, UNCLEAR.url], UnreadablePageError(GONE, 410)),
+            _lists(acme=[ENGINEER, UNCLEAR]), dict.fromkeys([ENGINEER.url, UNCLEAR.url], gone)
         )
-        digest.run(reader)
-        self.assertEqual(list(digest.jobs), [ENGINEER.title])
-        self.assertIsNotNone(digest.jobs[ENGINEER.title].closed_at)
+        steps = digest.run(reader)
+        self.assertEqual(digest.jobs, {})
+        self.assertEqual(digest.stored.states["acme"].fitting, 0)
+        self.assertEqual(steps[-1].new_jobs, 0)
+
+        # Saved while the look was still running: stays and is marked closed.
+        def saved_then_gone() -> OpenJob:
+            digest.store.decide(str(digest.jobs[ENGINEER.title].id), "saved")
+            raise UnreadablePageError(GONE, 404)
+
+        digest.run(FakeReader(_lists(acme=[ENGINEER]), {ENGINEER.url: saved_then_gone}))
+        kept = digest.jobs[ENGINEER.title]
+        self.assertEqual(kept.decision, "saved")
+        self.assertIsNotNone(kept.closed_at)
+
+        # Seen in an earlier look before its page was opened: marked closed on the next look.
+        seen_before = Digest(ACME)
+        with patch.object(digest_look, "MAX_PAGES", 0):
+            seen_before.run(FakeReader(_lists(acme=[ENGINEER])))
+        seen_before.db.foundJobs.docs[0]["firstSeenAt"] = LONG_AGO
+        seen_before.run(FakeReader(_lists(acme=[ENGINEER]), {ENGINEER.url: gone}))
+        self.assertIsNotNone(seen_before.jobs[ENGINEER.title].closed_at)
+
+    def test_an_unseen_gone_job_stays_removed_after_a_stop(self) -> None:
+        """Resuming the same look still removes a brand-new job whose page answers 404."""
+        digest = Digest(ACME)
+        reader = FakeReader(_lists(acme=[ENGINEER]), {ENGINEER.url: UnreadablePageError(GONE, 404)})
+        digest.begin()
+        with (
+            patch.object(DigestStore, "save_states", side_effect=ConnectionFailure("gone")),
+            self.assertRaises(ConnectionFailure),
+        ):
+            list(digest.look(reader).run())
+        self.assertIn(ENGINEER.title, digest.jobs)
+        digest.run(reader, goes_on=True)
+        self.assertEqual(digest.jobs, {})
 
     def test_closed_jobs_are_deleted_after_sixty_days(self) -> None:
         """Those that the person saved stay for ever, and open ones, too."""
@@ -689,6 +722,26 @@ class RoomTest(unittest.TestCase):
         self._found(digest, 3, 5, 7)
         digest.store.decide(str(digest.jobs["Software Intern 3"].id), "saved")
         self.assertEqual(self._found(digest, 3, 5, 7, 8, 9), {"3", "7", "8", "9"})
+
+    def test_an_unseen_gone_job_gives_its_room_back(self) -> None:
+        """Removing a 404 job frees its slot in the cap for newer jobs."""
+        gone = opening("Software Intern 1", "acme.example.com/j/1", posted_at="2026-12-25")
+        mid = opening("Summer Analyst 2", "acme.example.com/j/2", posted_at="2026-12-10")
+        newest = opening("Summer Analyst 3", "acme.example.com/j/3", posted_at="2026-12-20")
+        digest = Digest(ACME)
+        reader = FakeReader(
+            _lists(acme=[gone, mid, newest]),
+            {
+                gone.url: UnreadablePageError(GONE, 404),
+                mid.url: QUANT_TEXT + "2",
+                newest.url: QUANT_TEXT + "3",
+            },
+        )
+        with patch.object(digest_look, "MAX_JOBS", 1):
+            digest.run(reader)
+        self.assertEqual(list(digest.jobs), [newest.title])
+        look = digest.stored.look
+        self.assertEqual(look and look.not_kept, 1)
 
 
 class LongListTest(unittest.TestCase):

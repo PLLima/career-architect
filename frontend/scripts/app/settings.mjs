@@ -10,7 +10,7 @@ const documentTabs = (app) => app.page.getByRole('tablist', { name: 'Documents' 
 
 /** What only the settings file should hold, and what only a developer can read. */
 const NOT_FOR_PEOPLE =
-  /mongodb:|127\.0\.0\.1|localhost|https?:|check-password|AIza|[A-Z]+_[A-Z]+|\w+(Error|Exception)\b|Errno|\bURI\b/;
+  /mongodb:|127\.0\.0\.1|localhost|https?:|check-password|AIza|degraded|unconfigured|[A-Z]+_[A-Z]+|\w+(Error|Exception)\b|Errno|\bURI\b/;
 
 /** Fails when a text shows a setting, a key, an address or the name of an error. */
 const isForPeople = (app, what, text) =>
@@ -29,6 +29,9 @@ export const settingsTests = {
     await problem(app).click();
     await app.sees('The database connection is not set up.', diagnostics(app));
     await app.sees('Not set up (Cloud Mode needs it).', diagnostics(app));
+    for (const state of ['Not working', 'Not set up', 'Ready']) {
+      await app.sees(diagnostics(app).getByText(state, { exact: true }));
+    }
     await app.sees('fill in the settings file, save it, and restart', diagnostics(app));
     await isForPeople(app, 'The diagnostics', await diagnostics(app).innerText());
   },

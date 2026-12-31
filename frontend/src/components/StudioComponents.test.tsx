@@ -306,6 +306,16 @@ describe('Studio UI Components', () => {
     expect(screen.getByText('Local Ollama')).toBeInTheDocument();
     expect(screen.getByText('Tesseract OCR')).toBeInTheDocument();
     expect(screen.getByText('Cloudinary')).toBeInTheDocument();
+    // The states are said in words, each with a sign of its own next to its color.
+    const states = ['Ready', 'Needs attention', 'Not working', 'Not set up'].map((state) =>
+      screen.getByText(state),
+    );
+    for (const state of states) {
+      expect(state.querySelector('svg')).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('system-diagnostics-popover')).not.toHaveTextContent(
+      /degraded|unconfigured|error/i,
+    );
 
     // Check again button + click outside closes popover
     fireEvent.click(screen.getByRole('button', { name: /Check again/i }));

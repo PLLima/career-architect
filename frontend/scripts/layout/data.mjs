@@ -583,6 +583,16 @@ const ANSWERS = {
           'file is on a line that starts with "#", which the app ignores: delete the "#", save ' +
           'the file, and restart Career Architect.',
       ),
+      // Every other state, in the words of the header.
+      {
+        ...problem('ollama', 'Local Ollama', 'Ollama is running, but Local Mode needs 2 more models.'),
+        status: 'degraded',
+      },
+      { ...problem('github_deploy', 'Website Updates', 'Not set up.'), status: 'unconfigured' },
+      {
+        ...problem('pdflatex', 'pdflatex', 'The program that makes the PDFs is installed.'),
+        status: 'ok',
+      },
     ],
   },
   '/api/overview': { your_turn: 5, waiting: 8, last_look_at: '2026-12-28T17:45:00+00:00' },

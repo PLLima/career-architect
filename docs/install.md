@@ -144,7 +144,7 @@ The token is a fine-grained one with **Contents** and **Administration** set to 
 
 ### If something does not work
 
-Select the problem that the header names. **System Diagnostics** say in plain words what is missing, why the background service is not running, and what to do.
+Select the problem that the header names. **System Diagnostics** say in plain words which parts are ready, what is missing, why the background service is not running, and what to do.
 
 If a service from the source code already runs on port 8000, the installed app uses that one, with its settings. Stop it before you try new settings.
 

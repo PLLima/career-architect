@@ -5,7 +5,7 @@
 export type Tone = 'yours' | 'theirs' | 'good' | 'bad' | 'accent' | 'neutral';
 
 interface ToneClasses {
-  /** Text, border and background of a pill. */
+  /** Text, border and background of a pill, or of a notice that says the same. */
   pill: string;
   /** The left edge of a card. */
   edge: string;

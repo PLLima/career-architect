@@ -4,9 +4,10 @@ import { listOf } from '../utils/listOf';
 import { longDay } from '../utils/localTime';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { DismissButton } from './ui/DismissButton';
+import { TONES } from './ui/tones';
 
 const linkClass =
-  'cursor-pointer rounded font-semibold underline underline-offset-2 hover:opacity-80';
+  'cursor-pointer rounded font-semibold text-text-primary underline underline-offset-2 hover:opacity-80';
 
 const TEST_IDS = {
   'Document Studio': 'restored-studio',
@@ -57,10 +58,10 @@ export function RestoredWorkNotice({
     <div
       role="status"
       data-testid={TEST_IDS[place]}
-      className="flex shrink-0 items-start justify-between gap-2 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-info"
+      className={`flex shrink-0 items-start gap-2 border-b px-4 py-2 text-xs ${TONES.neutral.pill}`}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-        <History aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <History aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="min-w-0 cursor-text select-text font-medium">
           {work[0].toUpperCase() + work.slice(1)}{' '}
           {isForm
@@ -86,11 +87,7 @@ export function RestoredWorkNotice({
           Discard
         </button>
       </div>
-      <DismissButton
-        label={`Dismiss the notice about ${place}`}
-        onClick={onDismiss}
-        className="opacity-70 hover:opacity-100"
-      />
+      <DismissButton label={`Dismiss the notice about ${place}`} onClick={onDismiss} />
       {asking && (
         <ConfirmDialog
           title={`Discard ${work}?`}

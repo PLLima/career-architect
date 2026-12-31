@@ -168,7 +168,7 @@ About 17 checks that show whether the app works on a computer. Do them in this o
 | ✓ | Test | Do this | You should see |
 | :---: | :--- | :--- | :--- |
 | ☐ | INS-1 💻 | Install as [the guide says](install.md#install-the-app). **Linux:** the `.deb` or `.rpm`. **Windows:** MiKTeX and Poppler first, then the `.msi` or `.exe`. **macOS:** MacTeX and Poppler first, then the `.dmg`. | It installs. On Linux, TeX Live and Poppler come with it. Windows and macOS warn once, because the app is not signed, and let you go on. |
-| ☐ | INS-2 🤖 💻 | Start the app from the system's menu, without a settings file. | The window opens on the **Main Menu**. The header names a problem, and opening it shows **System Diagnostics** with what is missing. |
+| ☐ | INS-2 🤖 💻 | Start the app from the system's menu, without a settings file. | The window opens on the **Main Menu**. The header names a problem, and opening it shows **System Diagnostics** with what is missing. Each part is marked in words: **Ready**, **Needs attention**, **Not working** or **Not set up**. |
 | ☐ | INS-3 🤖 💻 | Select **Open settings folder**. | Your file manager opens at the settings file. |
 | ☐ | INS-4 🤖 💻 | Fill in the database and Gemini settings, save the file, and start the app again. | Your name is on the Main Menu, with the number of entries of each section. The header shows no problem. |
 | ☐ | INS-5 🤖 | Disconnect from the internet and select **Check the connections again** in the header. Connect and select it again. | The problems are named in plain words, then go away. No setting, key or address is shown. |

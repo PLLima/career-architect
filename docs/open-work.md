@@ -1,12 +1,13 @@
 # Open Work
 
-What is open in the parts that are finished: tests that nobody did yet, known limits, and decisions to take. New features are on the [roadmap](roadmap.md), and solved bugs under [Fixed bugs](fixed-bugs.md).
+What is open in the parts that are finished: tests that nobody did yet, known limits, decisions to take, and ideas that were set aside. New features are on the [roadmap](roadmap.md), and solved bugs under [Fixed bugs](fixed-bugs.md).
 
 - [Installing on each system](#installing-on-each-system)
 - [The installer test on GitHub](#the-installer-test-on-github)
 - [App tests to do by hand](#app-tests-to-do-by-hand)
 - [Known limits](#known-limits)
 - [Decisions to take](#decisions-to-take)
+- [Ideas set aside](#ideas-set-aside)
 
 ## Installing on each system
 
@@ -106,3 +107,25 @@ The tests below have no result by hand yet. A program does what it can of each.
 
 - **The original of the profile photo:** Cloudinary keeps it as it was uploaded, for example 9.82 MB, while the copy for documents has about 136 kB. The app could make it smaller when it is uploaded (2,000 pixels at most, quality 85), which saves storage and bandwidth.
 - **Where data and files live** once there is a hosted service: [the arguments so far](architecture.md#open-decision-where-data-and-files-live).
+
+## Ideas set aside
+
+These are not planned. They are kept with what was found out, so that nobody has to start from the beginning.
+
+### A filter for the size of a company in the Job Digest
+
+Somebody could look only for jobs at small or at large companies. It was set aside on December 31, 2026, because without a model the size of only about one employer in six is known, and most jobs would say "size not known".
+
+| Where the size could come from | Employers with a size | What was wrong |
+| :--- | :--- | :--- |
+| Wikidata (number of employees, by the exact name) | 274 of 484 large employers, 302 of 3,181 others | Of 34 of the others, 6 were another company or a wrong number, and 2 more were probably in the wrong group. Of all 576 numbers, 251 had no date or were from before 2021. |
+| The French register of companies (`recherche-entreprises.api.gouv.fr`, no key, 7 requests a second) | 41 of 50 employers with most of their jobs in France | Many companies have the same name, and of a group it often knows only the French branch. |
+| What postings say ("a team of 380 people") | 7 of 57 employers, clearly | One number was that of the people in a county. |
+
+What to know when it is taken up again:
+
+- **When to look it up:** once, when the list of employers is made, so that the app does not have to ask another site for it while somebody uses it.
+- **Groups:** up to 50, 250 and 5,000 employees, and more. The French register uses nearly the same ones.
+- **What is not known** stays in the list with a note, like a job that does not say its pay.
+- **A smaller step:** show the sentence with the number in the details of a job, without a filter. In 27 of 250 postings there was one.
+- **What would change the decision:** an open source with the size of small companies in many countries, matched by their website instead of their name.

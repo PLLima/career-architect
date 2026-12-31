@@ -134,5 +134,14 @@ export function findLayoutProblems() {
       problems.add(`the number of entries is not on the left: ${describe(last)}`);
     }
   }
+  // In a dialog header, the close button shares the first line with the title.
+  for (const close of document.querySelectorAll('[data-dialog-close]')) {
+    const dialog = close.closest('[role=dialog],[role=alertdialog]');
+    const titleId = dialog?.getAttribute('aria-labelledby');
+    const title = titleId ? document.getElementById(titleId) : null;
+    if (title && close.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1) {
+      problems.add(`close button wrapped below title: ${describe(title)}`);
+    }
+  }
   return [...problems];
 }

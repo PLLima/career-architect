@@ -151,6 +151,26 @@ class JobJudge:
         self._career_key = hash_of(person.career.key_of(PROOF_SECTIONS))
         self._reads_texts = has_own_tools(person.skills)
 
+    @property
+    def wish_key(self) -> str:
+        """Changes with everything that the person looks for."""
+        return self._wish.key
+
+    def judge_new(self, job: FoundJob) -> Judgment:
+        """
+        Whether a job fits that was never seen before. Most of the thousands of jobs that a look
+        reads are for somebody else, so this is not kept in memory.
+        """
+        judged = judge(job.as_seen(), self.wanted)
+        if judged.left_out:
+            return judged
+        if job.text:
+            return judge(job.as_seen(job.with_facts().facts), self.wanted)
+        # Some lists name no place at all. Of thousands of jobs all over the world, most would be
+        # somewhere else, which the page of a job says.
+        is_somewhere = "country" in judged.open
+        return replace(judged, needs_text=True) if is_somewhere else judged
+
     def judge(self, job: FoundJob) -> Judgment:
         """Whether a job fits, by its list and by its text, as far as it is there."""
         if not (job.text or job.is_text_read):

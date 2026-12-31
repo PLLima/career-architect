@@ -11,16 +11,14 @@ from unittest.mock import patch
 from bson.objectid import ObjectId
 from pymongo.errors import BulkWriteError, ConnectionFailure, OperationFailure
 
-from src.api.digest_wishes import DigestSettings, WishedPlace
+from src.api.digest_wishes import DigestRoutine, DigestSettings, WishedPlace
+from src.db.digest_states import LeftOut, SourceState
 from src.db.found_jobs import FoundJobStore
 from src.db.job_digest import (
     MAX_OWN_SOURCES,
     DigestStore,
-    LeftOut,
     LookOvertakenError,
-    NoLookLeftError,
     OwnSource,
-    SourceState,
 )
 from src.db.professional_crud import ProfileBusyError, ProfileItemNotFoundError
 from src.utils.found_jobs import (
@@ -296,13 +294,12 @@ class DigestStoreTest(unittest.TestCase):
         """To read it does not create it."""
         stored = self.store.read()
         self.assertEqual((stored.settings, stored.look), (DigestSettings(), None))
-        self.assertEqual(stored.looks_left("2026-12-29"), 2)
         self.assertEqual(self.db.jobDigests.docs, [])
 
     def test_settings_come_back(self) -> None:
         """In one record, with the names of the database."""
         settings = DigestSettings(
-            starts_by_itself=False, fields=["quant"], levels=["internship"],
+            fields=["quant"], levels=["internship"],
             places=[WishedPlace(country="France", regions=["Normandy"])],
             also=["C++"], never=["senior"],
         )  # fmt: skip
@@ -314,6 +311,17 @@ class DigestStoreTest(unittest.TestCase):
         self.assertEqual((stored.settings, stored.sources_off), (settings, {"acme"}))
         [record] = self.db.jobDigests.docs
         self.assertEqual((record["_id"], record["professionalId"]), (OWNER, OWNER))
+        self.assertNotIn("startsByItself", record["settings"])
+
+    def test_when_and_how_much_is_read_comes_back(self) -> None:
+        """The first part is where v3.2.0 has it, so that both read the same."""
+        self.assertEqual(self.store.read().routine, DigestRoutine())
+        self.store.save_settings(DigestSettings(fields=["quant"]))
+        chosen = DigestRoutine(starts_by_itself=False, reads_all=True)
+        self.store.save_routine(chosen)
+        self.store.save_settings(DigestSettings(fields=["data"]))
+        self.assertEqual(self.store.read().routine, chosen)
+        [record] = self.db.jobDigests.docs
         self.assertIs(record["settings"]["startsByItself"], False)
 
     def test_what_cannot_be_read_counts_as_not_there(self) -> None:
@@ -333,40 +341,38 @@ class DigestStoreTest(unittest.TestCase):
         self.assertEqual([own.key for own in stored.own_sources], ["own-2"])
         self.assertEqual((stored.states, stored.look), ({}, None))
         # The next look begins, whatever the last one was.
-        with self.assertLogs("src.db.job_digest", "WARNING"):
-            self.assertEqual(self.store.begin_look("2026-12-29").count, 1)
+        self.assertEqual(self.store.begin_look("2026-12-29").count, 1)
         record = self.db.jobDigests.docs[0]
         record["settings"], record["sourceStates"] = [], []
         self.assertEqual(self.store.read().settings, DigestSettings())
 
-    def test_two_looks_on_one_day(self) -> None:
-        """The third one has to wait for tomorrow, which begins at midnight."""
-        counts = [self.store.begin_look("2026-12-29").count for _ in range(2)]
-        self.assertEqual(counts, [1, 2])
-        for _ in range(2):
-            with self.assertRaisesRegex(NoLookLeftError, "possible tomorrow"):
-                self.store.begin_look("2026-12-29")
-        self.assertEqual(self.store.read().looks_left("2026-12-29"), 0)
-        self.assertEqual(self.store.read().looks_left("2026-12-30"), 2)
-        self.assertEqual(self.store.begin_look("2026-12-30").count, 1)
+    def test_the_looks_of_a_day_are_counted(self) -> None:
+        """There can be any number of them, and the next day begins at midnight."""
+        days = ("2026-12-29", "2026-12-29", "2026-12-29", "2026-12-30")
+        self.assertEqual([self.store.begin_look(day).count for day in days], [1, 2, 3, 1])
 
-    def test_windows_that_start_together_get_two_looks_between_them(self) -> None:
-        """Counted by the database, so that no window can get around it."""
-        together, begun = threading.Barrier(8), []
+    def test_windows_that_start_together_get_a_look_each(self) -> None:
+        """Counted by the database, and only the last one that began can store something."""
+        together, begun = threading.Barrier(4), []
 
         def begin() -> None:
             together.wait(30)
-            try:
-                begun.append(DigestStore(self.db, OWNER).begin_look("2026-12-29").count)
-            except NoLookLeftError:
-                begun.append(0)
+            begun.append(DigestStore(self.db, OWNER).begin_look("2026-12-29"))
 
-        threads = [threading.Thread(target=begin) for _ in range(8)]
+        threads = [threading.Thread(target=begin) for _ in range(4)]
         for thread in threads:
             thread.start()
         for thread in threads:
             thread.join(30)
-        self.assertEqual(sorted(begun), [0, 0, 0, 0, 0, 0, 1, 2])
+        self.assertEqual(sorted(look.count for look in begun), [1, 2, 3, 4])
+        last = max(begun, key=lambda look: look.count)
+        for look in begun:
+            if look is not last:
+                with self.assertRaises(LookOvertakenError):
+                    self.store.save_states(look.id, {})
+        self.store.finish_look(last, 7)
+        stored = self.store.read().look
+        self.assertEqual(stored and stored.not_kept, 7)
 
     def test_a_record_that_always_changes(self) -> None:
         """It says so, instead of trying for ever."""
@@ -377,7 +383,7 @@ class DigestStoreTest(unittest.TestCase):
             change.return_value.matched_count = 0
             self.store.begin_look("2026-12-29")
 
-    def test_a_look_is_not_counted_when_the_database_fails(self) -> None:
+    def test_a_look_does_not_begin_when_the_database_fails(self) -> None:
         """It is one write: it is there, or it is not."""
         self.store.save_settings(DigestSettings())
         with (
@@ -385,27 +391,65 @@ class DigestStoreTest(unittest.TestCase):
             self.assertRaises(ConnectionFailure),
         ):
             self.store.begin_look("2026-12-29")
-        self.assertEqual(self.store.read().looks_left("2026-12-29"), 2)
+        self.assertIsNone(self.store.read().look)
 
     def test_the_state_of_a_source_belongs_to_a_look(self) -> None:
         """An older look, which another computer overtook, does not write any more."""
         first = self.store.begin_look("2026-12-29")
         left_out = (LeftOut(title="Chef", url="https://a", why="field"),)
         state = SourceState(look=first.id, status="read", read_at=NOW, left_out=left_out)
-        self.store.save_state("stage.fr", state)
+        self.store.save_states(first.id, {"acme": state, "globex": state})
         stored = self.store.read()
-        self.assertTrue(stored.is_done("stage.fr"))
-        self.assertEqual(stored.states["stage.fr"].left_out, left_out)
+        self.assertTrue(stored.is_done("acme"))
+        # What only the view of the lists needs is not read each time.
+        self.assertEqual(stored.states["acme"].left_out, ())
+        self.assertEqual(self.store.read(is_brief=False).states["acme"].left_out, left_out)
+        self.assertEqual(len(self.db.digestSources.docs), 2)
         self.store.finish_look(first)
         second = self.store.begin_look("2026-12-29")
-        self.assertFalse(self.store.read().is_done("stage.fr"))
+        self.assertFalse(self.store.read().is_done("acme"))
         self.assertIsNone(self.store.read().look and second.finished_at)
         for late in (
-            lambda: self.store.save_state("acme", state),
+            lambda: self.store.save_states(first.id, {"acme": state}),
             lambda: self.store.finish_look(first),
         ):
             with self.assertRaises(LookOvertakenError):
                 late()
+
+    def test_what_v3_2_0_knew_about_the_lists_counts_until_a_look_ended(self) -> None:
+        """It kept all of it in the record, which is no place for thousands of lists."""
+        look = self.store.begin_look("2026-12-29")
+        old = SourceState(look="before", status="read", read=3).stored()
+        self.db.jobDigests.docs[0]["sourceStates"] = {
+            "a": {**old, "key": "acme"}, "b": {**old, "key": "globex"},
+        }  # fmt: skip
+        new = SourceState(look=look.id, status="read", read=5)
+        self.store.save_states(look.id, {"acme": new})
+        states = self.store.read().states
+        self.assertEqual((states["acme"].read, states["globex"].read), (5, 3))
+        self.store.finish_look(look)
+        self.assertNotIn("sourceStates", self.db.jobDigests.docs[0])
+        self.assertEqual(set(self.store.read().states), {"acme"})
+
+    def test_a_state_that_cannot_be_read_counts_as_not_there(self) -> None:
+        """The list is read once more, and gets a new one."""
+        look = self.store.begin_look("2026-12-29")
+        state = SourceState(look=look.id, status="read")
+        self.store.save_states(look.id, {"acme": state})
+        self.db.digestSources.docs[0]["status"] = "odd"
+        self.assertEqual(self.store.read().states, {})
+        self.store.save_states(look.id, {"acme": state})
+        self.assertEqual(len(self.db.digestSources.docs), 1)
+        self.assertTrue(self.store.read().is_done("acme"))
+
+    def test_an_index_that_cannot_be_created(self) -> None:
+        """The records are found without it, only more slowly."""
+        refused = OperationFailure("not allowed")
+        with (
+            patch.object(StrictCollection, "create_index", side_effect=refused, create=True),
+            self.assertLogs("src.db.digest_states", "WARNING"),
+        ):
+            self.store.states.prepare()
 
     def test_own_lists(self) -> None:
         """Each once, and only so many, which the same write checks."""
@@ -419,7 +463,7 @@ class DigestStoreTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "You have 50 lists of your own"):
             self.store.add_source(own[-1])
         look = self.store.begin_look("2026-12-29")
-        self.store.save_state("own-0", SourceState(look=look.id, status="read"))
+        self.store.save_states(look.id, {"own-0": SourceState(look=look.id, status="read")})
         self.store.switch(["own-0"], is_on=False)
         self.store.remove_source("own-0")
         stored = self.store.read()

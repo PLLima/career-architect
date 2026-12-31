@@ -2,145 +2,153 @@
 Where the Job Digest looks: employers with an open list of their jobs, sites with the jobs of
 many employers that let programs read them, and prepared searches for the sites that do not.
 
-Every list here was read once by the app itself (`scripts/check_job_sources.py` does it again),
-and each belongs to the employer that it is named after: names of boards are short, and two
-companies can have the same one. A new source is one line. A site goes to `searches_for` instead
-when its rules for programs say no, or when it shows its list only in a browser.
+The employers are data (`src/data/job_sources.tsv`): how the list of each is read, what it does,
+and in which countries and fields it had jobs. Every list there was read by the app itself, and
+`scripts/check_job_sources.py` does it again. A look asks only the lists that can have something
+for a person, so what the file says about countries and fields decides how long it takes.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
-from typing import Final, Literal
-from urllib.parse import quote, urlencode
+from pathlib import Path
+from typing import Final
+from urllib.parse import quote, urlencode, urlsplit
 
 from src.utils.job_levels import JobLevel
+from src.utils.narrowed_lists import Sought, with_country
 
-SourceGroup = Literal["quant", "technology", "industry", "job_sites", "own"]
+CATALOG: Final = Path(__file__).parents[1] / "data" / "job_sources.tsv"
+
+# What stands for every country, also the ones in which a list had no job yet.
+EVERYWHERE: Final = "*"
+# A list of the person, and a site with the jobs of many employers.
+OWN: Final = "own"
+MANY: Final = "job_sites"
+# The chapters of the lists, by their names, in the order in which they are shown. The first
+# sector of an employer decides its chapter.
+SECTORS: Final = {
+    OWN: "Added by you",
+    MANY: "Job sites with many employers",
+    "health": "Health and care",
+    "education": "Education",
+    "public": "Public service",
+    "nonprofit": "Charities and international organizations",
+    "research": "Research",
+    "building": "Building and real estate",
+    "industry": "Industry and engineering",
+    "energy": "Energy and environment",
+    "mobility": "Cars, trains and bicycles",
+    "aerospace": "Aerospace and defense",
+    "logistics": "Transport and logistics",
+    "retail": "Shops and consumer goods",
+    "food": "Food and restaurants",
+    "travel": "Hotels, travel and leisure",
+    "media": "Media, culture and sports",
+    "marketing": "Marketing and design",
+    "games": "Video games",
+    "banking": "Banks, insurance and payments",
+    "trading": "Trading and investment",
+    "consulting": "Consulting and accounting",
+    "legal": "Law",
+    "staffing": "Recruitment agencies",
+    "pharma": "Medicines and medical devices",
+    "software": "Software and internet",
+    "ai": "Artificial intelligence and robotics",
+    "cyber": "Cybersecurity",
+    "chips": "Computer chips and electronics",
+    "telecom": "Telephone and internet providers",
+}
+# In how many countries one list with a search for each country is asked at most.
+_MOST_COUNTRIES: Final = 3
 
 
 @dataclass(frozen=True)
-class Source:
+class Source:  # pylint: disable=too-many-instance-attributes
     """A list of jobs, or several of them at the same site."""
 
     key: str
+    # "Toshiba · 東芝": as a person here knows it, and as it is called at home.
     name: str
-    # What a person opens to see the same list.
+    # Its list. `{country}` stands where the name of a country belongs.
     url: str
-    group: SourceGroup
+    # How the list is read, when its address does not say it (`job_harvest.py`).
+    system: str = ""
+    # Keys of `SECTORS`, the most important one first.
+    sectors: tuple[str, ...] = (OWN,)
+    # The two letters of the countries in which it had jobs, those with the most first. None is
+    # not known, and `EVERYWHERE` stands for more than there are here.
+    countries: tuple[str, ...] = ()
+    # The keys of the fields in which it had jobs, those with the most first. None is not known.
+    fields: tuple[str, ...] = ()
+    # The country of its jobs that name no place, when it has jobs in only one.
+    home: str = ""
     # Whether its jobs are those of the employer that it is named after.
     is_employer: bool = True
-    # The lists that are read for some fields and levels, when these are not all at `url`.
-    lists: Callable[[Collection[str], Collection[JobLevel]], Sequence[str]] | None = None
 
-    def lists_for(self, fields: Collection[str], levels: Collection[JobLevel]) -> Sequence[str]:
-        """The addresses of the lists that hold the jobs of these fields and levels."""
-        return self.lists(fields, levels) if self.lists else (self.url,)
+    @property
+    def employer(self) -> str:
+        """The name of the company whose jobs these are, or nothing."""
+        return self.name.split(" · ")[0] if self.is_employer else ""
 
+    @property
+    def page(self) -> str:
+        """What a person opens to see the same list."""
+        if self.system == "sitemap":
+            address = urlsplit(self.url)
+            return f"{address.scheme}://{address.netloc}/"
+        return with_country(self.url, "")
 
-_GREENHOUSE: Final = "https://job-boards.greenhouse.io/{}"
-_LEVER: Final = "https://jobs.lever.co/{}"
-_ASHBY: Final = "https://jobs.ashbyhq.com/{}"
+    def lists_for(self, sought: Sought) -> tuple[str, ...]:
+        """The addresses of the lists that hold the jobs of what is sought."""
+        if "{country}" not in self.url:
+            return (self.url,)
+        chosen = [one for one in sought.countries if self.has_jobs_in((one,))]
+        return tuple(with_country(self.url, one) for one in chosen[:_MOST_COUNTRIES] or [""])
 
+    def every_list(self) -> tuple[str, ...] | None:
+        """All lists that it can have, or `None` when nobody can say it."""
+        is_known = self.sectors[0] != MANY and "{country}" not in self.url
+        return (self.url,) if is_known else None
 
-def _employers(group: SourceGroup, form: str, names: str) -> list[Source]:
-    """Sources written as `board: Name of the employer; ...`."""
-    pairs = (pair.split(": ") for pair in " ".join(names.split()).split("; "))
-    return [Source(board, name, form.format(board), group) for board, name in pairs]
+    def has_jobs_in(self, countries: Collection[str]) -> bool:
+        """Whether it can have jobs in one of these countries; none of them is every country."""
+        is_open = not countries or not self.countries or EVERYWHERE in self.countries
+        return is_open or not set(countries).isdisjoint(self.countries)
 
+    def has_jobs_about(self, fields: Collection[str]) -> bool:
+        """Whether it had jobs in one of these fields; none of them is every field."""
+        return not fields or not self.fields or not set(fields).isdisjoint(self.fields)
 
-# -- Sites with the jobs of many employers --------------------------------------------------------
-
-# Their searches find words anywhere in a job, so a few words of each field find all of it. What
-# they find too much is left out by the title.
-_FRENCH_WORDS: Final = {
-    "quant": ("quantitatif", "finance de marché"),
-    "machine_learning": ("machine learning", "intelligence artificielle"),
-    "data": ("data",),
-    "software": ("logiciel", "développeur"),
-    "architecture": ("cloud", "devops"),
-    "low_level": ("embarqué",),
-    "security": ("cybersécurité",),
-}
-_ENGLISH_WORDS: Final = {
-    "quant": ("quantitative",),
-    "machine_learning": ("machine learning",),
-    "data": ("data",),
-    "software": ("software engineer",),
-    "architecture": ("cloud engineer",),
-    "low_level": ("embedded",),
-    "security": ("cybersecurity",),
-}
-
-
-def _stage_fr(fields: Collection[str], levels: Collection[JobLevel]) -> Sequence[str]:
-    kinds = (("internship", "stage"), ("apprenticeship", "alternance"))
-    return [
-        f"https://www.stage.fr/jobs/?{urlencode({'type': kind, 'q': word})}"
-        for level, kind in kinds
-        if level in levels
-        for field, words in _FRENCH_WORDS.items()
-        if field in fields
-        for word in words
-    ]
-
-
-JOB_SITES: Final = (
-    Source("stage.fr", "stage.fr", "https://www.stage.fr/jobs/", "job_sites", False, _stage_fr),
-)
 
 # -- Employers ------------------------------------------------------------------------------------
 
-EMPLOYERS: Final = (
-    *_employers(
-        "quant",
-        _GREENHOUSE,
-        """akunacapital: Akuna Capital; aqr: AQR Capital Management; aquaticcapitalmanagement:
-        Aquatic Capital Management; bridgewater89: Bridgewater Associates; chicagotrading: CTC
-        (Chicago Trading Company); ctccampusboard: CTC Campus (Chicago Trading Company);
-        davinciderivatives: Da Vinci; drweng: DRW; flowtraders: Flow Traders; genevatrading: Geneva
-        Trading; gsacapital: GSA Capital; headlandstechnologiesllc: Headlands Technologies;
-        wehrtyou: Hudson River Trading; imc: IMC Trading; janestreet: Jane Street; jumptrading:
-        Jump Trading; mangroup: Man Group; mavensecuritiesholdingltd: Maven Securities; optiverus:
-        Optiver; pdtpartners: PDT Partners; point72: Point72; quberesearchandtechnologies: Qube
-        Research & Technologies; radixuniversity: Radix Trading; schonfeld: Schonfeld;
-        squarepointcapital: Squarepoint Capital; towerresearchcapital: Tower Research Capital;
-        virtu: Virtu Financial; worldquant: WorldQuant; xtxmarketstechnologies: XTX Markets""",
-    ),
-    *_employers("quant", _ASHBY, "keyrock: Keyrock"),
-    *_employers(
-        "technology",
-        _GREENHOUSE,
-        """adyen: Adyen; algolia: Algolia; anthropic: Anthropic; canonical: Canonical; cloudflare:
-        Cloudflare; databricks: Databricks; datadog: Datadog; dataiku: Dataiku; elastic: Elastic;
-        epicgames: Epic Games; figureai: Figure; graphcore: Graphcore; mongodb: MongoDB; nebius:
-        Nebius; riotgames: Riot Games; roblox: Roblox; scaleai: Scale AI; stripe: Stripe; waymo:
-        Waymo""",
-    ),
-    *_employers(
-        "technology",
-        _LEVER,
-        "contentsquare: Contentsquare; palantir: Palantir; pigment: Pigment; theodo: Theodo",
-    ),
-    *_employers(
-        "technology",
-        _ASHBY,
-        """alan: Alan; black-forest-labs: Black Forest Labs; cohere: Cohere; deepl: DeepL;
-        doctolib: Doctolib; dust: Dust; elevenlabs: ElevenLabs; hcompany: H Company; nabla: Nabla;
-        notion: Notion; perplexity: Perplexity; photoroom: Photoroom; poolside: Poolside; qonto:
-        Qonto; wayve: Wayve""",
-    ),
-    *_employers(
-        "industry",
-        _GREENHOUSE,
-        """helsing: Helsing; isaraerospace: Isar Aerospace; planetlabs: Planet; rocketlab: Rocket
-        Lab; spacex: SpaceX""",
-    ),
-    *_employers("industry", _ASHBY, "harmattan-ai: Harmattan AI"),
-)
+COLUMNS: Final = ("key", "system", "url", "name", "sectors", "countries", "fields", "home")
 
-SOURCES: Final = (*EMPLOYERS, *JOB_SITES)
+
+def _several(cell: str) -> tuple[str, ...]:
+    return tuple(cell.split(",")) if cell else ()
+
+
+def read_catalog(path: Path = CATALOG) -> Iterator[Source]:
+    """The employers of the file, one in each line below the names of its columns."""
+    with path.open(encoding="utf-8") as lines:
+        next(lines, None)
+        for line in lines:
+            key, system, url, name, sectors, countries, fields, home = line.rstrip("\n").split("\t")
+            yield Source(
+                key, name, url, system, _several(sectors), _several(countries), _several(fields),
+                home,
+            )  # fmt: skip
+
+
+EMPLOYERS: Final = tuple(read_catalog())
+
+SOURCES: Final = EMPLOYERS
+# Sites that are not read any more, by the keys under which their jobs are stored: stage.fr does
+# not want programs to copy its offers. What was found there stays until nobody needs it.
+FORMER: Final = {"stage.fr": "stage.fr"}
 
 # -- Prepared searches ----------------------------------------------------------------------------
 
@@ -171,7 +179,6 @@ _INDEED: Final = {
     "Ireland": "ie", "Italy": "it", "Netherlands": "nl", "Portugal": "pt", "Singapore": "sg",
     "Spain": "es", "Switzerland": "ch", "United Kingdom": "uk",
 }  # fmt: skip
-_MOST_COUNTRIES: Final = 3
 
 
 @dataclass(frozen=True)

@@ -24,6 +24,7 @@ _ADDRESSES = {
         "Ergotherapeute saint ouen", "",
     ),
     f"{AT}/offres-d-emploi/stage-comptable-26000MPA-fr": ("Stage comptable", ""),
+    f"{AT}/jobs/stage-ingenieur-mars-32438-fr-fr.html": ("Stage ingenieur mars", ""),
     f"{AT}/jobs/cook/8110e77d-2fa2-4cf1-81bc-e53b36ac740e": ("Cook", ""),
     f"{AT}/opportunites/tech-lead-f-h/?id=10228-50": ("Tech lead f h", ""),
     f"{AT}/en/sales-trainee-ref34519t": ("Sales trainee", ""),
@@ -115,6 +116,8 @@ class TitleTest(unittest.TestCase):
         read = self._read("Technicienne / Technicien CVC F/H | Acme")
         self.assertEqual(read.title, "Technicienne / Technicien CVC F/H")
         self.assertFalse(read.is_title_guessed)
+        labeled = self._read("Technicien CVC Lyon Job Details | Acme")
+        self.assertEqual(labeled.title, "Technicien CVC Lyon")
         for other in ("Careers at Acme", ""):
             self.assertEqual(self._read(other).title, self.GUESSED.title)
 

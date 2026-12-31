@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Final
 from urllib.parse import quote, unquote, urlsplit
@@ -303,8 +303,21 @@ def _feed(
     return Ask(address, read_feed, wanted)
 
 
-def _teamtailor(site: str) -> Ask:
-    return _feed(f"https://{site}/jobs.rss", teamtailor_jobs)
+# How many jobs a feed of Teamtailor has at most. It says nowhere that there are more.
+_TEAMTAILOR_JOBS: Final = 100
+
+
+def teamtailor(site: str, after: int = 0) -> Ask:
+    """The feed of an employer at Teamtailor, also when the site has an address of its own."""
+    first = _feed(f"https://{site}/jobs.rss{f'?offset={after}' if after else ''}", teamtailor_jobs)
+
+    def read(answer: Answer) -> Asked | None:
+        asked = first.read(answer)
+        if asked is None or len(asked.jobs) < _TEAMTAILOR_JOBS:
+            return asked
+        return replace(asked, then=teamtailor(site, after + len(asked.jobs)))
+
+    return replace(first, read=read)
 
 
 def _recruitee(name: str) -> Ask:
@@ -485,7 +498,7 @@ _BOARDS: Final[tuple[tuple[re.Pattern[str], Callable[[str], Ask]], ...]] = tuple
         (r"jobs\.ashbyhq\.com/(?P<name>[^/]+)", _ashby),
         (r"apply\.workable\.com/(?P<name>(?!api$|j$)[\w-]+)", _workable),
         (rf"{_NAME}\.breezy\.hr", _breezy),
-        (r"(?P<name>(?!www\.)[\w.-]+\.teamtailor\.com)(?:/jobs)?", _teamtailor),
+        (r"(?P<name>(?!www\.)[\w.-]+\.teamtailor\.com)(?:/jobs)?", teamtailor),
         (rf"{_NAME}\.recruitee\.com", _recruitee),
         (r"(?P<name>(?!www\.)[\w-]+\.jobs\.personio\.(?:de|com))", _personio),
         (rf"{_NAME}\.gupy\.io", _gupy),

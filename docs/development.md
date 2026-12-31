@@ -102,7 +102,15 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 .venv/bin/python -m scripts.check_job_sources
 ```
 
-It asks every employer and job site of `job_sources.py` for its list, and says how many jobs came back and which source needs a look: a list that is gone, empty, or belongs to somebody else. It takes about three minutes, costs nothing, and is the only check that needs the internet. Run it before a release, and after a source was added.
+It asks every employer of `src/data/job_sources.tsv` for its list, and says how many jobs came back and which one needs a look: a list that is gone, empty, or belongs to somebody else. With a part of a name (`check_job_sources airbus`), it asks only these employers. All of them take about 40 minutes. It costs nothing, and is the only check that needs the internet.
+
+**To add an employer,** write a line in `src/data/job_sources.tsv` whose last three columns (countries, fields, home) are empty, check it by its name, and let the script fill in the rest:
+
+```bash
+.venv/bin/python -m scripts.check_job_sources --write ~/.cache/career-architect-sources
+```
+
+The folder keeps what was read. The script therefore goes on after a stop, reads only employers that it does not have there yet, and can work out the columns again after the words of a field changed. Empty the folder to read all of them again, about twice a year. `home` is the country of jobs that name no place, for employers with jobs in only one.
 
 ## The checks in a real browser
 

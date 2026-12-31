@@ -330,6 +330,28 @@ class FeedTest(unittest.TestCase):
         self.assertEqual((found.posted_at, found.department), ("2026-12-28", "Health"))
         self.assertTrue(found.text.startswith("Your day\n"))
 
+    def test_teamtailor_with_more_jobs_than_one_feed_has(self) -> None:
+        """It has 100 at most and does not say that there are more, so the next ones are asked."""
+
+        def feed(first: int, last: int) -> str:
+            items = (
+                f"<item><title>Nurse {n}</title><link>https://acme.example/jobs/{n}</link></item>"
+                for n in range(first, last)
+            )
+            return _feed(f"<channel><title>Acme</title>{''.join(items)}</channel>")
+
+        asked: list[str] = []
+        sites = {
+            "https://acme.example/jobs.rss": feed(0, 100),
+            "https://acme.example/jobs.rss?offset=100": feed(100, 200),
+            "https://acme.example/jobs.rss?offset=200": feed(200, 230),
+        }
+        # An employer can have the site at its own address, which the list of the sources says.
+        reader = reader_for(sites, asked)
+        harvest = reader.read_list("https://acme.example/jobs", "teamtailor")
+        self.assertEqual((len(harvest.jobs), harvest.is_whole), (230, True))
+        self.assertEqual(len([one for one in asked if "jobs.rss" in one]), 3)
+
     def test_recruitee(self) -> None:
         """Its texts are masked twice."""
         offer = """

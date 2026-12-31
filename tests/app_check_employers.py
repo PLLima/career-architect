@@ -11,16 +11,24 @@ from typing import Final
 
 import httpx
 
-from src.utils.job_sources import Source
+from src.utils.job_sources import MANY, Source
 
 LEVER: Final = "api.lever.co"
 # In the place of every list that the app comes with.
 LISTS: Final = (
-    Source("trading", "TEST Trading", "https://job-boards.greenhouse.io/test-trading", "quant"),
-    Source("robotics", "TEST Robotics", "https://jobs.lever.co/test-robotics", "industry"),
-    Source("gone", "TEST Gone", "https://pages.invalid/not-there", "technology"),
-    Source("site", "TEST Internships", "https://pages.invalid/jobs", "job_sites", False),
-)
+    Source(
+        "trading", "TEST Trading", "https://job-boards.greenhouse.io/test-trading",
+        sectors=("trading",), countries=("FR", "GB"), fields=("quant", "marketing"),
+    ),
+    Source(
+        "robotics", "TEST Robotics", "https://jobs.lever.co/test-robotics", sectors=("ai",)
+    ),
+    Source("gone", "TEST Gone", "https://pages.invalid/not-there", sectors=("software",)),
+    Source(
+        "site", "TEST Internships", "https://pages.invalid/jobs", sectors=(MANY,),
+        is_employer=False,
+    ),
+)  # fmt: skip
 _TRADING: Final = "/v1/boards/test-trading/jobs"
 _ROBOTICS: Final = "/v0/postings/test-robotics"
 _TEXT: Final = (

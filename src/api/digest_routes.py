@@ -14,30 +14,33 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from src.api.application_schemas import ApplicationSchema
 from src.api.digest_schemas import (
     ApplicationRequest,
+    AskedList,
     CopiedPage,
     CopiedPageResult,
     DecisionRequest,
     Digest,
+    DigestSources,
     FoundJobDetails,
     FoundJobSchema,
+    ListCheck,
     LookRequest,
     NewSource,
     RegionsOfCountry,
     SourcesSwitch,
 )
 from src.api.digest_service import JobDigest, NoLookError, NoWishError
-from src.api.digest_wishes import DigestSettings
+from src.api.digest_wishes import DigestRoutine, DigestSettings
 from src.api.profile_routes import profile_mutation_errors
 from src.api.safe_to_stop import run_for_page
 from src.api.service import DocumentStudioService
 from src.api.sse import EventStreamResponse, stream_with_keepalive
-from src.db.job_digest import NoLookLeftError
 from src.utils.countries import country_name
 from src.utils.looks_under_way import LookUnderWayError
 from src.utils.places import region_names
 
 LOOK_STOPPED = "The look for new jobs was stopped. You can go on with it."
 SOURCE_STOPPED = "The reading was stopped, so the list was not added."
+CHECK_STOPPED = "The check was stopped."
 TEXT_STOPPED = "The reading was stopped, so nothing was saved."
 
 
@@ -50,7 +53,7 @@ def _digest_errors() -> Iterator[None]:
     with profile_mutation_errors():
         try:
             yield
-        except (LookUnderWayError, NoLookLeftError, NoLookError, NoWishError) as exc:
+        except (LookUnderWayError, NoLookError, NoWishError) as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -81,27 +84,57 @@ def register_digest_routes(api: FastAPI, studio: DocumentStudioService) -> None:
         with _digest_errors():
             return _digest(professional_id).save_settings(settings)
 
+    @api.put("/api/digest/routine", response_model=Digest)
+    def save_routine(routine: DigestRoutine, professional_id: str | None = None) -> Digest:
+        """Replace when a look begins by itself, and how much it reads."""
+        with _digest_errors():
+            return _digest(professional_id).save_routine(routine)
+
     @api.get("/api/digest/regions", response_model=RegionsOfCountry)
     def read_regions(country: Annotated[str, Query(max_length=100)]) -> RegionsOfCountry:
         """The regions that can be chosen inside a country, none for one that nobody knows."""
         return RegionsOfCountry(country=country_name(country), regions=region_names(country))
 
-    @api.post("/api/digest/sources", response_model=Digest)
+    @api.get("/api/digest/sources", response_model=DigestSources)
+    def read_sources(professional_id: str | None = None) -> DigestSources:
+        """All lists, which only the view of the lists needs."""
+        with _digest_errors():
+            return _digest(professional_id).sources()
+
+    @api.post("/api/digest/sources/check", response_model=ListCheck)
+    def check_list(
+        asked: AskedList, request: Request, professional_id: str | None = None
+    ) -> ListCheck:
+        """Read a list once and say what is there, before somebody adds it."""
+        with _digest_errors(), run_for_page(request, CHECK_STOPPED):
+            return _digest(professional_id).check_list(asked.url)
+
+    @api.post("/api/digest/sources/{key}/check", response_model=ListCheck)
+    def check_source(
+        key: str, request: Request, professional_id: str | None = None
+    ) -> ListCheck:
+        """Read one of the lists again, and store whether it can be read now."""
+        with _digest_errors(), run_for_page(request, CHECK_STOPPED):
+            return _digest(professional_id).check_source(key)
+
+    @api.post("/api/digest/sources", response_model=DigestSources)
     def add_source(
         source: NewSource, request: Request, professional_id: str | None = None
-    ) -> Digest:
+    ) -> DigestSources:
         """Read a list once, and add it when it is one."""
         with _digest_errors(), run_for_page(request, SOURCE_STOPPED):
             return _digest(professional_id).add_source(source)
 
-    @api.put("/api/digest/sources", response_model=Digest)
-    def switch_sources(switch: SourcesSwitch, professional_id: str | None = None) -> Digest:
+    @api.put("/api/digest/sources", response_model=DigestSources)
+    def switch_sources(
+        switch: SourcesSwitch, professional_id: str | None = None
+    ) -> DigestSources:
         """Have the next look read some lists, or not, in one change."""
         with _digest_errors():
             return _digest(professional_id).switch(switch.keys, is_on=switch.is_on)
 
-    @api.delete("/api/digest/sources/{key}", response_model=Digest)
-    def remove_source(key: str, professional_id: str | None = None) -> Digest:
+    @api.delete("/api/digest/sources/{key}", response_model=DigestSources)
+    def remove_source(key: str, professional_id: str | None = None) -> DigestSources:
         with _digest_errors():
             return _digest(professional_id).remove_source(key)
 

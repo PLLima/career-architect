@@ -174,6 +174,12 @@ def region_name(country: str, region: str) -> str:
     return _world().regions.get(country, {}).get(region, "")
 
 
+def region_code(country: str, name: str) -> str:
+    """The code of a region of a country with these two letters, by its name; "" without one."""
+    regions = _world().regions.get(country, {})
+    return next((code for code, its in regions.items() if its == name), "")
+
+
 def three_letters_of(country: str) -> str:
     """The three letters of a country with these two; "" for one that few employers have."""
     return _world().three_letters.get(country, "")

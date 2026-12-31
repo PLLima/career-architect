@@ -33,8 +33,10 @@ from src.api.digest_wishes import (
 )
 from src.api.service import DocumentStudioService
 from src.db.client import DatabaseClient
+from src.utils import digest_sources
 from src.utils.countries import COUNTRY_NAMES
 from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED
+from src.utils.job_sources import SECTORS
 from src.utils.looks_under_way import LooksUnderWay
 from src.utils.open_jobs import Harvest
 from src.utils.page_reader import ReadPage
@@ -69,7 +71,6 @@ WISHES: dict[str, Any] = json.loads(
     Path(__file__).with_name("digest_wishes_examples.json").read_text(encoding="utf-8")
 )
 SETTINGS: dict[str, Any] = {
-    "starts_by_itself": True,
     "fields": None,
     "levels": None,
     "places": [],
@@ -131,16 +132,25 @@ class DigestApiTest(unittest.TestCase):
                 events.append((name.removeprefix("event: "), json.loads(data[6:])))
         return events
 
+    def _sources(self) -> dict[str, dict[str, Any]]:
+        """The lists by their keys."""
+        answer = self.client.get("/api/digest/sources")
+        self.assertEqual(answer.status_code, 200, answer.text)
+        return {source["key"]: source for source in answer.json()["sources"]}
+
     def _writes(self) -> int:
         """How often something about the digest was stored."""
-        return sum(one.writes for one in (self.db.jobDigests, self.db.foundJobs))
+        stored = (self.db.jobDigests, self.db.foundJobs, self.db.digestSources)
+        return sum(one.writes for one in stored)
 
-    def _refused(self, method: str, path: str, body: Any = None, *, status: int = 422) -> str:
-        """The sentence of a refusal, which stores nothing."""
+    def _refused(
+        self, method: str, path: str, body: Any = None, *, status: int = 422, writes: int = 0
+    ) -> str:
+        """The sentence of a refusal, which stores nothing, but for what a check found out."""
         before = self._writes()
         answer = self.client.request(method, f"/api/digest{path}", json=body)
         self.assertEqual(answer.status_code, status, answer.text)
-        self.assertEqual(self._writes(), before)
+        self.assertEqual(self._writes(), before + writes)
         detail = answer.json()["detail"]
         # The checks of a form name the field, too (`describeError` of the interface).
         return detail if isinstance(detail, str) else f"{detail[0]['loc'][-1]}: {detail[0]['msg']}"
@@ -169,12 +179,10 @@ class FirstLookTest(DigestApiTest):
         self.assertEqual(origins["Software Engineering"], "focus_area")
         self.assertEqual(origins["Quantitative Finance"], "extra")
         self.assertEqual(digest["look"]["state"], "never")
-        self.assertEqual((digest["look"]["is_due"], digest["look"]["left_today"]), (False, 2))
-        self.assertEqual([source["status"] for source in digest["sources"]], ["never", "never"])
-        self.assertIn(
-            ("LinkedIn", "Quantitative Finance", ""),
-            {(one["site"], one["field"], one["country"]) for one in digest["searches"]},
-        )
+        look = digest["look"]
+        self.assertEqual((look["is_due"], look["starts_by_itself"]), (False, True))
+        self.assertEqual((look["lists"], look["lists_on"], look["problems"]), (2, 2, 0))
+        self.assertEqual({source["status"] for source in self._sources().values()}, {"never"})
         self.assertEqual((digest["jobs"], self.reader.asked), ([], []))
         self.assertEqual(self.db.jobDigests.docs, [])
 
@@ -182,20 +190,22 @@ class FirstLookTest(DigestApiTest):
         """Every number is shown, and what was left out can be looked at."""
         events = self._look()
         self.assertEqual({name for name, _ in events[:-1]}, {"progress"})
-        self.assertEqual(
-            events[-2][1],
-            {**events[-2][1], "done": 2, "total": 2, "read_jobs": 4, "new_jobs": 2},
-        )
+        lists = [step for _, step in events[:-1] if step["phase"] == "lists"]
+        self.assertEqual((lists[0]["done"], lists[0]["total"]), (0, 2))
+        self.assertEqual((lists[-1]["done"], lists[-1]["read_jobs"]), (2, 4))
+        texts = {"phase": "texts", "done": 1, "total": 1, "read_jobs": 4, "new_jobs": 2}
+        self.assertEqual(events[-2][1], {**texts, "source": "Acme"})
         name, data = events[-1]
         self.assertEqual(name, "done")
         digest = data["digest"]
         self.assertEqual(digest, self._digest())
         self.assertEqual(digest["look"]["state"], "finished")
         self.assertEqual(
-            {k: digest["look"][k] for k in ("left_today", "read_jobs", "is_due")},
-            {"left_today": 1, "read_jobs": 4, "is_due": False},
+            {k: digest["look"][k] for k in ("waiting_pages", "read_jobs", "is_due")},
+            {"waiting_pages": 0, "read_jobs": 4, "is_due": False},
         )
-        acme = next(source for source in digest["sources"] if source["key"] == "acme")
+        self.assertEqual(digest["not_kept"], 0)
+        acme = self._sources()["acme"]
         self.assertEqual((acme["status"], acme["message"]), ("read", ""))
         self.assertEqual(
             acme["left_out"], [{"title": SELLER.title, "url": SELLER.url, "why": "field"}]
@@ -216,30 +226,29 @@ class FirstLookTest(DigestApiTest):
         self.assertEqual((job["works"], job["pay"], job["open"]), (None, None, []))
         self.assertNotIn("text", job)
 
-    def test_the_third_look_of_a_day_is_refused(self) -> None:
-        """Also after a restart, because the database counts."""
-        self._look()
-        self._look()
-        self.assertEqual(self._digest()["look"]["left_today"], 0)
-        self.assertIn(
-            "possible tomorrow", self._refused("POST", "/look", {"goes_on": False}, status=409)
-        )
-        # Going on is no other look, and there is nothing left to do.
-        self.assertEqual(self._look(goes_on=True)[-1][0], "done")
+    def test_there_can_be_many_looks_on_one_day(self) -> None:
+        """They cost no money. Lists that were read a moment ago are not asked again."""
+        for _ in range(4):
+            self.assertEqual(self._look()[-1][0], "done")
+        self.assertEqual(sorted(self.reader.asked), [ACME.url, GLOBEX.url])
+        look = self._digest()["look"]
+        self.assertEqual((look["state"], look["read_jobs"]), ("finished", 4))
 
-    def test_a_look_after_midnight_belongs_to_the_new_day(self) -> None:
+    def test_the_first_opening_of_a_day_begins_a_look(self) -> None:
         """The day is the one of the person, and a job stays new until the next look."""
-        self._look()
         self._look()
         tomorrow = datetime.datetime.now().astimezone() + datetime.timedelta(days=1)
         with patch.object(digest_service, "local_now", return_value=tomorrow):
             look = self._digest()["look"]
-            self.assertEqual(
-                (look["state"], look["is_due"], look["left_today"]), ("finished", True, 2)
-            )
+            self.assertEqual((look["state"], look["is_due"]), ("finished", True))
+            routine = {"starts_by_itself": False, "reads_all": False}
+            look = self.client.put("/api/digest/routine", json=routine).json()["look"]
+            self.assertEqual((look["starts_by_itself"], look["is_due"]), (False, False))
+            self.client.put("/api/digest/routine", json={**routine, "starts_by_itself": True})
             self.assertEqual(self._look()[-1][0], "done")
-            self.assertEqual(self._digest()["look"]["left_today"], 1)
-            self.assertFalse(any(job["is_new"] for job in self._digest()["jobs"]))
+            digest = self._digest()
+            self.assertFalse(digest["look"]["is_due"])
+            self.assertFalse(any(job["is_new"] for job in digest["jobs"]))
 
     def test_a_look_for_nothing_is_refused(self) -> None:
         """Nobody knows what to look for, so nothing is counted or asked of a site."""
@@ -260,14 +269,15 @@ class FirstLookTest(DigestApiTest):
         self.assertIn("goes_on", self._refused("POST", "/look", {"goes_on": "maybe"}))
 
     def test_without_a_connection_the_look_says_so(self) -> None:
-        """It is unfinished, and going on does not count."""
+        """It is unfinished, and can go on."""
         lists, self.reader.lists = self.reader.lists, {}
         [*_, (name, data)] = self._look()
         self.assertEqual(name, "error")
         self.assertIn("Check your internet connection", data["message"])
         self.assertEqual(self._digest()["look"]["state"], "unfinished")
         self.reader.lists = lists
-        self.assertEqual(self._look(goes_on=True)[-1][1]["digest"]["look"]["left_today"], 1)
+        look = self._look(goes_on=True)[-1][1]["digest"]["look"]
+        self.assertEqual((look["state"], look["problems"]), ("finished", 0))
 
     def test_a_database_that_fails_in_the_middle(self) -> None:
         """One sentence, and what was stored stays."""
@@ -281,15 +291,14 @@ class FirstLookTest(DigestApiTest):
         digest = self._digest()
         self.assertEqual((digest["look"]["state"], len(digest["jobs"])), ("unfinished", 2))
 
-    def test_a_list_that_was_chosen_since_is_read_by_going_on(self) -> None:
-        """Without another look."""
+    def test_a_list_that_was_chosen_since_is_read_by_the_next_look(self) -> None:
+        """Which costs only that list, because the others were read a moment ago."""
         self.client.put("/api/digest/sources", json={"keys": ["globex"], "is_on": False})
-        self._look()
-        self.assertNotIn(GLOBEX.url, self.reader.asked)
+        look = self._look()[-1][1]["digest"]["look"]
+        self.assertEqual((look["state"], look["lists_on"]), ("finished", 1))
+        self.assertEqual(self.reader.asked, [ACME.url])
         self.client.put("/api/digest/sources", json={"keys": ["globex"], "is_on": True})
-        self.assertEqual(self._digest()["look"]["state"], "unfinished")
-        look = self._look(goes_on=True)[-1][1]["digest"]["look"]
-        self.assertEqual((look["state"], look["left_today"]), ("finished", 1))
+        self._look()
         self.assertEqual(self.reader.asked, [ACME.url, GLOBEX.url])
 
     def test_a_profile_that_is_not_there(self) -> None:
@@ -316,13 +325,13 @@ class OneLookAtATimeTest(DigestApiTest):
         return JobDigest(self.db_client).start_look(goes_on=False)
 
     def test_a_second_window_waits_for_the_first(self) -> None:
-        """Its look is refused, and not counted."""
+        """Its look is refused, and the first one goes on."""
         finished: list[Any] = []
         first = threading.Thread(target=lambda: finished.extend(self._look()))
         first.start()
         self.assertTrue(self.asked.wait(30))
         look = self._digest()["look"]
-        self.assertEqual((look["state"], look["left_today"], look["is_due"]), ("running", 1, False))
+        self.assertEqual((look["state"], look["is_due"]), ("running", False))
         for goes_on in (False, True):
             self.assertIn(
                 "looking for new jobs already",
@@ -331,7 +340,7 @@ class OneLookAtATimeTest(DigestApiTest):
         self.answers.set()
         first.join(30)
         self.assertEqual(finished[-1][0], "done")
-        self.assertEqual(self._digest()["look"]["left_today"], 1)
+        self.assertEqual(self._digest()["look"]["state"], "finished")
 
     def test_a_look_nobody_waits_for_makes_room(self) -> None:
         """Stopped, it is unfinished at once, and another one begins when its threads ended."""
@@ -418,7 +427,7 @@ class SettingsTest(DigestApiTest):
         """Only their form changes."""
         chosen = {
             **SETTINGS,
-            "starts_by_itself": False, "fields": ["quant", "data"], "levels": ["graduate"],
+            "fields": ["quant", "data"], "levels": ["graduate"],
             "places": [{"country": "France", "regions": ["Normandy"]}, ITALY],
             "also": ["C++"], "never": ["night shift"],
         }  # fmt: skip
@@ -513,7 +522,7 @@ class SettingsTest(DigestApiTest):
             ({"levels": ["unclear"]}, "Choose the kinds of jobs from the list."),
             ({"places": [{"country": 7}]}, "country"),
             ({"also": "quant"}, "Enter the words as a list."),
-            ({"starts_by_itself": "yes"}, "starts_by_itself"),
+            ({"needs_permit": "yes"}, "needs_permit"),
         ):
             with self.subTest(changed=changed):
                 self.assertIn(sentence, self._refused("PUT", "/settings", {**SETTINGS, **changed}))
@@ -554,11 +563,41 @@ class SettingsTest(DigestApiTest):
         body = {**SETTINGS, "also": ["x" * (MAX_WORD_CHARS + 1)]}
         self.assertIn("Use at most 60 characters", self._refused("PUT", "/settings", body))
 
+    def test_when_and_how_much_is_read(self) -> None:
+        """A setting of its own, because it is nothing that a job has."""
+        for wrong in ({"reads_all": "yes"}, {"starts_by_itself": 1}, {"reads_all": None}):
+            with self.subTest(wrong=wrong):
+                self._refused("PUT", "/routine", wrong)
+        self._save(places=[ITALY])
+        chosen = {"starts_by_itself": False, "reads_all": True}
+        digest = self.client.put("/api/digest/routine", json=chosen).json()
+        self.assertEqual({name: digest["look"][name] for name in chosen}, chosen)
+        self.assertEqual(digest["settings"]["places"], [ITALY])
+        # The other settings do not touch it.
+        self.assertEqual({name: self._save()["look"][name] for name in chosen}, chosen)
+
 
 class SourcesTest(DigestApiTest):
     """Where jobs are looked for."""
 
-    def test_a_group_is_switched_in_one_write(self) -> None:
+    def test_the_lists_say_what_they_are_about(self) -> None:
+        """In words that a person knows, and whether they can have a job for the person."""
+        bakery = employer("bakery", countries=("FR", "*"), fields=("hospitality",))
+        with patch("src.api.digest_view.SOURCES", (ACME, bakery)):
+            answer = self.client.get("/api/digest/sources").json()
+            self.assertEqual(answer["sectors"], [{"key": "software", "name": SECTORS["software"]}])
+            sources = {source["key"]: source for source in answer["sources"]}
+            about = {
+                "url": bakery.url, "sector": "software", "countries": ["France"],
+                "is_everywhere": True, "fields": ["Hotels, Restaurants and Travel"],
+                "is_on": True, "is_wanted": False, "status": "never",
+            }  # fmt: skip
+            self.assertEqual({name: sources["bakery"][name] for name in about}, about)
+            self.assertTrue(sources["acme"]["is_wanted"])
+            look = self._digest()["look"]
+            self.assertEqual((look["lists"], look["lists_on"]), (2, 2))
+
+    def test_a_chapter_is_switched_in_one_write(self) -> None:
         """Once more changes nothing."""
         self._digest()
         for is_on in (False, False, True):
@@ -590,7 +629,7 @@ class SourcesTest(DigestApiTest):
         answer = self.client.post("/api/digest/sources", json={"url": url, "name": name})
         self.assertEqual(answer.status_code, 200, answer.text)
         source: dict[str, Any] = next(
-            one for one in reversed(answer.json()["sources"]) if one["group"] == "own"
+            one for one in reversed(answer.json()["sources"]) if one["sector"] == "own"
         )
         return source
 
@@ -612,9 +651,10 @@ class SourcesTest(DigestApiTest):
         for again in (board, f"{board}/", ACME.url, page.replace("www.", "")):
             body = {"url": again, "name": "Twice"}
             self.assertIn("already", self._refused("POST", "/sources", body))
+        self.assertEqual(self._sources()[added["key"]]["name"], "Umbrella")
         gone = self.client.delete(f"/api/digest/sources/{added['key']}").json()
-        self.assertEqual([one["key"] for one in gone["sources"] if one["group"] == "own"],
-                         [self._digest()["sources"][-1]["key"]])  # fmt: skip
+        own = [one["name"] for one in gone["sources"] if one["sector"] == "own"]
+        self.assertEqual(own, ["initech.example.com"])
         for key in (added["key"], "acme"):
             self.assertIn("no longer there", self._refused("DELETE", f"/sources/{key}", status=404))
 
@@ -633,10 +673,50 @@ class SourcesTest(DigestApiTest):
         ):
             with self.subTest(sentence=sentence):
                 self.reader.lists[url] = problem
-                detail = self._refused("POST", "/sources", {"url": url})
-                self.assertIn(sentence, detail)
-                self.assertNotIn("next look", detail)
-                self.assertNotIn("paste the text", detail)
+                for path in ("/sources", "/sources/check"):
+                    detail = self._refused("POST", path, {"url": url})
+                    self.assertIn(sentence, detail)
+                    self.assertNotIn("next look", detail)
+                    self.assertNotIn("paste the text", detail)
+
+    def test_a_list_is_checked_before_somebody_adds_it(self) -> None:
+        """How many jobs it has, which of them fit, and what it is called. Nothing is stored."""
+        board = "https://jobs.lever.co/umbrella"
+        jobs = [
+            opening(title, f"lever.co/umbrella/{n}", company="Umbrella", text=text)
+            for n, (title, text) in enumerate(
+                (("Chef", ""), ("Data Intern", ""), ("Software Intern", QUANT_TEXT))
+            )
+        ]
+        self.reader.lists[board] = harvest(*jobs, total=40, is_whole=False)
+        before = self._writes()
+        answer = self.client.post("/api/digest/sources/check", json={"url": board})
+        self.assertEqual(answer.status_code, 200, answer.text)
+        found = answer.json()
+        self.assertEqual(
+            {name: found[name] for name in ("name", "total", "read", "is_whole", "has_texts")},
+            {"name": "Umbrella", "total": 40, "read": 3, "is_whole": False, "has_texts": False},
+        )
+        self.assertEqual((found["fitting"], found["titles"][0]), (1, "Software Intern"))
+        self.assertIn("could read 3 of 40 jobs", found["message"])
+        self.assertEqual(self._writes(), before)
+
+    def test_a_list_with_a_problem_is_checked_again(self) -> None:
+        """What it says now is stored, whether it can be read or not."""
+        self.reader.lists[ACME.url] = UnreadablePageError(TOO_OFTEN, 429)
+        self.assertEqual(self._look()[-1][1]["digest"]["look"]["problems"], 1)
+        detail = self._refused("POST", "/sources/acme/check", writes=1)
+        self.assertIn("asks for a pause. Try again later.", detail)
+        self.reader.lists[ACME.url] = harvest(ENGINEER)
+        found = self.client.post("/api/digest/sources/acme/check").json()
+        self.assertEqual((found["name"], found["fitting"]), ("Acme", 1))
+        self.assertEqual(self._digest()["look"]["problems"], 0)
+        self.assertEqual(self._sources()["acme"]["status"], "read")
+        self.assertIn("no longer", self._refused("POST", "/sources/zenith/check", status=404))
+        # Its jobs come with the next look.
+        self.assertNotIn(ENGINEER.title, {job["title"] for job in self._digest()["jobs"]})
+        self._look()
+        self.assertIn(ENGINEER.title, {job["title"] for job in self._digest()["jobs"]})
 
     def test_only_the_address_of_a_page(self) -> None:
         """Nothing is asked for anything else."""
@@ -678,7 +758,9 @@ class SourcesTest(DigestApiTest):
         """The jobs of the look before stay."""
         self._look()
         self.reader.lists[ACME.url] = UnreadablePageError(TOO_OFTEN, 429)
-        acme = self._look()[-1][1]["digest"]["sources"][0]
+        with patch.object(digest_sources, "FRESH_FOR", datetime.timedelta()):
+            self._look()
+        acme = self._sources()["acme"]
         today = datetime.datetime.now().astimezone()
         paused = "The site asks for a pause. The next look tries again."
         self.assertEqual(

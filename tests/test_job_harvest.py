@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import io
 import json
 import socket
 import threading
 import unittest
-from contextlib import redirect_stdout
 from urllib.parse import parse_qs, urlsplit
 
-from scripts import check_job_sources
 from src.utils.job_fields import FIELDS
 from src.utils.job_harvest import (
     NOT_A_LIST,
@@ -21,7 +18,7 @@ from src.utils.job_harvest import (
     jobs_on,
 )
 from src.utils.job_lists import ListedJob
-from src.utils.job_sources import SOURCES, Source, searches_for
+from src.utils.job_sources import searches_for
 from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.running_work import RunStoppedError, stoppable_run
 from src.utils.site_answers import (
@@ -243,29 +240,8 @@ class PolitenessTest(unittest.TestCase):
         self.assertEqual(asked, [])
 
 
-class SourceTest(unittest.TestCase):
-    """Where the app looks, and the searches it prepares."""
-
-    def test_the_sources(self) -> None:
-        """Each has a key of its own, and an address that a person can open."""
-        self.assertEqual(len({source.key for source in SOURCES}), len(SOURCES))
-        for source in SOURCES:
-            with self.subTest(source=source.name):
-                self.assertRegex(source.url, r"^https://[\w./-]+$")
-                self.assertRegex(source.key, r"^[\w.-]+$")
-                self.assertNotIn(":", source.name)
-        employer = next(source for source in SOURCES if source.is_employer)
-        self.assertEqual(employer.lists_for({"quant"}, {"internship"}), (employer.url,))
-
-    def test_a_site_with_many_employers_is_searched(self) -> None:
-        """For the fields and levels of the person only; it can have no list for them."""
-        site = next(source for source in SOURCES if not source.is_employer)
-        lists = site.lists_for({"quant", "data"}, {"internship", "apprenticeship"})
-        asked = [parse_qs(urlsplit(url).query) for url in lists]
-        self.assertEqual({query["type"][0] for query in asked}, {"stage", "alternance"})
-        self.assertIn("quantitatif", {query["q"][0] for query in asked})
-        self.assertNotIn("logiciel", {query["q"][0] for query in asked})
-        self.assertEqual(site.lists_for({"quant"}, {"regular"}), [])
+class SearchTest(unittest.TestCase):
+    """The searches that the app prepares."""
 
     def test_searches_for_sites_that_no_program_may_read(self) -> None:
         """With words instead of the filters of a site, which hide what employers left out."""
@@ -289,26 +265,6 @@ class SourceTest(unittest.TestCase):
         linkedin = parse_qs(urlsplit(searches[0].url).query)
         self.assertNotIn("location", linkedin)
         self.assertNotIn("intern", linkedin["keywords"][0])
-
-    def test_the_check_of_the_sources(self) -> None:
-        """It says which one has a problem, or belongs to somebody else."""
-        source = Source("acme", "Acme Capital", "https://boards.greenhouse.io/acme", "quant")
-        job = OpenJob("Engineer", "https://x.example/1", company="Acme")
-        self.assertEqual(
-            check_job_sources.describe(source, Harvest((job,), 1, True)),
-            "  Acme Capital: 1 of 1 (Acme)",
-        )
-        other = Harvest((OpenJob("Welder", "https://x.example/1", company="Zenith"),), 1, True)
-        self.assertTrue(check_job_sources.describe(source, other).startswith("? "))
-        self.assertTrue(check_job_sources.describe(source, Harvest((), 0, True)).startswith("? "))
-        name = "https://boards-api.greenhouse.io/v1/boards/imc/jobs"
-        found = {"jobs": [{"title": "Trader", "absolute_url": "https://imc.example/1"}]}
-        said = io.StringIO()
-        with redirect_stdout(said):
-            self.assertEqual(check_job_sources.main(["IMC"], reader_for({name: found})), 0)
-            self.assertEqual(check_job_sources.main(["IMC"], reader_for({name: 404})), 1)
-        self.assertIn("  IMC Trading: 1 of 1", said.getvalue())
-        self.assertIn("! IMC Trading: This page no longer exists", said.getvalue())
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import datetime
 import threading
 import unittest
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Any
 from unittest.mock import patch
 
@@ -14,7 +15,7 @@ from pymongo.errors import ConnectionFailure
 from src.api.digest_schemas import LookProgress
 from src.db.found_jobs import FoundJobStore
 from src.db.job_digest import DigestStore, LookOvertakenError, StoredDigest
-from src.utils import digest_look
+from src.utils import digest_look, digest_sources
 from src.utils.digest_fit import JobJudge
 from src.utils.digest_look import Look, LookEnd, LookPlan, OfflineError
 from src.utils.digest_person import read_person
@@ -22,6 +23,7 @@ from src.utils.digest_relevance import Followed, Relevance
 from src.utils.found_jobs import FoundJob
 from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED
 from src.utils.job_sources import Source
+from src.utils.job_wishes import WantedPlace
 from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.running_work import RunStoppedError, raise_if_stopped, stoppable_run
 from src.utils.site_answers import GONE, LOGIN, TOO_OFTEN, UnreadablePageError
@@ -70,7 +72,7 @@ class Digest:
 
     def look(self, reader: FakeReader, end: LookEnd | None = None) -> Look:
         """The rest of the last look."""
-        stored = self.digests.read()
+        stored = self.stored
         assert stored.look is not None
         keys = frozenset(source.key for source in self.sources)
         relevance = Relevance(JobJudge(self.person, self.wanted), keys, Followed())
@@ -84,15 +86,16 @@ class Digest:
         )
 
     def run(self, reader: FakeReader, *, goes_on: bool = False) -> list[LookProgress]:
-        """A whole look."""
+        """A whole look, long after the one before."""
         if not goes_on:
             self.begin()
-        return list(self.look(reader).run())
+        with patch.object(digest_sources, "FRESH_FOR", datetime.timedelta()):
+            return list(self.look(reader).run())
 
     @property
     def stored(self) -> StoredDigest:
         """What is stored besides the jobs."""
-        return self.digests.read()
+        return self.digests.read(is_brief=False)
 
     @property
     def jobs(self) -> dict[str, FoundJob]:
@@ -125,9 +128,12 @@ class LookTest(unittest.TestCase):
         self.assertEqual(jobs[ENGINEER.title].company, "Acme")
         self.assertEqual(jobs[ENGINEER.title].countries, ("France",))
         self.assertTrue(all(job.text for job in jobs.values()))
-        self.assertEqual((steps[0].done, steps[0].total), (0, 3))
+        self.assertEqual((steps[0].phase, steps[0].done, steps[0].total), ("lists", 0, 3))
+        lists = [step for step in steps if step.phase == "lists"][-1]
+        self.assertEqual((lists.done, lists.read_jobs, lists.new_jobs), (3, 5, 2), lists)
         last = steps[-1]
-        self.assertEqual((last.done, last.read_jobs, last.new_jobs), (3, 5, 3), last)
+        self.assertEqual((last.phase, last.done, last.total), ("texts", 2, 2))
+        self.assertEqual((last.read_jobs, last.new_jobs), (5, 3), last)
         self.assertIsNotNone(digest.stored.look and digest.stored.look.finished_at)
         acme = digest.stored.states["acme"]
         self.assertEqual((acme.status, acme.total, acme.read, acme.fitting), ("read", 3, 3, 1))
@@ -138,8 +144,8 @@ class LookTest(unittest.TestCase):
         digest = Digest(INITECH)
         reader = FakeReader(_lists(initech=[UNCLEAR]), {UNCLEAR.url: SALES_TEXT})
         self.assertEqual(digest.run(reader)[-1].new_jobs, 0)
-        self.assertEqual(digest.stored.states["initech"].left_out[0].why, "field")
         digest.run(reader)
+        self.assertEqual(digest.stored.states["initech"].left_out[0].why, "field")
         self.assertEqual(reader.opened, [UNCLEAR.url])
 
     def test_a_second_look_finds_only_what_is_new(self) -> None:
@@ -222,7 +228,7 @@ class LookTest(unittest.TestCase):
 
     def test_unknown_company_and_place_come_from_the_page(self) -> None:
         """A list of many employers does not always say them."""
-        site = Source("board", "Board", "https://board.example.com", "job_sites", False)
+        site = Source("board", "Board", "https://board.example.com", is_employer=False)
         job = opening("Data Science Intern", "board.example.com/j/1", places=())
         page = OpenJob(job.title, job.url, "Umbrella", ("Rome, Italy",), text=QUANT_TEXT)
         digest = Digest(site, fields=["data"])
@@ -230,16 +236,60 @@ class LookTest(unittest.TestCase):
         found = digest.jobs[job.title]
         self.assertEqual((found.company, found.countries), ("Umbrella", ("Italy",)))
 
-    def test_no_list_for_what_is_looked_for(self) -> None:
-        """A site can have lists for other levels only."""
-        site = Source(
-            "board", "Board", "https://board.example.com", "job_sites", False, lambda *_: ()
-        )
-        digest = Digest(site)
-        digest.run(FakeReader())
-        state = digest.stored.states["board"]
-        self.assertEqual((state.status, state.read), ("read", 0))
-        self.assertIn("no list for the levels", state.message)
+    def test_a_job_that_can_be_anywhere_waits_for_its_page(self) -> None:
+        """Whoever looks in one country is not shown jobs that are most likely elsewhere."""
+        jobs = [
+            opening(f"Software Intern {n}", f"acme.example.com/j/{n}", places=()) for n in "abc"
+        ]
+        pages = {
+            jobs[0].url: replace(jobs[0], places=("Lyon, France",), text=QUANT_TEXT),
+            jobs[1].url: replace(jobs[1], places=("Pune, India",), text=QUANT_TEXT + "b"),
+        }
+        digest = Digest(ACME, places=(WantedPlace("France"),))
+        reader = FakeReader(_lists(acme=jobs), pages)
+        with patch.object(digest_look, "MAX_PAGES", 0):
+            digest.run(reader)
+            self.assertEqual(digest.jobs, {})
+            self.assertEqual(digest.stored.states["acme"].waiting, 3)
+        digest.run(reader)
+        judge = JobJudge(digest.person, digest.wanted)
+        shown = {title for title, job in digest.jobs.items() if not judge.judge(job).left_out}
+        # The page of the last one cannot be read, so nobody knows it.
+        self.assertEqual(shown, {jobs[0].title, jobs[2].title})
+        # Without a country, nothing has to be known.
+        anywhere = Digest(ACME)
+        with patch.object(digest_look, "MAX_PAGES", 0):
+            anywhere.run(FakeReader(_lists(acme=jobs)))
+        self.assertEqual(len(anywhere.jobs), 3)
+
+    def test_pages_that_take_too_long_wait_for_the_next_look(self) -> None:
+        """A site can ask for ten seconds between two of them."""
+        digest = Digest(ACME)
+        reader = FakeReader(_lists(acme=[ENGINEER]), {ENGINEER.url: QUANT_TEXT})
+        with patch.object(digest_look, "MAX_PAGE_SECONDS", -1.0):
+            steps = digest.run(reader)
+        self.assertEqual((steps[-1].done, steps[-1].total, reader.opened), (1, 1, []))
+        self.assertIsNotNone(digest.stored.look and digest.stored.look.finished_at)
+        self.assertEqual(digest.stored.states["acme"].waiting, 1)
+        digest.run(reader)
+        self.assertTrue(digest.jobs[ENGINEER.title].text)
+
+    def test_a_list_that_names_no_place(self) -> None:
+        """An employer in one country looks for people there."""
+        bakery = employer("bakery", "Bakery · パン屋", home="JP")
+        digest = Digest(bakery, fields=["hospitality"])
+        digest.run(FakeReader(_lists(bakery=[opening("Barista Intern", "x/1", places=())])))
+        [job] = digest.jobs.values()
+        self.assertEqual((job.company, job.countries), ("Bakery", ("Japan",)))
+
+    def test_many_lists_are_remembered_in_a_few_writes(self) -> None:
+        """One question for each of thousands of lists would take longer than reading them."""
+        sources = [employer(f"site{number}") for number in range(45)]
+        digest = Digest(*sources)
+        reader = FakeReader({source.url: harvest() for source in sources})
+        digest.run(reader)
+        self.assertEqual(len(digest.stored.states), 45)
+        self.assertLessEqual(digest.db.digestSources.writes, 4)
 
 
 class SameJobTest(unittest.TestCase):
@@ -329,6 +379,8 @@ class ClosedTest(unittest.TestCase):
         status, message = self._after(harvest(TRADER, total=40, is_whole=False))
         self.assertEqual((status, message), ("partly", "The app could read 1 of 40 jobs."))
         self.assertEqual(self._closed(), set())
+        _, message = self._after(harvest(TRADER, is_whole=False))
+        self.assertEqual(message, "The app could not read this list to its end.")
 
     def test_a_list_that_is_suddenly_much_shorter_counts_the_second_time(self) -> None:
         """A changed site looks just like that."""
@@ -400,7 +452,7 @@ class InterruptedLookTest(unittest.TestCase):
         self.assertEqual({state.status for state in stored.states.values()}, {"read"})
 
     def _one_at_a_time(self) -> Any:
-        return patch.object(digest_look, "SOURCES_AT_ONCE", 1)
+        return patch.object(digest_look, "SITES_AT_ONCE", 1)
 
     def test_every_write_can_be_the_last_one(self) -> None:
         """
@@ -421,7 +473,7 @@ class InterruptedLookTest(unittest.TestCase):
                 return call
 
             self.digest.begin()
-            writes = ("insert_one", "update_one", "update_many", "delete_many")
+            writes = ("insert_one", "update_one", "update_many", "delete_many", "bulk_write")
             dying: dict[str, Any] = {
                 name: dies(getattr(StrictCollection, name), left) for name in writes
             }
@@ -438,13 +490,13 @@ class InterruptedLookTest(unittest.TestCase):
             with self.subTest(killed_at=killed_at):
                 steps = self.digest.run(self.reader, goes_on=True)
                 self._expect_everything()
-                self.assertEqual((steps[-1].done, steps[-1].read_jobs), (3, 3))
+                self.assertEqual((steps[-1].done, steps[-1].read_jobs), (steps[-1].total, 3))
 
     def test_the_jobs_of_a_source_are_there_before_its_state(self) -> None:
         """Killed in between, the source is read once more, and its jobs are there once."""
         self.digest.begin()
         with (
-            patch.object(DigestStore, "save_state", side_effect=ConnectionFailure("gone")),
+            patch.object(DigestStore, "save_states", side_effect=ConnectionFailure("gone")),
             self.assertRaises(ConnectionFailure),
         ):
             list(self.digest.look(self.reader).run())
@@ -454,7 +506,9 @@ class InterruptedLookTest(unittest.TestCase):
         self._expect_everything()
 
     def test_a_stopped_look_goes_on_with_what_is_left(self) -> None:
-        """What was read is not read again."""
+        """What was read is not read again, unless its new jobs still need their texts."""
+        whole = replace(ENGINEER, text=QUANT_TEXT * 2)
+        self.reader.lists |= _lists(acme=[whole])
         self.digest.begin()
         stop = threading.Event()
 
@@ -540,6 +594,16 @@ class InterruptedLookTest(unittest.TestCase):
         self.digest.run(self.reader, goes_on=True)
         self._expect_everything()
 
+    def test_a_missing_connection_is_noticed_before_all_sites_were_asked(self) -> None:
+        """Thousands of sites that nobody can reach would take a long time."""
+        sites = [employer(f"site{number}") for number in range(60)]
+        digest = Digest(*sites)
+        digest.begin()
+        reader = FakeReader()
+        with self._one_at_a_time(), self.assertRaises(OfflineError):
+            list(digest.look(reader).run())
+        self.assertEqual(len(reader.asked), 12)
+
     def test_one_site_without_an_answer_is_told_and_done(self) -> None:
         """The others were reached, so the connection is there."""
         del self.reader.lists[ACME.url]
@@ -563,17 +627,81 @@ class InterruptedLookTest(unittest.TestCase):
         self.assertEqual(self.reader.asked, [])
 
 
+class FreshListTest(unittest.TestCase):
+    """A look right after another one, which is allowed at any time."""
+
+    def setUp(self) -> None:
+        self.digest = Digest(ACME, GLOBEX)
+        self.reader = FakeReader(_lists(acme=[ENGINEER], globex=[TRADER]), {ENGINEER.url: "?"})
+
+    def _asked_again(self) -> list[str]:
+        self.reader.asked.clear()
+        self.digest.begin()
+        steps = list(self.digest.look(self.reader).run())
+        self.assertEqual(steps[-1].read_jobs, 2)
+        return self.reader.asked
+
+    def test_a_list_that_was_just_read_is_not_asked_again(self) -> None:
+        """It counts as read by the new look, too, so that going on does not read it, either."""
+        self.digest.run(self.reader)
+        self.assertEqual(self._asked_again(), [])
+        self.assertTrue(all(self.digest.stored.is_done(key) for key in ("acme", "globex")))
+
+    def test_other_wishes_read_it_again(self) -> None:
+        """The site was asked for something else then."""
+        self.digest.run(self.reader)
+        self.digest.wanted = replace(self.digest.wanted, posted_since="2026-01-01")
+        self.assertEqual(self._asked_again(), [ACME.url, GLOBEX.url])
+
+    def test_a_list_that_had_a_problem_is_asked_again(self) -> None:
+        """That is why somebody looks once more."""
+        self.reader.lists |= _lists(globex=UnreadablePageError(TOO_OFTEN, 429))
+        self.digest.run(self.reader)
+        self.reader.lists |= _lists(globex=[TRADER])
+        self.assertEqual(self._asked_again(), [GLOBEX.url])
+
+
+class RoomTest(unittest.TestCase):
+    """More jobs than anybody looks through."""
+
+    def _found(self, digest: Digest, *days: int) -> set[str]:
+        jobs = [
+            opening(
+                f"Software Intern {day}", f"acme.example.com/j/{day}",
+                text=QUANT_TEXT + str(day), posted_at=f"2026-12-{day:02}",
+            )
+            for day in days
+        ]  # fmt: skip
+        with patch.object(digest_look, "MAX_JOBS", 3):
+            digest.run(FakeReader(_lists(acme=jobs)))
+        return {title.removeprefix("Software Intern ") for title in digest.jobs}
+
+    def test_only_the_newest_jobs_are_kept(self) -> None:
+        """How many were not is told."""
+        digest = Digest(ACME)
+        self.assertEqual(self._found(digest, 3, 9, 1, 7, 5, 2), {"9", "7", "5"})
+        look = digest.stored.look
+        self.assertEqual(look and look.not_kept, 3)
+
+    def test_a_newer_job_takes_the_place_of_a_stored_one(self) -> None:
+        """Jobs that the person saved are not part of the count, and never leave."""
+        digest = Digest(ACME)
+        self._found(digest, 3, 5, 7)
+        digest.store.decide(str(digest.jobs["Software Intern 3"].id), "saved")
+        self.assertEqual(self._found(digest, 3, 5, 7, 8, 9), {"3", "7", "8", "9"})
+
+
 class LongListTest(unittest.TestCase):
     """What the record can hold."""
 
-    def test_only_a_hundred_jobs_that_were_left_out_are_named(self) -> None:
+    def test_only_some_jobs_that_were_left_out_are_named(self) -> None:
         """Those of another level are not, because nobody misses them."""
-        jobs = [opening(f"Sales Intern {n}", f"acme.example.com/j/{n}") for n in range(150)]
+        jobs = [opening(f"Sales Intern {n}", f"acme.example.com/j/{n}") for n in range(40)]
         long = opening("Sales Intern", f"acme.example.com/j/{'x' * 600}")
         digest = Digest(ACME)
         digest.run(FakeReader(_lists(acme=[MANAGER, long, *jobs])))
         left_out = digest.stored.states["acme"].left_out
-        self.assertEqual(len(left_out), 100)
+        self.assertEqual(len(left_out), 25)
         self.assertEqual(left_out[0].title, "Sales Intern 0")
 
     def test_an_address_that_nobody_can_open_costs_only_its_job(self) -> None:

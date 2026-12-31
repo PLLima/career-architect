@@ -227,6 +227,10 @@ class KnownJobs:
     def __iter__(self) -> Iterator[FoundJob]:
         return iter(tuple(self._jobs.values()))
 
+    def at(self, identity: str) -> FoundJob | None:
+        """The job of this identity."""
+        return self._jobs.get(identity)
+
     def find(self, job: FoundJob, *, but: str = "") -> FoundJob | None:
         """The first job that was found of those that are the same, except for one identity."""
         for sign in _signs_of(job):

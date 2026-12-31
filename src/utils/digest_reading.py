@@ -14,15 +14,14 @@ from dataclasses import dataclass, field, replace
 from typing import Final
 
 from src.api.digest_schemas import SourceStatus
-from src.db.job_digest import LeftOut, ListMemory, SourceState
+from src.db.digest_states import LeftOut, ListMemory, SourceState
 from src.utils.count_of import count_of
 from src.utils.found_jobs import FoundJob, found_job, seen_again
-from src.utils.job_fields import FIELDS
 from src.utils.job_harvest import NOT_A_LIST, NOT_ALLOWED, JobReader
-from src.utils.job_levels import CHOSEN_LEVELS, JobLevel
 from src.utils.job_sources import Source
-from src.utils.job_wishes import Judgment, Wanted
+from src.utils.job_wishes import Judgment
 from src.utils.local_time import stored_now
+from src.utils.narrowed_lists import Sought, english_name
 from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.site_answers import (
     BROWSER_ONLY,
@@ -36,7 +35,7 @@ from src.utils.site_answers import (
 
 logger = logging.getLogger(__name__)
 
-MAX_LEFT_OUT: Final = 100
+MAX_LEFT_OUT: Final = 25
 # A list with at least so many jobs does not lose more than half of them from one look to the
 # next. When it seems so, its site may only have changed.
 MIN_TO_NOTICE: Final = 10
@@ -58,6 +57,7 @@ FAR_FEWER = (
     "This list has far fewer jobs than before. The missing ones stay open until the next look "
     "finds the same."
 )
+NOT_TO_ITS_END = "The app could not read this list to its end."
 _CONNECTION: Final = frozenset({NOT_FOUND, NOT_REACHED, TOO_SLOW})
 
 
@@ -134,7 +134,7 @@ class SourceFind:
     # By their identities, in the order of the lists: as they are kept, and as they were read.
     jobs: dict[str, tuple[FoundJob, OpenJob]] = field(default_factory=dict)
     judged: dict[str, Judgment] = field(default_factory=dict)
-    # How many pages the next look has to open.
+    # How many pages have to be opened to know what its new jobs are about.
     waiting: int = 0
 
     @property
@@ -165,14 +165,14 @@ class SourceFind:
         """Whether the source had a list of this key once, and reads it never again."""
         if not key.startswith(f"{self.source.key} "):
             return False
-        every = self.source.lists_for(FIELDS, CHOSEN_LEVELS)
-        return key not in {list_key(self.source, url) for url in every}
+        every = self.source.every_list()
+        return every is not None and key not in {list_key(self.source, url) for url in every}
 
 
-def _read_list(reader: JobReader, url: str) -> ReadList:
+def _read_list(reader: JobReader, source: Source, url: str, sought: Sought) -> ReadList:
     """A list, or why it cannot be read. One that fails never costs the others."""
     try:
-        return ReadList(url, reader.read_list(url))
+        return ReadList(url, reader.read_list(url, source.system, sought))
     except UnreadablePageError as exc:
         return ReadList(url, problem=exc)
     except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
@@ -180,19 +180,25 @@ def _read_list(reader: JobReader, url: str) -> ReadList:
         return ReadList(url, problem=UnreadablePageError(NOT_READ))
 
 
+def _completed(listed: OpenJob, source: Source) -> OpenJob:
+    """A job with what a list of one employer does not say, because everybody knows it there."""
+    if source.employer and not listed.company:
+        listed = replace(listed, company=source.employer)
+    if source.home and not listed.places:
+        listed = replace(listed, places=(english_name(source.home),))
+    return listed
+
+
 def read_source(
-    reader: JobReader, source: Source, wanted: Wanted, before: SourceState | None
+    reader: JobReader, source: Source, sought: Sought, before: SourceState | None = None
 ) -> SourceFind:
     """All jobs of a source."""
-    levels: list[JobLevel] = [level for level in CHOSEN_LEVELS if level in wanted.levels]
-    urls = source.lists_for(wanted.fields, levels)
-    found = SourceFind(source, [_read_list(reader, url) for url in urls], before)
+    urls = source.lists_for(sought)
+    found = SourceFind(source, [_read_list(reader, source, url, sought) for url in urls], before)
     now = stored_now()
     for read in found.lists:
         for listed in read.harvest.jobs if read.harvest else ():
-            # The list of one employer does not always say its name.
-            is_unnamed = source.is_employer and not listed.company
-            named = replace(listed, company=source.name) if is_unnamed else listed
+            named = _completed(listed, source)
             on_list = [list_key(source, read.url)]
             job = found_job(named, source=source.key, lists=on_list, now=now)
             if job is not None:
@@ -233,12 +239,15 @@ def _what_is_missing(found: SourceFind, total: int) -> str:
         return problems[0].in_a_look
     if any(read.is_suddenly_smaller(found.memory_of(read.url)) for read in found.lists):
         return FAR_FEWER
-    if all(read.is_whole for read in found.lists):
+    # Of a large career site, the app reads only a part on purpose.
+    if found.source.system or all(read.is_whole for read in found.lists):
         return ""
+    if total <= len(found.jobs):
+        return NOT_TO_ITS_END
     return f"The app could read {len(found.jobs)} of {count_of(total, 'job')}."
 
 
-def state_of(found: SourceFind, look: str) -> SourceState:
+def state_of(found: SourceFind, look: str, wishes: str = "") -> SourceState:
     """What is stored about a source, once its jobs are."""
     lists = tuple(_remembered(found))
     problems = [told_of(read.problem) for read in found.lists if read.problem]
@@ -246,9 +255,8 @@ def state_of(found: SourceFind, look: str) -> SourceState:
         # The jobs, and what else the look before found, stay as they are.
         told = problems[0]
         before = found.before or SourceState(look=look, status=told.status)
-        return before.model_copy(
-            update={"look": look, "status": told.status, "message": told.in_a_look}
-        )
+        news = {"look": look, "status": told.status, "message": told.in_a_look, "waiting": 0}
+        return before.model_copy(update={**news, "asked_at": stored_now()})
     harvests = [read.harvest for read in found.lists if read.harvest]
     total = len(found.jobs) + sum(max(0, h.total - len(h.jobs)) for h in harvests)
     missing = _what_is_missing(found, total)
@@ -256,12 +264,15 @@ def state_of(found: SourceFind, look: str) -> SourceState:
         look=look,
         status="partly" if missing else "read",
         message=missing if found.lists else NOTHING_THERE,
+        asked_at=stored_now(),
         read_at=stored_now(),
+        wishes=wishes,
         total=total,
         read=len(found.jobs),
         fitting=found.fitting,
         waiting=found.waiting,
-        is_whole=not missing,
+        is_whole=all(read.is_whole for read in found.lists),
+        is_newest=any(read.harvest and read.harvest.is_newest for read in found.lists),
         left_out=tuple(_left_out_of(found))[:MAX_LEFT_OUT],
         lists=lists,
     )

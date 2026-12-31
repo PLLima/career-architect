@@ -17,7 +17,7 @@ from typing import Any, Final
 from urllib.parse import quote, urlencode, urljoin, urlsplit
 
 from src.utils.company_sites import company_site
-from src.utils.job_boards import Ask, Asked, data_in
+from src.utils.job_boards import Ask, Asked, data_in, teamtailor
 from src.utils.job_sitemaps import sitemap
 from src.utils.local_time import local_now
 from src.utils.narrowed_lists import (
@@ -69,6 +69,9 @@ def _successfactors(site: str, country: str, start: int = 0) -> Ask:
 
     def read(answer: Answer) -> Asked | None:
         root = read_tree(answer.text)
+        if any(one.attributes.get("id") == "noresults" for one in root.every("div")):
+            # Below it, the site can show jobs of other countries.
+            return Asked([])
         jobs = []
         rows = [row for row in root.every("tr") if _is(row, "data-row")]
         for row in rows:
@@ -363,17 +366,21 @@ def career_site(system: str, url: str, sought: Sought) -> Ask | None:
     """
     site = url.rstrip("/")
     countries = sought.countries or ("",)
+    ask: Ask | None
     match system:
         case "successfactors":
-            return in_turn([_successfactors(site, country) for country in countries])
+            ask = in_turn([_successfactors(site, country) for country in countries])
         case "phenom":
-            return _phenom(site, sought)
+            ask = _phenom(site, sought)
         case "radancy":
-            return _radancy(site, sought)
+            ask = _radancy(site, sought)
         case "workday":
-            return _workday(site, sought, _days_before)
+            ask = _workday(site, sought, _days_before)
         case "sitemap":
-            return sitemap(url)
+            ask = sitemap(url)
+        case "teamtailor":
+            ask = teamtailor(urlsplit(url).netloc)
         case _:
             name = str(urlsplit(url).hostname).removesuffix(".jobs")
-            return company_site(system, name, sought)
+            ask = company_site(system, name, sought)
+    return ask

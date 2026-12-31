@@ -14,11 +14,12 @@ from src.utils.digest_person import FieldOrigin
 from src.utils.entry_checks import check_line
 from src.utils.found_jobs import MAX_NAME_CHARS, Decision
 from src.utils.job_levels import ChosenLevel, JobLevel
-from src.utils.job_sources import SEARCH_SITES, SourceGroup
+from src.utils.job_sources import SEARCH_SITES
 from src.utils.job_terms import ContractKind, Hours, Months, Pay, Workplace
 from src.utils.job_wishes import LeftOutReason, OpenPoint
 
-MAX_SWITCHED: Final = 200
+# All of them can be switched at once.
+MAX_SWITCHED: Final = 5_000
 MAX_SOURCE_NAME: Final = 100
 
 SITE_HINT = "Choose the site from the list."
@@ -27,6 +28,7 @@ ADDRESS_HINT = "Enter the whole address of the list, such as https://example.com
 
 SourceStatus = Literal["never", "read", "partly", "refused", "failed", "gone"]
 LookStateName = Literal["never", "running", "unfinished", "finished"]
+LookPhase = Literal["lists", "texts"]
 
 
 def _line(most: int, needed: str = "") -> BeforeValidator:
@@ -63,6 +65,12 @@ class NewSource(BaseModel):
 
     url: Annotated[str, _line(2_000, ADDRESS_HINT)]
     name: Annotated[str, _line(MAX_SOURCE_NAME)] = ""
+
+
+class AskedList(BaseModel):
+    """The address of a list that somebody thinks of adding."""
+
+    url: Annotated[str, _line(2_000, ADDRESS_HINT)]
 
 
 class LookRequest(BaseModel):
@@ -134,21 +142,60 @@ class LeftOutJob(BaseModel):
     why: LeftOutReason
 
 
+class Sector(BaseModel):
+    """A chapter of the lists."""
+
+    key: str
+    name: str
+
+
 class DigestSource(BaseModel):
     """Where jobs are looked for, and what the last look found there."""
 
     key: str
     name: str
     url: str
-    group: SourceGroup
+    sector: str
+    # The names of the countries and the fields in which it had jobs, those with the most first.
+    countries: list[str]
+    is_everywhere: bool
+    fields: list[str]
     is_on: bool
+    # Whether the next look reads it, because it can have a job for the person.
+    is_wanted: bool
     read_at: str | None = None
     status: SourceStatus = "never"
+    # Whether only its newest jobs are read, because there are too many.
+    is_newest: bool = False
     message: str = ""
     total: int = 0
     read: int = 0
     fitting: int = 0
     left_out: list[LeftOutJob] = Field(default_factory=list)
+
+
+class DigestSources(BaseModel):
+    """All lists, with the chapters in the order in which they are shown."""
+
+    sectors: list[Sector]
+    sources: list[DigestSource]
+
+
+class ListCheck(BaseModel):
+    """What was found at the address of a list."""
+
+    url: str
+    # What the app would call it.
+    name: str
+    total: int
+    read: int
+    is_whole: bool
+    is_newest: bool
+    # Whether the list says what its jobs are about, so that no page has to be opened.
+    has_texts: bool
+    fitting: int
+    titles: list[str]
+    message: str
 
 
 class DigestSearch(BaseModel):
@@ -233,7 +280,13 @@ class LookState(BaseModel):
     is_due: bool = False
     # Whether no field of work is known yet, so that a look could find nothing.
     needs_wish: bool = False
-    left_today: int
+    starts_by_itself: bool
+    reads_all: bool
+    # How many lists the next look reads, of how many that are on.
+    lists: int
+    lists_on: int
+    # Those that could not be read, or only in part.
+    problems: int = 0
     read_jobs: int = 0
     # Pages that the next look opens, because one look opens only so many.
     waiting_pages: int = 0
@@ -245,11 +298,11 @@ class Digest(BaseModel):
     settings: DigestSettings
     defaults: DigestDefaults
     fields: list[DigestField]
-    sources: list[DigestSource]
-    searches: list[DigestSearch]
     jobs: list[FoundJobSchema]
     # The most first. They are there again as soon as that wish changes.
     hidden: list[HiddenJobs]
+    # Jobs that fit, but for which there was no room.
+    not_kept: int
     look: LookState
 
 
@@ -264,8 +317,9 @@ class CopiedPageResult(BaseModel):
 
 
 class LookProgress(BaseModel):
-    """How far a look is."""
+    """How far a look is: first it reads the lists, and then what new jobs are about."""
 
+    phase: LookPhase = "lists"
     done: int
     total: int
     source: str

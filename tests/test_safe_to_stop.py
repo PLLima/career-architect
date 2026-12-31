@@ -67,6 +67,7 @@ SAVES = {
     ("DELETE", "/api/applications/{application_id}"),
     ("POST", "/api/companies/look-up-again"),
     ("PUT", "/api/digest/settings"),
+    ("PUT", "/api/digest/routine"),
     ("PUT", "/api/digest/sources"),
     ("DELETE", "/api/digest/sources/{key}"),
     ("POST", "/api/digest/copied-page"),
@@ -95,6 +96,8 @@ CAN_END_ANYWHERE = {
     ("POST", "/api/applications/{application_id}/match"),
     ("POST", "/api/digest/look"),
     ("POST", "/api/digest/sources"),
+    ("POST", "/api/digest/sources/check"),
+    ("POST", "/api/digest/sources/{key}/check"),
     ("POST", "/api/digest/jobs/{job_id}/text"),
 }
 

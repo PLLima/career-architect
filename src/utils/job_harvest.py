@@ -207,12 +207,21 @@ def jobs_on(listed: Iterable[ListedJob]) -> tuple[OpenJob, ...]:
     return tidied(map(_from_page, listed))
 
 
+# What some sites write behind the title of every job.
+_LABEL = re.compile(
+    r"\s+(?:job details?|job description|detalles? del (?:puesto|empleo)|detalhes da vaga"
+    r"|d[ée]tails? (?:du poste|de l[’']offre)|stellendetails?|jobdetails?)$",
+    re.IGNORECASE,
+)
+
+
 def _titled(job: OpenJob, title: str) -> OpenJob:
     """
     A job with the title of its page, when that has the words of the address that the title was
     guessed from. Sites write their own name behind it.
     """
     shown = re.split(r"\s[|–—]\s|\s-\s(?=[^-]*$)", title)[0].strip(" -–—|")
+    shown = _LABEL.sub("", shown)
     words, said = (set(re.findall(r"\w{3,}", nfkd_key(text))) for text in (job.title, shown))
     if not job.is_title_guessed or not said or len(words & said) * 2 < len(said):
         return job
@@ -325,7 +334,8 @@ class JobReader:
         if listed is None:
             raise UnreadablePageError(NOT_A_LIST)
         jobs = jobs_on(listed.listed)
-        is_whole = listed.is_whole and len(jobs) == len(listed.listed)
+        # A job that is there twice is no problem, but one that cannot be stored is.
+        is_whole = listed.is_whole and len(jobs) == len({one.url for one in listed.listed})
         is_newest = system in _NEWEST_FIRST and not is_whole
         return Harvest(jobs, max(listed.total, len(jobs)), is_whole, is_newest)
 

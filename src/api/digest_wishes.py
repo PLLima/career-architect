@@ -223,8 +223,6 @@ _Levels = Annotated[
 class DigestSettings(BaseModel):
     """What somebody looks for. `None` follows the Career Database, or does not matter."""
 
-    # Whether the first opening of a day looks for new jobs, once the person did it by hand.
-    starts_by_itself: StrictBool = True
     fields: Annotated[list[str], list_of(_field, MAX_FIELDS, "fields")] | None = None
     levels: _Levels | None = None
     # None is everywhere.
@@ -268,6 +266,15 @@ class DigestSettings(BaseModel):
             if twice := next((name for name in countries if countries.count(name) > 1), ""):
                 raise ValueError(f"{twice} is there twice: remove one of them.")
         return self
+
+
+class DigestRoutine(BaseModel):
+    """When a look begins by itself, and how much it reads."""
+
+    # Whether the first opening of a day looks for new jobs, once the person did it by hand.
+    starts_by_itself: StrictBool = True
+    # Whether a look reads every list that is on, or those that can have a job for the person.
+    reads_all: StrictBool = False
 
 
 def settings_now(person: Person, stored: DigestSettings) -> DigestSettings:

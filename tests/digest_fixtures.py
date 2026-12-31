@@ -9,6 +9,7 @@ from typing import Any
 from bson.objectid import ObjectId
 
 from src.utils.job_sources import Source
+from src.utils.narrowed_lists import ANYTHING, Sought
 from src.utils.open_jobs import Harvest, OpenJob
 from src.utils.running_work import raise_if_stopped
 from src.utils.site_answers import NOT_REACHED, UnreadablePageError
@@ -41,9 +42,10 @@ def student(**sections: Any) -> dict[str, Any]:
     }
 
 
-def employer(key: str, name: str = "") -> Source:
+def employer(key: str, name: str = "", **known: Any) -> Source:
     """A source with the jobs of one employer."""
-    return Source(key, name or key.title(), f"https://jobs.{key}.example.com/open", "technology")
+    url = f"https://jobs.{key}.example.com/open"
+    return Source(key, name or key.title(), url, sectors=("software",), **known)
 
 
 def opening(title: str, path: str, **said: Any) -> OpenJob:
@@ -71,13 +73,16 @@ class FakeReader:
         self.lists, self.pages = dict(lists or {}), dict(pages or {})
         self.asked: list[str] = []
         self.opened: list[str] = []
+        # What the last list was asked for.
+        self.sought = ANYTHING
         self._lock = threading.Lock()
 
-    def read_list(self, url: str) -> Harvest:
+    def read_list(self, url: str, _system: str = "", sought: Sought = ANYTHING) -> Harvest:
         """What a list says; a site that nobody invented cannot be reached."""
         raise_if_stopped()
         with self._lock:
             self.asked.append(url)
+            self.sought = sought
         answer = self.lists.get(url, UnreadablePageError(NOT_REACHED))
         if isinstance(answer, Exception):
             raise answer

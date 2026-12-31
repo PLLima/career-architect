@@ -417,7 +417,7 @@ _COMPANY: dict[str, Shape] = {
 
 # The Job Digest has had one form only, and the app checks its records whenever it reads them, so
 # there is nothing to convert. What cannot be read there is found again by the next look.
-NEVER_CONVERTED: Final = ("jobDigests", "foundJobs")
+NEVER_CONVERTED: Final = ("jobDigests", "foundJobs", "digestSources")
 
 # Every collection that is converted, in this order: an application takes over what its posting
 # still says before the posting loses it.

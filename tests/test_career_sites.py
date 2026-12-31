@@ -93,6 +93,12 @@ class SuccessFactorsTest(unittest.TestCase):
         self.assertEqual(len(asked), MOST_JOBS // 100)
         self.assertEqual((harvest.total, harvest.is_whole, harvest.is_newest), (1_344, False, True))
 
+    def test_no_job_in_the_country(self) -> None:
+        """The site says so, and shows some from elsewhere below."""
+        page = f'<div id="noresults">No open positions</div><table>{_row(1)}</table>'
+        harvest, _ = _read("successfactors", self.URL, {"startrow": page}, FRANCE)
+        self.assertEqual((harvest.jobs, harvest.is_whole), ((), True))
+
     def test_a_site_that_builds_its_list_in_the_browser(self) -> None:
         """It says that there is no list, instead of that there are no jobs."""
         with self.assertRaisesRegex(UnreadablePageError, NOT_A_LIST):

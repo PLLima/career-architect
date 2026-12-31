@@ -152,20 +152,25 @@ Some interfaces of job systems are open but not documented. That is why the page
 
 ```mermaid
 flowchart LR
-    S["Lists that are on"] --> R["Read each list<br/>to its end"]
+    S["Thousands of lists"] --> C["Choose those that can<br/>have a job for you"]
+    C --> R["Read them,<br/>each site slowly"]
     R --> J["Judge every title:<br/>level, field, country"]
     J -->|"fits"| K[("foundJobs")]
-    J -->|"says too little"| P["Open its page"]
+    J -->|"says too little"| P["Open its page,<br/>the newest jobs first"]
     P --> K
     J -->|"only misses a detail"| K
     J -->|"does not fit"| L["Left out, with the reason"]
     K --> V["Fit, worked out<br/>when the list is shown"]
 ```
 
-No model is asked anywhere, and nothing about the person is sent.
+No model is asked anywhere, and nothing about the person is sent. A site that can search is asked for countries, regions, fields and kinds of jobs.
 
-- **A look** (`digest_look.py`) reads four lists at once, opens at most 200 pages of new jobs, and takes at most ten minutes. What is left waits for the next look. `looks_under_way.py` allows one look at a time for each person.
-- **Reading** (`job_harvest.py`, `digest_reading.py`): one question after the other for each site, with a pause between them, and a longer one where its rules ask for it (`Crawl-delay`). All lists of a job system count as one site. `robots.txt` counts for the lists, too, because nobody clicked on them, and also at a site that another one leads to. The first `429` ends that site for this look.
+- **The lists** are data: `src/data/job_sources.tsv` has more than 3,500 employers in 28 kinds of business, with the countries and the fields in which each had jobs. The app read every one of these lists itself (December 31, 2026). `scripts/check_job_sources.py` reads them again and renews the file. `job_sources.py` keeps the key of an employer the same, because the database has it.
+- **Which lists a look reads** (`digest_sources.py`): those that can have a job in the countries and fields that somebody looks for, the lists of the person, and those in which something fit before. What an employer needs changes, so every look also reads 40 of the others in the same countries, in turn. A setting reads all of them. A list that was read for the same wishes in the last hour counts as read, so a second look right after the first one costs the sites nothing.
+- **A look** (`digest_look.py`) reads all these lists first, and the jobs show up as soon as their list is read. Then it opens at most 400 pages of new jobs, those of the newest ones first. It takes at most 20 minutes, and what is left waits for the next one. `looks_under_way.py` allows one look at a time for each person. There can be any number of them on a day, because they cost no money.
+- **One lane for each site** (`site_lanes.py`): 14 sites are read at the same time, but the questions to one site follow each other. A job system with the lists of many employers gets three threads, because its answers take longer than the pauses. Workday and Eightfold count the questions to all their employers together, so their lists have one lane with long rests, and at most eight employers of each take their turn in a look.
+- **Room:** at most 3,000 open jobs are kept. When there are more, the newest ones stay, and the view says how many were left out. Jobs that the person saved or applied to are not part of the count.
+- **Reading** (`job_harvest.py`, `digest_reading.py`): one question after the other for each site, with a pause between them, and a longer one where its rules ask for it (`Crawl-delay`). All lists of a job system count as one site. A list can be 40 MB long and take 30 seconds to answer. `robots.txt` counts for the lists, too, because nobody clicked on them, and also at a site that another one leads to. The first `429` ends that site for this look.
 - **Whole lists of job systems** (`job_boards.py`, `job_feeds.py`): Greenhouse, Lever, Ashby, Workable, Teamtailor, Recruitee, Personio, Breezy, Gupy (Brazil), JOIN (Germany, Austria, Switzerland, France), Beisen (China) and Talentio (Japan) give every job of an employer to programs, most of them with its text, so no page has to be opened. A new system is one function and one line in the table. A feed that declares entities of its own is refused, because these can grow without end. Any other list is read as a page.
 - **The newest jobs of large employers** (`career_sites.py`, `company_sites.py`): SAP SuccessFactors, Phenom, Radancy, Workday, employers with a `.jobs` address, Amazon, Google, IBM and Tencent have thousands of jobs all over the world. They are asked for the countries that somebody looks for, the newest first, and for at most 300 jobs of a list (100 at Workday, which wants long pauses). `narrowed_lists.py` holds that limit. Such a list is not whole, so a job that it does not show stays open. The address says nothing about the system, so the entry of the source has to name it.
 - **Sitemaps** (`job_sitemaps.py`): files that employers write for search engines, with the address of every open job, also where the list itself needs a browser. The title is guessed from the address, and replaced by the one of the page as soon as that is read. A site that names its jobs only by numbers cannot be read this way.
@@ -178,8 +183,8 @@ No model is asked anywhere, and nothing about the person is sent.
 - **The standard form without a model** (`posting_form.py`, `posting_words.py`, `src/data/posting_headings.txt`): a line is a heading when it has no other words than headings have, which tells "Technical skills" from "Strong technical skills in Python". Without headings, the first words of a line tell a task from what is asked for, and the lines below an unknown heading decide together what it is about. The words of the headings come from about 30 languages, and are data that can grow. On 260 postings of other employers that the rules had not been written with, both the tasks and the profile were found in 240 (December 31, 2026); most of the others were open applications or name only one of the two. Only headings that the parts replace, buttons and other jobs are left out. The form is worked out for each answer and never stored, in **Applications** as long as no model has written one. Texts of pages keep the marks of their lists for it (`page_tree.py`).
 - **The same job twice** (`found_jobs.py`): the same number at the same job system, the same address, the same company with the same title and country, or the same text under the same title.
 - **When a job closes:** its list was read to the end without it, its date passed, or its own page is gone. A refusal says nothing, and a list that suddenly has less than half of its jobs closes none until the next look finds the same.
-- **Two looks a day** are counted in the same write that begins a look, so two windows, a restart or a second computer cannot get around it.
-- **The lists** are in `job_sources.py`. `scripts/check_job_sources.py` reads all of them, and compares the name that each board gives.
+- **What was found out about a list** (`digest_states.py`) is one small record for each person and list. A look stores 20 of them with one question, after the jobs of these lists. The lists with their records are only read for the view that shows them, so the list of jobs opens fast.
+- **A look that begins later wins.** It is one write, and an older look on another computer ends at its next one.
 
 ## How applications and matches are stored
 
@@ -264,6 +269,7 @@ The exact schemas, the prompts and the layout at Cloudinary are described in fil
 | `applications`, `jobPostings` | Applications and the postings they answer |
 | `companies` | Public facts about companies, for 90 days |
 | `jobDigests` | What a person looks for in the Job Digest, where, and how far the last look came |
+| `digestSources` | What the looks of a person have found out about each list |
 | `foundJobs` | The jobs that were found, with what the person decided |
 
 Planned with the features on the [roadmap](roadmap.md):

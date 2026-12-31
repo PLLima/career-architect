@@ -11,7 +11,8 @@ from src.utils.digest_fit import JobJudge
 from src.utils.found_jobs import FoundJob
 from src.utils.latex_formatting import nfkd_key
 
-# How long a job that is closed, not wanted or from a copied page stays after it was last seen.
+# How long a job stays after it was last seen. Of long lists only the newest jobs are read, so
+# that nobody notices when one of the others closes.
 FORGOTTEN_AFTER: Final = datetime.timedelta(days=60)
 # What stands before the name of the site of a copied page, among the sources of a job.
 COPIED: Final = "copied:"
@@ -70,11 +71,4 @@ class Relevance:
         """The jobs that nobody needs any more."""
         limit = now - FORGOTTEN_AFTER
         old = (job for job in jobs if max(job.last_seen_at, job.closed_at or limit) <= limit)
-        return [job for job in old if not self.is_kept(job) and self._is_over(job, now)]
-
-    def _is_over(self, job: FoundJob, now: datetime.datetime) -> bool:
-        is_wanted = self.is_looked_at(job) and not self.judge.judge(job).left_out
-        # No list says when a job of a copied page closes.
-        is_copied = bool(job.sources) and all(key.startswith(COPIED) for key in job.sources)
-        is_closed = job.is_closed(now.date().isoformat())
-        return is_closed or is_copied or job.decision == "dismissed" or not is_wanted
+        return [job for job in old if not self.is_kept(job)]

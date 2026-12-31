@@ -38,7 +38,7 @@ _CAN_END_ANYWHERE = re.compile(
     r"|/api/links/read"
     r"|/api/.+/(similar|suggestions)"
     r"|/api/applications/[^/]+/match"
-    r"|/api/digest/(look|sources|jobs/[^/]+/text)"
+    r"|/api/digest/(look|sources(/check|/[^/]+/check)?|jobs/[^/]+/text)"
 )
 
 

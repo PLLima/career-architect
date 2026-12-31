@@ -16,14 +16,15 @@ from src.api.digest_schemas import (
     Digest,
     DigestDefaults,
     DigestField,
-    DigestSearch,
     DigestSource,
+    DigestSources,
     FoundJobDetails,
     FoundJobSchema,
     HiddenJobs,
     JobPlace,
     LeftOutJob,
     LookState,
+    Sector,
 )
 from src.api.digest_wishes import DigestSettings, settings_now, wanted_by
 from src.api.fit_view import JobFit, fit_parts
@@ -33,14 +34,19 @@ from src.db.job_digest import OwnSource, StoredDigest
 from src.utils.digest_fit import FittingJob, JobJudge
 from src.utils.digest_person import Person
 from src.utils.digest_relevance import COPIED, Followed, Relevance
+from src.utils.digest_sources import ListChoice
 from src.utils.found_jobs import FoundJob
 from src.utils.job_boards import is_board
 from src.utils.job_fields import FIELDS
-from src.utils.job_sources import SOURCES, Source, searches_for
+from src.utils.job_sources import EVERYWHERE, FORMER, OWN, SECTORS, SOURCES, Source
 from src.utils.job_wishes import LeftOutReason
 from src.utils.local_time import ENGLISH_MONTHS
+from src.utils.narrowed_lists import english_name
 
 _WAS_READ = frozenset({"read", "partly"})
+_HAS_PROBLEM = frozenset({"partly", "refused", "failed", "gone"})
+# More names than this say nothing at a glance.
+_MOST_NAMES = 12
 
 
 def _moment(moment: datetime.datetime | None) -> str | None:
@@ -54,7 +60,7 @@ def _day_there(moment: datetime.datetime) -> datetime.date:
 
 def _as_source(own: OwnSource) -> Source:
     # A job system gives the jobs of one employer, which each of its jobs does not always say.
-    return Source(own.key, own.name, own.url, "own", is_employer=is_board(own.url))
+    return Source(own.key, own.name, own.url, sectors=(OWN,), is_employer=is_board(own.url))
 
 
 @dataclass(frozen=True)
@@ -81,15 +87,27 @@ class DigestNow:
 
     @cached_property
     def chosen(self) -> tuple[Source, ...]:
-        """The lists that are read."""
+        """The lists that are on."""
         return tuple(one for one in self.sources if one.key not in self.stored.sources_off)
+
+    @cached_property
+    def choice(self) -> ListChoice:
+        """What decides which of them a look reads."""
+        look = self.stored.look
+        goes_on = look is not None and look.finished_at is None
+        return ListChoice(
+            self.relevance.judge.wanted,
+            self.stored.states,
+            reads_all=self.stored.routine.reads_all,
+            look=look.id if look and goes_on else "",
+        )
 
     @cached_property
     def relevance(self) -> Relevance:
         """What decides whether a job is shown."""
         person, chosen = self.person, self.settings
         wanted = wanted_by(person, chosen, self.today)
-        keys = frozenset(source.key for source in self.chosen)
+        keys = frozenset((*(source.key for source in self.chosen), *FORMER))
         return Relevance(JobJudge(person, wanted), keys, self.followed)
 
     def digest(self, store: FoundJobStore) -> Digest:
@@ -112,20 +130,35 @@ class DigestNow:
                 )
                 for one in person.choices
             ],
-            sources=[self._source(source) for source in self.sources],
-            searches=self._searches(),
             jobs=self._jobs(jobs, store),
             hidden=self._hidden(jobs),
+            not_kept=self.stored.look.not_kept if self.stored.look else 0,
             look=self._look(),
         )
 
-    def _source(self, source: Source) -> DigestSource:
+    def digest_sources(self) -> DigestSources:
+        """All lists with what the looks have found there, by their chapters."""
+        wanted = self.choice.wanted_among(self.sources)
+        there = {source.sectors[0] for source in self.sources}
+        return DigestSources(
+            sectors=[Sector(key=key, name=name) for key, name in SECTORS.items() if key in there],
+            sources=[
+                self._source(source, is_wanted=source.key in wanted) for source in self.sources
+            ],
+        )
+
+    def _source(self, source: Source, *, is_wanted: bool) -> DigestSource:
+        countries = [code for code in source.countries if code != EVERYWHERE]
         about = DigestSource(
             key=source.key,
             name=source.name,
-            url=source.url,
-            group=source.group,
+            url=source.page,
+            sector=source.sectors[0],
+            countries=[english_name(code) for code in countries[:_MOST_NAMES]],
+            is_everywhere=EVERYWHERE in source.countries,
+            fields=[FIELDS[key].name for key in source.fields if key in FIELDS][:_MOST_NAMES],
             is_on=source.key not in self.stored.sources_off,
+            is_wanted=is_wanted,
         )
         state = self.stored.states.get(source.key)
         if state is None:
@@ -139,6 +172,7 @@ class DigestNow:
             update={
                 "read_at": _moment(state.read_at),
                 "status": state.status,
+                "is_newest": state.is_newest,
                 "message": message,
                 "total": state.total,
                 "read": state.read,
@@ -147,35 +181,36 @@ class DigestNow:
             }
         )
 
-    def _searches(self) -> list[DigestSearch]:
-        wanted = self.relevance.judge.wanted
-        countries = [place.country for place in self.settings.places]
-        found = searches_for(wanted.fields, wanted.levels, countries)
-        return [
-            DigestSearch(
-                site=one.site, field=FIELDS[one.field].name, country=one.country, url=one.url
-            )
-            for one in found
-        ]
-
     def _look(self) -> LookState:
-        stored, look, today = self.stored, self.stored.look, self.today.isoformat()
-        left = stored.looks_left(today)
+        stored, look, routine = self.stored, self.stored.look, self.stored.routine
         needs_wish = not self.relevance.judge.wanted.has_wish
-        if look is None:
-            return LookState(state="never", left_today=left, needs_wish=needs_wish)
-        done = [stored.states[one.key] for one in self.chosen if stored.is_done(one.key)]
-        # A list that was chosen after today's look is read by going on.
-        is_whole = look.day != today or len(done) == len(self.chosen)
-        is_finished = look.finished_at is not None and is_whole
-        return LookState(
-            state="running" if self.is_looking else "finished" if is_finished else "unfinished",
-            last_at=_moment(look.finished_at or look.started_at),
-            is_due=look.day != today and not self.is_looking and not needs_wish,
+        of_look = [s for s in stored.states.values() if look is not None and s.look == look.id]
+        chosen = {source.key for source in self.chosen}
+        states = [state for key, state in stored.states.items() if key in chosen]
+        about = LookState(
+            state="never",
             needs_wish=needs_wish,
-            left_today=left,
-            read_jobs=sum(state.read for state in done if state.status in _WAS_READ),
-            waiting_pages=sum(state.waiting for state in done),
+            starts_by_itself=routine.starts_by_itself,
+            reads_all=routine.reads_all,
+            lists=len(self.choice.among(self.chosen)),
+            lists_on=len(self.chosen),
+            problems=sum(state.status in _HAS_PROBLEM for state in states),
+        )
+        if look is None:
+            return about
+        is_new_day = look.day != self.today.isoformat()
+        is_finished = look.finished_at is not None
+        can_begin = not (self.is_looking or needs_wish)
+        return about.model_copy(
+            update={
+                "state": (
+                    "running" if self.is_looking else "finished" if is_finished else "unfinished"
+                ),
+                "last_at": _moment(look.finished_at or look.started_at),
+                "is_due": is_new_day and routine.starts_by_itself and can_begin,
+                "read_jobs": sum(one.read for one in of_look if one.status in _WAS_READ),
+                "waiting_pages": sum(one.waiting for one in of_look),
+            }
         )
 
     # -- The jobs ---------------------------------------------------------------------------------
@@ -201,7 +236,7 @@ class DigestNow:
 
     @cached_property
     def _names(self) -> dict[str, str]:
-        return {source.key: source.name for source in self.sources}
+        return {**FORMER, **{source.key: source.name for source in self.sources}}
 
     def _fields_of(self, fitting: FittingJob) -> dict[str, Any]:
         """A job as the view shows it."""

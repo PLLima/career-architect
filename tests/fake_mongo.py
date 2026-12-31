@@ -332,6 +332,17 @@ class StrictCollection(FakeCollection):
         """Change all matching documents."""
         return MagicMock(matched_count=self._update(filt, update, None))
 
+    def bulk_write(self, requests: list[Any], *, ordered: bool = True) -> None:
+        """Replace or create one document after the other, which counts as one write."""
+        assert not ordered
+        with _ONE_AT_A_TIME:
+            for request in requests:
+                # pylint: disable-next=protected-access
+                there, doc = request._filter, request._doc
+                self.docs = [one for one in self.docs if not self._matches(one, there)]
+                self.docs.append(self._as_stored({**there, **doc}))
+            self.writes += 1
+
     def delete_many(self, filt: dict[str, Any]) -> Any:
         """Delete all matching documents."""
         with _ONE_AT_A_TIME:
@@ -357,6 +368,7 @@ class FakeDB:  # pylint: disable=too-many-instance-attributes
         self.companies = FakeCollection()
         self.jobDigests = StrictCollection()  # pylint: disable=invalid-name
         self.foundJobs = StrictCollection()  # pylint: disable=invalid-name
+        self.digestSources = StrictCollection()  # pylint: disable=invalid-name
 
     def list_collection_names(self) -> list[str]:
         """The names of the collections that hold something."""

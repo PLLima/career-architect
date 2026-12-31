@@ -45,7 +45,9 @@ _ID = (
     r"|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"
 )
 _IS_ID = re.compile(rf"{_ID}(?:\.\w+)?|\d+", re.IGNORECASE)
-_ID_AROUND = re.compile(rf"^{_ID}[-_ ]+|[-_ ]+{_ID}(?:[-_ ]\w{{2}})?(?:\.\w+)?$", re.IGNORECASE)
+_ID_AROUND = re.compile(
+    rf"^{_ID}[-_ ]+|[-_ ]+{_ID}(?:[-_ ]\w{{2}}){{0,2}}(?:\.\w+)?$", re.IGNORECASE
+)
 
 
 def _words_of(part: str) -> str:

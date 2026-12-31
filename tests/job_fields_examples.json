@@ -78,12 +78,14 @@
     "banking_investment": [
       "Investment Banking Analyst",
       "Chargé de Clientèle Banque H/F",
-      "Trade Support Analyst"
+      "Trade Support Analyst",
+      "支行理财经理"
     ],
     "insurance": [
       "Life Underwriter",
       "Claims Adjuster",
-      "Actuaire H/F"
+      "Actuaire H/F",
+      "人保财险-理赔岗"
     ],
     "consulting": [
       "Management Consultant",
@@ -98,12 +100,14 @@
     "administration": [
       "Executive Assistant",
       "Secrétaire H/F",
-      "Auxiliar Administrativo"
+      "Auxiliar Administrativo",
+      "前台接待员"
     ],
     "hr": [
       "HR Intern",
       "Talent Acquisition Partner",
-      "Chargé de Recrutement H/F"
+      "Chargé de Recrutement H/F",
+      "高级HRBP"
     ],
     "legal": [
       "Paralegal",
@@ -119,13 +123,16 @@
       "Account Executive",
       "Stage - Business Developer H/F",
       "Außendienstmitarbeiter (m/w/d)",
-      "Representante de Vendas"
+      "Representante de Vendas",
+      "大客户经理",
+      "渠道专员"
     ],
     "marketing": [
       "Product Marketing Intern",
       "Stage - Chargé de SEO/GEO",
       "Social Media Manager",
-      "Chargé d'Études Quantitatives H/F"
+      "Chargé d'Études Quantitatives H/F",
+      "品牌专员"
     ],
     "customer_service": [
       "Customer Service Representative",
@@ -137,7 +144,8 @@
       "Verkäufer:in (m/w/d)",
       "Vendeur H/F",
       "Cashier",
-      "Butikssäljare"
+      "Butikssäljare",
+      "门店实习生"
     ],
     "hospitality": [
       "Barista",
@@ -145,7 +153,9 @@
       "Réceptionniste Hôtel H/F",
       "Koch (m/w/d)",
       "Camarero/a",
-      "Housekeeping Attendant"
+      "Housekeeping Attendant",
+      "星级咖啡师-学生兼职",
+      "调茶师"
     ],
     "mechanical": [
       "Mechanical Engineer",
@@ -184,7 +194,8 @@
       "Electrician",
       "Kfz-Mechatroniker (m/w/d)",
       "Plombier H/F",
-      "Maintenance Technician"
+      "Maintenance Technician",
+      "维修技工"
     ],
     "architecture_urban": [
       "Architecte HMONP",
@@ -195,7 +206,8 @@
       "Warehouse Associate",
       "Acheteur H/F",
       "Lagermitarbeiter (m/w/d)",
-      "Supply Chain Planner"
+      "Supply Chain Planner",
+      "供应链专员"
     ],
     "driving": [
       "Truck Driver",

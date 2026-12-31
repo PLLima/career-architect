@@ -182,12 +182,12 @@ _HOURS: Final[Mapping[Hours, re.Pattern[str]]] = {
         r"full[- ]?time", r"temps[- ](?:plein|complet)", r"vollzeit\w*", r"tiempo completo",
         r"voll-(?= ?(?:oder|und|bzw|/))",
         r"jornada completa", r"(?:tempo|periodo) integral", r"tempo pieno", r"voltijd\w*",
-        r"heltid\w*", r"pelny etat", r"tempo inteiro",
+        r"heltid\w*", r"pelny etat", r"tempo inteiro", r"\w*全[职職]\w*",
     ),
     "part_time": _any_of(
         r"part[- ]?time", r"temps[- ]partiel", r"teilzeit\w*", r"tiempo parcial", r"minijob\w*",
         r"media jornada", r"meio periodo", r"tempo parcial", r"deeltijd\w*", r"deltid\w*",
-        r"parttimer?", r"medio tiempo", r"mi-temps",
+        r"parttimer?", r"medio tiempo", r"mi-temps", r"\w*兼[职職]\w*",
     ),
 }  # fmt: skip
 

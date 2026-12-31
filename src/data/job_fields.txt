@@ -406,7 +406,7 @@ area:
   acquisti, warehouse*, transport*, supply, entrepot*, lager*, approvisionnement*, import*,
   distribution, shipping, freight, inventory
 cjk:
-  物流, 倉庫, 仓库, 購買, 調達, 采购, ピッキング, 물류
+  物流, 倉庫, 仓库, 購買, 調達, 采购, 供应链, 供應鏈, ピッキング, 물류
 
 = civil | Construction and Civil Engineering | Building, Making and Moving
 job:
@@ -551,7 +551,7 @@ area:
 hint:
   repairs, technician*, technicien*, techniker*
 cjk:
-  メンテナンス, 保全, 设备, 维修, 整備, 정비
+  メンテナンス, 保全, 设备, 维修, 整備, 技工, 电工, 焊工, 정비
 
 = agriculture_animals | Farming, Nature and Animals | Building, Making and Moving
 job:
@@ -714,7 +714,7 @@ area:
 hint:
   fund, funds, securities
 cjk:
-  銀行, 银行, 投资, 投資, 证券
+  銀行, 银行, 投资, 投資, 证券, 證券, 理财, 理財, 支行, 财富管理, 은행
 
 = insurance | Insurance | Money and Business
 job:
@@ -732,7 +732,7 @@ job:
 area:
   assurance*, reassurance, seguro*, reaseguro*, versicherung*, claims, actuarial, sinistre*
 cjk:
-  保険, 保险
+  保険, 保险, 財險, 财险, 寿险, 理赔, 核保, 查勘, 定损, 보험
 
 = consulting | Consulting and Strategy | Money and Business
 job:
@@ -779,7 +779,7 @@ area:
 hint:
   delivery
 cjk:
-  プロジェクトマネージャー, 项目经理, 専案
+  プロジェクトマネージャー, 项目经理, 项目管理, 项目主管, 専案
 
 = administration | Administration and Operations | Money and Business
 job:
@@ -817,7 +817,7 @@ area:
 hint:
   assistant direction
 cjk:
-  事務, 総務, 秘書, 行政, 受付, 文员, 사무
+  事務, 総務, 秘書, 行政, 受付, 文员, 前台, 接待员, 运营, 사무
 
 = hr | People and Recruiting | Money and Business
 job:
@@ -849,7 +849,7 @@ area:
 hint:
   people, culture
 cjk:
-  人事, 採用担当, 招聘, 인사, 労務
+  人事, 採用担当, 招聘, 人力资源, HRBP, 인사, 労務
 
 = legal | Law and Compliance | Money and Business
 job:
@@ -944,7 +944,7 @@ area:
 hint:
   revenue, growth, accounts
 cjk:
-  営業, 销售, 業務代表, 영업, セールス
+  営業, 销售, 業務代表, 业务员, 业务代表, 客户经理, 渠道, 市场拓展, 城市经理, 영업, セールス
 
 = marketing | Marketing and Communication | Selling and Service
 job:
@@ -986,7 +986,7 @@ area:
 hint:
   social, media, campaign*, brand, brands, branded
 cjk:
-  マーケティング, 市场营销, 广告, 広報, 마케팅
+  マーケティング, 市场营销, 市场专员, 市场经理, 品牌, 广告, 広報, 마케팅
 
 = customer_service | Customer Service | Selling and Service
 job:
@@ -1050,7 +1050,7 @@ area:
   retail, store*, shop*, boutique*, loja*, varejo, tienda*, commerce, comercio, handel*,
   merchandising, supermarket*, supermercado*, grocery
 cjk:
-  店長, 店員, 店舗, 販売, 接客, 店长, 店员, 导购, 매장
+  店長, 店員, 店舗, 販売, 接客, 店长, 店经理, 店员, 门店, 导购, 매장
 
 = hospitality | Hotels, Restaurants and Travel | Selling and Service
 job:
@@ -1097,7 +1097,7 @@ area:
 hint:
   guest*, beverage, cook*
 cjk:
-  ホテル, レストラン, キッチン, ホール, 清掃, 調理, 厨师, 餐饮, 酒店, 服务员, 호텔, 주방
+  ホテル, レストラン, キッチン, ホール, 清掃, 調理, 厨师, 餐饮, 酒店, 服务员, 咖啡师, 调茶师, 值班经理, 客房, 호텔, 주방, 바리스타
 
 = life_sciences | Biology, Pharmacy and Medical Devices | Science and Health
 job:
@@ -1134,7 +1134,7 @@ area:
 hint:
   lab, medical*, assay*
 cjk:
-  創薬, 医药, 临床, 生物, 臨床開発, 醫藥
+  創薬, 医药, 医学, 临床, 生物, 臨床開発, 醫藥
 
 = health_care | Hospitals and Health Care | Science and Health
 job:

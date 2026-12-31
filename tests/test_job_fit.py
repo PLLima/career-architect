@@ -128,7 +128,8 @@ class LevelTest(unittest.TestCase):
     def test_beginners_in_east_asian_languages(self) -> None:
         """Which put no space between words."""
         self._check("internship", "长期实习生", "インターン", "마케팅 인턴")
-        self._check("graduate", "【27届校招】工程师", "【新卒採用】営業職")
+        self._check("graduate", "【27届校招】工程师", "【新卒採用】営業職", "门店管培生")
+        self._check("student_job", "星级咖啡师-学生兼职", "圖書館工讀生")
 
     def test_the_kinds_that_an_older_version_knew(self) -> None:
         """What was chosen then keeps its meaning, in both directions."""

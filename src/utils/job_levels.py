@@ -140,7 +140,8 @@ _LEVEL_WORDS: Final[Mapping[JobLevel, re.Pattern[str]]] = {
 # Languages that put no space between words.
 _EAST_ASIAN: Final[Mapping[JobLevel, re.Pattern[str]]] = {
     "internship": re.compile(r"インターン(?!ナ)|实习|實習|인턴"),
-    "graduate": re.compile(r"新卒|校招|应届|應屆|신입"),
+    "student_job": re.compile(r"学生兼职|工讀生|学生アルバイト"),
+    "graduate": re.compile(r"新卒|校招|应届|應屆|管培生|신입"),
 }
 # A French contract for graduates abroad. In small letters it is a word like any other.
 _ABROAD: Final[Mapping[JobLevel, re.Pattern[str]]] = {

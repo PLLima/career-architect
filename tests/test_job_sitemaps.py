@@ -68,6 +68,17 @@ class SitemapTest(unittest.TestCase):
         self.assertTrue(harvest.is_whole)
         self.assertNotIn(f"{AT}/sitemap-news.xml", asked)
 
+    def test_the_files_of_several_languages(self) -> None:
+        """They name the same jobs, so that one of them is enough."""
+        files = [f"{AT}/sitemap-{name}.xml" for name in ("content", "a1-de", "a1-en", "b2-fr")]
+        titled = [f"{AT}/night-nurse/job/R0137726", f"{AT}/chef-de-rang/job/01ECA5C46EB269"]
+        site = {files[2]: _sitemap(titled[0]), files[3]: _sitemap(titled[1])}
+        site |= {MAP: _sitemap(*files, kind="sitemap"), files[0]: _sitemap(f"{AT}/about")}
+        asked: list[str] = []
+        harvest = reader_for(site, asked).read_list(MAP, "sitemap")
+        self.assertEqual([job.title for job in harvest.jobs], ["Night nurse", "Chef de rang"])
+        self.assertNotIn(files[1], asked)
+
     def test_many_files_are_not_read_to_the_end(self) -> None:
         """So a job that is missing may be in one that was not read."""
         files = [f"{AT}/jobs-{number}.xml" for number in range(9)]

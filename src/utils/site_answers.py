@@ -31,7 +31,7 @@ from src.utils.running_work import raise_if_stopped
 
 MAX_PAGE_BYTES = MAX_UPLOAD_BYTES
 MAX_REDIRECTS = 5
-_TIMEOUT = httpx.Timeout(8.0, connect=5.0)
+_CONNECT_SECONDS = 5.0
 
 _HEADERS = {
     # Says nothing about who is looking the page up.
@@ -151,6 +151,11 @@ class Network:
     before: Callable[[str], None] | None = None
     # Called with the address at another site to which a site leads, before it is asked for.
     may_go: Callable[[str], None] | None = None
+    # How much of an answer is read. The list of a large employer has the text of every job.
+    max_bytes: int = MAX_PAGE_BYTES
+    # How long a site may say nothing. Some write the list of all their jobs only when it is
+    # asked for.
+    patience: float = 8.0
 
 
 def is_public_address(raw: str) -> bool:
@@ -203,7 +208,8 @@ def _answer_of(
     problem: Exception = UnreadablePageError(NOT_REACHED)
     # A new client each time, so that no cookie or connection goes from one site to the next. It
     # connects by itself: a proxy would look the name up again.
-    with httpx.Client(transport=network.transport, timeout=_TIMEOUT, trust_env=False) as client:
+    limits = httpx.Timeout(network.patience, connect=_CONNECT_SECONDS)
+    with httpx.Client(transport=network.transport, timeout=limits, trust_env=False) as client:
         for address in _public_addresses(url, find):
             raise_if_stopped()
             request = client.build_request(
@@ -226,13 +232,13 @@ def _answer_of(
     raise problem
 
 
-def _content_of(response: httpx.Response, ends_at: float) -> bytes:
+def _content_of(response: httpx.Response, ends_at: float, most: int) -> bytes:
     """All of an answer, unless it is too much or takes too long."""
     content = bytearray()
     for chunk in response.iter_bytes():
         raise_if_stopped()
         content += chunk
-        if len(content) > MAX_PAGE_BYTES:
+        if len(content) > most:
             raise UnreadablePageError(TOO_LARGE)
         if time.monotonic() > ends_at:
             raise UnreadablePageError(TOO_SLOW)
@@ -268,7 +274,7 @@ def _follow(
             kind = answer.headers.get("content-type", "").partition(";")[0].strip().lower()
             if not (kind.startswith("text/") or kind in kinds):
                 raise UnreadablePageError(NO_PAGE)
-            content = _content_of(answer, ends_at)
+            content = _content_of(answer, ends_at, network.max_bytes)
         return Answer(str(url), kind, content, answer.charset_encoding)
     raise UnreadablePageError(SITE_FAILED)
 

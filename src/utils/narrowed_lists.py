@@ -55,7 +55,8 @@ def with_country(url: str, country: str) -> str:
     """An address with the name of a country where it says `{country}`, or without that part."""
     if country:
         return url.replace("{country}", quote(english_name(country)))
-    return re.sub(r"[?&][\w\[\]]+=\{country\}", "", url)
+    without = re.sub(r"(?<=[?&])[\w\[\]]+=\{country\}&?", "", url)
+    return without.rstrip("?&")
 
 
 def countries_among(shown: Iterable[str], sought: Sought) -> list[str]:

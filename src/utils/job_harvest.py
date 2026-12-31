@@ -42,6 +42,8 @@ from src.utils.site_answers import (
 from src.utils.site_rules import may_ask, pause_asked, rules_address
 
 _ANSWER_SECONDS: Final = 60.0
+_MAX_LIST_BYTES: Final = 40_000_000
+_LIST_PATIENCE: Final = 30.0
 # For one list with all its parts.
 MAX_SOURCE_SECONDS: Final = 180.0
 _MAX_PARTS: Final = 400
@@ -101,7 +103,7 @@ class Pace:
         self._asked: dict[str, float] = {}
 
     @staticmethod
-    def _site_of(host: str) -> tuple[str, float]:
+    def site_of(host: str) -> tuple[str, float]:
         """The name under which a site waits, and for how long."""
         named = ((form.fullmatch(host), pause) for form, pause in _PAUSES)
         return next(((found[1], pause) for found, pause in named if found), (host, _PAUSE))
@@ -109,11 +111,11 @@ class Pace:
     def slow_down(self, host: str, seconds: float) -> None:
         """Keep the pause that the rules of a site ask for."""
         with self._lock:
-            self._asked[self._site_of(host)[0]] = min(seconds, _LONGEST_PAUSE)
+            self._asked[self.site_of(host)[0]] = min(seconds, _LONGEST_PAUSE)
 
     def before(self, host: str) -> None:
         """Wait until it is the turn of the next request to a site."""
-        site, pause = self._site_of(host)
+        site, pause = self.site_of(host)
         with self._lock:
             now = self._clock()
             turn = max(now, self._next_at.get(site, now))
@@ -247,6 +249,9 @@ class JobReader:
     def __init__(self, network: Network | None = None, pace: Pace | None = None) -> None:
         self._pace = pace or Pace()
         self._network = replace(network or Network(), before=self._before, may_go=self._may_go)
+        self._for_lists = replace(
+            self._network, max_bytes=_MAX_LIST_BYTES, patience=_LIST_PATIENCE
+        )
         self._lock = threading.Lock()
         self._rules: dict[str, Answer | UnreadablePageError] = {}
         self._pausing: set[str] = set()
@@ -271,7 +276,7 @@ class JobReader:
         ends_at = time.monotonic() + _ANSWER_SECONDS
         try:
             return ask_site(
-                address, ends_at, self._network, wanted=wanted, sends=sends, headers=headers
+                address, ends_at, self._for_lists, wanted=wanted, sends=sends, headers=headers
             )
         except UnreadablePageError as exc:
             if exc.status == 429:

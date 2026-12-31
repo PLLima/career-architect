@@ -390,6 +390,11 @@ class NarrowedTest(unittest.TestCase):
         url = "https://acme.example/jobs?sort=new&location={country}"
         self.assertEqual(with_country(url, "GB"), f"{url[:-9]}United%20Kingdom")
         self.assertEqual(with_country(url, ""), "https://acme.example/jobs?sort=new")
+        for query in ("location={country}&sort=new", "a[]={country}&sort=new"):
+            url = f"https://acme.example/jobs?{query}"
+            self.assertEqual(with_country(url, ""), "https://acme.example/jobs?sort=new")
+        only = "https://acme.example/jobs?location={country}"
+        self.assertEqual(with_country(only, ""), "https://acme.example/jobs")
 
     def test_a_system_that_nobody_knows(self) -> None:
         """Its list is read as any other."""

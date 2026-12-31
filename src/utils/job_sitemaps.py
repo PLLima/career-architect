@@ -9,6 +9,7 @@ it. So the title is a guess (`OpenJob.is_title_guessed`) until the page of the j
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Final
 from urllib.parse import unquote, urljoin, urlsplit
 
@@ -35,6 +36,10 @@ _OF_JOBS = re.compile(
 _ONLY_JOBS = re.compile(
     r"(?:jobs|careers?|recrut\w*|emplois?|talents?)\.|.*/[^/]*vagas?\b", re.IGNORECASE
 )
+# "/data-engineer/job/R0137726"
+_TITLE_FIRST = re.compile(r"(?:^|.*/)(?P<title>[^/]*-[^/]*)/job/(?P<id>[A-Za-z]{0,4}\w*\d\w*)/?$")
+# A site can write the same jobs once for each language: "sitemap-07cbf468-en.xml".
+_LANGUAGE = re.compile(r"-(?P<language>[a-z]{2})(?:-[a-z]{2})?\.xml$")
 _ID = (
     r"(?:(?:[a-z]{0,4}|[a-z]{1,3}-)\d{3,}[a-z]{0,3}|[0-9a-f]{32}"
     r"|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"
@@ -52,6 +57,8 @@ def _words_of(part: str) -> str:
 def _job_at(address: str) -> OpenJob | None:
     """The job at an address of a sitemap; None for a page about something else."""
     there = urlsplit(address)
+    if titled := _TITLE_FIRST.match(there.path):
+        return OpenJob(_words_of(titled["title"]), address, is_title_guessed=True)
     found = _JOBS_IN_PATH.match(there.path)
     parts = (found["job"] if found else there.path.strip("/").split("/")[-1]).split("/")
     named = [part for part in parts if not _IS_ID.fullmatch(part)]
@@ -70,6 +77,16 @@ def _job_at(address: str) -> OpenJob | None:
     return OpenJob(title, address, places=places, is_title_guessed=True)
 
 
+def _in_one_language(addresses: Sequence[str]) -> list[str]:
+    """The files of a sitemap, only the English one of those that differ in their language."""
+    english = {_LANGUAGE.sub("", one) for one in addresses if one.endswith("-en.xml")}
+    return [
+        one
+        for one in addresses
+        if one.endswith("-en.xml") or _LANGUAGE.sub("", one) not in english
+    ]
+
+
 def _read(answer: Answer, files: int) -> Asked | None:
     feed = feed_in(answer)
     if feed is None or name_of(feed) not in {"sitemapindex", "urlset"}:
@@ -80,7 +97,8 @@ def _read(answer: Answer, files: int) -> Asked | None:
         jobs = [job for job in map(_job_at, addresses) if job]
         return Asked(jobs, len(jobs)) if jobs or not addresses or files == 0 else None
     # The files with jobs have it in their name; others are those of articles and pictures.
-    chosen = [one for one in addresses if _OF_JOBS.search(urlsplit(one).path)] or addresses
+    named = [one for one in addresses if _OF_JOBS.search(urlsplit(one).path)]
+    chosen = _in_one_language(named or addresses)
     if files == 0 or not chosen:
         return None
     asks = [sitemap(one, files=0) for one in chosen[:_MOST_FILES]]

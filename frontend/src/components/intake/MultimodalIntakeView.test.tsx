@@ -957,8 +957,8 @@ describe('MultimodalIntakeView', () => {
     expect(screen.getByText('skill-ghost')).toBeInTheDocument();
     // Badges and skill pills are selectable text with the I-beam cursor.
     for (const el of [
-      screen.getByTestId('intake-draft-section-badge'),
-      screen.getByTestId('intake-draft-provider-badge'),
+      within(screen.getByTestId('intake-draft-section-badge')).getByText('Achievements'),
+      screen.getByTestId('intake-draft-provider-badge').parentElement,
       screen.getByText('Python'),
       screen.getByText('Linked Existing Skills'),
     ]) {
@@ -1526,7 +1526,7 @@ describe('MultimodalIntakeView', () => {
 
     await draftWithNotes('I play rapid chess too. Remove the Acme internship.');
     const updateCard = screen.getByTestId('intake-draft-review');
-    expect(updateCard).toHaveTextContent('Update');
+    expect(within(updateCard).getByText('Update')).toBeInTheDocument();
     expect(within(updateCard).getByTestId('intake-update-target')).toHaveTextContent(
       'Updating “Chess” as your notes asked: review the changes before saving.',
     );
@@ -1534,6 +1534,7 @@ describe('MultimodalIntakeView', () => {
       within(updateCard).queryByRole('button', { name: 'Save as a new entry instead' }),
     ).not.toBeInTheDocument();
     const deleteCard = screen.getByTestId('intake-delete-review');
+    expect(within(deleteCard).getByText('Delete')).toBeInTheDocument();
     expect(deleteCard).toHaveTextContent('Remove “Intern · Acme” from Experiences?');
     expect(deleteCard).toHaveTextContent('Acme');
     expect(deleteCard).toHaveTextContent('You asked to remove the Acme internship.');

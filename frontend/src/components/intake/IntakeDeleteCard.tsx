@@ -5,6 +5,7 @@ import type { EmbeddedItemDeleteResponse, IntakeEntryDraft } from '../../api/pro
 import { summarizeEntry } from '../database/entrySummary';
 import { getSectionLabel } from '../database/sectionMeta';
 import { errorMessage } from '../../utils/errorMessage';
+import { DraftBadges } from './DraftBadges';
 import type { IntakeCardHandle } from './useCommitAll';
 
 interface IntakeDeleteCardProps {
@@ -58,19 +59,7 @@ export function IntakeDeleteCard({
       data-testid="intake-delete-review"
       className="space-y-3 rounded-2xl border border-red-500/40 bg-surface-panel p-5 shadow-sm"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="cursor-text select-text rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-          {getSectionLabel(draft.section)}
-        </span>
-        <span className="cursor-text select-text rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">
-          Delete
-        </span>
-        {positionLabel && (
-          <span className="cursor-text select-text text-[11px] font-medium text-text-muted">
-            {positionLabel}
-          </span>
-        )}
-      </div>
+      <DraftBadges section={draft.section} action="delete" positionLabel={positionLabel} />
       <div className="cursor-text select-text space-y-1 text-xs">
         <p className="font-semibold text-text-primary">
           Remove “{label}” from {getSectionLabel(draft.section)}?

@@ -4,6 +4,7 @@ import {
   CopyCheck,
   Loader2,
   Trash2,
+  Users,
 } from 'lucide-react';
 import {
   type Ref,
@@ -24,12 +25,10 @@ import {
   type SuggestedSkillDraft,
 } from '../../api/profileTypes';
 import {
-  getSkillBadgeClasses,
   isSoftSkillCategory,
 } from '../../utils/careerRichText';
 import { revealFieldErrors } from '../../hooks/useFieldError';
 import { choiceLabel } from '../../utils/entryChoices';
-import { formatProviderLabel } from '../../utils/providerLabel';
 import { lookupSimilarEntries, mergeEntries } from '../../utils/similarEntries';
 import {
   type WebsiteSlotConflict,
@@ -42,7 +41,9 @@ import { SectionFormFields } from '../database/SectionModalForms';
 import { WebsiteSlotDialog } from '../database/WebsiteSlotDialog';
 import { LeftOutLink } from './LeftOutLink';
 import { StarGapsPanel } from './StarGapsPanel';
-import { SuggestedBadge } from './SuggestedBadge';
+import { SkillChips } from '../database/SkillChips';
+import { Pill } from '../ui/Pill';
+import { DraftBadges } from './DraftBadges';
 import type { IntakeCardHandle } from './useCommitAll';
 import {
   type DatabaseNavKey,
@@ -131,16 +132,10 @@ export function IntakeDraftCard({
       : null,
   );
 
-  const skillById = useMemo(() => {
-    const map = new Map<string, { name: string; isSoft: boolean }>();
-    for (const sk of profile?.skills ?? []) {
-      map.set(sk._id, {
-        name: pickLocalized(sk.name, activeLocale) || sk._id,
-        isSoft: isSoftSkillCategory(sk.category),
-      });
-    }
-    return map;
-  }, [profile, activeLocale]);
+  const skillById = useMemo(
+    () => new Map((profile?.skills ?? []).map((skill) => [skill._id, skill])),
+    [profile],
+  );
 
   // What the assistant left open or got wrong is asked for right away.
   useEffect(() => {
@@ -252,33 +247,13 @@ export function IntakeDraftCard({
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                data-testid="intake-draft-section-badge"
-                className="cursor-text select-text rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-accent"
-              >
-                {getSectionLabel(draft.section)}
-              </span>
-              {draft.action === 'update' && (
-                <span className="cursor-text select-text rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-info">
-                  Update
-                </span>
-              )}
-              {draft.implied && <SuggestedBadge />}
-              {positionLabel && (
-                <span className="cursor-text select-text text-[11px] font-medium text-text-muted">
-                  {positionLabel}
-                </span>
-              )}
-              <span
-                data-testid="intake-draft-provider-badge"
-                title="AI provider and model that drafted this entry"
-                className="cursor-text select-text rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[10px] text-text-muted"
-              >
-                {formatProviderLabel(providerUsed)} •{' '}
-                <span className="font-mono">{modelUsed}</span>
-              </span>
-            </div>
+            <DraftBadges
+              section={draft.section}
+              action={draft.action === 'update' ? 'update' : undefined}
+              isSuggested={draft.implied}
+              positionLabel={positionLabel}
+              writtenBy={{ provider: providerUsed, model: modelUsed }}
+            />
             <p className="cursor-text select-text text-xs text-text-secondary">
               {draft.rationale}
             </p>
@@ -337,21 +312,7 @@ export function IntakeDraftCard({
             <p className="cursor-text select-text text-xs font-semibold text-text-primary">
               Linked Existing Skills
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {draft.matched_skill_ids.map((sid) => {
-                const meta = skillById.get(sid);
-                return (
-                  <span
-                    key={sid}
-                    className={`cursor-text select-text rounded-md px-2 py-0.5 text-[11px] font-medium ${getSkillBadgeClasses(
-                      meta?.isSoft ?? false,
-                    )}`}
-                  >
-                    {meta?.name ?? sid}
-                  </span>
-                );
-              })}
-            </div>
+            <SkillChips ids={draft.matched_skill_ids} skillById={skillById} locale={activeLocale} />
           </div>
         )}
 
@@ -367,7 +328,7 @@ export function IntakeDraftCard({
                 return (
                   <label
                     key={`${sk.name.en}-${idx}`}
-                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-border-subtle bg-surface-panel px-3 py-2 text-xs"
+                    className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border-subtle bg-surface-panel px-3 py-2 text-xs"
                   >
                     <input
                       type="checkbox"
@@ -375,18 +336,15 @@ export function IntakeDraftCard({
                       onChange={() => toggleSuggestedSkill(idx)}
                       className="accent-accent"
                     />
-                    <span className="font-medium text-text-primary">
+                    <span className="min-w-0 flex-1 basis-32 font-medium text-text-primary">
                       {pickLocalized(sk.name, activeLocale)}
                     </span>
-                    <span
-                      lang={activeLocale}
-                      className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium ${getSkillBadgeClasses(
-                        isSoft,
-                      )}`}
-                    >
-                      {sk.subCategory
-                        ? choiceLabel('skillGroup', sk.subCategory, activeLocale)
-                        : choiceLabel('skillCategory', sk.category, activeLocale)}
+                    <span className="ml-auto *:cursor-pointer *:select-none">
+                      <Pill lang={activeLocale} icon={isSoft ? Users : undefined}>
+                        {sk.subCategory
+                          ? choiceLabel('skillGroup', sk.subCategory, activeLocale)
+                          : choiceLabel('skillCategory', sk.category, activeLocale)}
+                      </Pill>
                     </span>
                   </label>
                 );

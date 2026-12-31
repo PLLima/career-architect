@@ -49,24 +49,12 @@ interface AttachmentChipsProps {
 
 const CATEGORY_STYLES: Record<
   Exclude<AttachmentCategory, 'image'>,
-  { icon: LucideIcon; tile: string; badge: string }
+  { icon: LucideIcon; badge: string }
 > = {
-  pdf: { icon: FileText, tile: 'bg-red-500/15 text-danger', badge: 'PDF' },
-  markdown: {
-    icon: FileType2,
-    tile: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300',
-    badge: 'MD',
-  },
-  code: {
-    icon: FileCode2,
-    tile: 'bg-emerald-500/15 text-success',
-    badge: 'CODE',
-  },
-  text: {
-    icon: FileText,
-    tile: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
-    badge: 'TXT',
-  },
+  pdf: { icon: FileText, badge: 'PDF' },
+  markdown: { icon: FileType2, badge: 'MD' },
+  code: { icon: FileCode2, badge: 'CODE' },
+  text: { icon: FileText, badge: 'TXT' },
 };
 
 function badgeFor(item: AttachmentChipItem): string {
@@ -223,8 +211,7 @@ export function AttachmentChips({
               </li>
             );
           }
-          const style = CATEGORY_STYLES[item.category];
-          const Icon = style.icon;
+          const Icon = CATEGORY_STYLES[item.category].icon;
           return (
             <li
               key={item.id}
@@ -235,7 +222,7 @@ export function AttachmentChips({
             >
               <span
                 aria-hidden="true"
-                className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg ${style.tile}`}
+                className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg border border-border-subtle bg-surface-panel text-text-secondary"
               >
                 {item.name.toLowerCase().endsWith('.csv') ? (
                   <FileSpreadsheet className="h-4.5 w-4.5" />

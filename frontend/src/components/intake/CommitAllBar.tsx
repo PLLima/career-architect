@@ -44,7 +44,7 @@ export function CommitAllBar({ drafts, committing, stoppedAt, onCommitAll }: Com
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p role="status" className="min-w-0 flex-1 cursor-text select-text text-xs text-text-muted">
+      <p role="status" className="min-w-0 flex-1 basis-60 cursor-text select-text text-xs text-text-muted">
         {stopped && !committing
           ? `“${draftLabel(stopped.draft)}” needs your attention before the rest can be saved.`
           : `The assistant drafted ${drafts.length} entries from your notes. Review each one, then save them one by one or all at once.`}

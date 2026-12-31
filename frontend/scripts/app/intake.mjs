@@ -133,6 +133,7 @@ export const intakeTests = {
       (await app.profile()).projects.find(({ _id }) => _id === 'proj-2').timeline.endDate;
     const card = await draft(app, 'Please change the end date of my energy project to 2026-03.');
     await app.sees('UK Energy Forecasting', card);
+    await app.sees(card.getByText('Update', { exact: true }));
     await app.expect('The new end', () => app.field('End Date (YYYY-MM)', card).inputValue(), '2026-03');
     await app.expect('What is stored before', ends, '2026-01');
     await app.button('Update in Career Database').click();
@@ -140,6 +141,7 @@ export const intakeTests = {
     const removal = app.page.getByTestId('intake-delete-review');
     await draft(app, 'Please delete my interest in chess.', { card: removal });
     await app.sees('Remove “Chess” from Interests?', removal);
+    await app.sees(removal.getByText('Delete', { exact: true }));
     const interests = async () => (await app.profile()).interests.length;
     await app.expect('The interests before', interests, 1);
     await app.button('Delete from Career Database').click();

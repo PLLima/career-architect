@@ -694,6 +694,15 @@ export function makeScenes(page, address) {
       await button(/^Clear all notes/).click();
       await button(/^Undo/).waitFor();
     },
+    // One file of each kind.
+    intakeFiles: async () => {
+      await goTo(4);
+      const files = ['certificate.pdf', 'notes.md', 'simulator.cpp', 'results.csv', 'a-text-with-a-very-long-name-that-does-not-fit.txt'];
+      await page
+        .getByLabel('Attach images, PDFs or notes')
+        .setInputFiles(files.map((name) => ({ name, mimeType: '', buffer: Buffer.from('Built a simulator') })));
+      await button('Remove certificate.pdf').waitFor();
+    },
     drafts: async () => {
       await goTo(4);
       await page.getByPlaceholder(/^Example:/).fill('Built a simulator');
@@ -701,6 +710,14 @@ export function makeScenes(page, address) {
       await button('Raw JSON').first().waitFor();
       // One of them comes with a link nothing confirms.
       await page.getByTestId('intake-left-out-link').scrollIntoViewIfNeeded();
+    },
+    draftSkills: async () => {
+      await scenes.drafts();
+      await page.getByText('Suggested New Skills to Create & Link').scrollIntoViewIfNeeded();
+    },
+    draftDelete: async () => {
+      await scenes.drafts();
+      await button('Delete from Career Database').scrollIntoViewIfNeeded();
     },
     githubImport: async () => {
       await goTo(4);

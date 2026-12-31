@@ -255,7 +255,7 @@ Do SEC-1 to SEC-8 with a project named `TEST Rocket Simulator`. Then open the ot
 | ☐ | INT-6 🤖 | Change a sentence in a card. If a card asks questions, select **Answer in notes**. | The change stays, and the questions are written into the notes, ready to be answered. |
 | ☐ | INT-7 🤖 | Look at the suggested skills of a card, turn one off, open **Raw JSON**, and select **Commit to Career Database**. | The entry is in the database with only the skills you left on. |
 | ☐ | INT-8 🤖 € | Describe a project that won a prize. Save everything with **Commit All to Database**. | The project and its achievement are drafted in two cards, and both are saved. |
-| ☐ | INT-9 🤖 € | Ask to change the end date of a `TEST` entry, then ask to delete one. | A card shows the changed entry, and another asks before it deletes. Nothing changes until you confirm. |
+| ☐ | INT-9 🤖 € | Ask to change the end date of a `TEST` entry, then ask to delete one. | A card marked **Update** shows the changed entry, and another, marked **Delete**, asks before it deletes. Nothing changes until you confirm. |
 | ☐ | INT-10 🤖 € | Ask: "Are my projects up to date with the rest of my profile?" | You get an answer, even when nothing needs to change. |
 | ☐ | INT-11 🤖 € | Choose **Tagline & About** and ask for a shorter tagline. Discard the draft. | The card shows the new texts in three languages, and Profile Core stays as it was. |
 | ☐ | INT-12 🤖 € | Select **Import from GitHub**, search, show the forks, and attach a repository. Select **Draft Entry**. | Repositories that are in the database already are marked. The draft holds facts from the README only. |

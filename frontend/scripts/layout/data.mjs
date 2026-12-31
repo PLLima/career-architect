@@ -298,7 +298,6 @@ const draft = (index, change) => ({
   suggested_new_skills: [],
   rationale: 'Drafted from the supplied career notes.',
   star_gaps: [],
-  requested: true,
   ...change,
 });
 
@@ -651,8 +650,25 @@ const ANSWERS = {
         star_gaps: ['How many people used the simulator, and over which period?'],
         left_out_link: 'https://github.com/ada/analytical-engine-simulator-with-a-long-name',
       }),
-      draft(0, { action: 'update', item_id: 'p0', requested: false }),
+      draft(0, { action: 'update', item_id: 'p0', implied: true }),
+      // Its form has no list of skills, so they are named below it.
+      draft(0, {
+        section: 'achievements',
+        item: profile.achievements[0],
+        matched_skill_ids: profile.skills.map(({ _id }) => _id),
+        suggested_new_skills: [
+          ['hard_skill', 'Frameworks & Libraries', 'Real-Time Simulation of Distributed Control Systems'],
+          ['soft_skill', '', 'Teamwork'],
+        ].map(([category, subCategory, name]) => ({ category, subCategory, name: { en: name } })),
+        implied: true,
+      }),
       draft(2, { action: 'delete', item_id: 'p2' }),
+      draft(0, {
+        section: 'profileCore',
+        action: 'update',
+        item: { tagline: { en: 'Simulation engineer' }, about: { en: 'Builds simulators.' } },
+        matched_skill_ids: [],
+      }),
     ],
     message: 'Your projects are up to date, except for the simulator.',
     provider_used: 'gemini',

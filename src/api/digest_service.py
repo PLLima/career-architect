@@ -65,6 +65,7 @@ from src.utils.job_names import JobNames
 from src.utils.job_sources import Source
 from src.utils.local_time import local_now, stored_now
 from src.utils.looks_under_way import LOOKS
+from src.utils.memory import give_back_memory
 from src.utils.open_jobs import OpenJob
 from src.utils.page_reader import read_page
 from src.utils.running_work import raise_if_stopped
@@ -424,4 +425,6 @@ class JobDigest:
             return
         finally:
             LOOKS.ended(self._owner_id, end)
+            del look
+            give_back_memory()
         yield format_sse_event("done", {"digest": as_answer(self.digest())})

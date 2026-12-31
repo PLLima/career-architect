@@ -16,6 +16,7 @@ import {
   DIGEST_DRAFT_KEY,
   ENTRY_DRAFT_KEY,
   PROFILE_DRAFT_KEY,
+  SOURCE_DRAFT_KEY,
   UNSAVED_DOCUMENTS_KEY,
   UNSAVED_INTAKE_KEY,
 } from './utils/workKeys';
@@ -320,14 +321,19 @@ describe('forms nobody has saved yet', () => {
   it('of the Job Digest are announced, open again and can be discarded', async () => {
     const api = createMockApi();
     vi.spyOn(api, 'fetchDigest').mockResolvedValue(makeDigest());
-    keep(DIGEST_DRAFT_KEY, 'wanted', '', { never: 'sales' });
+    keep(DIGEST_DRAFT_KEY, 'wanted', '', { neverFit: { typed: 'sales' } });
     render(<App api={api} />);
     expect(screen.getByTestId('unsaved-digest')).toHaveTextContent(
       'Your changes to what you look for are kept, but not saved yet. Open Job Digest',
     );
     fireEvent.click(notice('unsaved-digest').getByRole('button', { name: 'Open Job Digest' }));
-    expect(await screen.findByLabelText(/^Words that never fit/)).toHaveValue('sales');
+    expect(await screen.findByLabelText('Words that never fit')).toHaveValue('sales');
     cleanup();
+    // Neither of the two forms takes the place of the other.
+    keep(SOURCE_DRAFT_KEY, 'source', '', { url: 'https://careers.example' });
+    expect(unsavedForms()).toMatchObject([
+      { place: 'Job Digest', subjects: ['what you look for', 'a new list of jobs'] },
+    ]);
     render(<App api={api} />);
     fireEvent.click(notice('unsaved-digest').getByRole('button', { name: /^Discard what is back/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));

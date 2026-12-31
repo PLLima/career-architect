@@ -5,7 +5,7 @@ import type { DigestSource, DigestSources, ListCheck } from '../../api/digestTyp
 import { makeDigest, makeListCheck, makeSource, makeSources } from '../../test/digest';
 import { renderDigest } from '../../test/renderDigest';
 import { chooseOption } from '../../test/selectMenu';
-import { keptDigestForm } from '../../utils/unsavedForms';
+import { keptDigestForms } from '../../utils/unsavedForms';
 
 const SOURCES: DigestSource[] = [
   makeSource({
@@ -581,7 +581,7 @@ describe('adding a list', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     press(/^Added by you/);
     expect(list('Careers')).toBeChecked();
-    expect(keptDigestForm()).toBeUndefined();
+    expect(keptDigestForms()).toEqual([]);
   });
 
   it.each([
@@ -665,7 +665,7 @@ describe('adding a list', () => {
     submit();
     fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(keptDigestForm()).toBeUndefined();
+    expect(keptDigestForms()).toEqual([]);
     expect(await screen.findByRole('button', { name: 'Add a List' })).toBeInTheDocument();
   });
 });

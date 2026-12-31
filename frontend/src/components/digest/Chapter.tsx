@@ -5,6 +5,8 @@ interface ChapterProps {
   name: string;
   /** How many entries it has, and what is worth knowing about them. */
   detail: string;
+  /** Something in it is chosen, which `detail` names. */
+  isMarked?: boolean;
   headingLevel: 'h3' | 'h4';
   isOpen: boolean;
   onToggle: () => void;
@@ -12,6 +14,7 @@ interface ChapterProps {
   control?: ReactNode;
   /** What went wrong with the chapter itself. */
   problem?: string;
+  className?: string;
   children: ReactNode;
 }
 
@@ -19,17 +22,19 @@ interface ChapterProps {
 export function Chapter({
   name,
   detail,
+  isMarked = false,
   headingLevel: Heading,
   isOpen,
   onToggle,
   control,
   problem,
+  className,
   children,
 }: ChapterProps) {
   const id = useId();
   const Chevron = isOpen ? ChevronDown : ChevronRight;
   return (
-    <li>
+    <li className={className}>
       <div className="flex items-center gap-2.5 pl-3.5">
         {control}
         <Heading className="min-w-0 flex-1">
@@ -44,7 +49,13 @@ export function Chapter({
               <span className="text-xs font-semibold wrap-anywhere text-text-primary group-hover:text-accent">
                 {name}
               </span>
-              <span className="text-[11px] tabular-nums text-text-muted">{detail}</span>
+              <span
+                className={`text-[11px] wrap-anywhere tabular-nums ${
+                  isMarked ? 'text-accent' : 'text-text-muted'
+                }`}
+              >
+                {detail}
+              </span>
             </span>
             <Chevron
               aria-hidden="true"

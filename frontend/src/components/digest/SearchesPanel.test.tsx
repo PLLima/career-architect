@@ -144,7 +144,7 @@ describe('searches to open yourself', () => {
     fireEvent.click(
       within(screen.getByRole('tabpanel')).getByRole('button', { name: 'What You Look For' }),
     );
-    expect(screen.getByRole('dialog', { name: 'What You Look For' })).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'What You Look For' })).toBeInTheDocument();
   });
 
   it('say so when there is none, and why they could not be loaded', async () => {

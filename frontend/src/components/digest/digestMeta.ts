@@ -1,4 +1,14 @@
-import type { Digest, FoundJob, JobLevel, WantedLevel, WantedPlace } from '../../api/digestTypes';
+import type {
+  ContractKind,
+  Digest,
+  FoundJob,
+  JobLevel,
+  PayPeriod,
+  WantedLevel,
+  WantedPlace,
+  WorkingHours,
+  Workplace,
+} from '../../api/digestTypes';
 import { countOf } from '../../utils/countOf';
 import { listOf } from '../../utils/listOf';
 import { localIsoDate } from '../../utils/localTime';
@@ -29,6 +39,35 @@ export const LEVEL_LABELS: Record<JobLevel, string> = {
   doctoral: 'Doctorate or postdoc',
   volunteering: 'Volunteering',
 };
+
+export const WORKPLACE_LABELS: Record<Workplace, string> = {
+  on_site: 'On site',
+  hybrid: 'Hybrid',
+  remote: 'Remote',
+};
+export const CONTRACT_LABELS: Record<ContractKind, string> = {
+  permanent: 'Permanent',
+  fixed_term: 'Fixed-term',
+  temporary: 'Temporary agency',
+  freelance: 'Freelance',
+};
+export const HOURS_LABELS: Record<WorkingHours, string> = {
+  full_time: 'Full-time',
+  part_time: 'Part-time',
+};
+export const PAY_PERIOD_LABELS: Record<PayPeriod, string> = {
+  hour: 'an hour',
+  day: 'a day',
+  week: 'a week',
+  month: 'a month',
+  year: 'a year',
+};
+
+/** The answers of a list, in the order of their labels. */
+export const optionsOf = <T extends string>(
+  labels: Readonly<Record<T, string>>,
+): { value: T; label: string }[] =>
+  (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
 
 /** The day an employer posted a job, or the day the app found it. */
 export const dayOfJob = ({ posted_at: posted, first_seen_at: seen }: FoundJob): string =>

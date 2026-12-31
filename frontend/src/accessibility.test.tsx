@@ -135,18 +135,37 @@ describe('accessibility (WCAG 2.1 A and AA)', () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it('has no known problem in the settings of the Job Digest, right and wrong', async () => {
+  it('has no known problem in what somebody looks for, right and wrong', async () => {
     const { settings } = makeDigest();
     const api = createMockApi(undefined, EXPORT_PROFILE);
     vi.spyOn(api, 'fetchDigest').mockResolvedValue(
-      makeDigest({ settings: { ...settings, fields: ['data'], places: wholeCountries('Brazil', 'France') } }),
+      makeDigest({
+        settings: {
+          ...settings,
+          fields: ['data'],
+          levels: ['regular'],
+          places: [{ country: 'Brazil', regions: ['Bahia'] }, ...wholeCountries('France')],
+          also: [],
+          never: ['sales'],
+          needs_permit: true,
+        },
+      }),
     );
+    vi.spyOn(api, 'fetchRegions').mockResolvedValue(['Acre', 'Bahia']);
     render(<App api={api} initialView="digest" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'What You Look For' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'What You Look For' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^Regions of France/ })).toBeEnabled(),
+    );
     expect(await accessibilityProblems()).toEqual([]);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Data' }));
+    const type = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+    type('Words that always fit', 'Sales');
+    type('Amount', '1,200');
+    type('First month', 'spring');
     fireEvent.click(screen.getByRole('button', { name: 'Save Choices' }));
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(5);
     expect(await accessibilityProblems()).toEqual([]);
   });
 

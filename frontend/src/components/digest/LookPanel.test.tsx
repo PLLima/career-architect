@@ -55,8 +55,14 @@ describe('the look for jobs', () => {
     expect(await accessibilityProblems()).toEqual([]);
     const { spy } = holdLook(api);
     press('Choose What You Look For');
-    const dialog = within(screen.getByRole('dialog', { name: 'What You Look For' }));
-    expect(dialog.getByText('Now: none, because it has no active focus area yet.')).toBeVisible();
+    const form = within(screen.getByRole('form', { name: 'What You Look For' }));
+    expect(form.getByText('Now: none, because it has no active focus area yet.')).toBeVisible();
+    const follows = form.getAllByRole('radio', { name: /^Follow my Career Database/ })[0];
+    expect(follows).toHaveFocus();
+    // It leads there from the form itself, too.
+    follows.blur();
+    press('Choose What You Look For');
+    expect(follows).toHaveFocus();
     expect(spy).not.toHaveBeenCalled();
   });
 

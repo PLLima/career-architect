@@ -160,26 +160,54 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     },
     digestWanted: async () => {
       await open();
-      await button('What You Look For').click();
-      await dialog('What You Look For').waitFor();
+      await tab('What You Look For').click();
+      await page.getByRole('form', { name: 'What You Look For' }).waitFor();
     },
     // Every own choice, with as many countries as somebody may want.
     digestWantedOwn: async () => {
       await open('manyWishes');
-      await button('What You Look For').click();
+      await tab('What You Look For').click();
       await button('Remove Australia').scrollIntoViewIfNeeded();
     },
+    // One chapter after the other, or found by name.
+    digestWantedSearch: async () => {
+      await scenes.digestWanted();
+      await page
+        .getByRole('group', { name: 'Fields of work', exact: true })
+        .getByRole('radio', { name: /^Choose myself/ })
+        .check();
+      await page.getByRole('searchbox', { name: 'Search fields of work' }).fill('engineering');
+    },
+    digestWantedRegions: async () => {
+      await scenes.digestWantedOwn();
+      await button('Regions of France: Add a region').click();
+      await page.getByRole('listbox').waitFor();
+    },
+    // Everything that few people need.
+    digestWantedMore: async () => {
+      await scenes.digestWantedOwn();
+      await page.getByRole('textbox', { name: 'Companies never to show' }).scrollIntoViewIfNeeded();
+    },
     digestWantedErrors: async () => {
-      await open();
-      await button('What You Look For').click();
+      await scenes.digestWanted();
       const levels = page.getByRole('group', { name: 'Kinds of jobs', exact: true });
       await levels.getByRole('radio', { name: /^Choose myself/ }).check();
       await page.getByRole('checkbox', { name: 'Internships' }).uncheck();
       await page.getByRole('checkbox', { name: 'Jobs for graduates' }).uncheck();
-      await page.getByLabel(/^Words that always fit/).fill('compiler\nquant, trading');
-      await page.getByLabel(/^Words that never fit/).fill('Compiler');
+      await page.getByLabel('Words that always fit').fill('---');
+      await button(/^More/).click();
+      await page.getByRole('textbox', { name: 'Amount' }).fill('1,200');
+      await page.getByRole('textbox', { name: 'First month' }).fill('spring');
+      await page.getByRole('textbox', { name: 'At least' }).fill('6');
+      await page.getByRole('textbox', { name: 'At most' }).fill('4');
       await button('Save Choices').click();
-      await page.getByRole('alert').nth(2).waitFor();
+      await page.getByRole('alert').nth(4).waitFor();
+    },
+    digestWantedDiscard: async () => {
+      await scenes.digestWanted();
+      await page.getByRole('checkbox', { name: 'Hybrid' }).check();
+      await button('Discard Changes').click();
+      await page.getByRole('alertdialog').waitFor();
     },
     digestLists: async () => {
       await open();
@@ -262,7 +290,7 @@ export function makeDigestScenes({ page, button, tab, goTo, restart }) {
     // Left without saving, and open again with what was typed.
     digestRestored: async () => {
       await scenes.digestWanted();
-      await page.getByLabel(/^Words that never fit/).fill('sales');
+      await page.getByLabel('Words that never fit').fill('sales');
       await restart();
       await page.getByTestId('unsaved-digest').waitFor();
       await button('Open Job Digest').click();

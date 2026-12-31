@@ -5,7 +5,7 @@ import type { DigestSource, DigestSources, ListCheck } from '../../api/digestTyp
 import { useKeptDraft } from '../../hooks/useKeptDraft';
 import { type Check, checkLink, checkOptional } from '../../utils/contactChecks';
 import { errorMessage } from '../../utils/errorMessage';
-import { DIGEST_DRAFT_KEY } from '../../utils/workKeys';
+import { SOURCE_DRAFT_KEY } from '../../utils/workKeys';
 import { CheckedField } from '../ui/CheckedField';
 import { FormDialog } from '../ui/FormDialog';
 import { RestoredDraftNote } from '../ui/RestoredDraftNote';
@@ -40,7 +40,7 @@ interface AddSourceDialogProps {
  */
 export function AddSourceDialog({ api, sources, onAdded, onClose }: AddSourceDialogProps) {
   const { draft, edit, isChanged, isRestored, forget } = useKeptDraft({
-    key: DIGEST_DRAFT_KEY,
+    key: SOURCE_DRAFT_KEY,
     kind: 'source',
     id: '',
     usual: { url: '', name: '' },

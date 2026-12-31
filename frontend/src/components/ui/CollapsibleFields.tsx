@@ -4,6 +4,8 @@ import { revealFieldErrors } from '../../hooks/useFieldError';
 
 interface CollapsibleFieldsProps {
   title: string;
+  /** What is behind it, for whoever does not know that yet. */
+  detail?: string;
   icon: LucideIcon;
   startsOpen?: boolean;
   testId?: string;
@@ -13,6 +15,7 @@ interface CollapsibleFieldsProps {
 /** Fields of a form that are seldom needed, behind their title. */
 export function CollapsibleFields({
   title,
+  detail,
   icon: Icon,
   startsOpen = false,
   testId,
@@ -38,10 +41,13 @@ export function CollapsibleFields({
         className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-text-secondary transition hover:text-text-primary"
       >
         <span className="inline-flex items-center gap-1.5">
-          <Icon aria-hidden="true" className="h-3.5 w-3.5 text-text-muted" />
-          {title}
+          <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+          <span>
+            {title}
+            {detail && <span className="ml-1.5 font-normal text-text-muted">{detail}</span>}
+          </span>
         </span>
-        <Chevron aria-hidden="true" className="h-3.5 w-3.5 text-text-muted" />
+        <Chevron aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-text-muted" />
       </button>
       {open && (
         <div className="space-y-3 border-t border-border-subtle px-3.5 py-3">{children}</div>

@@ -46,6 +46,15 @@ _ANSWER_SECONDS: Final = 60.0
 MAX_SOURCE_SECONDS: Final = 180.0
 _MAX_PARTS: Final = 400
 _WHOLE_LIST: Final = ListLimits(chars=None, seconds=MAX_SOURCE_SECONDS, parts=_MAX_PARTS)
+# Career sites that are read as pages, and have more jobs than a look has time for. The first two
+# show the newest ones first. Eightfold wants a rest between any two questions.
+_NEWEST_FIRST: Final = frozenset({"oracle", "eightfold"})
+_FIRST_PAGES: Final = {
+    "oracle": ListLimits(chars=None, seconds=60.0, parts=3),
+    "eightfold": ListLimits(chars=None, seconds=60.0, parts=9),
+    "pages": ListLimits(chars=None, seconds=60.0, parts=20),
+}
+_EIGHTFOLD_PAUSE: Final = 4.0
 
 NOT_ALLOWED = (
     "This site does not allow programs to read its list: open it in your browser, and copy the "
@@ -304,13 +313,16 @@ class JobReader:
         """
         if board := career_site(system, url, sought) or board_at(url):
             return self._read_board(board)
+        if system == "eightfold":
+            self._pace.slow_down(str(urlsplit(url).hostname), _EIGHTFOLD_PAUSE)
         self._check(url)
-        listed = read_list(url, self._network, _WHOLE_LIST)
+        listed = read_list(url, self._network, _FIRST_PAGES.get(system, _WHOLE_LIST))
         if listed is None:
             raise UnreadablePageError(NOT_A_LIST)
         jobs = jobs_on(listed.listed)
         is_whole = listed.is_whole and len(jobs) == len(listed.listed)
-        return Harvest(jobs, max(listed.total, len(jobs)), is_whole)
+        is_newest = system in _NEWEST_FIRST and not is_whole
+        return Harvest(jobs, max(listed.total, len(jobs)), is_whole, is_newest)
 
     def _read_board(self, ask: Ask) -> Harvest:
         """All jobs that a job system has of an employer, part by part."""

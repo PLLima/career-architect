@@ -16,7 +16,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Final
 from urllib.parse import SplitResult, parse_qs, quote, unquote, urlencode, urlsplit
 
 from src.utils.job_sites import UUID
@@ -247,6 +247,10 @@ _ORACLE_FILTER = re.compile(
 )
 
 
+# Without it, the order is one that nobody can see through.
+_ORACLE_NEWEST: Final = "POSTING_DATES_DESC"
+
+
 def _oracle(root: Element, address: SplitResult) -> Question | None:
     """
     The jobs of a site of Oracle Recruiting. It can run under the name of the employer, and its
@@ -271,6 +275,8 @@ def _oracle(root: Element, address: SplitResult) -> Question | None:
     known = {key: value for key, value in filters.items() if _ORACLE_FILTER.fullmatch(key)}
     asked = [f"siteNumber={site}", "limit=200", f"offset={_START}"]
     asked += [f'{key}="{value}"' for key, value in known.items()]
+    if parse_qs(address.query).get("sortBy") == [_ORACLE_NEWEST]:
+        asked.append(f"sortBy={_ORACLE_NEWEST}")
     finder = quote(f"findReqs;{','.join(asked)}", safe=";=,{}")
     return Question(
         f"{at}/recruitingCEJobRequisitions?onlyData=true"

@@ -9,9 +9,11 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Final
+from urllib.parse import quote
 
 from src.utils.country_names import COUNTRY_NAMES
 from src.utils.job_boards import Ask, Asked
+from src.utils.job_levels import ChosenLevel
 from src.utils.local_time import ENGLISH_MONTHS
 from src.utils.open_jobs import day_of
 from src.utils.places import places_named
@@ -27,8 +29,18 @@ class Sought:
 
     # The two letters of the countries; none is every country.
     countries: tuple[str, ...] = ()
-    # Whether internships are looked for, which the newest jobs of a large list can hide.
-    internships: bool = False
+    # Regions of these countries, as the two letters of the country and the code of the region
+    # in `places.tsv`. A country without one counts as a whole.
+    regions: tuple[tuple[str, str], ...] = ()
+    # Keys of `FIELDS`; none is every field.
+    fields: tuple[str, ...] = ()
+    # Kinds of jobs, as `CHOSEN_LEVELS` names them; none is every kind.
+    levels: tuple[ChosenLevel, ...] = ()
+
+    @property
+    def internships(self) -> bool:
+        """Whether internships are looked for, which the newest jobs of a large list can hide."""
+        return "internship" in self.levels
 
 
 ANYTHING: Final = Sought()
@@ -37,6 +49,13 @@ ANYTHING: Final = Sought()
 def english_name(country: str) -> str:
     """How sites in English call a country, by its two letters; "" without one."""
     return COUNTRY_NAMES[country][0] if country else ""
+
+
+def with_country(url: str, country: str) -> str:
+    """An address with the name of a country where it says `{country}`, or without that part."""
+    if country:
+        return url.replace("{country}", quote(english_name(country)))
+    return re.sub(r"[?&][\w\[\]]+=\{country\}", "", url)
 
 
 def countries_among(shown: Iterable[str], sought: Sought) -> list[str]:

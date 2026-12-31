@@ -472,6 +472,9 @@ class TestPagesThatNameTheirSystem(unittest.TestCase):
             finders,
             ['findReqs;siteNumber=CX_7,limit=200,offset=0,keyword="ab",selectedTitlesFacet="1;2"'],
         )
+        _read(f"{link}/jobs?sortBy=POSTING_DATES_DESC", replies)
+        newest = "findReqs;siteNumber=CX_7,limit=200,offset=0,sortBy=POSTING_DATES_DESC"
+        self.assertEqual(finders[-1], newest)
         page, _ = _read(f"{link}/job/42", replies)
         self.assertEqual((page.title, page.text[:18]), ("Buyer", "Buyer\nPlace: Lyon\n"))
 

@@ -5,12 +5,19 @@ from __future__ import annotations
 import datetime
 import json
 import unittest
+from itertools import pairwise
 from typing import Any, ClassVar
 from unittest.mock import patch
 from urllib.parse import unquote_plus
 
-from src.utils.job_harvest import NOT_A_LIST
-from src.utils.narrowed_lists import ANYTHING, MOST_JOBS, Sought, day_in_words
+from src.utils.job_harvest import NOT_A_LIST, Pace
+from src.utils.narrowed_lists import (
+    ANYTHING,
+    MOST_JOBS,
+    Sought,
+    day_in_words,
+    with_country,
+)
 from src.utils.open_jobs import Harvest
 from src.utils.site_answers import UnreadablePageError
 from tests.invented_sites import reader_for
@@ -281,7 +288,8 @@ class CompanyTest(unittest.TestCase):
         data = json.dumps([[job, ["no number", "Title"], None], None, 21, 20])
         page = f"<script>AF_initDataCallback({{key: 'ds:1', hash: '2', data:{data}, x: {{}}}});"
         site = {"location=France": f"<html>{page}</script>"}
-        harvest, asked = _read("google", "https://www.google.com", site, Sought(("FR",), True))
+        sought = Sought(("FR",), levels=("internship",))
+        harvest, asked = _read("google", "https://www.google.com", site, sought)
         found = harvest.jobs[0]
         self.assertEqual((found.title, found.company), ("Technician", "YouTube"))
         self.assertEqual((found.places, found.posted_at), (("Paris, France",), "2026-12-27"))
@@ -342,8 +350,46 @@ class CompanyTest(unittest.TestCase):
         self._is_no_list("directemployers", {})
 
 
+class PagesTest(unittest.TestCase):
+    """Career sites that are read as pages, but not to their end."""
+
+    @staticmethod
+    def _page(first: int) -> str:
+        jobs = "".join(
+            f'<li><a href="/jobs/{1_000 + n}/nurse">Nurse for ward {n}</a><p>Lyon</p></li>'
+            for n in range(first, first + 10)
+        )
+        following = f'<a href="/jobs?page={first // 10 + 2}">Next</a>'
+        return f"<html><title>Jobs</title><body><ul>{jobs}</ul>{following}</body></html>"
+
+    def test_only_the_first_pages(self) -> None:
+        """So what is missing there is not gone."""
+        # The long numbers come first, because an address with "page=20" has "page=2" in it.
+        site = {f"page={number + 1}": self._page(number * 10) for number in range(59, 0, -1)}
+        site["jobs"] = self._page(0)
+        harvest, asked = _read("pages", "https://acme.example/jobs", site)
+        self.assertEqual((len(harvest.jobs), len(asked)), (210, 21))
+        self.assertEqual((harvest.is_whole, harvest.is_newest), (False, False))
+
+    def test_eightfold_wants_a_rest(self) -> None:
+        """More than other sites, whatever its address is."""
+        waited: list[float] = []
+        reader = reader_for(
+            {"https://jobs.acme.example/careers": self._page(0)},
+            pace=Pace(clock=lambda: 0.0, wait=waited.append),
+        )
+        reader.read_list("https://jobs.acme.example/careers", "eightfold")
+        self.assertIn(4.0, [round(later - before, 1) for before, later in pairwise(waited)])
+
+
 class NarrowedTest(unittest.TestCase):
     """What the lists have in common."""
+
+    def test_the_country_in_an_address(self) -> None:
+        """Where the address has a place for it, or without that part."""
+        url = "https://acme.example/jobs?sort=new&location={country}"
+        self.assertEqual(with_country(url, "GB"), f"{url[:-9]}United%20Kingdom")
+        self.assertEqual(with_country(url, ""), "https://acme.example/jobs?sort=new")
 
     def test_a_system_that_nobody_knows(self) -> None:
         """Its list is read as any other."""

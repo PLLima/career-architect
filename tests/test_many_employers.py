@@ -147,8 +147,8 @@ class QuestionsTest(unittest.TestCase):
             ("internship",): ["/new?page=1&kind=stage"],
             ("graduate",): ["/first-jobs"],
             ("volunteering",): [f"/find?q={search_words('volunteering', 'fr')[0]}&page=1"],
-            ("mid",): ["/new?page=1"],
-            ("mid", "internship"): ["/new?page=1", "/new?page=1&kind=stage"],
+            ("regular",): ["/new?page=1"],
+            ("regular", "internship"): ["/new?page=1", "/new?page=1&kind=stage"],
         }.items():
             with self.subTest(levels=levels):
                 sought = Sought(levels=levels)  # type: ignore[arg-type]

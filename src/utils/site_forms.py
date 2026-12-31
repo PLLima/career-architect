@@ -227,11 +227,16 @@ def _mended(text: str) -> str:
     return text
 
 
+# Marks without a width that come along when a name is copied from another page.
+_UNSEEN = re.compile("[\u200b\u2060\ufeff]")
+
+
 def _text(value: Any) -> str:
     """What a value says, with its lines."""
     if isinstance(value, Element):
-        return text_of(value).strip()
+        return _UNSEEN.sub("", text_of(value)).strip()
     if isinstance(value, str):
+        value = _UNSEEN.sub("", value)
         text = _mended(html.unescape(value)) if "Ã" in value or "&#" in value else value
         text = prose_of(text) if has_marks(text) else text.strip()
         return "" if text == _UNDEFINED else text
@@ -425,18 +430,24 @@ def _address(entry: Entry, form: Form, url: str) -> str:
     return _VISIT.sub("", address).rstrip("?&")
 
 
-# What a list says instead of the name of an employer who does not want to be known.
+# What a list says instead of the name of an employer who does not want to be known, and how many
+# jobs somebody has: "121 offres".
 _NAMELESS = re.compile(
     r"\W*(?:private\W*)?|(?:not |un)(?:disclosed|specified)|n\W?a"
     r"|(?:(?:empresa|societe|ste|company|firma) )?(?:conf?idenc?[ct]i[ae]l\w*|anonym\w*|privada)"
     r"|empresa lider\b.*|a leading company\b.*"
+    r"|\d[\d ,.]*(?:offres?(?: d.?emploi)?|jobs?|vagas?|ofertas?|empleos?|vacantes?|oferte|offerte?"
+    r"|(?:offene )?stellen(?:angebote?|anzeigen?)?|vacanc(?:y|ies)|vacatures?|(?:open )?positions?)"
 )
+# A name in digits is short, such as 1688; a longer one is the number of a company or a telephone.
+_LONGEST_NUMBER: Final = 6
 
 
 def _company_of(entry: Entry, form: Form) -> str:
     """The employer as the list names it; empty when it says that it does not."""
     name = said(_first(entry, form.job.get("company", ())))
-    return "" if _NAMELESS.fullmatch(nfkd_key(name)) else name
+    is_number = len(name) > _LONGEST_NUMBER and not any(map(str.isalpha, name))
+    return "" if is_number or _NAMELESS.fullmatch(nfkd_key(name)) else name
 
 
 def _job_of(entry: Entry, form: Form, url: str, today: datetime.date) -> OpenJob:
@@ -450,11 +461,14 @@ def _job_of(entry: Entry, form: Form, url: str, today: datetime.date) -> OpenJob
         days = (day_listed(_raw(entry, path), form.days) for path in form.job.get(name, ()))
         return next(filter(None, days), "")
 
+    company = _company_of(entry, form)
     places = [text for path in form.job.get("places", ()) for text in said_at(entry, path)]
+    # In a list without marks, an employer named after a town looks like a place.
+    places = [place for place in places if said(place) != company]
     return OpenJob(
         title=one("title"),
         url=_address(entry, form, url),
-        company=_company_of(entry, form),
+        company=company,
         places=_with_country(list(dict.fromkeys(places)), form.country),
         workplace=every("workplace"),
         contract=every("contract"),

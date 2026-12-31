@@ -147,6 +147,13 @@ class JobTest(unittest.TestCase):
             "-": "",
             "N/A": "",
             "Private Eye Care": "Private Eye Care",
+            "121 offres": "",
+            "1,204 Jobs": "",
+            "3 offene Stellen": "",
+            "801 Service": "801 Service",
+            "77.647.740-0": "",
+            "1688": "1688",
+            "\u200bLake Traders\ufeff": "Lake Traders",
         }.items():
             with self.subTest(name=name):
                 self.assertEqual(_job({"by": name}, {"company": "by"}).company, company)
@@ -162,6 +169,9 @@ class JobTest(unittest.TestCase):
                 job = _job({"at": place}, {"places": "at"}, country="Kenya")
                 self.assertEqual(job.places, places)
         self.assertEqual(_job({"at": "Nakuru"}, {"places": "at"}).places, ("Nakuru",))
+        entry = {"by": "University of Lyon", "at": ["University of Lyon", "Lyon"]}
+        job = _job(entry, {"company": "by", "places": "at"})
+        self.assertEqual((job.company, job.places), ("University of Lyon", ("Lyon",)))
 
     def test_several_paths(self) -> None:
         """The first that says something, but every place and every kind of contract."""

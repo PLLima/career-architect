@@ -1362,7 +1362,7 @@ without = 'a.job-title ~ (?i)(angajatori|recruitment day|top jobs)'
 per = 40
 job.title = "a.job-title h5"
 job.url = "a.job-title@href"
-job.company = "span:1"
+job.company = "p.company-name"
 job.places = "span.badge-type"
 job.posted = "small.text-truncate"
 
@@ -1760,15 +1760,17 @@ job.posted = "pubDate"
 name = "Jobartis"
 url = "https://www.jobartis.com"
 countries = "AO"
-checked = "2026-12-31: 240 jobs, 240 places, 0 days, 0 texts"
+checked = "2026-12-31: 163 jobs, 163 places, 0 days, 0 texts"
 language = "pt"
 way = "cards"
 newest = "/vagas-emprego?page={page}"
 entries = "div.job"
+without = "p.panel-prefix ~ (?i)fechado"
 per = 20
 job.title = "h2.job__title"
 job.url = "a.job-link@href"
-job.company = "h5.job__company"
+# Some write the first sentence of the job there.
+job.company = 'h5.job__company ~ ^(?!\W*Procuramos ).+'
 job.places = "li:1"
 job.contract = "li:2"
 
@@ -2026,13 +2028,17 @@ job.closes = 'span ~ (\d+ \w+ \d{4})$'
 name = "Sportspeople"
 url = "https://www.sportspeople.com.au"
 countries = "AU NZ"
-checked = "2026-12-31: 100 jobs, 96 places, 97 days, 0 texts"
+checked = "2026-12-31: 100 jobs, 100 places, 100 days, 0 texts"
 fields = "sport_beauty"
-way = "list"
+way = "cards"
 newest = "/jobs"
-job.company = 'details ~ ^(?!Hot$|New$|Featured$|\d+ \w+ \d{4}$)(.+)'
-job.places = 'details ~ (.+ ▸ .+)'
-job.closes = 'details ~ ^(\d+ \w+ \d{4})$'
+entries = "div.job-teaser__main"
+job.title = "h4.job-teaser__title"
+job.url = "a.position_link@href"
+job.company = "span.job-teaser__employer-name"
+job.places = "{li.loc span.icon-location__city}, {span.icon-location__state}, {span.icon-location__country}"
+job.contract = "li.typ"
+job.closes = "span.job-teaser__closing__date"
 
 [smart-jobs-queensland]
 name = "Smart Jobs Queensland"

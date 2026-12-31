@@ -52,6 +52,10 @@ The tests below have no result by hand yet. A program does what it can of each.
 
 | Tests | What a person looks at |
 | :--- | :--- |
+| **DIG-1, DIG-4, DIG-13, DIG-14, DIG-18** | The new Job Digest with real sites: how good the found jobs, their names and the copied page of LinkedIn are |
+| **TRK-8, TRK-29, TRK-33, TRK-38, TRK-39** | Applications: where a job was found, the standard form and the fit without AI |
+| **NAV-11, SEC-8, SEC-22, PUB-8** | The Main Menu with its numbers, and the cards of the Career Database and the saved documents |
+| **INT-9, EDT-8** | The drafts of the Career Intake, and the states in the Document Studio |
 | PUB-6, PUB-12 | Enlarged documents in the installed window on Windows and macOS |
 | SAF-10, SAF-11, GIT-8 | Forms and the profile README that come back |
 | SEC-2 | Bold and italic words |
@@ -95,11 +99,18 @@ The tests below have no result by hand yet. A program does what it can of each.
 - **After an update that changes the words,** the first list after each start takes 5 to 9 seconds, until the next look.
 - **Languages:** the words of the fields and the kinds of jobs are checked in 31 languages with 477 frequent occupations. Most of the real titles that were read by hand were in English and French, so other languages have more gaps.
 - **Some words mislead:** Databricks counts as a tool in the jobs of Databricks itself, and "as Excel, but more powerful" as Excel.
+- **A closed job right after a wider search:** when more fields were chosen, 3 jobs of the first look were **Closed** at once, because their pages answered that they are gone.
+- **A job without a country** does not say that its region is not stated, either.
+- **At a width of 320 pixels,** the close button of a dialog stands on a line of its own.
 - **Copied pages** were tried with invented ones that are built like those of LinkedIn and Indeed, and with a real one of LinkedIn (DIG-14). A real one of Indeed is open.
 
 ### The first start
 
 - Without settings, the app says correctly that the database is not set up, but the log of the service also gets the long text of an error, because the profile is asked for all the same.
+
+### The website of the owner
+
+- **Deploy pllima.com** in the Career Database is a fixed text. It has to become a setting before other people use the app.
 
 ### Updating
 

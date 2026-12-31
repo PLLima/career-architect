@@ -4,6 +4,7 @@ What was decided in finished batches of work, and why, with the results of tries
 
 What each version brought is in the [changelog](../CHANGELOG.md), and every solved bug under [Fixed bugs](fixed-bugs.md).
 
+- [A Job Digest for everybody](#a-job-digest-for-everybody-december-31-2026)
 - [The Job Digest, shorter documents and the match everywhere](#the-job-digest-shorter-documents-and-the-match-everywhere-december-29-2026)
 - [Links to job sites](#links-to-job-sites-december-29-2026)
 - [Pasted links and lists of jobs](#pasted-links-and-lists-of-jobs-december-28-2026)
@@ -16,6 +17,29 @@ What each version brought is in the [changelog](../CHANGELOG.md), and every solv
 - [Resumes, LinkedIn and the first installer](#resumes-linkedin-and-the-first-installer-december-23-2026)
 - [Career Intake and GitHub](#career-intake-and-github-december-17-to-18-2026)
 - [Local Mode on a small computer](#local-mode-on-a-small-computer-december-14-2026)
+
+## A Job Digest for everybody (December 31, 2026)
+
+### Decisions
+
+- **For every kind of work:** 45 fields instead of the few of the first person who used it, nine kinds of jobs, and sources on every continent.
+- **What a job does not state never leaves it out** (decided by the owner). It is shown with a note, because most jobs name no pay, start or length.
+- **No daily limit, and no model for new jobs** (both decided by the owner). A look costs nothing, and a match with AI costs about €0.04, which is too much for thousands of jobs.
+- **A site is read only when its terms and its `robots.txt` allow programs.** stage.fr was read until `v3.2.0`; its terms forbid it, so it is a search to open yourself now (decided by the owner). Slower or fewer requests would not have changed that.
+- **France Travail and La Bonne Alternance wait:** both were closed for maintenance until January 4, 2027. They are on the [roadmap](roadmap.md).
+- **Names are tidied when they are shown, not when they are stored,** so better rules reach older jobs, and nothing that a list said is lost.
+- **The original posting is used for resumes and letters,** never the standard form.
+- **Not taken from a study that the owner had made:** imitating a browser, proxies, and reading sites against their rules.
+
+### Results
+
+| What was tried | Result |
+| :--- | :--- |
+| A look for data and software in France | 504 lists with 100,975 jobs in 344 seconds, 512 fit |
+| A look for nursing and social work in Germany | 363 lists with 81,971 jobs in 288 seconds, 2,999 fit; about 5 of 25 that were looked at are doubtful |
+| The fit without AI next to the match with AI, 13 applications | 13 points apart on average, and hardly the same order (correlation 0.15). The half about tools and skills agrees better (0.78, with 8 postings) |
+| Names of companies in 921 found jobs | 284 spellings became 257 companies, and titles are 45 characters long instead of 58 |
+| 477 frequent occupations in 31 languages | 471 are in the expected field |
 
 ## The Job Digest, shorter documents and the match everywhere (December 29, 2026)
 

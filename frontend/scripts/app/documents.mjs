@@ -158,8 +158,11 @@ export const documentTests = {
     await app.restart();
     await openSavedDocuments(app);
     await app.button('Delete Simulation Engineer').click();
+    await app.confirm('Cancel');
+    await app.expectFocus('The button', app.button('Delete Simulation Engineer'));
+    await app.button('Delete Simulation Engineer').click();
     await app.expect('Before confirming', () => titlesOf(app), ['Simulation Engineer']);
-    await app.button('Confirm', true).click();
+    await app.confirm('Delete Resume');
     await app.sees('No saved resumes yet.');
     await app.expect('The documents still online', online, 1);
     await app.openApplications();

@@ -319,7 +319,7 @@ export const studioTests = {
     await app.restart();
     await app.openSection(/^Saved Documents/);
     await app.button(`Delete ${JOB.role}`).click();
-    await app.button('Confirm', true).click();
+    await app.confirm('Delete Resume');
     await app.sees('No saved resumes yet.');
     await app.goTo(2);
     await app.sees(app.button(`Entries: ${JOB.role} at ${JOB.company}`));

@@ -1,9 +1,10 @@
 import type { ArchivedDocument } from '../../api/profileTypes';
-import { STATUS_KEYS, keyOf, statusLabel, statusOf } from '../../utils/applicationStatus';
+import { STATUS_KEYS, keyOf, situationOf, statusLabel, statusOf } from '../../utils/applicationStatus';
 import { type BrowseConfig, type BrowseOption, dayFilters, distinctOptions } from '../../utils/browse';
 import { formatEnumLabel } from '../../utils/careerRichText';
 import { languageName } from '../../utils/languageNames';
 import { localIsoDate } from '../../utils/localTime';
+import type { Tone } from '../ui/tones';
 
 const PLACEHOLDER_TOKENS = new Set(['', 'none', 'n/a', 'unknown-company', 'unknown-country']);
 const NO_APPLICATION = 'none';
@@ -19,17 +20,22 @@ export const documentType = (doc: ArchivedDocument): string => formatEnumLabel(d
 
 export const documentDay = (doc: ArchivedDocument): string => localIsoDate(doc.generated_at ?? '');
 
-/** The line below the title of a document. */
-export const documentFacts = (doc: ArchivedDocument): string =>
-  [cleanName(doc.target_company), cleanName(doc.target_country), documentDay(doc)]
-    .filter(Boolean)
-    .join(' • ');
+export const documentTitle = (doc: ArchivedDocument): string =>
+  doc.target_role || 'Untitled Document';
+
+/** Whose turn it is with the applications of a document: yours, as soon as it is in one. */
+export function documentTone({ applications }: ArchivedDocument): Tone {
+  const situations = new Set(applications.map(situationOf));
+  return situations.has('mine') ? 'yours' : situations.has('theirs') ? 'theirs' : 'neutral';
+}
 
 /** The text a search looks in. */
 export const documentText = (doc: ArchivedDocument): string =>
   [
     doc.target_role,
-    documentFacts(doc),
+    cleanName(doc.target_company),
+    cleanName(doc.target_country),
+    documentDay(doc),
     documentType(doc),
     doc.target_language && languageName(doc.target_language),
     ...doc.applications.map((application) => statusLabel(application)),

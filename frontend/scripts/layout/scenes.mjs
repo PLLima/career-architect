@@ -389,6 +389,11 @@ export function makeScenes(page, address) {
       await openSection(/^Saved Documents/);
       await button('Cards', true).click();
     },
+    deleteDocument: async () => {
+      await openSection(/^Saved Documents/);
+      await button(/^Delete /).nth(2).click();
+      await page.getByRole('alertdialog').waitFor();
+    },
     enlarged: async () => {
       await scenes.documentCards();
       await button(/^Enlarge /).first().click();

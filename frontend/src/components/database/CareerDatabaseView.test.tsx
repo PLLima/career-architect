@@ -617,7 +617,7 @@ describe('CareerDatabaseView', () => {
     await user.click(
       screen.getByRole('button', { name: /Delete Quant Analyst/i }),
     );
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: 'Delete Resume' }));
     await waitFor(() => {
       expect(delDocSpy).toHaveBeenCalledWith('resumes', 'res-1');
     });

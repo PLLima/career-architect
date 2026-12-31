@@ -1,7 +1,7 @@
 import { AlignLeft, Globe, Link2, List, PencilLine, Trash2, Wrench } from 'lucide-react';
 import type { ProfileLocale, SkillItem } from '../../api/profileTypes';
 import { DetailsPart } from '../applications/DetailsPart';
-import { secondaryButtonClass } from '../ui/dialogButtons';
+import { deleteHoverClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { DATABASE_NAV_ICONS } from './databaseNavIcons';
 import type { EntryGap, SkillUse } from './entryGaps';
 import type { EntrySummary } from './entrySummary';
@@ -124,7 +124,7 @@ export function EntryDetails({
           type="button"
           aria-describedby={titleId}
           onClick={onDelete}
-          className={`${secondaryButtonClass} enabled:hover:border-red-500/40! enabled:hover:text-danger!`}
+          className={`${secondaryButtonClass} ${deleteHoverClass}`}
         >
           <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
           Delete

@@ -430,20 +430,13 @@ export function CareerDatabaseView({
   ) => {
     setError(null);
     setNotice(null);
-    try {
-      await api.deleteArchivedDocument(collection, docId);
-      await loadDocuments();
-      await loadProfile();
-      setNotice(
-        collection === 'coverLetters' ? 'Deleted the saved cover letter.' : 'Deleted the saved resume.',
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to delete archived document.',
-      );
-    }
+    // The dialog that asked says why it did not work.
+    await api.deleteArchivedDocument(collection, docId);
+    await loadDocuments();
+    await loadProfile();
+    setNotice(
+      collection === 'coverLetters' ? 'Deleted the saved cover letter.' : 'Deleted the saved resume.',
+    );
   };
 
   const handleDeployPortfolio = async () => {

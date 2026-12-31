@@ -1,9 +1,20 @@
-import { Image as ImageIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import {
+  CalendarDays,
+  Cloud,
+  CloudOff,
+  File,
+  HardDrive,
+  Image as ImageIcon,
+  MonitorOff,
+  Scaling,
+} from 'lucide-react';
+import { type ReactNode, useId } from 'react';
 import type { ManagedMediaAsset } from '../../api/profileTypes';
 import { formatByteSize, formatExactBytes } from '../../utils/byteSize';
+import { Fact } from '../ui/Fact';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
-import { describeAsset, isPdfAsset } from './mediaBrowse';
+import { Pill } from '../ui/Pill';
+import { describeAsset, formatOf, isInCloud, isPdfAsset } from './mediaBrowse';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 
@@ -28,13 +39,14 @@ export function MediaAssetCard({
 }) {
   const meta = describeAsset(asset);
   const isPdf = isPdfAsset(asset);
-  const details = [
-    asset.width && asset.height ? `${asset.width} × ${asset.height} px` : '',
-    uploadedOn(asset),
-  ].filter(Boolean);
+  const titleId = useId();
+  const uploaded = uploadedOn(asset);
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel transition hover:border-accent/40">
+    <article
+      aria-labelledby={titleId}
+      className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-panel transition hover:border-accent/40"
+    >
       <div className="group h-44 overflow-hidden border-b border-border-subtle bg-surface-elevated/60">
         {previewUrl ? (
           <button
@@ -62,47 +74,49 @@ export function MediaAssetCard({
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="cursor-text select-text text-xs font-semibold text-text-primary">
-              {meta.label}
-            </h4>
-            <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-[10px] font-medium text-text-secondary">
-              {asset.asset_format.toUpperCase()}
-            </span>
-          </div>
+        <div className="space-y-1.5">
+          <h4
+            id={titleId}
+            className="cursor-text select-text text-sm font-semibold leading-snug wrap-anywhere text-text-primary"
+          >
+            {meta.label}
+          </h4>
           {meta.usage && (
-            <p className="cursor-text select-text text-[11px] text-text-muted">{meta.usage}</p>
+            <p className="cursor-text select-text text-xs text-text-secondary">{meta.usage}</p>
           )}
-          {details.length > 0 && (
-            <p className="cursor-text select-text text-[11px] text-text-muted">
-              {details.join(' • ')}
-            </p>
-          )}
+          <p className="flex cursor-text select-text flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+            <Fact icon={File}>{formatOf(asset)}</Fact>
+            {asset.width && asset.height && (
+              <Fact icon={Scaling}>{`${asset.width} × ${asset.height} px`}</Fact>
+            )}
+            {asset.cloudinary_bytes ? (
+              <span title={formatExactBytes(asset.cloudinary_bytes)}>
+                <Fact icon={HardDrive}>{formatByteSize(asset.cloudinary_bytes)}</Fact>
+              </span>
+            ) : null}
+            {uploaded && <Fact icon={CalendarDays}>{uploaded}</Fact>}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* With an address but no size, nobody knows yet. */}
+            {isInCloud(asset) && <Pill icon={Cloud}>Saved in the cloud</Pill>}
+            {!asset.cloudinary_url && <Pill icon={CloudOff}>Not in the cloud</Pill>}
+            {!asset.cached_locally && <Pill icon={MonitorOff}>Not on this computer</Pill>}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle/70 pt-2.5">
-          <span className="flex items-center gap-1.5">
-            {asset.cloudinary_url ? (
+        {(asset.cloudinary_url || downloadControl) && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle/70 pt-2.5">
+            {asset.cloudinary_url && (
               <OpenLinkButton
                 href={asset.cloudinary_url}
                 label={isPdf ? 'Open PDF' : 'Open Image'}
                 subject={meta.label}
+                large
               />
-            ) : (
-              <span className="text-[11px] text-text-muted">Not in the cloud</span>
             )}
             {downloadControl}
-          </span>
-          {asset.cloudinary_bytes ? (
-            <span
-              title={formatExactBytes(asset.cloudinary_bytes)}
-              className="cursor-text select-text font-mono text-[11px] text-text-secondary"
-            >
-              {formatByteSize(asset.cloudinary_bytes)}
-            </span>
-          ) : null}
-        </div>
+          </div>
+        )}
       </div>
     </article>
   );

@@ -85,13 +85,14 @@ Every document that you published is here, under **Resumes & CVs** and **Cover L
 
 - **Read it in the app:** select **Preview** in the list, or the picture of a card. You can turn and zoom its pages, copy its text and follow its links.
 - **Open PDF** opens the published copy, or the one on this computer when nothing is published or the internet is not there.
-- **Filters and orders** include where the application of a document stands.
+- **Filters and orders** include where the application of a document stands. The edge of a document says whose turn it is: orange for yours, blue while you wait for an answer.
+- **Deleting** asks first. It also removes the published PDF, and the application of the document stays.
 
 The Generalist Online Resume and the Master CV exist once per language. All other documents are kept.
 
 ## Visual Media
 
-Your photo and your signature. A new one is stored at Cloudinary first, and then replaces the one on this computer. The view shows the size of both.
+Your photo and your signature. A new one is stored at Cloudinary first, and then replaces the one on this computer. The view shows the size of the stored one, and says when a file is missing online or on this computer.
 
 ## Download documents and media
 

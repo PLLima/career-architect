@@ -143,14 +143,15 @@ const savedDocument = (collection) => (i) => ({
   collection,
   target_language: ['en', 'fr', 'pt-br'][i % 3],
   target_role: 'Software Engineering Intern, Distributed Low-Latency Systems',
-  target_company: i % 4 ? `International Research Laboratories ${i}` : 'Acme',
+  // A Master CV is for nobody in particular.
+  target_company: i % 3 === 1 ? 'none' : i % 4 ? `International Research Laboratories ${i}` : 'Acme',
   target_country: 'United Kingdom',
   template_used: ['targeted_resume', 'master_cv', 'generalist_online_resume'][i % 3],
   generated_at: `2026-10-0${1 + (i % 9)}T10:00:00Z`,
   pdf_url: i % 5 ? 'https://res.cloudinary.com/demo/a.pdf' : '',
   has_latex: true,
   applications: [
-    { id: 'application-1', stage: 'documents', state: 'waiting' },
+    { id: 'application-1', stage: 'documents', state: i % 4 ? 'waiting' : 'to_do' },
     { id: 'application-2', stage: 'interview', state: 'canceled' },
   ].slice(0, i % 3),
 });
@@ -172,7 +173,7 @@ const repository = (i) => ({
   project_label: i < 3 ? `Analytical Engine Simulator ${i}` : '',
 });
 
-const mediaFile = (local_filename) => ({
+const mediaFile = (local_filename, rest) => ({
   local_filename,
   cloudinary_name: local_filename.split('.')[0],
   asset_format: local_filename.split('.')[1],
@@ -183,6 +184,7 @@ const mediaFile = (local_filename) => ({
   width: 1000,
   height: 1000,
   uploaded_at: '2026-10-01T10:00:00Z',
+  ...rest,
 });
 
 const problem = (id, name, detail) => ({ id, name, status: 'error', detail, required: false });
@@ -626,7 +628,11 @@ const ANSWERS = {
   },
   '/api/media/assets': {
     cloudinary_configured: true,
-    assets: ['ProfilePhoto.jpg', 'ProfilePhoto_light.jpg', 'Signature.pdf'].map(mediaFile),
+    assets: [
+      mediaFile('ProfilePhoto.jpg'),
+      mediaFile('ProfilePhoto_light.jpg', { cached_locally: false }),
+      mediaFile('Signature.pdf', { cloudinary_url: '', cloudinary_bytes: null, uploaded_at: null }),
+    ],
   },
   '/api/github/status': { username: 'ada', username_source: 'profile', can_publish: true },
   '/api/github/repos': { username: 'ada', repositories: list(13, repository) },

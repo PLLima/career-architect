@@ -85,8 +85,9 @@ describe('MediaManagerView', () => {
     expect(screen.getByText(/Your profile photo and handwritten signature/i)).toBeInTheDocument();
     expect(screen.queryByText(/portfolio\/images\/profile|EXIF/)).not.toBeInTheDocument();
     // Only the cloud size is shown, never the local cache.
-    expect(screen.getByText('9.82 MB')).toHaveAttribute('title', '9,816,517 bytes');
-    expect(screen.getByText('3000 × 4000 px • Uploaded Dec 1, 2026')).toBeInTheDocument();
+    expect(screen.getByTitle('9,816,517 bytes')).toHaveTextContent('9.82 MB');
+    expect(screen.getByText('3000 × 4000 px')).toBeInTheDocument();
+    expect(screen.getByText('Uploaded Dec 1, 2026')).toBeInTheDocument();
     expect(screen.queryByText(/136\.0 kB|34\.0 kB|cache/i)).not.toBeInTheDocument();
 
     // Upload profile photo

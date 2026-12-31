@@ -19,7 +19,7 @@ import type { SentDocument } from '../../api/applicationTypes';
 import type { EnglishRun } from '../../hooks/useEnglishTexts';
 import { isOpen as isStillOpen } from '../../utils/applicationStatus';
 import { localIsoDate } from '../../utils/localTime';
-import { secondaryButtonClass } from '../ui/dialogButtons';
+import { deleteHoverClass, secondaryButtonClass } from '../ui/dialogButtons';
 import type { ApplicationCardProps } from './ApplicationCard';
 import {
   CHANNEL_LABELS,
@@ -289,7 +289,7 @@ export function ApplicationDetailsPanel({
         <button
           type="button"
           onClick={() => onAction('delete')}
-          className={`${secondaryButtonClass} enabled:hover:border-red-500/40! enabled:hover:text-danger!`}
+          className={`${secondaryButtonClass} ${deleteHoverClass}`}
         >
           <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
           Delete

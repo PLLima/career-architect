@@ -8,7 +8,7 @@ import {
 } from '../../utils/browse';
 import { countOf } from '../../utils/countOf';
 import { FIT_LABELS, fitLabel } from '../../utils/fitLabels';
-import { companyOf, employerNames, groupOf, titleOf } from '../../utils/jobNames';
+import { employerNames } from '../../utils/jobNames';
 import {
   CONTRACT_LABELS,
   HOURS_LABELS,
@@ -41,7 +41,7 @@ const NAMES = {
   region: ({ where }: FoundJob) =>
     where.filter(({ region }) => region).map(({ country, region }) => `${country}: ${region}`),
   source: ({ sources }: FoundJob) => sources,
-  company: (job: FoundJob) => [groupOf(job)],
+  company: ({ company_group }: FoundJob) => [company_group],
 };
 const named = (key: keyof typeof NAMES, label: string, many: string): JobFilter =>
   byNames<FoundJob, JobContext>(key, label, `All ${many}`, NAMES[key], `Search ${many}`);
@@ -55,10 +55,10 @@ const COMPANY: JobFilter = {
   options: (jobs) => {
     const groups = new Map<string, { count: number; names: Set<string> }>();
     for (const job of jobs) {
-      const group = groups.get(groupOf(job)) ?? { count: 0, names: new Set<string>() };
+      const group = groups.get(job.company_group) ?? { count: 0, names: new Set<string>() };
       group.count += 1;
       employerNames(job).forEach((name) => group.names.add(name));
-      groups.set(groupOf(job), group);
+      groups.set(job.company_group, group);
     }
     return [...groups]
       .filter(([name]) => name)
@@ -215,10 +215,16 @@ export const JOB_BROWSE: BrowseConfig<FoundJob, JobContext> = {
       key: COMPANY.key,
       label: COMPANY.label,
       // The branches of a company follow each other. A tab comes before every sign of a name.
-      value: (job) => (groupOf(job) ? `${groupOf(job)}\t${companyOf(job)}` : null),
+      value: ({ company_group, shown_company }) =>
+        company_group ? `${company_group}\t${shown_company}` : null,
       defaultDir: 'asc',
     },
-    { key: 'title', label: 'Job title', value: (job) => titleOf(job) || null, defaultDir: 'asc' },
+    {
+      key: 'title',
+      label: 'Job title',
+      value: ({ shown_title }) => shown_title || null,
+      defaultDir: 'asc',
+    },
     sortByNames(COUNTRY, NAMES.country),
     sortByNames(REGION, NAMES.region),
     sortByNames(FIELD, NAMES.field),
@@ -258,7 +264,7 @@ export const JOB_BROWSE: BrowseConfig<FoundJob, JobContext> = {
 /** The text a search looks in. */
 export const jobText = (job: FoundJob): string =>
   [
-    titleOf(job),
+    job.shown_title,
     job.title,
     ...employerNames(job),
     ...job.places,

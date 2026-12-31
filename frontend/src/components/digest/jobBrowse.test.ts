@@ -114,15 +114,13 @@ describe('the companies of found jobs', () => {
     }
   });
 
-  it('are those of the list while nobody tidied them', () => {
-    const plain = BRANCHES.slice(0, 2).map((one) => ({
-      ...one,
-      shown_title: undefined,
-      shown_company: undefined,
-      company_group: undefined,
-    }));
-    expect(options(plain)?.map(({ label }) => label)).toEqual(['Ortex Labs', 'SOM - ORTEX GROUP']);
-    expect(namesBehind(plain[0]).every(({ text }) => text === '')).toBe(true);
+  it('shows published names and group only when they differ from what the card says', () => {
+    expect(namesBehind(BRANCHES[0])).toEqual([
+      { label: 'As published', text: BRANCHES[0].title },
+      { label: 'Company as published', text: 'SOM - ORTEX GROUP' },
+      { label: 'Group', text: 'Ortex' },
+    ]);
+    expect(namesBehind(BRANCHES[1]).every(({ text }) => text === '')).toBe(true);
   });
 });
 

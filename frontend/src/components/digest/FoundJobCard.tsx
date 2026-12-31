@@ -14,7 +14,6 @@ import type { FoundJob, FoundJobDetails, JobDecision } from '../../api/digestTyp
 import { useFocusWhenGone } from '../../hooks/useFocusWhenGone';
 import type { JobAim, JobWork } from '../../hooks/useJobActions';
 import { initialsOf } from '../../utils/initials';
-import { companyOf, titleOf } from '../../utils/jobNames';
 import { primaryButtonClass, secondaryButtonClass } from '../ui/dialogButtons';
 import { EntryCard } from '../ui/EntryCard';
 import { Fact } from '../ui/Fact';
@@ -72,8 +71,7 @@ export function FoundJobCard(props: FoundJobCardProps) {
   }
 
   const common = { describedBy: titleId, isOff: isBusy };
-  const title = titleOf(job);
-  const company = companyOf(job);
+  const { shown_title: title, shown_company: company } = job;
   const pay = payText(job);
   const open = openNotes(job);
   return (

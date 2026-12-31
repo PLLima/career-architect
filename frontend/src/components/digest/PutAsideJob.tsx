@@ -1,7 +1,6 @@
 import { Undo2 } from 'lucide-react';
 import { type ReactNode, type Ref, useId } from 'react';
 import type { FoundJob } from '../../api/digestTypes';
-import { companyOf, titleOf } from '../../utils/jobNames';
 import { ActionButton } from './ActionButton';
 
 /** A job that was put aside a moment ago: one line, so that a slip can be undone here. */
@@ -19,7 +18,6 @@ export function PutAsideJob({
   children: ReactNode;
 }) {
   const titleId = useId();
-  const company = companyOf(job);
   return (
     <article
       aria-labelledby={titleId}
@@ -27,9 +25,9 @@ export function PutAsideJob({
     >
       <p className="min-w-0 cursor-text select-text wrap-anywhere">
         <span id={titleId} className="font-medium text-text-secondary">
-          {titleOf(job)}
+          {job.shown_title}
         </span>
-        {company && `, ${company}`}: marked as not for you.
+        {job.shown_company && `, ${job.shown_company}`}: marked as not for you.
       </p>
       <ActionButton
         ref={undoRef}

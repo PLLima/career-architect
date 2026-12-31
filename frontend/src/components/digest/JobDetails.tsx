@@ -3,7 +3,6 @@ import { useCallback } from 'react';
 import type { FoundJob, FoundJobDetails } from '../../api/digestTypes';
 import type { JobAim } from '../../hooks/useJobActions';
 import { useLoaded } from '../../hooks/useLoaded';
-import { titleOf } from '../../utils/jobNames';
 import { secondaryButtonClass } from '../ui/dialogButtons';
 import { OpenLinkButton } from '../ui/OpenLinkButton';
 import { ActionButton } from './ActionButton';
@@ -98,7 +97,7 @@ export function JobDetails({ id, loadDetails, ...steps }: JobDetailsProps) {
       <FitReasons {...details} />
       <div className="flex flex-wrap items-center gap-2">
         <NextSteps {...steps} />
-        {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={titleOf(job)} />}
+        {job.url && <OpenLinkButton href={job.url} label="Open Page" subject={job.shown_title} />}
       </div>
     </div>
   );

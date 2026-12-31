@@ -223,11 +223,11 @@ export interface FoundJob {
   title: string;
   company: string;
   /** The title without what is said elsewhere, such as the place and the kind of job. */
-  shown_title?: string;
+  shown_title: string;
   /** The tidy name of the company, or "" when the list has something else in its place. */
-  shown_company?: string;
+  shown_company: string;
   /** The company that branches, regions and other spellings of the name belong to. */
-  company_group?: string;
+  company_group: string;
   places: string[];
   countries: string[];
   /** Those countries with their regions, as far as they are known. */
